@@ -191,7 +191,15 @@ abstract class AcademicAdapter {
   /// 抓取全部数据。[semester] 为 null 时抓取默认（当前）学期。
   ///
   /// 调用前必须已通过统一身份认证建立会话，本方法不再负责登录。
-  Future<FetchBundle> fetchAll(FetchContext ctx, {Semester? semester});
+  /// 抓取全部数据。
+  ///
+  /// [full] 为 true 时遍历所有历史学期（首次同步、或用户手动全量）；
+  /// 为 false 时只抓当前学期，够日常刷新用，也快得多。
+  Future<FetchBundle> fetchAll(
+    FetchContext ctx, {
+    Semester? semester,
+    bool full = true,
+  });
 
   /// 当前学期标识，用于首次配置时预填。
   Future<String?> currentTermLabel(AcademicSession session, Uri baseUrl);

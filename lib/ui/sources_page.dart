@@ -12,6 +12,7 @@ import 'package:provider/provider.dart';
 import '../data/models.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
+import 'widgets/captcha_dialog.dart';
 
 class SourcesPage extends StatelessWidget {
   const SourcesPage({super.key});
@@ -56,6 +57,8 @@ class SourcesPage extends StatelessWidget {
           final account = sources.where((s) => s.kind == kind).firstOrNull;
           return _SourceCard(kind: kind, account: account);
         }),
+        const SizedBox(height: 16),
+        _SyncActions(state: state),
         const SizedBox(height: 18),
         Container(
           padding: const EdgeInsets.all(14),
@@ -97,6 +100,86 @@ class SourcesPage extends StatelessWidget {
 /// 不在校园网 WiFi 下、又没连 atrust 时，登录会失败、
 /// 同步会超时，而报错看起来很像「账号或密码不对」，
 /// 用户会反复重试、甚至怀疑账号被锁。所以这里常驻一条醒目提示。
+/// 同步动作区：全量 / 轻量两个按钮。
+///
+/// 首次使用必须全量（否则历史学期没有数据），
+/// 之后日常只需轻量（只刷当前学期，请求数少一个数量级）。
+class _SyncActions extends StatelessWidget {
+  const _SyncActions({required this.state});
+
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final busy = state.busy || state.syncProgress != null;
+    final recommendFull = state.recommendedFull;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            // 轻量同步：主按钮（日常用）
+            Expanded(
+              flex: 3,
+              child: FilledButton.icon(
+                onPressed: busy ? null : () => _run(context, full: false),
+                icon: busy
+                    ? const SizedBox(
+                        width: 15,
+                        height: 15,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('轻量同步'),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 46),
+                  textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            // 全量同步：次要按钮
+            Expanded(
+              flex: 2,
+              child: OutlinedButton.icon(
+                onPressed: busy ? null : () => _run(context, full: true),
+                icon: const Icon(Icons.cloud_download_outlined, size: 17),
+                label: const Text('全量'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 46),
+                  textStyle: const TextStyle(fontSize: 13),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 7),
+        Text(
+          recommendFull
+              ? '首次使用请点「全量」：会抓取全部历史学期的课表'
+              : '轻量只刷新当前学期的课表、成绩、考试、实验',
+          style: AppTheme.caption.copyWith(
+            fontSize: 10.5,
+            color: recommendFull ? AppTheme.accent : AppTheme.textTertiary,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _run(BuildContext context, {required bool full}) async {
+    final outcome = await state.sync(
+      full: full,
+      onCaptcha: (challenge) => showCaptchaDialog(context, challenge),
+    );
+    if (!context.mounted) return;
+    final msg = outcome?.summary ?? state.statusMessage ?? '同步结束';
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(msg)));
+  }
+}
 class _CampusNetworkNotice extends StatelessWidget {
   const _CampusNetworkNotice();
 

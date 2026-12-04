@@ -499,6 +499,15 @@ class AppState extends ChangeNotifier {
   CampusAccount get campus => _repository?.document.campus ?? const CampusAccount();
 
   /// 是否持有可用的会话 Cookie。
+  /// 是否已经成功同步过至少一次。
+  ///
+  /// 用来决定默认同步范围：首次必须全量（否则历史学期是空的），
+  /// 之后默认轻量（只刷当前学期，快得多）。
+  bool get hasSyncedBefore =>
+      sources.any((s) => s.lastSyncAt != null);
+
+  /// 推荐使用的同步范围。
+  bool get recommendedFull => !hasSyncedBefore;
   bool get isAuthenticated => campus.hasSession;
 
   /// 上次认证时间。
@@ -664,7 +673,10 @@ class AppState extends ChangeNotifier {
   }
 
   /// 同步全部启用的数据源。
-  Future<SyncOutcome?> sync({CaptchaPrompt? onCaptcha}) async {
+  Future<SyncOutcome?> sync({
+    CaptchaPrompt? onCaptcha,
+    bool full = true,
+  }) async {
     final v = _vault;
     final repo = _repository;
     if (v == null || repo == null || !v.isUnlocked) {
@@ -686,6 +698,7 @@ class AppState extends ChangeNotifier {
       final outcome = await engine.syncAll(
         semester: repo.activeSemester,
         onCaptcha: onCaptcha,
+        full: full,
         onProgress: (p) {
           _syncProgress = p;
           notifyListeners();

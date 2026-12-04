@@ -155,6 +155,7 @@ class SyncEngine {
     void Function(SyncProgress)? onProgress,
     int index = 0,
     int total = 1,
+    bool full = true,
   }) async {
     final label = account.label;
     void report(double p, String msg) {
@@ -216,7 +217,7 @@ class SyncEngine {
         onCaptcha: onCaptcha,
         onProgress: (p, m) => report(0.35 + p * 0.55, m),
       );
-      final bundle = await adapter.fetchAll(ctx, semester: semester);
+      final bundle = await adapter.fetchAll(ctx, semester: semester, full: full);
 
       report(0.92, '合并数据');
 
@@ -296,6 +297,8 @@ class SyncEngine {
     Semester? semester,
     CaptchaPrompt? onCaptcha,
     void Function(SyncProgress)? onProgress,
+    /// true = 全量（遍历历史学期），false = 轻量（只抓当前学期）。
+    bool full = true,
   }) async {
     final repository = repo;
     if (repository == null) {
@@ -324,6 +327,7 @@ class SyncEngine {
           onProgress: onProgress,
           index: i,
           total: targets.length,
+          full: full,
         );
         results.add(result);
         if (!vault.isUnlocked) break;

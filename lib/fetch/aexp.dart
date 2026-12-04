@@ -99,12 +99,17 @@ class AexpAdapter implements AcademicAdapter {
 
   @override
     @override
-  Future<FetchBundle> fetchAll(FetchContext ctx, {Semester? semester}) async {
+  Future<FetchBundle> fetchAll(
+    FetchContext ctx, {
+    Semester? semester,
+    bool full = true,
+  }) async {
     final bundle = FetchBundle();
     final origin = _origin(ctx.account.baseUrl);
     final province = Provenance(sourceId: ctx.account.id, fetchedAt: DateTime.now());
     final baseSemId = semester?.id ?? _guessSemesterId();
-    final terms = _enumerateTerms(baseSemId);
+    // 轻量同步只抓当前学期。
+    final terms = full ? _enumerateTerms(baseSemId) : [baseSemId];
 
     // 建立 AEXP 会话需要走完整的一串，缺一步 /teachn/ 就报「越权访问」：
     //

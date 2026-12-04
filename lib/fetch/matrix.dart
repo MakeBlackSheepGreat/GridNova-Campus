@@ -87,7 +87,11 @@ class MatrixAdapter implements AcademicAdapter {
   @override
   String get casService => CasServices.matrix;
   @override
-  Future<FetchBundle> fetchAll(FetchContext ctx, {Semester? semester}) async {
+  Future<FetchBundle> fetchAll(
+    FetchContext ctx, {
+    Semester? semester,
+    bool full = true,
+  }) async {
     final bundle = FetchBundle();
     final baseUrl = _root(ctx.account.baseUrl);
     final province = Provenance(sourceId: ctx.account.id, fetchedAt: DateTime.now());

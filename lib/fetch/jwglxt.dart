@@ -112,7 +112,11 @@ class JwglxtAdapter implements AcademicAdapter {
   // ───────────────────────────────────────────────────────────
 
   @override
-  Future<FetchBundle> fetchAll(FetchContext ctx, {Semester? semester}) async {
+  Future<FetchBundle> fetchAll(
+    FetchContext ctx, {
+    Semester? semester,
+    bool full = true,
+  }) async {
     final bundle = FetchBundle();
     final base = ctx.account.baseUrl.replaceAll(RegExp(r'/+$'), '');
     final now = DateTime.now();
@@ -146,7 +150,9 @@ class JwglxtAdapter implements AcademicAdapter {
       ctx.report(0.4, '读取课表');
       // 课表接口只返回 JSON，页面里没有学年/学期下拉，
       // 所以按入学年份到当前年份枚举。
-      final terms = _enumerateTerms(term, ctx, now);
+      //
+      // full = false（轻量同步）时只抓当前学期，省掉 6~8 次请求。
+      final terms = full ? _enumerateTerms(term, ctx, now) : [term];
       var done = 0;
       for (final t in terms) {
         done++;
