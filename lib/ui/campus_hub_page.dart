@@ -1,0 +1,339 @@
+/// 综合页：公开数据与常用入口。
+///
+/// 原来这一格是「数据源」，但它本质是配置页，和「设置」同类。
+/// 数据源已移到设置页的二级页面，这里改放不需要登录就能看的内容：
+/// 校历、校园地图、常用链接。
+///
+/// 这些内容即使没登录、没同步也能用，所以不依赖 AppState 的业务数据。
+library;
+
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../core/swust_time.dart';
+import 'theme.dart';
+
+/// 学校官网上的常用链接。
+const List<({String title, String subtitle, IconData icon, String url})>
+    _campusLinks = [
+  (
+    title: '校历',
+    subtitle: '每学期的开学日与教学周安排',
+    icon: Icons.calendar_month_outlined,
+    url: 'https://www.swust.edu.cn/11130/list.htm',
+  ),
+  (
+    title: '校园地图',
+    subtitle: '查看校区分布与楼栋位置',
+    icon: Icons.map_outlined,
+    url: 'https://www.swust.edu.cn/11129/list.htm',
+  ),
+  (
+    title: '教务处',
+    subtitle: '教学通知、考试安排、学籍管理',
+    icon: Icons.school_outlined,
+    url: 'https://jwc.swust.edu.cn/',
+  ),
+  (
+    title: '一站式服务大厅',
+    subtitle: '各类校内办事入口',
+    icon: Icons.apps_outlined,
+    url: 'https://soa.swust.edu.cn/',
+  ),
+];
+
+class CampusHubPage extends StatelessWidget {
+  const CampusHubPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+      children: [
+        const _SectionLabel('校历'),
+        _CalendarCard(),
+        const SizedBox(height: 20),
+        const _SectionLabel('常用入口'),
+        _Card(
+          children: [
+            for (var i = 0; i < _campusLinks.length; i++) ...[
+              if (i > 0) const _Divider(),
+              _LinkTile(link: _campusLinks[i]),
+            ],
+          ],
+        ),
+        const SizedBox(height: 20),
+        _Note(),
+      ],
+    );
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 10),
+      child: Text(
+        text,
+        style: AppTheme.caption.copyWith(
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.4,
+          color: AppTheme.textTertiary,
+        ),
+      ),
+    );
+  }
+}
+
+/// 内置校历表：列出已知学期的开学日与周数。
+class _CalendarCard extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    // 按学年倒序，最近的排前面
+    final entries = swustCalendar.entries.toList()
+      ..sort((a, b) => b.key.compareTo(a.key));
+
+    if (entries.isEmpty) {
+      return _Card(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              '暂无校历数据',
+              style: AppTheme.caption.copyWith(color: AppTheme.textTertiary),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return _Card(
+      children: [
+        for (var i = 0; i < entries.length; i++) ...[
+          if (i > 0) const _Divider(),
+          _TermRow(id: entries[i].key, info: entries[i].value),
+        ],
+      ],
+    );
+  }
+}
+
+class _TermRow extends StatelessWidget {
+  const _TermRow({required this.id, required this.info});
+
+  final String id;
+  final ({int year, int month, int day, int weeks}) info;
+
+  @override
+  Widget build(BuildContext context) {
+    final start = DateTime(info.year, info.month, info.day);
+    final end = start.add(Duration(days: info.weeks * 7 - 1));
+    // 当前是否处于这个学期
+    final now = DateTime.now();
+    final isCurrent = !now.isBefore(start) && !now.isAfter(end);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            Icons.calendar_today_rounded,
+            size: 17,
+            color: isCurrent ? AppTheme.accent : AppTheme.textTertiary,
+          ),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        _termName(id),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.body.copyWith(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    if (isCurrent) ...[
+                      const SizedBox(width: 7),
+                      Container(
+                        padding:
+                            const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: AppTheme.accent.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          '当前',
+                          style: AppTheme.caption.copyWith(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.accent,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '${_fmt(start)} 开学 · 共 ${info.weeks} 周 · '
+                  '${_fmt(end)} 结束',
+                  style: AppTheme.caption.copyWith(
+                    fontSize: 10.5,
+                    color: AppTheme.textTertiary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _termName(String id) {
+    final m = RegExp(r'(\d{4})-(\d{4})-(\d)').firstMatch(id);
+    if (m == null) return id;
+    final idx = int.tryParse(m.group(3)!) ?? 1;
+    return '${m.group(1)}-${m.group(2)}学年'
+        '${idx == 1 ? '第一' : idx == 2 ? '第二' : '第三'}学期';
+  }
+
+  static String _fmt(DateTime d) => '${d.year} 年 ${d.month} 月 ${d.day} 日';
+}
+
+class _LinkTile extends StatelessWidget {
+  const _LinkTile({required this.link});
+
+  final ({String title, String subtitle, IconData icon, String url}) link;
+
+  Future<void> _open(BuildContext context) async {
+    final uri = Uri.parse(link.url);
+    try {
+      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!ok && context.mounted) {
+        _toast(context, '打不开浏览器，链接：${link.url}');
+      }
+    } catch (_) {
+      if (context.mounted) _toast(context, '链接：${link.url}');
+    }
+  }
+
+  static void _toast(BuildContext context, String msg) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () => _open(context),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 13, 14, 13),
+        child: Row(
+          children: [
+            Icon(link.icon, size: 19, color: AppTheme.textSecondary),
+            const SizedBox(width: 13),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(link.title, style: AppTheme.body.copyWith(fontSize: 14)),
+                  const SizedBox(height: 2),
+                  Text(
+                    link.subtitle,
+                    style: AppTheme.caption.copyWith(
+                      fontSize: 10.5,
+                      color: AppTheme.textTertiary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.open_in_new_rounded,
+              size: 15,
+              color: AppTheme.textTertiary.withValues(alpha: 0.6),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Note extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.outline),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline_rounded, size: 16, color: AppTheme.textTertiary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              '这里的内容都是公开信息，不需要登录。'
+              '校历数据内置在应用里，离线也能看。',
+              style: AppTheme.caption.copyWith(
+                fontSize: 11,
+                height: 1.65,
+                color: AppTheme.textTertiary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Card extends StatelessWidget {
+  const _Card({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.outline),
+      ),
+      child: Column(children: children),
+    );
+  }
+}
+
+class _Divider extends StatelessWidget {
+  const _Divider();
+
+  @override
+  Widget build(BuildContext context) {
+    return Divider(
+      height: 1,
+      thickness: 0.5,
+      indent: 16,
+      endIndent: 16,
+      color: AppTheme.outline,
+    );
+  }
+}

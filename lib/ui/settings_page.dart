@@ -14,6 +14,7 @@ import '../debug/debug_page.dart';
 import '../debug/debug_recorder.dart';
 import '../data/vault.dart';
 import 'state/app_state.dart';
+import 'sources_page.dart';
 import 'theme.dart';
 import 'widgets/about_dialog.dart';
 import 'widgets/empty_state.dart';
@@ -30,6 +31,27 @@ class SettingsPage extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
       children: [
+        // 数据源入口放在最上面：它是配置类操作的第一步，
+        // 外显姓名与上次同步时间，不用点进去就能确认状态。
+        //
+        // 注意不能放进下面的 profile 判空块——那是学籍信息，
+        // 首次使用还没同步过时为空，账号入口会跟着消失。
+        const SectionLabel('账号'),
+        _Card(
+          children: [
+            _Tile(
+              icon: Icons.hub_outlined,
+              title: state.profile.name?.isNotEmpty == true
+                  ? state.profile.name!
+                  : (state.isAuthenticated ? '已登录' : '未登录'),
+              subtitle: _syncSubtitle(state),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const SourcesPage()),
+              ),
+            ),
+          ],
+        ),
+
         // 学业信息
         if (!state.profile.isEmpty) ...[
           const SectionLabel('学籍'),
@@ -377,6 +399,30 @@ class SettingsPage extends StatelessWidget {
     await state.updateSemester(sem.copyWith(totalWeeks: value));
   }
 
+  /// 数据源入口的副标题：手机号 + 上次同步时间。
+  String _syncSubtitle(AppState state) {
+    final phone = state.campus.phone;
+    final masked = phone.length >= 7
+        ? '${phone.substring(0, 3)}****${phone.substring(phone.length - 4)}'
+        : phone;
+
+    final times = state.sources
+        .map((s) => s.lastSyncAt)
+        .whereType<DateTime>()
+        .toList();
+    if (times.isEmpty) return '$masked · 尚未同步';
+    times.sort((a, b) => b.compareTo(a));
+    final d = times.first;
+    final diff = DateTime.now().difference(d);
+    final ago = diff.inMinutes < 1
+        ? '刚刚'
+        : diff.inHours < 1
+            ? '${diff.inMinutes} 分钟前'
+            : diff.inDays < 1
+                ? '${diff.inHours} 小时前'
+                : '${diff.inDays} 天前';
+    return '$masked · 上次同步 $ago';
+  }
   /// 选择主题模式（浅色 / 深色 / 跟随系统）。
   Future<void> _pickTheme(BuildContext context, AppState state) async {
     final options = <(String, String, IconData)>[

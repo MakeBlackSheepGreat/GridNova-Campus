@@ -14,8 +14,31 @@ import 'state/app_state.dart';
 import 'theme.dart';
 import 'widgets/captcha_dialog.dart';
 
+/// 数据源页。
+///
+/// 作为**设置页的二级页面**使用（Navigator 推入），不再占底部导航。
 class SourcesPage extends StatelessWidget {
   const SourcesPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppTheme.bg,
+      appBar: AppBar(
+        title: const Text('数据源'),
+        titleTextStyle: AppTheme.titleLarge.copyWith(fontSize: 19),
+        backgroundColor: AppTheme.bg,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+      ),
+      body: const SourcesBody(),
+    );
+  }
+}
+
+/// 数据源页的主体内容。
+class SourcesBody extends StatelessWidget {
+  const SourcesBody({super.key});
 
   @override
   Widget build(BuildContext context) {

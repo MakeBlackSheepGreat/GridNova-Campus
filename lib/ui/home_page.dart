@@ -8,7 +8,7 @@ import '../sync/sync_engine.dart';
 import 'exams_page.dart';
 import 'grades_page.dart';
 import 'settings_page.dart';
-import 'sources_page.dart';
+import 'campus_hub_page.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
 import 'timetable_page.dart';
@@ -30,7 +30,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     (label: '课表', icon: Icons.calendar_view_week_outlined, active: Icons.calendar_view_week_rounded),
     (label: '成绩', icon: Icons.insights_outlined, active: Icons.insights_rounded),
     (label: '考试', icon: Icons.event_note_outlined, active: Icons.event_note_rounded),
-    (label: '数据源', icon: Icons.hub_outlined, active: Icons.hub_rounded),
+    (label: '综合', icon: Icons.apps_outlined, active: Icons.apps_rounded),
     (label: '设置', icon: Icons.settings_outlined, active: Icons.settings_rounded),
   ];
 
@@ -171,7 +171,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   TimetablePage(onSync: _sync),
                   GradesPage(),
                   ExamsPage(),
-                  SourcesPage(),
+                  CampusHubPage(),
                   SettingsPage(),
                 ],
               ),
@@ -226,7 +226,7 @@ class _HeaderTitle extends StatelessWidget {
         ],
       );
     }
-    return Text(['', '成绩', '考试安排', '数据源', '设置'][tab]);
+    return Text(['', '成绩', '考试安排', '综合', '设置'][tab]);
   }
 }
 

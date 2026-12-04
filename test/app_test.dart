@@ -15,6 +15,7 @@ import 'package:swust_black/data/device_key_store.dart';
 import 'package:swust_black/data/models.dart';
 import 'package:swust_black/data/vault.dart';
 import 'package:swust_black/main.dart';
+import 'package:swust_black/ui/sources_page.dart';
 import 'package:swust_black/ui/state/app_state.dart';
 import 'package:swust_black/ui/theme.dart';
 
@@ -91,7 +92,7 @@ void main() {
     expect(find.text('课表'), findsOneWidget);
     expect(find.text('成绩'), findsOneWidget);
     expect(find.text('考试'), findsOneWidget);
-    expect(find.text('数据源'), findsOneWidget);
+    expect(find.text('综合'), findsOneWidget);
     expect(find.text('设置'), findsOneWidget);
 
     // 无数据时应显示引导，而不是空白页。
@@ -173,8 +174,15 @@ void main() {
 
     await mount(tester, state);
 
-    // 切到数据源 Tab（底部导航第 4 项）。
-    await tester.tap(find.text('数据源').last);
+    // 数据源已移到设置页的二级页面。直接渲染内容组件，
+    // 避免依赖导航层级（那是 UI 细节，不是这条测试要验的）。
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light(),
+      home: ChangeNotifierProvider<AppState>.value(
+        value: state,
+        child: const Scaffold(body: SourcesBody()),
+      ),
+    ));
     await settle(tester);
 
     expect(find.text('新教务系统'), findsWidgets);
