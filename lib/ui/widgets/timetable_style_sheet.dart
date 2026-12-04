@@ -123,17 +123,7 @@ class _TimetableStyleSheet extends StatelessWidget {
                 value: state.showWeekend,
                 onChanged: (v) => state.toggleWeekend(v),
               ),
-              _SwitchRow(
-                icon: Icons.view_compact_outlined,
-                title: '紧凑密度',
-                subtitle: '每节占更少高度，一屏看到更多',
-                value: state.repository?.document.settings.density == 'compact',
-                onChanged: (v) => state.updateSettings(
-                  state.repository!.document.settings.copyWith(
-                    density: v ? 'compact' : 'standard',
-                  ),
-                ),
-              ),
+
 
               const SizedBox(height: 8),
               const _GroupLabel('外观'),

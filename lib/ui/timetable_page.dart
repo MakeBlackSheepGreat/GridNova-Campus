@@ -7,7 +7,6 @@
 ///     符合 SWUST「五讲次、每讲次两节」的实际节奏。
 library;
 
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -87,20 +86,53 @@ class _TimetablePageState extends State<TimetablePage> {
       );
     }
 
-    final compact = (state.repository?.document.settings.density ?? 'standard') == 'compact';
-    // 压缩节次高度：一屏尽量装下整周。
-    final slotHeight = compact ? 40.0 : 46.0;
-    const bandGap = 10.0;
-    const gutterWidth = 44.0;
-
-    // 列宽自适应。
+    // ── 自适应布局 ────────────────────────────────────────────
     //
-    // 手机上 7 天的表格平摊下来每列只有 45 逻辑像素，减去色条和内边距只剩 30 左右，
-    // 12px 的中文一行放不下两个字，课程名就会竖排。
-    // 所以给列宽一个下限，超出屏幕时横向滚动。
-    final availableWidth = MediaQuery.sizeOf(context).width - gutterWidth;
-    final colWidth = math.max(62.0, availableWidth / days);
-    final contentWidth = colWidth * days;
+    // 目标是「一屏看完整周，不用滑动」。所以列宽和行高都不写死，
+    // 按可用空间均分：
+    //   列宽 = (屏宽 - 节次栏) / 天数
+    //   行高 = (可用高度 - 分带间隙) / 节次数
+    // 屏幕太窄时才给列宽下限并允许横向滚动。
+    const gutterWidth = 40.0;
+    const bandGap = 8.0;
+
+    final screen = MediaQuery.sizeOf(context);
+    final settings = state.repository?.document.settings;
+    final compact = (settings?.density ?? 'standard') == 'compact';
+
+    // 宽度：优先均分。
+    //
+    // 关键约束：360 逻辑像素的屏幕分给 7 列，每列只有 45px，
+    // 减去色条和内边距剩 38px，11px 中文一行只能放 3 个字，
+    // 「模拟电子技术」必然被截断——这是物理限制，不是排版问题。
+    //
+    // 所以给列宽一个「最少能读」的下限（56px ≈ 一行 4.5 字），
+    // 放不下时横向滚动。配合默认只显示工作日 5 天，
+    // 360px 下每列能有 64px，课程名基本完整。
+    // 严格均分，不设下限——目标是「7 天全在一屏」，不允许横向溢出。
+    //
+    // 代价是列窄：360px 屏 7 列各 45px，减 padding 后约 39px 可用，
+    // 11px 中文一行只放 3.5 字。所以字号必须跟着列宽缩，
+    // 由 _CourseBlock 里的 LayoutBuilder 按实际宽度计算。
+    final availableWidth = screen.width - gutterWidth;
+    final colWidth = availableWidth / days;
+    final contentWidth = availableWidth;
+
+    // 高度：把可用高度均分给所有节次
+    //
+    // 拿不到精确可用高度（外层还有 AppBar / 周次头 / 底栏），
+    // 按屏幕高度减固定开销估算，留余量避免溢出。
+    const headerBudget = 70.0;    // 周次头两行
+    const weekdayBudget = 40.0;   // 星期栏
+    const bottomNavBudget = 76.0; // 底部导航
+    const appBarBudget = 56.0;    // 顶栏
+    const safeMargin = 16.0;
+    final padding = MediaQuery.paddingOf(context);
+    final usableHeight = screen.height - padding.top - padding.bottom -
+        headerBudget - weekdayBudget - bottomNavBudget - appBarBudget - safeMargin;
+
+    final rawSlot = (usableHeight - bandGap * 2) / schedule.slotCount;
+    final slotHeight = rawSlot.clamp(compact ? 26.0 : 32.0, 70.0);
 
     final totalHeight = schedule.slotCount * slotHeight + bandGap * 2;
 
@@ -115,6 +147,8 @@ class _TimetablePageState extends State<TimetablePage> {
           onPrev: state.prevWeek,
           onNext: state.nextWeek,
           onToday: state.goToCurrentWeek,
+          semesters: state.semesters,
+          onSemesterSelected: state.selectSemester,
         ),
         // 星期栏：跟随网格一起水平滚动，所以自己不算滚动，只跟偏移。
         // 高度必须由外层 SizedBox 给定：Column 测量子项时给的是无界高度约束，
@@ -764,55 +798,83 @@ class _CourseBlock extends StatelessWidget {
                   left: 0,
                   top: 0,
                   bottom: 0,
-                  width: 3,
+                  width: 2,
                   child: Container(color: base),
                 ),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(dense ? 5 : 6, dense ? 3 : 5, 3, 3),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        course.name,
-                        maxLines: dense ? 2 : 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: dense ? nameFontSize - 1 : nameFontSize,
-                          height: 1.25,
-                          fontWeight: FontWeight.w600,
-                          color: colors.text,
-                        ),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    // ── 自适应 ────────────────────────────────
+                    //
+                    // 格子宽度直接决定一行能放几个汉字（≈ 宽度 / 字号）。
+                    // 窄格子里如果还按固定 11px 排，只能显示「模拟…」，
+                    // 所以按「至少能放 3.5 个字」反推字号，最多缩到 72%。
+                    final usable = constraints.maxWidth - (dense ? 8 : 9);
+                    final fitChars = usable / nameFontSize;
+                    final scale = fitChars >= 3.5
+                        ? 1.0
+                        : (fitChars / 3.5).clamp(0.55, 1.0);
+                    final nameSize = nameFontSize * scale;
+                    final locSize = locationFontSize * scale;
+
+                    // 高度决定课程名占几行：先扣掉地点/项目那一行。
+                    final hasLoc = showLocation &&
+                        session.location != null &&
+                        session.location!.isNotEmpty;
+                    final hasTopic = session.topic != null && session.topic!.isNotEmpty;
+                    final reserved = (hasLoc ? locSize * 1.35 + 3 : 0) +
+                        (hasTopic ? 9 * 1.3 + 2 : 0);
+                    final rowH = nameSize * 1.25;
+                    final nameRows =
+                        ((constraints.maxHeight - 6 - reserved) / rowH).floor().clamp(1, 4);
+
+                    return Padding(
+                      padding: EdgeInsets.fromLTRB(dense ? 3 : 4, 3, 2, 2),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            course.name,
+                            maxLines: nameRows,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: nameSize,
+                              height: 1.25,
+                              fontWeight: FontWeight.w600,
+                              color: colors.text,
+                            ),
+                          ),
+                          // 实验课：课程名下面显示本次实验项目。
+                          if (hasTopic && nameRows >= 2) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              session.topic!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 9 * scale,
+                                height: 1.3,
+                                color: colors.text.withValues(alpha: 0.85),
+                              ),
+                            ),
+                          ],
+                          if (hasLoc) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              '@${session.location!}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: locSize,
+                                height: 1.3,
+                                color: colors.text.withValues(alpha: 0.7),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
-                      // 实验课：在课程名下面显示本次的实验项目（格子小，只给一行）。
-                      if (!dense && session.topic != null && session.topic!.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          session.topic!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 9,
-                            height: 1.2,
-                            color: colors.text.withValues(alpha: 0.85),
-                          ),
-                        ),
-                      ],
-                      if (showLocation && !dense && session.location != null && session.location!.isNotEmpty) ...[
-                        const SizedBox(height: 3),
-                        Text(
-                          "@${session.location!}",
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: locationFontSize,
-                            height: 1.2,
-                            color: colors.text.withValues(alpha: 0.72),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+                    );
+                  },
                 ),
               ],
             ),

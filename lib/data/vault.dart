@@ -26,7 +26,7 @@ class AppSettings {
   const AppSettings({
     this.activeSemesterId = '',
     this.manualWeek,
-    this.showWeekend = true,
+    this.showWeekend = false,
     this.autoLockMinutes = 10,
     this.themeMode = 'light',
     this.accentColor = 0xFF0A84FF,

@@ -340,7 +340,7 @@ class AexpAdapter implements AcademicAdapter {
           startSlot: slot.$2,
           endSlot: slot.$3,
           weeks: {slot.$4},
-          location: place.isEmpty ? null : place,
+          location: _cleanLabPlace(place),
           teacher: teacher.isEmpty ? null : teacher,
           // 实验项目名就是这次课的具体内容，弹窗里要单独显示。
           topic: project.isEmpty ? null : project,
@@ -353,6 +353,38 @@ class AexpAdapter implements AcademicAdapter {
     return (courses.values.toList(), sessions);
   }
 
+  /// 清洗实验课地点。
+  ///
+  /// 教务系统返回的是层层拼接的全称：
+  ///   `东区东9综合实验楼东区综合实验楼3-48微机原理及单片机技术实验室`
+  /// 课表格子只有几十像素宽，必须压成能看的形式：
+  ///   `东9 3-48`
+  String? _cleanLabPlace(String? raw) {
+    if (raw == null) return null;
+    var t = normalizeText(raw);
+    if (t.isEmpty) return null;
+
+    // 去掉每条都重复的大区域前缀
+    t = t.replaceAll('东区', '').replaceAll('西区', '');
+
+    // 折叠连续重复的片段（"综合实验楼"出现两次）
+    final dup = RegExp(r'(.{4,}?)\1');
+    for (var i = 0; i < 3; i++) {
+      final next = t.replaceAllMapped(dup, (m) => m.group(1)!);
+      if (next == t) break;
+      t = next;
+    }
+
+    final building = RegExp(r'([东西南北])(\d+[A-Z]?)').firstMatch(t);
+    final room = RegExp(r'(\d+-\d+|\d{3,4})(?=[^\d]|$)').firstMatch(t);
+
+    final parts = <String>[];
+    if (building != null) parts.add('${building.group(1)}${building.group(2)}');
+    if (room != null) parts.add(room.group(1)!);
+    if (parts.isNotEmpty) return parts.join(' ');
+
+    return t.length <= 12 ? t : '${t.substring(0, 12)}…';
+  }
   /// 解析 `3周星期三7-8节` → (星期, 起始节, 结束节, 周次)。
   ///
   /// 注意这里是**单周单次**：`3周` 表示只在第 3 周上课，不是 1-3 周。

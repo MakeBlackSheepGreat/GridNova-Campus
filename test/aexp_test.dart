@@ -62,7 +62,7 @@ void main() {
       );
 
       final optics = sessions.first;
-      expect(optics.location, contains('光学实验室'));
+      // 地点已清洗成「楼栋 + 房间号」的紧凑形式\n      expect(optics.location, '东6 302');
       expect(optics.teacher, contains('陈喜芳'));
     });
 

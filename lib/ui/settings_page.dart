@@ -96,16 +96,6 @@ class SettingsPage extends StatelessWidget {
               value: state.showWeekend,
               onChanged: state.toggleWeekend,
             ),
-            _Divider(),
-            _SwitchTile(
-              icon: Icons.view_compact_outlined,
-              title: '紧凑密度',
-              subtitle: '每个节次占更少高度，一屏看到更多课',
-              value: settings.density == 'compact',
-              onChanged: (v) => state.updateSettings(
-                settings.copyWith(density: v ? 'compact' : 'standard'),
-              ),
-            ),
           ],
         ),
 

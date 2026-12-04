@@ -25,6 +25,8 @@ class WeekHeader extends StatefulWidget {
     required this.onPrev,
     required this.onNext,
     required this.onToday,
+    this.semesters = const [],
+    this.onSemesterSelected,
   });
 
   final Semester? semester;
@@ -35,6 +37,9 @@ class WeekHeader extends StatefulWidget {
   final VoidCallback onPrev;
   final VoidCallback onNext;
   final VoidCallback onToday;
+  /// 可选的历史学期列表。
+  final List<Semester> semesters;
+  final ValueChanged<String>? onSemesterSelected;
 
   @override
   State<WeekHeader> createState() => _WeekHeaderState();
@@ -124,27 +129,15 @@ class _WeekHeaderState extends State<WeekHeader> {
                 const Spacer(),
                 if (sem != null)
                   Flexible(
-                    child: Text(
-                      sem.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.right,
-                      style: AppTheme.caption.copyWith(
-                        fontSize: 10,
-                        color: AppTheme.textTertiary,
-                      ),
+                    child: _SemesterPicker(
+                      current: sem,
+                      semesters: widget.semesters,
+                      onSelected: widget.onSemesterSelected,
                     ),
                   ),
+
                 const SizedBox(width: 8),
-                _MiniIconButton(
-                  icon: Icons.chevron_left_rounded,
-                  onTap: widget.week > 1 ? widget.onPrev : null,
-                ),
-                const SizedBox(width: 4),
-                _MiniIconButton(
-                  icon: Icons.chevron_right_rounded,
-                  onTap: widget.week < widget.totalWeeks ? widget.onNext : null,
-                ),
+
               ],
             ),
           ),
@@ -204,31 +197,85 @@ class _WeekHeaderState extends State<WeekHeader> {
   }
 }
 
-class _MiniIconButton extends StatelessWidget {
-  const _MiniIconButton({required this.icon, this.onTap});
+/// 学期下拉选择器：可在历史学期之间切换。
+///
+/// 同步不会删除旧学期的数据，所以这里列出所有抓过的学期，
+/// 用户能回看以前的课表。
+class _SemesterPicker extends StatelessWidget {
+  const _SemesterPicker({
+    required this.current,
+    required this.semesters,
+    this.onSelected,
+  });
 
-  final IconData icon;
-  final VoidCallback? onTap;
+  final Semester current;
+  final List<Semester> semesters;
+  final ValueChanged<String>? onSelected;
 
   @override
   Widget build(BuildContext context) {
-    final enabled = onTap != null;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 28,
-        height: 28,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: AppTheme.surfaceHigh,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: AppTheme.outline),
-        ),
-        child: Icon(
-          icon,
-          size: 17,
-          color: enabled ? AppTheme.textSecondary : AppTheme.textTertiary.withValues(alpha: 0.4),
-        ),
+    // 只有一个学期时不做成下拉，避免出现点了没反应的控件
+    if (semesters.length <= 1 || onSelected == null) {
+      return Text(
+        current.name,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.right,
+        style: AppTheme.caption.copyWith(fontSize: 10, color: AppTheme.textTertiary),
+      );
+    }
+
+    return PopupMenuButton<String>(
+      tooltip: '切换学期',
+      initialValue: current.id,
+      onSelected: onSelected,
+      offset: const Offset(0, 28),
+      color: AppTheme.surfaceHigh,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: AppTheme.outline),
+      ),
+      itemBuilder: (context) => [
+        for (final s in semesters)
+          PopupMenuItem<String>(
+            value: s.id,
+            height: 40,
+            child: Row(
+              children: [
+                Icon(
+                  s.id == current.id ? Icons.check_rounded : Icons.circle_outlined,
+                  size: 14,
+                  color: s.id == current.id ? AppTheme.accent : AppTheme.textTertiary,
+                ),
+                const SizedBox(width: 9),
+                Flexible(
+                  child: Text(
+                    s.name,
+                    style: AppTheme.body.copyWith(
+                      fontSize: 12.5,
+                      fontWeight: s.id == current.id ? FontWeight.w600 : FontWeight.w400,
+                      color: s.id == current.id ? AppTheme.accent : AppTheme.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              current.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTheme.caption.copyWith(fontSize: 10, color: AppTheme.textTertiary),
+            ),
+          ),
+          const SizedBox(width: 3),
+          Icon(Icons.expand_more_rounded, size: 14, color: AppTheme.textTertiary),
+        ],
       ),
     );
   }
