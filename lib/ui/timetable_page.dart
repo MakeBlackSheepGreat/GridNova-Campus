@@ -144,7 +144,7 @@ class _TimetablePageState extends State<TimetablePage> {
     const weekdayBudget = 34.0;   // 星期栏
     const bottomNavBudget = 96.0; // M3 NavigationBar 80 + 余量
     const appBarBudget = 0.0;     // 课表页无 AppBar
-    const safeMargin = 12.0;      // 留够余量，避免不同机型底栏高度差异导致溢出
+    const safeMargin = 28.0;      // 余量：不同机型底栏/状态栏高度有差异，留够才不会溢出
     final padding = MediaQuery.paddingOf(context);
     final usableHeight = screen.height - padding.top - padding.bottom -
         headerBudget - weekdayBudget - bottomNavBudget - appBarBudget - safeMargin;
@@ -205,9 +205,26 @@ class _TimetablePageState extends State<TimetablePage> {
             ),
           ),
         ),
-        Expanded(
+        // 左右滑动切换周：横滑比横向滚动更符合「翻页」直觉。
+        // 课表本身不再横向滚动（列宽严格均分，一定放得下）。
+        GestureDetector(
+          onHorizontalDragEnd: (details) {
+            final v = details.primaryVelocity ?? 0;
+            if (v > 200) {
+              HapticFeedback.selectionClick();
+              state.prevWeek();
+            } else if (v < -200) {
+              HapticFeedback.selectionClick();
+              state.nextWeek();
+            }
+          },
+          child: Expanded(
+            child: Scrollbar(
           child: Scrollbar(
             child: SingleChildScrollView(
+              // 禁用垂直滚动：12 节已按可用高度均分，没有内容可滚，
+              // 留着只会让页面能轻微上下拖，手感很怪。
+              physics: const NeverScrollableScrollPhysics(),
               padding: const EdgeInsets.only(bottom: 6),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -263,6 +280,8 @@ class _TimetablePageState extends State<TimetablePage> {
               ),
             ),
           ),
+        ),
+        ),
         ),
       ],
     );
