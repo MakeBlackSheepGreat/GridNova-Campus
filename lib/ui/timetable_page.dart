@@ -35,8 +35,6 @@ class TimetablePage extends StatefulWidget {
 
 class _TimetablePageState extends State<TimetablePage>
     with SingleTickerProviderStateMixin {
-  final ScrollController _hController = ScrollController();
-
   /// 周切换用 PageView 承载：跟手、回弹、相邻页预览全部原生支持，
   /// 比手工做 Transform 位移可靠得多。
   late final PageController _pageController;
@@ -55,7 +53,6 @@ class _TimetablePageState extends State<TimetablePage>
 
   @override
   void dispose() {
-    _hController.dispose();
     _pageController.dispose();
     super.dispose();
   }
@@ -196,30 +193,13 @@ class _TimetablePageState extends State<TimetablePage>
           height: 34,
           child: Padding(
             padding: const EdgeInsets.only(left: gutterWidth),
-            child: ClipRect(
-              child: AnimatedBuilder(
-                animation: _hController,
-                builder: (context, child) {
-                  final dx = _hController.hasClients ? _hController.offset : 0.0;
-                  return Transform.translate(offset: Offset(-dx, 0), child: child);
-                },
-                child: OverflowBox(
-                  alignment: Alignment.centerLeft,
-                  minWidth: contentWidth,
-                  maxWidth: contentWidth,
-                  child: SizedBox(
-                    width: contentWidth,
-                    child: _WeekdayBar(
-                      week: state.selectedWeek,
-                      semester: semester,
-                      days: days,
-                      today: DateTime.now(),
-                      gutterWidth: 0,
-                      columnWidth: colWidth,
-                    ),
-                  ),
-                ),
-              ),
+            child: _WeekdayBar(
+              week: state.selectedWeek,
+              semester: semester,
+              days: days,
+              today: DateTime.now(),
+              gutterWidth: 0,
+              columnWidth: colWidth,
             ),
           ),
         ),
@@ -258,7 +238,6 @@ class _TimetablePageState extends State<TimetablePage>
                       contentWidth: contentWidth,
                       totalHeight: totalHeight,
                       showWeekend: showWeekend,
-                      hController: _hController,
                       todayColumn: _todayColumn(showWeekend),
                       buildBlocks: (w) => _buildBlocks(
                         state: state,
@@ -470,7 +449,6 @@ class _WeekPage extends StatelessWidget {
     required this.totalHeight,
     required this.showWeekend,
     required this.buildBlocks,
-    required this.hController,
     required this.todayColumn,
   });
 
@@ -485,7 +463,6 @@ class _WeekPage extends StatelessWidget {
   final double totalHeight;
   final bool showWeekend;
   final List<Widget> Function(int week) buildBlocks;
-  final ScrollController hController;
   final int? todayColumn;
 
   @override
@@ -506,7 +483,6 @@ class _WeekPage extends StatelessWidget {
           child: SizedBox(
             height: totalHeight,
             child: SingleChildScrollView(
-              controller: hController,
               scrollDirection: Axis.horizontal,
               physics: const NeverScrollableScrollPhysics(),
               child: SizedBox(
