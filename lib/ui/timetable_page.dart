@@ -114,8 +114,6 @@ class _TimetablePageState extends State<TimetablePage> {
     const bandGap = 8.0;
 
     final screen = MediaQuery.sizeOf(context);
-    final settings = state.repository?.document.settings;
-    final compact = (settings?.density ?? 'standard') == 'compact';
 
     // 宽度：优先均分。
     //
@@ -139,19 +137,22 @@ class _TimetablePageState extends State<TimetablePage> {
     //
     // 拿不到精确可用高度（外层还有 AppBar / 周次头 / 底栏），
     // 按屏幕高度减固定开销估算，留余量避免溢出。
-    const headerBudget = 70.0;    // 周次头两行
-    const weekdayBudget = 40.0;   // 星期栏
-    const bottomNavBudget = 76.0; // 底部导航
-    const appBarBudget = 56.0;    // 顶栏
-    const safeMargin = 16.0;
+    // 各项开销必须和真实布局对得上，否则底部会留白或溢出。
+    //
+    // 课表页**没有 AppBar**（顶栏已并入周次头），所以 appBarBudget = 0。
+    const headerBudget = 70.0;    // 周次头：38 + 32
+    const weekdayBudget = 34.0;   // 星期栏
+    const bottomNavBudget = 96.0; // M3 NavigationBar 80 + 余量
+    const appBarBudget = 0.0;     // 课表页无 AppBar
+    const safeMargin = 12.0;      // 留够余量，避免不同机型底栏高度差异导致溢出
     final padding = MediaQuery.paddingOf(context);
     final usableHeight = screen.height - padding.top - padding.bottom -
         headerBudget - weekdayBudget - bottomNavBudget - appBarBudget - safeMargin;
 
+    // 不设下限：屏幕再小也优先「12 节全部可见」，挤一点比溢出好。
+    // 上限 80 只是防止超高分屏把每节拉得过长。
     final rawSlot = (usableHeight - bandGap * 2) / schedule.slotCount;
-    // 上限压到 46：原来 70 会让每讲占掉半屏，12 节必然溢出。
-    // 撑满：上限放到 80，让 12 节均分整个可用高度，不留底部空白。
-    final slotHeight = rawSlot.clamp(compact ? 20.0 : 24.0, 80.0);
+    final slotHeight = rawSlot.clamp(14.0, 80.0);
     final totalHeight = schedule.slotCount * slotHeight + bandGap * 2;
     return Column(
       children: [
@@ -207,7 +208,7 @@ class _TimetablePageState extends State<TimetablePage> {
         Expanded(
           child: Scrollbar(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.only(bottom: 24),
+              padding: const EdgeInsets.only(bottom: 6),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -854,19 +855,20 @@ class _CourseBlock extends StatelessWidget {
                     }
 
                     final locSize = hasLoc
-                        ? fitFontSize(locText, locationFontSize, 6.5)
+                        ? fitFontSize(locText, locationFontSize, 8.5)
                         : locationFontSize;
-
                     final fitChars = usable / nameFontSize;
                     final nameScale =
                         fitChars >= 3.5 ? 1.0 : (fitChars / 3.5).clamp(0.6, 1.0);
                     final nameSize = nameFontSize * nameScale;
 
+                    // 行数上限 4：课程名占满后必须给地点留位置，
+                    // 否则地点被挤出格子，界面出现 OVERFLOWED 提示条。
                     final rowH = nameSize * 1.25;
-                    final reserved = hasLoc ? locSize * 1.3 + 3 : 0;
-                    final nameRows = ((constraints.maxHeight - 6 - reserved) / rowH)
+                    final reserved = hasLoc ? locSize * 1.35 + 4 : 0;
+                    final nameRows = ((constraints.maxHeight - 8 - reserved) / rowH)
                         .floor()
-                        .clamp(1, 5);
+                        .clamp(1, 4);
 
                     return ClipRect(
                       child: Padding(
@@ -890,7 +892,7 @@ class _CourseBlock extends StatelessWidget {
                             const SizedBox(height: 3),
                             Text(
                               locText,
-                              maxLines: 1,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: locSize,

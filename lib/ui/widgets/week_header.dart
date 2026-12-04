@@ -1,11 +1,10 @@
-/// 课表页顶部：周次导航。
+/// 课表页顶部：周次导航 + 学期切换 + 页面动作。
 ///
-/// 设计目标是**尽量不占垂直空间**——手机上一屏能看到的课越多越好。
-/// 所以压成两行：
-///   1. 「第 14 周 [本周]」+ 左右箭头（高度 40）
-///   2. 细周次选择条（高度 34，可横滑）
+/// 布局只有两行，尽量不占垂直空间：
+///   1. 「第 14 周」+ 学期下拉 + 样式/同步按钮（38）
+///   2. 细周次选择条（32）
 ///
-/// 学期名不再单独占一行，挪到周次条右侧的小字里。
+/// 课表页没有 AppBar，所以样式与同步按钮放在第一行右侧。
 library;
 
 import 'package:flutter/material.dart';
@@ -40,11 +39,14 @@ class WeekHeader extends StatefulWidget {
   final VoidCallback onPrev;
   final VoidCallback onNext;
   final VoidCallback onToday;
+
   /// 可选的历史学期列表。
   final List<Semester> semesters;
   final ValueChanged<String>? onSemesterSelected;
+
   /// 打开课表样式弹窗。
   final VoidCallback? onOpenStyle;
+
   /// 同步教务系统。
   final VoidCallback? onSync;
   final bool syncing;
@@ -91,34 +93,45 @@ class _WeekHeaderState extends State<WeekHeader> {
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        // 第一行：周次 + 本周 + 箭头
+        // ── 第一行 ──────────────────────────────────────────
         SizedBox(
           height: 38,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Text(
                   '第 ${widget.week} 周',
-                  style: AppTheme.titleLarge.copyWith(fontSize: 20, height: 1.1),
+                  style: AppTheme.titleLarge.copyWith(fontSize: 19, height: 1.1),
                 ),
-                const Spacer(),
-                if (sem != null)
-                  Flexible(
-                    child: _SemesterPicker(
-                      current: sem,
-                      semesters: widget.semesters,
-                      onSelected: widget.onSemesterSelected,
-                    ),
-                  ),
-                const SizedBox(width: 6),
-                // 课表页没有 AppBar，样式与同步按钮放在这一行，
-                // 不再单独占一条 56px 的顶栏。
+                const SizedBox(width: 8),
+
+                // 学期名占中间剩余宽度。
+                //
+                // 这里必须用 Expanded（参与弹性分配），不能用
+                // Spacer + Flexible 组合——那样文字会拿到无界宽度，
+                // 被渲染成一条竖线。
+                Expanded(
+                  child: sem == null
+                      ? const SizedBox.shrink()
+                      : Align(
+                          alignment: Alignment.centerRight,
+                          child: _SemesterPicker(
+                            current: sem,
+                            semesters: widget.semesters,
+                            onSelected: widget.onSemesterSelected,
+                          ),
+                        ),
+                ),
+
+                const SizedBox(width: 4),
                 if (widget.onOpenStyle != null)
-                  _HeaderIconButton(icon: Icons.tune_rounded, onTap: widget.onOpenStyle),
-                const SizedBox(width: 2),
+                  _HeaderIconButton(
+                    icon: Icons.tune_rounded,
+                    onTap: widget.onOpenStyle,
+                  ),
                 if (widget.onSync != null)
                   _HeaderIconButton(
                     icon: Icons.sync_rounded,
@@ -130,13 +143,13 @@ class _WeekHeaderState extends State<WeekHeader> {
           ),
         ),
 
-        // 第二行：细周次条
+        // ── 第二行：细周次条 ────────────────────────────────
         SizedBox(
           height: 32,
           child: ListView.builder(
             controller: _chips,
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
             itemCount: widget.totalWeeks,
             itemBuilder: (context, index) {
               final w = index + 1;
@@ -162,32 +175,46 @@ class _WeekHeaderState extends State<WeekHeader> {
                         ? Border.all(color: AppTheme.accent.withValues(alpha: 0.4))
                         : null,
                   ),
-                  child: Text(
-                    '$w',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      color: selected
-                          ? Colors.white
-                          : (current ? AppTheme.accent : AppTheme.textTertiary),
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '$w',
+                        style: TextStyle(
+                          fontSize: 11,
+                          height: 1.05,
+                          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                          color: selected
+                              ? Colors.white
+                              : (current ? AppTheme.accent : AppTheme.textTertiary),
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      // 当前周加个小圆点，没选中也能一眼找到
+                      if (current)
+                        Container(
+                          width: 3,
+                          height: 3,
+                          margin: const EdgeInsets.only(top: 1),
+                          decoration: BoxDecoration(
+                            color: selected ? Colors.white : AppTheme.accent,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               );
             },
           ),
         ),
-        const SizedBox(height: 2),
       ],
     );
   }
 }
 
-/// 学期下拉选择器：可在历史学期之间切换。
-///
-/// 同步不会删除旧学期的数据，所以这里列出所有抓过的学期，
-/// 用户能回看以前的课表。
+/// 学期下拉选择器。
 class _SemesterPicker extends StatelessWidget {
   const _SemesterPicker({
     required this.current,
@@ -201,14 +228,14 @@ class _SemesterPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 只有一个学期时不做成下拉，避免出现点了没反应的控件
+    // 只有一个学期时不做成下拉，避免点了没反应的控件
     if (semesters.length <= 1 || onSelected == null) {
       return Text(
         current.name,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         textAlign: TextAlign.right,
-        style: AppTheme.caption.copyWith(fontSize: 10, color: AppTheme.textTertiary),
+        style: AppTheme.caption.copyWith(fontSize: 10.5, color: AppTheme.textTertiary),
       );
     }
 
@@ -216,11 +243,10 @@ class _SemesterPicker extends StatelessWidget {
       tooltip: '切换学期',
       initialValue: current.id,
       onSelected: onSelected,
-      offset: const Offset(-140, 30),
+      offset: const Offset(-120, 28),
       color: AppTheme.surfaceHigh,
-      // 菜单宽度不能跟着触发按钮走——按钮很窄，学期名会被截断。
-      // 给固定最小宽度，保证「2026-2027学年第一学期」完整显示。
-      constraints: const BoxConstraints(minWidth: 230, maxWidth: 300),
+      // 菜单宽度不能跟着触发按钮走，否则学期名会被截断
+      constraints: const BoxConstraints(minWidth: 240, maxWidth: 300),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(color: AppTheme.outline),
@@ -229,7 +255,7 @@ class _SemesterPicker extends StatelessWidget {
         for (final s in semesters)
           PopupMenuItem<String>(
             value: s.id,
-            height: 40,
+            height: 42,
             child: Row(
               children: [
                 Icon(
@@ -238,9 +264,11 @@ class _SemesterPicker extends StatelessWidget {
                   color: s.id == current.id ? AppTheme.accent : AppTheme.textTertiary,
                 ),
                 const SizedBox(width: 9),
-                Flexible(
+                Expanded(
                   child: Text(
                     s.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: AppTheme.body.copyWith(
                       fontSize: 12.5,
                       fontWeight: s.id == current.id ? FontWeight.w600 : FontWeight.w400,
@@ -255,15 +283,19 @@ class _SemesterPicker extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          // Flexible 在这里是安全的：外层 Expanded 已经给了确定宽度
           Flexible(
             child: Text(
               current.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppTheme.caption.copyWith(fontSize: 10, color: AppTheme.textTertiary),
+              style: AppTheme.caption.copyWith(
+                fontSize: 10.5,
+                color: AppTheme.textTertiary,
+              ),
             ),
           ),
-          const SizedBox(width: 3),
+          const SizedBox(width: 2),
           Icon(Icons.expand_more_rounded, size: 14, color: AppTheme.textTertiary),
         ],
       ),
