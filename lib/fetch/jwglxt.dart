@@ -41,6 +41,9 @@ class JwglxtAdapter implements AcademicAdapter {
   // 功能模块代码
   static const String _modTimetable = 'N2151';
   static const String _modExams = 'N358105';
+
+  /// 部分部署把考试功能挂在 N105515 下，两个都试。
+  static const String _modExamsAlt = 'N105515';
   static const String _modProfile = 'N100801';
 
   Uri _u(String base, String path) {
@@ -115,6 +118,12 @@ class JwglxtAdapter implements AcademicAdapter {
 
     ctx.report(0.1, '读取当前学期');
     final term = await _resolveTerm(ctx, base, semester);
+
+    // 校历：拿各学期的真实开学日。
+    // 拿不到就退回 _guessSemester 的推算值，不影响主流程。
+    ctx.report(0.15, '读取校历');
+    final calendar = await _fetchCalendar(ctx, base, now);
+    if (calendar.isNotEmpty) _calendar = calendar;
 
     // 学籍
     try {
@@ -887,39 +896,48 @@ class JwglxtAdapter implements AcademicAdapter {
 
     // 考试接口不接受空学年学期（会返回 901 空响应），所以先按当前学期查；
     // 拿不到再退到「上学期」——开学初的考试安排常常挂在上一个学期。
-    final uri = Uri.parse('$base/kwgl/kscx_cxXsksxxIndex.html?doType=query&gnmkdm=$_modExams');
+    //
+    // 模块号在不同部署下不一致（N358105 / N105515），两个都试一遍。
     final attempts = <(String, String)>[
       (term.$1, term.$2),
       (term.$1, term.$2 == '3' ? '12' : '3'),
     ];
+    final mods = [_modExams, _modExamsAlt];
 
     HttpResult? res;
     final tried = <String>[];
-    for (final t in attempts) {
-      final r = await ctx.session.postForm(
-        uri,
-        {
-          'xnm': t.$1,
-          'xqm': t.$2,
-          '_search': 'false',
-          'nd': '${DateTime.now().millisecondsSinceEpoch}',
-          'queryModel.showCount': '300',
-          'queryModel.currentPage': '1',
-          'queryModel.sortName': '',
-          'queryModel.sortOrder': 'asc',
-        },
-        headers: {
-          'Referer': '$base/kwgl/kscx_cxXsksxxIndex.html?gnmkdm=$_modExams',
-          'X-Requested-With': 'XMLHttpRequest',
-          'Accept': 'application/json, text/javascript, */*; q=0.01',
-        },
-      );
-      tried.add('${t.$1}/${t.$2} → HTTP ${r.statusCode}');
-      if (r.isOk) {
-        res = r;
-        break;
+    for (final mod in mods) {
+      final uri = Uri.parse(
+          '$base/kwgl/kscx_cxXsksxxIndex.html?doType=query&gnmkdm=$mod');
+      for (final t in attempts) {
+        final r = await ctx.session.postForm(
+          uri,
+          {
+            'xnm': t.$1,
+            'xqm': t.$2,
+            '_search': 'false',
+            'nd': '${DateTime.now().millisecondsSinceEpoch}',
+            'queryModel.showCount': '300',
+            'queryModel.currentPage': '1',
+            'queryModel.sortName': '',
+            'queryModel.sortOrder': 'asc',
+          },
+          headers: {
+            'Referer': '$base/kwgl/kscx_cxXsksxxIndex.html?gnmkdm=$mod',
+            'X-Requested-With': 'XMLHttpRequest',
+            'Accept': 'application/json, text/javascript, */*; q=0.01',
+          },
+        );
+        tried.add('$mod ${t.$1}/${t.$2} → HTTP ${r.statusCode}');
+        if (r.isOk) {
+          res = r;
+          break;
+        }
       }
+      if (res != null) break;
     }
+    final uri = Uri.parse(
+        '$base/kwgl/kscx_cxXsksxxIndex.html?doctype=query&gnmkdm=$_modExams');
 
     if (res == null) {
       final last = tried.isEmpty ? '' : tried.last;
@@ -1088,11 +1106,110 @@ class JwglxtAdapter implements AcademicAdapter {
     return (date, tm?.group(1), tm?.group(2));
   }
 
+  /// 从教务系统读取校历，拿到各学期的真实起止日期。
+  ///
+  /// 正方有 `xqlb`（学期列表）接口，返回每个学期的开学日与结束日。
+  /// 拿不到时返回空表，调用方退回 _guessSemester 的推算值。
+  ///
+  /// 这一步很重要：`_guessSemester` 把秋季开学日硬编码成 9 月 1 日，
+  /// 但实际开学日每年都不同（2026 年是 9 月 7 日），
+  /// 差一周就会让「第 14 周」错位成第 13 或 15 周。
+  Future<Map<String, Semester>> _fetchCalendar(
+    FetchContext ctx,
+    String base,
+    DateTime now,
+  ) async {
+    final out = <String, Semester>{};
+
+    // 正方不同版本路径与模块号差异很大，逐个尝试。
+    // 实测 SWUST：/xqlb 与 /jcxx 都 404，只有 /xtgl/index_cxXqlb.html 存在，
+    // 但带 gnmkdm=N2151 会返回「警告提示」错误页，所以先试无参数版本。
+    const candidates = [
+      ('/xtgl/index_cxXqlb.html', ''),
+      ('/xtgl/index_cxXqlb.html', '?gnmkdm=N2151'),
+      ('/xqlb/xqlb_cxXqlb.html', ''),
+      ('/jcxx/xqlb_cxXqlb.html', ''),
+    ];
+
+    for (final (path, query) in candidates) {
+      try {
+        final uri = Uri.parse('$base$path$query');
+        final res = await ctx.session.postForm(
+          uri,
+          {'xnm': '', 'xqm': ''},
+          headers: {'Referer': uri.toString()},
+        );
+        if (!res.isOk) continue;
+
+        final json = res.json;
+        if (json is! Map) continue;
+
+        // 常见结构：{"xqlbList":[{"xnm":"2026","xqm":"3","xqkssj":"2026-09-07",...}]}
+        final list = json['xqlbList'] ?? json['items'] ?? json['rows'];
+        if (list is! List) continue;
+
+        for (final item in list) {
+          if (item is! Map) continue;
+          final xnm = (item['xnm'] ?? '').toString();
+          final xqm = (item['xqm'] ?? '').toString();
+          final startText = (item['xqkssj'] ?? item['qsrq'] ?? item['startDate'] ?? '').toString();
+          final endText = (item['xqjssj'] ?? item['jsrq'] ?? item['endDate'] ?? '').toString();
+          if (xnm.isEmpty || xqm.isEmpty) continue;
+
+          final start = _parseDate(startText);
+          if (start == null) continue;
+          final end = _parseDate(endText);
+
+          final idx = _xqmToSemesterIndex(int.tryParse(xqm) ?? 3);
+          final id = '$xnm-${int.parse(xnm) + 1}-$idx';
+          // 周数：结束日到开学日之间有多少整周
+          final weeks = end == null
+              ? 20
+              : ((end.difference(start).inDays) / 7).ceil().clamp(16, 26);
+
+          out[id] = Semester(
+            id: id,
+            name: '$xnm-${int.parse(xnm) + 1}学年'
+                '${idx == 1 ? '第一' : idx == 2 ? '第二' : '第三'}学期',
+            startDate: DateTime(start.year, start.month, start.day),
+            totalWeeks: weeks,
+          );
+        }
+        if (out.isNotEmpty) return out;
+      } catch (_) {
+        // 换下一个路径
+      }
+    }
+    return out;
+  }
+
+  /// 解析 `2026-09-07` / `2026/9/7` / `2026年9月7日` 这几种日期格式。
+  DateTime? _parseDate(String text) {
+    if (text.trim().isEmpty) return null;
+    final m = RegExp(r'(\d{4})\D{1,2}(\d{1,2})\D{1,2}(\d{1,2})').firstMatch(text);
+    if (m == null) return null;
+    final y = int.tryParse(m.group(1)!);
+    final mo = int.tryParse(m.group(2)!);
+    final d = int.tryParse(m.group(3)!);
+    if (y == null || mo == null || d == null) return null;
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+    return DateTime(y, mo, d);
+  }
+  /// 从教务读到的校历（semesterId → 学期元数据）。
+  Map<String, Semester> _calendar = const {};
+
+  /// 学期元数据。
+  ///
+  /// 优先用校历里的真实开学日；读不到才走下面的硬编码推算。
+  /// 硬编码的近似值（秋 9/1、春 2/23）与实际开学日可能差一周，
+  /// 会让「第 14 周」错位成第 13 或 15 周。
   Semester _guessSemester(String semesterId, DateTime now) {
+    final known = _calendar[semesterId];
+    if (known != null) return known;
+
     final m = RegExp(r'(\d{4})-(\d{4})-(\d)').firstMatch(semesterId);
     final year = m != null ? int.parse(m.group(1)!) : now.year;
     final idx = m != null ? int.parse(m.group(3)!) : (now.month >= 8 ? 1 : 2);
-    // 秋季学期大约 9 月 1 日开学，春季大约 2 月下旬。
     final start = idx == 1 ? DateTime(year, 9, 1) : DateTime(year + 1, 2, 23);
     return Semester(
       id: semesterId,
