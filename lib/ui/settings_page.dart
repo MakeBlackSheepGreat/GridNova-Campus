@@ -85,16 +85,63 @@ class SettingsPage extends StatelessWidget {
           ],
         ),
 
-        // 显示
-        const SectionLabel('显示'),
+        // 外观：主题与全局字号是全局设置，作用于整个应用，
+        // 所以放设置页而不是课表页。课表页只管课表自己的参数。
+        const SectionLabel('外观'),
         _Card(
           children: [
-            _SwitchTile(
-              icon: Icons.weekend_outlined,
-              title: '显示周末',
-              subtitle: '课表展示周六、周日两列',
-              value: state.showWeekend,
-              onChanged: state.toggleWeekend,
+            _Tile(
+              icon: Icons.brightness_6_outlined,
+              title: '主题',
+              subtitle: switch (state.themeMode) {
+                'light' => '浅色',
+                'dark' => '深色',
+                _ => '跟随系统',
+              },
+              onTap: () => _pickTheme(context, state),
+            ),
+            _Divider(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.format_size_rounded,
+                          size: 19, color: AppTheme.textSecondary),
+                      const SizedBox(width: 14),
+                      Text('全局字号', style: AppTheme.body.copyWith(fontSize: 14)),
+                      const Spacer(),
+                      Text(
+                        '${(settings.fontScale * 100).round()}%',
+                        style: AppTheme.body.copyWith(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.accent,
+                        ),
+                      ),
+                    ],
+                  ),
+                  SliderTheme(
+                    data: SliderTheme.of(context).copyWith(
+                      trackHeight: 3,
+                      thumbShape:
+                          const RoundSliderThumbShape(enabledThumbRadius: 7),
+                      overlayShape:
+                          const RoundSliderOverlayShape(overlayRadius: 14),
+                    ),
+                    child: Slider(
+                      value: settings.fontScale.clamp(0.85, 1.30),
+                      min: 0.85,
+                      max: 1.30,
+                      divisions: 9,
+                      onChanged: (v) =>
+                          state.updateAppearance(fontScale: v),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -330,6 +377,59 @@ class SettingsPage extends StatelessWidget {
     await state.updateSemester(sem.copyWith(totalWeeks: value));
   }
 
+  /// 选择主题模式（浅色 / 深色 / 跟随系统）。
+  Future<void> _pickTheme(BuildContext context, AppState state) async {
+    final options = <(String, String, IconData)>[
+      ('light', '浅色', Icons.light_mode_outlined),
+      ('dark', '深色', Icons.dark_mode_outlined),
+      ('system', '跟随系统', Icons.brightness_auto_outlined),
+    ];
+
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => Container(
+        decoration: BoxDecoration(
+          color: AppTheme.surfaceHigh,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(left: 4, bottom: 12),
+              child: Text('主题', style: AppTheme.title.copyWith(fontSize: 16)),
+            ),
+            for (final (value, label, icon) in options)
+              InkWell(
+                onTap: () => Navigator.of(sheetContext).pop(value),
+                borderRadius: BorderRadius.circular(10),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 8, vertical: 13),
+                  child: Row(
+                    children: [
+                      Icon(icon, size: 20, color: AppTheme.textSecondary),
+                      const SizedBox(width: 14),
+                      Text(label, style: AppTheme.body.copyWith(fontSize: 14.5)),
+                      const Spacer(),
+                      if (state.themeMode == value)
+                        Icon(Icons.check_rounded,
+                            size: 19, color: AppTheme.accent),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+
+    if (picked != null) state.updateAppearance(themeMode: picked);
+  }
+
   Future<void> _pickAutoLock(BuildContext context, AppState state, AppSettings settings) async {
     final value = await showModalBottomSheet<int>(
       context: context,
@@ -562,51 +662,3 @@ class _Tile extends StatelessWidget {
   }
 }
 
-class _SwitchTile extends StatelessWidget {
-  const _SwitchTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () => onChanged(!value),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(
-          children: [
-            Icon(icon, size: 18, color: AppTheme.textSecondary),
-            const SizedBox(width: 13),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: AppTheme.body.copyWith(fontSize: 14)),
-                  const SizedBox(height: 3),
-                  Text(subtitle, style: AppTheme.caption.copyWith(fontSize: 11, color: AppTheme.textTertiary)),
-                ],
-              ),
-            ),
-            Switch.adaptive(
-              value: value,
-              activeThumbColor: AppTheme.accent,
-              onChanged: onChanged,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// 主题模式选择（深色 / 浅色 / 跟随系统）。

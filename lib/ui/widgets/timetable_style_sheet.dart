@@ -124,23 +124,6 @@ class _TimetableStyleSheet extends StatelessWidget {
                 onChanged: (v) => state.toggleWeekend(v),
               ),
 
-
-              const SizedBox(height: 8),
-              const _GroupLabel('外观'),
-              _ThemeRow(
-                current: state.themeMode,
-                onChanged: (m) => state.updateAppearance(themeMode: m),
-              ),
-              _SliderRow(
-                icon: Icons.format_size_rounded,
-                title: '全局字号',
-                value: state.fontScale,
-                min: 0.85,
-                max: 1.30,
-                divisions: 9,
-                display: '${(state.fontScale * 100).round()}%',
-                onChanged: (v) => state.updateAppearance(fontScale: v),
-              ),
             ],
           ),
         );
@@ -287,64 +270,3 @@ class _SwitchRow extends StatelessWidget {
   }
 }
 
-class _ThemeRow extends StatelessWidget {
-  const _ThemeRow({required this.current, required this.onChanged});
-
-  final String current;
-  final ValueChanged<String> onChanged;
-
-  static const _options = [
-    ('dark', '深色', Icons.dark_mode_outlined),
-    ('light', '浅色', Icons.light_mode_outlined),
-    ('system', '跟随系统', Icons.brightness_auto_outlined),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-      child: Row(
-        children: [
-          for (final (value, label, icon) in _options) ...[
-            Expanded(
-              child: GestureDetector(
-                onTap: () => onChanged(value),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 9),
-                  decoration: BoxDecoration(
-                    color: current == value
-                        ? AppTheme.accent.withValues(alpha: 0.14)
-                        : AppTheme.surface,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: current == value ? AppTheme.accent : AppTheme.outline,
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      Icon(
-                        icon,
-                        size: 16,
-                        color: current == value ? AppTheme.accent : AppTheme.textTertiary,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        label,
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: current == value ? FontWeight.w600 : FontWeight.w400,
-                          color: current == value ? AppTheme.accent : AppTheme.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            if (value != _options.last.$1) const SizedBox(width: 7),
-          ],
-        ],
-      ),
-    );
-  }
-}
