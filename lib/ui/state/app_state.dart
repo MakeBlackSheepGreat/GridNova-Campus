@@ -251,12 +251,16 @@ class AppState extends ChangeNotifier {
   double get cardOpacity => _repository?.document.settings.cardOpacity ?? 1.0;
 
   /// 切换当前查看的学期。
+  /// 切换当前查看的学期。
   Future<void> selectSemester(String semesterId) async {
     final repo = _repository;
     if (repo == null) return;
     repo.document.settings =
         repo.document.settings.copyWith(activeSemesterId: semesterId);
     _selectedWeek = currentWeek;
+    // 诊断：确认选中学期与数据是否对得上
+    final sessions = repo.sessionsOf(semesterId);
+    debugPrint('[semester] 切到 $semesterId，该学期 session 数 = ${sessions.length}');
     notifyListeners();
     await _vault?.save();
   }

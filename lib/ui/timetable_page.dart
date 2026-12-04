@@ -56,16 +56,29 @@ class _TimetablePageState extends State<TimetablePage> {
       final hasEnabledSource = state.sources.any((s) => s.enabled);
 
       if (authenticated && hasEnabledSource) {
+        // 区分「首次使用」和「切到历史学期但那个学期没数据」。
+        // 后者不需要重新登录，同步也只会取当前学期。
+        final hasOtherData = state.repository?.document.sessions.isNotEmpty ?? false;
+        final historical = hasOtherData && state.semesters.length > 1;
+
         return EmptyState(
-          icon: Icons.cloud_download_outlined,
-          title: '还没有课表数据',
-          message: '已通过统一身份认证。点下面的按钮抓取一次，'
-              '课表、成绩、考试会一起取回来。\n\n'
-              '数据保存在本机，之后打开应用不需要联网。',
+          icon: historical ? Icons.event_busy_outlined : Icons.cloud_download_outlined,
+          title: historical ? '这个学期没有课表' : '还没有课表数据',
+          message: historical
+              ? '「${semester?.name ?? '该学期'}」没有抓取到课程。\n\n'
+                  '同步只取当前学期，历史学期需要在那个学期同步过才有数据。'
+              : '已通过统一身份认证。点下面的按钮抓取一次，'
+                  '课表、成绩、考试会一起取回来。\n\n'
+                  '数据保存在本机，之后打开应用不需要联网。',
           actionLabel: state.busy ? '正在同步…' : '立即同步',
           onAction: state.busy ? null : () => _syncNow(context, state),
-          secondaryLabel: '管理数据源',
-          onSecondary: () => _goToSources(context),
+          secondaryLabel: historical ? '换个学期看看' : '管理数据源',
+          onSecondary: historical
+              ? () {
+                  final other = state.semesters.where((s) => s.id != semester?.id);
+                  if (other.isNotEmpty) state.selectSemester(other.first.id);
+                }
+              : () => _goToSources(context),
         );
       }
 
@@ -136,10 +149,9 @@ class _TimetablePageState extends State<TimetablePage> {
         headerBudget - weekdayBudget - bottomNavBudget - appBarBudget - safeMargin;
 
     final rawSlot = (usableHeight - bandGap * 2) / schedule.slotCount;
-    final slotHeight = rawSlot.clamp(compact ? 26.0 : 32.0, 70.0);
-
+    // 上限压到 46：原来 70 会让每讲占掉半屏，12 节必然溢出。
+    final slotHeight = rawSlot.clamp(compact ? 22.0 : 26.0, 40.0);
     final totalHeight = schedule.slotCount * slotHeight + bandGap * 2;
-
     return Column(
       children: [
         WeekHeader(
@@ -161,7 +173,7 @@ class _TimetablePageState extends State<TimetablePage> {
         // 高度必须由外层 SizedBox 给定：Column 测量子项时给的是无界高度约束，
         // 而 OverflowBox 默认沿用父约束，会撑成无限高导致溢出。
         SizedBox(
-          height: 42,
+          height: 34,
           child: Padding(
             padding: const EdgeInsets.only(left: gutterWidth),
             child: ClipRect(
@@ -503,16 +515,16 @@ class _DayCell extends StatelessWidget {
           style: AppTheme.caption.copyWith(
             color: isToday ? AppTheme.accent : AppTheme.textTertiary,
             fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
-            fontSize: 11,
-            height: 1.1,
+            fontSize: 10,
+            height: 1.05,
           ),
         ),
         Text(
           date == null ? '--' : '${date!.month}/${date!.day}',
           maxLines: 1,
           style: TextStyle(
-            fontSize: 10.5,
-            height: 1.15,
+            fontSize: 9.5,
+            height: 1.1,
             fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
             color: isToday ? AppTheme.accent : AppTheme.textSecondary,
             fontFeatures: const [FontFeature.tabularFigures()],
@@ -545,13 +557,14 @@ class _SlotGutter extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  // 节次号与开始时间压成两行小字，给课表腾出宽度。
+                  // 三行：节次号 / 开始 / 结束。
+                  // 之前只写了开始时间，用户看不出这节课上到几点。
                   Text(
                     '$i',
                     style: TextStyle(
-                      fontSize: 11,
-                      height: 1.1,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 10,
+                      height: 1.05,
+                      fontWeight: FontWeight.w700,
                       color: AppTheme.textSecondary,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
@@ -559,9 +572,18 @@ class _SlotGutter extends StatelessWidget {
                   Text(
                     schedule.slotAt(i).start,
                     style: TextStyle(
-                      fontSize: 8,
-                      height: 1.15,
+                      fontSize: 7.5,
+                      height: 1.1,
                       color: AppTheme.textTertiary,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  Text(
+                    schedule.slotAt(i).end,
+                    style: TextStyle(
+                      fontSize: 7.5,
+                      height: 1.1,
+                      color: AppTheme.textTertiary.withValues(alpha: 0.75),
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -802,14 +824,6 @@ class _CourseBlock extends StatelessWidget {
             borderRadius: BorderRadius.circular(8),
             child: Stack(
               children: [
-                // 左侧色条，快速区分课程。
-                Positioned(
-                  left: 0,
-                  top: 0,
-                  bottom: 0,
-                  width: 2,
-                  child: Container(color: base),
-                ),
                 LayoutBuilder(
                   builder: (context, constraints) {
                     // ── 自适应 ────────────────────────────────

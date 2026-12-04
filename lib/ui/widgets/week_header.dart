@@ -88,7 +88,6 @@ class _WeekHeaderState extends State<WeekHeader> {
   @override
   Widget build(BuildContext context) {
     final sem = widget.semester;
-    final isCurrent = widget.week == widget.currentWeek;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -104,35 +103,6 @@ class _WeekHeaderState extends State<WeekHeader> {
                 Text(
                   '第 ${widget.week} 周',
                   style: AppTheme.titleLarge.copyWith(fontSize: 20, height: 1.1),
-                ),
-                const SizedBox(width: 8),
-                GestureDetector(
-                  onTap: isCurrent
-                      ? null
-                      : () {
-                          HapticFeedback.selectionClick();
-                          widget.onToday();
-                        },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: isCurrent
-                          ? AppTheme.accent.withValues(alpha: 0.14)
-                          : AppTheme.surfaceHigh,
-                      borderRadius: BorderRadius.circular(5),
-                      border: Border.all(
-                        color: isCurrent ? AppTheme.accent.withValues(alpha: 0.5) : AppTheme.outline,
-                      ),
-                    ),
-                    child: Text(
-                      isCurrent ? '本周' : '回本周',
-                      style: AppTheme.caption.copyWith(
-                        fontSize: 9.5,
-                        fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w400,
-                        color: isCurrent ? AppTheme.accent : AppTheme.textSecondary,
-                      ),
-                    ),
-                  ),
                 ),
                 const Spacer(),
                 if (sem != null)
@@ -246,8 +216,11 @@ class _SemesterPicker extends StatelessWidget {
       tooltip: '切换学期',
       initialValue: current.id,
       onSelected: onSelected,
-      offset: const Offset(0, 28),
+      offset: const Offset(-140, 30),
       color: AppTheme.surfaceHigh,
+      // 菜单宽度不能跟着触发按钮走——按钮很窄，学期名会被截断。
+      // 给固定最小宽度，保证「2026-2027学年第一学期」完整显示。
+      constraints: const BoxConstraints(minWidth: 230, maxWidth: 300),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(color: AppTheme.outline),

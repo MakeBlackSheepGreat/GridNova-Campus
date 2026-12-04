@@ -128,10 +128,29 @@ class JwglxtAdapter implements AcademicAdapter {
     }
 
     // 课表
+    // 课表：遍历所有可选学期，把历史课表也抓回来。
+    //
+    // 正方课表页的学年/学期是两个下拉，笛卡尔积就是全部可查学期。
+    // 之前只抓当前学期，用户切到历史学期看到的是空白。
     try {
       ctx.report(0.4, '读取课表');
-      final tb = await _fetchTimetable(ctx, base, term, now, semester);
-      bundle.merge(tb);
+      // 课表接口只返回 JSON，页面里没有学年/学期下拉，
+      // 所以按入学年份到当前年份枚举。
+      final terms = _enumerateTerms(term, ctx, now);
+      var done = 0;
+      for (final t in terms) {
+        done++;
+        ctx.report(
+          0.4 + 0.2 * done / terms.length,
+          '读取课表 ${t.$1} 年第 ${_xqmToSemesterIndex(int.parse(t.$2))} 学期',
+        );
+        try {
+          final tb = await _fetchTimetable(ctx, base, t, now, null);
+          bundle.merge(tb);
+        } catch (_) {
+          // 某学期没有课表是正常的，跳过
+        }
+      }
     } catch (e) {
       bundle.addWarning('课表未取到：${_msg(e)}');
     }
@@ -185,6 +204,51 @@ class JwglxtAdapter implements AcademicAdapter {
     return ('$year', xqm);
   }
 
+  /// 枚举要抓取的学年学期。
+  ///
+  /// 课表接口返回 JSON，页面里没有学年/学期下拉可读，所以自己算：
+  /// 从入学年份（学号前两位推断，失败则用当前学年往前 4 年）
+  /// 到当前学年，每年两个学期（xqm=3 秋、12 春）。
+  ///
+  /// 只抓「已经结束或正在进行」的学期，未来的学期抓了也是空。
+  List<(String, String)> _enumerateTerms(
+    (String, String) current,
+    FetchContext ctx,
+    DateTime now,
+  ) {
+    final currentYear = int.tryParse(current.$1) ?? now.year;
+    final currentXqm = int.tryParse(current.$2) ?? 3;
+
+    // 入学年份：从学号推断（西科大学号前 4 位是入学年）
+    var startYear = currentYear - 3;
+    final sid = ctx.account.id;
+    final m = RegExp(r'^(\d{4})').firstMatch(sid);
+    if (m != null) {
+      final y = int.tryParse(m.group(1)!);
+      if (y != null && y >= 2015 && y <= currentYear) startYear = y;
+    }
+
+    final out = <(String, String)>[];
+    for (var y = currentYear; y >= startYear; y--) {
+      // 秋季学期 xqm=3，春季学期 xqm=12
+      if (y < currentYear) {
+        out.add(('$y', '3'));
+        out.add(('$y', '12'));
+      } else {
+        // 当前学年：先加已经开始的学期
+        if (currentXqm == 12) out.add(('$y', '3'));
+        out.add(('$y', '$currentXqm'));
+      }
+    }
+    return out;
+  }
+  /// 读取页面上所有可选的学年学期组合。
+  ///
+  /// 正方课表页的 `xnm`（学年）与 `xqm`（学期）是两个 select，
+  /// 各自列出全部选项。把它们做笛卡尔积就能得到所有可查学期，
+  /// 从而一次同步把历史课表也抓回来。
+  ///
+  /// 返回按「学年降序、学期升序」排好，最近的学期排在最前。
   (String, String)? _extractTerm(String html) {
     final doc = parseHtml(html);
     final xnm = _selectedOption(doc, 'xnm');

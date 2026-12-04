@@ -121,18 +121,40 @@ class Schedule {
   }
 
   Map<String, dynamic> toJson() => {
+        'version': currentVersion,
         'slots': slots.map((e) => e.toJson()).toList(),
         'examSlots': examSlots.map((e) => e.toJson()).toList(),
         'nightStudy': nightStudy,
       };
 
-  factory Schedule.fromJson(Map<String, dynamic> json) => Schedule(
-        slots: (json['slots'] as List).map((e) => ClassSlot.fromJson(e as Map<String, dynamic>)).toList(),
-        examSlots: (json['examSlots'] as List).map((e) => ExamSlot.fromJson(e as Map<String, dynamic>)).toList(),
-        nightStudy: json['nightStudy'] as String?,
-      );
+  /// 反序列化。
+  ///
+  /// 版本低于当前值时直接返回内置表——老用户本地的 10 节作息会在这里
+  /// 被升级成 12 节，不需要他们手动重置或重新同步。
+  factory Schedule.fromJson(Map<String, dynamic> json) {
+    final version = (json['version'] as num?)?.toInt() ?? 1;
+    if (version < currentVersion) return swust;
+    return Schedule(
+      slots: (json['slots'] as List)
+          .map((e) => ClassSlot.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      examSlots: (json['examSlots'] as List)
+          .map((e) => ExamSlot.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      nightStudy: json['nightStudy'] as String?,
+    );
+  }
 
   /// 西南科技大学默认作息（教务处公示）。
+  /// 作息表版本号。
+  ///
+  /// 作息表会随保险库持久化，所以学校作息变化（或我们补了漏掉的节次）后，
+  /// 老用户的本地副本不会自动更新。加载时比对版本，低于当前值就重置为内置表。
+  ///
+  /// 版本历史：
+  ///   1 → 10 节（1-5 讲）
+  ///   2 → 12 节（补第六讲，部分专业含实验/重修会排到 21:00 后）
+  static const int currentVersion = 2;
   static const Schedule swust = Schedule(
     slots: [
       ClassSlot(index: 1, period: '第一讲', session: 1, start: '08:00', end: '08:45'),
