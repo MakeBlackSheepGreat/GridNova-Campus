@@ -761,25 +761,36 @@ class _GridBackground extends StatelessWidget {
                   ),
                 ),
               ),
-            // 横向分隔线。
+            // 横向分隔线：每一节的底边一条虚线。
+            //
+            // 之前的写法有两个问题：
+            //   1. 循环到 slotCount 时算的是 slotCount+1 的偏移，
+            //      多出一行，最后一条线画到格子外面去了
+            //   2. 分带处（第 4、8 节后）alpha 设成 0，那里完全不画线，
+            //      于是分带上下两块之间是空的——就是「格子没分好」
             for (var i = 1; i <= slotCount; i++)
               Positioned(
                 left: 0,
                 right: 0,
-                top: _TimetablePageState._offsetOfSlot(i + 1, slotHeight, bandGap) - 1,
-                child: Container(
-                  height: 1,
-                  color: AppTheme.outline.withValues(alpha: (i == 4 || i == 8) ? 0 : 0.42),
+                top: _TimetablePageState._offsetOfSlot(i, slotHeight, bandGap) +
+                    slotHeight -
+                    0.5,
+                child: _DashLine(
+                  color: AppTheme.outline.withValues(
+                    alpha: (i == 4 || i == 8) ? 0.55 : 0.32,
+                  ),
                 ),
               ),
-            // 纵向分隔线。
+            // 纵向分隔线也用虚线，和参考图一致。
             for (var d = 1; d < dayCount; d++)
               Positioned(
-                left: d * colWidth,
+                left: d * colWidth - 0.5,
                 top: 0,
                 bottom: 0,
                 width: 1,
-                child: Container(color: AppTheme.outline.withValues(alpha: 0.28)),
+                child: _VDashLine(
+                  color: AppTheme.outline.withValues(alpha: 0.28),
+                ),
               ),
           ],
         );
@@ -788,6 +799,72 @@ class _GridBackground extends StatelessWidget {
   }
 }
 
+/// 横向虚线（1px 高，按 3px 实 3px 空循环）。
+class _DashLine extends StatelessWidget {
+  const _DashLine({required this.color});
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, c) {
+        const dash = 3.0;
+        const gap = 3.0;
+        final count = (c.maxWidth / (dash + gap)).floor();
+        return Row(
+          children: [
+            for (var i = 0; i < count; i++) ...[
+              Container(width: dash, height: 1, color: color),
+              if (i < count - 1) const SizedBox(width: gap),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// 纵向虚线（1px 宽）。
+class _VDashLine extends StatelessWidget {
+  const _VDashLine({required this.color});
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    // 用 CustomPaint 而不是拼 Column：
+    // Column 在 Positioned(width: 1) 里高度受限，虚线会被裁掉大半。
+    return CustomPaint(
+      painter: _VDashPainter(color),
+      size: Size.infinite,
+    );
+  }
+}
+
+class _VDashPainter extends CustomPainter {
+  _VDashPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const dash = 3.0;
+    const gap = 3.0;
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1;
+    var y = 0.0;
+    while (y < size.height) {
+      canvas.drawLine(
+        Offset(0.5, y),
+        Offset(0.5, (y + dash).clamp(0, size.height)),
+        paint,
+      );
+      y += dash + gap;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_VDashPainter old) => old.color != color;
+}
 /// 同一时间格出现多门课时使用的堆叠卡片。
 ///
 /// 参考成熟课程表 App：占满整格，内部纵向排列每一门课，

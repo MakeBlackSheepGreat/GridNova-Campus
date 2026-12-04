@@ -18,6 +18,13 @@ class ExamsPage extends StatefulWidget {
 }
 
 class _ExamsPageState extends State<ExamsPage> {
+  /// 找到某场考试所属的学期（用于算「第几周」）。
+  Semester? _semOf(AppState state, ExamRecord e) {
+    for (final s in state.semesters) {
+      if (s.id == e.semesterId) return s;
+    }
+    return null;
+  }
   /// null = 全部考试；否则是选中的学期 id。
   String? _scope;
 
@@ -75,11 +82,20 @@ class _ExamsPageState extends State<ExamsPage> {
         const SizedBox(height: 16),
         if (upcoming.isNotEmpty) ...[
           SectionLabel('即将开始 · ${upcoming.length}'),
-          ...upcoming.map((e) => _ExamCard(exam: e, now: now)),
+          ...upcoming.map((e) => _ExamCard(
+              exam: e,
+              now: now,
+              semester: _semOf(state, e),
+            )),
         ],
         if (past.isNotEmpty) ...[
           SectionLabel('已结束 / 无日期 · ${past.length}'),
-          ...past.map((e) => _ExamCard(exam: e, now: now, muted: true)),
+          ...past.map((e) => _ExamCard(
+              exam: e,
+              now: now,
+              semester: _semOf(state, e),
+              muted: true,
+            )),
         ],
       ],
     );
@@ -173,10 +189,16 @@ class _ScopeSelector extends StatelessWidget {
 }
 
 class _ExamCard extends StatelessWidget {
-  const _ExamCard({required this.exam, required this.now, this.muted = false});
+  const _ExamCard({
+    required this.exam,
+    required this.now,
+    this.semester,
+    this.muted = false,
+  });
 
   final ExamRecord exam;
   final DateTime now;
+  final Semester? semester;
   final bool muted;
 
   @override
@@ -222,6 +244,20 @@ class _ExamCard extends StatelessWidget {
                   start == null ? '' : _weekdayName(start.weekday),
                   style: AppTheme.caption.copyWith(fontSize: 9.5, color: AppTheme.textTertiary),
                 ),
+                // 第几周：直接给出周次，比换算日期直观。
+                if (start != null && semester != null) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    '第${semester!.weekOf(start)}周',
+                    style: AppTheme.caption.copyWith(
+                      fontSize: 8.5,
+                      fontWeight: FontWeight.w600,
+                      color: muted
+                          ? AppTheme.textTertiary
+                          : AppTheme.accent.withValues(alpha: 0.85),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
