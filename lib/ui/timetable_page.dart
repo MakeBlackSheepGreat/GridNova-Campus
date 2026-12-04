@@ -33,13 +33,44 @@ class TimetablePage extends StatefulWidget {
   State<TimetablePage> createState() => _TimetablePageState();
 }
 
-class _TimetablePageState extends State<TimetablePage> {
+class _TimetablePageState extends State<TimetablePage>
+    with SingleTickerProviderStateMixin {
   final ScrollController _hController = ScrollController();
+
+  /// 周切换动画：0 → 1 表示新一周滑入到位。
+  late final AnimationController _weekAnim;
+
+  /// 切换方向：true = 下一周（新内容从右侧进），false = 上一周。
+  bool _forward = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _weekAnim = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 260),
+      value: 1,
+    );
+  }
 
   @override
   void dispose() {
     _hController.dispose();
+    _weekAnim.dispose();
     super.dispose();
+  }
+
+  /// 带方向地切换周次。
+  ///
+  /// 不能直接调 state.nextWeek()——那样内容会瞬间替换，动画看不到东西。
+  /// 这里先把动画重置到 0，让新一周从侧边滑入。
+  void _switchWeek(AppState state, {required bool forward}) {
+    final target = forward ? state.selectedWeek + 1 : state.selectedWeek - 1;
+    if (target < 1 || target > state.totalWeeks) return;
+
+    _forward = forward;
+    state.selectWeek(target);
+    _weekAnim.forward(from: 0);
   }
 
   @override
@@ -212,16 +243,32 @@ class _TimetablePageState extends State<TimetablePage> {
             final v = details.primaryVelocity ?? 0;
             if (v > 200) {
               HapticFeedback.selectionClick();
-              state.prevWeek();
+              _switchWeek(state, forward: false);
             } else if (v < -200) {
               HapticFeedback.selectionClick();
-              state.nextWeek();
+              _switchWeek(state, forward: true);
             }
           },
           child: Expanded(
             child: Scrollbar(
-          child: Scrollbar(
-            child: SingleChildScrollView(
+            // 切换周时整片课表横向滑入 + 淡入。
+            // 方向由 _forward 决定：下一周从右边进，上一周从左边进。
+            child: AnimatedBuilder(
+              animation: _weekAnim,
+              builder: (context, child) {
+                final t = Curves.easeOutCubic.transform(
+                  _weekAnim.value.clamp(0.0, 1.0),
+                );
+                // 起始偏移 1/4 屏宽，滑到位时为 0
+                final dx = (1 - t) * MediaQuery.sizeOf(context).width * 0.25;
+                return ClipRect(
+                  child: Transform.translate(
+                    offset: Offset(_forward ? dx : -dx, 0),
+                    child: Opacity(opacity: 0.35 + 0.65 * t, child: child),
+                  ),
+                );
+              },
+              child: SingleChildScrollView(
               // 禁用垂直滚动：12 节已按可用高度均分，没有内容可滚，
               // 留着只会让页面能轻微上下拖，手感很怪。
               physics: const NeverScrollableScrollPhysics(),
@@ -279,8 +326,8 @@ class _TimetablePageState extends State<TimetablePage> {
                 ],
               ),
             ),
+            ),
           ),
-        ),
         ),
         ),
       ],
