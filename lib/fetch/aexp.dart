@@ -103,7 +103,8 @@ class AexpAdapter implements AcademicAdapter {
     final bundle = FetchBundle();
     final origin = _origin(ctx.account.baseUrl);
     final province = Provenance(sourceId: ctx.account.id, fetchedAt: DateTime.now());
-    final semId = semester?.id ?? _guessSemesterId();
+    final baseSemId = semester?.id ?? _guessSemesterId();
+    final terms = _enumerateTerms(baseSemId);
 
     // 建立 AEXP 会话需要走完整的一串，缺一步 /teachn/ 就报「越权访问」：
     //
@@ -143,86 +144,87 @@ class AexpAdapter implements AcademicAdapter {
     //   第 3 页 → page.pageNum=3
     // 也就是说 `pageNum=1` 是无效值（会返回第 1 页的内容）。
     // 所以页码从 2 开始递增。
-    String urlFor(int pageIndex) => pageIndex == 0
+    String urlFor(int pageIndex, String term) => pageIndex == 0
         ? '$origin$_timetablePath'
         : '$origin$_timetablePath'
-            '?page.pageNum=${pageIndex + 1}&currTeachCourseCode=%25&currWeek=%25&currYearterm=$semId';
+            '?page.pageNum=${pageIndex + 1}&currTeachCourseCode=%25&currWeek=%25&currYearterm=$term';
 
-    var totalPages = 1;
-    const maxPages = 20;
-
-    for (var page = 0; page < totalPages && page < maxPages; page++) {
-      ctx.report(0.15 + 0.75 * (page / maxPages), '读取实验课表 第${page + 1}页');
-      final uri = Uri.parse(urlFor(page));
-
-      HttpResult res;
-      try {
-        res = await ctx.session.get(
-          uri,
-          followRedirects: true,
-          headers: {
-            'Referer': page == 0 ? '$origin/aexp/stuLeft.jsp' : urlFor(page - 1),
-          },
-        );
-      } catch (e) {
-        throw FetchException('读取实验课表失败：$e', kind: FetchErrorKind.network);
-      }
-
-      final body = res.body;
-      if (body.contains('登录超时')) {
-        throw FetchException('实验教务会话已失效（登录超时）', kind: FetchErrorKind.auth);
-      }
-      if (body.contains('越权访问')) {
-        // 越权通常是初始化没做好；把上下文写进报告便于定位。
+    for (final term in terms) {
+      var totalPages = 1;
+      const maxPages = 20;
+  
+      for (var page = 0; page < totalPages && page < maxPages; page++) {
+        ctx.report(0.15 + 0.75 * (page / maxPages), '读取实验课表 第${page + 1}页');
+        final uri = Uri.parse(urlFor(page, term));
+  
+        HttpResult res;
+        try {
+          res = await ctx.session.get(
+            uri,
+            followRedirects: true,
+            headers: {
+              'Referer': page == 0 ? '$origin/aexp/stuLeft.jsp' : urlFor(page - 1, term),
+            },
+          );
+        } catch (e) {
+          throw FetchException('读取实验课表失败：$e', kind: FetchErrorKind.network);
+        }
+  
+        final body = res.body;
+        if (body.contains('登录超时')) {
+          throw FetchException('实验教务会话已失效（登录超时）', kind: FetchErrorKind.auth);
+        }
+        if (body.contains('越权访问')) {
+          // 越权通常是初始化没做好；把上下文写进报告便于定位。
+          pages.add({
+            'page': page,
+            'url': uri.toString(),
+            'status': res.statusCode,
+            'length': body.length,
+            'error': '越权访问',
+          });
+          break;
+        }
+        if (!res.isOk) {
+          pages.add({
+            'page': page,
+            'url': uri.toString(),
+            'status': res.statusCode,
+            'error': '非 2xx',
+          });
+          break;
+        }
+  
+        if (page == 0) totalPages = _readTotalPages(body);
+  
+        final parsed = _parseTimetable(body, term, province);
+        var added = 0;
+        for (final co in parsed.$1) {
+          if (courses.putIfAbsent(co.id, () => co) == co) added++;
+        }
+        for (final s in parsed.$2) {
+          if (seen.add(s.id)) sessions.add(s);
+        }
+  
         pages.add({
           'page': page,
           'url': uri.toString(),
           'status': res.statusCode,
           'length': body.length,
-          'error': '越权访问',
+          'hasTablelist': body.contains('tablelist'),
+          'pageSessions': parsed.$2.length,
+          'totalSessions': sessions.length,
         });
-        break;
-      }
-      if (!res.isOk) {
-        pages.add({
-          'page': page,
-          'url': uri.toString(),
-          'status': res.statusCode,
-          'error': '非 2xx',
-        });
-        break;
-      }
-
-      if (page == 0) totalPages = _readTotalPages(body);
-
-      final parsed = _parseTimetable(body, semId, province);
-      var added = 0;
-      for (final co in parsed.$1) {
-        if (courses.putIfAbsent(co.id, () => co) == co) added++;
-      }
-      for (final s in parsed.$2) {
-        if (seen.add(s.id)) sessions.add(s);
-      }
-
-      pages.add({
-        'page': page,
-        'url': uri.toString(),
-        'status': res.statusCode,
-        'length': body.length,
-        'hasTablelist': body.contains('tablelist'),
-        'pageSessions': parsed.$2.length,
-        'totalSessions': sessions.length,
-      });
-
-      // 这一页没有新条目说明到底了。
-      if (added == 0 && page > 0) break;
+  
+        // 这一页没有新条目说明到底了。
+        if (added == 0 && page > 0) break;
+    }
     }
     bundle.courses.addAll(courses.values);
     bundle.sessions.addAll(sessions);
 
     await DebugRecorder.recordJson('aexp-probe', {
-      'semester': semId,
-      'totalPages': totalPages,
+      'terms': terms,
       'pages': pages,
       'result': {
         'courses': bundle.courses.length,
@@ -233,11 +235,37 @@ class AexpAdapter implements AcademicAdapter {
     if (bundle.sessions.isEmpty) {
       bundle.addWarning('本学期暂无实验安排（教务系统未排实验课）');
     }
-    if (semester == null) bundle.semesters.add(_guessSemester(semId));
+    for (final t in terms) {
+      bundle.semesters.add(_guessSemester(t));
+    }
     ctx.report(1.0, '完成，共 ${bundle.sessions.length} 条实验安排');
     return bundle;
   }
 
+  /// 枚举要抓取的学年学期。
+  ///
+  /// 实验课和理论课一样能查历史学期。从当前学期往前推 4 个学年，
+  /// 每个学年两个学期（-1 秋、-2 春）。
+  List<String> _enumerateTerms(String baseSemId) {
+    final m = RegExp(r'(\d{4})-(\d{4})-(\d)').firstMatch(baseSemId);
+    if (m == null) return [baseSemId];
+
+    final year = int.parse(m.group(1)!);
+    final idx = int.parse(m.group(3)!);
+
+    final out = <String>[];
+    for (var y = year; y >= year - 3; y--) {
+      if (y == year) {
+        // 当前学年：先加已开始的学期
+        if (idx >= 2) out.add('$y-${y + 1}-1');
+        out.add('$y-${y + 1}-$idx');
+      } else {
+        out.add('$y-${y + 1}-1');
+        out.add('$y-${y + 1}-2');
+      }
+    }
+    return out;
+  }
   /// 从「第 1 页 / 共 2 页」里读出总页数。读不到时按 1 页处理。
   int _readTotalPages(String html) {
     final m = RegExp(r'共\s*(\d+)\s*页').firstMatch(html);
@@ -397,17 +425,29 @@ class AexpAdapter implements AcademicAdapter {
     // ── 2. 提取楼栋与房间号 ─────────────────────────────────
     // 楼栋：一个大写字母 + 1~2 位数字，如 A3 / B12 / 东9 里的「9」
     // 中文方位词只在后面紧跟数字时才算楼栋，不硬编码具体字。
-    final buildingCjk = RegExp(r'([\u4e00-\u9fa5])(\d{1,2})(?=[^\d]|$)').firstMatch(t);
-    final buildingLatin = RegExp(r'\b([A-Za-z])(\d{1,2})\b').firstMatch(t);
-    // 房间号：3-48 / 302 / 1201，且前面不是楼栋号的一部分
-    final room = RegExp(r'(\d{1,2}-\d{1,3}|\d{3,4})(?=[^\d]|$)').firstMatch(t);
+    // 楼栋：中文方位词 + 1~2 位数字 + 可选字母后缀。
+    // 「东11C227」里 C 必须保留——东11C 和东11 是两栋不同的楼。
+    final buildingCjk =
+        RegExp(r'([\u4e00-\u9fa5])(\d{1,2})([A-Za-z])?').firstMatch(t);
+    final buildingLatin = RegExp(r'\b([A-Za-z])(\d{1,2})([A-Za-z])?\b').firstMatch(t);
+
+    String? buildingText;
+    if (buildingLatin != null) {
+      buildingText = '${buildingLatin.group(1)!.toUpperCase()}'
+          '${buildingLatin.group(2)}${buildingLatin.group(3) ?? ''}';
+    } else if (buildingCjk != null) {
+      buildingText = '${buildingCjk.group(1)}'
+          '${buildingCjk.group(2)}${buildingCjk.group(3) ?? ''}';
+    }
+
+    // 房间号从楼栋之后开始找，避免把楼栋里的数字当房间号
+    final roomStart =
+        (buildingCjk?.end ?? buildingLatin?.end ?? 0).clamp(0, t.length);
+    final rest = t.substring(roomStart);
+    final room = RegExp(r'(\d{1,2}-\d{1,3}|\d{3,4})(?=[^\d]|$)').firstMatch(rest);
 
     final parts = <String>[];
-    if (buildingLatin != null) {
-      parts.add('${buildingLatin.group(1)!.toUpperCase()}${buildingLatin.group(2)}');
-    } else if (buildingCjk != null) {
-      parts.add('${buildingCjk.group(1)}${buildingCjk.group(2)}');
-    }
+    if (buildingText != null) parts.add(buildingText);
     if (room != null) parts.add(room.group(1)!);
 
     // 楼栋和房间号都拿到了，这就是最紧凑且不丢信息的写法

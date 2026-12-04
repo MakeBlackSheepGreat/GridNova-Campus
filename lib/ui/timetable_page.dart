@@ -150,7 +150,8 @@ class _TimetablePageState extends State<TimetablePage> {
 
     final rawSlot = (usableHeight - bandGap * 2) / schedule.slotCount;
     // 上限压到 46：原来 70 会让每讲占掉半屏，12 节必然溢出。
-    final slotHeight = rawSlot.clamp(compact ? 22.0 : 26.0, 40.0);
+    // 撑满：上限放到 80，让 12 节均分整个可用高度，不留底部空白。
+    final slotHeight = rawSlot.clamp(compact ? 20.0 : 24.0, 80.0);
     final totalHeight = schedule.slotCount * slotHeight + bandGap * 2;
     return Column(
       children: [
@@ -828,29 +829,47 @@ class _CourseBlock extends StatelessWidget {
                   builder: (context, constraints) {
                     // ── 自适应 ────────────────────────────────
                     //
-                    // 格子宽度直接决定一行能放几个汉字（≈ 宽度 / 字号）。
-                    // 窄格子里如果还按固定 11px 排，只能显示「模拟…」，
-                    // 所以按「至少能放 3.5 个字」反推字号，最多缩到 72%。
+                    // ── 显示优先级：地点 > 课程名 ──────────────────
+                    //
+                    // 地点决定「去哪上课」，缺了没法上；课程名能猜，地点不能猜。
+                    //   1. 地点独占一行，字号按宽度反推，保证整条放得下
+                    //   2. 剩下的高度全给课程名
+                    //   3. 实验项目（topic）不在格子里显示，只在详情弹窗给
                     final usable = constraints.maxWidth - (dense ? 8 : 9);
-                    final fitChars = usable / nameFontSize;
-                    final scale = fitChars >= 3.5
-                        ? 1.0
-                        : (fitChars / 3.5).clamp(0.55, 1.0);
-                    final nameSize = nameFontSize * scale;
-                    final locSize = locationFontSize * scale;
 
-                    // 高度决定课程名占几行：先扣掉地点/项目那一行。
                     final hasLoc = showLocation &&
                         session.location != null &&
                         session.location!.isNotEmpty;
-                    final hasTopic = session.topic != null && session.topic!.isNotEmpty;
-                    final reserved = (hasLoc ? locSize * 1.35 + 3 : 0) +
-                        (hasTopic ? 9 * 1.3 + 2 : 0);
-                    final rowH = nameSize * 1.25;
-                    final nameRows =
-                        ((constraints.maxHeight - 6 - reserved) / rowH).floor().clamp(1, 4);
+                    final locText = hasLoc ? '@${session.location!}' : '';
 
-                    return Padding(
+                    // 按字符宽度反推字号：中文≈1em，数字/符号≈0.55em
+                    double fitFontSize(String text, double maxSize, double minSize) {
+                      if (text.isEmpty) return maxSize;
+                      var units = 0.0;
+                      for (final ch in text.runes) {
+                        units += ch < 128 ? 0.55 : 1.0;
+                      }
+                      if (units <= 0) return maxSize;
+                      return (usable / units).clamp(minSize, maxSize);
+                    }
+
+                    final locSize = hasLoc
+                        ? fitFontSize(locText, locationFontSize, 6.5)
+                        : locationFontSize;
+
+                    final fitChars = usable / nameFontSize;
+                    final nameScale =
+                        fitChars >= 3.5 ? 1.0 : (fitChars / 3.5).clamp(0.6, 1.0);
+                    final nameSize = nameFontSize * nameScale;
+
+                    final rowH = nameSize * 1.25;
+                    final reserved = hasLoc ? locSize * 1.3 + 3 : 0;
+                    final nameRows = ((constraints.maxHeight - 6 - reserved) / rowH)
+                        .floor()
+                        .clamp(1, 5);
+
+                    return ClipRect(
+                      child: Padding(
                       padding: EdgeInsets.fromLTRB(dense ? 3 : 4, 3, 2, 2),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -867,24 +886,10 @@ class _CourseBlock extends StatelessWidget {
                               color: colors.text,
                             ),
                           ),
-                          // 实验课：课程名下面显示本次实验项目。
-                          if (hasTopic && nameRows >= 2) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              session.topic!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 9 * scale,
-                                height: 1.3,
-                                color: colors.text.withValues(alpha: 0.85),
-                              ),
-                            ),
-                          ],
                           if (hasLoc) ...[
                             const SizedBox(height: 3),
                             Text(
-                              '@${session.location!}',
+                              locText,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -895,6 +900,7 @@ class _CourseBlock extends StatelessWidget {
                             ),
                           ],
                         ],
+                      ),
                       ),
                     );
                   },

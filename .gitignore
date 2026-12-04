@@ -85,3 +85,6 @@ android/key.properties
 # 探测页面快照
 *.html
 !test/fixtures/*.html
+
+# 开发过程截图
+docs/*.png
