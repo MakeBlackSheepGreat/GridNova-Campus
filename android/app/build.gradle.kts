@@ -5,6 +5,24 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// ── 签名配置 ──────────────────────────────────────────────────
+//
+// 优先级：
+//   1. android/key.properties 存在 → 用里面的正式 keystore
+//   2. 否则 → 退回 debug 签名
+//
+// 退回 debug 签名是为了让 CI（以及没有证书的 fork）也能出可安装的包，
+// 代价是不能上架应用商店。key.properties 已被 .gitignore 排除。
+import java.util.Properties
+import java.io.FileInputStream
+
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+}
+val hasReleaseKeystore = keystorePropertiesFile.exists()
+
 android {
     namespace = "cn.swust.black"
     compileSdk = flutter.compileSdkVersion
@@ -34,6 +52,17 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                storeFile = file(keystoreProperties["storeFile"] as String)
+                storePassword = keystoreProperties["storePassword"] as String
+                keyAlias = keystoreProperties["keyAlias"] as String
+                keyPassword = keystoreProperties["keyPassword"] as String
+            }
+        }
+    }
+
     buildTypes {
         debug {
             // 调试版与正式版并存：
@@ -50,9 +79,12 @@ android {
             resValue("string", "app_name", "SWUST Black Dbg")
         }
         release {
-            // 本项目是本地自用工具，release 包使用 debug 签名以便直接安装。
-            // 若要上架或长期分发，请替换为自己的 keystore。
-            signingConfig = signingConfigs.getByName("debug")
+            // 有正式 keystore 就用它，否则退回 debug 签名（可直接安装，不能上架）。
+            signingConfig = if (hasReleaseKeystore) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             isMinifyEnabled = false
             isShrinkResources = false
         }

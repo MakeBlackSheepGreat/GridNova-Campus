@@ -1,0 +1,318 @@
+name: Release
+
+# 触发方式：
+#   1. 推送 v 开头的 tag（v0.1.0）→ 构建全部平台并创建 Release
+#   2. 手动触发 → 只构建并上传 artifact，不建 Release
+#
+# 多平台矩阵：
+#   android  → APK（arm64 / arm / x64 合并包）
+#   ios      → 未签名 .app（需要 macOS，CI 上无法签名）
+#   windows  → 便携 zip
+#   linux    → tar.gz
+#   macos    → zip
+#
+# 关于 iOS：没有开发者证书就签不了名，所以产出的是未签名 .app，
+# 想装到真机需要自己重签。这不是配置问题，是 iOS 的硬性要求。
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      upload_release:
+        description: '是否创建 Release（手动触发时默认只出 artifact）'
+        type: boolean
+        default: false
+
+# 同一分支/tag 只保留最新一次，避免并发浪费
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.41.5'
+
+jobs:
+  # ── 先跑测试，挂了就不必浪费构建机时 ──────────────────────
+  test:
+    name: Analyze & Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: 安装依赖
+        run: flutter pub get
+
+      - name: 静态分析
+        run: flutter analyze
+
+      - name: 单元测试
+        run: flutter test --reporter expanded
+
+      # 提交前凭证扫描，防止把 Cookie / AppID 之类的东西带进仓库
+      - name: 凭证扫描
+        run: python tools/check_secrets.py --all
+
+  android:
+    name: Android APK
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: 安装依赖
+        run: flutter pub get
+
+      # 有签名密钥就用正式的，没有就退回 debug 签名。
+      # 这样 fork 者不配 Secret 也能出包，只是不能上架。
+      - name: 准备签名
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > android/app/release.keystore
+            cat > android/key.properties <<EOF
+          storeFile=release.keystore
+          storePassword=$STORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          keyPassword=$KEY_PASSWORD
+          EOF
+            echo "已配置正式签名"
+          else
+            echo "未配置签名密钥，将使用 debug 签名（可用于测试，不能上架）"
+          fi
+
+      - name: 构建 APK
+        run: |
+          flutter build apk --release \
+            --target-platform android-arm,android-arm64,android-x64
+
+      - name: 重命名产物
+        run: |
+          mkdir -p out
+          cp build/app/outputs/flutter-apk/app-release.apk \
+             "out/xikexiaogezi-${GITHUB_REF_NAME}-android.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: out/*.apk
+          if-no-files-found: error
+
+  ios:
+    name: iOS App (unsigned)
+    needs: test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: 安装依赖
+        run: flutter pub get
+
+      - name: 构建（不签名）
+        run: |
+          flutter build ios --release --no-codesign
+
+      - name: 打包成 zip
+        run: |
+          mkdir -p out
+          cd build/ios/iphoneos
+          zip -qry "$GITHUB_WORKSPACE/out/xikexiaogezi-${GITHUB_REF_NAME}-ios-unsigned.zip" \
+            Runner.app
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-app
+          path: out/*.zip
+          if-no-files-found: error
+
+  windows:
+    name: Windows
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: 安装依赖
+        run: flutter pub get
+
+      - name: 构建
+        run: flutter build windows --release
+
+      - name: 打包
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          Compress-Archive -Path "build\windows\x64\runner\Release\*" `
+            -DestinationPath "out\xikexiaogezi-$env:GITHUB_REF_NAME-windows.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: out/*.zip
+          if-no-files-found: error
+
+  linux:
+    name: Linux
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装系统依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            clang cmake ninja-build pkg-config \
+            libgtk-3-dev liblzma-dev libstdc++-12-dev
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: 安装依赖
+        run: flutter pub get
+
+      - name: 构建
+        run: flutter build linux --release
+
+      - name: 打包
+        run: |
+          mkdir -p out
+          cd build/linux/x64/release
+          tar -czf "$GITHUB_WORKSPACE/out/xikexiaogezi-${GITHUB_REF_NAME}-linux.tar.gz" bundle
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: out/*.tar.gz
+          if-no-files-found: error
+
+  macos:
+    name: macOS
+    needs: test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: 安装依赖
+        run: flutter pub get
+
+      - name: 构建
+        run: flutter build macos --release
+
+      - name: 打包
+        run: |
+          mkdir -p out
+          cd build/macos/Build/Products/Release
+          zip -qry "$GITHUB_WORKSPACE/out/xikexiaogezi-${GITHUB_REF_NAME}-macos.zip" \
+            *.app
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: out/*.zip
+          if-no-files-found: error
+
+  # ── 汇总所有平台产物，创建 Release ────────────────────────
+  release:
+    name: Create Release
+    needs: [android, ios, windows, linux, macos]
+    # tag 推送一定建 Release；手动触发要显式勾选
+    if: |
+      startsWith(github.ref, 'refs/tags/v') ||
+      (github.event_name == 'workflow_dispatch' && inputs.upload_release)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 下载全部产物
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: 列出待发布文件
+        run: ls -lh dist
+
+      - name: 生成 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: 西科小格子 ${{ github.ref_name }}
+          draft: false
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          generate_release_notes: true
+          body: |
+            ## 西科小格子 ${{ github.ref_name }}
+
+            西南科技大学本地校园管理中心。以课表为中心，辐射成绩、考试、实验安排。
+
+            ### 下载
+
+            | 平台 | 文件 | 说明 |
+            | --- | --- | --- |
+            | Android | `*-android.apk` | 直接安装。用 debug 签名，可正常使用但不能上架商店 |
+            | iOS | `*-ios-unsigned.zip` | **未签名**，需要自备证书重签才能装真机 |
+            | Windows | `*-windows.zip` | 解压后运行 `swust_black.exe` |
+            | Linux | `*-linux.tar.gz` | 解压后运行 `bundle/swust_black` |
+            | macOS | `*-macos.zip` | 首次打开需在「系统设置 → 隐私与安全性」里放行 |
+
+            ### 关于数据
+
+            所有数据存在本机，不上传任何服务器。密钥由系统密钥库托管，
+            文件拷到别的设备解不开。详见 README 的安全模型一节。
+
+            ### 校验
+
+            下载后可核对 SHA256：
+            ```
+            sha256sum *
+            ```
+          files: |
+            dist/*.apk
+            dist/*.zip
+            dist/*.tar.gz
+          fail_on_unmatched_files: true

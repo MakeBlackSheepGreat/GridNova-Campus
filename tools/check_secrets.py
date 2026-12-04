@@ -88,10 +88,29 @@ def staged_files():
     return [f.strip() for f in out.splitlines() if f.strip()]
 
 
-def check():
-    files = staged_files()
+def tracked_files():
+    """取仓库里所有被跟踪的文件（CI 用，没有暂存区）。"""
+    try:
+        out = subprocess.run(
+            ["git", "ls-files"],
+            cwd=ROOT, capture_output=True, text=True, check=True,
+        ).stdout
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        # 不在 git 仓库里就退化成遍历目录
+        result = []
+        for dirpath, dirnames, filenames in os.walk(ROOT):
+            dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+            for fn in filenames:
+                full = os.path.join(dirpath, fn)
+                result.append(os.path.relpath(full, ROOT))
+        return result
+    return [f.strip() for f in out.splitlines() if f.strip()]
+
+
+def check(use_all=False):
+    files = tracked_files() if use_all else staged_files()
     if not files:
-        print("没有暂存文件，跳过")
+        print("没有可检查的文件，跳过")
         return 0
 
     problems = []
@@ -163,4 +182,4 @@ def install():
 if __name__ == "__main__":
     if "--install" in sys.argv:
         sys.exit(install())
-    sys.exit(check())
+    sys.exit(check(use_all="--all" in sys.argv))
