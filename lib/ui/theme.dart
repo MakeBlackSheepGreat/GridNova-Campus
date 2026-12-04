@@ -108,19 +108,26 @@ class AppTheme {
 
   /// 强调卡片（成绩统计、校园身份）的渐变底色。
   ///
-  /// 不能硬编码深蓝渐变：浅色主题下会变成一块突兀的深色板。
+  /// 浅色主题必须用浅色渐变。之前这里写了 0xFF2F4C86→0xFF1E3563，
+  /// 那是深蓝，在浅色页面上就是一块突兀的黑板，和周围完全不搭。
+  /// 浅色下改成极浅的蓝灰渐变，靠边框和文字层级体现「强调」。
   static List<Color> get heroGradient => isDark
       ? const [Color(0xFF1B2A4A), Color(0xFF141821)]
-      : const [Color(0xFF2F4C86), Color(0xFF1E3563)];
+      : const [Color(0xFFEEF3FB), Color(0xFFE2EAF6)];
 
-  /// 强调卡片上的文字色（渐变底上恒为浅色，两种主题都适用）。
-  static const Color onHero = Color(0xFFE8EFFA);
-  static const Color onHeroSecondary = Color(0xFFA9BEDC);
-  static const Color onHeroTertiary = Color(0xFF8FA8CE);
+  /// 强调卡片上的文字色。
+  ///
+  /// 深色主题是浅字压深底；浅色主题反过来，用深字压浅底。
+  static Color get onHero =>
+      isDark ? const Color(0xFFE8EFFA) : const Color(0xFF1A2332);
+  static Color get onHeroSecondary =>
+      isDark ? const Color(0xFFA9BEDC) : const Color(0xFF4A5568);
+  static Color get onHeroTertiary =>
+      isDark ? const Color(0xFF8FA8CE) : const Color(0xFF6B7A90);
 
   /// 强调卡片的边框。
   static Color get heroBorder =>
-      isDark ? const Color(0xFF2C3A56) : const Color(0xFF3E5C96);
+      isDark ? const Color(0xFF2C3A56) : const Color(0xFFC8D6EA);
   /// 当前是否暗色。
   static bool isDark = true;
 

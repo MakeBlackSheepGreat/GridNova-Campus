@@ -143,10 +143,10 @@ class _StatsCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.07),
+                    color: AppTheme.onHero.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(5),
                   ),
-                  child: const Text(
+                  child: Text(
                     '累计',
                     style: TextStyle(fontSize: 9.5, color: AppTheme.onHeroSecondary),
                   ),
@@ -163,13 +163,13 @@ class _StatsCard extends StatelessWidget {
                 children: [
                   Text(
                     stats.gpa.toStringAsFixed(2),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 40,
                       height: 1,
                       fontWeight: FontWeight.w700,
                       letterSpacing: -1.5,
-                      color: Colors.white,
-                      fontFeatures: [FontFeature.tabularFigures()],
+                      color: AppTheme.onHero,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -228,11 +228,11 @@ class _Metric extends StatelessWidget {
         const SizedBox(width: 6),
         Text(
           value,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
-            color: Color(0xFFE4EDFB),
-            fontFeatures: [FontFeature.tabularFigures()],
+            color: AppTheme.onHero,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
       ],
@@ -249,7 +249,7 @@ class _Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = danger ? AppTheme.danger : const Color(0xFFB9CBE6);
+    final color = danger ? AppTheme.danger : AppTheme.onHeroSecondary;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
@@ -276,6 +276,12 @@ class _Pill extends StatelessWidget {
 }
 
 /// 学期下拉选择器。
+/// 「全部」这一项在 PopupMenuButton 里用的哨兵值。
+///
+/// PopupMenuItem 的 value 不能是 null——PopupMenuButton 会把 null
+/// 当作「未选中」，导致点击不触发 onSelected。
+const String _kScopeAll = '__all__';
+
 class _ScopeSelector extends StatelessWidget {
   const _ScopeSelector({
     required this.label,
@@ -293,10 +299,15 @@ class _ScopeSelector extends StatelessWidget {
   Widget build(BuildContext context) {
     return Align(
       alignment: Alignment.centerLeft,
-      child: PopupMenuButton<String?>(
+      // 用哨兵值 '_all' 代表「全部」，不能直接用 null。
+      //
+      // PopupMenuButton 内部把 value == null 当作「没有选中任何项」，
+      // 所以 PopupMenuItem(value: null) 点了之后 onSelected 根本不会触发，
+      // 表现为「选了学期就再也回不到全部」。
+      child: PopupMenuButton<String>(
         tooltip: '切换学期',
-        initialValue: selected,
-        onSelected: onSelect,
+        initialValue: selected ?? _kScopeAll,
+        onSelected: (v) => onSelect(v == _kScopeAll ? null : v),
         offset: const Offset(0, 44),
         color: AppTheme.surfaceHigh,
         shape: RoundedRectangleBorder(
@@ -305,8 +316,8 @@ class _ScopeSelector extends StatelessWidget {
         ),
         itemBuilder: (context) => [
           for (final s in scopes)
-            PopupMenuItem<String?>(
-              value: s.id,
+            PopupMenuItem<String>(
+              value: s.id ?? _kScopeAll,
               height: 44,
               child: Row(
                 children: [

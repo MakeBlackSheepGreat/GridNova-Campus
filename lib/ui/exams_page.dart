@@ -87,6 +87,12 @@ class _ExamsPageState extends State<ExamsPage> {
 }
 
 /// 学期下拉选择器（与成绩页同一套外观）。
+/// 「全部」这一项在 PopupMenuButton 里用的哨兵值。
+///
+/// PopupMenuItem 的 value 不能是 null——PopupMenuButton 会把 null
+/// 当作「未选中」，导致点击不触发 onSelected。
+const String _kScopeAll = '__all__';
+
 class _ScopeSelector extends StatelessWidget {
   const _ScopeSelector({
     required this.label,
@@ -104,10 +110,11 @@ class _ScopeSelector extends StatelessWidget {
   Widget build(BuildContext context) {
     return Align(
       alignment: Alignment.centerLeft,
-      child: PopupMenuButton<String?>(
+      // 同成绩页：value 不能是 null，否则点击不触发 onSelected。
+      child: PopupMenuButton<String>(
         tooltip: '切换学期',
-        initialValue: selected,
-        onSelected: onSelect,
+        initialValue: selected ?? _kScopeAll,
+        onSelected: (v) => onSelect(v == _kScopeAll ? null : v),
         offset: const Offset(0, 44),
         color: AppTheme.surfaceHigh,
         shape: RoundedRectangleBorder(
@@ -116,8 +123,8 @@ class _ScopeSelector extends StatelessWidget {
         ),
         itemBuilder: (context) => [
           for (final s in scopes)
-            PopupMenuItem<String?>(
-              value: s.id,
+            PopupMenuItem<String>(
+              value: s.id ?? _kScopeAll,
               height: 44,
               child: Row(
                 children: [

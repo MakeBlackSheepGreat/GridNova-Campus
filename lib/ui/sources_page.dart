@@ -25,6 +25,11 @@ class SourcesPage extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
+        // 网络前提放在最上面：学校的系统全部在内网，
+        // 不在校园网又没开 atrust 时，登录和同步都会失败，
+        // 而且失败原因看起来像「账号有问题」，很容易让人白折腾。
+        const _CampusNetworkNotice(),
+        const SizedBox(height: 14),
         _IdentityCard(account: auth, state: state),
         const SizedBox(height: 20),
         Padding(
@@ -86,6 +91,61 @@ class SourcesPage extends StatelessWidget {
 }
 
 /// 校园身份卡：登录状态与入口。
+/// 校园网 / atrust 提示。
+///
+/// 学校的教务系统全部部署在内网，公网访问不到。
+/// 不在校园网 WiFi 下、又没连 atrust 时，登录会失败、
+/// 同步会超时，而报错看起来很像「账号或密码不对」，
+/// 用户会反复重试、甚至怀疑账号被锁。所以这里常驻一条醒目提示。
+class _CampusNetworkNotice extends StatelessWidget {
+  const _CampusNetworkNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    final warn = AppTheme.warning;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(13, 12, 13, 13),
+      decoration: BoxDecoration(
+        color: warn.withValues(alpha: AppTheme.isDark ? 0.12 : 0.08),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: warn.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.wifi_tethering_rounded, size: 19, color: warn),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '需要校园网环境',
+                  style: AppTheme.body.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: warn,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '登录与同步必须连接 SWUST 校园网 WiFi，'
+                  '或先开启 aTrust VPN。'
+                  '\n在移动数据 / 校外网络下会提示登录失效或同步超时。',
+                  style: AppTheme.caption.copyWith(
+                    fontSize: 11.5,
+                    height: 1.65,
+                    color: AppTheme.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 class _IdentityCard extends StatelessWidget {
   const _IdentityCard({required this.account, required this.state});
 
@@ -100,15 +160,24 @@ class _IdentityCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
+        // 用主题的 hero 渐变，别硬编码深色。
+        // 之前这里写死了 0xFF16294A→0xFF121821，浅色主题下就是一块黑板。
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: _loggedIn
-              ? const [Color(0xFF16294A), Color(0xFF121821)]
-              : const [Color(0xFF1E2028), Color(0xFF14161C)],
+              ? AppTheme.heroGradient
+              : [
+                  AppTheme.isDark
+                      ? const Color(0xFF1E2028)
+                      : const Color(0xFFF3F5F8),
+                  AppTheme.isDark
+                      ? const Color(0xFF14161C)
+                      : const Color(0xFFEBEEF3),
+                ],
         ),
         border: Border.all(
-          color: _loggedIn ? const Color(0xFF2E4A78) : AppTheme.outline,
+          color: _loggedIn ? AppTheme.heroBorder : AppTheme.outline,
         ),
       ),
       child: Column(
