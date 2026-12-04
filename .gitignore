@@ -1,0 +1,78 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# The .vscode folder contains launch configuration and tasks you configure in
+# VS Code which you may wish to be included in version control, so this line
+# is commented out by default.
+#.vscode/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+/coverage/
+
+# Symbolication related
+app.*.symbols
+
+# Obfuscation related
+app.*.map.json
+
+# Android Studio will place build artifacts here
+/android/app/debug
+/android/app/profile
+/android/app/release
+
+# 构建日志与诊断产物
+build.log
+glog.txt
+ndk-download.log
+ndk-download.log.err
+docs/probe/
+# ── 本项目特有：绝不入库 ──────────────────────────────────────
+# 抓取快照含真实 Cookie 与会话，等价于登录凭证
+debug-dump/
+vault-dump/
+
+# 会话导出与探测页面
+cookies.txt
+*.har
+
+# 打包产物（体积大，用 GitHub Releases 分发）
+dist/
+*.apk
+*.aab
+*.ipa
+
+# 真实课表/成绩截图（含个人信息）
+docs/shots/
+
+# 保险库与设备密钥
+vault.sbk
+vault.sbk.bak
+vault.sbk.tmp
+
+# 临时探测页
+*.log
+glog.txt

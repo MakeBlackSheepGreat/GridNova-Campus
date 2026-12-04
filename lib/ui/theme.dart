@@ -1,0 +1,300 @@
+/// 视觉系统。
+///
+/// 名字里的 "Black" 不是噱头：整套 UI 以近黑为底，让课程色块成为唯一的彩色信息，
+/// 在弱光教室和夜间查看课表时对比度更舒服。浅色主题作为可选。
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+/// 课程色板。按课程名散列取值，同名课程永远同色。
+const List<Color> coursePalette = [
+  Color(0xFF4C8DFF), // 蓝
+  Color(0xFF3FCF8E), // 绿
+  Color(0xFFFFB020), // 橙
+  Color(0xFFE5556E), // 红
+  Color(0xFF9B6BFF), // 紫
+  Color(0xFF2BC7C7), // 青
+  Color(0xFFFF7A45), // 朱
+  Color(0xFF7BBE3F), // 草绿
+  Color(0xFFD96BD4), // 洋红
+  Color(0xFF5C7CFA), // 靛
+  Color(0xFFC4A63C), // 土黄
+  Color(0xFF4FB3E8), // 天蓝
+];
+
+Color colorForSeed(int seed) => coursePalette[seed.abs() % coursePalette.length];
+
+/// 课程色块的深浅变体。
+class CourseColors {
+  const CourseColors(this.base);
+
+  final Color base;
+
+  /// 卡片底色。
+  ///
+  /// 暗色下把颜色混到近黑底上，得到「暗底彩边」；
+  /// 亮色下混到白底上，得到「浅底彩边」。
+  /// 硬编码底色会让亮色主题里卡片变成一块块黑斑。
+  Color get soft => Color.alphaBlend(
+        base.withValues(alpha: AppTheme.isDark ? 0.16 : 0.13),
+        AppTheme.isDark ? const Color(0xFF15161A) : Colors.white,
+      );
+
+  Color get border => base.withValues(alpha: AppTheme.isDark ? 0.42 : 0.55);
+
+  /// 卡片上的文字颜色：暗色提亮、亮色压深，保证两边都读得清。
+  Color get text => AppTheme.isDark
+      ? Color.alphaBlend(base.withValues(alpha: 0.85), Colors.white)
+      : Color.alphaBlend(base.withValues(alpha: 0.75), const Color(0xFF101216));
+}
+
+/// 暗色调色板：以近黑为底，让课程色块成为唯一的彩色信息。
+class _DarkPalette {
+  const _DarkPalette();
+  Color get bg => const Color(0xFF0A0B0D);
+  Color get surface => const Color(0xFF121317);
+  Color get surfaceHigh => const Color(0xFF1A1C21);
+  Color get surfaceHigher => const Color(0xFF22252B);
+  Color get outline => const Color(0xFF2A2D34);
+  Color get textPrimary => const Color(0xFFF2F3F5);
+  Color get textSecondary => const Color(0xFF9BA1AC);
+  Color get textTertiary => const Color(0xFF646A76);
+  Color get accent => const Color(0xFF4C8DFF);
+  Color get danger => const Color(0xFFE5556E);
+  Color get success => const Color(0xFF3FCF8E);
+  Color get warning => const Color(0xFFFFB020);
+}
+
+/// 亮色调色板：白底、灰阶文字，课程色块相应加深以保证可读性。
+class _LightPalette {
+  const _LightPalette();
+  Color get bg => const Color(0xFFF6F7F9);
+  Color get surface => const Color(0xFFFFFFFF);
+  Color get surfaceHigh => const Color(0xFFF0F2F5);
+  Color get surfaceHigher => const Color(0xFFE6E9EE);
+  Color get outline => const Color(0xFFDDE1E8);
+  Color get textPrimary => const Color(0xFF14161A);
+  Color get textSecondary => const Color(0xFF5C636E);
+  Color get textTertiary => const Color(0xFF8B929E);
+  Color get accent => const Color(0xFF2C6BE8);
+  Color get danger => const Color(0xFFD93A55);
+  Color get success => const Color(0xFF1F9D62);
+  Color get warning => const Color(0xFFC77B00);
+}
+class AppTheme {
+  const AppTheme._();
+
+  // ── 调色板 ────────────────────────────────────────────────
+  //
+  // 这些值随主题切换而变。为了不改动全项目 200 多处 `AppTheme.xxx`
+  // 的写法，这里用「可变的静态字段」而不是 ThemeExtension：
+  // 切换主题时先调用 [apply]，再重建整棵树，读到的就是新值。
+  static const _DarkPalette _dark = _DarkPalette();
+  static const _LightPalette _light = _LightPalette();
+
+  static Color bg = _dark.bg;
+  static Color surface = _dark.surface;
+  static Color surfaceHigh = _dark.surfaceHigh;
+  static Color surfaceHigher = _dark.surfaceHigher;
+  static Color outline = _dark.outline;
+  static Color textPrimary = _dark.textPrimary;
+  static Color textSecondary = _dark.textSecondary;
+  static Color textTertiary = _dark.textTertiary;
+  static Color accent = _dark.accent;
+  static Color danger = _dark.danger;
+  static Color success = _dark.success;
+  static Color warning = _dark.warning;
+
+  /// 当前是否暗色。
+  static bool isDark = true;
+
+  /// 按主题应用调色板。切换主题后必须调用一次。
+  static void apply(Brightness brightness) {
+    final dark = brightness == Brightness.dark;
+    final Color pBg = dark ? _dark.bg : _light.bg;
+    final Color pSurface = dark ? _dark.surface : _light.surface;
+    final Color pSurfaceHigh = dark ? _dark.surfaceHigh : _light.surfaceHigh;
+    final Color pSurfaceHigher = dark ? _dark.surfaceHigher : _light.surfaceHigher;
+    final Color pOutline = dark ? _dark.outline : _light.outline;
+    final Color pTextPrimary = dark ? _dark.textPrimary : _light.textPrimary;
+    final Color pTextSecondary = dark ? _dark.textSecondary : _light.textSecondary;
+    final Color pTextTertiary = dark ? _dark.textTertiary : _light.textTertiary;
+    final Color pAccent = dark ? _dark.accent : _light.accent;
+    final Color pDanger = dark ? _dark.danger : _light.danger;
+    final Color pSuccess = dark ? _dark.success : _light.success;
+    final Color pWarning = dark ? _dark.warning : _light.warning;
+    isDark = brightness == Brightness.dark;
+    bg = pBg;
+    surface = pSurface;
+    surfaceHigh = pSurfaceHigh;
+    surfaceHigher = pSurfaceHigher;
+    outline = pOutline;
+    textPrimary = pTextPrimary;
+    textSecondary = pTextSecondary;
+    textTertiary = pTextTertiary;
+    accent = pAccent;
+    danger = pDanger;
+    success = pSuccess;
+    warning = pWarning;
+  }
+
+  static ThemeData dark({Color? accentColor}) {
+    final seed = accentColor ?? accent;
+    final scheme = ColorScheme.fromSeed(
+      seedColor: seed,
+      brightness: Brightness.dark,
+    ).copyWith(
+      surface: surface,
+      primary: seed,
+      error: danger,
+      outline: outline,
+    );
+
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: bg,
+      canvasColor: bg,
+      splashFactory: InkSparkle.splashFactory,
+      appBarTheme: AppBarTheme(
+        backgroundColor: bg,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        centerTitle: false,
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.light,
+          statusBarBrightness: Brightness.dark,
+        ),
+        titleTextStyle: TextStyle(
+          color: textPrimary,
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.3,
+        ),
+      ),
+      cardTheme: CardThemeData(
+        color: surface,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: outline),
+        ),
+      ),
+      dividerTheme: DividerThemeData(color: outline, thickness: 1, space: 1),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: surfaceHigh,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: outline),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: outline),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: seed, width: 1.6),
+        ),
+        labelStyle: TextStyle(color: textSecondary),
+        hintStyle: TextStyle(color: textTertiary),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: seed,
+          foregroundColor: Colors.white,
+          minimumSize: const Size(0, 50),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: textPrimary,
+          side: BorderSide(color: outline),
+          minimumSize: const Size(0, 48),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: seed),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: seed.withValues(alpha: 0.16),
+        height: 64,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return TextStyle(
+            fontSize: 11,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+            color: selected ? seed : textTertiary,
+          );
+        }),
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return IconThemeData(
+            size: 22,
+            color: selected ? seed : textTertiary,
+          );
+        }),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: surfaceHigh,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: surfaceHigh,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: surfaceHigher,
+        contentTextStyle: TextStyle(color: textPrimary, fontSize: 13),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      listTileTheme: ListTileThemeData(
+        iconColor: textSecondary,
+        textColor: textPrimary,
+        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: surfaceHigh,
+        side: BorderSide(color: outline),
+        labelStyle: TextStyle(color: textSecondary, fontSize: 12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+    );
+  }
+
+  static ThemeData light({Color? accentColor}) {
+    final seed = accentColor ?? accent;
+    final scheme = ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.light);
+    return ThemeData(useMaterial3: true, colorScheme: scheme);
+  }
+
+  /// 通用文本样式。
+  // 文字样式必须用 getter：静态字段只在类加载时求值一次，
+  // 主题切换后仍然指向旧颜色（浅色主题下标题会白到看不见）。
+  static TextStyle get titleLarge => TextStyle(
+      fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: textPrimary);
+  static TextStyle get title =>
+      TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: textPrimary);
+  static TextStyle get body => TextStyle(fontSize: 14, color: textPrimary, height: 1.4);
+  static TextStyle get caption => TextStyle(fontSize: 12, color: textSecondary, height: 1.3);
+  static TextStyle get mono => TextStyle(
+      fontSize: 13, fontFeatures: const [FontFeature.tabularFigures()], color: textPrimary);
+}
+

@@ -1,0 +1,35 @@
+name: swust_black
+description: "SWUST Black — 西南科技大学本地课表与校园管理中心（多教务系统聚合 / 加密离线存储）"
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  # 网络：纯 Dart http，四端（含鸿蒙 OHOS Flutter 分支）一致
+  http: ^1.5.0
+  # HTML/JSON 解析（教务系统普遍返回 HTML 表格）
+  html: ^0.15.6
+  # 日期/周次格式化
+  intl: ^0.20.2
+  # 应用数据目录（android/ios/windows/macos/linux 均有实现）
+  path_provider: ^2.1.5
+  # 密码学：PBKDF2-HMAC-SHA256 + AES-256-GCM，纯 Dart
+  cryptography: ^2.7.0
+  # 轻量状态管理
+  provider: ^6.1.5
+  collection: ^1.19.0
+  crypto: ^3.0.8
+  flutter_secure_storage: ^11.2.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

@@ -1,0 +1,817 @@
+/// 课表主页：整个应用的中心。
+///
+/// 版式取舍：
+///   * 用 Stack 绝对定位而不是 Table，课程块可以自然跨节、跨半天；
+///   * 左侧节次列固定，右侧按天横向滚动，手机上能一眼看到 3~4 天；
+///   * 上午/下午/晚上之间留出分带间隙，视觉上把 10 节切成三段，
+///     符合 SWUST「五讲次、每讲次两节」的实际节奏。
+library;
+
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+
+import '../data/models.dart';
+import '../core/swust_time.dart';
+import 'state/app_state.dart';
+import 'theme.dart';
+import 'widgets/captcha_dialog.dart';
+import 'widgets/course_detail_sheet.dart';
+import 'widgets/empty_state.dart';
+import 'widgets/home_intent.dart';
+import 'widgets/week_header.dart';
+
+class TimetablePage extends StatefulWidget {
+  const TimetablePage({super.key});
+
+  @override
+  State<TimetablePage> createState() => _TimetablePageState();
+}
+
+class _TimetablePageState extends State<TimetablePage> {
+  final ScrollController _hController = ScrollController();
+
+  @override
+  void dispose() {
+    _hController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final schedule = state.schedule;
+    final semester = state.semester;
+    final showWeekend = state.showWeekend;
+    final days = showWeekend ? 7 : 5;
+
+    if (!state.hasTimetable) {
+      // 按当前所处的阶段给出不同的下一步，而不是永远只让人"去配置"。
+      final authenticated = state.isAuthenticated;
+      final hasEnabledSource = state.sources.any((s) => s.enabled);
+
+      if (authenticated && hasEnabledSource) {
+        return EmptyState(
+          icon: Icons.cloud_download_outlined,
+          title: '还没有课表数据',
+          message: '已通过统一身份认证。点下面的按钮抓取一次，'
+              '课表、成绩、考试会一起取回来。\n\n'
+              '数据保存在本机，之后打开应用不需要联网。',
+          actionLabel: state.busy ? '正在同步…' : '立即同步',
+          onAction: state.busy ? null : () => _syncNow(context, state),
+          secondaryLabel: '管理数据源',
+          onSecondary: () => _goToSources(context),
+        );
+      }
+
+      if (authenticated && !hasEnabledSource) {
+        return EmptyState(
+          icon: Icons.toggle_on_outlined,
+          title: '还没有启用数据源',
+          message: '已登录统一身份认证，但没有任何教务系统被打开。\n\n'
+              '到「数据源」页把新教务系统（或老教务系统）的开关打开。',
+          actionLabel: '去启用数据源',
+          onAction: () => _goToSources(context),
+        );
+      }
+
+      return EmptyState(
+        icon: Icons.person_outline_rounded,
+        title: '还没有登录',
+        message: '学校所有教务系统共用同一套统一身份认证。\n\n'
+            '用手机号验证一次，之后课表、成绩、考试都能一起同步。',
+        actionLabel: '手机号登录',
+        onAction: () => _goToSources(context),
+      );
+    }
+
+    final compact = (state.repository?.document.settings.density ?? 'standard') == 'compact';
+    final slotHeight = compact ? 46.0 : 56.0;
+    const bandGap = 10.0;
+    const gutterWidth = 44.0;
+
+    // 列宽自适应。
+    //
+    // 手机上 7 天的表格平摊下来每列只有 45 逻辑像素，减去色条和内边距只剩 30 左右，
+    // 12px 的中文一行放不下两个字，课程名就会竖排。
+    // 所以给列宽一个下限，超出屏幕时横向滚动。
+    final availableWidth = MediaQuery.sizeOf(context).width - gutterWidth;
+    final colWidth = math.max(62.0, availableWidth / days);
+    final contentWidth = colWidth * days;
+
+    final totalHeight = schedule.slotCount * slotHeight + bandGap * 2;
+
+    return Column(
+      children: [
+        WeekHeader(
+          semester: semester,
+          week: state.selectedWeek,
+          currentWeek: state.currentWeek,
+          totalWeeks: state.totalWeeks,
+          onWeekSelected: state.selectWeek,
+          onPrev: state.prevWeek,
+          onNext: state.nextWeek,
+          onToday: state.goToCurrentWeek,
+        ),
+        // 星期栏：跟随网格一起水平滚动，所以自己不算滚动，只跟偏移。
+        // 高度必须由外层 SizedBox 给定：Column 测量子项时给的是无界高度约束，
+        // 而 OverflowBox 默认沿用父约束，会撑成无限高导致溢出。
+        SizedBox(
+          height: 58,
+          child: Padding(
+            padding: const EdgeInsets.only(left: gutterWidth),
+            child: ClipRect(
+              child: AnimatedBuilder(
+                animation: _hController,
+                builder: (context, child) {
+                  final dx = _hController.hasClients ? _hController.offset : 0.0;
+                  return Transform.translate(offset: Offset(-dx, 0), child: child);
+                },
+                child: OverflowBox(
+                  alignment: Alignment.centerLeft,
+                  minWidth: contentWidth,
+                  maxWidth: contentWidth,
+                  child: SizedBox(
+                    width: contentWidth,
+                    child: _WeekdayBar(
+                      week: state.selectedWeek,
+                      semester: semester,
+                      days: days,
+                      today: DateTime.now(),
+                      gutterWidth: 0,
+                      columnWidth: colWidth,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: Scrollbar(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.only(bottom: 24),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: gutterWidth,
+                    height: totalHeight,
+                    child: _SlotGutter(
+                      schedule: schedule,
+                      slotHeight: slotHeight,
+                      bandGap: bandGap,
+                    ),
+                  ),
+                  Expanded(
+                    child: SizedBox(
+                      height: totalHeight,
+                      child: SingleChildScrollView(
+                        controller: _hController,
+                        scrollDirection: Axis.horizontal,
+                        child: SizedBox(
+                          width: contentWidth,
+                          height: totalHeight,
+                          child: Stack(
+                            children: [
+                              // 背景网格与分带。
+                              Positioned.fill(
+                                child: _GridBackground(
+                                  dayCount: days,
+                                  slotCount: schedule.slotCount,
+                                  slotHeight: slotHeight,
+                                  bandGap: bandGap,
+                                  todayColumn: _todayColumn(showWeekend),
+                                  week: state.selectedWeek,
+                                  currentWeek: state.currentWeek,
+                                ),
+                              ),
+                              // 课程块。
+                              ..._buildBlocks(
+                                state: state,
+                                schedule: schedule,
+                                days: days,
+                                slotHeight: slotHeight,
+                                bandGap: bandGap,
+                                totalWidth: contentWidth,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _goToSources(BuildContext context) {
+    // 通过全局 HomePage 的导航切换；这里用一个简单回调约定。
+    HomePageIntent.of(context)?.goToTab(3);
+  }
+
+  /// 就在课表页触发一次同步，省得用户再去右上角找图标。
+  Future<void> _syncNow(BuildContext context, AppState state) async {
+    final outcome = await state.sync(
+      onCaptcha: (challenge) => showCaptchaDialog(context, challenge),
+    );
+    if (!context.mounted) return;
+    final message = outcome?.summary ?? state.statusMessage;
+    if (message != null && message.isNotEmpty) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  int? _todayColumn(bool showWeekend) {
+    final now = DateTime.now();
+    final wd = now.weekday; // 1..7
+    if (!showWeekend && wd > 5) return null;
+    return wd - 1;
+  }
+
+  List<Widget> _buildBlocks({
+    required AppState state,
+    required Schedule schedule,
+    required int days,
+    required double slotHeight,
+    required double bandGap,
+    required double totalWidth,
+  }) {
+    final blocks = <Widget>[];
+    final colWidth = totalWidth / days;
+    for (var day = 1; day <= days; day++) {
+      // 按「课程名 + 节次」去重。
+      //
+      // 学校几套教务系统会各自返回同一门课（新教务和老教务都有课表），
+      // 数据层用 sourceId 区分来源，所以同一条课会有多条记录。
+      // 显示时必须合成一条，否则一个格子被切成三四条窄缝，课程名只能竖排。
+      final seen = <String>{};
+      final sessions = state.sessionsAt(day).where((s) {
+        final name = state.courseOf(s)?.name ?? s.courseId;
+        return seen.add('$name|${s.startSlot}|${s.endSlot}');
+      }).toList();
+      // 同一格多门课时横向切分。
+      final grouped = _groupBySlot(sessions);
+      if (day <= 7) {
+        // 诊断：每格到底几条、是否都解析出了课程。
+        final raw = state.sessionsAt(day);
+        final info = grouped
+            .map((g) => '${g.sessions.length}条@${g.sessions.first.startSlot}-${g.sessions.last.endSlot}'
+                '[${g.sessions.map((s) => state.courseOf(s)?.name ?? "缺失:${s.courseId}").join("/")}]')
+            .join(' ');
+        debugPrint('[grid] day=$day raw=${raw.length} dedup=${sessions.length} groups=$info');
+      }
+      for (final group in grouped) {
+        // 同一时间格有多门课时，不再横向切成几条窄缝——那样课程名只能竖排。
+        // 参考成熟课程表 App 的做法：占满整格，内部纵向堆叠，
+        // 顶部打一个「重课」角标提示冲突。
+        final items = <(Course, CourseSession)>[];
+        for (final s in group.sessions) {
+          final course = state.courseOf(s);
+          if (course != null) items.add((course, s));
+        }
+        if (items.isEmpty) continue;
+
+        final first = items.first.$2;
+        final top = _offsetOfSlot(first.startSlot, slotHeight, bandGap);
+        final bottom = _offsetOfSlot(first.endSlot + 1, slotHeight, bandGap) - 3;
+        final height = (bottom - top).clamp(24.0, double.infinity);
+        final left = (day - 1) * colWidth + 3;
+        final width = colWidth - 6;
+
+        blocks.add(Positioned(
+          left: left,
+          top: top + 1.5,
+          width: width,
+          height: height,
+          child: items.length > 1
+              ? _StackedBlock(
+                  items: items,
+                  onTap: (i) => _openDetail(context, state, items[i].$1, items[i].$2),
+                )
+              : _CourseBlock(
+                  session: first,
+                  course: items.first.$1,
+                  dense: height < 52,
+                  nameFontSize: state.courseFontSize,
+                  locationFontSize: state.locationFontSize,
+                  showLocation: state.showLocation,
+                  opacity: state.cardOpacity,
+                  onTap: () => _openDetail(context, state, items.first.$1, first),
+                ),
+        ));
+      }
+    }
+    return blocks;
+  }
+
+  void _openDetail(BuildContext context, AppState state, Course course, CourseSession session) {
+    HapticFeedback.selectionClick();
+    final week = state.selectedWeek;
+    // 找出同一门课的其他时段，方便学生看清"这门课这周还有哪几节"。
+    final siblings = state.sessionsAt(session.weekday)
+        .where((s) => s.courseId == course.id && s.id != session.id)
+        .toList();
+    final sameCourseOtherDays = <CourseSession>[];
+    for (var d = 1; d <= 7; d++) {
+      if (d == session.weekday) continue;
+      sameCourseOtherDays.addAll(
+        state.sessionsAt(d).where((s) => s.courseId == course.id),
+      );
+    }
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (_) => CourseDetailSheet(
+        course: course,
+        session: session,
+        schedule: state.schedule,
+        week: week,
+        semester: state.semester,
+        otherSessions: [...siblings, ...sameCourseOtherDays],
+        onShowOtherWeek: (w) {
+          Navigator.of(context).pop();
+          state.selectWeek(w);
+        },
+      ),
+    );
+  }
+
+  /// 把同一节次的多个时段分组，用于横向切分显示。
+  List<_SlotGroup> _groupBySlot(List<CourseSession> sessions) {
+    final map = <String, List<CourseSession>>{};
+    for (final s in sessions) {
+      final key = '${s.startSlot}-${s.endSlot}';
+      map.putIfAbsent(key, () => []).add(s);
+    }
+    final groups = <_SlotGroup>[];
+    for (final entry in map.entries) {
+      final list = entry.value..sort((a, b) => a.startSlot.compareTo(b.startSlot));
+      groups.add(_SlotGroup(list));
+    }
+    groups.sort((a, b) => a.startSlot.compareTo(b.startSlot));
+    return groups;
+  }
+
+  /// 第 slot 节的顶部偏移（slot 从 1 开始；slot = slotCount+1 表示底部）。
+  static double _offsetOfSlot(int slot, double slotHeight, double bandGap) {
+    var y = 0.0;
+    for (var s = 1; s < slot; s++) {
+      y += slotHeight;
+      // 第 4 节（上午）和第 8 节（下午）之后插入分带间隙。
+      if (s == 4 || s == 8) y += bandGap;
+    }
+    return y;
+  }
+}
+
+class _SlotGroup {
+  _SlotGroup(this.sessions);
+  final List<CourseSession> sessions;
+  int get startSlot => sessions.first.startSlot;
+}
+
+// ─────────────────────────────────────────────────────────────
+
+class _WeekdayBar extends StatelessWidget {
+  const _WeekdayBar({
+    required this.week,
+    required this.semester,
+    required this.days,
+    required this.today,
+    required this.gutterWidth,
+    this.columnWidth,
+  });
+
+  final int week;
+  final Semester? semester;
+  final int days;
+  final DateTime today;
+  final double gutterWidth;
+
+  /// 指定列宽时按固定宽度排列，否则用 Expanded 均分。
+  final double? columnWidth;
+
+  static const _names = ['一', '二', '三', '四', '五', '六', '日'];
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        children: [
+          SizedBox(width: gutterWidth),
+          for (var i = 0; i < days; i++)
+            if (columnWidth == null)
+              Expanded(
+                child: _DayCell(
+                  label: _names[i],
+                  date: semester?.dateOf(week, i + 1),
+                  today: today,
+                ),
+              )
+            else
+              SizedBox(
+                width: columnWidth,
+                child: _DayCell(
+                  label: _names[i],
+                  date: semester?.dateOf(week, i + 1),
+                  today: today,
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DayCell extends StatelessWidget {
+  const _DayCell({required this.label, this.date, required this.today});
+
+  final String label;
+  final DateTime? date;
+  final DateTime today;
+
+  @override
+  Widget build(BuildContext context) {
+    final isToday = date != null &&
+        date!.year == today.year &&
+        date!.month == today.month &&
+        date!.day == today.day;
+
+    return Column(
+      children: [
+        Text(
+          label,
+          style: AppTheme.caption.copyWith(
+            color: isToday ? AppTheme.accent : AppTheme.textTertiary,
+            fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
+            fontSize: 12,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          date == null ? '--' : '${date!.month}/${date!.day}',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
+            color: isToday ? AppTheme.accent : AppTheme.textSecondary,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SlotGutter extends StatelessWidget {
+  const _SlotGutter({
+    required this.schedule,
+    required this.slotHeight,
+    required this.bandGap,
+  });
+
+  final Schedule schedule;
+  final double slotHeight;
+  final double bandGap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (var i = 1; i <= schedule.slotCount; i++) ...[
+          SizedBox(
+            height: slotHeight,
+            child: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    '$i',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textSecondary,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    schedule.slotAt(i).start,
+                    style: TextStyle(
+                      fontSize: 9,
+                      color: AppTheme.textTertiary,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (i == 4 || i == 8) SizedBox(height: bandGap),
+        ],
+      ],
+    );
+  }
+}
+
+class _GridBackground extends StatelessWidget {
+  const _GridBackground({
+    required this.dayCount,
+    required this.slotCount,
+    required this.slotHeight,
+    required this.bandGap,
+    required this.todayColumn,
+    required this.week,
+    required this.currentWeek,
+  });
+
+  final int dayCount;
+  final int slotCount;
+  final double slotHeight;
+  final double bandGap;
+  final int? todayColumn;
+  final int week;
+  final int currentWeek;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final colWidth = constraints.maxWidth / dayCount;
+        return Stack(
+          children: [
+            // 今天所在列的高亮。
+            if (todayColumn != null && week == currentWeek)
+              Positioned(
+                left: todayColumn! * colWidth,
+                top: 0,
+                bottom: 0,
+                width: colWidth,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: AppTheme.accent.withValues(alpha: 0.045),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+            // 横向分隔线。
+            for (var i = 1; i <= slotCount; i++)
+              Positioned(
+                left: 0,
+                right: 0,
+                top: _TimetablePageState._offsetOfSlot(i + 1, slotHeight, bandGap) - 1,
+                child: Container(
+                  height: 1,
+                  color: AppTheme.outline.withValues(alpha: (i == 4 || i == 8) ? 0 : 0.42),
+                ),
+              ),
+            // 纵向分隔线。
+            for (var d = 1; d < dayCount; d++)
+              Positioned(
+                left: d * colWidth,
+                top: 0,
+                bottom: 0,
+                width: 1,
+                child: Container(color: AppTheme.outline.withValues(alpha: 0.28)),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// 同一时间格出现多门课时使用的堆叠卡片。
+///
+/// 参考成熟课程表 App：占满整格，内部纵向排列每一门课，
+/// 右上角打红色「重课」角标。横向切分会把课程名挤成一列单字，
+/// 纵向堆叠则每一门都能读到名字。
+class _StackedBlock extends StatelessWidget {
+  const _StackedBlock({required this.items, required this.onTap});
+
+  final List<(Course, CourseSession)> items;
+  final ValueChanged<int> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: AppTheme.warning.withValues(alpha: 0.45)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // 顶部「重课」条：和参考图一样，用醒目的红色标出冲突。
+          Container(
+            height: 15,
+            color: AppTheme.danger.withValues(alpha: 0.85),
+            alignment: Alignment.center,
+            child: const Text(
+              '重课',
+              style: TextStyle(
+                fontSize: 9,
+                height: 1,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+                letterSpacing: 0.5,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < items.length; i++)
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => onTap(i),
+                      behavior: HitTestBehavior.opaque,
+                      child: _MiniBlock(
+                        course: items[i].$1,
+                        session: items[i].$2,
+                        showDivider: i > 0,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 堆叠卡片里的一门课（紧凑版）。
+class _MiniBlock extends StatelessWidget {
+  const _MiniBlock({
+    required this.course,
+    required this.session,
+    required this.showDivider,
+  });
+
+  final Course course;
+  final CourseSession session;
+  final bool showDivider;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = CourseColors(colorForSeed(course.colorSeed));
+    return Container(
+      decoration: BoxDecoration(
+        border: showDivider
+            ? Border(top: BorderSide(color: AppTheme.outline, width: 0.6))
+            : null,
+      ),
+      padding: const EdgeInsets.fromLTRB(5, 3, 3, 3),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            course.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 9.5,
+              height: 1.2,
+              fontWeight: FontWeight.w600,
+              color: colors.text,
+            ),
+          ),
+          if (session.location != null && session.location!.isNotEmpty)
+            Text(
+              '@${session.location!}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 8,
+                height: 1.2,
+                color: colors.text.withValues(alpha: 0.75),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+class _CourseBlock extends StatelessWidget {
+  const _CourseBlock({
+    required this.session,
+    required this.course,
+    required this.dense,
+    required this.onTap,
+    this.nameFontSize = 11,
+    this.locationFontSize = 9.5,
+    this.showLocation = true,
+    this.opacity = 1.0,
+  });
+
+  final CourseSession session;
+  final Course course;
+  final bool dense;
+  final VoidCallback onTap;
+  final double nameFontSize;
+  final double locationFontSize;
+  final bool showLocation;
+  final double opacity;
+
+  @override
+  Widget build(BuildContext context) {
+    final base = colorForSeed(course.colorSeed);
+    final colors = CourseColors(base);
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(9),
+        child: Ink(
+          decoration: BoxDecoration(
+            color: opacity >= 1.0 ? colors.soft : colors.soft.withValues(alpha: opacity),
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(color: colors.border, width: 1),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Stack(
+              children: [
+                // 左侧色条，快速区分课程。
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: 3,
+                  child: Container(color: base),
+                ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(dense ? 5 : 6, dense ? 3 : 5, 3, 3),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        course.name,
+                        maxLines: dense ? 2 : 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: dense ? nameFontSize - 1 : nameFontSize,
+                          height: 1.25,
+                          fontWeight: FontWeight.w600,
+                          color: colors.text,
+                        ),
+                      ),
+                      // 实验课：在课程名下面显示本次的实验项目（格子小，只给一行）。
+                      if (!dense && session.topic != null && session.topic!.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          session.topic!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 9,
+                            height: 1.2,
+                            color: colors.text.withValues(alpha: 0.85),
+                          ),
+                        ),
+                      ],
+                      if (showLocation && !dense && session.location != null && session.location!.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          "@${session.location!}",
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: locationFontSize,
+                            height: 1.2,
+                            color: colors.text.withValues(alpha: 0.72),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

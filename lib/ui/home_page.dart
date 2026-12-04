@@ -1,0 +1,271 @@
+/// 主框架：底部导航 + 顶部栏 + 全局同步入口。
+library;
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../sync/sync_engine.dart';
+import 'exams_page.dart';
+import 'grades_page.dart';
+import 'settings_page.dart';
+import 'sources_page.dart';
+import 'state/app_state.dart';
+import 'theme.dart';
+import 'timetable_page.dart';
+import 'widgets/captcha_dialog.dart';
+import 'widgets/home_intent.dart';
+
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
+  int _tab = 0;
+
+  static const _tabs = [
+    (label: '课表', icon: Icons.calendar_view_week_outlined, active: Icons.calendar_view_week_rounded),
+    (label: '成绩', icon: Icons.insights_outlined, active: Icons.insights_rounded),
+    (label: '考试', icon: Icons.event_note_outlined, active: Icons.event_note_rounded),
+    (label: '数据源', icon: Icons.hub_outlined, active: Icons.hub_rounded),
+    (label: '设置', icon: Icons.settings_outlined, active: Icons.settings_rounded),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // 切到后台时立即锁定，避免他人拿到手机直接看到课表与成绩。
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      context.read<AppState>().lock();
+    }
+  }
+
+  void _goToTab(int index) {
+    if (index < 0 || index >= _tabs.length) return;
+    setState(() => _tab = index);
+  }
+
+  Future<void> _sync() async {
+    final state = context.read<AppState>();
+
+    // 学校所有系统共用统一身份认证，没有会话就先引导登录。
+    if (!state.isAuthenticated) {
+      _snack('请先验证手机号登录统一身份认证');
+      _goToTab(3);
+      return;
+    }
+
+    final enabled = state.sources.where((s) => s.enabled).toList();
+    if (enabled.isEmpty) {
+      _snack('还没有启用的数据源，请先到「数据源」打开要同步的系统');
+      _goToTab(3);
+      return;
+    }
+
+    final outcome = await state.sync(
+      onCaptcha: (challenge) => showCaptchaDialog(context, challenge),
+    );
+    if (!mounted) return;
+    if (outcome != null) {
+      _snack(outcome.summary);
+      if (outcome.needsLogin) {
+        // 会话过期，直接把用户带到登录入口。
+        Future<void>.delayed(const Duration(milliseconds: 600), () {
+          if (mounted) _goToTab(3);
+        });
+      }
+    } else if (state.statusMessage != null) {
+      _snack(state.statusMessage!);
+    }
+  }
+
+  void _snack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final progress = state.syncProgress;
+    final syncing = progress != null;
+
+    return HomePageIntent(
+      goToTab: _goToTab,
+      child: Scaffold(
+        backgroundColor: AppTheme.bg,
+        appBar: AppBar(
+          titleSpacing: 18,
+          title: _HeaderTitle(tab: _tab, state: state),
+          actions: [
+            if (_tab == 0 || _tab == 1 || _tab == 2)
+              IconButton(
+                tooltip: '同步教务系统',
+                onPressed: syncing ? null : _sync,
+                icon: syncing
+                    ? SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.accent),
+                      )
+                    : Icon(Icons.sync_rounded, size: 21, color: AppTheme.textSecondary),
+              ),
+            IconButton(
+              tooltip: '锁定',
+              onPressed: () => context.read<AppState>().lock(),
+              icon: Icon(Icons.lock_outline_rounded, size: 20, color: AppTheme.textSecondary),
+            ),
+            const SizedBox(width: 4),
+          ],
+        ),
+        body: Stack(
+          children: [
+            IndexedStack(
+              index: _tab,
+              children: const [
+                TimetablePage(),
+                GradesPage(),
+                ExamsPage(),
+                SourcesPage(),
+                SettingsPage(),
+              ],
+            ),
+            if (syncing) _SyncBar(progress: progress),
+          ],
+        ),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: _tab,
+          onDestinationSelected: _goToTab,
+          destinations: [
+            for (final t in _tabs)
+              NavigationDestination(
+                icon: Icon(t.icon),
+                selectedIcon: Icon(t.active),
+                label: t.label,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HeaderTitle extends StatelessWidget {
+  const _HeaderTitle({required this.tab, required this.state});
+
+  final int tab;
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    if (tab == 0) {
+      final profile = state.profile;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            profile.name?.isNotEmpty == true ? profile.name! : '课程表',
+            style: AppTheme.titleLarge.copyWith(fontSize: 21),
+          ),
+          if (profile.className?.isNotEmpty == true || profile.major?.isNotEmpty == true)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                [profile.className, profile.major].where((e) => e != null && e.isNotEmpty).join(' · '),
+                style: AppTheme.caption.copyWith(fontSize: 11, color: AppTheme.textTertiary),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+        ],
+      );
+    }
+    return Text(['', '成绩', '考试安排', '数据源', '设置'][tab]);
+  }
+}
+
+class _SyncBar extends StatelessWidget {
+  const _SyncBar({required this.progress});
+
+  final SyncProgress progress;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      left: 12,
+      right: 12,
+      bottom: 12,
+      child: Material(
+        color: AppTheme.surfaceHigher,
+        borderRadius: BorderRadius.circular(14),
+        elevation: 6,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppTheme.outline),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  SizedBox(
+                    width: 13,
+                    height: 13,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.accent),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      progress.sourceLabel.isEmpty ? '正在同步' : progress.sourceLabel,
+                      style: AppTheme.body.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  if (progress.total > 1)
+                    Text(
+                      '${progress.index + 1}/${progress.total}',
+                      style: AppTheme.caption.copyWith(color: AppTheme.textTertiary),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                progress.message,
+                style: AppTheme.caption.copyWith(fontSize: 11.5),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: LinearProgressIndicator(
+                  value: progress.overall,
+                  minHeight: 2.5,
+                  backgroundColor: AppTheme.surface,
+                  color: AppTheme.accent,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

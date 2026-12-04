@@ -1,0 +1,566 @@
+/// 加密保险库：所有校园数据在磁盘上只以密文形式存在。
+///
+/// 写入策略（断电安全）：
+///   1. 序列化明文 JSON → 加密；
+///   2. 写入同目录下的 `vault.sbk.tmp` 并 flush；
+///   3. 把现有 `vault.sbk` 轮转为 `vault.sbk.bak`；
+///   4. 原子 rename `tmp` → `vault.sbk`。
+///
+/// 任何一步崩溃，磁盘上都还留有一份可解密的完整文件。
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+
+
+import '../core/swust_time.dart';
+import 'crypto.dart';
+import 'device_key_store.dart';
+import 'models.dart';
+
+/// 应用级设置（随保险库一起加密，不单独落明文）。
+class AppSettings {
+  const AppSettings({
+    this.activeSemesterId = '',
+    this.manualWeek,
+    this.showWeekend = true,
+    this.autoLockMinutes = 10,
+    this.themeMode = 'dark',
+    this.accentColor = 0xFF0A84FF,
+    this.schedule = Schedule.swust,
+    this.density = 'standard',
+    this.fontScale = 1.0,
+    this.courseFontSize = 11.0,
+    this.locationFontSize = 9.5,
+    this.showLocation = true,
+    this.showDivider = true,
+    this.cardOpacity = 1.0,
+  });
+
+  /// 当前展示的学期 id。
+  final String activeSemesterId;
+
+  /// 手动指定的当前周（null 表示按日期自动推算）。
+  final int? manualWeek;
+
+  /// 课表是否显示周末两列。
+  final bool showWeekend;
+
+  /// 无操作多少分钟后自动锁定。
+  final int autoLockMinutes;
+
+  /// dark / light / system。
+  final String themeMode;
+
+  /// 主题强调色 ARGB。
+  final int accentColor;
+
+  /// 作息时间表（可被用户覆盖）。
+  final Schedule schedule;
+
+  /// standard / compact。
+  final String density;
+
+  /// 全局字号缩放（0.85 ~ 1.30）。
+  final double fontScale;
+
+  /// 课表格子里课程名的字号。
+  final double courseFontSize;
+
+  /// 课表格子里地点的字号。
+  final double locationFontSize;
+
+  /// 格子里是否显示上课地点。
+  final bool showLocation;
+
+  /// 是否显示网格分隔虚线。
+  final bool showDivider;
+
+  /// 课程卡片透明度（0.3 ~ 1.0）。
+  final double cardOpacity;
+
+  AppSettings copyWith({
+    String? activeSemesterId,
+    int? manualWeek,
+    bool clearManualWeek = false,
+    bool? showWeekend,
+    int? autoLockMinutes,
+    String? themeMode,
+    int? accentColor,
+    Schedule? schedule,
+    String? density,
+    double? fontScale,
+    double? courseFontSize,
+    double? locationFontSize,
+    bool? showLocation,
+    bool? showDivider,
+    double? cardOpacity,
+  }) =>
+      AppSettings(
+        activeSemesterId: activeSemesterId ?? this.activeSemesterId,
+        manualWeek: clearManualWeek ? null : (manualWeek ?? this.manualWeek),
+        showWeekend: showWeekend ?? this.showWeekend,
+        autoLockMinutes: autoLockMinutes ?? this.autoLockMinutes,
+        themeMode: themeMode ?? this.themeMode,
+        accentColor: accentColor ?? this.accentColor,
+        schedule: schedule ?? this.schedule,
+        fontScale: fontScale ?? this.fontScale,
+        courseFontSize: courseFontSize ?? this.courseFontSize,
+        locationFontSize: locationFontSize ?? this.locationFontSize,
+        showLocation: showLocation ?? this.showLocation,
+        showDivider: showDivider ?? this.showDivider,
+        cardOpacity: cardOpacity ?? this.cardOpacity,
+        density: density ?? this.density,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'activeSemesterId': activeSemesterId,
+        'manualWeek': manualWeek,
+        'showWeekend': showWeekend,
+        'autoLockMinutes': autoLockMinutes,
+        'themeMode': themeMode,
+        'accentColor': accentColor,
+        'schedule': schedule.toJson(),
+        'density': density,
+      };
+
+  factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
+        activeSemesterId: json['activeSemesterId'] as String? ?? '',
+        manualWeek: (json['manualWeek'] as num?)?.toInt(),
+        showWeekend: json['showWeekend'] as bool? ?? true,
+        autoLockMinutes: (json['autoLockMinutes'] as num?)?.toInt() ?? 10,
+        themeMode: json['themeMode'] as String? ?? 'dark',
+        accentColor: (json['accentColor'] as num?)?.toInt() ?? 0xFF0A84FF,
+        schedule: json['schedule'] == null
+            ? Schedule.swust
+            : Schedule.fromJson((json['schedule'] as Map).cast<String, dynamic>()),
+        density: json['density'] as String? ?? 'standard',
+      );
+}
+
+/// 保险库内的完整文档。
+class VaultDocument {
+  VaultDocument({
+    this.schemaVersion = 2,
+    this.profile = const StudentProfile(),
+    this.campus = const CampusAccount(),
+    List<SourceAccount>? sources,
+    List<Semester>? semesters,
+    List<Course>? courses,
+    List<CourseSession>? sessions,
+    List<GradeRecord>? grades,
+    List<ExamRecord>? exams,
+    AppSettings? settings,
+  })  : sources = sources ?? <SourceAccount>[],
+        semesters = semesters ?? <Semester>[],
+        courses = courses ?? <Course>[],
+        sessions = sessions ?? <CourseSession>[],
+        grades = grades ?? <GradeRecord>[],
+        exams = exams ?? <ExamRecord>[],
+        settings = settings ?? const AppSettings();
+
+  final int schemaVersion;
+  StudentProfile profile;
+
+  /// 学校统一身份：一个手机号 + 一份会话，覆盖全部业务系统。
+  CampusAccount campus;
+
+  final List<SourceAccount> sources;
+  final List<Semester> semesters;
+  final List<Course> courses;
+  final List<CourseSession> sessions;
+  final List<GradeRecord> grades;
+  final List<ExamRecord> exams;
+  AppSettings settings;
+
+  bool get isFirstRun => sources.isEmpty && courses.isEmpty && semesters.isEmpty;
+
+  /// 当期学期。
+  Semester? get activeSemester {
+    if (semesters.isEmpty) return null;
+    final id = settings.activeSemesterId;
+    for (final s in semesters) {
+      if (s.id == id) return s;
+    }
+    // 没有指定则取最近开学的一个。
+    final sorted = [...semesters]..sort((a, b) => b.startDate.compareTo(a.startDate));
+    return sorted.first;
+  }
+
+  Map<String, dynamic> toJson() => {
+        'schemaVersion': schemaVersion,
+        'profile': profile.toJson(),
+        'campus': campus.toJson(),
+        'sources': sources.map((e) => e.toJson()).toList(),
+        'semesters': semesters.map((e) => e.toJson()).toList(),
+        'courses': courses.map((e) => e.toJson()).toList(),
+        'sessions': sessions.map((e) => e.toJson()).toList(),
+        'grades': grades.map((e) => e.toJson()).toList(),
+        'exams': exams.map((e) => e.toJson()).toList(),
+        'settings': settings.toJson(),
+      };
+
+  factory VaultDocument.fromJson(Map<String, dynamic> json) => VaultDocument(
+        schemaVersion: (json['schemaVersion'] as num?)?.toInt() ?? 1,
+        profile: json['profile'] == null
+            ? const StudentProfile()
+            : StudentProfile.fromJson((json['profile'] as Map).cast<String, dynamic>()),
+        campus: json['campus'] == null
+            ? const CampusAccount()
+            : CampusAccount.fromJson((json['campus'] as Map).cast<String, dynamic>()),
+        sources: _list(json['sources']).map((e) => SourceAccount.fromJson(e)).toList(),
+        semesters: _list(json['semesters']).map((e) => Semester.fromJson(e)).toList(),
+        courses: _list(json['courses']).map((e) => Course.fromJson(e)).toList(),
+        sessions: _list(json['sessions']).map((e) => CourseSession.fromJson(e)).toList(),
+        grades: _list(json['grades']).map((e) => GradeRecord.fromJson(e)).toList(),
+        exams: _list(json['exams']).map((e) => ExamRecord.fromJson(e)).toList(),
+        settings: json['settings'] == null
+            ? const AppSettings()
+            : AppSettings.fromJson((json['settings'] as Map).cast<String, dynamic>()),
+      );
+
+  static List<Map<String, dynamic>> _list(dynamic raw) {
+    if (raw is! List) return const [];
+    return raw.map((e) => (e as Map).cast<String, dynamic>()).toList();
+  }
+
+  /// 深拷贝（用于撤销/回滚）。
+  VaultDocument clone() => VaultDocument.fromJson(
+        jsonDecode(jsonEncode(toJson())) as Map<String, dynamic>,
+      );
+}
+
+/// 保险库状态。
+enum VaultState { empty, locked, unlocked }
+
+/// 打开保险库失败的原因。
+enum OpenFailure {
+  /// 本机系统密钥库里没有对应的设备密钥（换机、恢复出厂、卸载重装）。
+  noDeviceKey('本机没有这把数据密钥'),
+
+  /// 保险库文件不存在。
+  missing('还没有本地数据'),
+
+  /// 文件损坏，或者这份文件来自另一台设备（认证标签校验不过）。
+  corrupted('文件损坏，或来自另一台设备'),
+
+  unknown('打开失败');
+
+  const OpenFailure(this.label);
+  final String label;
+}
+
+class OpenResult {
+  const OpenResult({required this.ok, this.failure, this.document});
+
+  final bool ok;
+  final OpenFailure? failure;
+  final VaultDocument? document;
+
+  static OpenResult success(VaultDocument doc) => OpenResult(ok: true, document: doc);
+  static OpenResult fail(OpenFailure f) => OpenResult(ok: false, failure: f);
+}
+
+/// 保险库服务。
+///
+/// 密钥来自 [DeviceKeyStore]（系统密钥库），因此**没有解锁密码**：
+/// 应用启动即可读出数据；文件被拷到别的设备则读不出来。
+class Vault {
+  Vault({
+    required this.directory,
+    KeyStore? keyStore,
+    CryptoService? crypto,
+  })  : keyStore = keyStore ?? DeviceKeyStore(),
+        _crypto = crypto ?? CryptoService();
+
+  /// 存放保险库的目录（由外部注入，便于测试与多平台适配）。
+  final Directory directory;
+
+  /// 设备绑定密钥的来源。
+  final KeyStore keyStore;
+
+  final CryptoService _crypto;
+
+  static const String fileName = 'vault.sbk';
+  static const String backupName = 'vault.sbk.bak';
+  static const String tmpName = 'vault.sbk.tmp';
+
+  MasterKey? _key;
+  VaultDocument? _document;
+  VaultState _state = VaultState.empty;
+  DateTime? _lastActivity;
+  Timer? _autoLockTimer;
+  final StreamController<VaultState> _stateController = StreamController<VaultState>.broadcast();
+
+  Stream<VaultState> get stateStream => _stateController.stream;
+  VaultState get state => _state;
+  VaultDocument? get document => _document;
+  bool get isUnlocked => _state == VaultState.unlocked;
+  DateTime? get lastActivity => _lastActivity;
+  CryptoService get crypto => _crypto;
+
+  File get _file => File('${directory.path}${Platform.pathSeparator}$fileName');
+  File get _backup => File('${directory.path}${Platform.pathSeparator}$backupName');
+  File get _tmp => File('${directory.path}${Platform.pathSeparator}$tmpName');
+
+  /// 磁盘上是否已有保险库文件。
+  Future<bool> exists() async {
+    try {
+      if (await _file.exists()) {
+        final len = await _file.length();
+        return len > VaultFormat.headerFixedSize;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  /// 初始化：准备目录，并尝试自动打开。
+  ///
+  /// 返回值只反映"能不能进去"，不会抛异常。
+  Future<VaultState> init() async {
+    if (!await directory.exists()) {
+      await directory.create(recursive: true);
+    }
+    if (!await exists()) {
+      _state = VaultState.empty;
+      _emit();
+      return _state;
+    }
+
+    final result = await open();
+    _state = result.ok ? VaultState.unlocked : VaultState.locked;
+    _emit();
+    return _state;
+  }
+
+  /// 首次创建保险库：生成设备密钥并写入空文档。
+  Future<VaultDocument> create() async {
+    final raw = await keyStore.ensure();
+    final key = _crypto.keyFromRaw(raw);
+    final doc = VaultDocument();
+    _key = key;
+    _document = doc;
+    await _persist();
+    _state = VaultState.unlocked;
+    _touch();
+    _emit();
+    return doc;
+  }
+
+  /// 自动打开保险库（无需口令）。
+  Future<OpenResult> open() async {
+    if (!await exists()) {
+      // 尝试从备份恢复。
+      if (await _backup.exists()) {
+        try {
+          await _backup.copy(_file.path);
+        } catch (_) {}
+      } else {
+        return OpenResult.fail(OpenFailure.missing);
+      }
+    }
+
+    final raw = await keyStore.read();
+    if (raw == null) {
+      return OpenResult.fail(OpenFailure.noDeviceKey);
+    }
+
+    Uint8List bytes;
+    try {
+      bytes = await _file.readAsBytes();
+    } catch (_) {
+      return OpenResult.fail(OpenFailure.corrupted);
+    }
+
+    SealedPayload payload;
+    try {
+      payload = VaultFormat.decode(bytes);
+    } catch (_) {
+      return OpenResult.fail(OpenFailure.corrupted);
+    }
+
+    final key = _crypto.keyFromRaw(
+      raw,
+      salt: payload.salt,
+      params: payload.params,
+    );
+
+    try {
+      final clear = await _crypto.unseal(payload, key);
+      final json = jsonDecode(utf8.decode(clear)) as Map<String, dynamic>;
+      debugPrint('[vault] 解密成功 明文=${clear.length}B 顶层键=${json.keys.join(",")}');
+      final doc = VaultDocument.fromJson(json);
+      debugPrint('[vault] 反序列化 sources=${doc.sources.length} semesters=${doc.semesters.length} courses=${doc.courses.length} sessions=${doc.sessions.length} cookies=${doc.campus.cookies.length}');
+      _key = key;
+      _document = doc;
+      _state = VaultState.unlocked;
+      _touch();
+      _emit();
+      return OpenResult.success(doc);
+    } catch (e, st) {
+      debugPrint('[vault] 打开失败: $e');
+      debugPrint('[vault] $st');
+      // AEAD 认证失败：要么文件被改，要么这个文件是用别的设备密钥加密的。
+      key.wipe();
+      return OpenResult.fail(OpenFailure.corrupted);
+    }
+  }
+
+  /// 保存（需要已解锁）。
+  Future<void> save() async {
+    if (_key == null || _document == null) {
+      throw StateError('保险库未解锁');
+    }
+    await _persist();
+    _touch();
+  }
+
+  Future<void> _persist() async {
+    final key = _key;
+    final doc = _document;
+    if (key == null || doc == null) throw StateError('保险库未解锁');
+
+    final plain = Uint8List.fromList(utf8.encode(jsonEncode(doc.toJson())));
+    final sealed = await _crypto.seal(plain, key);
+    final bytes = VaultFormat.encode(sealed);
+
+    // 1) 写临时文件并落盘
+    final raf = await _tmp.open(mode: FileMode.writeOnly);
+    try {
+      await raf.writeFrom(bytes);
+      await raf.flush();
+    } finally {
+      await raf.close();
+    }
+
+    // 2) 旧文件轮转为备份
+    if (await _file.exists()) {
+      try {
+        if (await _backup.exists()) {
+          await _backup.delete();
+        }
+        await _file.rename(_backup.path);
+      } catch (_) {}
+    }
+
+    // 3) 原子替换
+    try {
+      await _tmp.rename(_file.path);
+    } catch (_) {
+      await _tmp.copy(_file.path);
+      try {
+        await _tmp.delete();
+      } catch (_) {}
+    }
+  }
+
+  /// 导出**明文**备份（便于用户自己保管，或在本机重装后恢复）。
+  ///
+  /// 注意：明文备份脱离本机也能读，是否导出由用户决定。
+  Future<bool> exportPlaintext(String targetPath) async {
+    final doc = _document;
+    if (doc == null) return false;
+    try {
+      await File(targetPath).writeAsString(
+        const JsonEncoder.withIndent('  ').convert(doc.toJson()),
+        flush: true,
+      );
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 导入明文备份（覆盖当前数据）。
+  ///
+  /// 导入后会用**本机设备密钥**重新加密，因此这份数据从此绑定到本机。
+  Future<bool> importPlaintext(String sourcePath) async {
+    try {
+      final text = await File(sourcePath).readAsString();
+      final json = jsonDecode(text) as Map<String, dynamic>;
+      _document = VaultDocument.fromJson(json);
+      if (_key == null) {
+        final raw = await keyStore.ensure();
+        _key = _crypto.keyFromRaw(raw);
+      }
+      await _persist();
+      _state = VaultState.unlocked;
+      _touch();
+      _emit();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 导出加密文件（只在本机可解）。
+  Future<bool> exportSealed(String targetPath) async {
+    try {
+      if (!await exists()) return false;
+      await _file.copy(targetPath);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 彻底删除保险库与设备密钥（危险操作，调用方需二次确认）。
+  Future<void> destroy() async {
+    lock();
+    for (final f in [_file, _backup, _tmp]) {
+      try {
+        if (await f.exists()) await f.delete();
+      } catch (_) {}
+    }
+    await keyStore.delete();
+    _state = VaultState.empty;
+    _emit();
+  }
+
+  /// 记录一次交互，重置自动锁计时。
+  void _touch() {
+    _lastActivity = DateTime.now();
+    _scheduleAutoLock();
+  }
+
+  void noteActivity() {
+    if (_state == VaultState.unlocked) _touch();
+  }
+
+  void _scheduleAutoLock() {
+    _autoLockTimer?.cancel();
+    final minutes = _document?.settings.autoLockMinutes ?? 10;
+    if (minutes <= 0) return;
+    _autoLockTimer = Timer(Duration(minutes: minutes), () {
+      lock();
+    });
+  }
+
+  /// 立即锁定并销毁内存中的密钥与明文。
+  ///
+  /// 注意：设备绑定模式下，锁定只是清内存，重新进入应用会自动再解开。
+  void lock() {
+    _autoLockTimer?.cancel();
+    _autoLockTimer = null;
+    _key?.wipe();
+    _key = null;
+    _document = null;
+    _state = VaultState.locked;
+    _emit();
+  }
+
+  void _emit() {
+    if (!_stateController.isClosed) {
+      _stateController.add(_state);
+    }
+  }
+
+  void dispose() {
+    _autoLockTimer?.cancel();
+    _key?.wipe();
+    _stateController.close();
+  }
+}

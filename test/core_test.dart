@@ -1,0 +1,216 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:swust_black/core/swust_time.dart';
+import 'package:swust_black/data/models.dart';
+import 'package:swust_black/fetch/parsers.dart';
+
+void main() {
+  group('SWUST 作息时间', () {
+    test('共 10 节、5 个讲次，与教务处公示一致', () {
+      const s = Schedule.swust;
+      expect(s.slots.length, 10);
+      expect(s.slots.map((e) => e.period).toSet().length, 5);
+
+      // 逐节核对上/下课时间。
+      expect(s.slotAt(1).timeRange, '08:00-08:45');
+      expect(s.slotAt(2).timeRange, '08:55-09:40');
+      expect(s.slotAt(3).timeRange, '10:00-10:45');
+      expect(s.slotAt(4).timeRange, '10:55-11:40');
+      expect(s.slotAt(5).timeRange, '14:00-14:45');
+      expect(s.slotAt(6).timeRange, '14:55-15:40');
+      expect(s.slotAt(7).timeRange, '16:00-16:45');
+      expect(s.slotAt(8).timeRange, '16:55-17:40');
+      expect(s.slotAt(9).timeRange, '19:00-19:45');
+      expect(s.slotAt(10).timeRange, '19:55-20:40');
+    });
+
+    test('第 1 讲两节都是 45 分钟', () {
+      expect(Schedule.swust.slotAt(1).durationMinutes, 45);
+      expect(Schedule.swust.slotAt(2).durationMinutes, 45);
+    });
+
+    test('跨节区间取首尾时间', () {
+      expect(Schedule.swust.rangeOf(1, 2), '08:00-09:40');
+      expect(Schedule.swust.rangeOf(5, 8), '14:00-17:40');
+    });
+
+    test('越界节次退化为边界值而不抛异常', () {
+      expect(Schedule.swust.slotAt(0).index, 1);
+      expect(Schedule.swust.slotAt(99).index, 10);
+    });
+
+    test('考试 5 个场次、每场 100 分钟', () {
+      expect(Schedule.swust.examSlots.length, 5);
+      expect(Schedule.swust.examSlots.first.range, '08:00-09:40');
+    });
+
+    test('序列化可往返', () {
+      final json = Schedule.swust.toJson();
+      final back = Schedule.fromJson(json);
+      expect(back.slots.length, 10);
+      expect(back.slotAt(9).timeRange, '19:00-19:45');
+    });
+  });
+
+  group('周次编码 WeekCodec', () {
+    test('连续区间压缩', () {
+      expect(WeekCodec.encode({1, 2, 3, 4, 5}), '1-5');
+      expect(WeekCodec.encode({1, 2, 3, 5, 7}), '1-3,5,7');
+      expect(WeekCodec.encode({3}), '3');
+      expect(WeekCodec.encode({}), '');
+    });
+
+    test('压缩后可解回原集合', () {
+      final set = {1, 2, 6, 7, 8, 9, 12};
+      expect(WeekCodec.decode(WeekCodec.encode(set)), set);
+    });
+
+    test('解析教务系统的各种周次写法', () {
+      expect(WeekCodec.parse('1-16周'), {for (var i = 1; i <= 16; i++) i});
+      expect(WeekCodec.parse('1-16'), {for (var i = 1; i <= 16; i++) i});
+      expect(WeekCodec.parse('第1-8周'), {1, 2, 3, 4, 5, 6, 7, 8});
+      expect(WeekCodec.parse('3,5,7-9'), {3, 5, 7, 8, 9});
+      expect(WeekCodec.parse('1-8周(单)'), {1, 3, 5, 7});
+      expect(WeekCodec.parse('2-16双周'), {2, 4, 6, 8, 10, 12, 14, 16});
+      expect(WeekCodec.parse(''), isEmpty);
+    });
+
+    test('parseWeeks 与 WeekCodec.parse 行为一致', () {
+      expect(parseWeeks('1-16周'), WeekCodec.parse('1-16周'));
+      expect(parseWeeks('1-10单周'), {1, 3, 5, 7, 9});
+    });
+  });
+
+  group('节次解析 parseSlots', () {
+    test('区间写法', () {
+      expect(parseSlots('1-2节'), (1, 2));
+      expect(parseSlots('3-4'), (3, 4));
+      expect(parseSlots('第5-6节'), (5, 6));
+      expect(parseSlots('9~10'), (9, 10));
+    });
+
+    test('单个节次', () {
+      expect(parseSlots('5'), (5, 5));
+      expect(parseSlots('第3节'), (3, 3));
+    });
+
+    test('中文数字', () {
+      expect(parseSlots('第一大节'), (1, 1));
+      expect(parseSlots('第三讲'), (3, 3));
+    });
+
+    test('无效输入返回 null', () {
+      expect(parseSlots(''), isNull);
+      expect(parseSlots('abc'), isNull);
+    });
+  });
+
+  group('学期周次换算', () {
+    final sem = Semester(
+      id: '2026-2027-1',
+      name: '2026-2027学年第一学期',
+      startDate: DateTime(2026, 9, 7), // 周一
+      totalWeeks: 20,
+    );
+
+    test('开学当天是第 1 周', () {
+      expect(sem.weekOf(DateTime(2026, 9, 7)), 1);
+    });
+
+    test('同一周内任意一天都算第 1 周', () {
+      expect(sem.weekOf(DateTime(2026, 9, 9)), 1);
+      expect(sem.weekOf(DateTime(2026, 9, 13)), 1);
+    });
+
+    test('第 2 周从下一个周一开始', () {
+      expect(sem.weekOf(DateTime(2026, 9, 14)), 2);
+    });
+
+    test('开学之前返回 0', () {
+      expect(sem.weekOf(DateTime(2026, 9, 1)), 0);
+    });
+
+    test('日期回推正确', () {
+      expect(sem.dateOf(1, 1), DateTime(2026, 9, 7));
+      expect(sem.dateOf(1, 7), DateTime(2026, 9, 13));
+      expect(sem.dateOf(3, 1), DateTime(2026, 9, 21));
+      expect(sem.dateOf(3, 5), DateTime(2026, 9, 25));
+    });
+  });
+
+  group('课程时段冲突', () {
+    CourseSession make(int weekday, int start, int end, Set<int> weeks, {String course = 'c1'}) {
+      return CourseSession(
+        id: 's${course}_$weekday$start',
+        courseId: course,
+        semesterId: 'x',
+        weekday: weekday,
+        startSlot: start,
+        endSlot: end,
+        weeks: weeks,
+      );
+    }
+
+    test('同天同节同周冲突', () {
+      final a = make(1, 1, 2, {1, 2, 3});
+      final b = make(1, 2, 3, {2, 3, 4}, course: 'c2');
+      expect(a.conflictsWith(b), isTrue);
+    });
+
+    test('不同天不冲突', () {
+      final a = make(1, 1, 2, {1});
+      final b = make(2, 1, 2, {1}, course: 'c2');
+      expect(a.conflictsWith(b), isFalse);
+    });
+
+    test('节次不重叠不冲突', () {
+      final a = make(1, 1, 2, {1});
+      final b = make(1, 3, 4, {1}, course: 'c2');
+      expect(a.conflictsWith(b), isFalse);
+    });
+
+    test('周次不重叠不冲突', () {
+      final a = make(1, 1, 2, {1, 3, 5});
+      final b = make(1, 1, 2, {2, 4, 6}, course: 'c2');
+      expect(a.conflictsWith(b), isFalse);
+    });
+
+    test('签名对相同格子稳定、对周次差异敏感', () {
+      final a = make(1, 1, 2, {1, 2});
+      final b = make(1, 1, 2, {2, 1});
+      final c = make(1, 1, 2, {1, 2, 3});
+      expect(a.signature, b.signature);
+      expect(a.signature, isNot(c.signature));
+    });
+  });
+
+  group('数值解析容错', () {
+    test('parseDouble 处理空串与破折号', () {
+      expect(parseDouble(''), isNull);
+      expect(parseDouble('—'), isNull);
+      expect(parseDouble('-'), isNull);
+      expect(parseDouble('3.5'), 3.5);
+      expect(parseDouble('3.5学分'), 3.5);
+      expect(parseDouble(4), 4.0);
+    });
+
+    test('parseInt 取整', () {
+      expect(parseInt('32'), 32);
+      expect(parseInt('32.7'), 33);
+      expect(parseInt(''), isNull);
+    });
+  });
+
+  group('稳定 ID', () {
+    test('相同输入产生相同 ID', () {
+      expect(stableId(['2026-2027-1', '高等数学', '张三']), stableId(['2026-2027-1', '高等数学', '张三']));
+    });
+
+    test('不同输入产生不同 ID', () {
+      expect(stableId(['a', 'b']), isNot(stableId(['a', 'c'])));
+    });
+
+    test('分隔符避免拼接歧义', () {
+      expect(stableId(['ab', 'c']), isNot(stableId(['a', 'bc'])));
+    });
+  });
+}

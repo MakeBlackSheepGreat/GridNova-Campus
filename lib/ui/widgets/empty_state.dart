@@ -1,0 +1,143 @@
+/// 通用空状态 / 引导页。
+library;
+
+import 'package:flutter/material.dart';
+
+import '../theme.dart';
+
+class EmptyState extends StatelessWidget {
+  const EmptyState({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.message,
+    this.actionLabel,
+    this.onAction,
+    this.secondaryLabel,
+    this.onSecondary,
+  });
+
+  final IconData icon;
+  final String title;
+  final String message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final String? secondaryLabel;
+  final VoidCallback? onSecondary;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                color: AppTheme.surfaceHigh,
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: AppTheme.outline),
+              ),
+              child: Icon(icon, size: 32, color: AppTheme.textTertiary),
+            ),
+            const SizedBox(height: 24),
+            Text(title, style: AppTheme.title.copyWith(fontSize: 18), textAlign: TextAlign.center),
+            const SizedBox(height: 10),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: AppTheme.caption.copyWith(height: 1.7),
+            ),
+            if (actionLabel != null) ...[
+              const SizedBox(height: 28),
+              SizedBox(
+                width: 220,
+                child: FilledButton(onPressed: onAction, child: Text(actionLabel!)),
+              ),
+              if (secondaryLabel != null) ...[
+                const SizedBox(height: 12),
+                TextButton(onPressed: onSecondary, child: Text(secondaryLabel!)),
+              ],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 小节标题。
+class SectionLabel extends StatelessWidget {
+  const SectionLabel(this.text, {super.key, this.trailing});
+
+  final String text;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 20, 4, 10),
+      child: Row(
+        children: [
+          Text(
+            text,
+            style: AppTheme.caption.copyWith(
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.4,
+              color: AppTheme.textTertiary,
+            ),
+          ),
+          const Spacer(),
+          ?trailing,
+        ],
+      ),
+    );
+  }
+}
+
+/// 信息行。
+class InfoRow extends StatelessWidget {
+  const InfoRow({
+    super.key,
+    required this.label,
+    required this.value,
+    this.icon,
+    this.valueColor,
+    this.dense = false,
+  });
+
+  final String label;
+  final String value;
+  final IconData? icon;
+  final Color? valueColor;
+  final bool dense;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: dense ? 5 : 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 15, color: AppTheme.textTertiary),
+            const SizedBox(width: 10),
+          ],
+          SizedBox(
+            width: 78,
+            child: Text(label, style: AppTheme.caption.copyWith(color: AppTheme.textTertiary)),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: AppTheme.body.copyWith(fontSize: 13.5, color: valueColor ?? AppTheme.textPrimary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

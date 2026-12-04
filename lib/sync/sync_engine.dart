@@ -1,0 +1,323 @@
+/// 同步引擎：把数据源变成数据。
+///
+/// ## 关键变化（对齐学校的真实认证方式）
+///
+/// 学校四套教务系统都没有独立账号密码，统一由 CAS 认证。因此同步不再"逐个系统登录"，
+/// 而是：
+///
+///   1. 从保险库取出 [CampusAccount] 里保存的会话 Cookie；
+///   2. **一个会话贯穿全部数据源**——CAS 一次认证后，为每个 service 换票据；
+///   3. 逐个系统抓取；
+///   4. 把刷新后的 Cookie 回写保险库。
+///
+/// 这正是"登录一次，短时间内畅行无阻"的实现方式。
+library;
+
+import '../auth/unified_auth.dart';
+import '../data/models.dart';
+import '../data/repository.dart';
+import '../data/vault.dart';
+import '../fetch/adapter.dart';
+import '../fetch/registry.dart';
+import '../debug/debug_recorder.dart';
+import '../net/session.dart';
+
+/// 同步进度。
+class SyncProgress {
+  const SyncProgress({
+    required this.sourceId,
+    required this.sourceLabel,
+    required this.progress,
+    required this.message,
+    this.index = 0,
+    this.total = 1,
+  });
+
+  final String sourceId;
+  final String sourceLabel;
+  final double progress;
+  final String message;
+  final int index;
+  final int total;
+
+  /// 总体进度（多个数据源时按数量加权）。
+  double get overall => total <= 0 ? progress : (index + progress) / total;
+}
+
+/// 单个数据源的同步结果。
+class SourceSyncResult {
+  const SourceSyncResult({
+    required this.sourceId,
+    required this.sourceLabel,
+    required this.ok,
+    this.message,
+    this.report,
+    this.needsCaptcha = false,
+    this.needsLogin = false,
+    this.recordCount = 0,
+  });
+
+  final String sourceId;
+  final String sourceLabel;
+  final bool ok;
+  final String? message;
+  final MergeReport? report;
+  final bool needsCaptcha;
+
+  /// 需要重新走统一身份认证。
+  final bool needsLogin;
+
+  final int recordCount;
+}
+
+/// 整体同步结果。
+class SyncOutcome {
+  SyncOutcome(this.results);
+
+  final List<SourceSyncResult> results;
+
+  bool get allOk => results.isNotEmpty && results.every((r) => r.ok);
+  bool get anyOk => results.any((r) => r.ok);
+
+  /// 任意一个结果要求重新登录。
+  bool get needsLogin => results.any((r) => r.needsLogin);
+
+  int get totalRecords => results.fold(0, (a, r) => a + r.recordCount);
+
+  String get summary {
+    if (results.isEmpty) return '没有启用的数据源';
+    if (needsLogin) return '登录状态已失效，请重新验证手机号';
+    final ok = results.where((r) => r.ok).length;
+    if (ok == results.length) return '同步完成，共 $totalRecords 条记录';
+    if (ok == 0) return '同步失败：${results.first.message ?? "未知错误"}';
+    return '$ok/${results.length} 个数据源同步成功，共 $totalRecords 条记录';
+  }
+}
+
+class SyncEngine {
+  SyncEngine({
+    required this.vault,
+    AdapterRegistry? registry,
+  }) : _registry = registry ?? AdapterRegistry.instance {
+    registerBuiltinAdapters(_registry);
+  }
+
+  final Vault vault;
+  final AdapterRegistry _registry;
+
+  Repository? get repo {
+    final doc = vault.document;
+    return doc == null ? null : Repository(doc);
+  }
+
+  /// 用保险库里保存的 Cookie 构造会话。
+  static AcademicSession sessionFrom(CampusAccount campus) {
+    final jar = CookieJar();
+    if (campus.cookies.isNotEmpty) {
+      jar.loadJson(campus.cookies);
+    }
+    final session = AcademicSession(jar: jar);
+    // debug 版把全部往返记录到外部目录，正式版这里什么也不做。
+    DebugRecorder.attach(session);
+    return session;
+  }
+
+  /// 把会话 Cookie 回写保险库。
+  Future<void> persistSession(AcademicSession session, {String? phone}) async {
+    final doc = vault.document;
+    if (doc == null) return;
+    doc.campus = doc.campus.copyWith(
+      phone: phone ?? doc.campus.phone,
+      cookies: session.jar.toJson(),
+      lastAuthAt: DateTime.now(),
+    );
+    await vault.save();
+  }
+
+  /// 同步单个数据源。
+  Future<SourceSyncResult> syncSource(
+    SourceAccount account, {
+    Semester? semester,
+    AcademicSession? session,
+    CaptchaPrompt? onCaptcha,
+    void Function(SyncProgress)? onProgress,
+    int index = 0,
+    int total = 1,
+  }) async {
+    final label = account.label;
+    void report(double p, String msg) {
+      onProgress?.call(SyncProgress(
+        sourceId: account.id,
+        sourceLabel: label,
+        progress: p.clamp(0, 1),
+        message: msg,
+        index: index,
+        total: total,
+      ));
+    }
+
+    final repository = repo;
+    if (repository == null) {
+      return SourceSyncResult(
+        sourceId: account.id,
+        sourceLabel: label,
+        ok: false,
+        message: '保险库已锁定',
+      );
+    }
+
+    final activeSession = session ?? sessionFrom(repository.document.campus);
+    final ownSession = session == null;
+
+    try {
+      final adapter = _registry.create(account.kind);
+
+      report(0.05, '校验统一身份认证');
+      final auth = UnifiedAuthService(session: activeSession);
+      final ensured = await auth.ensureService(adapter.casService);
+      if (!ensured.ok) {
+        report(1.0, '需要重新登录');
+        return SourceSyncResult(
+          sourceId: account.id,
+          sourceLabel: label,
+          ok: false,
+          message: ensured.message ?? '登录状态已失效',
+          needsLogin: true,
+        );
+      }
+
+      report(0.35, '抓取数据');
+      final ctx = FetchContext(
+        account: account,
+        session: activeSession,
+        onCaptcha: onCaptcha,
+        onProgress: (p, m) => report(0.35 + p * 0.55, m),
+      );
+      final bundle = await adapter.fetchAll(ctx, semester: semester);
+
+      report(0.92, '合并数据');
+
+      // 抓取结果为空时**绝不合并**。
+      //
+      // merge 会先按 sourceId 清掉旧记录再写入，所以拿一份空 bundle 去合并，
+      // 等于把上次同步成功的数据整片删掉——一次网络抖动就会清空课表。
+      // 这里宁可保留旧数据，只把状态标成"部分成功"。
+      if (bundle.isEmpty) {
+        repository.upsertSource(account.copyWith(
+          status: SyncStatus.partial,
+          lastError: '本次未取到新数据，已保留上次结果',
+        ));
+        if (vault.isUnlocked) {
+          try {
+            await vault.save();
+          } catch (_) {}
+        }
+        report(1.0, '未取到新数据');
+        return SourceSyncResult(
+          sourceId: account.id,
+          sourceLabel: label,
+          ok: false,
+          message: '本次未取到新数据，已保留上次结果',
+          recordCount: 0,
+        );
+      }
+
+      final mergeReport = repository.merge(bundle, sourceId: account.id);
+      repository.upsertSource(account.copyWith(
+        status: SyncStatus.success,
+        lastSyncAt: DateTime.now(),
+        clearError: true,
+      ));
+
+      // 回写会话（可能刷新了业务系统的 Cookie）。
+      final doc = vault.document!;
+      doc.campus = doc.campus.copyWith(cookies: activeSession.jar.toJson());
+      await vault.save();
+
+      report(1.0, '完成');
+      return SourceSyncResult(
+        sourceId: account.id,
+        sourceLabel: label,
+        ok: true,
+        message: mergeReport.summary,
+        report: mergeReport,
+        recordCount: mergeReport.totalAdded,
+      );
+    } catch (e) {
+      final message = e is FetchException ? e.message : e.toString();
+      final needsLogin = e is FetchException &&
+          (e.kind == FetchErrorKind.forbidden || e.kind == FetchErrorKind.auth);
+      if (vault.isUnlocked) {
+        repository.upsertSource(account.copyWith(
+          status: needsLogin ? SyncStatus.authRequired : SyncStatus.failed,
+          lastError: message,
+        ));
+        try {
+          await vault.save();
+        } catch (_) {}
+      }
+      return SourceSyncResult(
+        sourceId: account.id,
+        sourceLabel: label,
+        ok: false,
+        message: message,
+        needsLogin: needsLogin,
+      );
+    } finally {
+      if (ownSession) activeSession.close();
+    }
+  }
+
+  /// 同步所有启用的数据源。全部数据源共享同一个认证会话。
+  Future<SyncOutcome> syncAll({
+    Semester? semester,
+    CaptchaPrompt? onCaptcha,
+    void Function(SyncProgress)? onProgress,
+  }) async {
+    final repository = repo;
+    if (repository == null) {
+      return SyncOutcome([
+        const SourceSyncResult(
+          sourceId: '',
+          sourceLabel: '保险库',
+          ok: false,
+          message: '保险库已锁定，请先解锁',
+        ),
+      ]);
+    }
+
+    final targets = repository.document.sources.where((s) => s.enabled).toList();
+    if (targets.isEmpty) return SyncOutcome(const []);
+
+    final session = sessionFrom(repository.document.campus);
+    final results = <SourceSyncResult>[];
+    try {
+      for (var i = 0; i < targets.length; i++) {
+        final result = await syncSource(
+          targets[i],
+          semester: semester,
+          session: session,
+          onCaptcha: onCaptcha,
+          onProgress: onProgress,
+          index: i,
+          total: targets.length,
+        );
+        results.add(result);
+        if (!vault.isUnlocked) break;
+      }
+    } finally {
+      // 统一回写一次最新会话。
+      if (vault.isUnlocked) {
+        final doc = vault.document;
+        if (doc != null) {
+          doc.campus = doc.campus.copyWith(cookies: session.jar.toJson());
+          try {
+            await vault.save();
+          } catch (_) {}
+        }
+      }
+      session.close();
+    }
+    return SyncOutcome(results);
+  }
+}

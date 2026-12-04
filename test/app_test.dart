@@ -1,0 +1,183 @@
+/// 端到端 UI 冒烟测试：从「首次启动」到「进入课表主界面」。
+///
+/// 关键点：`testWidgets` 运行在 FakeAsync 时钟里，保险库的文件读写与 PBKDF2
+/// 是真实异步操作，必须放进 `tester.runAsync` 才会真正完成——否则 await 永远挂起。
+/// 应用里有 indeterminate 进度条，因此也不使用 `pumpAndSettle`，改为有限帧推进。
+library;
+
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:swust_black/data/crypto.dart';
+import 'package:swust_black/data/device_key_store.dart';
+import 'package:swust_black/data/models.dart';
+import 'package:swust_black/data/vault.dart';
+import 'package:swust_black/main.dart';
+import 'package:swust_black/ui/state/app_state.dart';
+import 'package:swust_black/ui/theme.dart';
+
+/// 有限帧推进：避免 indeterminate 进度条让 pumpAndSettle 永远等不到静止。
+Future<void> settle(WidgetTester tester, {int frames = 12}) async {
+  for (var i = 0; i < frames; i++) {
+    await tester.pump(const Duration(milliseconds: 80));
+  }
+}
+
+void main() {
+  late Directory tempDir;
+
+  setUp(() async {
+    tempDir = await Directory.systemTemp.createTemp('swust_black_ui_');
+  });
+
+  tearDown(() async {
+    if (await tempDir.exists()) {
+      await tempDir.delete(recursive: true);
+    }
+  });
+
+  AppState buildState() => AppState(
+        vault: Vault(
+          directory: tempDir,
+          // 测试环境没有系统密钥库，用内存实现代替。
+          keyStore: InMemoryKeyStore(),
+          crypto: CryptoService(),
+        ),
+      );
+
+  void sizePhone(WidgetTester tester) {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+  }
+
+  Future<void> mount(WidgetTester tester, AppState state) async {
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: state,
+        child: const SwustBlackApp(),
+      ),
+    );
+    await settle(tester);
+  }
+
+  testWidgets('首次启动显示创建主密码界面', (tester) async {
+    sizePhone(tester);
+    final state = buildState();
+    await tester.runAsync(() => state.init());
+
+    await mount(tester, state);
+
+    expect(find.text('开始使用'), findsOneWidget);
+    expect(find.text('创建本地数据'), findsOneWidget);
+    // 首次创建需要两次输入。
+    expect(find.text('不需要密码'), findsOneWidget);
+  });
+
+  testWidgets('创建保险库后进入课表主界面，底部导航齐全', (tester) async {
+    sizePhone(tester);
+    final state = buildState();
+    await tester.runAsync(() => state.init());
+
+    await mount(tester, state);
+    expect(find.text('开始使用'), findsOneWidget);
+
+    // 直接走 AppState（真实 IO 放在 runAsync 里），再验证 UI 反应。
+    await tester.runAsync(() => state.createVault());
+    await settle(tester);
+
+    expect(find.text('课表'), findsOneWidget);
+    expect(find.text('成绩'), findsOneWidget);
+    expect(find.text('考试'), findsOneWidget);
+    expect(find.text('数据源'), findsOneWidget);
+    expect(find.text('设置'), findsOneWidget);
+
+    // 无数据时应显示引导，而不是空白页。
+    expect(find.text('还没有登录'), findsOneWidget);
+  });
+
+  testWidgets('重启后能读到已保存的数据（回归：init 必须接上 repository）', (tester) async {
+    sizePhone(tester);
+    final store = InMemoryKeyStore();
+    final dir = tempDir;
+
+    // 第一次：创建保险库并写入一份会话
+    final vaultA = Vault(directory: dir, keyStore: store, crypto: CryptoService());
+    final first = AppState(vault: vaultA);
+    await tester.runAsync(() async {
+      await first.init();
+      await first.createVault();
+      vaultA.document!.campus = CampusAccount(
+        phone: '13800138000',
+        cookies: const [
+          {'name': 'CASTGC', 'value': 'x', 'domain': 'cas.swust.edu.cn', 'path': '/'},
+        ],
+      );
+      await vaultA.save();
+    });
+    expect(first.repository, isNotNull);
+
+    // 第二次：全新 AppState，同一台设备、同一把密钥，模拟应用重启
+    final second = AppState(
+      vault: Vault(directory: dir, keyStore: store, crypto: CryptoService()),
+    );
+    await tester.runAsync(() => second.init());
+
+    // 这几条断言正是曾经失败的点：数据在磁盘上，但状态层没接上。
+    expect(second.repository, isNotNull, reason: 'init 后必须把文档接进 repository');
+    expect(second.isAuthenticated, isTrue, reason: '会话 Cookie 应该被读出来');
+    expect(second.sources, isNotEmpty, reason: '数据源应该被读出来');
+    expect(second.semester, isNotNull, reason: '学期应该被读出来');
+  });
+  testWidgets('锁定后重新打开不需要密码', (tester) async {
+    sizePhone(tester);
+    final state = buildState();
+    await tester.runAsync(() async {
+      await state.init();
+      await state.createVault();
+    });
+
+    await mount(tester, state);
+    expect(find.text('课表'), findsOneWidget);
+
+    state.lock();
+    await settle(tester);
+    expect(state.repository, isNull);
+
+    // 设备密钥还在，直接重开即可，没有任何密码输入环节。
+    await tester.runAsync(() => state.openVault());
+    await settle(tester);
+
+    expect(find.text('课表'), findsOneWidget);
+  });
+
+  testWidgets('数据源页预置四类教务系统里的三类', (tester) async {
+    sizePhone(tester);
+    final state = buildState();
+    await tester.runAsync(() async {
+      await state.init();
+      await state.createVault();
+    });
+
+    await mount(tester, state);
+
+    // 切到数据源 Tab（底部导航第 4 项）。
+    await tester.tap(find.text('数据源').last);
+    await settle(tester);
+
+    expect(find.text('新教务系统'), findsWidgets);
+    expect(find.text('老教务系统'), findsWidgets);
+    expect(find.text('实验教务系统'), findsWidgets);
+  });
+
+  test('深色主题的对比度基线', () {
+    final theme = AppTheme.dark();
+    expect(theme.brightness, Brightness.dark);
+    expect(theme.scaffoldBackgroundColor, AppTheme.bg);
+    final bg = AppTheme.bg.computeLuminance();
+    final fg = AppTheme.textPrimary.computeLuminance();
+    expect((fg - bg).abs(), greaterThan(0.5));
+  });
+}

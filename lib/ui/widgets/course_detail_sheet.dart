@@ -1,0 +1,452 @@
+/// 课程详情底部弹窗：从课表格子点进来的第一落点。
+///
+/// 这里承担"以课表为中心辐射其他信息"的职责：一门课的教师、地点、周次规律、
+/// 本学期还有哪几节，都在这里一次说清，不必再跳页面。
+library;
+
+import 'package:flutter/material.dart';
+
+import '../../core/swust_time.dart';
+import '../../data/models.dart';
+import '../theme.dart';
+import 'empty_state.dart';
+
+class CourseDetailSheet extends StatelessWidget {
+  const CourseDetailSheet({
+    super.key,
+    required this.course,
+    required this.session,
+    required this.schedule,
+    required this.week,
+    required this.semester,
+    required this.otherSessions,
+    required this.onShowOtherWeek,
+  });
+
+  final Course course;
+  final CourseSession session;
+  final Schedule schedule;
+  final int week;
+  final Semester? semester;
+  final List<CourseSession> otherSessions;
+  final ValueChanged<int> onShowOtherWeek;
+
+  static const _weekdayNames = ['一', '二', '三', '四', '五', '六', '日'];
+
+  @override
+  Widget build(BuildContext context) {
+    final base = colorForSeed(course.colorSeed);
+    final colors = CourseColors(base);
+    final activeThisWeek = session.inWeek(week);
+
+    // 本次课的具体内容：优先用 session 上的（实验项目），
+    // 其次回退到课程级备注。
+    final topicText = session.topic ?? course.remark;
+    final topic = (topicText == null || topicText.trim().isEmpty) ? null : topicText.trim();
+
+    // 本周之后最近一次上课的周次。
+    final futureWeeks = session.weeks.where((w) => w > week).toList()..sort();
+    final nextWeek = futureWeeks.isEmpty ? null : futureWeeks.first;
+
+    return DraggableScrollableSheet(
+      initialChildSize: 0.62,
+      minChildSize: 0.4,
+      maxChildSize: 0.92,
+      expand: false,
+      builder: (context, controller) {
+        return Container(
+          decoration: BoxDecoration(
+            color: AppTheme.surfaceHigh,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+            border: Border.all(color: AppTheme.outline, width: 0.5),
+          ),
+          child: ListView(
+            controller: controller,
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppTheme.outline,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              // 标题区
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: colors.soft,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: colors.border),
+                    ),
+                    child: Icon(Icons.menu_book_rounded, size: 20, color: colors.text),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(course.name, style: AppTheme.title.copyWith(fontSize: 19, height: 1.3)),
+                        // 实验课：课程名下面单独一行显示本次的实验项目。
+                        // 同一个「大学物理实验A1」每周做不同实验，只看课程名分不清。
+                        if (topic != null) ...[
+                          const SizedBox(height: 7),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: colors.soft,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: colors.border),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(Icons.science_outlined, size: 13, color: colors.text),
+                                const SizedBox(width: 7),
+                                Expanded(
+                                  child: Text(
+                                    topic,
+                                    style: AppTheme.caption.copyWith(
+                                      fontSize: 12,
+                                      height: 1.5,
+                                      color: colors.text,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 5),
+                        Row(
+                          children: [
+                            if (course.courseType != null && course.courseType!.isNotEmpty)
+                              _Tag(text: course.courseType!, color: base),
+                            if (course.credit != null) ...[
+                              const SizedBox(width: 6),
+                              _Tag(text: '${_fmt(course.credit!)} 学分', color: AppTheme.textSecondary),
+                            ],
+                            if (!activeThisWeek) ...[
+                              const SizedBox(width: 6),
+                              _Tag(text: '本周不上', color: AppTheme.textTertiary),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 22),
+
+              _DetailBlock(
+                rows: [
+                  (
+                    Icons.schedule_rounded,
+                    '时间',
+                    '周${_weekdayNames[session.weekday - 1]} 第 ${session.startSlot}'
+                        '${session.endSlot > session.startSlot ? "-${session.endSlot}" : ""} 节'
+                        ' · ${schedule.rangeOf(session.startSlot, session.endSlot)}',
+                  ),
+                  if (topic != null) (Icons.science_outlined, '内容', topic),
+                  if (session.location != null && session.location!.isNotEmpty)
+                    (Icons.place_outlined, '地点', session.location!),
+                  if (session.teacher != null && session.teacher!.isNotEmpty)
+                    (Icons.person_outline_rounded, '教师', session.teacher!),
+                  (
+                    Icons.date_range_rounded,
+                    '周次',
+                    '${describeWeeks(session.weeks)}（共 ${session.weeks.length} 周课）',
+                  ),
+                  if (course.code != null && course.code!.isNotEmpty)
+                    (Icons.tag_rounded, '课程号', course.code!),
+                ],
+              ),
+
+              if (semester != null) ...[
+                const SizedBox(height: 12),
+                _DateHint(
+                  semester: semester!,
+                  session: session,
+                  week: week,
+                  nextWeek: nextWeek,
+                  onJump: onShowOtherWeek,
+                ),
+              ],
+
+              if (otherSessions.isNotEmpty) ...[
+                const SectionLabel('这门课的其他时段'),
+                ...otherSessions.map((s) => _OtherSessionRow(
+                      session: s,
+                      schedule: schedule,
+                      color: base,
+                      active: s.inWeek(week),
+                    )),
+              ],
+
+              const SizedBox(height: 12),
+              Text(
+                '数据来自本地同步，可能与教务系统存在时间差',
+                textAlign: TextAlign.center,
+                style: AppTheme.caption.copyWith(color: AppTheme.textTertiary, fontSize: 10.5),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  static String _fmt(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(1);
+
+  /// 把周次集合描述成人类可读的规律（含单双周识别）。
+  static String describeWeeks(Set<int> weeks) {
+    if (weeks.isEmpty) return '未标注';
+    final sorted = weeks.toList()..sort();
+    if (sorted.length == 1) return '第 ${sorted.first} 周';
+
+    // 连续区间。
+    final ranges = <String>[];
+    var start = sorted.first;
+    var prev = sorted.first;
+    for (var i = 1; i < sorted.length; i++) {
+      final w = sorted[i];
+      if (w == prev + 1) {
+        prev = w;
+        continue;
+      }
+      ranges.add(start == prev ? '$start' : '$start-$prev');
+      start = w;
+      prev = w;
+    }
+    ranges.add(start == prev ? '$start' : '$start-$prev');
+
+    // 单双周识别。
+    final isAllOdd = sorted.every((w) => w.isOdd);
+    final isAllEven = sorted.every((w) => w.isEven);
+    final suffix = isAllOdd && sorted.length > 2 ? '（单周）' : (isAllEven && sorted.length > 2 ? '（双周）' : '');
+    return '第 ${ranges.join('、')} 周$suffix';
+  }
+}
+
+class _Tag extends StatelessWidget {
+  const _Tag({required this.text, required this.color});
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: color),
+      ),
+    );
+  }
+}
+
+class _DetailBlock extends StatelessWidget {
+  const _DetailBlock({required this.rows});
+
+  final List<(IconData, String, String)> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.outline),
+      ),
+      child: Column(
+        children: rows
+            .map((r) => InfoRow(
+                  icon: r.$1,
+                  label: r.$2,
+                  value: r.$3,
+                  dense: true,
+                ))
+            .toList(),
+      ),
+    );
+  }
+}
+
+class _DateHint extends StatelessWidget {
+  const _DateHint({
+    required this.semester,
+    required this.session,
+    required this.week,
+    required this.nextWeek,
+    required this.onJump,
+  });
+
+  final Semester semester;
+  final CourseSession session;
+  final int week;
+  final int? nextWeek;
+  final ValueChanged<int> onJump;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!session.inWeek(week)) {
+      if (nextWeek == null) {
+        return const SizedBox.shrink();
+      }
+      final date = semester.dateOf(nextWeek!, session.weekday);
+      return _Banner(
+        icon: Icons.info_outline_rounded,
+        color: AppTheme.warning,
+        text: '本周（第 $week 周）没有这节课，下次上课在第 $nextWeek 周 ${date.month}月${date.day}日',
+        action: '跳到第 $nextWeek 周',
+        onAction: () => onJump(nextWeek!),
+      );
+    }
+    final date = semester.dateOf(week, session.weekday);
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Text(
+        '本节课日期：${date.year}年${date.month}月${date.day}日',
+        style: AppTheme.caption.copyWith(color: AppTheme.textTertiary, fontSize: 11),
+      ),
+    );
+  }
+}
+
+class _Banner extends StatelessWidget {
+  const _Banner({
+    required this.icon,
+    required this.color,
+    required this.text,
+    this.action,
+    this.onAction,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String text;
+  final String? action;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.09),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withValues(alpha: 0.24)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 15, color: color),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Text(text, style: AppTheme.caption.copyWith(color: color, height: 1.5)),
+          ),
+          if (action != null)
+            TextButton(
+              onPressed: onAction,
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(action!, style: TextStyle(fontSize: 11, color: color)),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OtherSessionRow extends StatelessWidget {
+  const _OtherSessionRow({
+    required this.session,
+    required this.schedule,
+    required this.color,
+    required this.active,
+  });
+
+  final CourseSession session;
+  final Schedule schedule;
+  final Color color;
+  final bool active;
+
+  static const _names = ['一', '二', '三', '四', '五', '六', '日'];
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: AppTheme.outline),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 3,
+            height: 26,
+            decoration: BoxDecoration(
+              color: active ? color : color.withValues(alpha: 0.3),
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '周${_names[session.weekday - 1]} · 第 ${session.startSlot}'
+                  '${session.endSlot > session.startSlot ? "-${session.endSlot}" : ""} 节',
+                  style: AppTheme.body.copyWith(fontSize: 13),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  [
+                    schedule.rangeOf(session.startSlot, session.endSlot),
+                    if (session.location != null && session.location!.isNotEmpty) session.location!,
+                    if (session.teacher != null && session.teacher!.isNotEmpty) session.teacher!,
+                  ].join(' · '),
+                  style: AppTheme.caption.copyWith(fontSize: 11),
+                ),
+              ],
+            ),
+          ),
+          if (active)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text('本周', style: TextStyle(fontSize: 9.5, color: color, fontWeight: FontWeight.w700)),
+            ),
+        ],
+      ),
+    );
+  }
+}

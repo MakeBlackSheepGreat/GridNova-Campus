@@ -1,0 +1,439 @@
+/// 数据仓库：把多个教务系统的抓取结果合并成一份一致视图。
+///
+/// 合并规则（多系统并存时）：
+///   * 学期：按 id 合并，开学日期以最新抓取为准；
+///   * 课程：按 `学期 + 课程名 + 教师 + 来源` 生成稳定 id，同 id 保留最新一条；
+///   * 时段：按 `课程 + 星期 + 节次 + 周次` 作为签名去重，新数据覆盖旧数据；
+///   * 成绩：按 `学期 + 课程名` 去重，新成绩覆盖旧成绩；
+///   * 考试：按 `学期 + 课程名` 去重；
+///   * 学籍：字段级合并，空值不覆盖非空值。
+library;
+
+import '../core/swust_time.dart';
+import '../fetch/adapter.dart';
+import 'models.dart';
+import 'vault.dart';
+
+class Repository {
+  Repository(this._doc);
+
+  final VaultDocument _doc;
+
+  VaultDocument get document => _doc;
+
+  List<Semester> get semesters => [..._doc.semesters]..sort((a, b) => b.startDate.compareTo(a.startDate));
+
+  Semester? get activeSemester => _doc.activeSemester;
+
+  /// 指定学期的全部课程。
+  List<Course> coursesOf(String semesterId) =>
+      _doc.courses.where((c) => c.semesterId == semesterId).toList();
+
+  /// 指定学期的全部时段。
+  List<CourseSession> sessionsOf(String semesterId) =>
+      _doc.sessions.where((s) => s.semesterId == semesterId).toList();
+
+  List<GradeRecord> gradesOf(String semesterId) =>
+      _doc.grades.where((g) => g.semesterId == semesterId).toList();
+
+  List<ExamRecord> examsOf(String semesterId) =>
+      _doc.exams.where((e) => e.semesterId == semesterId).toList();
+
+  Course? courseById(String id) {
+    for (final c in _doc.courses) {
+      if (c.id == id) return c;
+    }
+    return null;
+  }
+
+  /// 某学期某周某天的时段（已按节次排序）。
+  List<CourseSession> sessionsAt(String semesterId, int week, int weekday) {
+    return _doc.sessions
+        .where((s) => s.semesterId == semesterId && s.weekday == weekday && s.inWeek(week))
+        .toList()
+      ..sort((a, b) => a.startSlot.compareTo(b.startSlot));
+  }
+
+  /// 合并一个抓取结果。
+  ///
+  /// 返回实际新增/更新的条目数量，便于给用户看到"这次同步拿到了什么"。
+  MergeReport merge(FetchBundle bundle, {String? sourceId}) {
+    var addedCourses = 0;
+    var addedSessions = 0;
+    var addedGrades = 0;
+    var addedExams = 0;
+    var updated = 0;
+
+    // 同一数据源重新抓取时，先清掉它的旧课表，再整体写入。
+    //
+    // 不按学期筛，是因为每次抓取推出来的 semesterId 可能不同（学年/学期
+    // 解析路径不同），一旦按学期匹配就会漏清，导致每同步一次累积一份重复
+    // 课程：同一个格子塞进三四条相同记录，界面按"同格多课"横向切分，
+    // 课程名就被挤成一列单字。
+    if (sourceId != null) {
+      // 按**类别**替换，而不是无条件清空。
+      //
+      // 同一个数据源可能只提供部分类别（比如实验教务只给实验课表、
+      // 老教务只给成绩）。如果无条件删掉它的全部 sessions，那么一次
+      // 只抓成绩的同步就会把课表清空。所以每一类都先看本次有没有拿到，
+      // 拿到了才替换，没拿到就原样保留。
+      if (bundle.sessions.isNotEmpty) {
+        _doc.sessions.removeWhere((s) => s.provenance?.sourceId == sourceId);
+      }
+      if (bundle.courses.isNotEmpty) {
+        final incomingCourseIds = bundle.courses.map((c) => c.id).toSet();
+        _doc.courses.removeWhere(
+          (c) =>
+              c.provenance?.sourceId == sourceId && !incomingCourseIds.contains(c.id),
+        );
+      }
+      if (bundle.grades.isNotEmpty) {
+        _doc.grades.removeWhere((g) => g.provenance?.sourceId == sourceId);
+      }
+      if (bundle.exams.isNotEmpty) {
+        _doc.exams.removeWhere((e) => e.provenance?.sourceId == sourceId);
+      }
+    }
+
+    // 学期
+    for (final s in bundle.semesters) {
+      final idx = _doc.semesters.indexWhere((e) => e.id == s.id);
+      if (idx < 0) {
+        _doc.semesters.add(s);
+      } else {
+        final existing = _doc.semesters[idx];
+        if (s.startDate.isAfter(existing.startDate.add(const Duration(days: 1))) ||
+            s.totalWeeks != existing.totalWeeks) {
+          _doc.semesters[idx] = existing.copyWith(
+            startDate: s.startDate,
+            totalWeeks: s.totalWeeks,
+            name: s.name,
+          );
+        }
+      }
+    }
+
+    // 课程
+    final courseIndex = <String, int>{};
+    for (var i = 0; i < _doc.courses.length; i++) {
+      courseIndex[_doc.courses[i].id] = i;
+    }
+    for (final c in bundle.courses) {
+      final idx = courseIndex[c.id];
+      if (idx == null) {
+        courseIndex[c.id] = _doc.courses.length;
+        _doc.courses.add(c);
+        addedCourses++;
+      } else {
+        final old = _doc.courses[idx];
+        // 只在新数据更完整时覆盖。
+        final merged = old.copyWith(
+          teacher: c.teacher ?? old.teacher,
+          credit: c.credit ?? old.credit,
+          hours: c.hours ?? old.hours,
+          courseType: c.courseType ?? old.courseType,
+          campus: c.campus ?? old.campus,
+          provenance: _newer(c.provenance, old.provenance),
+        );
+        if (merged.toJson().toString() != old.toJson().toString()) {
+          _doc.courses[idx] = merged;
+          updated++;
+        }
+      }
+    }
+
+    // 时段：按签名去重。
+    final sessionIndex = <String, int>{};
+    for (var i = 0; i < _doc.sessions.length; i++) {
+      sessionIndex[_doc.sessions[i].signature] = i;
+    }
+    for (final s in bundle.sessions) {
+      final key = s.signature;
+      final idx = sessionIndex[key];
+      if (idx == null) {
+        sessionIndex[key] = _doc.sessions.length;
+        _doc.sessions.add(s);
+        addedSessions++;
+      } else {
+        final old = _doc.sessions[idx];
+        final newer = _newer(s.provenance, old.provenance) ?? s.provenance;
+        final merged = old.copyWith(
+          location: s.location ?? old.location,
+          teacher: s.teacher ?? old.teacher,
+          provenance: newer,
+        );
+        _doc.sessions[idx] = merged;
+      }
+    }
+
+    // 成绩：同 id 覆盖（成绩会变化，后抓的为准）。
+    final gradeIndex = <String, int>{};
+    for (var i = 0; i < _doc.grades.length; i++) {
+      gradeIndex[_doc.grades[i].id] = i;
+    }
+    for (final g in bundle.grades) {
+      final idx = gradeIndex[g.id];
+      if (idx == null) {
+        gradeIndex[g.id] = _doc.grades.length;
+        _doc.grades.add(g);
+        addedGrades++;
+      } else {
+        final old = _doc.grades[idx];
+        final oldAt = old.provenance?.fetchedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+        final newAt = g.provenance?.fetchedAt ?? DateTime.now();
+        if (!newAt.isBefore(oldAt)) {
+          _doc.grades[idx] = g;
+          updated++;
+        }
+      }
+    }
+
+    // 考试
+    final examIndex = <String, int>{};
+    for (var i = 0; i < _doc.exams.length; i++) {
+      examIndex[_doc.exams[i].id] = i;
+    }
+    for (final e in bundle.exams) {
+      final idx = examIndex[e.id];
+      if (idx == null) {
+        examIndex[e.id] = _doc.exams.length;
+        _doc.exams.add(e);
+        addedExams++;
+      } else {
+        _doc.exams[idx] = e;
+      }
+    }
+
+    // 学籍
+    final profile = bundle.profile;
+    if (profile != null && !profile.isEmpty) {
+      _doc.profile = _doc.profile.merge(profile);
+    }
+
+    // 首次同步时选定学期。
+    if (_doc.settings.activeSemesterId.isEmpty && _doc.semesters.isNotEmpty) {
+      final sorted = [..._doc.semesters]..sort((a, b) => b.startDate.compareTo(a.startDate));
+      _doc.settings = _doc.settings.copyWith(activeSemesterId: sorted.first.id);
+    }
+
+    return MergeReport(
+      addedCourses: addedCourses,
+      addedSessions: addedSessions,
+      addedGrades: addedGrades,
+      addedExams: addedExams,
+      updated: updated,
+      warnings: bundle.warnings,
+    );
+  }
+
+  Provenance? _newer(Provenance? a, Provenance? b) {
+    if (a == null) return b;
+    if (b == null) return a;
+    return a.fetchedAt.isAfter(b.fetchedAt) ? a : b;
+  }
+
+  // ───────────────────────────────────────────────────────────
+  // 数据源管理
+  // ───────────────────────────────────────────────────────────
+
+  void upsertSource(SourceAccount account) {
+    final idx = _doc.sources.indexWhere((e) => e.id == account.id);
+    if (idx < 0) {
+      _doc.sources.add(account);
+    } else {
+      _doc.sources[idx] = account;
+    }
+  }
+
+  void removeSource(String id) {
+    _doc.sources.removeWhere((e) => e.id == id);
+    // 连带清理该来源的课程与时段（成绩/考试保留，属于历史记录）。
+    final removedCourseIds = _doc.courses
+        .where((c) => c.provenance?.sourceId == id)
+        .map((c) => c.id)
+        .toSet();
+    _doc.courses.removeWhere((c) => removedCourseIds.contains(c.id));
+    _doc.sessions.removeWhere((s) => removedCourseIds.contains(s.courseId) || s.provenance?.sourceId == id);
+  }
+
+  SourceAccount? sourceById(String id) {
+    for (final s in _doc.sources) {
+      if (s.id == id) return s;
+    }
+    return null;
+  }
+
+  // ───────────────────────────────────────────────────────────
+  // 统计
+  // ───────────────────────────────────────────────────────────
+
+  /// 学期学分与加权平均绩点。
+  AcademicStats statsOf(String semesterId) {
+    final grades = gradesOf(semesterId);
+    var totalCredit = 0.0;
+    var earnedCredit = 0.0;
+    var weightedPoints = 0.0;
+    var gradedCredit = 0.0;
+    var hundredScaleCredit = 0.0;
+    var hundredScaleSum = 0.0;
+
+    for (final g in grades) {
+      final cr = g.credit ?? 0;
+      totalCredit += cr;
+      if (g.passed) earnedCredit += cr;
+      if (g.effectiveGradePoint > 0) {
+        weightedPoints += g.effectiveGradePoint * cr;
+        gradedCredit += cr;
+      }
+      final s = g.score;
+      if (s != null && cr > 0) {
+        hundredScaleSum += s * cr;
+        hundredScaleCredit += cr;
+      }
+    }
+
+    final gpa = gradedCredit > 0 ? weightedPoints / gradedCredit : 0.0;
+    final avgScore = hundredScaleCredit > 0 ? hundredScaleSum / hundredScaleCredit : 0.0;
+
+    return AcademicStats(
+      courseCount: grades.length,
+      totalCredit: totalCredit,
+      earnedCredit: earnedCredit,
+      gpa: gpa,
+      weightedAverage: avgScore,
+      failedCount: grades.where((g) => !g.passed).length,
+    );
+  }
+
+  /// 全部学期累计统计。
+  AcademicStats cumulativeStats() {
+    final all = _doc.grades;
+    var totalCredit = 0.0;
+    var earned = 0.0;
+    var weighted = 0.0;
+    var graded = 0.0;
+    var sum = 0.0;
+    var sumCredit = 0.0;
+    for (final g in all) {
+      final cr = g.credit ?? 0;
+      totalCredit += cr;
+      if (g.passed) earned += cr;
+      if (g.effectiveGradePoint > 0) {
+        weighted += g.effectiveGradePoint * cr;
+        graded += cr;
+      }
+      if (g.score != null && cr > 0) {
+        sum += g.score! * cr;
+        sumCredit += cr;
+      }
+    }
+    return AcademicStats(
+      courseCount: all.length,
+      totalCredit: totalCredit,
+      earnedCredit: earned,
+      gpa: graded > 0 ? weighted / graded : 0.0,
+      weightedAverage: sumCredit > 0 ? sum / sumCredit : 0.0,
+      failedCount: all.where((g) => !g.passed).length,
+    );
+  }
+
+  /// 课表冲突检测。
+  List<SessionConflict> conflictsOf(String semesterId) {
+    final sessions = sessionsOf(semesterId);
+    final out = <SessionConflict>[];
+    for (var i = 0; i < sessions.length; i++) {
+      for (var j = i + 1; j < sessions.length; j++) {
+        final a = sessions[i];
+        final b = sessions[j];
+        if (a.courseId == b.courseId) continue;
+        if (a.conflictsWith(b)) {
+          final weeks = a.weeks.intersection(b.weeks).toList()..sort();
+          out.add(SessionConflict(a: a, b: b, weeks: weeks));
+        }
+      }
+    }
+    return out;
+  }
+
+  /// 当前是第几周。
+  int currentWeek({DateTime? now}) {
+    final sem = activeSemester;
+    if (sem == null) return 1;
+    final manual = _doc.settings.manualWeek;
+    if (manual != null && manual > 0) return manual;
+    final w = sem.weekOf(now ?? DateTime.now());
+    if (w < 1) return 1;
+    if (w > sem.totalWeeks) return sem.totalWeeks;
+    return w;
+  }
+
+  void setActiveSemester(String id) {
+    _doc.settings = _doc.settings.copyWith(activeSemesterId: id);
+  }
+
+  void updateSettings(AppSettings settings) {
+    _doc.settings = settings;
+  }
+
+  Schedule get schedule => _doc.settings.schedule;
+}
+
+/// 合并结果摘要。
+class MergeReport {
+  MergeReport({
+    this.addedCourses = 0,
+    this.addedSessions = 0,
+    this.addedGrades = 0,
+    this.addedExams = 0,
+    this.updated = 0,
+    List<String>? warnings,
+  }) : warnings = warnings ?? [];
+
+  final int addedCourses;
+  final int addedSessions;
+  final int addedGrades;
+  final int addedExams;
+  final int updated;
+  final List<String> warnings;
+
+  int get totalAdded => addedCourses + addedSessions + addedGrades + addedExams;
+
+  String get summary {
+    final parts = <String>[];
+    if (addedCourses > 0) parts.add('课程 +$addedCourses');
+    if (addedSessions > 0) parts.add('时段 +$addedSessions');
+    if (addedGrades > 0) parts.add('成绩 +$addedGrades');
+    if (addedExams > 0) parts.add('考试 +$addedExams');
+    if (updated > 0) parts.add('更新 $updated');
+    if (parts.isEmpty) return '没有新数据';
+    return parts.join('，');
+  }
+}
+
+/// 学业统计。
+class AcademicStats {
+  const AcademicStats({
+    required this.courseCount,
+    required this.totalCredit,
+    required this.earnedCredit,
+    required this.gpa,
+    required this.weightedAverage,
+    required this.failedCount,
+  });
+
+  final int courseCount;
+  final double totalCredit;
+  final double earnedCredit;
+  final double gpa;
+  final double weightedAverage;
+  final int failedCount;
+}
+
+/// 课表冲突。
+class SessionConflict {
+  const SessionConflict({required this.a, required this.b, required this.weeks});
+
+  final CourseSession a;
+  final CourseSession b;
+  final List<int> weeks;
+}

@@ -1,0 +1,414 @@
+/// 实践教学综合管理系统适配器（正方 AEXP / 中新天达）。
+///
+/// 对应：西南科技大学「实验教务系统」
+/// 入口：`https://sjjx.dean.swust.edu.cn/swust/`（CAS 票据入口）
+///       换票据后落到 `/aexp/stuIndex.jsp`（frameset 外壳）
+///
+/// ## 认证
+///
+/// 走统一身份认证：CAS 的 service 是 `/swust/`，票据换完即进入 `/aexp/`。
+/// 注意 `/aexp/` 自己也有一张 `whichLogin.jsp` 表单，那是给校外/独立账号用的，
+/// 正常情况用不到，别被它误导。
+///
+/// ## 课表在哪（HAR 实测）
+///
+/// 课表**不在** `timetable.action`（那个路径返回「越权访问」），而在：
+///
+/// ```
+/// GET /teachn/teachnAction/index.action?currYearterm=2026-2027-1
+/// ```
+///
+/// `currYearterm` 必须给，缺参数时返回 200 但页面为空。
+/// 返回的是 `text/html`，表格 `class="tablelist"`，列顺序固定：
+///
+/// | 课程名称 | 项目名称 | 上课时间 | 上课地点 | 指导老师 | 类型 | 座位号 | 状态 | … |
+///
+/// 「上课时间」形如 `3周星期三7-8节`，是**单周单次**（不是区间）。
+library;
+
+import '../auth/unified_auth.dart';
+import '../data/models.dart';
+import '../debug/debug_recorder.dart';
+import '../net/session.dart';
+import 'adapter.dart';
+import 'parsers.dart';
+
+class AexpAdapter implements AcademicAdapter {
+  @override
+  SourceKind get kind => SourceKind.aexp;
+
+  @override
+  Set<FetchCapability> get capabilities => {
+        // 实验课只在这套系统里，新教务不返回实验安排。
+        FetchCapability.timetable,
+      };
+
+  /// 学生课表页（需带 `currYearterm`）。
+  static const String _timetablePath = '/teachn/teachnAction/index.action';
+
+  /// 登录后的外壳页。
+  static const String _shellPath = '/aexp/stuIndex.jsp';
+
+  String _origin(Object baseUrl) {
+    final u = baseUrl is Uri ? baseUrl : Uri.parse(baseUrl.toString());
+    return '${u.scheme}://${u.authority}';
+  }
+
+  @override
+  String get casService => CasServices.aexp;
+
+  @override
+  Future<DetectResult> detect(AcademicSession session, Uri baseUrl) async {
+    final evidence = <String>[];
+    try {
+      final res = await session.get(
+        Uri.parse('${_origin(baseUrl)}$_shellPath'),
+        followRedirects: true,
+      );
+      final body = res.body;
+      if (body.contains('aexp')) evidence.add('aexp');
+      if (body.contains('实践教学')) evidence.add('实践教学');
+      if (body.contains('stuIndex')) evidence.add('stuIndex');
+      return DetectResult(
+        matched: evidence.isNotEmpty,
+        kind: SourceKind.aexp,
+        version: 'AEXP',
+        evidence: evidence,
+      );
+    } catch (_) {
+      return DetectResult.none(SourceKind.aexp);
+    }
+  }
+
+  @override
+  Future<String?> currentTermLabel(AcademicSession session, Uri baseUrl) async => null;
+
+  @override
+  Future<bool> isSessionAlive(AcademicSession session, Uri baseUrl) async {
+    try {
+      final res = await session.get(
+        Uri.parse('${_origin(baseUrl)}$_shellPath'),
+        followRedirects: true,
+      );
+      if (res.body.contains('login.jsp') || res.body.contains('请输入用户名')) return false;
+      return res.isOk;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+    @override
+  Future<FetchBundle> fetchAll(FetchContext ctx, {Semester? semester}) async {
+    final bundle = FetchBundle();
+    final origin = _origin(ctx.account.baseUrl);
+    final province = Provenance(sourceId: ctx.account.id, fetchedAt: DateTime.now());
+    final semId = semester?.id ?? _guessSemesterId();
+
+    // 建立 AEXP 会话需要走完整的一串，缺一步 /teachn/ 就报「越权访问」：
+    //
+    //   1. /swust/          → CAS 换票据（未登录时 302 到 authserver）
+    //   2. /aexp/stuIndex.jsp → frameset 外壳，服务端在这里写入学生身份
+    //   3. /aexp/stuLeft.jsp  → 左侧菜单，浏览器就是这么加载的（HAR 里的 Referer）
+    //
+    // 只做第 1 步是不够的：票据换了，但 session 里没有学生身份，
+    // 业务接口仍然判定为越权。
+    ctx.report(0.05, '建立实验教务会话');
+    for (final path in const ['/swust/', '/aexp/stuIndex.jsp', '/aexp/stuLeft.jsp']) {
+      try {
+        await ctx.session.get(
+          Uri.parse('$origin$path'),
+          followRedirects: true,
+          headers: {'Referer': '$origin/aexp/stuIndex.jsp'},
+        );
+      } catch (_) {}
+    }
+
+    // 分页抓取。
+    //
+    // HAR 实测出一个很反直觉的规律：
+    //   * 第 1 页必须**完全不带参数**（`index.action` 裸请求）→ 15155 字节、有表格；
+    //   * 只要带上 `page.pageNum=0` 就立刻返回「越权访问」（77 字节）；
+    //   * 第 2 页起才带 `page.pageNum=N`，此时服务端已认可会话。
+    //
+    // 所以第一页单独发裸请求，之后按 HAR 的参数格式翻页。
+    final courses = <String, Course>{};
+    final sessions = <CourseSession>[];
+    final seen = <String>{};
+    final pages = <Map<String, Object?>>[];
+
+    // 分页编号很反直觉，照 HAR 实测：
+    //   第 1 页 → 裸请求（无任何参数）
+    //   第 2 页 → page.pageNum=2
+    //   第 3 页 → page.pageNum=3
+    // 也就是说 `pageNum=1` 是无效值（会返回第 1 页的内容）。
+    // 所以页码从 2 开始递增。
+    String urlFor(int pageIndex) => pageIndex == 0
+        ? '$origin$_timetablePath'
+        : '$origin$_timetablePath'
+            '?page.pageNum=${pageIndex + 1}&currTeachCourseCode=%25&currWeek=%25&currYearterm=$semId';
+
+    var totalPages = 1;
+    const maxPages = 20;
+
+    for (var page = 0; page < totalPages && page < maxPages; page++) {
+      ctx.report(0.15 + 0.75 * (page / maxPages), '读取实验课表 第${page + 1}页');
+      final uri = Uri.parse(urlFor(page));
+
+      HttpResult res;
+      try {
+        res = await ctx.session.get(
+          uri,
+          followRedirects: true,
+          headers: {
+            'Referer': page == 0 ? '$origin/aexp/stuLeft.jsp' : urlFor(page - 1),
+          },
+        );
+      } catch (e) {
+        throw FetchException('读取实验课表失败：$e', kind: FetchErrorKind.network);
+      }
+
+      final body = res.body;
+      if (body.contains('登录超时')) {
+        throw FetchException('实验教务会话已失效（登录超时）', kind: FetchErrorKind.auth);
+      }
+      if (body.contains('越权访问')) {
+        // 越权通常是初始化没做好；把上下文写进报告便于定位。
+        pages.add({
+          'page': page,
+          'url': uri.toString(),
+          'status': res.statusCode,
+          'length': body.length,
+          'error': '越权访问',
+        });
+        break;
+      }
+      if (!res.isOk) {
+        pages.add({
+          'page': page,
+          'url': uri.toString(),
+          'status': res.statusCode,
+          'error': '非 2xx',
+        });
+        break;
+      }
+
+      if (page == 0) totalPages = _readTotalPages(body);
+
+      final parsed = _parseTimetable(body, semId, province);
+      var added = 0;
+      for (final co in parsed.$1) {
+        if (courses.putIfAbsent(co.id, () => co) == co) added++;
+      }
+      for (final s in parsed.$2) {
+        if (seen.add(s.id)) sessions.add(s);
+      }
+
+      pages.add({
+        'page': page,
+        'url': uri.toString(),
+        'status': res.statusCode,
+        'length': body.length,
+        'hasTablelist': body.contains('tablelist'),
+        'pageSessions': parsed.$2.length,
+        'totalSessions': sessions.length,
+      });
+
+      // 这一页没有新条目说明到底了。
+      if (added == 0 && page > 0) break;
+    }
+    bundle.courses.addAll(courses.values);
+    bundle.sessions.addAll(sessions);
+
+    await DebugRecorder.recordJson('aexp-probe', {
+      'semester': semId,
+      'totalPages': totalPages,
+      'pages': pages,
+      'result': {
+        'courses': bundle.courses.length,
+        'sessions': bundle.sessions.length,
+      },
+    });
+
+    if (bundle.sessions.isEmpty) {
+      bundle.addWarning('本学期暂无实验安排（教务系统未排实验课）');
+    }
+    if (semester == null) bundle.semesters.add(_guessSemester(semId));
+    ctx.report(1.0, '完成，共 ${bundle.sessions.length} 条实验安排');
+    return bundle;
+  }
+
+  /// 从「第 1 页 / 共 2 页」里读出总页数。读不到时按 1 页处理。
+  int _readTotalPages(String html) {
+    final m = RegExp(r'共\s*(\d+)\s*页').firstMatch(html);
+    if (m != null) {
+      final n = int.tryParse(m.group(1)!);
+      if (n != null && n > 0) return n;
+    }
+    // 兜底：从末页链接的 page.pageNum 推。
+    final last = RegExp(r'page\.pageNum=(\d+)[^>]*>\s*末页').firstMatch(html);
+    if (last != null) {
+      final n = int.tryParse(last.group(1)!);
+      if (n != null) return n + 1;
+    }
+    return 1;
+  }
+  /// 解析 `class="tablelist"` 的课表。
+  ///
+  /// 用 DOM 而不是正则：这个表格里 `<td>` 内部有嵌套标签和大量空白，
+  /// 正则很容易跨行错位。
+  (List<Course>, List<CourseSession>) _parseTimetable(
+    String html,
+    String semesterId,
+    Provenance province,
+  ) {
+    final courses = <String, Course>{};
+    final sessions = <CourseSession>[];
+    final doc = parseHtml(html);
+
+    for (final table in doc.querySelectorAll('table')) {
+      final rows = table.querySelectorAll('tr');
+      if (rows.isEmpty) continue;
+
+      // 定位表头行。
+      var headIdx = -1;
+      for (var i = 0; i < rows.length; i++) {
+        final cells = rows[i].querySelectorAll('th');
+        if (cells.length >= 5 && normalizeText(cells.first.text).contains('课程')) {
+          headIdx = i;
+          break;
+        }
+      }
+      if (headIdx < 0) continue;
+
+      final head = rows[headIdx]
+          .querySelectorAll('th')
+          .map((e) => normalizeText(e.text))
+          .toList();
+      int colOf(List<String> keys) {
+        for (final k in keys) {
+          final i = head.indexWhere((h) => h.contains(k));
+          if (i >= 0) return i;
+        }
+        return -1;
+      }
+
+      final cCourse = colOf(['课程名称', '课程']);
+      final cProject = colOf(['项目名称', '项目']);
+      final cTime = colOf(['上课时间', '时间']);
+      final cPlace = colOf(['上课地点', '地点']);
+      final cTeacher = colOf(['指导老师', '教师']);
+      if (cCourse < 0 || cTime < 0) continue;
+
+      for (var r = headIdx + 1; r < rows.length; r++) {
+        final tds = rows[r].querySelectorAll('td');
+        if (tds.isEmpty) continue;
+        String cell(int i) =>
+            (i >= 0 && i < tds.length) ? normalizeText(tds[i].text) : '';
+
+        final courseName = cell(cCourse);
+        if (courseName.isEmpty) continue;
+        final project = cell(cProject);
+        final timeText = cell(cTime);
+        final place = cell(cPlace);
+        final teacher = cell(cTeacher);
+
+        final slot = _parseLabTime(timeText);
+        if (slot == null) continue;
+
+        final courseId = 'ae-${stableId([semesterId, courseName])}';
+        courses.putIfAbsent(
+          courseId,
+          () => Course(
+            id: courseId,
+            semesterId: semesterId,
+            name: courseName,
+            teacher: teacher.isEmpty ? null : teacher,
+            // 实验项目名放进 note，课表格子里能看出具体做什么。
+            remark: project.isEmpty ? null : project,
+            provenance: province,
+          ),
+        );
+
+        sessions.add(CourseSession(
+          // 必须把周次也放进 id：同一门课每周的实验项目不同，
+          // 少了周次就会被去重成一条（14 条实验只剩 7 条）。
+          id: 'aes-${stableId([courseId, '${slot.$4}', '${slot.$1}', '${slot.$2}', '${slot.$3}', place])}',
+          courseId: courseId,
+          semesterId: semesterId,
+          weekday: slot.$1,
+          startSlot: slot.$2,
+          endSlot: slot.$3,
+          weeks: {slot.$4},
+          location: place.isEmpty ? null : place,
+          teacher: teacher.isEmpty ? null : teacher,
+          // 实验项目名就是这次课的具体内容，弹窗里要单独显示。
+          topic: project.isEmpty ? null : project,
+          provenance: province,
+        ));
+      }
+      if (sessions.isNotEmpty) break;
+    }
+
+    return (courses.values.toList(), sessions);
+  }
+
+  /// 解析 `3周星期三7-8节` → (星期, 起始节, 结束节, 周次)。
+  ///
+  /// 注意这里是**单周单次**：`3周` 表示只在第 3 周上课，不是 1-3 周。
+  (int, int, int, int)? _parseLabTime(String text) {
+    final t = text.replaceAll(' ', '');
+    if (t.isEmpty) return null;
+
+    final week = RegExp(r'第?(\d+)周').firstMatch(t);
+    final day = RegExp(r'星期([一二三四五六日天])').firstMatch(t);
+    final slots = RegExp(r'(\d+)-(\d+)节').firstMatch(t);
+    if (week == null || day == null || slots == null) return null;
+
+    const dayMap = {'一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '日': 7, '天': 7};
+    final weekday = dayMap[day.group(1)!];
+    if (weekday == null) return null;
+
+    return (
+      weekday,
+      int.parse(slots.group(1)!),
+      int.parse(slots.group(2)!),
+      int.parse(week.group(1)!),
+    );
+  }
+
+  // ───────────────────────────────────────────────────────────
+  // 测试入口（仅 @visibleForTesting 用途，正式流程走 fetchAll）
+  // ───────────────────────────────────────────────────────────
+
+  /// 暴露给单元测试：直接解析一段课表 HTML。
+  (List<Course>, List<CourseSession>) parseTimetableForTest(
+    String html,
+    String semesterId,
+    Provenance province,
+  ) =>
+      _parseTimetable(html, semesterId, province);
+
+  /// 暴露给单元测试：读取总页数。
+  int readTotalPagesForTest(String html) => _readTotalPages(html);
+  /// 暴露给单元测试：解析单条时间文本。
+  (int, int, int, int)? parseLabTimeForTest(String text) => _parseLabTime(text);
+  String _guessSemesterId() {
+    final now = DateTime.now();
+    final year = now.month >= 8 ? now.year : now.year - 1;
+    final idx = now.month >= 8 ? 1 : 2;
+    return '$year-${year + 1}-$idx';
+  }
+
+  Semester _guessSemester(String id) {
+    final m = RegExp(r'(\d{4})-(\d{4})-(\d)').firstMatch(id);
+    final year = m != null ? int.parse(m.group(1)!) : DateTime.now().year;
+    final idx = m != null ? int.parse(m.group(3)!) : 1;
+    return Semester(
+      id: id,
+      name: '$year-${year + 1}学年${idx == 1 ? '第一' : idx == 2 ? '第二' : '小学'}学期',
+      startDate: idx == 1 ? DateTime(year, 9, 1) : DateTime(year + 1, 2, 23),
+      totalWeeks: 20,
+    );
+  }
+}

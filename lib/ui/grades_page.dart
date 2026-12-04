@@ -1,0 +1,493 @@
+/// 成绩页：从课表辐射出的第一个能力。
+library;
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../data/models.dart';
+import '../data/repository.dart';
+import 'state/app_state.dart';
+import 'theme.dart';
+import 'widgets/empty_state.dart';
+import 'widgets/home_intent.dart';
+
+class GradesPage extends StatefulWidget {
+  const GradesPage({super.key});
+
+  @override
+  State<GradesPage> createState() => _GradesPageState();
+}
+
+class _GradesPageState extends State<GradesPage> {
+  bool _onlyFailed = false;
+
+  /// null = 全部修读记录；否则是选中的学期 id。
+  String? _scope;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final allGrades = state.repository?.document.grades ?? const <GradeRecord>[];
+
+    if (allGrades.isEmpty) {
+      return EmptyState(
+        icon: Icons.insights_outlined,
+        title: '还没有成绩数据',
+        message: '同步一次教务系统后，这里会显示全部修读成绩与绩点统计。',
+        actionLabel: '手机号登录 / 同步',
+        onAction: () => HomePageIntent.of(context)?.goToTab(3),
+      );
+    }
+
+    // 学期下拉：全部 + 所有真的有成绩的学期。
+    final semesters = state.semestersWithGrades;
+    final scopes = <({String? id, String label})>[
+      (id: null, label: '全部修读记录'),
+      ...semesters.map((s) => (id: s.id, label: s.name)),
+    ];
+
+    // 选中的学期可能因为重新同步而不存在了，回退到「全部」。
+    var scope = _scope;
+    if (scope != null && !semesters.any((s) => s.id == scope)) {
+      scope = null;
+    }
+
+    final stats = state.statsFor(scope);
+    final list = state.gradesFor(scope);
+    final shown = _onlyFailed ? list.where((g) => !g.passed).toList() : list;
+    final scopeLabel =
+        scopes.firstWhere((s) => s.id == scope, orElse: () => scopes.first).label;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+      children: [
+        _ScopeSelector(
+          label: scopeLabel,
+          scopes: scopes,
+          selected: scope,
+          onSelect: (id) => setState(() => _scope = id),
+        ),
+        const SizedBox(height: 12),
+        _StatsCard(stats: stats, cumulative: scope == null, scopeLabel: scopeLabel),
+        const SizedBox(height: 18),
+        Row(
+          children: [
+            Text('成绩明细', style: AppTheme.title.copyWith(fontSize: 15)),
+            const SizedBox(width: 8),
+            Text('${shown.length}', style: AppTheme.caption.copyWith(color: AppTheme.textTertiary)),
+            const Spacer(),
+            _FilterChip(
+              label: '只看不及格',
+              selected: _onlyFailed,
+              onTap: () => setState(() => _onlyFailed = !_onlyFailed),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        if (shown.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 40),
+            child: Center(
+              child: Text(
+                _onlyFailed ? '没有不及格记录' : '这个学期暂无成绩',
+                style: AppTheme.caption,
+              ),
+            ),
+          )
+        else
+          ...shown.map((g) => _GradeRow(grade: g, showSemester: false)),
+      ],
+    );
+  }
+}
+
+class _StatsCard extends StatelessWidget {
+  const _StatsCard({required this.stats, required this.cumulative, this.scopeLabel});
+
+  final AcademicStats stats;
+  final bool cumulative;
+  /// 顶部下拉当前选中的范围名称。
+  final String? scopeLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF1B2A4A), Color(0xFF141821)],
+        ),
+        border: Border.all(color: const Color(0xFF2C3A56)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  scopeLabel ?? (cumulative ? '累计学业' : '本学期'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.caption.copyWith(
+                    color: const Color(0xFF8FA8CE),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              if (cumulative) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.07),
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                  child: const Text(
+                    '累计',
+                    style: TextStyle(fontSize: 9.5, color: Color(0xFFB9CBE6)),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    stats.gpa.toStringAsFixed(2),
+                    style: const TextStyle(
+                      fontSize: 40,
+                      height: 1,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -1.5,
+                      color: Colors.white,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text('平均学分绩点', style: AppTheme.caption.copyWith(color: const Color(0xFF7C94B8), fontSize: 10.5)),
+                ],
+              ),
+              const SizedBox(width: 24),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    _Metric(
+                      label: '加权平均分',
+                      value: stats.weightedAverage > 0 ? stats.weightedAverage.toStringAsFixed(1) : '--',
+                    ),
+                    const SizedBox(height: 8),
+                    _Metric(
+                      label: '已获学分',
+                      value: '${_fmt(stats.earnedCredit)} / ${_fmt(stats.totalCredit)}',
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              _Pill(label: '课程', value: '${stats.courseCount}'),
+              const SizedBox(width: 8),
+              _Pill(label: '不及格', value: '${stats.failedCount}', danger: stats.failedCount > 0),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _fmt(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(1);
+}
+
+class _Metric extends StatelessWidget {
+  const _Metric({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        Text(label, style: AppTheme.caption.copyWith(color: const Color(0xFF7C94B8), fontSize: 10.5)),
+        const SizedBox(width: 6),
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFFE4EDFB),
+            fontFeatures: [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Pill extends StatelessWidget {
+  const _Pill({required this.label, required this.value, this.danger = false});
+
+  final String label;
+  final String value;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = danger ? AppTheme.danger : const Color(0xFFB9CBE6);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Row(
+        children: [
+          Text(label, style: TextStyle(fontSize: 10, color: color.withValues(alpha: 0.85))),
+          const SizedBox(width: 5),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: color,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 学期下拉选择器。
+class _ScopeSelector extends StatelessWidget {
+  const _ScopeSelector({
+    required this.label,
+    required this.scopes,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final String label;
+  final List<({String? id, String label})> scopes;
+  final String? selected;
+  final ValueChanged<String?> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: PopupMenuButton<String?>(
+        tooltip: '切换学期',
+        initialValue: selected,
+        onSelected: onSelect,
+        offset: const Offset(0, 44),
+        color: AppTheme.surfaceHigh,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(13),
+          side: BorderSide(color: AppTheme.outline),
+        ),
+        itemBuilder: (context) => [
+          for (final s in scopes)
+            PopupMenuItem<String?>(
+              value: s.id,
+              height: 44,
+              child: Row(
+                children: [
+                  Icon(
+                    s.id == selected ? Icons.check_rounded : Icons.circle_outlined,
+                    size: 15,
+                    color: s.id == selected ? AppTheme.accent : AppTheme.textTertiary,
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    s.label,
+                    style: AppTheme.body.copyWith(
+                      fontSize: 13,
+                      fontWeight: s.id == selected ? FontWeight.w600 : FontWeight.w400,
+                      color: s.id == selected ? AppTheme.accent : AppTheme.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(13, 9, 11, 9),
+          decoration: BoxDecoration(
+            color: AppTheme.surface,
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(color: AppTheme.outline),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.calendar_month_rounded, size: 15, color: AppTheme.textSecondary),
+              const SizedBox(width: 8),
+              Text(
+                label,
+                style: AppTheme.body.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(width: 5),
+              Icon(Icons.expand_more_rounded, size: 17, color: AppTheme.textTertiary),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({required this.label, required this.selected, required this.onTap});
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: selected ? AppTheme.accent.withValues(alpha: 0.16) : AppTheme.surfaceHigh,
+          borderRadius: BorderRadius.circular(7),
+          border: Border.all(color: selected ? AppTheme.accent.withValues(alpha: 0.5) : AppTheme.outline),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            color: selected ? AppTheme.accent : AppTheme.textSecondary,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GradeRow extends StatelessWidget {
+  const _GradeRow({required this.grade, this.showSemester = false});
+
+  final GradeRecord grade;
+  final bool showSemester;
+
+  @override
+  Widget build(BuildContext context) {
+    final failed = !grade.passed;
+    final scoreColor = failed
+        ? AppTheme.danger
+        : (grade.score != null
+            ? (grade.score! >= 85 ? AppTheme.success : (grade.score! >= 70 ? AppTheme.accent : AppTheme.warning))
+            : AppTheme.textPrimary);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: failed ? AppTheme.danger.withValues(alpha: 0.3) : AppTheme.outline),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        grade.courseName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.body.copyWith(fontSize: 14, fontWeight: FontWeight.w500),
+                      ),
+                    ),
+                    if (grade.nature != null && grade.nature!.contains('重修')) ...[
+                      const SizedBox(width: 6),
+                      _MiniTag(text: '重修', color: AppTheme.warning),
+                    ],
+                    if (grade.courseType != null && grade.courseType!.isNotEmpty) ...[
+                      const SizedBox(width: 6),
+                      _MiniTag(text: grade.courseType!, color: AppTheme.textTertiary),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  [
+                    if (grade.credit != null) '${grade.credit} 学分',
+                    if (grade.gradePoint != null) '绩点 ${grade.gradePoint}',
+                    if (showSemester) grade.semesterId,
+                  ].join(' · '),
+                  style: AppTheme.caption.copyWith(fontSize: 11, color: AppTheme.textTertiary),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                grade.scoreText ?? grade.score?.toString() ?? '--',
+                style: TextStyle(
+                  fontSize: 19,
+                  height: 1.1,
+                  fontWeight: FontWeight.w700,
+                  color: scoreColor,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              if (grade.score != null && grade.scoreText != null)
+                Text(
+                  '分',
+                  style: AppTheme.caption.copyWith(fontSize: 9, color: AppTheme.textTertiary),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MiniTag extends StatelessWidget {
+  const _MiniTag({required this.text, required this.color});
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(text, style: TextStyle(fontSize: 9, color: color, fontWeight: FontWeight.w600)),
+    );
+  }
+}

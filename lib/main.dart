@@ -1,0 +1,144 @@
+/// SWUST Black 入口。
+///
+/// 完全本地运行：不注册任何网络监听、不上报任何遥测。
+/// 唯一的外联发生在用户主动点击「同步」时，且只发往用户自己配置的教务系统域名。
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+
+import 'data/vault.dart';
+import 'debug/debug_recorder.dart';
+import 'ui/home_page.dart';
+import 'ui/state/app_state.dart';
+import 'ui/theme.dart';
+import 'ui/welcome_page.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setPreferredOrientations([
+    DeviceOrientation.portraitUp,
+    DeviceOrientation.portraitDown,
+  ]);
+  SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.light,
+    systemNavigationBarColor: AppTheme.surface,
+    systemNavigationBarIconBrightness: Brightness.light,
+  ));
+
+  // 仅 debug 版：初始化真机调试记录目录。
+  await DebugRecorder.init();
+
+  final state = AppState();
+  runApp(
+    ChangeNotifierProvider<AppState>.value(
+      value: state,
+      child: const SwustBlackApp(),
+    ),
+  );
+  // 初始化放到首帧之后，避免启动白屏。
+  await state.init();
+}
+
+class SwustBlackApp extends StatelessWidget {
+  const SwustBlackApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Consumer<AppState>(
+      builder: (context, state, _) {
+        final accent = Color(state.accentColor);
+        final mode = switch (state.themeMode) {
+          'light' => ThemeMode.light,
+          'system' => ThemeMode.system,
+          _ => ThemeMode.dark,
+        };
+
+        // 调色板必须在这里同步：AppTheme 的颜色是可变静态字段，
+        // 切换主题时先按实际生效的亮度写进去，再让下面的 builder 重建。
+        final effective = mode == ThemeMode.system
+            ? MediaQuery.platformBrightnessOf(context)
+            : (mode == ThemeMode.light ? Brightness.light : Brightness.dark);
+        AppTheme.apply(effective);
+
+        return MaterialApp(
+          title: 'SWUST Black',
+          debugShowCheckedModeBanner: false,
+          themeMode: mode,
+          darkTheme: AppTheme.dark(accentColor: accent),
+          theme: AppTheme.light(accentColor: accent),
+          home: const _Root(),
+          builder: (context, child) {
+            // 字号缩放：用户设置值 × 系统无障碍缩放，相乘后再夹紧，
+            // 避免超大字号撕裂课表网格。
+            final mq = MediaQuery.of(context);
+            final system = mq.textScaler.scale(14) / 14;
+            final factor = (state.fontScale * system).clamp(0.85, 1.4);
+            return MediaQuery(
+              data: mq.copyWith(textScaler: TextScaler.linear(factor)),
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _Root extends StatefulWidget {
+  const _Root();
+
+  @override
+  State<_Root> createState() => _RootState();
+}
+
+class _RootState extends State<_Root> {
+  /// 已经自动重开过一次就不再重试，避免设备密钥缺失时无限循环。
+  bool _autoReopenTried = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+
+    if (!state.initialized) {
+      return Scaffold(
+        backgroundColor: AppTheme.bg,
+        body: Center(
+          child: SizedBox(
+            width: 28,
+            height: 28,
+            child: CircularProgressIndicator(strokeWidth: 2.4, color: AppTheme.accent),
+          ),
+        ),
+      );
+    }
+
+    if (state.vaultState == VaultState.unlocked) {
+      _autoReopenTried = false;
+      return const HomePage();
+    }
+
+    // 设备绑定模式下没有密码：锁定只是清掉内存，
+    // 从后台切回来应该自动重新打开，而不是让用户看到"打不开"。
+    if (state.vaultState == VaultState.locked && !_autoReopenTried && !state.busy) {
+      _autoReopenTried = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) state.openVault();
+      });
+      return Scaffold(
+        backgroundColor: AppTheme.bg,
+        body: Center(
+          child: SizedBox(
+            width: 28,
+            height: 28,
+            child: CircularProgressIndicator(strokeWidth: 2.4, color: AppTheme.accent),
+          ),
+        ),
+      );
+    }
+
+    return const WelcomePage();
+  }
+}

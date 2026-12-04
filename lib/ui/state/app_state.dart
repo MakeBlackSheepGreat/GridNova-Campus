@@ -1,0 +1,757 @@
+/// 全局应用状态。
+///
+/// 只做三件事：持有保险库、暴露聚合后的只读视图、把用户操作翻译成仓库调用。
+/// UI 不允许直接改 [VaultDocument]，所有写操作都经过这里再落盘。
+library;
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
+
+import '../../core/swust_time.dart';
+import '../../data/models.dart';
+import '../../data/repository.dart';
+import '../../auth/unified_auth.dart';
+import '../../debug/debug_recorder.dart';
+import '../../data/vault.dart';
+import '../../fetch/adapter.dart';
+import '../../fetch/registry.dart';
+import '../../net/session.dart';
+import '../../sync/sync_engine.dart';
+
+class AppState extends ChangeNotifier {
+  AppState({Vault? vault}) : _vault = vault;
+
+  Vault? _vault;
+  Vault? get vault => _vault;
+
+  VaultState _vaultState = VaultState.empty;
+  VaultState get vaultState => _vaultState;
+
+  Repository? _repository;
+  Repository? get repository => _repository;
+
+  bool _busy = false;
+  bool get busy => _busy;
+
+  String? _statusMessage;
+
+  /// 最近一次操作的状态文案，供界面提示。
+  String? get statusMessage => _statusMessage;
+
+
+  int _selectedWeek = 1;
+  int get selectedWeek => _selectedWeek;
+
+  bool _initialized = false;
+  bool get initialized => _initialized;
+
+  /// 同步进度。
+  SyncProgress? _syncProgress;
+  SyncProgress? get syncProgress => _syncProgress;
+
+  Directory? _dataDir;
+  Directory? get dataDir => _dataDir;
+
+  // ───────────────────────────────────────────────────────────
+  // 生命周期
+  // ───────────────────────────────────────────────────────────
+
+  Future<void> init() async {
+    registerBuiltinAdapters();
+    if (_vault == null) {
+      _dataDir = await _resolveDir();
+      _vault = Vault(directory: _dataDir!);
+    }
+    _vaultState = await _vault!.init();
+    _vaultState = _vault!.state;
+
+    // 关键：保险库能自动打开时，必须在这里把文档接进状态层，
+    // 否则界面会读到全空的数据（有数据但 UI 显示"没有登录"）。
+    if (_vaultState == VaultState.unlocked && _vault!.document != null) {
+      _repository = Repository(_vault!.document!);
+      final cleaned = _ensureDefaults();
+      _selectedWeek = currentWeek;
+      if (cleaned) {
+        try {
+          await _vault!.save();
+        } catch (_) {}
+      }
+    }
+
+    _initialized = true;
+    notifyListeners();
+  }
+
+  Future<Directory> _resolveDir() async {
+    Directory base;
+    try {
+      base = await getApplicationSupportDirectory();
+    } catch (_) {
+      // 极端情况下（桌面容器权限异常）退回当前目录，保证不崩。
+      base = Directory.current;
+    }
+    final dir = Directory('${base.path}${Platform.pathSeparator}swust_black');
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir;
+  }
+
+  // ───────────────────────────────────────────────────────────
+  // 解锁
+  // ───────────────────────────────────────────────────────────
+
+  /// 首次创建保险库：生成设备密钥并写入空文档。不需要密码。
+  Future<bool> createVault() async {
+    final v = _vault;
+    if (v == null) return false;
+    _setBusy(true);
+    try {
+      await v.create();
+      _repository = Repository(v.document!);
+      _vaultState = VaultState.unlocked;
+      _seedDefaultSources();
+      await v.save();
+      _selectedWeek = currentWeek;
+      return true;
+    } catch (e) {
+      _statusMessage = '创建失败：$e';
+      return false;
+    } finally {
+      _setBusy(false);
+    }
+  }
+
+  /// 用本机设备密钥打开保险库。
+  Future<OpenResult> openVault() async {
+    final v = _vault;
+    if (v == null) return OpenResult.fail(OpenFailure.unknown);
+    _setBusy(true);
+    try {
+      final result = await v.open();
+      if (result.ok) {
+        _repository = Repository(v.document!);
+        _vaultState = VaultState.unlocked;
+        _ensureDefaults();
+        _selectedWeek = currentWeek;
+      } else {
+        _vaultState = VaultState.locked;
+        _statusMessage = result.failure?.label;
+      }
+      return result;
+    } finally {
+      _setBusy(false);
+    }
+  }
+  void lock() {
+    _vault?.lock();
+    _vaultState = VaultState.locked;
+    _repository = null;
+    _statusMessage = null;
+    notifyListeners();
+  }
+
+  /// 首次创建时预置四套教务系统，减少配置负担（默认全部关闭，等用户登录后再启用）。
+  void _seedDefaultSources() {
+    final repo = _repository;
+    if (repo == null) return;
+    if (repo.document.sources.isNotEmpty) return;
+
+    final now = DateTime.now();
+    final year = now.month >= 8 ? now.year : now.year - 1;
+    final idx = now.month >= 8 ? 1 : 2;
+    final sem = Semester(
+      id: '$year-${year + 1}-$idx',
+      name: '$year-${year + 1}学年${idx == 1 ? '第一' : '第二'}学期',
+      startDate: idx == 1 ? DateTime(year, 9, 1) : DateTime(year + 1, 2, 23),
+      totalWeeks: 20,
+    );
+    repo.document.semesters.add(sem);
+    repo.document.settings = repo.document.settings.copyWith(activeSemesterId: sem.id);
+
+    for (final kind in SourceKind.values) {
+      // 新教务（课表/成绩/考试）与实验教务（实验课表）默认打开，
+      // 老教务只作补充，默认关闭。
+      final on = kind == SourceKind.jwglxt || kind == SourceKind.aexp;
+      repo.upsertSource(defaultAccountFor(kind).copyWith(enabled: on));
+    }
+  }
+
+  bool _ensureDefaults() {
+    final repo = _repository;
+    if (repo == null) return false;
+    for (final kind in SourceKind.values) {
+      if (repo.document.sources.every((s) => s.kind != kind)) {
+        repo.upsertSource(defaultAccountFor(kind).copyWith(enabled: false));
+      }
+    }
+    repo.document.sources.removeWhere((s) => s.id.isEmpty);
+
+    // 一次性清理历史遗留：老教务（matrix）早期也尝试过提供课表，
+    // 但那是通用表格解析器猜出来的，会把菜单、统计表误当成课程。
+    // 实验教务（aexp）不同——实验课只存在于它那里，必须保留。
+    const timetableOnlyKinds = {'jwglxt', 'aexp'};
+    final staleSourceIds = repo.document.sources
+        .where((s) => !timetableOnlyKinds.contains(s.kind.name))
+        .map((s) => s.id)
+        .toSet();
+    if (staleSourceIds.isNotEmpty) {
+      final removedSessions =
+          repo.document.sessions.where((s) => staleSourceIds.contains(s.provenance?.sourceId)).length;
+      if (removedSessions > 0) {
+        repo.document.sessions
+            .removeWhere((s) => staleSourceIds.contains(s.provenance?.sourceId));
+        repo.document.courses.removeWhere((c) => staleSourceIds.contains(c.provenance?.sourceId));
+        return true;
+      }
+    }
+    return false;
+  }
+
+  void _setBusy(bool value) {
+    _busy = value;
+    notifyListeners();
+  }
+
+  // ───────────────────────────────────────────────────────────
+  // 视图数据
+  // ───────────────────────────────────────────────────────────
+
+  Semester? get semester => _repository?.activeSemester;
+
+  Schedule get schedule => _repository?.schedule ?? Schedule.swust;
+
+  int get currentWeek => _repository?.currentWeek() ?? 1;
+
+  int get totalWeeks => semester?.totalWeeks ?? 20;
+
+  bool get showWeekend => _repository?.document.settings.showWeekend ?? true;
+
+  String get themeMode => _repository?.document.settings.themeMode ?? 'dark';
+
+  /// 全局字号缩放。
+  double get fontScale => _repository?.document.settings.fontScale ?? 1.0;
+
+  /// 课表课程名字号。
+  double get courseFontSize => _repository?.document.settings.courseFontSize ?? 11.0;
+
+  /// 课表地点字号。
+  double get locationFontSize => _repository?.document.settings.locationFontSize ?? 9.5;
+
+  /// 是否在格子里显示地点。
+  bool get showLocation => _repository?.document.settings.showLocation ?? true;
+
+  /// 是否显示网格分隔线。
+  bool get showDivider => _repository?.document.settings.showDivider ?? true;
+
+  /// 课程卡片透明度。
+  double get cardOpacity => _repository?.document.settings.cardOpacity ?? 1.0;
+
+  /// 更新外观设置。
+  Future<void> updateAppearance({
+    String? themeMode,
+    double? fontScale,
+    double? courseFontSize,
+    double? locationFontSize,
+    bool? showLocation,
+    bool? showDivider,
+    double? cardOpacity,
+  }) async {
+    final repo = _repository;
+    if (repo == null) return;
+    repo.document.settings = repo.document.settings.copyWith(
+      themeMode: themeMode,
+      fontScale: fontScale,
+      courseFontSize: courseFontSize,
+      locationFontSize: locationFontSize,
+      showLocation: showLocation,
+      showDivider: showDivider,
+      cardOpacity: cardOpacity,
+    );
+    notifyListeners();
+    await _vault?.save();
+  }
+
+  int get accentColor => _repository?.document.settings.accentColor ?? 0xFF4A8DFF;
+
+  StudentProfile get profile => _repository?.document.profile ?? const StudentProfile();
+
+  List<SourceAccount> get sources => _repository?.document.sources ?? const [];
+
+  bool get hasTimetable => (_repository?.sessionsOf(semester?.id ?? '').isNotEmpty) ?? false;
+
+  /// 某周某天的课程，已按节次排序。
+  List<CourseSession> sessionsAt(int weekday) {
+    final sem = semester;
+    if (sem == null) return const [];
+    return _repository?.sessionsAt(sem.id, _selectedWeek, weekday) ?? const [];
+  }
+
+  /// 当天全部课程（用于"今日"视图）。
+  List<CourseSession> get todaySessions {
+    final now = DateTime.now();
+    // Dart 的 weekday: 周一=1 .. 周日=7。
+    return sessionsAt(now.weekday);
+  }
+
+  Course? courseOf(CourseSession session) => _repository?.courseById(session.courseId);
+
+  List<Semester> get semesters => _repository?.semesters ?? const [];
+
+  AcademicStats get currentStats {
+    final sem = semester;
+    if (sem == null) {
+      return const AcademicStats(courseCount: 0, totalCredit: 0, earnedCredit: 0, gpa: 0, weightedAverage: 0, failedCount: 0);
+    }
+    return _repository?.statsOf(sem.id) ??
+        const AcademicStats(courseCount: 0, totalCredit: 0, earnedCredit: 0, gpa: 0, weightedAverage: 0, failedCount: 0);
+  }
+
+  AcademicStats get cumulativeStats =>
+      _repository?.cumulativeStats() ??
+      const AcademicStats(courseCount: 0, totalCredit: 0, earnedCredit: 0, gpa: 0, weightedAverage: 0, failedCount: 0);
+
+  /// 按学期取统计。[semesterId] 为 null 表示全部修读记录。
+  AcademicStats statsFor(String? semesterId) {
+    final repo = _repository;
+    if (repo == null) {
+      return const AcademicStats(
+          courseCount: 0, totalCredit: 0, earnedCredit: 0, gpa: 0, weightedAverage: 0, failedCount: 0);
+    }
+    if (semesterId == null) return repo.cumulativeStats();
+    return repo.statsOf(semesterId);
+  }
+
+  /// 按学期取成绩列表。[semesterId] 为 null 表示全部。
+  List<GradeRecord> gradesFor(String? semesterId) {
+    final repo = _repository;
+    if (repo == null) return const [];
+    if (semesterId == null) return repo.document.grades;
+    return repo.gradesOf(semesterId);
+  }
+
+  /// 所有**真的有成绩**的学期，按时间倒序。用于成绩页的学期下拉。
+  List<Semester> get semestersWithGrades {
+    final repo = _repository;
+    if (repo == null) return const [];
+    final ids = repo.document.grades.map((g) => g.semesterId).toSet();
+    final list = repo.document.semesters.where((s) => ids.contains(s.id)).toList();
+    list.sort((a, b) => b.startDate.compareTo(a.startDate));
+    return list;
+  }
+
+  /// 按学期取考试。[semesterId] 为 null 表示全部。
+  List<ExamRecord> examsFor(String? semesterId) {
+    final repo = _repository;
+    if (repo == null) return const [];
+    if (semesterId == null) return repo.document.exams;
+    return repo.document.exams.where((e) => e.semesterId == semesterId).toList();
+  }
+
+  /// 所有**真的有考试**的学期，按时间倒序。
+  List<Semester> get semestersWithExams {
+    final repo = _repository;
+    if (repo == null) return const [];
+    final ids = repo.document.exams.map((e) => e.semesterId).toSet();
+    final list = repo.document.semesters.where((s) => ids.contains(s.id)).toList();
+    list.sort((a, b) => b.startDate.compareTo(a.startDate));
+    return list;
+  }
+  List<GradeRecord> get grades {
+    final sem = semester;
+    if (sem == null) return const [];
+    return _repository?.gradesOf(sem.id) ?? const [];
+  }
+
+  List<ExamRecord> get exams {
+    final sem = semester;
+    if (sem == null) return const [];
+    final list = _repository?.examsOf(sem.id) ?? const <ExamRecord>[];
+    return [...list]..sort((a, b) {
+        final ad = a.startsAt;
+        final bd = b.startsAt;
+        if (ad == null && bd == null) return 0;
+        if (ad == null) return 1;
+        if (bd == null) return -1;
+        return ad.compareTo(bd);
+      });
+  }
+
+  /// 即将到来的考试（下周内）。
+  List<ExamRecord> get upcomingExams {
+    final now = DateTime.now();
+    final limit = now.add(const Duration(days: 21));
+    return exams.where((e) {
+      final t = e.startsAt;
+      if (t == null) return false;
+      return t.isAfter(now.subtract(const Duration(hours: 2))) && t.isBefore(limit);
+    }).toList();
+  }
+
+  List<SessionConflict> get conflicts {
+    final sem = semester;
+    if (sem == null) return const [];
+    return _repository?.conflictsOf(sem.id) ?? const [];
+  }
+
+  // ───────────────────────────────────────────────────────────
+  // 操作
+  // ───────────────────────────────────────────────────────────
+
+  void selectWeek(int week) {
+    final w = week.clamp(1, totalWeeks);
+    if (w == _selectedWeek) return;
+    _selectedWeek = w;
+    notifyListeners();
+  }
+
+  void nextWeek() => selectWeek(_selectedWeek + 1);
+
+  void prevWeek() => selectWeek(_selectedWeek - 1);
+
+  void goToCurrentWeek() => selectWeek(currentWeek);
+
+  Future<void> setActiveSemester(String id) async {
+    final repo = _repository;
+    if (repo == null) return;
+    repo.setActiveSemester(id);
+    _selectedWeek = repo.currentWeek();
+    await _vault?.save();
+    notifyListeners();
+  }
+
+  Future<void> updateSemester(Semester updated) async {
+    final repo = _repository;
+    if (repo == null) return;
+    final list = repo.document.semesters;
+    final idx = list.indexWhere((e) => e.id == updated.id);
+    if (idx >= 0) {
+      list[idx] = updated;
+    } else {
+      list.add(updated);
+    }
+    await _vault?.save();
+    notifyListeners();
+  }
+
+  Future<void> updateSettings(AppSettings settings) async {
+    final repo = _repository;
+    if (repo == null) return;
+    repo.updateSettings(settings);
+    await _vault?.save();
+    notifyListeners();
+  }
+
+  Future<void> toggleWeekend(bool value) async {
+    final repo = _repository;
+    if (repo == null) return;
+    repo.updateSettings(repo.document.settings.copyWith(showWeekend: value));
+    await _vault?.save();
+    notifyListeners();
+  }
+
+  Future<void> setManualWeek(int? week) async {
+    final repo = _repository;
+    if (repo == null) return;
+    repo.updateSettings(
+      week == null
+          ? repo.document.settings.copyWith(clearManualWeek: true)
+          : repo.document.settings.copyWith(manualWeek: week),
+    );
+    _selectedWeek = currentWeek;
+    await _vault?.save();
+    notifyListeners();
+  }
+
+  // ── 统一身份认证 ────────────────────────────────────────
+
+  /// 校园统一身份（手机号 + 会话）。
+  CampusAccount get campus => _repository?.document.campus ?? const CampusAccount();
+
+  /// 是否持有可用的会话 Cookie。
+  bool get isAuthenticated => campus.hasSession;
+
+  /// 上次认证时间。
+  DateTime? get lastAuthAt => campus.lastAuthAt;
+
+  /// 请求下发短信动态码。这会真的给该手机号发一条短信。
+  Future<SmsSendResult> sendSmsCode(String phone) async {
+    final session = AcademicSession();
+    DebugRecorder.attach(session);
+    try {
+      final auth = UnifiedAuthService(session: session);
+      final result = await auth.sendSmsCode(phone);
+      if (result.ok) {
+        _statusMessage = result.message ?? '动态码已发送';
+        notifyListeners();
+      }
+      return result;
+    } finally {
+      session.close();
+    }
+  }
+
+  /// 手机号 + 短信动态码登录。
+  ///
+  /// 成功后会话 Cookie 会保存进保险库，之后访问任何校内系统都不需要再登录。
+  Future<UnifiedAuthResult> loginWithSms({
+    required String phone,
+    required String code,
+  }) async {
+    final v = _vault;
+    final repo = _repository;
+    if (v == null || repo == null) {
+      return UnifiedAuthResult.failure('保险库未解锁');
+    }
+
+    _busy = true;
+    _syncProgress = const SyncProgress(
+      sourceId: 'auth',
+      sourceLabel: '统一身份认证',
+      progress: 0,
+      message: '正在登录',
+    );
+    notifyListeners();
+
+    final session = AcademicSession();
+    DebugRecorder.attach(session);
+    try {
+      final auth = UnifiedAuthService(session: session);
+
+      // 用主教务系统的 service 完成认证；其余系统稍后按需换票据。
+      final result = await auth.loginWithSms(
+        phone: phone.trim(),
+        code: code.trim(),
+        service: CasServices.jwglxt,
+        onProgress: (p, m) {
+          _syncProgress = SyncProgress(
+            sourceId: 'auth',
+            sourceLabel: '统一身份认证',
+            progress: p,
+            message: m,
+          );
+          notifyListeners();
+        },
+      );
+
+      if (result.ok) {
+        repo.document.campus = CampusAccount(
+          phone: phone.trim(),
+          cookies: session.jar.toJson(),
+          lastAuthAt: DateTime.now(),
+          smsAvailable: true,
+          rememberedServices: {...repo.document.campus.rememberedServices, 'jwglxt'},
+        );
+        // 登录成功后默认启用新教务系统，用户立刻能看到课表。
+        final jwxt = repo.document.sources.where((s) => s.kind == SourceKind.jwglxt).firstOrNull;
+        if (jwxt != null && !jwxt.enabled) {
+          repo.upsertSource(jwxt.copyWith(enabled: true, clearError: true));
+        }
+        await v.save();
+        _statusMessage = '登录成功，可以开始同步了';
+      } else {
+        _statusMessage = result.message;
+      }
+      return result;
+    } finally {
+      session.close();
+      _busy = false;
+      _syncProgress = null;
+      notifyListeners();
+    }
+  }
+
+  /// 校验现有会话是否还有效。无效时返回 false，界面应引导重新登录。
+  Future<bool> checkSession() async {
+    final repo = _repository;
+    if (repo == null || !repo.document.campus.hasSession) return false;
+    final session = SyncEngine.sessionFrom(repo.document.campus);
+    try {
+      final auth = UnifiedAuthService(session: session);
+      final ok = await auth.isSessionAlive(CasServices.jwglxt);
+      if (ok) {
+        repo.document.campus = repo.document.campus.copyWith(cookies: session.jar.toJson());
+        await _vault?.save();
+      }
+      return ok;
+    } finally {
+      session.close();
+    }
+  }
+
+  /// 退出统一身份认证并清除本地会话。
+  Future<void> signOut() async {
+    final repo = _repository;
+    if (repo == null) return;
+    final session = SyncEngine.sessionFrom(repo.document.campus);
+    try {
+      await UnifiedAuthService(session: session).logout();
+    } catch (_) {}
+    session.close();
+    repo.document.campus = repo.document.campus.copyWith(clearSession: true);
+    await _vault?.save();
+    _statusMessage = '已退出登录';
+    notifyListeners();
+  }
+
+  // ── 数据源 ──────────────────────────────────────────────
+
+  Future<void> saveSource(SourceAccount account) async {
+    final repo = _repository;
+    if (repo == null) return;
+    repo.upsertSource(account);
+    await _vault?.save();
+    notifyListeners();
+  }
+
+  Future<void> removeSource(String id) async {
+    final repo = _repository;
+    if (repo == null) return;
+    repo.removeSource(id);
+    await _vault?.save();
+    notifyListeners();
+  }
+
+  Future<void> toggleSource(String id, bool enabled) async {
+    final repo = _repository;
+    if (repo == null) return;
+    final s = repo.sourceById(id);
+    if (s == null) return;
+    repo.upsertSource(s.copyWith(enabled: enabled));
+    await _vault?.save();
+    notifyListeners();
+  }
+
+  /// 手动清理某数据源的抓取结果（保留账号配置）。
+  Future<void> clearSourceData(String id) async {
+    final repo = _repository;
+    if (repo == null) return;
+    repo.removeSource(id);
+    final s = repo.document.sources.where((e) => e.kind.name == id).firstOrNull;
+    if (s != null) repo.upsertSource(s);
+    await _vault?.save();
+    notifyListeners();
+  }
+
+  /// 同步全部启用的数据源。
+  Future<SyncOutcome?> sync({CaptchaPrompt? onCaptcha}) async {
+    final v = _vault;
+    final repo = _repository;
+    if (v == null || repo == null || !v.isUnlocked) {
+      _statusMessage = '保险库未解锁';
+      notifyListeners();
+      return null;
+    }
+
+    _syncProgress = const SyncProgress(
+      sourceId: '',
+      sourceLabel: '',
+      progress: 0,
+      message: '准备同步',
+    );
+    notifyListeners();
+
+    try {
+      final engine = SyncEngine(vault: v);
+      final outcome = await engine.syncAll(
+        semester: repo.activeSemester,
+        onCaptcha: onCaptcha,
+        onProgress: (p) {
+          _syncProgress = p;
+          notifyListeners();
+        },
+      );
+      _repository = Repository(v.document!);
+      _statusMessage = outcome.summary;
+      return outcome;
+    } catch (e) {
+      _statusMessage = '同步失败：$e';
+      return null;
+    } finally {
+      _syncProgress = null;
+      notifyListeners();
+    }
+  }
+
+  /// 同步单个数据源。
+  Future<SourceSyncResult?> syncOne(String sourceId, {CaptchaPrompt? onCaptcha}) async {
+    final v = _vault;
+    final repo = _repository;
+    if (v == null || repo == null || !v.isUnlocked) return null;
+    final account = repo.sourceById(sourceId);
+    if (account == null) return null;
+
+    _syncProgress = SyncProgress(
+      sourceId: sourceId,
+      sourceLabel: account.label,
+      progress: 0,
+      message: '准备同步',
+    );
+    notifyListeners();
+
+    try {
+      final engine = SyncEngine(vault: v);
+      final result = await engine.syncSource(
+        account,
+        semester: repo.activeSemester,
+        onCaptcha: onCaptcha,
+        onProgress: (p) {
+          _syncProgress = p;
+          notifyListeners();
+        },
+      );
+      _repository = Repository(v.document!);
+      _statusMessage = result.ok ? '${result.sourceLabel}：${result.message ?? "完成"}' : '${result.sourceLabel}：${result.message}';
+      return result;
+    } catch (e) {
+      _statusMessage = '同步失败：$e';
+      return null;
+    } finally {
+      _syncProgress = null;
+      notifyListeners();
+    }
+  }
+
+  /// 导出**明文**备份。用户自己保管，可用于本机重装后恢复。
+  Future<bool> exportBackup(String path) async => (await _vault?.exportPlaintext(path)) ?? false;
+
+  /// 导入明文备份，并用本机设备密钥重新加密，数据从此绑定本机。
+  Future<bool> importBackup(String path) async {
+    final ok = (await _vault?.importPlaintext(path)) ?? false;
+    if (ok) {
+      final v = _vault;
+      if (v != null && v.document != null) {
+        _repository = Repository(v.document!);
+        _vaultState = VaultState.unlocked;
+        _ensureDefaults();
+        _selectedWeek = currentWeek;
+      }
+      notifyListeners();
+    }
+    return ok;
+  }
+
+  Future<void> destroyVault() async {
+    await _vault?.destroy();
+    _vaultState = VaultState.empty;
+    _repository = null;
+    notifyListeners();
+  }
+
+  void clearStatus() {
+    _statusMessage = null;
+  }
+
+  void noteActivity() {
+    _vault?.noteActivity();
+  }
+
+  @override
+  void dispose() {
+    _vault?.dispose();
+    super.dispose();
+  }
+}
