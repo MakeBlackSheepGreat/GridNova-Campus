@@ -28,7 +28,7 @@ class AppSettings {
     this.manualWeek,
     this.showWeekend = true,
     this.autoLockMinutes = 10,
-    this.themeMode = 'dark',
+    this.themeMode = 'light',
     this.accentColor = 0xFF0A84FF,
     this.schedule = Schedule.swust,
     this.density = 'standard',
@@ -38,6 +38,7 @@ class AppSettings {
     this.showLocation = true,
     this.showDivider = true,
     this.cardOpacity = 1.0,
+    this.onboardingSeen = false,
   });
 
   /// 当前展示的学期 id。
@@ -82,6 +83,9 @@ class AppSettings {
   /// 课程卡片透明度（0.3 ~ 1.0）。
   final double cardOpacity;
 
+  /// 是否已读过首次启动的说明。
+  final bool onboardingSeen;
+
   AppSettings copyWith({
     String? activeSemesterId,
     int? manualWeek,
@@ -98,6 +102,7 @@ class AppSettings {
     bool? showLocation,
     bool? showDivider,
     double? cardOpacity,
+    bool? onboardingSeen,
   }) =>
       AppSettings(
         activeSemesterId: activeSemesterId ?? this.activeSemesterId,
@@ -113,6 +118,7 @@ class AppSettings {
         showLocation: showLocation ?? this.showLocation,
         showDivider: showDivider ?? this.showDivider,
         cardOpacity: cardOpacity ?? this.cardOpacity,
+        onboardingSeen: onboardingSeen ?? this.onboardingSeen,
         density: density ?? this.density,
       );
 
@@ -125,6 +131,13 @@ class AppSettings {
         'accentColor': accentColor,
         'schedule': schedule.toJson(),
         'density': density,
+        'fontScale': fontScale,
+        'courseFontSize': courseFontSize,
+        'locationFontSize': locationFontSize,
+        'showLocation': showLocation,
+        'showDivider': showDivider,
+        'cardOpacity': cardOpacity,
+        'onboardingSeen': onboardingSeen,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -132,12 +145,19 @@ class AppSettings {
         manualWeek: (json['manualWeek'] as num?)?.toInt(),
         showWeekend: json['showWeekend'] as bool? ?? true,
         autoLockMinutes: (json['autoLockMinutes'] as num?)?.toInt() ?? 10,
-        themeMode: json['themeMode'] as String? ?? 'dark',
+        themeMode: json['themeMode'] as String? ?? 'light',
         accentColor: (json['accentColor'] as num?)?.toInt() ?? 0xFF0A84FF,
         schedule: json['schedule'] == null
             ? Schedule.swust
             : Schedule.fromJson((json['schedule'] as Map).cast<String, dynamic>()),
         density: json['density'] as String? ?? 'standard',
+        fontScale: (json['fontScale'] as num?)?.toDouble() ?? 1.0,
+        courseFontSize: (json['courseFontSize'] as num?)?.toDouble() ?? 11.0,
+        locationFontSize: (json['locationFontSize'] as num?)?.toDouble() ?? 9.5,
+        showLocation: json['showLocation'] as bool? ?? true,
+        showDivider: json['showDivider'] as bool? ?? true,
+        cardOpacity: (json['cardOpacity'] as num?)?.toDouble() ?? 1.0,
+        onboardingSeen: json['onboardingSeen'] as bool? ?? false,
       );
 }
 

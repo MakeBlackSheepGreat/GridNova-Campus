@@ -115,12 +115,12 @@ class _StatsCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF1B2A4A), Color(0xFF141821)],
+          colors: AppTheme.heroGradient,
         ),
-        border: Border.all(color: const Color(0xFF2C3A56)),
+        border: Border.all(color: AppTheme.heroBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -133,7 +133,7 @@ class _StatsCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTheme.caption.copyWith(
-                    color: const Color(0xFF8FA8CE),
+                    color: AppTheme.onHeroTertiary,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -148,7 +148,7 @@ class _StatsCard extends StatelessWidget {
                   ),
                   child: const Text(
                     '累计',
-                    style: TextStyle(fontSize: 9.5, color: Color(0xFFB9CBE6)),
+                    style: TextStyle(fontSize: 9.5, color: AppTheme.onHeroSecondary),
                   ),
                 ),
               ],
@@ -173,7 +173,7 @@ class _StatsCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Text('平均学分绩点', style: AppTheme.caption.copyWith(color: const Color(0xFF7C94B8), fontSize: 10.5)),
+                  Text('平均学分绩点', style: AppTheme.caption.copyWith(color: AppTheme.onHeroTertiary, fontSize: 10.5)),
                 ],
               ),
               const SizedBox(width: 24),
@@ -224,7 +224,7 @@ class _Metric extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
       children: [
-        Text(label, style: AppTheme.caption.copyWith(color: const Color(0xFF7C94B8), fontSize: 10.5)),
+        Text(label, style: AppTheme.caption.copyWith(color: AppTheme.onHeroTertiary, fontSize: 10.5)),
         const SizedBox(width: 6),
         Text(
           value,

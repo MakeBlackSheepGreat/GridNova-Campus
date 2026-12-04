@@ -1,4 +1,11 @@
-/// 课表页顶部：学期、周次导航。
+/// 课表页顶部：周次导航。
+///
+/// 设计目标是**尽量不占垂直空间**——手机上一屏能看到的课越多越好。
+/// 所以压成两行：
+///   1. 「第 14 周 [本周]」+ 左右箭头（高度 40）
+///   2. 细周次选择条（高度 34，可横滑）
+///
+/// 学期名不再单独占一行，挪到周次条右侧的小字里。
 library;
 
 import 'package:flutter/material.dart';
@@ -39,9 +46,7 @@ class _WeekHeaderState extends State<WeekHeader> {
   @override
   void didUpdateWidget(WeekHeader oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.week != widget.week) {
-      _scrollToSelected();
-    }
+    if (oldWidget.week != widget.week) _scrollToSelected();
   }
 
   @override
@@ -52,11 +57,11 @@ class _WeekHeaderState extends State<WeekHeader> {
 
   void _scrollToSelected() {
     if (!_chips.hasClients) return;
-    const itemExtent = 44.0;
-    final target = (widget.week - 1) * itemExtent - 80;
+    const itemExtent = 38.0;
+    final target = (widget.week - 1) * itemExtent - 100;
     _chips.animateTo(
       target.clamp(0.0, _chips.position.maxScrollExtent),
-      duration: const Duration(milliseconds: 260),
+      duration: const Duration(milliseconds: 240),
       curve: Curves.easeOutCubic,
     );
   }
@@ -72,140 +77,135 @@ class _WeekHeaderState extends State<WeekHeader> {
     final sem = widget.semester;
     final isCurrent = widget.week == widget.currentWeek;
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      sem?.name ?? '尚未设置学期',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTheme.caption.copyWith(
-                        color: AppTheme.textSecondary,
-                        fontWeight: FontWeight.w500,
-                        fontSize: 11.5,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Text(
-                          '第 ${widget.week} 周',
-                          style: AppTheme.titleLarge.copyWith(fontSize: 22),
-                        ),
-                        const SizedBox(width: 8),
-                        if (isCurrent)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: AppTheme.accent.withValues(alpha: 0.16),
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                            child: Text(
-                              '本周',
-                              style: AppTheme.caption.copyWith(
-                                color: AppTheme.accent,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          )
-                        else
-                          GestureDetector(
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              widget.onToday();
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: AppTheme.surfaceHigh,
-                                borderRadius: BorderRadius.circular(5),
-                                border: Border.all(color: AppTheme.outline),
-                              ),
-                              child: Text(
-                                '回到本周',
-                                style: AppTheme.caption.copyWith(fontSize: 10),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // 第一行：周次 + 本周 + 箭头
+        SizedBox(
+          height: 38,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Text(
+                  '第 ${widget.week} 周',
+                  style: AppTheme.titleLarge.copyWith(fontSize: 20, height: 1.1),
                 ),
-              ),
-              _RoundIconButton(icon: Icons.chevron_left_rounded, onTap: widget.week > 1 ? widget.onPrev : null),
-              const SizedBox(width: 6),
-              _RoundIconButton(
-                icon: Icons.chevron_right_rounded,
-                onTap: widget.week < widget.totalWeeks ? widget.onNext : null,
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 30,
-            child: ListView.separated(
-              controller: _chips,
-              scrollDirection: Axis.horizontal,
-              itemCount: widget.totalWeeks,
-              separatorBuilder: (_, _) => const SizedBox(width: 6),
-              itemBuilder: (context, index) {
-                final w = index + 1;
-                final selected = w == widget.week;
-                final isCurrentWeek = w == widget.currentWeek;
-                return GestureDetector(
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    widget.onWeekSelected(w);
-                  },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
-                    width: 38,
-                    alignment: Alignment.center,
+                const SizedBox(width: 8),
+                GestureDetector(
+                  onTap: isCurrent
+                      ? null
+                      : () {
+                          HapticFeedback.selectionClick();
+                          widget.onToday();
+                        },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                     decoration: BoxDecoration(
-                      color: selected
-                          ? AppTheme.accent
-                          : (isCurrentWeek ? AppTheme.accent.withValues(alpha: 0.12) : AppTheme.surfaceHigh),
-                      borderRadius: BorderRadius.circular(8),
+                      color: isCurrent
+                          ? AppTheme.accent.withValues(alpha: 0.14)
+                          : AppTheme.surfaceHigh,
+                      borderRadius: BorderRadius.circular(5),
                       border: Border.all(
-                        color: selected
-                            ? AppTheme.accent
-                            : (isCurrentWeek ? AppTheme.accent.withValues(alpha: 0.4) : AppTheme.outline),
+                        color: isCurrent ? AppTheme.accent.withValues(alpha: 0.5) : AppTheme.outline,
                       ),
                     ),
                     child: Text(
-                      '$w',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                        color: selected ? Colors.white : (isCurrentWeek ? AppTheme.accent : AppTheme.textSecondary),
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                      isCurrent ? '本周' : '回本周',
+                      style: AppTheme.caption.copyWith(
+                        fontSize: 9.5,
+                        fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w400,
+                        color: isCurrent ? AppTheme.accent : AppTheme.textSecondary,
                       ),
                     ),
                   ),
-                );
-              },
+                ),
+                const Spacer(),
+                if (sem != null)
+                  Flexible(
+                    child: Text(
+                      sem.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.right,
+                      style: AppTheme.caption.copyWith(
+                        fontSize: 10,
+                        color: AppTheme.textTertiary,
+                      ),
+                    ),
+                  ),
+                const SizedBox(width: 8),
+                _MiniIconButton(
+                  icon: Icons.chevron_left_rounded,
+                  onTap: widget.week > 1 ? widget.onPrev : null,
+                ),
+                const SizedBox(width: 4),
+                _MiniIconButton(
+                  icon: Icons.chevron_right_rounded,
+                  onTap: widget.week < widget.totalWeeks ? widget.onNext : null,
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 8),
-        ],
-      ),
+        ),
+
+        // 第二行：细周次条
+        SizedBox(
+          height: 32,
+          child: ListView.builder(
+            controller: _chips,
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            itemCount: widget.totalWeeks,
+            itemBuilder: (context, index) {
+              final w = index + 1;
+              final selected = w == widget.week;
+              final current = w == widget.currentWeek;
+              return GestureDetector(
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  widget.onWeekSelected(w);
+                },
+                child: Container(
+                  width: 34,
+                  margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? AppTheme.accent
+                        : (current
+                            ? AppTheme.accent.withValues(alpha: 0.1)
+                            : Colors.transparent),
+                    borderRadius: BorderRadius.circular(7),
+                    border: current && !selected
+                        ? Border.all(color: AppTheme.accent.withValues(alpha: 0.4))
+                        : null,
+                  ),
+                  child: Text(
+                    '$w',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      color: selected
+                          ? Colors.white
+                          : (current ? AppTheme.accent : AppTheme.textTertiary),
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 2),
+      ],
     );
   }
 }
 
-class _RoundIconButton extends StatelessWidget {
-  const _RoundIconButton({required this.icon, this.onTap});
+class _MiniIconButton extends StatelessWidget {
+  const _MiniIconButton({required this.icon, this.onTap});
 
   final IconData icon;
   final VoidCallback? onTap;
@@ -213,23 +213,21 @@ class _RoundIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onTap != null;
-    return Material(
-      color: AppTheme.surfaceHigh,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: AppTheme.outline),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: SizedBox(
-          width: 36,
-          height: 36,
-          child: Icon(
-            icon,
-            size: 20,
-            color: enabled ? AppTheme.textPrimary : AppTheme.textTertiary.withValues(alpha: 0.5),
-          ),
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 28,
+        height: 28,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: AppTheme.surfaceHigh,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: AppTheme.outline),
+        ),
+        child: Icon(
+          icon,
+          size: 17,
+          color: enabled ? AppTheme.textSecondary : AppTheme.textTertiary.withValues(alpha: 0.4),
         ),
       ),
     );

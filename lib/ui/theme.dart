@@ -106,6 +106,21 @@ class AppTheme {
   static Color success = _dark.success;
   static Color warning = _dark.warning;
 
+  /// 强调卡片（成绩统计、校园身份）的渐变底色。
+  ///
+  /// 不能硬编码深蓝渐变：浅色主题下会变成一块突兀的深色板。
+  static List<Color> get heroGradient => isDark
+      ? const [Color(0xFF1B2A4A), Color(0xFF141821)]
+      : const [Color(0xFF2F4C86), Color(0xFF1E3563)];
+
+  /// 强调卡片上的文字色（渐变底上恒为浅色，两种主题都适用）。
+  static const Color onHero = Color(0xFFE8EFFA);
+  static const Color onHeroSecondary = Color(0xFFA9BEDC);
+  static const Color onHeroTertiary = Color(0xFF8FA8CE);
+
+  /// 强调卡片的边框。
+  static Color get heroBorder =>
+      isDark ? const Color(0xFF2C3A56) : const Color(0xFF3E5C96);
   /// 当前是否暗色。
   static bool isDark = true;
 

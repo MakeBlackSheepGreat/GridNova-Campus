@@ -88,7 +88,8 @@ class _TimetablePageState extends State<TimetablePage> {
     }
 
     final compact = (state.repository?.document.settings.density ?? 'standard') == 'compact';
-    final slotHeight = compact ? 46.0 : 56.0;
+    // 压缩节次高度：一屏尽量装下整周。
+    final slotHeight = compact ? 40.0 : 46.0;
     const bandGap = 10.0;
     const gutterWidth = 44.0;
 
@@ -119,7 +120,7 @@ class _TimetablePageState extends State<TimetablePage> {
         // 高度必须由外层 SizedBox 给定：Column 测量子项时给的是无界高度约束，
         // 而 OverflowBox 默认沿用父约束，会撑成无限高导致溢出。
         SizedBox(
-          height: 58,
+          height: 42,
           child: Padding(
             padding: const EdgeInsets.only(left: gutterWidth),
             child: ClipRect(
@@ -408,7 +409,7 @@ class _WeekdayBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: EdgeInsets.zero,
       child: Row(
         children: [
           SizedBox(width: gutterWidth),
@@ -450,21 +451,27 @@ class _DayCell extends StatelessWidget {
         date!.month == today.month &&
         date!.day == today.day;
 
+    // 紧凑排列：星期与日期各一行，行高压到刚好不溢出（容器高 42）。
     return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           label,
+          maxLines: 1,
           style: AppTheme.caption.copyWith(
             color: isToday ? AppTheme.accent : AppTheme.textTertiary,
             fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
-            fontSize: 12,
+            fontSize: 11,
+            height: 1.1,
           ),
         ),
-        const SizedBox(height: 2),
         Text(
           date == null ? '--' : '${date!.month}/${date!.day}',
+          maxLines: 1,
           style: TextStyle(
-            fontSize: 13,
+            fontSize: 10.5,
+            height: 1.15,
             fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
             color: isToday ? AppTheme.accent : AppTheme.textSecondary,
             fontFeatures: const [FontFeature.tabularFigures()],

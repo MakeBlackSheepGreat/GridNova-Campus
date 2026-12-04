@@ -146,7 +146,7 @@ class _IdentityCard extends StatelessWidget {
                           : '验证手机号后可同步全部教务系统',
                       style: AppTheme.caption.copyWith(
                         fontSize: 11,
-                        color: _loggedIn ? const Color(0xFF8FAACB) : AppTheme.textTertiary,
+                        color: _loggedIn ? AppTheme.onHeroSecondary : AppTheme.textTertiary,
                       ),
                     ),
                   ],

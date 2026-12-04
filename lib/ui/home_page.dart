@@ -12,7 +12,9 @@ import 'sources_page.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
 import 'timetable_page.dart';
+import 'widgets/about_dialog.dart';
 import 'widgets/captcha_dialog.dart';
+import 'widgets/timetable_style_sheet.dart';
 import 'widgets/home_intent.dart';
 
 class HomePage extends StatefulWidget {
@@ -37,6 +39,25 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // 首次启动强制读一遍说明：数据只在本机、换设备解不开这些事
+    // 必须让用户真的看到，否则他会在换手机后才发现数据没了。
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowOnboarding());
+  }
+
+  /// 首次启动弹一次强制阅读，读完写回标记。
+  Future<void> _maybeShowOnboarding() async {
+    final state = context.read<AppState>();
+    final settings = state.repository?.document.settings;
+    if (settings == null || settings.onboardingSeen) return;
+    if (!mounted) return;
+
+    await showOnboarding(context);
+
+    if (!mounted) return;
+    final repo = state.repository;
+    if (repo == null) return;
+    repo.document.settings = repo.document.settings.copyWith(onboardingSeen: true);
+    await state.persistSettings();
   }
 
   @override
@@ -111,8 +132,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         backgroundColor: AppTheme.bg,
         appBar: AppBar(
           titleSpacing: 18,
+          // 固定底色与海拔：默认的 scrollUnderElevation 会让顶栏在内容
+          // 滚到下面时变色，看起来像忽然换了个主题。
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          backgroundColor: AppTheme.bg,
           title: _HeaderTitle(tab: _tab, state: state),
+          // 顶栏只放当前页用得上的动作；"锁"按钮已移除（锁定由切后台自动完成）。
           actions: [
+            if (_tab == 0)
+              IconButton(
+                tooltip: '课表样式',
+                onPressed: () => showTimetableStyleSheet(context),
+                icon: Icon(Icons.tune_rounded, size: 21, color: AppTheme.textSecondary),
+              ),
             if (_tab == 0 || _tab == 1 || _tab == 2)
               IconButton(
                 tooltip: '同步教务系统',
@@ -125,11 +158,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       )
                     : Icon(Icons.sync_rounded, size: 21, color: AppTheme.textSecondary),
               ),
-            IconButton(
-              tooltip: '锁定',
-              onPressed: () => context.read<AppState>().lock(),
-              icon: Icon(Icons.lock_outline_rounded, size: 20, color: AppTheme.textSecondary),
-            ),
             const SizedBox(width: 4),
           ],
         ),

@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -14,6 +15,7 @@ import '../debug/debug_recorder.dart';
 import '../data/vault.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
+import 'widgets/about_dialog.dart';
 import 'widgets/empty_state.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -107,73 +109,6 @@ class SettingsPage extends StatelessWidget {
           ],
         ),
 
-        // 外观
-        const SectionLabel('外观'),
-        _Card(
-          children: [
-            _ThemeModeTile(
-              current: state.themeMode,
-              onChanged: (m) => state.updateAppearance(themeMode: m),
-            ),
-            _Divider(),
-            _SliderTile(
-              icon: Icons.format_size_rounded,
-              title: '全局字号',
-              subtitle: '影响全应用文字大小',
-              value: state.fontScale,
-              min: 0.85,
-              max: 1.30,
-              divisions: 9,
-              display: '${(state.fontScale * 100).round()}%',
-              onChanged: (v) => state.updateAppearance(fontScale: v),
-            ),
-            _Divider(),
-            _SliderTile(
-              icon: Icons.text_fields_rounded,
-              title: '课程名字号',
-              subtitle: '课表格子里课程名的大小',
-              value: state.courseFontSize,
-              min: 8,
-              max: 16,
-              divisions: 16,
-              display: state.courseFontSize.toStringAsFixed(1),
-              onChanged: (v) => state.updateAppearance(courseFontSize: v),
-            ),
-            _Divider(),
-            _SliderTile(
-              icon: Icons.place_outlined,
-              title: '地点字号',
-              subtitle: '课表格子里地点的大小',
-              value: state.locationFontSize,
-              min: 7,
-              max: 13,
-              divisions: 12,
-              display: state.locationFontSize.toStringAsFixed(1),
-              onChanged: (v) => state.updateAppearance(locationFontSize: v),
-            ),
-            _Divider(),
-            _SwitchTile(
-              icon: Icons.location_on_outlined,
-              title: '显示上课地点',
-              subtitle: '在课表格子里显示教室',
-              value: state.showLocation,
-              onChanged: (v) => state.updateAppearance(showLocation: v),
-            ),
-            _Divider(),
-            _SliderTile(
-              icon: Icons.opacity_rounded,
-              title: '课程卡片透明度',
-              subtitle: '数值越小卡片越淡',
-              value: state.cardOpacity,
-              min: 0.3,
-              max: 1.0,
-              divisions: 14,
-              display: state.cardOpacity.toStringAsFixed(2),
-              onChanged: (v) => state.updateAppearance(cardOpacity: v),
-            ),
-          ],
-        ),
-
         // 安全
         const SectionLabel('安全'),
         _Card(
@@ -247,20 +182,30 @@ class SettingsPage extends StatelessWidget {
           children: [
             _Tile(
               icon: Icons.info_outline_rounded,
-              title: 'SWUST Black',
-              subtitle: 'v0.1.0 · 完全本地运行',
-              onTap: null,
+              title: '西科小格子',
+              subtitle: 'v0.1.0 · 完全本地运行 · 免费无广告',
+              onTap: () => _showAbout(context),
             ),
             _Divider(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-              child: Text(
-                '这是一款面向西南科技大学的本地课表与校园数据管理工具。\n\n'
-                '数据来源是你的教务系统账号，所有内容加密存放在本机，'
-                '不上传、不同步云端、不采集任何使用数据。\n\n'
-                '因为需要主动连接学校系统，数据存在延迟，请以教务系统原始页面为准。',
-                style: AppTheme.caption.copyWith(height: 1.75, fontSize: 11.5),
-              ),
+            _Tile(
+              icon: Icons.code_rounded,
+              title: '开源项目',
+              subtitle: 'github.com/MakeBlackSheepGreat/SWUST-Black',
+              onTap: () => _openRepo(context),
+            ),
+            _Divider(),
+            _Tile(
+              icon: Icons.star_outline_rounded,
+              title: '给个 Star',
+              subtitle: '觉得有用的话，点颗星是最好的鼓励',
+              onTap: () => _openRepo(context),
+            ),
+            _Divider(),
+            _Tile(
+              icon: Icons.person_outline_rounded,
+              title: '作者',
+              subtitle: 'LiteBlackSheep',
+              onTap: null,
             ),
           ],
         ),
@@ -490,6 +435,23 @@ class SettingsPage extends StatelessWidget {
     }
   }
 
+  static const String _repoUrl = 'https://github.com/MakeBlackSheepGreat/SWUST-Black';
+
+  /// 打开 GitHub 仓库（求 Star）。
+  Future<void> _openRepo(BuildContext context) async {
+    final uri = Uri.parse(_repoUrl);
+    try {
+      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!ok && context.mounted) {
+        _toast(context, '打不开浏览器，仓库地址：$_repoUrl');
+      }
+    } catch (_) {
+      if (context.mounted) _toast(context, '仓库地址：$_repoUrl');
+    }
+  }
+
+  /// 显示完整说明。首次启动也会强制弹这个。
+  void _showAbout(BuildContext context) => showAboutDialog2(context);
   Future<void> _destroy(BuildContext context, AppState state) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -658,153 +620,3 @@ class _SwitchTile extends StatelessWidget {
 }
 
 /// 主题模式选择（深色 / 浅色 / 跟随系统）。
-class _ThemeModeTile extends StatelessWidget {
-  const _ThemeModeTile({required this.current, required this.onChanged});
-
-  final String current;
-  final ValueChanged<String> onChanged;
-
-  static const _options = [
-    ('dark', '深色', Icons.dark_mode_outlined),
-    ('light', '浅色', Icons.light_mode_outlined),
-    ('system', '跟随系统', Icons.brightness_auto_outlined),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.palette_outlined, size: 18, color: AppTheme.textSecondary),
-              const SizedBox(width: 12),
-              Text('主题模式', style: AppTheme.body.copyWith(fontSize: 14)),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              for (final (value, label, icon) in _options) ...[
-                Expanded(
-                  child: GestureDetector(
-                    onTap: () => onChanged(value),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      decoration: BoxDecoration(
-                        color: current == value
-                            ? AppTheme.accent.withValues(alpha: 0.14)
-                            : AppTheme.surfaceHigh,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: current == value ? AppTheme.accent : AppTheme.outline,
-                        ),
-                      ),
-                      child: Column(
-                        children: [
-                          Icon(
-                            icon,
-                            size: 17,
-                            color: current == value ? AppTheme.accent : AppTheme.textTertiary,
-                          ),
-                          const SizedBox(height: 5),
-                          Text(
-                            label,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: current == value ? FontWeight.w600 : FontWeight.w400,
-                              color: current == value ? AppTheme.accent : AppTheme.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                if (value != _options.last.$1) const SizedBox(width: 8),
-              ],
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// 带数值显示的滑块行。
-class _SliderTile extends StatelessWidget {
-  const _SliderTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.value,
-    required this.min,
-    required this.max,
-    required this.divisions,
-    required this.display,
-    required this.onChanged,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final double value;
-  final double min;
-  final double max;
-  final int divisions;
-  final String display;
-  final ValueChanged<double> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 18, color: AppTheme.textSecondary),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: AppTheme.body.copyWith(fontSize: 14)),
-                    const SizedBox(height: 2),
-                    Text(subtitle, style: AppTheme.caption.copyWith(fontSize: 11)),
-                  ],
-                ),
-              ),
-              Text(
-                display,
-                style: AppTheme.body.copyWith(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.accent,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ],
-          ),
-          SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              trackHeight: 3,
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
-              overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
-            ),
-            child: Slider(
-              value: value.clamp(min, max),
-              min: min,
-              max: max,
-              divisions: divisions,
-              onChanged: onChanged,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}

@@ -109,6 +109,12 @@ void main() {
     await tester.runAsync(() async {
       await first.init();
       await first.createVault();
+      first.repository!.document.settings =
+          first.repository!.document.settings.copyWith(onboardingSeen: true);
+      // 测试里跳过首次启动的强制阅读弹窗
+      first.repository!.document.settings =
+          first.repository!.document.settings.copyWith(onboardingSeen: true);
+      await first.vault?.save();
       vaultA.document!.campus = CampusAccount(
         phone: '13800138000',
         cookies: const [
@@ -137,6 +143,8 @@ void main() {
     await tester.runAsync(() async {
       await state.init();
       await state.createVault();
+      state.repository!.document.settings =
+          state.repository!.document.settings.copyWith(onboardingSeen: true);
     });
 
     await mount(tester, state);
@@ -159,6 +167,8 @@ void main() {
     await tester.runAsync(() async {
       await state.init();
       await state.createVault();
+      state.repository!.document.settings =
+          state.repository!.document.settings.copyWith(onboardingSeen: true);
     });
 
     await mount(tester, state);

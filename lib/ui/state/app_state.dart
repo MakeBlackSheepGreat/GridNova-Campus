@@ -230,7 +230,7 @@ class AppState extends ChangeNotifier {
 
   bool get showWeekend => _repository?.document.settings.showWeekend ?? true;
 
-  String get themeMode => _repository?.document.settings.themeMode ?? 'dark';
+  String get themeMode => _repository?.document.settings.themeMode ?? 'light';
 
   /// 全局字号缩放。
   double get fontScale => _repository?.document.settings.fontScale ?? 1.0;
@@ -250,6 +250,11 @@ class AppState extends ChangeNotifier {
   /// 课程卡片透明度。
   double get cardOpacity => _repository?.document.settings.cardOpacity ?? 1.0;
 
+  /// 保存设置到保险库。
+  Future<void> persistSettings() async {
+    notifyListeners();
+    await _vault?.save();
+  }
   /// 更新外观设置。
   Future<void> updateAppearance({
     String? themeMode,
