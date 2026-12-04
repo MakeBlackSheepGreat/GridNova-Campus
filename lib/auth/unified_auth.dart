@@ -95,6 +95,7 @@ class UnifiedAuthResult {
     this.ticket,
     this.serviceUrl,
     this.needCaptcha = false,
+    this.offline = false,
   });
 
   final bool ok;
@@ -108,11 +109,25 @@ class UnifiedAuthResult {
 
   final bool needCaptcha;
 
+  /// 网络不可达（通常是不在校园网内、未连 VPN）。
+  ///
+  /// 必须和「会话过期」区分开：前者重登也没用，只会白费一条短信验证码。
+  final bool offline;
+
   static UnifiedAuthResult success({String? ticket, String? serviceUrl}) =>
       UnifiedAuthResult(ok: true, ticket: ticket, serviceUrl: serviceUrl);
 
-  static UnifiedAuthResult failure(String message, {bool needCaptcha = false}) =>
-      UnifiedAuthResult(ok: false, message: message, needCaptcha: needCaptcha);
+  static UnifiedAuthResult failure(
+    String message, {
+    bool needCaptcha = false,
+    bool offline = false,
+  }) =>
+      UnifiedAuthResult(
+        ok: false,
+        message: message,
+        needCaptcha: needCaptcha,
+        offline: offline,
+      );
 }
 
 /// 统一身份认证服务。
@@ -332,8 +347,34 @@ class UnifiedAuthService {
       // 业务系统首页未必含关键词，保守地认为成功。
       return UnifiedAuthResult.success(serviceUrl: res.url.toString());
     } catch (e) {
+      // 区分「网络不可达」和「会话过期」。
+      //
+      // 最常见的是不在校园网内、忘了开 atrust（学校的 VPN）。
+      // 这种情况下重新验证手机号毫无意义，只会白费一条短信验证码，
+      // 所以单独标出来，让上层给出「请连校园网」的提示。
+      if (_isNetworkError(e)) {
+        return UnifiedAuthResult.failure(
+          '连不上学校服务器，请确认已连接校园网或开启 atrust',
+          offline: true,
+        );
+      }
       return UnifiedAuthResult.failure('校验会话失败：$e');
     }
+  }
+
+  /// 判断异常是否是网络层问题（而非服务端拒绝）。
+  bool _isNetworkError(Object e) {
+    final text = e.toString().toLowerCase();
+    return text.contains('socketexception') ||
+        text.contains('failed host lookup') ||
+        text.contains('connection refused') ||
+        text.contains('connection reset') ||
+        text.contains('connection closed') ||
+        text.contains('network is unreachable') ||
+        text.contains('no route to host') ||
+        text.contains('timeout') ||
+        text.contains('timed out') ||
+        text.contains('handshake');
   }
 
   /// 判断当前会话是否仍然有效（对任意 service 都成立即可）。

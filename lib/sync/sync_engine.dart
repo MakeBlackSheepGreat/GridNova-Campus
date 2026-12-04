@@ -84,8 +84,20 @@ class SyncOutcome {
 
   int get totalRecords => results.fold(0, (a, r) => a + r.recordCount);
 
+  /// 是否全部因网络不可达而失败。
+  ///
+  /// 与「会话过期」区分：这种情况下重新登录毫无意义，
+  /// 提示应该指向校园网 / atrust，而不是手机号验证。
+  bool get offline =>
+      results.isNotEmpty &&
+      results.every((r) => !r.ok) &&
+      results.every((r) => (r.message ?? '').contains('校园网') ||
+          (r.message ?? '').contains('atrust') ||
+          (r.message ?? '').contains('连不上'));
+
   String get summary {
     if (results.isEmpty) return '没有启用的数据源';
+    if (offline) return '连不上学校服务器，请确认已连校园网或开启 atrust';
     if (needsLogin) return '登录状态已失效，请重新验证手机号';
     final ok = results.where((r) => r.ok).length;
     if (ok == results.length) return '同步完成，共 $totalRecords 条记录';
@@ -176,6 +188,17 @@ class SyncEngine {
       final auth = UnifiedAuthService(session: activeSession);
       final ensured = await auth.ensureService(adapter.casService);
       if (!ensured.ok) {
+        // 网络不通时不要引导用户重新登录——重登也没用，
+        // 只会白费一条短信验证码。给一条能直接解决问题的提示。
+        if (ensured.offline) {
+          report(1.0, '网络不可达');
+          return SourceSyncResult(
+            sourceId: account.id,
+            sourceLabel: label,
+            ok: false,
+            message: ensured.message ?? '连不上学校服务器，请检查校园网',
+          );
+        }
         report(1.0, '需要重新登录');
         return SourceSyncResult(
           sourceId: account.id,
