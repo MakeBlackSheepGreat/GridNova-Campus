@@ -21,6 +21,7 @@ import 'package:html/dom.dart' as dom;
 
 import '../auth/unified_auth.dart';
 import '../debug/debug_recorder.dart';
+import '../core/swust_time.dart';
 import '../data/models.dart';
 import '../net/session.dart';
 import 'adapter.dart';
@@ -1203,6 +1204,15 @@ class JwglxtAdapter implements AcademicAdapter {
   /// 优先用校历里的真实开学日；读不到才走下面的硬编码推算。
   /// 硬编码的近似值（秋 9/1、春 2/23）与实际开学日可能差一周，
   /// 会让「第 14 周」错位成第 13 或 15 周。
+  /// 学期元数据。
+  ///
+  /// 优先级：
+  ///   1. 运行时从教务读到的校历（`_calendar`）
+  ///   2. 内置的官方校历表 `swustCalendar`（已核实的学期）
+  ///   3. 硬编码推算（秋 9/1、春 2/23）
+  ///
+  /// 第 3 条只是兜底，实际开学日每年不同（2026 秋是 8/31，不是 9/1），
+  /// 差一周就会让「第 14 周」错位。
   Semester _guessSemester(String semesterId, DateTime now) {
     final known = _calendar[semesterId];
     if (known != null) return known;
@@ -1210,10 +1220,25 @@ class JwglxtAdapter implements AcademicAdapter {
     final m = RegExp(r'(\d{4})-(\d{4})-(\d)').firstMatch(semesterId);
     final year = m != null ? int.parse(m.group(1)!) : now.year;
     final idx = m != null ? int.parse(m.group(3)!) : (now.month >= 8 ? 1 : 2);
+    final name = '$year-${year + 1}学年'
+        '${idx == 1 ? '第一' : idx == 2 ? '第二' : '第三'}学期';
+
+    // 内置校历：官方公布的开学日与周数
+    final official = swustCalendar[semesterId];
+    if (official != null) {
+      return Semester(
+        id: semesterId,
+        name: name,
+        startDate: DateTime(official.year, official.month, official.day),
+        totalWeeks: official.weeks,
+      );
+    }
+
+    // 兜底推算
     final start = idx == 1 ? DateTime(year, 9, 1) : DateTime(year + 1, 2, 23);
     return Semester(
       id: semesterId,
-      name: '$year-${year + 1}学年${idx == 1 ? '第一' : idx == 2 ? '第二' : '第三'}学期',
+      name: name,
       startDate: start,
       totalWeeks: 20,
     );

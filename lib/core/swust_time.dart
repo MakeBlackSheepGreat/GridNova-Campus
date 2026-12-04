@@ -198,3 +198,21 @@ const List<PeriodBand> swustBands = [
   PeriodBand(label: '下午', startSlot: 5, endSlot: 8),
   PeriodBand(label: '晚上', startSlot: 9, endSlot: 12),
 ];
+
+
+
+/// 西南科技大学校历（各学期第 1 周周一与总周数）。
+///
+/// 数据来源：学校官网「校历」栏目
+///   https://www.swust.edu.cn/11130/list.htm
+/// 页面里嵌的是 PDF（pdfjs 渲染），文字用 CID 编码，运行时解析成本高，
+/// 所以把已核实的学期写成常量。更新时打开上面的链接，
+/// 看 PDF 里「周次 1」那一行的周一日期，替换/新增到这里。
+///
+/// key 形如 `2026-2027-1`（学年-学期序号）。
+const Map<String, ({int year, int month, int day, int weeks})> swustCalendar = {
+  // 2025-2026 学年第二学期：2026 年 3 月 2 日（周一）正式上课，共 19 周
+  '2025-2026-2': (year: 2026, month: 3, day: 2, weeks: 19),
+  // 2026-2027 学年第一学期：2026 年 8 月 31 日（周一）开学，共 20 周
+  '2026-2027-1': (year: 2026, month: 8, day: 31, weeks: 20),
+};
