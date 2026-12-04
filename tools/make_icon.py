@@ -131,7 +131,7 @@ def rounded(img, ratio=0.225):
 
 # ── 平台导出 ─────────────────────────────────────────────────
 
-def write_android(dark):
+def write_android(light, dark):
     densities = {
         "mipmap-mdpi": 48, "mipmap-hdpi": 72, "mipmap-xhdpi": 96,
         "mipmap-xxhdpi": 144, "mipmap-xxxhdpi": 192,
@@ -142,18 +142,18 @@ def write_android(dark):
         if not os.path.isdir(d):
             continue
 
-        # 传统图标（Android 7 及以下）
-        dark.resize((px, px), Image.LANCZOS).save(
+        # 传统图标（Android 7 及以下）：默认用浅色版
+        light.resize((px, px), Image.LANCZOS).save(
             os.path.join(d, "ic_launcher.png"), "PNG")
         out.append(f"android/{folder}/ic_launcher.png")
 
         # 自适应图标：前景必须是 108dp 画布，实际内容在中间 72dp 安全区
         fg_px = int(round(px * 108 / 48))
         fg = Image.new("RGBA", (fg_px, fg_px), (0, 0, 0, 0))
-        inner = draw_icon(DARK, fg_px)
+        inner = draw_icon(LIGHT, fg_px)
         # 抠掉背景色，只留框和格子
         px_data = inner.load()
-        bgc = DARK["bg"]
+        bgc = LIGHT["bg"]
         for y in range(fg_px):
             for x in range(fg_px):
                 r, g, b, a = px_data[x, y]
@@ -167,7 +167,7 @@ def write_android(dark):
         fg.save(os.path.join(d, "ic_launcher_foreground.png"), "PNG")
         out.append(f"android/{folder}/ic_launcher_foreground.png")
 
-        Image.new("RGBA", (fg_px, fg_px), DARK["bg"] + (255,)).save(
+        Image.new("RGBA", (fg_px, fg_px), LIGHT["bg"] + (255,)).save(
             os.path.join(d, "ic_launcher_background.png"), "PNG")
         out.append(f"android/{folder}/ic_launcher_background.png")
 
@@ -254,13 +254,14 @@ def write_ios(dark, light):
 
 def write_desktop(dark, light):
     out = []
+    # 默认图标一律用浅色版；深色版另存一份，供需要时手动替换
     targets = [
-        ("assets/app_icon_1024.png", 1024, dark),
-        ("assets/app_icon_1024_light.png", 1024, light),
-        ("assets/app_icon_256.png", 256, dark),
-        ("assets/app_icon_256_light.png", 256, light),
-        ("macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_256.png", 256, dark),
-        ("linux/app_icon_256.png", 256, dark),
+        ("assets/app_icon_1024.png", 1024, light),
+        ("assets/app_icon_1024_dark.png", 1024, dark),
+        ("assets/app_icon_256.png", 256, light),
+        ("assets/app_icon_256_dark.png", 256, dark),
+        ("macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_256.png", 256, light),
+        ("linux/app_icon_256.png", 256, light),
     ]
     for rel, px, src in targets:
         p = os.path.join(ROOT, rel)
@@ -270,7 +271,7 @@ def write_desktop(dark, light):
 
     ico = os.path.join(ROOT, "windows/runner/resources/app_icon.ico")
     os.makedirs(os.path.dirname(ico), exist_ok=True)
-    rounded(dark).resize((256, 256), Image.LANCZOS).save(
+    rounded(light).resize((256, 256), Image.LANCZOS).save(
         ico, format="ICO",
         sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
     out.append("windows/runner/resources/app_icon.ico")
@@ -291,13 +292,13 @@ def main():
 
     if preview_only:
         # 顺便出一个 48px 与 192px 的对照，检查小尺寸可读性
-        dark.resize((48, 48), Image.LANCZOS).save(os.path.join(SRC, "preview-48.png"))
-        dark.resize((192, 192), Image.LANCZOS).save(os.path.join(SRC, "preview-192.png"))
+        light.resize((48, 48), Image.LANCZOS).save(os.path.join(SRC, "preview-48.png"))
+        light.resize((192, 192), Image.LANCZOS).save(os.path.join(SRC, "preview-192.png"))
         print("预览已出: preview-48.png, preview-192.png")
         return 0
 
     written = []
-    written += write_android(dark)
+    written += write_android(light, dark)
     written += write_adaptive_xml()
     written += write_ios(dark, light)
     written += write_desktop(dark, light)
