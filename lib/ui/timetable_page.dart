@@ -39,15 +39,26 @@ class _TimetablePageState extends State<TimetablePage>
   /// 比手工做 Transform 位移可靠得多。
   late final PageController _pageController;
 
+  /// 当前显示的周次。
+  ///
+  /// 不能直接读 state.selectedWeek：那是全局状态，改它要走 notifyListeners，
+  /// 会重建整页（含三页 PageView），翻页瞬间会卡一下。
+  /// 这里用本地状态，翻页时只 setState 自己，顶部标签立刻更新。
+  late int _displayWeek;
+
   @override
   void initState() {
     super.initState();
     _pageController = PageController();
+    _displayWeek = 1;
     // 首帧后跳到当前周，避免总是从第 1 周开始
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_pageController.hasClients) return;
+      if (!mounted) return;
       final w = context.read<AppState>().selectedWeek;
-      if (w > 1) _pageController.jumpToPage(w - 1);
+      setState(() => _displayWeek = w);
+      if (_pageController.hasClients && w > 1) {
+        _pageController.jumpToPage(w - 1);
+      }
     });
   }
 
@@ -55,6 +66,25 @@ class _TimetablePageState extends State<TimetablePage>
   void dispose() {
     _pageController.dispose();
     super.dispose();
+  }
+
+  /// 跳到指定周（点周次条、点箭头、回本周都走这里）。
+  ///
+  /// 先更新本地状态让标签立刻响应，再驱动 PageView 滚动。
+  /// 不直接依赖 state，避免整页重建。
+  void _jumpTo(int week, AppState state) {
+    final target = week.clamp(1, state.totalWeeks);
+    if (target == _displayWeek) return;
+    HapticFeedback.selectionClick();
+    setState(() => _displayWeek = target);
+    if (_pageController.hasClients) {
+      _pageController.animateToPage(
+        target - 1,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+      );
+    }
+    state.selectWeek(target);
   }
 
   @override
@@ -173,13 +203,17 @@ class _TimetablePageState extends State<TimetablePage>
       children: [
         WeekHeader(
           semester: semester,
-          week: state.selectedWeek,
+          week: _displayWeek,
           currentWeek: state.currentWeek,
           totalWeeks: state.totalWeeks,
-          onWeekSelected: state.selectWeek,
-          onPrev: state.prevWeek,
-          onNext: state.nextWeek,
-          onToday: state.goToCurrentWeek,
+          onWeekSelected: (w) {
+            setState(() => _displayWeek = w);
+            if (_pageController.hasClients) _pageController.jumpToPage(w - 1);
+            state.selectWeek(w);
+          },
+          onPrev: () => _jumpTo(_displayWeek - 1, state),
+          onNext: () => _jumpTo(_displayWeek + 1, state),
+          onToday: () => _jumpTo(state.currentWeek, state),
           semesters: state.semesters,
           onSemesterSelected: state.selectSemester,
           onOpenStyle: () => showTimetableStyleSheet(context),
@@ -194,7 +228,7 @@ class _TimetablePageState extends State<TimetablePage>
           child: Padding(
             padding: const EdgeInsets.only(left: gutterWidth),
             child: _WeekdayBar(
-              week: state.selectedWeek,
+              week: _displayWeek,
               semester: semester,
               days: days,
               today: DateTime.now(),
@@ -212,13 +246,22 @@ class _TimetablePageState extends State<TimetablePage>
               child: PageView.builder(
                 controller: _pageController,
                 physics: const ClampingScrollPhysics(),
+                // 翻页落定时立刻更新本地周次，顶部标签与内容同步。
+                //
+                // 这里**不**调 state.selectWeek——那会 notifyListeners 重建整页，
+                // 表现为「切过去卡一下」。全局状态在翻页结束后异步补上即可，
+                // 只影响下次冷启动的默认周。
                 onPageChanged: (index) {
                   final target = index + 1;
-                  if (target != state.selectedWeek &&
-                      target >= 1 &&
-                      target <= state.totalWeeks) {
+                  if (target != _displayWeek) {
                     HapticFeedback.selectionClick();
-                    state.selectWeek(target);
+                    setState(() => _displayWeek = target);
+                  }
+                  // 全局状态延后同步，不阻塞本次翻页
+                  if (target != state.selectedWeek) {
+                    Future.microtask(() {
+                      if (mounted) state.selectWeek(target);
+                    });
                   }
                 },
                 itemCount: state.totalWeeks,
@@ -309,15 +352,6 @@ class _TimetablePageState extends State<TimetablePage>
       }).toList();
       // 同一格多门课时横向切分。
       final grouped = _groupBySlot(sessions);
-      if (day <= 7) {
-        // 诊断：每格到底几条、是否都解析出了课程。
-        final raw = state.sessionsAtWeek(week, day);
-        final info = grouped
-            .map((g) => '${g.sessions.length}条@${g.sessions.first.startSlot}-${g.sessions.last.endSlot}'
-                '[${g.sessions.map((s) => state.courseOf(s)?.name ?? "缺失:${s.courseId}").join("/")}]')
-            .join(' ');
-        debugPrint('[grid] day=$day raw=${raw.length} dedup=${sessions.length} groups=$info');
-      }
       for (final group in grouped) {
         // 同一时间格有多门课时，不再横向切成几条窄缝——那样课程名只能竖排。
         // 参考成熟课程表 App 的做法：占满整格，内部纵向堆叠，
