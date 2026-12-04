@@ -20,10 +20,14 @@ import 'widgets/captcha_dialog.dart';
 import 'widgets/course_detail_sheet.dart';
 import 'widgets/empty_state.dart';
 import 'widgets/home_intent.dart';
+import 'widgets/timetable_style_sheet.dart';
 import 'widgets/week_header.dart';
 
 class TimetablePage extends StatefulWidget {
-  const TimetablePage({super.key});
+  const TimetablePage({super.key, this.onSync});
+
+  /// 顶栏的同步动作由 HomePage 提供。
+  final VoidCallback? onSync;
 
   @override
   State<TimetablePage> createState() => _TimetablePageState();
@@ -149,6 +153,9 @@ class _TimetablePageState extends State<TimetablePage> {
           onToday: state.goToCurrentWeek,
           semesters: state.semesters,
           onSemesterSelected: state.selectSemester,
+          onOpenStyle: () => showTimetableStyleSheet(context),
+          onSync: widget.onSync,
+          syncing: state.syncProgress != null,
         ),
         // 星期栏：跟随网格一起水平滚动，所以自己不算滚动，只跟偏移。
         // 高度必须由外层 SizedBox 给定：Column 测量子项时给的是无界高度约束，

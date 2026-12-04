@@ -27,6 +27,9 @@ class WeekHeader extends StatefulWidget {
     required this.onToday,
     this.semesters = const [],
     this.onSemesterSelected,
+    this.onOpenStyle,
+    this.onSync,
+    this.syncing = false,
   });
 
   final Semester? semester;
@@ -40,6 +43,11 @@ class WeekHeader extends StatefulWidget {
   /// 可选的历史学期列表。
   final List<Semester> semesters;
   final ValueChanged<String>? onSemesterSelected;
+  /// 打开课表样式弹窗。
+  final VoidCallback? onOpenStyle;
+  /// 同步教务系统。
+  final VoidCallback? onSync;
+  final bool syncing;
 
   @override
   State<WeekHeader> createState() => _WeekHeaderState();
@@ -135,9 +143,18 @@ class _WeekHeaderState extends State<WeekHeader> {
                       onSelected: widget.onSemesterSelected,
                     ),
                   ),
-
-                const SizedBox(width: 8),
-
+                const SizedBox(width: 6),
+                // 课表页没有 AppBar，样式与同步按钮放在这一行，
+                // 不再单独占一条 56px 的顶栏。
+                if (widget.onOpenStyle != null)
+                  _HeaderIconButton(icon: Icons.tune_rounded, onTap: widget.onOpenStyle),
+                const SizedBox(width: 2),
+                if (widget.onSync != null)
+                  _HeaderIconButton(
+                    icon: Icons.sync_rounded,
+                    onTap: widget.syncing ? null : widget.onSync,
+                    busy: widget.syncing,
+                  ),
               ],
             ),
           ),
@@ -276,6 +293,42 @@ class _SemesterPicker extends StatelessWidget {
           const SizedBox(width: 3),
           Icon(Icons.expand_more_rounded, size: 14, color: AppTheme.textTertiary),
         ],
+      ),
+    );
+  }
+}
+
+/// 周次头里的小图标按钮（替代原 AppBar 的动作）。
+class _HeaderIconButton extends StatelessWidget {
+  const _HeaderIconButton({required this.icon, this.onTap, this.busy = false});
+
+  final IconData icon;
+  final VoidCallback? onTap;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: SizedBox(
+        width: 30,
+        height: 30,
+        child: Center(
+          child: busy
+              ? const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Icon(
+                  icon,
+                  size: 19,
+                  color: onTap == null
+                      ? AppTheme.textTertiary.withValues(alpha: 0.4)
+                      : AppTheme.textSecondary,
+                ),
+        ),
       ),
     );
   }

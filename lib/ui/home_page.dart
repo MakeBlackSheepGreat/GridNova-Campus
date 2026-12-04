@@ -14,7 +14,6 @@ import 'theme.dart';
 import 'timetable_page.dart';
 import 'widgets/about_dialog.dart';
 import 'widgets/captcha_dialog.dart';
-import 'widgets/timetable_style_sheet.dart';
 import 'widgets/home_intent.dart';
 
 class HomePage extends StatefulWidget {
@@ -130,51 +129,55 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       goToTab: _goToTab,
       child: Scaffold(
         backgroundColor: AppTheme.bg,
-        appBar: AppBar(
-          titleSpacing: 18,
-          // 固定底色与海拔：默认的 scrollUnderElevation 会让顶栏在内容
-          // 滚到下面时变色，看起来像忽然换了个主题。
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          backgroundColor: AppTheme.bg,
-          title: _HeaderTitle(tab: _tab, state: state),
-          // 顶栏只放当前页用得上的动作；"锁"按钮已移除（锁定由切后台自动完成）。
-          actions: [
-            if (_tab == 0)
-              IconButton(
-                tooltip: '课表样式',
-                onPressed: () => showTimetableStyleSheet(context),
-                icon: Icon(Icons.tune_rounded, size: 21, color: AppTheme.textSecondary),
+        // 课表页不用 AppBar：它的「课程表」标题与下面的「第 14 周」
+        // 重复占两行，白扔 56px。按钮改由 WeekHeader 自己渲染，
+        // 整页只留一行周次头。
+        appBar: _tab == 0
+            ? null
+            : AppBar(
+                titleSpacing: 18,
+                elevation: 0,
+                scrolledUnderElevation: 0,
+                backgroundColor: AppTheme.bg,
+                title: _HeaderTitle(tab: _tab, state: state),
+                actions: [
+                  if (_tab == 1 || _tab == 2)
+                    IconButton(
+                      tooltip: '同步教务系统',
+                      onPressed: syncing ? null : _sync,
+                      icon: syncing
+                          ? SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: AppTheme.accent),
+                            )
+                          : Icon(Icons.sync_rounded,
+                              size: 21, color: AppTheme.textSecondary),
+                    ),
+                  const SizedBox(width: 4),
+                ],
               ),
-            if (_tab == 0 || _tab == 1 || _tab == 2)
-              IconButton(
-                tooltip: '同步教务系统',
-                onPressed: syncing ? null : _sync,
-                icon: syncing
-                    ? SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.accent),
-                      )
-                    : Icon(Icons.sync_rounded, size: 21, color: AppTheme.textSecondary),
+        // 课表页没有 AppBar，必须自己避开状态栏；
+        // 其他页由 AppBar 承担该职责，再加 SafeArea 会多出一块空白。
+        body: SafeArea(
+          top: _tab == 0,
+          bottom: false,
+          child: Stack(
+            children: [
+              IndexedStack(
+                index: _tab,
+                children: [
+                  TimetablePage(onSync: _sync),
+                  GradesPage(),
+                  ExamsPage(),
+                  SourcesPage(),
+                  SettingsPage(),
+                ],
               ),
-            const SizedBox(width: 4),
-          ],
-        ),
-        body: Stack(
-          children: [
-            IndexedStack(
-              index: _tab,
-              children: const [
-                TimetablePage(),
-                GradesPage(),
-                ExamsPage(),
-                SourcesPage(),
-                SettingsPage(),
-              ],
-            ),
-            if (syncing) _SyncBar(progress: progress),
-          ],
+              if (syncing) _SyncBar(progress: progress),
+            ],
+          ),
         ),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _tab,
