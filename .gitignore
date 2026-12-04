@@ -81,3 +81,7 @@ glog.txt
 android/key.properties
 *.keystore
 *.jks
+
+# 探测页面快照
+*.html
+!test/fixtures/*.html
