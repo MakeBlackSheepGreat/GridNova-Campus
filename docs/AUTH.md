@@ -40,9 +40,13 @@ GET  https://jwxt.swust.edu.cn/xtgl/login_slogin.html
 ### PC 页面的扫码实现
 
 ```js
-appid: 'WECHAT_APPID_REDACTED',   // 微信开放平台网站应用
+appid: '<WECHAT_APPID>',   // 微信开放平台网站应用，实际值在页面 JS 里
 scope: 'snsapi_login'
 ```
+
+> 注：这里刻意不写真实的 AppID。它是学校微信开放平台应用的公开标识，
+> 本身不能用来伪造登录，但会被 GitHub Secret Scanning 判为敏感信息并告警。
+> 需要时从 CAS 登录页的源码里自行查看。
 
 流程是 `POST /authserver/saveState` 登记 state → 用 `WxLogin` 内嵌 iframe 生成二维码 →
 用户用微信扫 → 微信回调 → CAS 校验 state 后建立会话。
