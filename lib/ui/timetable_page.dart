@@ -41,21 +41,21 @@ class _TimetablePageState extends State<TimetablePage>
 
   /// 当前显示的周次。
   ///
-  /// 不能直接读 state.selectedWeek：那是全局状态，改它要走 notifyListeners，
-  /// 会重建整页（含三页 PageView），翻页瞬间会卡一下。
-  /// 这里用本地状态，翻页时只 setState 自己，顶部标签立刻更新。
-  late int _displayWeek;
+  /// 用 ValueNotifier 而不是 setState：翻页落定时要更新标签，但如果
+  /// 走 setState，会重建整个 build（含正在滑动的 PageView），
+  /// 表现为「滑过一半时卡一下」。ValueNotifier 只通知订阅它的组件。
+  late final ValueNotifier<int> _displayWeek;
 
   @override
   void initState() {
     super.initState();
     _pageController = PageController();
-    _displayWeek = 1;
+    _displayWeek = ValueNotifier<int>(1);
     // 首帧后跳到当前周，避免总是从第 1 周开始
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final w = context.read<AppState>().selectedWeek;
-      setState(() => _displayWeek = w);
+      _displayWeek.value = w;
       if (_pageController.hasClients && w > 1) {
         _pageController.jumpToPage(w - 1);
       }
@@ -65,18 +65,16 @@ class _TimetablePageState extends State<TimetablePage>
   @override
   void dispose() {
     _pageController.dispose();
+    _displayWeek.dispose();
     super.dispose();
   }
 
   /// 跳到指定周（点周次条、点箭头、回本周都走这里）。
-  ///
-  /// 先更新本地状态让标签立刻响应，再驱动 PageView 滚动。
-  /// 不直接依赖 state，避免整页重建。
   void _jumpTo(int week, AppState state) {
     final target = week.clamp(1, state.totalWeeks);
-    if (target == _displayWeek) return;
+    if (target == _displayWeek.value) return;
     HapticFeedback.selectionClick();
-    setState(() => _displayWeek = target);
+    _displayWeek.value = target;
     if (_pageController.hasClients) {
       _pageController.animateToPage(
         target - 1,
@@ -194,110 +192,128 @@ class _TimetablePageState extends State<TimetablePage>
     final usableHeight = screen.height - padding.top - padding.bottom -
         headerBudget - weekdayBudget - bottomNavBudget - appBarBudget - safeMargin;
 
-    // 不设下限：屏幕再小也优先「12 节全部可见」，挤一点比溢出好。
-    // 上限 80 只是防止超高分屏把每节拉得过长。
+    // 节次高度按可用高度均分。上限放到 160，确保高分屏也能铺满——
+    // 之前卡在 80，12 节只占 578px，下面空一大片，
+    // 不仅浪费空间，连 PageView 的手势区域都跟着缩水。
     final rawSlot = (usableHeight - bandGap * 2) / schedule.slotCount;
-    final slotHeight = rawSlot.clamp(14.0, 80.0);
+    final slotHeight = rawSlot.clamp(14.0, 160.0);
     final totalHeight = schedule.slotCount * slotHeight + bandGap * 2;
     return Column(
       children: [
-        WeekHeader(
-          semester: semester,
-          week: _displayWeek,
-          currentWeek: state.currentWeek,
-          totalWeeks: state.totalWeeks,
-          onWeekSelected: (w) {
-            setState(() => _displayWeek = w);
-            if (_pageController.hasClients) _pageController.jumpToPage(w - 1);
-            state.selectWeek(w);
-          },
-          onPrev: () => _jumpTo(_displayWeek - 1, state),
-          onNext: () => _jumpTo(_displayWeek + 1, state),
-          onToday: () => _jumpTo(state.currentWeek, state),
-          semesters: state.semesters,
-          onSemesterSelected: state.selectSemester,
-          onOpenStyle: () => showTimetableStyleSheet(context),
-          onSync: widget.onSync,
-          syncing: state.syncProgress != null,
-        ),
-        // 星期栏：跟随网格一起水平滚动，所以自己不算滚动，只跟偏移。
-        // 高度必须由外层 SizedBox 给定：Column 测量子项时给的是无界高度约束，
-        // 而 OverflowBox 默认沿用父约束，会撑成无限高导致溢出。
-        SizedBox(
-          height: 34,
-          child: Padding(
-            padding: const EdgeInsets.only(left: gutterWidth),
-            child: _WeekdayBar(
-              week: _displayWeek,
-              semester: semester,
-              days: days,
-              today: DateTime.now(),
-              gutterWidth: 0,
-              columnWidth: colWidth,
-            ),
+        // 周次头与星期栏订阅 _displayWeek：翻页时只重建这两块，
+        // 不波及下面的 PageView——这是消除「滑过一半卡一下」的关键。
+        ValueListenableBuilder<int>(
+          valueListenable: _displayWeek,
+          builder: (context, week, _) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              WeekHeader(
+                semester: semester,
+                week: week,
+                currentWeek: state.currentWeek,
+                totalWeeks: state.totalWeeks,
+                onWeekSelected: (w) => _jumpTo(w, state),
+                onPrev: () => _jumpTo(week - 1, state),
+                onNext: () => _jumpTo(week + 1, state),
+                onToday: () => _jumpTo(state.currentWeek, state),
+                semesters: state.semesters,
+                onSemesterSelected: state.selectSemester,
+                onOpenStyle: () => showTimetableStyleSheet(context),
+                onSync: widget.onSync,
+                syncing: state.syncProgress != null,
+              ),
+              SizedBox(
+                height: 34,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: gutterWidth),
+                  child: _WeekdayBar(
+                    week: week,
+                    semester: semester,
+                    days: days,
+                    today: DateTime.now(),
+                    gutterWidth: 0,
+                    columnWidth: colWidth,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
         // 左右滑动切换周由 PageView 自己处理：跟手、回弹、相邻页预览
-        // 都是原生行为，不需要额外的 GestureDetector。
+        // 都是原生行为。外层不能套 Scrollbar——它会进手势竞技场
+        // 抢横向拖动，导致 PageView 完全翻不动。
         Expanded(
-          child: Scrollbar(
-            child: Container(
-              color: AppTheme.bg,
+          child: Container(
+            color: AppTheme.bg,
+            // 外面再包一层 GestureDetector 兜底：课块里的 InkWell 会参与
+            // 手势竞技场，某些情况下把横滑吃掉。这里用 translucent
+            // 让空白区域的手势一定落到这里，直接驱动 PageController。
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onHorizontalDragEnd: (d) {
+                final v = d.primaryVelocity ?? 0;
+                if (v.abs() < 200) return;
+                final target = _pageController.page?.round() ?? 0;
+                final next = v < 0 ? target + 1 : target - 1;
+                if (next < 0 || next >= state.totalWeeks) return;
+                HapticFeedback.selectionClick();
+                _pageController.animateToPage(
+                  next,
+                  duration: const Duration(milliseconds: 260),
+                  curve: Curves.easeOutCubic,
+                );
+              },
               child: PageView.builder(
                 controller: _pageController,
-                physics: const ClampingScrollPhysics(),
-                // 翻页落定时立刻更新本地周次，顶部标签与内容同步。
-                //
-                // 这里**不**调 state.selectWeek——那会 notifyListeners 重建整页，
-                // 表现为「切过去卡一下」。全局状态在翻页结束后异步补上即可，
-                // 只影响下次冷启动的默认周。
+                // PageScrollPhysics 是 PageView 的标准物理效果，
                 onPageChanged: (index) {
                   final target = index + 1;
-                  if (target != _displayWeek) {
-                    HapticFeedback.selectionClick();
-                    setState(() => _displayWeek = target);
-                  }
-                  // 全局状态延后同步，不阻塞本次翻页
-                  if (target != state.selectedWeek) {
-                    Future.microtask(() {
-                      if (mounted) state.selectWeek(target);
-                    });
-                  }
+                  if (target == _displayWeek.value) return;
+                  HapticFeedback.selectionClick();
+                  // 只更新本地 ValueNotifier 让标签跟着走，
+                  // 不直接 notifyListeners —— 那会重建整个页面
+                  //（含正在滑动的 PageView），表现为滑过一半卡一下。
+                  _displayWeek.value = target;
+                  // 全局状态延后同步，只用于下次冷启动的默认周
+                  Future.microtask(() {
+                    if (mounted && target != state.selectedWeek) {
+                      state.selectWeek(target);
+                    }
+                  });
                 },
                 itemCount: state.totalWeeks,
                 itemBuilder: (context, index) {
                   final week = index + 1;
-                  return SingleChildScrollView(
-                    physics: const NeverScrollableScrollPhysics(),
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: _WeekPage(
+                  // 不能套 SingleChildScrollView：它默认垂直方向，
+                  // 会在手势竞技场里抢走横向拖动，导致 PageView 翻不动。
+                  return _WeekPage(
+                    key: ValueKey(week),
+                    state: state,
+                    schedule: schedule,
+                    week: week,
+                    days: days,
+                    slotHeight: slotHeight,
+                    bandGap: bandGap,
+                    gutterWidth: gutterWidth,
+                    contentWidth: contentWidth,
+                    totalHeight: totalHeight,
+                    showWeekend: showWeekend,
+                    todayColumn: _todayColumn(showWeekend),
+                    buildBlocks: (w) => _buildBlocks(
                       state: state,
                       schedule: schedule,
-                      week: week,
                       days: days,
                       slotHeight: slotHeight,
                       bandGap: bandGap,
-                      gutterWidth: gutterWidth,
-                      contentWidth: contentWidth,
-                      totalHeight: totalHeight,
-                      showWeekend: showWeekend,
-                      todayColumn: _todayColumn(showWeekend),
-                      buildBlocks: (w) => _buildBlocks(
-                        state: state,
-                        schedule: schedule,
-                        days: days,
-                        slotHeight: slotHeight,
-                        bandGap: bandGap,
-                        totalWidth: contentWidth,
-                        week: w,
-                      ),
+                      totalWidth: contentWidth,
+                      week: w,
                     ),
                   );
                 },
               ),
             ),
+            ),
           ),
-        ),
       ],
     );
   }
@@ -472,6 +488,7 @@ class _SlotGroup {
 /// 只有左右两侧都画出真实课表，拖动时才不会露出空白。
 class _WeekPage extends StatelessWidget {
   const _WeekPage({
+    super.key,
     required this.state,
     required this.schedule,
     required this.week,
@@ -516,10 +533,9 @@ class _WeekPage extends StatelessWidget {
         Expanded(
           child: SizedBox(
             height: totalHeight,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              physics: const NeverScrollableScrollPhysics(),
-              child: SizedBox(
+            // 不套 SingleChildScrollView：列宽严格均分，内容一定放得下，
+            // 而 ScrollView 会进手势竞技场抢走 PageView 的横滑。
+            child: SizedBox(
                 width: contentWidth,
                 height: totalHeight,
                 child: Stack(
@@ -541,7 +557,6 @@ class _WeekPage extends StatelessWidget {
               ),
             ),
           ),
-        ),
       ],
     );
   }
