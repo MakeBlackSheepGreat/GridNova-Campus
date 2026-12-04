@@ -37,40 +37,97 @@ class _TimetablePageState extends State<TimetablePage>
     with SingleTickerProviderStateMixin {
   final ScrollController _hController = ScrollController();
 
-  /// 周切换动画：0 → 1 表示新一周滑入到位。
-  late final AnimationController _weekAnim;
+  /// 当前手指横向拖动的距离（逻辑像素，正数表示往右拖）。
+  ///
+  /// 跟手的关键：拖动过程中直接用这个值平移课表，不做任何动画。
+  /// 松手后才交给 AnimationController 收尾。
+  double _dragDx = 0;
 
-  /// 切换方向：true = 下一周（新内容从右侧进），false = 上一周。
-  bool _forward = true;
+  /// 回弹/落位的动画：值就是位移量，0 表示归位。
+  late final AnimationController _settle;
 
   @override
   void initState() {
     super.initState();
-    _weekAnim = AnimationController(
+    _settle = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 260),
-      value: 1,
+      duration: const Duration(milliseconds: 320),
     );
+    _settle.addListener(() => setState(() {}));
   }
 
   @override
   void dispose() {
     _hController.dispose();
-    _weekAnim.dispose();
+    _settle.dispose();
     super.dispose();
   }
 
-  /// 带方向地切换周次。
-  ///
-  /// 不能直接调 state.nextWeek()——那样内容会瞬间替换，动画看不到东西。
-  /// 这里先把动画重置到 0，让新一周从侧边滑入。
-  void _switchWeek(AppState state, {required bool forward}) {
-    final target = forward ? state.selectedWeek + 1 : state.selectedWeek - 1;
-    if (target < 1 || target > state.totalWeeks) return;
+  /// 手指按下：停掉正在进行的回弹，避免两股位移打架。
+  void _onDragStart(DragStartDetails d) {
+    _settle.stop();
+  }
 
-    _forward = forward;
-    state.selectWeek(target);
-    _weekAnim.forward(from: 0);
+  /// 手指移动：内容跟着位移，超出边界时加阻尼。
+  void _onDragUpdate(DragUpdateDetails d, AppState state) {
+    final w = MediaQuery.sizeOf(context).width;
+    var next = _dragDx + d.delta.dx;
+
+    // 到边界了就别再跟了，只留一点点阻尼感（跟 iOS 回弹一致）
+    final atFirst = state.selectedWeek <= 1;
+    final atLast = state.selectedWeek >= state.totalWeeks;
+    if ((atFirst && next > 0) || (atLast && next < 0)) {
+      next *= 0.25;
+    }
+    // 位移上限 0.42 屏宽：再多就会露出大片空白。
+    // 相邻周的完整内容没有一起渲染，所以不让人拖到那么远。
+    final limit = w * 0.42;
+    setState(() => _dragDx = next.clamp(-limit, limit));
+  }
+
+  /// 松手：按「位移超过 1/3 屏」或「速度够快」判定是否切周。
+  void _onDragEnd(DragEndDetails d, AppState state) {
+    final w = MediaQuery.sizeOf(context).width;
+    final v = d.primaryVelocity ?? 0;
+    final threshold = w / 3;
+
+    // 往左拖（负数）→ 看下一周；往右拖 → 看上一周
+    final goNext = _dragDx < -threshold || v < -400;
+    final goPrev = _dragDx > threshold || v > 400;
+
+    final canNext = state.selectedWeek < state.totalWeeks;
+    final canPrev = state.selectedWeek > 1;
+
+    if ((goNext && canNext) || (goPrev && canPrev)) {
+      HapticFeedback.selectionClick();
+      // 落位方向：往哪边切，就把剩下的位移收完
+      final target = goNext ? -w : w;
+      _animateTo(target, then: () {
+        state.selectWeek(goNext ? state.selectedWeek + 1 : state.selectedWeek - 1);
+        // 新一周瞬间补到对侧，再归位，视觉上是连续翻页
+        setState(() => _dragDx = goNext ? w : -w);
+        _animateTo(0);
+      });
+    } else {
+      // 不切周，回弹归位
+      _animateTo(0);
+    }
+  }
+
+  /// 从当前位置补间到 [target]，完成后执行 [then]。
+  void _animateTo(double target, {VoidCallback? then}) {
+    final from = _dragDx;
+    final anim = Tween<double>(begin: from, end: target).animate(
+      CurvedAnimation(parent: _settle, curve: Curves.easeOutCubic),
+    );
+    void listener() => setState(() => _dragDx = anim.value);
+    _settle.removeListener(listener);
+    _settle.addListener(listener);
+    _settle.forward(from: 0).whenComplete(() {
+      _settle.removeListener(listener);
+      if (!mounted) return;
+      then?.call();
+    });
   }
 
   @override
@@ -236,39 +293,20 @@ class _TimetablePageState extends State<TimetablePage>
             ),
           ),
         ),
-        // 左右滑动切换周：横滑比横向滚动更符合「翻页」直觉。
-        // 课表本身不再横向滚动（列宽严格均分，一定放得下）。
+        // 左右滑动切换周：内容跟手位移，松手后按位移/速度决定是否切周。
         GestureDetector(
-          onHorizontalDragEnd: (details) {
-            final v = details.primaryVelocity ?? 0;
-            if (v > 200) {
-              HapticFeedback.selectionClick();
-              _switchWeek(state, forward: false);
-            } else if (v < -200) {
-              HapticFeedback.selectionClick();
-              _switchWeek(state, forward: true);
-            }
-          },
+          onHorizontalDragStart: _onDragStart,
+          onHorizontalDragUpdate: (d) => _onDragUpdate(d, state),
+          onHorizontalDragEnd: (d) => _onDragEnd(d, state),
           child: Expanded(
             child: Scrollbar(
-            // 切换周时整片课表横向滑入 + 淡入。
-            // 方向由 _forward 决定：下一周从右边进，上一周从左边进。
-            child: AnimatedBuilder(
-              animation: _weekAnim,
-              builder: (context, child) {
-                final t = Curves.easeOutCubic.transform(
-                  _weekAnim.value.clamp(0.0, 1.0),
-                );
-                // 起始偏移 1/4 屏宽，滑到位时为 0
-                final dx = (1 - t) * MediaQuery.sizeOf(context).width * 0.25;
-                return ClipRect(
-                  child: Transform.translate(
-                    offset: Offset(_forward ? dx : -dx, 0),
-                    child: Opacity(opacity: 0.35 + 0.65 * t, child: child),
-                  ),
-                );
-              },
-              child: SingleChildScrollView(
+            // 拖动时露出的一侧铺底色，避免看到纯白/纯黑空白。
+            child: Container(
+              color: AppTheme.bg,
+              child: ClipRect(
+                child: Transform.translate(
+                  offset: Offset(_dragDx, 0),
+                  child: SingleChildScrollView(
               // 禁用垂直滚动：12 节已按可用高度均分，没有内容可滚，
               // 留着只会让页面能轻微上下拖，手感很怪。
               physics: const NeverScrollableScrollPhysics(),
@@ -328,6 +366,8 @@ class _TimetablePageState extends State<TimetablePage>
             ),
             ),
           ),
+        ),
+        ),
         ),
         ),
       ],
