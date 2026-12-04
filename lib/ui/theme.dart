@@ -33,20 +33,20 @@ class CourseColors {
 
   /// 卡片底色。
   ///
-  /// 暗色下把颜色混到近黑底上，得到「暗底彩边」；
-  /// 亮色下混到白底上，得到「浅底彩边」。
-  /// 硬编码底色会让亮色主题里卡片变成一块块黑斑。
+  /// 参考成熟课表 App：底色饱和度很低（接近中性），让**边框**承担
+  /// 区分课程的职责。整片课表不会花，但每门课边界依然清楚。
   Color get soft => Color.alphaBlend(
-        base.withValues(alpha: AppTheme.isDark ? 0.16 : 0.13),
-        AppTheme.isDark ? const Color(0xFF15161A) : Colors.white,
+        base.withValues(alpha: AppTheme.isDark ? 0.13 : 0.10),
+        AppTheme.isDark ? const Color(0xFF14161C) : Colors.white,
       );
 
-  Color get border => base.withValues(alpha: AppTheme.isDark ? 0.42 : 0.55);
+  /// 边框：饱和度拉满，作为主要识别特征。
+  Color get border => base.withValues(alpha: AppTheme.isDark ? 0.55 : 0.60);
 
-  /// 卡片上的文字颜色：暗色提亮、亮色压深，保证两边都读得清。
+  /// 卡片上的文字颜色：暗色提亮、亮色压深，两边都读得清。
   Color get text => AppTheme.isDark
-      ? Color.alphaBlend(base.withValues(alpha: 0.85), Colors.white)
-      : Color.alphaBlend(base.withValues(alpha: 0.75), const Color(0xFF101216));
+      ? Color.alphaBlend(base.withValues(alpha: 0.62), Colors.white)
+      : Color.alphaBlend(base.withValues(alpha: 0.82), const Color(0xFF0E1014));
 }
 
 /// 暗色调色板：以近黑为底，让课程色块成为唯一的彩色信息。

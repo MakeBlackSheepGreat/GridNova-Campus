@@ -5,10 +5,10 @@ import 'package:swust_black/fetch/parsers.dart';
 
 void main() {
   group('SWUST 作息时间', () {
-    test('共 10 节、5 个讲次，与教务处公示一致', () {
+    test('共 12 节、6 个讲次（含部分专业的第六讲）', () {
       const s = Schedule.swust;
-      expect(s.slots.length, 10);
-      expect(s.slots.map((e) => e.period).toSet().length, 5);
+      expect(s.slots.length, 12);
+      expect(s.slots.map((e) => e.period).toSet().length, 6);
 
       // 逐节核对上/下课时间。
       expect(s.slotAt(1).timeRange, '08:00-08:45');
@@ -21,6 +21,8 @@ void main() {
       expect(s.slotAt(8).timeRange, '16:55-17:40');
       expect(s.slotAt(9).timeRange, '19:00-19:45');
       expect(s.slotAt(10).timeRange, '19:55-20:40');
+      expect(s.slotAt(11).timeRange, '20:50-21:35');
+      expect(s.slotAt(12).timeRange, '21:45-22:30');
     });
 
     test('第 1 讲两节都是 45 分钟', () {
@@ -35,7 +37,7 @@ void main() {
 
     test('越界节次退化为边界值而不抛异常', () {
       expect(Schedule.swust.slotAt(0).index, 1);
-      expect(Schedule.swust.slotAt(99).index, 10);
+      expect(Schedule.swust.slotAt(99).index, 12);
     });
 
     test('考试 5 个场次、每场 100 分钟', () {
@@ -46,7 +48,7 @@ void main() {
     test('序列化可往返', () {
       final json = Schedule.swust.toJson();
       final back = Schedule.fromJson(json);
-      expect(back.slots.length, 10);
+      expect(back.slots.length, 12);
       expect(back.slotAt(9).timeRange, '19:00-19:45');
     });
   });

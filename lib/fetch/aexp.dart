@@ -359,15 +359,34 @@ class AexpAdapter implements AcademicAdapter {
   ///   `东区东9综合实验楼东区综合实验楼3-48微机原理及单片机技术实验室`
   /// 课表格子只有几十像素宽，必须压成能看的形式：
   ///   `东9 3-48`
+  /// 清洗实验课地点。
+  ///
+  /// 教务系统返回的是层层拼接的全称，例如：
+  ///   `东区东9综合实验楼东区综合实验楼3-48微机原理及单片机技术实验室`
+  /// 课表格子只有几十像素宽，必须压成能看的形式：`东9 3-48`
+  ///
+  /// ## 设计原则：不写死学校专有词
+  ///
+  /// 这套清洗逻辑要能给别人用，所以**不能出现「东区」「西区」这类
+  /// 只对某所学校成立的字符串**。改成三条通用规则：
+  ///
+  ///   1. **折叠重复片段**：教务系统普遍会把「XX楼」拼两次，
+  ///      这条与学校无关，用正则可以稳定识别。
+  ///   2. **提取结构化编号**：楼栋号（字母 + 数字）与房间号
+  ///      （`3-48` / `302`），这是全国教务系统的通用格式。
+  ///   3. **丢弃描述性后缀**：「XX实验室」「XX教室」对定位没有帮助，
+  ///      用户看楼栋和房间号就够了。
+  ///
+  /// 如果一条都匹配不到，退化为「截断」而不是硬造一个错的短名——
+  /// 宁可显示原文前 12 字，也不能把 `A楼` 错配成 `B楼`。
   String? _cleanLabPlace(String? raw) {
     if (raw == null) return null;
     var t = normalizeText(raw);
     if (t.isEmpty) return null;
 
-    // 去掉每条都重复的大区域前缀
-    t = t.replaceAll('东区', '').replaceAll('西区', '');
-
-    // 折叠连续重复的片段（"综合实验楼"出现两次）
+    // ── 1. 折叠连续重复的片段 ────────────────────────────────
+    // 教务系统拼接时常把「综合实验楼」写两次，这里只处理
+    // 长度 ≥4 的完整重复，避免把「实实」这种正常叠字误折叠。
     final dup = RegExp(r'(.{4,}?)\1');
     for (var i = 0; i < 3; i++) {
       final next = t.replaceAllMapped(dup, (m) => m.group(1)!);
@@ -375,14 +394,33 @@ class AexpAdapter implements AcademicAdapter {
       t = next;
     }
 
-    final building = RegExp(r'([东西南北])(\d+[A-Z]?)').firstMatch(t);
-    final room = RegExp(r'(\d+-\d+|\d{3,4})(?=[^\d]|$)').firstMatch(t);
+    // ── 2. 提取楼栋与房间号 ─────────────────────────────────
+    // 楼栋：一个大写字母 + 1~2 位数字，如 A3 / B12 / 东9 里的「9」
+    // 中文方位词只在后面紧跟数字时才算楼栋，不硬编码具体字。
+    final buildingCjk = RegExp(r'([\u4e00-\u9fa5])(\d{1,2})(?=[^\d]|$)').firstMatch(t);
+    final buildingLatin = RegExp(r'\b([A-Za-z])(\d{1,2})\b').firstMatch(t);
+    // 房间号：3-48 / 302 / 1201，且前面不是楼栋号的一部分
+    final room = RegExp(r'(\d{1,2}-\d{1,3}|\d{3,4})(?=[^\d]|$)').firstMatch(t);
 
     final parts = <String>[];
-    if (building != null) parts.add('${building.group(1)}${building.group(2)}');
+    if (buildingLatin != null) {
+      parts.add('${buildingLatin.group(1)!.toUpperCase()}${buildingLatin.group(2)}');
+    } else if (buildingCjk != null) {
+      parts.add('${buildingCjk.group(1)}${buildingCjk.group(2)}');
+    }
     if (room != null) parts.add(room.group(1)!);
-    if (parts.isNotEmpty) return parts.join(' ');
 
+    // 楼栋和房间号都拿到了，这就是最紧凑且不丢信息的写法
+    if (parts.length == 2) return parts.join(' ');
+    if (parts.length == 1) {
+      // 只有一个：可能是「3-48」这种纯房间号，也可能只有楼栋。
+      // 只有楼栋时补不上房间号，保持原样即可。
+      return parts.first;
+    }
+
+    // ── 3. 兜底：截断而不是猜 ───────────────────────────────
+    // 匹配不到结构化编号时，宁可显示原文前 12 字让人自己认，
+    // 也不要硬拼一个可能错误的短名。
     return t.length <= 12 ? t : '${t.substring(0, 12)}…';
   }
   /// 解析 `3周星期三7-8节` → (星期, 起始节, 结束节, 周次)。

@@ -93,7 +93,7 @@ class _TimetablePageState extends State<TimetablePage> {
     //   列宽 = (屏宽 - 节次栏) / 天数
     //   行高 = (可用高度 - 分带间隙) / 节次数
     // 屏幕太窄时才给列宽下限并允许横向滚动。
-    const gutterWidth = 40.0;
+    const gutterWidth = 34.0;
     const bandGap = 8.0;
 
     final screen = MediaQuery.sizeOf(context);
@@ -538,22 +538,24 @@ class _SlotGutter extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
+                  // 节次号与开始时间压成两行小字，给课表腾出宽度。
                   Text(
                     '$i',
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: 11,
+                      height: 1.1,
                       fontWeight: FontWeight.w600,
                       color: AppTheme.textSecondary,
-                      fontFeatures: [FontFeature.tabularFigures()],
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
-                  const SizedBox(height: 2),
                   Text(
                     schedule.slotAt(i).start,
                     style: TextStyle(
-                      fontSize: 9,
+                      fontSize: 8,
+                      height: 1.15,
                       color: AppTheme.textTertiary,
-                      fontFeatures: [FontFeature.tabularFigures()],
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ],
@@ -787,7 +789,7 @@ class _CourseBlock extends StatelessWidget {
           decoration: BoxDecoration(
             color: opacity >= 1.0 ? colors.soft : colors.soft.withValues(alpha: opacity),
             borderRadius: BorderRadius.circular(9),
-            border: Border.all(color: colors.border, width: 1),
+            border: Border.all(color: colors.border, width: 1.3),
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(8),

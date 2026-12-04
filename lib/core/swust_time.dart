@@ -145,6 +145,11 @@ class Schedule {
       ClassSlot(index: 8, period: '第四讲', session: 2, start: '16:55', end: '17:40'),
       ClassSlot(index: 9, period: '第五讲', session: 1, start: '19:00', end: '19:45'),
       ClassSlot(index: 10, period: '第五讲', session: 2, start: '19:55', end: '20:40'),
+      // 部分专业（含实验、重修、辅修）会排到第六讲，即 21:00 之后两节。
+      // 教务处公开作息只列到第五讲，但实际排课存在，缺了这两节
+      // 那些课会被解析器丢掉。
+      ClassSlot(index: 11, period: '第六讲', session: 1, start: '20:50', end: '21:35'),
+      ClassSlot(index: 12, period: '第六讲', session: 2, start: '21:45', end: '22:30'),
     ],
     examSlots: [
       ExamSlot(index: 1, label: '第一场', range: '08:00-09:40'),
@@ -169,5 +174,5 @@ class PeriodBand {
 const List<PeriodBand> swustBands = [
   PeriodBand(label: '上午', startSlot: 1, endSlot: 4),
   PeriodBand(label: '下午', startSlot: 5, endSlot: 8),
-  PeriodBand(label: '晚上', startSlot: 9, endSlot: 10),
+  PeriodBand(label: '晚上', startSlot: 9, endSlot: 12),
 ];
