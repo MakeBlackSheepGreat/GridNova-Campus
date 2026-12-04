@@ -303,6 +303,14 @@ class AppState extends ChangeNotifier {
   bool get hasTimetable => (_repository?.sessionsOf(semester?.id ?? '').isNotEmpty) ?? false;
 
   /// 某周某天的课程，已按节次排序。
+  /// 指定周次的某天课程。
+  ///
+  /// 翻页动画需要同时渲染相邻两周，所以不能只读 _selectedWeek。
+  List<CourseSession> sessionsAtWeek(int week, int weekday) {
+    final sem = semester;
+    if (sem == null) return const [];
+    return _repository?.sessionsAt(sem.id, week, weekday) ?? const [];
+  }
   List<CourseSession> sessionsAt(int weekday) {
     final sem = semester;
     if (sem == null) return const [];

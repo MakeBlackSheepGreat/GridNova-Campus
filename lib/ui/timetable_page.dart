@@ -37,97 +37,27 @@ class _TimetablePageState extends State<TimetablePage>
     with SingleTickerProviderStateMixin {
   final ScrollController _hController = ScrollController();
 
-  /// 当前手指横向拖动的距离（逻辑像素，正数表示往右拖）。
-  ///
-  /// 跟手的关键：拖动过程中直接用这个值平移课表，不做任何动画。
-  /// 松手后才交给 AnimationController 收尾。
-  double _dragDx = 0;
-
-  /// 回弹/落位的动画：值就是位移量，0 表示归位。
-  late final AnimationController _settle;
+  /// 周切换用 PageView 承载：跟手、回弹、相邻页预览全部原生支持，
+  /// 比手工做 Transform 位移可靠得多。
+  late final PageController _pageController;
 
   @override
   void initState() {
     super.initState();
-    _settle = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 320),
-    );
-    _settle.addListener(() => setState(() {}));
+    _pageController = PageController();
+    // 首帧后跳到当前周，避免总是从第 1 周开始
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_pageController.hasClients) return;
+      final w = context.read<AppState>().selectedWeek;
+      if (w > 1) _pageController.jumpToPage(w - 1);
+    });
   }
 
   @override
   void dispose() {
     _hController.dispose();
-    _settle.dispose();
+    _pageController.dispose();
     super.dispose();
-  }
-
-  /// 手指按下：停掉正在进行的回弹，避免两股位移打架。
-  void _onDragStart(DragStartDetails d) {
-    _settle.stop();
-  }
-
-  /// 手指移动：内容跟着位移，超出边界时加阻尼。
-  void _onDragUpdate(DragUpdateDetails d, AppState state) {
-    final w = MediaQuery.sizeOf(context).width;
-    var next = _dragDx + d.delta.dx;
-
-    // 到边界了就别再跟了，只留一点点阻尼感（跟 iOS 回弹一致）
-    final atFirst = state.selectedWeek <= 1;
-    final atLast = state.selectedWeek >= state.totalWeeks;
-    if ((atFirst && next > 0) || (atLast && next < 0)) {
-      next *= 0.25;
-    }
-    // 位移上限 0.42 屏宽：再多就会露出大片空白。
-    // 相邻周的完整内容没有一起渲染，所以不让人拖到那么远。
-    final limit = w * 0.42;
-    setState(() => _dragDx = next.clamp(-limit, limit));
-  }
-
-  /// 松手：按「位移超过 1/3 屏」或「速度够快」判定是否切周。
-  void _onDragEnd(DragEndDetails d, AppState state) {
-    final w = MediaQuery.sizeOf(context).width;
-    final v = d.primaryVelocity ?? 0;
-    final threshold = w / 3;
-
-    // 往左拖（负数）→ 看下一周；往右拖 → 看上一周
-    final goNext = _dragDx < -threshold || v < -400;
-    final goPrev = _dragDx > threshold || v > 400;
-
-    final canNext = state.selectedWeek < state.totalWeeks;
-    final canPrev = state.selectedWeek > 1;
-
-    if ((goNext && canNext) || (goPrev && canPrev)) {
-      HapticFeedback.selectionClick();
-      // 落位方向：往哪边切，就把剩下的位移收完
-      final target = goNext ? -w : w;
-      _animateTo(target, then: () {
-        state.selectWeek(goNext ? state.selectedWeek + 1 : state.selectedWeek - 1);
-        // 新一周瞬间补到对侧，再归位，视觉上是连续翻页
-        setState(() => _dragDx = goNext ? w : -w);
-        _animateTo(0);
-      });
-    } else {
-      // 不切周，回弹归位
-      _animateTo(0);
-    }
-  }
-
-  /// 从当前位置补间到 [target]，完成后执行 [then]。
-  void _animateTo(double target, {VoidCallback? then}) {
-    final from = _dragDx;
-    final anim = Tween<double>(begin: from, end: target).animate(
-      CurvedAnimation(parent: _settle, curve: Curves.easeOutCubic),
-    );
-    void listener() => setState(() => _dragDx = anim.value);
-    _settle.removeListener(listener);
-    _settle.addListener(listener);
-    _settle.forward(from: 0).whenComplete(() {
-      _settle.removeListener(listener);
-      if (!mounted) return;
-      then?.call();
-    });
   }
 
   @override
@@ -293,82 +223,58 @@ class _TimetablePageState extends State<TimetablePage>
             ),
           ),
         ),
-        // 左右滑动切换周：内容跟手位移，松手后按位移/速度决定是否切周。
-        GestureDetector(
-          onHorizontalDragStart: _onDragStart,
-          onHorizontalDragUpdate: (d) => _onDragUpdate(d, state),
-          onHorizontalDragEnd: (d) => _onDragEnd(d, state),
-          child: Expanded(
-            child: Scrollbar(
-            // 拖动时露出的一侧铺底色，避免看到纯白/纯黑空白。
+        // 左右滑动切换周由 PageView 自己处理：跟手、回弹、相邻页预览
+        // 都是原生行为，不需要额外的 GestureDetector。
+        Expanded(
+          child: Scrollbar(
             child: Container(
               color: AppTheme.bg,
-              child: ClipRect(
-                child: Transform.translate(
-                  offset: Offset(_dragDx, 0),
-                  child: SingleChildScrollView(
-              // 禁用垂直滚动：12 节已按可用高度均分，没有内容可滚，
-              // 留着只会让页面能轻微上下拖，手感很怪。
-              physics: const NeverScrollableScrollPhysics(),
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: gutterWidth,
-                    height: totalHeight,
-                    child: _SlotGutter(
+              child: PageView.builder(
+                controller: _pageController,
+                physics: const ClampingScrollPhysics(),
+                onPageChanged: (index) {
+                  final target = index + 1;
+                  if (target != state.selectedWeek &&
+                      target >= 1 &&
+                      target <= state.totalWeeks) {
+                    HapticFeedback.selectionClick();
+                    state.selectWeek(target);
+                  }
+                },
+                itemCount: state.totalWeeks,
+                itemBuilder: (context, index) {
+                  final week = index + 1;
+                  return SingleChildScrollView(
+                    physics: const NeverScrollableScrollPhysics(),
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: _WeekPage(
+                      state: state,
                       schedule: schedule,
+                      week: week,
+                      days: days,
                       slotHeight: slotHeight,
                       bandGap: bandGap,
-                    ),
-                  ),
-                  Expanded(
-                    child: SizedBox(
-                      height: totalHeight,
-                      child: SingleChildScrollView(
-                        controller: _hController,
-                        scrollDirection: Axis.horizontal,
-                        child: SizedBox(
-                          width: contentWidth,
-                          height: totalHeight,
-                          child: Stack(
-                            children: [
-                              // 背景网格与分带。
-                              Positioned.fill(
-                                child: _GridBackground(
-                                  dayCount: days,
-                                  slotCount: schedule.slotCount,
-                                  slotHeight: slotHeight,
-                                  bandGap: bandGap,
-                                  todayColumn: _todayColumn(showWeekend),
-                                  week: state.selectedWeek,
-                                  currentWeek: state.currentWeek,
-                                ),
-                              ),
-                              // 课程块。
-                              ..._buildBlocks(
-                                state: state,
-                                schedule: schedule,
-                                days: days,
-                                slotHeight: slotHeight,
-                                bandGap: bandGap,
-                                totalWidth: contentWidth,
-                              ),
-                            ],
-                          ),
-                        ),
+                      gutterWidth: gutterWidth,
+                      contentWidth: contentWidth,
+                      totalHeight: totalHeight,
+                      showWeekend: showWeekend,
+                      hController: _hController,
+                      todayColumn: _todayColumn(showWeekend),
+                      buildBlocks: (w) => _buildBlocks(
+                        state: state,
+                        schedule: schedule,
+                        days: days,
+                        slotHeight: slotHeight,
+                        bandGap: bandGap,
+                        totalWidth: contentWidth,
+                        week: w,
                       ),
                     ),
-                  ),
-                ],
+                  );
+                },
               ),
             ),
-            ),
           ),
-        ),
-        ),
-        ),
         ),
       ],
     );
@@ -407,6 +313,7 @@ class _TimetablePageState extends State<TimetablePage>
     required double slotHeight,
     required double bandGap,
     required double totalWidth,
+    required int week,
   }) {
     final blocks = <Widget>[];
     final colWidth = totalWidth / days;
@@ -417,7 +324,7 @@ class _TimetablePageState extends State<TimetablePage>
       // 数据层用 sourceId 区分来源，所以同一条课会有多条记录。
       // 显示时必须合成一条，否则一个格子被切成三四条窄缝，课程名只能竖排。
       final seen = <String>{};
-      final sessions = state.sessionsAt(day).where((s) {
+      final sessions = state.sessionsAtWeek(week, day).where((s) {
         final name = state.courseOf(s)?.name ?? s.courseId;
         return seen.add('$name|${s.startSlot}|${s.endSlot}');
       }).toList();
@@ -425,7 +332,7 @@ class _TimetablePageState extends State<TimetablePage>
       final grouped = _groupBySlot(sessions);
       if (day <= 7) {
         // 诊断：每格到底几条、是否都解析出了课程。
-        final raw = state.sessionsAt(day);
+        final raw = state.sessionsAtWeek(week, day);
         final info = grouped
             .map((g) => '${g.sessions.length}条@${g.sessions.first.startSlot}-${g.sessions.last.endSlot}'
                 '[${g.sessions.map((s) => state.courseOf(s)?.name ?? "缺失:${s.courseId}").join("/")}]')
@@ -546,6 +453,89 @@ class _SlotGroup {
 
 // ─────────────────────────────────────────────────────────────
 
+/// 单周的课表网格。
+///
+/// 抽成独立组件是为了让 PageView 能同时渲染相邻两周——
+/// 只有左右两侧都画出真实课表，拖动时才不会露出空白。
+class _WeekPage extends StatelessWidget {
+  const _WeekPage({
+    required this.state,
+    required this.schedule,
+    required this.week,
+    required this.days,
+    required this.slotHeight,
+    required this.bandGap,
+    required this.gutterWidth,
+    required this.contentWidth,
+    required this.totalHeight,
+    required this.showWeekend,
+    required this.buildBlocks,
+    required this.hController,
+    required this.todayColumn,
+  });
+
+  final AppState state;
+  final Schedule schedule;
+  final int week;
+  final int days;
+  final double slotHeight;
+  final double bandGap;
+  final double gutterWidth;
+  final double contentWidth;
+  final double totalHeight;
+  final bool showWeekend;
+  final List<Widget> Function(int week) buildBlocks;
+  final ScrollController hController;
+  final int? todayColumn;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: gutterWidth,
+          height: totalHeight,
+          child: _SlotGutter(
+            schedule: schedule,
+            slotHeight: slotHeight,
+            bandGap: bandGap,
+          ),
+        ),
+        Expanded(
+          child: SizedBox(
+            height: totalHeight,
+            child: SingleChildScrollView(
+              controller: hController,
+              scrollDirection: Axis.horizontal,
+              physics: const NeverScrollableScrollPhysics(),
+              child: SizedBox(
+                width: contentWidth,
+                height: totalHeight,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: _GridBackground(
+                        dayCount: days,
+                        slotCount: schedule.slotCount,
+                        slotHeight: slotHeight,
+                        bandGap: bandGap,
+                        todayColumn: todayColumn,
+                        week: week,
+                        currentWeek: state.currentWeek,
+                      ),
+                    ),
+                    ...buildBlocks(week),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
 class _WeekdayBar extends StatelessWidget {
   const _WeekdayBar({
     required this.week,
