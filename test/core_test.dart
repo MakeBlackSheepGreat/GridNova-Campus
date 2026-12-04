@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swust_black/core/swust_time.dart';
 import 'package:swust_black/data/models.dart';
+import 'package:swust_black/data/repository.dart';
+import 'package:swust_black/fetch/adapter.dart';
+import 'package:swust_black/data/vault.dart';
 import 'package:swust_black/fetch/parsers.dart';
 import 'package:swust_black/sync/sync_engine.dart';
 
@@ -292,6 +295,60 @@ void main() {
       ]);
       expect(o.offline, isFalse);
       expect(o.summary, contains('1/2'));
+    });
+  });
+
+  group('学期合并', () {
+    test('开学日变早也要更新（校历覆盖推算值）', () {
+      // 本地存的是旧推算值 9/1
+      final doc = VaultDocument(
+        semesters: [
+          Semester(
+            id: '2026-2027-1',
+            name: '2026-2027学年第一学期',
+            startDate: DateTime(2026, 9, 1),
+            totalWeeks: 20,
+          ),
+        ],
+      );
+      final repo = Repository(doc);
+
+      // 校历给出真实值 8/31（更早）
+      repo.merge(FetchBundle(semesters: [
+        Semester(
+          id: '2026-2027-1',
+          name: '2026-2027学年第一学期',
+          startDate: DateTime(2026, 8, 31),
+          totalWeeks: 20,
+        ),
+      ]));
+
+      final updated = doc.semesters.firstWhere((s) => s.id == '2026-2027-1');
+      expect(updated.startDate, DateTime(2026, 8, 31),
+          reason: '开学日变早时也必须更新，否则校历永远覆盖不了旧推算值');
+    });
+
+    test('周数变化也要更新', () {
+      final doc = VaultDocument(
+        semesters: [
+          Semester(
+            id: '2025-2026-2',
+            name: '2025-2026学年第二学期',
+            startDate: DateTime(2026, 3, 2),
+            totalWeeks: 20,
+          ),
+        ],
+      );
+      final repo = Repository(doc);
+      repo.merge(FetchBundle(semesters: [
+        Semester(
+          id: '2025-2026-2',
+          name: '2025-2026学年第二学期',
+          startDate: DateTime(2026, 3, 2),
+          totalWeeks: 19,
+        ),
+      ]));
+      expect(doc.semesters.first.totalWeeks, 19);
     });
   });
 }

@@ -27,6 +27,7 @@
 library;
 
 import '../auth/unified_auth.dart';
+import '../core/swust_time.dart';
 import '../data/models.dart';
 import '../debug/debug_recorder.dart';
 import '../net/session.dart';
@@ -515,13 +516,34 @@ class AexpAdapter implements AcademicAdapter {
     return '$year-${year + 1}-$idx';
   }
 
+  /// 学期元数据。
+  ///
+  /// **必须优先用官方校历**。之前这里硬编码 9/1 / 2/23，
+  /// 而实验教务是最后写入的，会把新教务用校历算好的正确开学日
+  /// （8/31）覆盖回错误的 9/1——两个数据源打架，谁最后同步谁说了算，
+  /// 界面上就一直是错的。
   Semester _guessSemester(String id) {
     final m = RegExp(r'(\d{4})-(\d{4})-(\d)').firstMatch(id);
     final year = m != null ? int.parse(m.group(1)!) : DateTime.now().year;
     final idx = m != null ? int.parse(m.group(3)!) : 1;
+    final name = '$year-${year + 1}学年'
+        '${idx == 1 ? '第一' : idx == 2 ? '第二' : '小学'}学期';
+
+    // 内置官方校历
+    final official = swustCalendar[id];
+    if (official != null) {
+      return Semester(
+        id: id,
+        name: name,
+        startDate: DateTime(official.year, official.month, official.day),
+        totalWeeks: official.weeks,
+      );
+    }
+
+    // 兜底推算
     return Semester(
       id: id,
-      name: '$year-${year + 1}学年${idx == 1 ? '第一' : idx == 2 ? '第二' : '小学'}学期',
+      name: name,
       startDate: idx == 1 ? DateTime(year, 9, 1) : DateTime(year + 1, 2, 23),
       totalWeeks: 20,
     );

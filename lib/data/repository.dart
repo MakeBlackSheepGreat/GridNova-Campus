@@ -102,8 +102,15 @@ class Repository {
         _doc.semesters.add(s);
       } else {
         final existing = _doc.semesters[idx];
-        if (s.startDate.isAfter(existing.startDate.add(const Duration(days: 1))) ||
-            s.totalWeeks != existing.totalWeeks) {
+        // 只要开学日或周数不同就更新。
+        //
+        // 之前写的是「新日期必须比旧日期晚一天以上」，方向是单向的：
+        // 本地存了 9/1（旧版推算值），校历给出 8/31（更早），
+        // 条件不成立，就永远改不过来。日期差异本身就是需要更新的信号。
+        final sameDay = s.startDate.year == existing.startDate.year &&
+            s.startDate.month == existing.startDate.month &&
+            s.startDate.day == existing.startDate.day;
+        if (!sameDay || s.totalWeeks != existing.totalWeeks) {
           _doc.semesters[idx] = existing.copyWith(
             startDate: s.startDate,
             totalWeeks: s.totalWeeks,
