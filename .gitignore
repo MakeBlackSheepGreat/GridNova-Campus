@@ -88,3 +88,6 @@ android/key.properties
 
 # 开发过程截图
 docs/*.png
+
+# 临时提交信息文件
+commit_msg.txt
