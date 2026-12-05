@@ -111,8 +111,12 @@ class _TimetableStyleSheet extends StatelessWidget {
                 ),
               ],
 
-              const _GroupLabel('布局'),
-              const _GroupLabel('布局'),
+              // 预览：用当前设置渲染一小块课表，
+              // 调字号/间距/配色时不用退出去看效果。
+              const _GroupLabel('预览'),
+              const _StylePreview(),
+              const SizedBox(height: 4),
+
               const _GroupLabel('布局'),
               _SliderRow(
                 icon: Icons.text_fields_rounded,
@@ -646,3 +650,220 @@ class _SwitchRow extends StatelessWidget {
   }
 }
 
+/// 样式预览：一小块课表格子，实时反映当前设置。
+class _StylePreview extends StatelessWidget {
+  const _StylePreview();
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    // 三行两列的示意网格
+    final nameSize = state.courseFontSize;
+    final locSize = state.locationFontSize;
+
+    return Container(
+      height: 132,
+      margin: const EdgeInsets.symmetric(horizontal: 20),
+      decoration: BoxDecoration(
+        color: AppTheme.bg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.outline),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        children: [
+          // 时间列
+          Container(
+            width: 26,
+            decoration: BoxDecoration(
+              border: Border(
+                right: BorderSide(
+                  color: AppTheme.outline.withValues(alpha: 0.4),
+                ),
+              ),
+            ),
+            child: Column(
+              children: [
+                for (var i = 1; i <= 4; i++)
+                  Expanded(
+                    child: Center(
+                      child: Text(
+                        '$i',
+                        style: TextStyle(
+                          fontSize: 8,
+                          color: AppTheme.textTertiary,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          // 课程格子
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.all(state.columnGap),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _PreviewCard(
+                      name: '高等数学',
+                      location: '@东2406',
+                      seed: 0,
+                      nameSize: nameSize,
+                      locSize: locSize,
+                      showLocation: state.showLocation,
+                      opacity: state.cardOpacity,
+                      borderWidth: state.cardBorderWidth,
+                      center: state.centerCardContent,
+                      ownLine: state.locationOnOwnLine,
+                    ),
+                  ),
+                  SizedBox(width: state.columnGap),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: _PreviewCard(
+                            name: '大学物理',
+                            location: '@东3110',
+                            seed: 2,
+                            nameSize: nameSize,
+                            locSize: locSize,
+                            showLocation: state.showLocation,
+                            opacity: state.cardOpacity,
+                            borderWidth: state.cardBorderWidth,
+                            center: state.centerCardContent,
+                            ownLine: state.locationOnOwnLine,
+                          ),
+                        ),
+                        SizedBox(height: state.columnGap),
+                        Expanded(
+                          child: _PreviewCard(
+                            name: '考试',
+                            location: '@东2604',
+                            seed: 3,
+                            nameSize: nameSize,
+                            locSize: locSize,
+                            showLocation: state.showLocation,
+                            opacity: state.cardOpacity,
+                            borderWidth: state.cardBorderWidth,
+                            center: state.centerCardContent,
+                            ownLine: state.locationOnOwnLine,
+                            isExam: true,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PreviewCard extends StatelessWidget {
+  const _PreviewCard({
+    required this.name,
+    required this.location,
+    required this.seed,
+    required this.nameSize,
+    required this.locSize,
+    required this.showLocation,
+    required this.opacity,
+    required this.borderWidth,
+    required this.center,
+    required this.ownLine,
+    this.isExam = false,
+  });
+
+  final String name;
+  final String location;
+  final int seed;
+  final double nameSize;
+  final double locSize;
+  final bool showLocation;
+  final double opacity;
+  final double borderWidth;
+  final bool center;
+  final bool ownLine;
+  final bool isExam;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = CourseColors(colorForSeed(seed));
+    final bg = opacity >= 1.0
+        ? colors.soft
+        : colors.soft.withValues(alpha: opacity);
+
+    final content = Column(
+      crossAxisAlignment:
+          center ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // 角标始终左右居中，与真实课表一致
+        if (isExam)
+          Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+              decoration: BoxDecoration(
+                color: colors.border,
+                borderRadius: BorderRadius.circular(2),
+              ),
+              child: const Text(
+                '考试',
+                style: TextStyle(
+                  fontSize: 6,
+                  height: 1.1,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+        Text(
+          name,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          textAlign: center ? TextAlign.center : TextAlign.start,
+          style: TextStyle(
+            fontSize: nameSize,
+            height: 1.2,
+            fontWeight: FontWeight.w600,
+            color: colors.text,
+          ),
+        ),
+        if (showLocation) ...[
+          const SizedBox(height: 1),
+          Text(
+            location,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: locSize,
+              height: 1.2,
+              color: colors.text.withValues(alpha: 0.72),
+            ),
+          ),
+        ],
+      ],
+    );
+
+    return Container(
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(7),
+        border: borderWidth > 0
+            ? Border.all(color: colors.border, width: borderWidth)
+            : null,
+      ),
+      padding: const EdgeInsets.fromLTRB(3, 2, 2, 2),
+      clipBehavior: Clip.antiAlias,
+      child: center ? Center(child: content) : content,
+    );
+  }
+}

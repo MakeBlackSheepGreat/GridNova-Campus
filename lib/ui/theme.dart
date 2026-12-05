@@ -5,6 +5,8 @@
 library;
 
 import 'package:flutter/material.dart';
+
+import '../data/vault.dart';
 import 'package:flutter/services.dart';
 
 /// 课程色板。按课程名散列取值，同名课程永远同色。
@@ -330,26 +332,36 @@ class Md3Scheme {
   ///
   /// [tonalNeutral] 控制中性色是否带种子的色相：
   /// MD3 默认带一点（4~6 色度），设成 0 就是纯灰。
+  /// 由种子色推导整套色板。
+  ///
+  /// [neutralChroma]    中性色带多少种子色相（0 = 纯灰）
+  /// [primaryChromaScale] 强调色饱和度倍率（0.5 更灰，1.5 更艳）
+  /// [darkBias]         明暗偏移（负值更亮，正值更暗）
   static Md3Scheme fromSeed(
     Color seed, {
     required bool dark,
     double neutralChroma = 0.06,
+    double primaryChromaScale = 1.0,
+    double darkBias = 0.0,
   }) {
     final hsl = HSLColor.fromColor(seed);
     final h = hsl.hue;
+    // 强调色饱和度乘上倍率后再夹紧，避免调出荧光色
+    final pc = (hsl.saturation * primaryChromaScale).clamp(0.0, 1.0);
 
     Color tone(double lightness, double chroma) {
       final sat = chroma.clamp(0.0, 1.0);
-      return HSLColor.fromAHSL(1.0, h, sat, lightness.clamp(0.0, 1.0)).toColor();
+      final l = (lightness + darkBias).clamp(0.0, 1.0);
+      return HSLColor.fromAHSL(1.0, h, sat, l).toColor();
     }
 
     if (dark) {
       return Md3Scheme(
         seed: seed,
-        primary: tone(0.80, hsl.saturation.clamp(0.35, 0.75)),
-        onPrimary: tone(0.20, hsl.saturation.clamp(0.35, 0.75)),
-        primaryContainer: tone(0.30, hsl.saturation.clamp(0.30, 0.60)),
-        onPrimaryContainer: tone(0.90, hsl.saturation.clamp(0.20, 0.45)),
+        primary: tone(0.80, pc.clamp(0.25, 0.85)),
+        onPrimary: tone(0.20, pc.clamp(0.25, 0.85)),
+        primaryContainer: tone(0.30, pc.clamp(0.20, 0.70)),
+        onPrimaryContainer: tone(0.90, pc.clamp(0.15, 0.50)),
         surface: tone(0.07, neutralChroma),
         surfaceVariant: tone(0.13, neutralChroma),
         surfaceContainer: tone(0.11, neutralChroma),
@@ -363,10 +375,10 @@ class Md3Scheme {
 
     return Md3Scheme(
       seed: seed,
-      primary: tone(0.42, hsl.saturation.clamp(0.45, 0.85)),
+      primary: tone(0.42, pc.clamp(0.35, 0.90)),
       onPrimary: tone(0.99, 0.05),
-      primaryContainer: tone(0.90, hsl.saturation.clamp(0.30, 0.55)),
-      onPrimaryContainer: tone(0.20, hsl.saturation.clamp(0.40, 0.70)),
+      primaryContainer: tone(0.90, pc.clamp(0.20, 0.65)),
+      onPrimaryContainer: tone(0.20, pc.clamp(0.30, 0.80)),
       surface: tone(0.99, neutralChroma * 0.5),
       surfaceVariant: tone(0.96, neutralChroma),
       surfaceContainer: tone(0.97, neutralChroma * 0.8),
@@ -433,6 +445,9 @@ Md3Theme activeMd3Theme = Md3Theme.defaultBlue;
 
 /// 自定义种子色（null 表示用 [activeMd3Theme] 的种子）。
 Color? customSeedColor;
+
+/// 当前生效的自定义样式（非 null 时优先于 [activeMd3Theme]）。
+CustomThemeStyle? activeCustomTheme;
 
 class AppTheme {
   const AppTheme._();
@@ -532,8 +547,17 @@ class AppTheme {
     final dark = brightness == Brightness.dark;
     isDark = dark;
 
-    final seed = customSeedColor ?? activeMd3Theme.seed;
-    final s = Md3Scheme.fromSeed(seed, dark: dark);
+    final ct = activeCustomTheme;
+    final seed = ct != null
+        ? Color(ct.seed)
+        : (customSeedColor ?? activeMd3Theme.seed);
+    final s = Md3Scheme.fromSeed(
+      seed,
+      dark: dark,
+      neutralChroma: ct?.neutralChroma ?? 0.06,
+      primaryChromaScale: ct?.primaryChromaScale ?? 1.0,
+      darkBias: ct?.darkBias ?? 0.0,
+    );
 
     bg = s.surface;
     surface = s.surfaceContainer;

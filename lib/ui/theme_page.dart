@@ -9,6 +9,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../data/vault.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
 
@@ -52,6 +53,15 @@ class _ThemeBodyState extends State<_ThemeBody> {
   late double _saturation;
   late double _lightness;
 
+  // 高级参数
+  double _chromaScale = 1.0;
+  double _neutralChroma = 0.06;
+  double _darkBias = 0.0;
+
+  /// 正在编辑的样式名（null = 新样式）。
+  String? _editingName;
+  String? _editingId;
+
   @override
   void initState() {
     super.initState();
@@ -66,12 +76,35 @@ class _ThemeBodyState extends State<_ThemeBody> {
   Color get _seed =>
       HSLColor.fromAHSL(1.0, _hue, _saturation, _lightness).toColor();
 
-  Future<void> _apply() async {
-    await context.read<AppState>().setCustomSeed(_seed);
+  /// 临时预览：直接把当前参数推给全局，不保存。
+  void _preview() {
+    activeCustomTheme = CustomThemeStyle(
+      id: '__preview__',
+      name: '预览',
+      seed: _seed.toARGB32(),
+      neutralChroma: _neutralChroma,
+      primaryChromaScale: _chromaScale,
+      darkBias: _darkBias,
+    );
+    setState(() {});
+  }
+
+  /// 保存成一套样式。
+  Future<void> _save() async {
+    final name = _editingName ?? '自定义 ${DateTime.now().month}/${DateTime.now().day}';
+    final style = CustomThemeStyle(
+      id: _editingId ?? 'ct-${DateTime.now().microsecondsSinceEpoch}',
+      name: name,
+      seed: _seed.toARGB32(),
+      neutralChroma: _neutralChroma,
+      primaryChromaScale: _chromaScale,
+      darkBias: _darkBias,
+    );
+    await context.read<AppState>().saveCustomTheme(style);
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('已应用自定义颜色')));
+      ..showSnackBar(SnackBar(content: Text('已保存「$name」')));
   }
 
   @override
@@ -117,10 +150,12 @@ class _ThemeBodyState extends State<_ThemeBody> {
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 3,
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 1.05,
+            // 4 列、横向长条：色卡只是「选一个」，不需要那么大的点击面积。
+            // 之前 3 列接近正方形，一屏只放得下 9 个，翻起来累。
+            crossAxisCount: 4,
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            childAspectRatio: 1.55,
           ),
           itemCount: Md3Theme.values.length,
           itemBuilder: (context, i) {
@@ -134,17 +169,54 @@ class _ThemeBodyState extends State<_ThemeBody> {
         ),
 
         const SizedBox(height: 22),
-        const _SectionLabel('自定义颜色'),
+        const _SectionLabel('自定义样式'),
+        Padding(
+          padding: const EdgeInsets.only(left: 2, bottom: 10),
+          child: Text(
+            '调好参数后保存成一套样式，可以存多套随时切换。',
+            style: AppTheme.caption.copyWith(
+              fontSize: 10.5,
+              height: 1.6,
+              color: AppTheme.textTertiary,
+            ),
+          ),
+        ),
+
+        // 已保存的样式列表
+        if (state.customThemes.isNotEmpty) ...[
+          _Card(
+            children: [
+              for (var i = 0; i < state.customThemes.length; i++) ...[
+                if (i > 0) Divider(
+                  height: 1,
+                  thickness: 0.5,
+                  indent: 15,
+                  endIndent: 15,
+                  color: AppTheme.outline,
+                ),
+                _SavedThemeRow(
+                  style: state.customThemes[i],
+                  selected: state.currentCustomTheme?.id ==
+                      state.customThemes[i].id,
+                  onTap: () => state.selectCustomTheme(state.customThemes[i]),
+                  onDelete: () =>
+                      state.deleteCustomTheme(state.customThemes[i].id),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 14),
+        ],
+
         _Card(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      // 实时预览：用当前 HSL 推导出的 primary
                       Container(
                         width: 30,
                         height: 30,
@@ -157,23 +229,20 @@ class _ThemeBodyState extends State<_ThemeBody> {
                       const SizedBox(width: 11),
                       Expanded(
                         child: Text(
-                          hasCustom ? '正在使用自定义颜色' : '调整后点「应用」生效',
-                          style: AppTheme.caption.copyWith(
-                            fontSize: 11.5,
-                            color: hasCustom
-                                ? AppTheme.accent
-                                : AppTheme.textTertiary,
+                          _editingName ?? '新样式',
+                          style: AppTheme.body.copyWith(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
-                      if (hasCustom)
-                        TextButton(
-                          onPressed: () => state.setCustomSeed(null),
-                          child: const Text('恢复预设', style: TextStyle(fontSize: 12)),
-                        ),
+                      TextButton(
+                        onPressed: _save,
+                        child: const Text('保存', style: TextStyle(fontSize: 12.5)),
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   _HslSlider(
                     label: '色相',
                     value: _hue,
@@ -213,16 +282,72 @@ class _ThemeBodyState extends State<_ThemeBody> {
                     ],
                     onChanged: (v) => setState(() => _lightness = v),
                   ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: _apply,
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 44),
+
+                  const SizedBox(height: 6),
+                  const Divider(height: 20),
+
+                  // 高级参数
+                  _HslSlider(
+                    label: '强调色强度',
+                    value: _chromaScale,
+                    max: 1.6,
+                    display: '${(_chromaScale * 100).toStringAsFixed(0)}%',
+                    gradient: [
+                      HSLColor.fromAHSL(1, _hue, 0.15, 0.5).toColor(),
+                      HSLColor.fromAHSL(1, _hue, 1, 0.5).toColor(),
+                    ],
+                    onChanged: (v) => setState(() => _chromaScale = v),
+                  ),
+                  _HslSlider(
+                    label: '背景着色',
+                    value: _neutralChroma,
+                    max: 0.16,
+                    display: '${(_neutralChroma * 100).toStringAsFixed(0)}%',
+                    gradient: [
+                      HSLColor.fromAHSL(1, _hue, 0, 0.96).toColor(),
+                      HSLColor.fromAHSL(1, _hue, 0.16, 0.96).toColor(),
+                    ],
+                    onChanged: (v) => setState(() => _neutralChroma = v),
+                  ),
+                  _HslSlider(
+                    label: '整体明暗',
+                    value: _darkBias + 0.1,
+                    max: 0.2,
+                    display: _darkBias == 0
+                        ? '默认'
+                        : (_darkBias < 0 ? '偏亮' : '偏暗'),
+                    gradient: const [
+                      Color(0xFFFFFFFF),
+                      Color(0xFF808080),
+                      Color(0xFF000000),
+                    ],
+                    onChanged: (v) => setState(() => _darkBias = v - 0.1),
+                  ),
+
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: _preview,
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 42),
+                          ),
+                          child: const Text('预览'),
+                        ),
                       ),
-                      child: const Text('应用'),
-                    ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        flex: 2,
+                        child: FilledButton(
+                          onPressed: _save,
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 42),
+                          ),
+                          child: const Text('保存样式'),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 6),
                 ],
@@ -230,6 +355,8 @@ class _ThemeBodyState extends State<_ThemeBody> {
             ),
           ],
         ),
+
+        const SizedBox(height: 20),
 
         const SizedBox(height: 20),
       ],
@@ -337,10 +464,10 @@ class _ThemeSwatch extends StatelessWidget {
             width: selected ? 2 : 1,
           ),
         ),
-        padding: const EdgeInsets.all(9),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          mainAxisSize: MainAxisSize.min,
           children: [
             // 三色条：primary / container / surface
             Row(
@@ -352,19 +479,27 @@ class _ThemeSwatch extends StatelessWidget {
                 _dot(s.surfaceVariant),
               ],
             ),
-            const Spacer(),
-            Text(
-              theme.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: s.onSurface,
-              ),
+            const SizedBox(height: 5),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    theme.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10,
+                      height: 1.2,
+                      fontWeight:
+                          selected ? FontWeight.w700 : FontWeight.w500,
+                      color: s.onSurface,
+                    ),
+                  ),
+                ),
+                if (selected)
+                  Icon(Icons.check_circle_rounded, size: 11, color: s.primary),
+              ],
             ),
-            if (selected)
-              Icon(Icons.check_circle_rounded, size: 14, color: s.primary),
           ],
         ),
       ),
@@ -451,4 +586,76 @@ class _HslSlider extends StatelessWidget {
       ],
     );
   }
+}
+
+/// 已保存的自定义样式行。
+class _SavedThemeRow extends StatelessWidget {
+  const _SavedThemeRow({
+    required this.style,
+    required this.selected,
+    required this.onTap,
+    required this.onDelete,
+  });
+
+  final CustomThemeStyle style;
+  final bool selected;
+  final VoidCallback onTap;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Md3Scheme.fromSeed(
+      Color(style.seed),
+      dark: AppTheme.isDark,
+      neutralChroma: style.neutralChroma,
+      primaryChromaScale: style.primaryChromaScale,
+      darkBias: style.darkBias,
+    );
+
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(15, 11, 8, 11),
+        child: Row(
+          children: [
+            // 三色预览
+            Row(
+              children: [
+                _dot(s.primary),
+                const SizedBox(width: 3),
+                _dot(s.primaryContainer),
+                const SizedBox(width: 3),
+                _dot(s.surfaceVariant),
+              ],
+            ),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Text(
+                style.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTheme.body.copyWith(
+                  fontSize: 13.5,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                ),
+              ),
+            ),
+            if (selected)
+              Icon(Icons.check_rounded, size: 17, color: AppTheme.accent),
+            IconButton(
+              icon: Icon(Icons.close_rounded,
+                  size: 16, color: AppTheme.textTertiary),
+              onPressed: onDelete,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _dot(Color c) => Container(
+        width: 11,
+        height: 11,
+        decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+      );
 }

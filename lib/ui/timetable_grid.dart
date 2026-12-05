@@ -345,25 +345,29 @@ class ExamBlock extends StatelessWidget {
           final nameRows =
               ((c.maxHeight - 6 - reserved) / rowH).floor().clamp(1, 3);
           return Padding(
-            padding: const EdgeInsets.fromLTRB(4, 2, 2, 2),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            padding: const EdgeInsets.fromLTRB(4, 2, 4, 2),
+            child: Center(
+              child: Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
               mainAxisSize: MainAxisSize.min,
               children: [
-                // 「考试」角标
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
-                  decoration: BoxDecoration(
-                    color: colors.border,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                  child: const Text(
-                    '考试',
-                    style: TextStyle(
-                      fontSize: 7,
-                      height: 1.1,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
+                // 「考试」角标：左右居中
+                Center(
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: colors.border,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                    child: const Text(
+                      '考试',
+                      style: TextStyle(
+                        fontSize: 7,
+                        height: 1.1,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                 ),
@@ -409,6 +413,7 @@ class ExamBlock extends StatelessWidget {
                   ),
                 ],
               ],
+              ),
             ),
           );
         },

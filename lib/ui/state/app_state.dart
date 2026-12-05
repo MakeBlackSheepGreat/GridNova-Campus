@@ -126,6 +126,16 @@ class AppState extends ChangeNotifier {
       activeMd3Theme = Md3Theme.fromName(v.document!.settings.md3Theme);
       final seed = v.document!.settings.customSeedColor;
       customSeedColor = seed == null ? null : Color(seed);
+      // 自定义样式优先于预设主题
+      final ctId = v.document!.settings.activeCustomThemeId;
+      if (ctId != null) {
+        for (final s in v.document!.settings.customThemes) {
+          if (s.id == ctId) {
+            activeCustomTheme = s;
+            break;
+          }
+        }
+      }
       _vaultState = VaultState.unlocked;
       _seedDefaultSources();
       await v.save();
@@ -348,6 +358,68 @@ class AppState extends ChangeNotifier {
   bool get predictiveBack =>
       _repository?.document.settings.predictiveBack ?? true;
 
+  /// 用户保存的自定义样式。
+  List<CustomThemeStyle> get customThemes =>
+      _repository?.document.settings.customThemes ?? const [];
+
+  /// 当前选中的自定义样式（null 表示用预设）。
+  CustomThemeStyle? get currentCustomTheme {
+    final id = _repository?.document.settings.activeCustomThemeId;
+    if (id == null) return null;
+    for (final s in customThemes) {
+      if (s.id == id) return s;
+    }
+    return null;
+  }
+
+  /// 保存一套自定义样式（新增或覆盖同名）。
+  Future<void> saveCustomTheme(CustomThemeStyle style) async {
+    final repo = _repository;
+    if (repo == null) return;
+    final list = [...repo.document.settings.customThemes];
+    final idx = list.indexWhere((s) => s.id == style.id);
+    if (idx >= 0) {
+      list[idx] = style;
+    } else {
+      list.add(style);
+    }
+    repo.document.settings = repo.document.settings.copyWith(
+      customThemes: list,
+      activeCustomThemeId: style.id,
+    );
+    // 同步到全局，AppTheme.apply 下一帧就会用新参数
+    activeCustomTheme = style;
+    notifyListeners();
+    await _vault?.save();
+  }
+
+  /// 切换到某套自定义样式。
+  Future<void> selectCustomTheme(CustomThemeStyle style) async {
+    final repo = _repository;
+    if (repo == null) return;
+    repo.document.settings =
+        repo.document.settings.copyWith(activeCustomThemeId: style.id);
+    activeCustomTheme = style;
+    notifyListeners();
+    await _vault?.save();
+  }
+
+  /// 删除一套自定义样式。
+  Future<void> deleteCustomTheme(String id) async {
+    final repo = _repository;
+    if (repo == null) return;
+    final list =
+        repo.document.settings.customThemes.where((s) => s.id != id).toList();
+    final wasActive = repo.document.settings.activeCustomThemeId == id;
+    repo.document.settings = repo.document.settings.copyWith(
+      customThemes: list,
+      clearActiveCustomTheme: wasActive,
+    );
+    if (wasActive) activeCustomTheme = null;
+    notifyListeners();
+    await _vault?.save();
+  }
+
   /// 切换 MD3 主题风格。
   Future<void> setMd3Theme(Md3Theme theme) async {
     final repo = _repository;
@@ -358,6 +430,7 @@ class AppState extends ChangeNotifier {
     );
     activeMd3Theme = theme;
     customSeedColor = null;
+    activeCustomTheme = null;
     notifyListeners();
     await _vault?.save();
   }

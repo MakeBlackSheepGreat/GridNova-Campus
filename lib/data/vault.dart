@@ -22,6 +22,76 @@ import 'device_key_store.dart';
 import 'models.dart';
 
 /// 应用级设置（随保险库一起加密，不单独落明文）。
+/// 一套自定义 MD3 主题样式。
+///
+/// 用户可以从预设出发微调，也可以从零配一套，存下来随时切回。
+/// 只存参数不存推导结果——色板由 [Md3Scheme.fromSeed] 在运行时算，
+/// 这样以后调整推导算法，所有已存样式都会跟着更新。
+class CustomThemeStyle {
+  const CustomThemeStyle({
+    required this.id,
+    required this.name,
+    required this.seed,
+    this.neutralChroma = 0.06,
+    this.primaryChromaScale = 1.0,
+    this.darkBias = 0.0,
+  });
+
+  /// 稳定 id（时间戳派生），用于选中与删除。
+  final String id;
+
+  /// 用户起的名字。
+  final String name;
+
+  /// 种子色 ARGB。
+  final int seed;
+
+  /// 中性色的色度（0 = 纯灰，0.12 = 明显带色相）。
+  final double neutralChroma;
+
+  /// 强调色饱和度倍率（0.5 = 更灰，1.5 = 更艳）。
+  final double primaryChromaScale;
+
+  /// 明暗偏移（-0.1 = 整体更亮，+0.1 = 更暗）。
+  final double darkBias;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'seed': seed,
+        'neutralChroma': neutralChroma,
+        'primaryChromaScale': primaryChromaScale,
+        'darkBias': darkBias,
+      };
+
+  factory CustomThemeStyle.fromJson(Map<String, dynamic> json) =>
+      CustomThemeStyle(
+        id: json['id'] as String? ?? '',
+        name: json['name'] as String? ?? '未命名',
+        seed: (json['seed'] as num?)?.toInt() ?? 0xFF4C8DFF,
+        neutralChroma: (json['neutralChroma'] as num?)?.toDouble() ?? 0.06,
+        primaryChromaScale:
+            (json['primaryChromaScale'] as num?)?.toDouble() ?? 1.0,
+        darkBias: (json['darkBias'] as num?)?.toDouble() ?? 0.0,
+      );
+
+  CustomThemeStyle copyWith({
+    String? name,
+    int? seed,
+    double? neutralChroma,
+    double? primaryChromaScale,
+    double? darkBias,
+  }) =>
+      CustomThemeStyle(
+        id: id,
+        name: name ?? this.name,
+        seed: seed ?? this.seed,
+        neutralChroma: neutralChroma ?? this.neutralChroma,
+        primaryChromaScale: primaryChromaScale ?? this.primaryChromaScale,
+        darkBias: darkBias ?? this.darkBias,
+      );
+}
+
 class AppSettings {
   const AppSettings({
     this.activeSemesterId = '',
@@ -66,6 +136,8 @@ class AppSettings {
     this.customSeedColor,
     this.predictiveBack = true,
     this.weekendDefaultFixed = false,
+    this.customThemes = const [],
+    this.activeCustomThemeId,
   });
 
   /// 当前展示的学期 id。
@@ -177,6 +249,12 @@ class AppSettings {
   /// 自定义种子色 ARGB。非 null 时优先于 [md3Theme]。
   final int? customSeedColor;
 
+  /// 用户保存的自定义主题样式。
+  final List<CustomThemeStyle> customThemes;
+
+  /// 当前选中的自定义样式 id（null 表示用预设主题）。
+  final String? activeCustomThemeId;
+
   /// 是否已把「默认不显示周末」的旧值纠正过来。
   ///
   /// 早期版本构造函数默认 false、fromJson 默认 true，两处不一致，
@@ -229,6 +307,9 @@ class AppSettings {
     bool clearCustomSeed = false,
     bool? predictiveBack,
     bool? weekendDefaultFixed,
+    List<CustomThemeStyle>? customThemes,
+    String? activeCustomThemeId,
+    bool clearActiveCustomTheme = false,
   }) =>
       AppSettings(
         activeSemesterId: activeSemesterId ?? this.activeSemesterId,
@@ -274,6 +355,10 @@ class AppSettings {
         predictiveBack: predictiveBack ?? this.predictiveBack,
         weekendDefaultFixed:
             weekendDefaultFixed ?? this.weekendDefaultFixed,
+        customThemes: customThemes ?? this.customThemes,
+        activeCustomThemeId: clearActiveCustomTheme
+            ? null
+            : (activeCustomThemeId ?? this.activeCustomThemeId),
       );
 
   Map<String, dynamic> toJson() => {
@@ -312,6 +397,8 @@ class AppSettings {
         'customSeedColor': customSeedColor,
         'predictiveBack': predictiveBack,
         'weekendDefaultFixed': weekendDefaultFixed,
+        'customThemes': customThemes.map((e) => e.toJson()).toList(),
+        'activeCustomThemeId': activeCustomThemeId,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -357,6 +444,12 @@ class AppSettings {
         predictiveBack: json['predictiveBack'] as bool? ?? true,
         weekendDefaultFixed:
             json['weekendDefaultFixed'] as bool? ?? false,
+        customThemes: (json['customThemes'] as List?)
+                ?.map((e) =>
+                    CustomThemeStyle.fromJson((e as Map).cast<String, dynamic>()))
+                .toList() ??
+            const [],
+        activeCustomThemeId: json['activeCustomThemeId'] as String?,
       );
 }
 
