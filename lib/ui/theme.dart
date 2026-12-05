@@ -386,6 +386,16 @@ class Md3Scheme {
     // 强调色饱和度乘上倍率后再夹紧，避免调出荧光色
     final pc = (hsl.saturation * primaryChromaScale).clamp(0.0, 1.0);
 
+    // 背景色度必须比中性色度大得多，否则「换主题」在页面上看不出来。
+    //
+    // 之前 surface 直接用了 neutralChroma（6%），浅色模式下还乘了 0.5，
+    // 只剩 3%——在 HSL 里 3% 饱和度肉眼等同于纯灰，
+    // 所以切换主题时除了底栏几乎察觉不到变化。
+    //
+    // 现在背景用 neutralChroma 的 2.5 倍（默认 15%），
+    // 卡片层级再逐级递减，既有明显色调又有清晰层次。
+    final bgChroma = (neutralChroma * 2.5).clamp(0.06, 0.30);
+
     Color tone(double lightness, double chroma) {
       final sat = chroma.clamp(0.0, 1.0);
       final l = (lightness + darkBias).clamp(0.0, 1.0);
@@ -395,34 +405,38 @@ class Md3Scheme {
     if (dark) {
       return Md3Scheme(
         seed: seed,
-        primary: tone(0.80, pc.clamp(0.25, 0.85)),
-        onPrimary: tone(0.20, pc.clamp(0.25, 0.85)),
-        primaryContainer: tone(0.30, pc.clamp(0.20, 0.70)),
-        onPrimaryContainer: tone(0.90, pc.clamp(0.15, 0.50)),
-        surface: tone(0.07, neutralChroma),
-        surfaceVariant: tone(0.13, neutralChroma),
-        surfaceContainer: tone(0.11, neutralChroma),
-        surfaceContainerHigh: tone(0.16, neutralChroma),
-        outline: tone(0.30, neutralChroma * 1.5),
-        onSurface: tone(0.92, neutralChroma * 0.5),
-        onSurfaceVariant: tone(0.72, neutralChroma),
+        primary: tone(0.78, pc.clamp(0.35, 0.90)),
+        onPrimary: tone(0.16, pc.clamp(0.35, 0.90)),
+        primaryContainer: tone(0.34, pc.clamp(0.30, 0.75)),
+        onPrimaryContainer: tone(0.92, pc.clamp(0.20, 0.55)),
+        // 深色：底色压得很暗，靠色相区分主题。
+        // 明度阶梯 0.09 / 0.14 / 0.18 / 0.23 拉开层次。
+        surface: tone(0.09, bgChroma),
+        surfaceContainer: tone(0.14, bgChroma * 0.85),
+        surfaceVariant: tone(0.18, bgChroma * 0.75),
+        surfaceContainerHigh: tone(0.23, bgChroma * 0.65),
+        outline: tone(0.34, bgChroma * 0.9),
+        onSurface: tone(0.94, bgChroma * 0.25),
+        onSurfaceVariant: tone(0.74, bgChroma * 0.5),
         dark: true,
       );
     }
 
+    // 浅色：底色带明显色调（不是惨白），卡片逐级加深。
+    // 明度阶梯 0.96 / 0.93 / 0.89 / 0.85，比原来的 0.99/0.97 层次清楚得多。
     return Md3Scheme(
       seed: seed,
-      primary: tone(0.42, pc.clamp(0.35, 0.90)),
+      primary: tone(0.40, pc.clamp(0.45, 0.95)),
       onPrimary: tone(0.99, 0.05),
-      primaryContainer: tone(0.90, pc.clamp(0.20, 0.65)),
-      onPrimaryContainer: tone(0.20, pc.clamp(0.30, 0.80)),
-      surface: tone(0.99, neutralChroma * 0.5),
-      surfaceVariant: tone(0.96, neutralChroma),
-      surfaceContainer: tone(0.97, neutralChroma * 0.8),
-      surfaceContainerHigh: tone(0.93, neutralChroma),
-      outline: tone(0.78, neutralChroma * 1.5),
-      onSurface: tone(0.12, neutralChroma),
-      onSurfaceVariant: tone(0.38, neutralChroma * 1.2),
+      primaryContainer: tone(0.86, pc.clamp(0.35, 0.75)),
+      onPrimaryContainer: tone(0.18, pc.clamp(0.45, 0.90)),
+      surface: tone(0.96, bgChroma),
+      surfaceContainer: tone(0.93, bgChroma * 0.85),
+      surfaceVariant: tone(0.89, bgChroma * 0.7),
+      surfaceContainerHigh: tone(0.85, bgChroma * 0.6),
+      outline: tone(0.72, bgChroma * 0.8),
+      onSurface: tone(0.13, bgChroma * 0.6),
+      onSurfaceVariant: tone(0.40, bgChroma * 0.9),
       dark: false,
     );
   }
@@ -628,7 +642,10 @@ class AppTheme {
     final s = _heroSeed ??
         Md3Scheme.fromSeed(
           customSeedColor ?? activeMd3Theme.seed,
-          dark: true,
+          dark: isDark,
+          neutralChroma: activeCustomTheme?.neutralChroma ?? 0.06,
+          primaryChromaScale: activeCustomTheme?.primaryChromaScale ?? 1.0,
+          darkBias: activeCustomTheme?.darkBias ?? 0.0,
         );
     final scheme = ColorScheme.fromSeed(
       seedColor: s.seed,
@@ -779,10 +796,16 @@ class AppTheme {
 
   static ThemeData light({bool predictiveBack = true}) {
     // 用 MD3 推导出的色板。
-    final s = _heroSeed ?? Md3Scheme.fromSeed(
-      customSeedColor ?? activeMd3Theme.seed,
-      dark: false,
-    );
+    // 用 isDark 而不是写死 false：apply 已经按实际亮度算过一次，
+    // 这里再写死会和它打架（比如系统切到深色但 isDark 还是 false）。
+    final s = _heroSeed ??
+        Md3Scheme.fromSeed(
+          customSeedColor ?? activeMd3Theme.seed,
+          dark: isDark,
+          neutralChroma: activeCustomTheme?.neutralChroma ?? 0.06,
+          primaryChromaScale: activeCustomTheme?.primaryChromaScale ?? 1.0,
+          darkBias: activeCustomTheme?.darkBias ?? 0.0,
+        );
     final scheme = ColorScheme.fromSeed(
       seedColor: s.seed,
       brightness: Brightness.light,
@@ -805,6 +828,25 @@ class AppTheme {
       scaffoldBackgroundColor: s.surface,
       canvasColor: s.surface,
       pageTransitionsTheme: _transitions(predictiveBack),
+      // 浅色模式下状态栏图标必须是深色，否则白底白字看不见
+      appBarTheme: AppBarTheme(
+        backgroundColor: s.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        centerTitle: false,
+        systemOverlayStyle: const SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.dark,
+          statusBarBrightness: Brightness.light,
+        ),
+      ),
+      // 底栏跟随 MD3 容器色，不再用 ColorScheme 的默认值
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: s.surfaceContainer,
+        indicatorColor: s.primary.withValues(alpha: 0.18),
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+      ),
     );
   }
 

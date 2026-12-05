@@ -1,7 +1,27 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- The INTERNET permission is required for development. Specifically,
-         the Flutter tool needs it to communicate with the running application
-         to allow setting breakpoints, to provide hot reload, etc.
-    -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- INTERNET 是 Flutter 工具热重载与调试所必需 -->
     <uses-permission android:name="android.permission.INTERNET"/>
+
+    <!--
+        调试包专用的额外能力，release 包不会继承。
+
+        android:debuggable 由 build.gradle.kts 的 isDebuggable 控制，
+        不在这里重复声明（会触发编译警告）。
+
+        tools:replace 是必需的：main 的 Manifest 已经声明了 label 和
+        usesCleartextTraffic，这里要覆盖它们，必须显式声明替换，
+        否则 Manifest 合并会报冲突。
+    -->
+    <application
+        android:label="西科小格子 Dbg"
+        android:extractNativeLibs="true"
+        android:usesCleartextTraffic="true"
+        android:allowBackup="true"
+        tools:replace="android:label, android:usesCleartextTraffic, android:allowBackup">
+        <!--
+            允许通过 adb 备份应用数据，用于取出 DebugRecorder 的抓取快照。
+            vault.sbk 仍是密文，备份出来也解不开。
+        -->
+    </application>
 </manifest>

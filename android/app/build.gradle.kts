@@ -74,9 +74,15 @@ android {
             isDebuggable = true
             isMinifyEnabled = false
 
-            // 允许通过 adb 备份应用数据（vault.sbk 仍是密文，这里只是为了
-            // 便于把抓取到的调试快照取出，见 DebugRecorder）。
-            resValue("string", "app_name", "SWUST Black Dbg")
+            resValue("string", "app_name", "西科小格子 Dbg")
+
+            // 关闭 R8：保留完整符号，堆栈可读，便于定位问题。
+            // release 变体单独开启，两者互不影响。
+            isMinifyEnabled = false
+            isShrinkResources = false
+
+            // JNI 可调试，native 层能挂调试器
+            isJniDebuggable = true
         }
         release {
             // 有正式 keystore 就用它，否则退回 debug 签名（可直接安装，不能上架）。
