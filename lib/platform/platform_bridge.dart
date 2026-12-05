@@ -1,0 +1,283 @@
+/// 平台能力桥接（Dart 侧）。
+///
+/// 对应 Android 的 [PlatformBridge]，把通知、权限、日历、实时活动
+/// 四块能力包装成类型安全的 API。
+///
+/// **非 Android 平台全部降级为 no-op**：iOS / 桌面端没有对应的
+/// 平台实现，调用返回 false / 空值，UI 据此显示「当前平台不支持」。
+library;
+
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
+/// 权限状态快照。
+class PlatformPermissions {
+  const PlatformPermissions({
+    required this.notifications,
+    required this.exactAlarm,
+    required this.batteryOptimization,
+    required this.calendar,
+  });
+
+  final bool notifications;
+  final bool exactAlarm;
+  final bool batteryOptimization;
+  final bool calendar;
+
+  static const none = PlatformPermissions(
+    notifications: false,
+    exactAlarm: false,
+    batteryOptimization: false,
+    calendar: false,
+  );
+
+  factory PlatformPermissions.fromMap(Map<Object?, Object?> m) =>
+      PlatformPermissions(
+        notifications: m['notifications'] as bool? ?? false,
+        exactAlarm: m['exactAlarm'] as bool? ?? false,
+        batteryOptimization: m['batteryOptimization'] as bool? ?? false,
+        calendar: m['calendar'] as bool? ?? false,
+      );
+}
+
+/// 一条待排的提醒。
+class ReminderSpec {
+  const ReminderSpec({
+    required this.id,
+    required this.triggerAt,
+    required this.channel,
+    required this.title,
+    required this.body,
+    this.subText,
+  });
+
+  final int id;
+  final DateTime triggerAt;
+
+  /// `class` 或 `exam`。
+  final String channel;
+  final String title;
+  final String body;
+  final String? subText;
+
+  Map<String, Object?> toMap() => {
+        'id': id,
+        'at': triggerAt.millisecondsSinceEpoch,
+        'channel': channel == 'exam' ? 'swust_exam_reminder' : 'swust_class_reminder',
+        'title': title,
+        'body': body,
+        if (subText != null) 'subText': subText,
+      };
+}
+
+/// 一条要写进日历的课程事件。
+class CalendarEventSpec {
+  const CalendarEventSpec({
+    required this.name,
+    required this.start,
+    required this.minutes,
+    required this.weeks,
+    this.location,
+    this.teacher,
+  });
+
+  final String name;
+  final DateTime start;
+  final int minutes;
+  final List<int> weeks;
+  final String? location;
+  final String? teacher;
+
+  Map<String, Object?> toMap() => {
+        'name': name,
+        'start': start.millisecondsSinceEpoch,
+        'minutes': minutes,
+        'weeks': weeks,
+        if (location != null) 'location': location,
+        if (teacher != null) 'teacher': teacher,
+      };
+}
+
+class PlatformBridge {
+  PlatformBridge._();
+
+  static const _channel = MethodChannel('cn.swust.black/platform');
+
+  /// 是否在 Android 上（其他平台全部降级）。
+  static bool get supported => !kIsWeb && Platform.isAndroid;
+
+  /// 读取权限状态。
+  static Future<PlatformPermissions> permissions() async {
+    if (!supported) return PlatformPermissions.none;
+    try {
+      final r = await _channel.invokeMethod<Map<Object?, Object?>>('permissionStatus');
+      if (r == null) return PlatformPermissions.none;
+      return PlatformPermissions.fromMap(r);
+    } catch (e) {
+      debugPrint('[platform] permissionStatus 失败: $e');
+      return PlatformPermissions.none;
+    }
+  }
+
+  /// 申请通知权限（Android 13+ 弹系统窗）。
+  static Future<bool> requestNotifications() async {
+    if (!supported) return false;
+    try {
+      return await _channel.invokeMethod<bool>('requestNotifications') ?? false;
+    } catch (e) {
+      debugPrint('[platform] requestNotifications 失败: $e');
+      return false;
+    }
+  }
+
+  /// 跳到系统设置申请精确闹钟权限。
+  ///
+  /// 注意：这个 API 没有运行时弹窗，只能跳设置页，用户返回后
+  /// 需要重新调 [permissions] 查询实际结果。
+  static Future<void> requestExactAlarm() async {
+    if (!supported) return;
+    try {
+      await _channel.invokeMethod<bool>('requestExactAlarm');
+    } catch (e) {
+      debugPrint('[platform] requestExactAlarm 失败: $e');
+    }
+  }
+
+  /// 请求加入电池优化白名单。
+  static Future<void> requestIgnoreBattery() async {
+    if (!supported) return;
+    try {
+      await _channel.invokeMethod<bool>('requestIgnoreBattery');
+    } catch (e) {
+      debugPrint('[platform] requestIgnoreBattery 失败: $e');
+    }
+  }
+
+  /// 申请日历读写权限。
+  static Future<bool> requestCalendar() async {
+    if (!supported) return false;
+    try {
+      return await _channel.invokeMethod<bool>('requestCalendar') ?? false;
+    } catch (e) {
+      debugPrint('[platform] requestCalendar 失败: $e');
+      return false;
+    }
+  }
+
+  /// 用新的提醒列表替换全部已排任务。
+  ///
+  /// 返回实际排成功的条数。
+  static Future<int> scheduleReminders(List<ReminderSpec> reminders) async {
+    if (!supported) return 0;
+    try {
+      final r = await _channel.invokeMethod<int>('scheduleReminders', {
+        'reminders': reminders.map((e) => e.toMap()).toList(),
+      });
+      return r ?? 0;
+    } catch (e) {
+      debugPrint('[platform] scheduleReminders 失败: $e');
+      return 0;
+    }
+  }
+
+  /// 取消全部提醒。
+  static Future<void> cancelReminders() async {
+    if (!supported) return;
+    try {
+      await _channel.invokeMethod<bool>('cancelReminders');
+    } catch (e) {
+      debugPrint('[platform] cancelReminders 失败: $e');
+    }
+  }
+
+  /// 导出课程到系统日历。
+  ///
+  /// 返回写入的事件数；-1 表示没有权限。
+  static Future<int> exportCalendar(List<CalendarEventSpec> events) async {
+    if (!supported) return -1;
+    try {
+      final json = _eventsToJson(events);
+      final r = await _channel.invokeMethod<int>('calendarExport', {
+        'events': json,
+      });
+      return r ?? 0;
+    } catch (e) {
+      debugPrint('[platform] calendarExport 失败: $e');
+      return -1;
+    }
+  }
+
+  /// 清空导出到日历的内容。
+  static Future<bool> clearCalendar() async {
+    if (!supported) return false;
+    try {
+      return await _channel.invokeMethod<bool>('calendarClear') ?? false;
+    } catch (e) {
+      debugPrint('[platform] calendarClear 失败: $e');
+      return false;
+    }
+  }
+
+  /// 开始一个实时活动。
+  static Future<bool> startLiveUpdate({
+    required String title,
+    required String subtitle,
+    required DateTime startedAt,
+    required DateTime endsAt,
+  }) async {
+    if (!supported) return false;
+    try {
+      return await _channel.invokeMethod<bool>('liveUpdateStart', {
+        'title': title,
+        'subtitle': subtitle,
+        'startedAt': startedAt.millisecondsSinceEpoch,
+        'endsAt': endsAt.millisecondsSinceEpoch,
+      }) ?? false;
+    } catch (e) {
+      debugPrint('[platform] liveUpdateStart 失败: $e');
+      return false;
+    }
+  }
+
+  /// 结束实时活动。
+  static Future<void> stopLiveUpdate() async {
+    if (!supported) return;
+    try {
+      await _channel.invokeMethod<bool>('liveUpdateStop');
+    } catch (e) {
+      debugPrint('[platform] liveUpdateStop 失败: $e');
+    }
+  }
+
+  /// 当前设备是否可能支持实时活动（API 36+）。
+  static Future<bool> liveUpdateSupported() async {
+    if (!supported) return false;
+    try {
+      return await _channel.invokeMethod<bool>('liveUpdateSupported') ?? false;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /// 手工拼 JSON，避免为这点数据引入 dart:convert 的开销无关紧要，
+  /// 但 Kotlin 侧用 org.json 解析，格式必须严格。
+  static String _eventsToJson(List<CalendarEventSpec> events) {
+    final items = events.map((e) {
+      final parts = <String>[
+        '"name":${_q(e.name)}',
+        '"start":${e.start.millisecondsSinceEpoch}',
+        '"minutes":${e.minutes}',
+        '"weeks":[${e.weeks.join(',')}]',
+        if (e.location != null) '"location":${_q(e.location!)}',
+        if (e.teacher != null) '"teacher":${_q(e.teacher!)}',
+      ];
+      return '{${parts.join(',')}}';
+    });
+    return '[${items.join(',')}]';
+  }
+
+  static String _q(String s) =>
+      '"${s.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('\n', '\\n')}"';
+}

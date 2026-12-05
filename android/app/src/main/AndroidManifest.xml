@@ -3,6 +3,18 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
 
+    <!-- 上课/考试提醒。Android 13+ 需要运行时申请。 -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- 精确闹钟：Android 12+ 需要单独授权，否则提醒可能延迟 -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <!-- 开机后重排提醒（系统重启会清空所有 alarm） -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- 请求加入电池优化白名单 -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+    <!-- 导出课程到系统日历 -->
+    <uses-permission android:name="android.permission.READ_CALENDAR"/>
+    <uses-permission android:name="android.permission.WRITE_CALENDAR"/>
+
     <application
         android:label="西科小格子"
         android:name="${applicationName}"
@@ -15,6 +27,11 @@
             或使用校内自签证书。关闭明文流量会导致同步完全不可用。
             本应用不承载支付与第三方账号，明文流量仅限于用户自己配置的校内地址。
         -->
+        <!-- 提醒触发接收器。不导出：只接收本应用排的 alarm。 -->
+        <receiver
+            android:name=".ReminderScheduler$Receiver"
+            android:exported="false" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

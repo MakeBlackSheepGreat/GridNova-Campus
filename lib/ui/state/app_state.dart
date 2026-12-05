@@ -22,6 +22,7 @@ import '../../fetch/adapter.dart';
 import '../../fetch/registry.dart';
 import '../../net/session.dart';
 import '../../sync/sync_engine.dart';
+import '../../sync/reminder_service.dart';
 
 class AppState extends ChangeNotifier {
   AppState({Vault? vault}) : _vault = vault;
@@ -98,8 +99,38 @@ class AppState extends ChangeNotifier {
     // 失败静默——用户没有主动触发，不该弹错误。
     Future<void>.delayed(const Duration(seconds: 3), () {
       if (!_initialized) return;
+      // 启动就重排提醒：系统重启会清空所有 alarm，
+      // 每次启动重排一遍最省心。
+      rescheduleReminders();
       _maybeAutoSync();
     });
+  }
+
+  /// 重排上课与考试提醒。
+  ///
+  /// 在同步完成后、设置变更后、启动时各调一次。
+  /// 失败静默——提醒排不上不该影响主流程。
+  Future<int> rescheduleReminders() async {
+    final repo = _repository;
+    if (repo == null) return 0;
+    try {
+      final n = await ReminderService.reschedule(
+        repo: repo,
+        semester: semester,
+        enabled: notificationsEnabled,
+        beforeMinutes: notifyBeforeMinutes,
+        examBeforeMinutes: notifyExamBeforeMinutes,
+        notifyOnExamDay: notifyOnExamDay,
+        quietHoursEnabled: quietHoursEnabled,
+        quietStart: quietHoursStart,
+        quietEnd: quietHoursEnd,
+      );
+      debugPrint('[reminders] 已排 $n 条');
+      return n;
+    } catch (e) {
+      debugPrint('[reminders] 排程失败: $e');
+      return 0;
+    }
   }
 
   /// 每周首次启动的静默轻量同步。
@@ -502,8 +533,24 @@ class AppState extends ChangeNotifier {
     // 同步到全局，让 scaleDuration / hapticClick 立刻用新值
     globalAnimationSpeed = repo.document.settings.animationSpeed;
     globalHapticStrength = repo.document.settings.hapticStrength;
+    pageTransition = repo.document.settings.pageTransition;
+    showScrollIndicator = repo.document.settings.showScrollIndicator;
+    bounceEffect = repo.document.settings.bounceEffect;
     notifyListeners();
     await _vault?.save();
+
+    // 通知相关设置变了就重排提醒：
+    // 开关、提前量、免打扰都会影响排程结果
+    final touchedNotification = notificationsEnabled != null ||
+        notifyBeforeMinutes != null ||
+        notifyOnExamDay != null ||
+        notifyExamBeforeMinutes != null ||
+        quietHoursEnabled != null ||
+        quietHoursStart != null ||
+        quietHoursEnd != null;
+    if (touchedNotification) {
+      await rescheduleReminders();
+    }
   }
 
   /// 是否启用预测性返回手势。

@@ -13,6 +13,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../platform/platform_bridge.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
 
@@ -41,8 +42,32 @@ class NotificationPage extends StatelessWidget {
   }
 }
 
-class _Body extends StatelessWidget {
+class _Body extends StatefulWidget {
   const _Body();
+
+  @override
+  State<_Body> createState() => _BodyState();
+}
+
+class _BodyState extends State<_Body> {
+  /// 平台权限的真实状态（非 Android 平台全是 false）。
+  PlatformPermissions _perm = PlatformPermissions.none;
+  bool _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshPermissions();
+  }
+
+  Future<void> _refreshPermissions() async {
+    final p = await PlatformBridge.permissions();
+    if (!mounted) return;
+    setState(() {
+      _perm = p;
+      _loaded = true;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,6 +79,17 @@ class _Body extends StatelessWidget {
       children: [
         // ── 权限 ──
         const _Label('权限'),
+        if (!_loaded)
+          Padding(
+            padding: const EdgeInsets.only(left: 2, bottom: 10),
+            child: Text(
+              '正在读取权限状态…',
+              style: AppTheme.caption.copyWith(
+                fontSize: 10.5,
+                color: AppTheme.textTertiary,
+              ),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.only(left: 2, bottom: 10),
           child: Text(
@@ -70,24 +106,36 @@ class _Body extends StatelessWidget {
             icon: Icons.notifications_active_outlined,
             title: '通知权限',
             desc: '允许应用发送提醒',
-            granted: s.notificationsEnabled,
-            onTap: () => _toast(context, '请在系统设置中允许「西科小格子」发送通知'),
+            granted: _perm.notifications,
+            onTap: () async {
+              await PlatformBridge.requestNotifications();
+              await _refreshPermissions();
+            },
           ),
           _Divider(),
           _Permission(
             icon: Icons.alarm_rounded,
             title: '精确闹钟',
             desc: 'Android 12+ 需要单独授权，否则提醒可能延迟几分钟',
-            granted: s.exactAlarmEnabled,
-            onTap: () => upd(exactAlarmEnabled: true),
+            granted: _perm.exactAlarm,
+            onTap: () async {
+              await PlatformBridge.requestExactAlarm();
+              // 跳设置页回来后稍等一下再查状态
+              await Future<void>.delayed(const Duration(seconds: 1));
+              await _refreshPermissions();
+            },
           ),
           _Divider(),
           _Permission(
             icon: Icons.battery_saver_rounded,
             title: '忽略电池优化',
             desc: '不加白名单的话，系统会在后台杀掉提醒任务',
-            granted: s.batteryOptimizationIgnored,
-            onTap: () => upd(batteryOptimizationIgnored: true),
+            granted: _perm.batteryOptimization,
+            onTap: () async {
+              await PlatformBridge.requestIgnoreBattery();
+              await Future<void>.delayed(const Duration(seconds: 1));
+              await _refreshPermissions();
+            },
           ),
         ]),
 
@@ -263,14 +311,87 @@ class _Body extends StatelessWidget {
 
   Future<void> _exportCalendar(BuildContext context, bool enabled) async {
     final s = context.read<AppState>();
+
     if (!enabled) {
+      await PlatformBridge.clearCalendar();
       await s.updateInteraction(calendarExportEnabled: false);
+      if (!context.mounted) return;
+      _toast(context, '已从日历移除课程');
       return;
     }
-    // 真正的写入需要平台通道，这里先记录状态并提示。
+
+    // 先要日历权限
+    if (!_perm.calendar) {
+      await PlatformBridge.requestCalendar();
+      await _refreshPermissions();
+      if (!context.mounted) return;
+      if (!_perm.calendar) {
+        _toast(context, '需要日历权限才能导出');
+        return;
+      }
+    }
+
+    final repo = s.repository;
+    final sem = s.semester;
+    if (repo == null || sem == null) {
+      if (!context.mounted) return;
+      _toast(context, '还没有学期数据');
+      return;
+    }
+
+    // 把课表转成日历事件：每个「课程+星期+节次」一条，
+    // 用 RRULE 按周重复（连续周）或逐周写入（不连续周）。
+    final events = <CalendarEventSpec>[];
+    for (final session in repo.sessionsOf(sem.id)) {
+      final course = repo.courseById(session.courseId);
+      if (course == null) continue;
+
+      final slot = repo.document.settings.schedule.slotAt(session.startSlot);
+      final endSlot = repo.document.settings.schedule.slotAt(session.endSlot);
+      final parts = slot.start.split(':');
+      if (parts.length < 2) continue;
+      final h = int.tryParse(parts[0]) ?? 0;
+      final m = int.tryParse(parts[1]) ?? 0;
+
+      // 第一周对应的那天
+      final firstWeek = session.weeks.isEmpty
+          ? 1
+          : (session.weeks.toList()..sort()).first;
+      final day = sem.dateOf(firstWeek, session.weekday);
+      final start = DateTime(day.year, day.month, day.day, h, m);
+
+      final minutes = _minutesBetween(slot.start, endSlot.end);
+      events.add(CalendarEventSpec(
+        name: course.name,
+        start: start,
+        minutes: minutes,
+        weeks: session.weeks.isEmpty
+            ? List.generate(sem.totalWeeks, (i) => i + 1)
+            : session.weeks.toList(),
+        location: session.location,
+        teacher: course.teacher,
+      ));
+    }
+
+    final n = await PlatformBridge.exportCalendar(events);
+    if (!context.mounted) return;
+    if (n < 0) {
+      _toast(context, '没有日历权限，无法导出');
+      return;
+    }
     await s.updateInteraction(calendarExportEnabled: true);
     if (!context.mounted) return;
-    _toast(context, '已标记导出。实际写入日历需要真机验证');
+    _toast(context, '已导出 $n 个课程到日历');
+  }
+
+  /// 两个 HH:mm 之间差多少分钟。
+  int _minutesBetween(String a, String b) {
+    final pa = a.split(':');
+    final pb = b.split(':');
+    if (pa.length < 2 || pb.length < 2) return 45;
+    final ma = (int.tryParse(pa[0]) ?? 0) * 60 + (int.tryParse(pa[1]) ?? 0);
+    final mb = (int.tryParse(pb[0]) ?? 0) * 60 + (int.tryParse(pb[1]) ?? 0);
+    return (mb - ma).clamp(15, 240);
   }
 
   void _toast(BuildContext context, String msg) {
