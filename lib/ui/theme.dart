@@ -52,18 +52,18 @@ enum CoursePalette {
 
   /// 晨雾：低饱和莫兰迪灰调，长时间看不刺眼。
   mist('晨雾', [
-    Color(0xFF9B8FB4),
-    Color(0xFF7FA8A0),
-    Color(0xFFC49A8A),
-    Color(0xFF8E9AB8),
-    Color(0xFFB08FA8),
-    Color(0xFF8FA88B),
-    Color(0xFFC4A882),
-    Color(0xFF7E92A8),
-    Color(0xFFA88F9B),
-    Color(0xFF9AA88F),
-    Color(0xFFB89A9A),
-    Color(0xFF8B9AA8),
+    Color(0xFF856FB8),
+    Color(0xFF56B3A4),
+    Color(0xFFC78E75),
+    Color(0xFF576CA8),
+    Color(0xFFC482B3),
+    Color(0xFF5B9D4D),
+    Color(0xFFD4B991),
+    Color(0xFF4E83A6),
+    Color(0xFFD39CB6),
+    Color(0xFF698D49),
+    Color(0xFFB24D4D),
+    Color(0xFF545298),
   ]),
 
   /// 涪江：蓝青系，取自流经学校的涪江。
@@ -607,6 +607,7 @@ class AppTheme {
   /// （推导出的色板在极端种子色下可能偏灰，默认值更稳）。
   static void apply(Brightness brightness) {
     final dark = brightness == Brightness.dark;
+
     isDark = dark;
 
     final ct = activeCustomTheme;
@@ -649,15 +650,14 @@ class AppTheme {
 
 
   static ThemeData dark({bool predictiveBack = true}) {
-    // 同 light：用 MD3 推导出的角色色。
-    final s = _heroSeed ??
-        Md3Scheme.fromSeed(
-          customSeedColor ?? activeMd3Theme.seed,
-          dark: isDark,
-          neutralChroma: activeCustomTheme?.neutralChroma ?? 0.06,
-          primaryChromaScale: activeCustomTheme?.primaryChromaScale ?? 1.0,
-          darkBias: activeCustomTheme?.darkBias ?? 0.0,
-        );
+    // 同 light：按 dark 独立推导，不读 _heroSeed。
+    final s = Md3Scheme.fromSeed(
+      customSeedColor ?? activeMd3Theme.seed,
+      dark: true,
+      neutralChroma: activeCustomTheme?.neutralChroma ?? 0.06,
+      primaryChromaScale: activeCustomTheme?.primaryChromaScale ?? 1.0,
+      darkBias: activeCustomTheme?.darkBias ?? 0.0,
+    );
     final scheme = ColorScheme.fromSeed(
       seedColor: s.seed,
       brightness: Brightness.dark,
@@ -814,16 +814,21 @@ class AppTheme {
 
   static ThemeData light({bool predictiveBack = true}) {
     // 用 MD3 推导出的色板。
-    // 用 isDark 而不是写死 false：apply 已经按实际亮度算过一次，
-    // 这里再写死会和它打架（比如系统切到深色但 isDark 还是 false）。
-    final s = _heroSeed ??
-        Md3Scheme.fromSeed(
-          customSeedColor ?? activeMd3Theme.seed,
-          dark: isDark,
-          neutralChroma: activeCustomTheme?.neutralChroma ?? 0.06,
-          primaryChromaScale: activeCustomTheme?.primaryChromaScale ?? 1.0,
-          darkBias: activeCustomTheme?.darkBias ?? 0.0,
-        );
+    // 自己按 light 推导，不读 _heroSeed。
+    //
+    // _heroSeed 是 apply() 最后一次写入的色板，只对应「当前生效的亮度」。
+    // 但 MaterialApp 在主题切换动画期间会同时渲染 theme 和 darkTheme
+    // 两棵树，如果两边都读同一个 _heroSeed，过渡期就会一深一浅错配——
+    // 这就是「切换浅色/深色时出现奇怪的错色，必须重进才好」的原因。
+    //
+    // 现在两棵树各自按自己的亮度推导，互不干扰。
+    final s = Md3Scheme.fromSeed(
+      customSeedColor ?? activeMd3Theme.seed,
+      dark: false,
+      neutralChroma: activeCustomTheme?.neutralChroma ?? 0.06,
+      primaryChromaScale: activeCustomTheme?.primaryChromaScale ?? 1.0,
+      darkBias: activeCustomTheme?.darkBias ?? 0.0,
+    );
     final scheme = ColorScheme.fromSeed(
       seedColor: s.seed,
       brightness: Brightness.light,
