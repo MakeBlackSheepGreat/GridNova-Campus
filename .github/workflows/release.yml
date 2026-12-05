@@ -428,12 +428,24 @@ jobs:
           gh release view "$TAG" >/dev/null 2>&1 && EXISTS=1 || EXISTS=0
 
           if [ "$EXISTS" = "1" ]; then
-            # Release 已存在（比如重打 tag）→ 只更新正文，产物已上传
+            # Release 已存在（重打 tag）→ 正文和产物都要更新。
             #
-            # softprops/action-gh-release 在 Release 已存在且 tag 指向的
-            # commit 没变时不会更新正文，所以这里直接用 gh edit。
+            # 只 gh edit 是不够的：它只改正文，旧 asset 会一直留着。
+            # 之前就是这样——正文更新了，但 APK 还是上一次的，
+            # 用户下到的仍是 debug 签名版本。
             gh release edit "$TAG" --notes-file "$RUNNER_TEMP/release_body.md"
             echo "已更新 $TAG 的正文"
+
+            # 删掉同名旧 asset 再传新的
+            gh release view "$TAG" --json assets --jq '.assets[].name' | while read -r name; do
+              case "$name" in
+                *.apk|*.zip|*.tar.gz)
+                  gh release delete-asset "$TAG" "$name" --yes || true
+                  ;;
+              esac
+            done
+            gh release upload "$TAG" dist/*.apk dist/*.zip dist/*.tar.gz --clobber
+            echo "已替换 $TAG 的产物"
           else
             gh release create "$TAG" \
               --title "西科小格子 $TAG" \
