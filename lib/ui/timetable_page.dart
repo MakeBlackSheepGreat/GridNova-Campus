@@ -68,15 +68,43 @@ class _TimetablePageState extends State<TimetablePage>
     _displayWeek = ValueNotifier<int>(1);
     // 时间栏反向补偿用：记录 PageView 的连续位移。
     _pageController.addListener(_onPageScroll);
-    // 首帧后跳到当前周，避免总是从第 1 周开始
+
+    // 首帧后跳到当前周，避免总是从第 1 周开始。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final w = context.read<AppState>().selectedWeek;
-      _displayWeek.value = w;
-      if (_pageController.hasClients && w > 1) {
-        _pageController.jumpToPage(w - 1);
-      }
+      _syncToSelectedWeek(animate: false);
     });
+  }
+
+  /// 把 PageView 和 _displayWeek 对齐到 AppState.selectedWeek。
+  ///
+  /// 为什么需要这个方法：initState 时数据往往还没加载完
+  ///（保险库刚打开、或正在同步），selectedWeek 还是初始值 1。
+  /// 等同步完成、selectedWeek 变成真实周次（比如 14）时，
+  /// PageController 不会自己跟过去——表现就是
+  /// 「周次标签显示第 14 周，课表却停在第 1 周，滑一下才正常」。
+  ///
+  /// 所以除了首帧调一次，还要在 selectedWeek 变化时再调。
+  void _syncToSelectedWeek({bool animate = false}) {
+    if (!mounted || !_pageController.hasClients) return;
+    final target = context.read<AppState>().selectedWeek;
+    if (target <= 0) return;
+
+    if (_displayWeek.value != target) {
+      _displayWeek.value = target;
+    }
+    final current = _pageController.page?.round();
+    if (current == target - 1) return;
+
+    if (animate) {
+      _pageController.animateToPage(
+        target - 1,
+        duration: scaleDuration(const Duration(milliseconds: 260)),
+        curve: Curves.easeOutCubic,
+      );
+    } else {
+      _pageController.jumpToPage(target - 1);
+    }
   }
 
   @override
@@ -121,6 +149,10 @@ class _TimetablePageState extends State<TimetablePage>
     state.selectWeek(target);
   }
 
+  /// 上一次见到的 selectedWeek / 学期，用来判断是否需要同步 PageView。
+  int _lastSyncedWeek = 0;
+  String? _lastSyncedSemesterId;
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
@@ -128,6 +160,26 @@ class _TimetablePageState extends State<TimetablePage>
     final semester = state.semester;
     final showWeekend = state.showWeekend;
     final days = showWeekend ? 7 : 5;
+
+    // 三种情况都需要把 PageView 对齐到当前周：
+    //   1. selectedWeek 变了（用户点周次条、或同步后重新推算）
+    //   2. 课表刚出现（首次同步完成，之前是空态）
+    //   3. 学期切换了（周次体系整个变了）
+    //
+    // 之前只处理了首帧一次，所以「同步完成后课表停在第 1 周、
+    // 周次标签却显示第 14 周」——必须手动滑一下才对。
+    //
+    // 用 postFrameCallback 是因为 build 期间不能改 controller 位置。
+    final needsSync = state.hasTimetable &&
+        (state.selectedWeek != _lastSyncedWeek ||
+            semester?.id != _lastSyncedSemesterId);
+    if (needsSync) {
+      _lastSyncedWeek = state.selectedWeek;
+      _lastSyncedSemesterId = semester?.id;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _syncToSelectedWeek();
+      });
+    }
 
     if (!state.hasTimetable) {
       // 按当前所处的阶段给出不同的下一步，而不是永远只让人"去配置"。
