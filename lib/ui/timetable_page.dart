@@ -384,15 +384,24 @@ class _TimetablePageState extends State<TimetablePage>
         if (items.isEmpty) continue;
 
         final first = items.first.$2;
+
+        // 严格贴合网格。
+        //
+        // 之前上下各缩了一点（top + 1.5、bottom - 3），
+        // 而背景线画在 slotOffset(i) + slotHeight - 0.5，
+        // 两者对不上，格子看起来就不是均分的。
+        // 现在上下边都取网格的精确边界，只留 0.5px 避免盖住虚线。
         final top = slotOffset(first.startSlot, slotHeight, bandGap);
-        final bottom = slotOffset(first.endSlot + 1, slotHeight, bandGap) - 3;
-        final height = (bottom - top).clamp(24.0, double.infinity);
-        final left = (day - 1) * colWidth + 3;
-        final width = colWidth - 6;
+        final bottom = slotOffset(first.endSlot + 1, slotHeight, bandGap);
+        final height = bottom - top - 1;
+
+        // 左右也只留 0.5px 给纵向虚线。
+        final left = (day - 1) * colWidth + 0.5;
+        final width = colWidth - 1;
 
         blocks.add(Positioned(
           left: left,
-          top: top + 1.5,
+          top: top + 0.5,
           width: width,
           height: height,
           child: items.length > 1

@@ -176,26 +176,35 @@ class CourseBlock extends StatelessWidget {
                     //   1. 地点独占一行，字号按宽度反推，保证整条放得下
                     //   2. 剩下的高度全给课程名
                     //   3. 实验项目（topic）不在格子里显示，只在详情弹窗给
-                    final usable = constraints.maxWidth - (dense ? 8 : 9);
+                    // 文本可用宽度。扣掉左右 padding（4 + 2）再留 2px 余量。
+                    final usable = constraints.maxWidth - 8;
 
                     final hasLoc = showLocation &&
                         session.location != null &&
                         session.location!.isNotEmpty;
                     final locText = hasLoc ? '@${session.location!}' : '';
 
-                    // 按字符宽度反推字号：中文≈1em，数字/符号≈0.55em
+                    // 按字符宽度反推字号。
+                    //
+                    // 估算系数要偏保守（宁可算宽一点，字号小一点）：
+                    //   中日韩字符 ≈ 1.0em
+                    //   半角字符   ≈ 0.62em（数字在小字号下偏宽）
+                    // 之前半角用 0.55，长地点会算窄，结果被截断。
                     double fitFontSize(String text, double maxSize, double minSize) {
                       if (text.isEmpty) return maxSize;
                       var units = 0.0;
                       for (final ch in text.runes) {
-                        units += ch < 128 ? 0.55 : 1.0;
+                        units += ch < 128 ? 0.62 : 1.0;
                       }
                       if (units <= 0) return maxSize;
                       return (usable / units).clamp(minSize, maxSize);
                     }
 
+                    // 地点字号：下限 6.5，保证长地点（如「@东6教学楼E5-07
+                    // 软件项目开发与实践实验室」）也能一行放全。
+                    // 不换行、不省略——地点是必须看全的信息。
                     final locSize = hasLoc
-                        ? fitFontSize(locText, locationFontSize, 8.5)
+                        ? fitFontSize(locText, locationFontSize, 6.5)
                         : locationFontSize;
                     final fitChars = usable / nameFontSize;
                     final nameScale =
@@ -205,44 +214,58 @@ class CourseBlock extends StatelessWidget {
                     // 行数上限 4：课程名占满后必须给地点留位置，
                     // 否则地点被挤出格子，界面出现 OVERFLOWED 提示条。
                     final rowH = nameSize * 1.25;
-                    final reserved = hasLoc ? locSize * 1.35 + 4 : 0;
-                    final nameRows = ((constraints.maxHeight - 8 - reserved) / rowH)
+                    final reserved = hasLoc ? locSize * 1.3 + 3 : 0;
+                    final nameRows = ((constraints.maxHeight - 6 - reserved) / rowH)
                         .floor()
                         .clamp(1, 4);
 
-                    return ClipRect(
-                      child: Padding(
-                      padding: EdgeInsets.fromLTRB(dense ? 3 : 4, 3, 2, 2),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            course.name,
-                            maxLines: nameRows,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: nameSize,
-                              height: 1.25,
-                              fontWeight: FontWeight.w600,
-                              color: colors.text,
-                            ),
-                          ),
-                          if (hasLoc) ...[
-                            const SizedBox(height: 3),
+                    // 内容整体垂直居中：课程少时字不会全挤在格子上半截。
+                    return Padding(
+                      padding: EdgeInsets.fromLTRB(dense ? 3 : 4, 2, 2, 2),
+                      child: Center(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
                             Text(
-                              locText,
-                              maxLines: 2,
+                              course.name,
+                              maxLines: nameRows,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: locSize,
-                                height: 1.3,
-                                color: colors.text.withValues(alpha: 0.7),
+                                fontSize: nameSize,
+                                height: 1.25,
+                                fontWeight: FontWeight.w600,
+                                color: colors.text,
                               ),
                             ),
+                            if (hasLoc) ...[
+                              const SizedBox(height: 2),
+                              // 地点强制单行，用 FittedBox 兜底缩放。
+                              //
+                              // fitFontSize 只是估算，字体度量、字距、
+                              // 系统字体缩放都会让实际宽度和估算有偏差。
+                              // FittedBox 保证「无论如何都在一行里放全」，
+                              // 既不截断也不换行。
+                              SizedBox(
+                                width: double.infinity,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    locText,
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    style: TextStyle(
+                                      fontSize: locSize,
+                                      height: 1.25,
+                                      color: colors.text.withValues(alpha: 0.72),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ],
-                        ],
-                      ),
+                        ),
                       ),
                     );
                   },
