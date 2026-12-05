@@ -14,45 +14,58 @@ import '../core/swust_time.dart';
 import 'theme.dart';
 
 /// 学校官网上的常用链接。
-const List<({String title, String subtitle, IconData icon, String url})>
-    _campusLinks = [
+///
+/// [intranet] 表示必须连校园网或开 aTrust 才能访问——
+/// 这类页面在校外打不开，界面上要明确标出来，
+/// 否则用户会以为是应用的问题。
+const List<({
+  String title,
+  String subtitle,
+  IconData icon,
+  String url,
+  bool intranet,
+})> _campusLinks = [
   (
     title: '校历',
     subtitle: '每学期的开学日与教学周安排',
     icon: Icons.calendar_month_outlined,
     url: 'https://www.swust.edu.cn/11130/list.htm',
+    intranet: false,
   ),
   (
     title: '校园地图',
     subtitle: '查看校区分布与楼栋位置',
     icon: Icons.map_outlined,
-    url: 'https://www.swust.edu.cn/11129/list.htm',
+    url: 'https://gis.swust.edu.cn/',
+    intranet: false,
   ),
-  // 三个教务系统：用浏览器打开，会自动走统一身份认证。
-  // 在应用里同步之外，有时需要看原始页面（比如打印成绩单）。
   (
     title: '新教务系统',
     subtitle: '正方 jwglxt · 课表 / 成绩 / 考试',
     icon: Icons.school_outlined,
     url: 'https://jwxt.swust.edu.cn/',
+    intranet: true,
   ),
   (
     title: '老教务系统',
     subtitle: '矩阵教务 · 成绩与学籍',
     icon: Icons.history_edu_outlined,
     url: 'https://matrix.dean.swust.edu.cn/acadmicManager/',
+    intranet: true,
   ),
   (
     title: '实验教务系统',
     subtitle: '正方 AEXP · 实验课表',
     icon: Icons.science_outlined,
     url: 'https://sjjx.dean.swust.edu.cn/aexp/',
+    intranet: true,
   ),
   (
     title: '一站式服务大厅',
     subtitle: '各类校内办事入口',
     icon: Icons.apps_outlined,
     url: 'https://soa.swust.edu.cn/',
+    intranet: true,
   ),
 ];
 
@@ -230,7 +243,13 @@ class _TermRow extends StatelessWidget {
 class _LinkTile extends StatelessWidget {
   const _LinkTile({required this.link});
 
-  final ({String title, String subtitle, IconData icon, String url}) link;
+  final ({
+    String title,
+    String subtitle,
+    IconData icon,
+    String url,
+    bool intranet,
+  }) link;
 
   Future<void> _open(BuildContext context) async {
     final uri = Uri.parse(link.url);
@@ -264,7 +283,22 @@ class _LinkTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(link.title, style: AppTheme.body.copyWith(fontSize: 14)),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          link.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.body.copyWith(fontSize: 14),
+                        ),
+                      ),
+                      if (link.intranet) ...[
+                        const SizedBox(width: 6),
+                        _IntranetTag(),
+                      ],
+                    ],
+                  ),
                   const SizedBox(height: 2),
                   Text(
                     link.subtitle,
@@ -348,6 +382,36 @@ class _Divider extends StatelessWidget {
       indent: 16,
       endIndent: 16,
       color: AppTheme.outline,
+    );
+  }
+}
+
+/// 「需校园网 / aTrust」标签。
+///
+/// 教务、实验、一站式大厅都部署在内网，校外打不开。
+/// 不标出来的话用户会以为是应用坏了。
+class _IntranetTag extends StatelessWidget {
+  const _IntranetTag();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppTheme.warning;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+      decoration: BoxDecoration(
+        color: c.withValues(alpha: AppTheme.isDark ? 0.18 : 0.12),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: c.withValues(alpha: 0.4)),
+      ),
+      child: Text(
+        '需校园网 / aTrust',
+        style: AppTheme.caption.copyWith(
+          fontSize: 8.5,
+          height: 1.3,
+          fontWeight: FontWeight.w600,
+          color: c,
+        ),
+      ),
     );
   }
 }

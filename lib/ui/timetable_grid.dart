@@ -20,7 +20,11 @@ class WeekdayBar extends StatelessWidget {
     required this.today,
     required this.gutterWidth,
     this.columnWidth,
+    this.showDate = true,
   });
+
+  /// 是否显示具体日期（11/30）。
+  final bool showDate;
 
   final int week;
   final Semester? semester;
@@ -45,7 +49,7 @@ class WeekdayBar extends StatelessWidget {
               Expanded(
                 child: DayCell(
                   label: _names[i],
-                  date: semester?.dateOf(week, i + 1),
+                  date: showDate ? semester?.dateOf(week, i + 1) : null,
                   today: today,
                 ),
               )
@@ -54,7 +58,7 @@ class WeekdayBar extends StatelessWidget {
                 width: columnWidth,
                 child: DayCell(
                   label: _names[i],
-                  date: semester?.dateOf(week, i + 1),
+                  date: showDate ? semester?.dateOf(week, i + 1) : null,
                   today: today,
                 ),
               ),
@@ -116,11 +120,15 @@ class SlotGutter extends StatelessWidget {
     required this.schedule,
     required this.slotHeight,
     required this.bandGap,
+    this.showTime = true,
   });
 
   final Schedule schedule;
   final double slotHeight;
   final double bandGap;
+
+  /// 是否显示每节的起止时间（08:00 / 08:45）。
+  final bool showTime;
 
   @override
   Widget build(BuildContext context) {
@@ -145,15 +153,17 @@ class SlotGutter extends StatelessWidget {
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
-                  Text(
-                    schedule.slotAt(i).start,
-                    style: TextStyle(
-                      fontSize: 7.5,
-                      height: 1.1,
-                      color: AppTheme.textTertiary,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                  if (showTime)
+                    Text(
+                      schedule.slotAt(i).start,
+                      style: TextStyle(
+                        fontSize: 7.5,
+                        height: 1.1,
+                        color: AppTheme.textTertiary,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
-                  ),
+                  if (showTime)
                   Text(
                     schedule.slotAt(i).end,
                     style: TextStyle(
@@ -262,10 +272,17 @@ class ExamBlock extends StatelessWidget {
     super.key,
     required this.exam,
     this.onTap,
+    this.nameFontSize = 11,
+    this.locationFontSize = 9.5,
   });
 
   final ExamRecord exam;
   final VoidCallback? onTap;
+
+  // 与 CourseBlock 保持一致的参数，由课表页统一传入。
+  // 之前考试格子用的是自己写死的字号，和课程格子明显是两套。
+  final double nameFontSize;
+  final double locationFontSize;
 
   @override
   Widget build(BuildContext context) {
@@ -278,21 +295,20 @@ class ExamBlock extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: ClipRRect(
-      borderRadius: BorderRadius.circular(7),
+      borderRadius: BorderRadius.circular(9),
       child: Container(
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(7),
+        borderRadius: BorderRadius.circular(9),
         border: Border.all(color: warn.withValues(alpha: 0.65), width: 1.3),
       ),
       clipBehavior: Clip.antiAlias,
       child: LayoutBuilder(
         builder: (context, c) {
-          final narrow = c.maxWidth < 62;
           // 高度决定能放几行：格子矮时只留角标 + 一行课名。
           final roomy = c.maxHeight > 48;
           return Padding(
-            padding: const EdgeInsets.fromLTRB(3, 2, 2, 2),
+            padding: const EdgeInsets.fromLTRB(4, 2, 2, 2),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -322,7 +338,7 @@ class ExamBlock extends StatelessWidget {
                     maxLines: roomy ? 3 : 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: narrow ? 8 : 8.5,
+                      fontSize: nameFontSize,
                       height: 1.2,
                       fontWeight: FontWeight.w600,
                       color: warn,
@@ -339,8 +355,8 @@ class ExamBlock extends StatelessWidget {
                     maxLines: roomy ? 2 : 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 7.5,
-                      height: 1.15,
+                      fontSize: locationFontSize,
+                      height: 1.25,
                       color: warn.withValues(alpha: 0.85),
                     ),
                   ),

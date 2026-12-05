@@ -39,6 +39,18 @@ class AppSettings {
     this.showDivider = true,
     this.cardOpacity = 1.0,
     this.onboardingSeen = false,
+    // ── 课表布局 ──
+    this.columnGap = 2.0,
+    this.showTimeInGutter = true,
+    this.showDateInWeekRow = true,
+    this.centerCardContent = true,
+    this.locationOnOwnLine = true,
+    this.mergeAdjacentSessions = false,
+    this.showExamInTimetable = true,
+    this.showConflictBadge = true,
+    this.cardBorderWidth = 1.3,
+    this.longTableMode = false,
+    this.showCustomCoursesOnly = false,
   });
 
   /// 当前展示的学期 id。
@@ -86,6 +98,43 @@ class AppSettings {
   /// 是否已读过首次启动的说明。
   final bool onboardingSeen;
 
+  // ── 课表布局 ──────────────────────────────────────────
+
+  /// 列间距（0 ~ 8px）。格子之间的横向留白。
+  final double columnGap;
+
+  /// 时间列是否显示具体时间（08:00 / 08:45）。
+  final bool showTimeInGutter;
+
+  /// 星期栏是否显示具体日期（11/30）。
+  final bool showDateInWeekRow;
+
+  /// 课程卡片内容是否垂直居中。
+  final bool centerCardContent;
+
+  /// 上课地点是否单独占一行。
+  ///
+  /// 关闭后地点会和课程名合并显示，课程名很长时地点可能被挤掉。
+  final bool locationOnOwnLine;
+
+  /// 是否合并相邻小课（同天、同地点、同课程名的连续节次）。
+  final bool mergeAdjacentSessions;
+
+  /// 课表里是否展示考试。
+  final bool showExamInTimetable;
+
+  /// 是否显示重课/冲突角标。
+  final bool showConflictBadge;
+
+  /// 卡片外边框宽度（0 表示不显示边框）。
+  final double cardBorderWidth;
+
+  /// 长表模式：整表可滚动，每节高度固定，不再压满一屏。
+  final bool longTableMode;
+
+  /// 只显示自定义课程（用于核对手动添加的安排）。
+  final bool showCustomCoursesOnly;
+
   AppSettings copyWith({
     String? activeSemesterId,
     int? manualWeek,
@@ -103,6 +152,17 @@ class AppSettings {
     bool? showDivider,
     double? cardOpacity,
     bool? onboardingSeen,
+    double? columnGap,
+    bool? showTimeInGutter,
+    bool? showDateInWeekRow,
+    bool? centerCardContent,
+    bool? locationOnOwnLine,
+    bool? mergeAdjacentSessions,
+    bool? showExamInTimetable,
+    bool? showConflictBadge,
+    double? cardBorderWidth,
+    bool? longTableMode,
+    bool? showCustomCoursesOnly,
   }) =>
       AppSettings(
         activeSemesterId: activeSemesterId ?? this.activeSemesterId,
@@ -120,6 +180,19 @@ class AppSettings {
         cardOpacity: cardOpacity ?? this.cardOpacity,
         onboardingSeen: onboardingSeen ?? this.onboardingSeen,
         density: density ?? this.density,
+        columnGap: columnGap ?? this.columnGap,
+        showTimeInGutter: showTimeInGutter ?? this.showTimeInGutter,
+        showDateInWeekRow: showDateInWeekRow ?? this.showDateInWeekRow,
+        centerCardContent: centerCardContent ?? this.centerCardContent,
+        locationOnOwnLine: locationOnOwnLine ?? this.locationOnOwnLine,
+        mergeAdjacentSessions:
+            mergeAdjacentSessions ?? this.mergeAdjacentSessions,
+        showExamInTimetable: showExamInTimetable ?? this.showExamInTimetable,
+        showConflictBadge: showConflictBadge ?? this.showConflictBadge,
+        cardBorderWidth: cardBorderWidth ?? this.cardBorderWidth,
+        longTableMode: longTableMode ?? this.longTableMode,
+        showCustomCoursesOnly:
+            showCustomCoursesOnly ?? this.showCustomCoursesOnly,
       );
 
   Map<String, dynamic> toJson() => {
@@ -138,6 +211,17 @@ class AppSettings {
         'showDivider': showDivider,
         'cardOpacity': cardOpacity,
         'onboardingSeen': onboardingSeen,
+        'columnGap': columnGap,
+        'showTimeInGutter': showTimeInGutter,
+        'showDateInWeekRow': showDateInWeekRow,
+        'centerCardContent': centerCardContent,
+        'locationOnOwnLine': locationOnOwnLine,
+        'mergeAdjacentSessions': mergeAdjacentSessions,
+        'showExamInTimetable': showExamInTimetable,
+        'showConflictBadge': showConflictBadge,
+        'cardBorderWidth': cardBorderWidth,
+        'longTableMode': longTableMode,
+        'showCustomCoursesOnly': showCustomCoursesOnly,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -158,6 +242,19 @@ class AppSettings {
         showDivider: json['showDivider'] as bool? ?? true,
         cardOpacity: (json['cardOpacity'] as num?)?.toDouble() ?? 1.0,
         onboardingSeen: json['onboardingSeen'] as bool? ?? false,
+        columnGap: (json['columnGap'] as num?)?.toDouble() ?? 2.0,
+        showTimeInGutter: json['showTimeInGutter'] as bool? ?? true,
+        showDateInWeekRow: json['showDateInWeekRow'] as bool? ?? true,
+        centerCardContent: json['centerCardContent'] as bool? ?? true,
+        locationOnOwnLine: json['locationOnOwnLine'] as bool? ?? true,
+        mergeAdjacentSessions:
+            json['mergeAdjacentSessions'] as bool? ?? false,
+        showExamInTimetable: json['showExamInTimetable'] as bool? ?? true,
+        showConflictBadge: json['showConflictBadge'] as bool? ?? true,
+        cardBorderWidth: (json['cardBorderWidth'] as num?)?.toDouble() ?? 1.3,
+        longTableMode: json['longTableMode'] as bool? ?? false,
+        showCustomCoursesOnly:
+            json['showCustomCoursesOnly'] as bool? ?? false,
       );
 }
 

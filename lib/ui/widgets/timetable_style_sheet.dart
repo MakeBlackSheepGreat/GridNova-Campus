@@ -147,6 +147,79 @@ class _TimetableStyleSheet extends StatelessWidget {
                 onChanged: (v) => state.toggleWeekend(v),
               ),
 
+              // ── 课程卡片 ─────────────────────────────
+              const _GroupLabel('课程卡片'),
+              _SwitchRow(
+                icon: Icons.vertical_align_center_rounded,
+                title: '课程卡片内容居中',
+                subtitle: '关闭后课程名和地点贴着顶部显示',
+                value: state.centerCardContent,
+                onChanged: (v) => state.updateAppearance(centerCardContent: v),
+              ),
+              _SwitchRow(
+                icon: Icons.wrap_text_rounded,
+                title: '上课地点单独占一行',
+                subtitle: '关闭后地点并入课程名，课程名很长时可能看不到地点',
+                value: state.locationOnOwnLine,
+                onChanged: (v) => state.updateAppearance(locationOnOwnLine: v),
+              ),
+              _SliderRow(
+                icon: Icons.crop_square_rounded,
+                title: '外边框宽度',
+                value: state.cardBorderWidth,
+                min: 0,
+                max: 3,
+                divisions: 30,
+                display: state.cardBorderWidth.toStringAsFixed(1),
+                onChanged: (v) => state.updateAppearance(cardBorderWidth: v),
+              ),
+
+              // ── 网格 ────────────────────────────────
+              const _GroupLabel('网格与间距'),
+              _SliderRow(
+                icon: Icons.space_bar_rounded,
+                title: '列间距',
+                value: state.columnGap,
+                min: 0,
+                max: 8,
+                divisions: 16,
+                display: state.columnGap.toStringAsFixed(1),
+                onChanged: (v) => state.updateAppearance(columnGap: v),
+              ),
+              _SwitchRow(
+                icon: Icons.access_time_rounded,
+                title: '时间列显示具体时间',
+                subtitle: '关闭后只显示节次号',
+                value: state.showTimeInGutter,
+                onChanged: (v) => state.updateAppearance(showTimeInGutter: v),
+              ),
+              _SwitchRow(
+                icon: Icons.event_outlined,
+                title: '周次行显示具体日期',
+                subtitle: '关闭后只显示星期几',
+                value: state.showDateInWeekRow,
+                onChanged: (v) => state.updateAppearance(showDateInWeekRow: v),
+              ),
+
+              // ── 展示内容 ────────────────────────────
+              const _GroupLabel('展示内容'),
+              _SwitchRow(
+                icon: Icons.assignment_outlined,
+                title: '课表内展示考试',
+                subtitle: '把考试放在对应周次的格子里',
+                value: state.showExamInTimetable,
+                onChanged: (v) =>
+                    state.updateAppearance(showExamInTimetable: v),
+              ),
+              _SwitchRow(
+                icon: Icons.filter_alt_outlined,
+                title: '只显示自定义课程',
+                subtitle: '暂时隐藏教务同步来的课程，便于核对手动添加的安排',
+                value: state.showCustomCoursesOnly,
+                onChanged: (v) =>
+                    state.updateAppearance(showCustomCoursesOnly: v),
+              ),
+
             ],
           ),
         );

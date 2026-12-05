@@ -256,6 +256,51 @@ class AppState extends ChangeNotifier {
   /// 课程卡片透明度。
   double get cardOpacity => _repository?.document.settings.cardOpacity ?? 1.0;
 
+  // ── 课表布局 ──────────────────────────────────────────
+
+  /// 列间距（px）。
+  double get columnGap => _repository?.document.settings.columnGap ?? 2.0;
+
+  /// 时间列是否显示具体时间。
+  bool get showTimeInGutter =>
+      _repository?.document.settings.showTimeInGutter ?? true;
+
+  /// 星期栏是否显示具体日期。
+  bool get showDateInWeekRow =>
+      _repository?.document.settings.showDateInWeekRow ?? true;
+
+  /// 卡片内容是否垂直居中。
+  bool get centerCardContent =>
+      _repository?.document.settings.centerCardContent ?? true;
+
+  /// 地点是否单独占一行。
+  bool get locationOnOwnLine =>
+      _repository?.document.settings.locationOnOwnLine ?? true;
+
+  /// 是否合并相邻小课。
+  bool get mergeAdjacentSessions =>
+      _repository?.document.settings.mergeAdjacentSessions ?? false;
+
+  /// 课表里是否显示考试。
+  bool get showExamInTimetable =>
+      _repository?.document.settings.showExamInTimetable ?? true;
+
+  /// 是否显示冲突角标。
+  bool get showConflictBadge =>
+      _repository?.document.settings.showConflictBadge ?? true;
+
+  /// 卡片边框宽度。
+  double get cardBorderWidth =>
+      _repository?.document.settings.cardBorderWidth ?? 1.3;
+
+  /// 长表模式。
+  bool get longTableMode =>
+      _repository?.document.settings.longTableMode ?? false;
+
+  /// 只显示自定义课程。
+  bool get showCustomCoursesOnly =>
+      _repository?.document.settings.showCustomCoursesOnly ?? false;
+
   /// 切换当前查看的学期。
   /// 切换当前查看的学期。
   Future<void> selectSemester(String semesterId) async {
@@ -333,6 +378,17 @@ class AppState extends ChangeNotifier {
     bool? showLocation,
     bool? showDivider,
     double? cardOpacity,
+    double? columnGap,
+    bool? showTimeInGutter,
+    bool? showDateInWeekRow,
+    bool? centerCardContent,
+    bool? locationOnOwnLine,
+    bool? mergeAdjacentSessions,
+    bool? showExamInTimetable,
+    bool? showConflictBadge,
+    double? cardBorderWidth,
+    bool? longTableMode,
+    bool? showCustomCoursesOnly,
   }) async {
     final repo = _repository;
     if (repo == null) return;
@@ -344,6 +400,17 @@ class AppState extends ChangeNotifier {
       showLocation: showLocation,
       showDivider: showDivider,
       cardOpacity: cardOpacity,
+      columnGap: columnGap,
+      showTimeInGutter: showTimeInGutter,
+      showDateInWeekRow: showDateInWeekRow,
+      centerCardContent: centerCardContent,
+      locationOnOwnLine: locationOnOwnLine,
+      mergeAdjacentSessions: mergeAdjacentSessions,
+      showExamInTimetable: showExamInTimetable,
+      showConflictBadge: showConflictBadge,
+      cardBorderWidth: cardBorderWidth,
+      longTableMode: longTableMode,
+      showCustomCoursesOnly: showCustomCoursesOnly,
     );
     notifyListeners();
     await _vault?.save();

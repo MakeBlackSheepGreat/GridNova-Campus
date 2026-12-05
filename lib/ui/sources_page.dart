@@ -76,10 +76,69 @@ class SourcesBody extends StatelessWidget {
             ],
           ),
         ),
-        ...SourceKind.values.map((kind) {
-          final account = sources.where((s) => s.kind == kind).firstOrNull;
-          return _SourceCard(kind: kind, account: account);
-        }),
+        // 主力数据源：新教务 + 实验教务
+        for (final kind in const [SourceKind.jwglxt, SourceKind.aexp])
+          _SourceCard(
+            kind: kind,
+            account: sources.where((s) => s.kind == kind).firstOrNull,
+          ),
+
+        // 老教务单独一组。
+        //
+        // 矩阵教务是学校的老系统，只提供部分成绩，接口也不稳定。
+        // 和另外两个并列会让人以为同等重要，所以单独分组并标注。
+        if (sources.any((s) => s.kind == SourceKind.matrix)) ...[
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Text(
+                '旧系统',
+                style: AppTheme.caption.copyWith(
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.4,
+                  color: AppTheme.textTertiary,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                decoration: BoxDecoration(
+                  color: AppTheme.warning.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(
+                    color: AppTheme.warning.withValues(alpha: 0.4),
+                  ),
+                ),
+                child: Text(
+                  '不建议使用',
+                  style: AppTheme.caption.copyWith(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.warning,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.only(left: 2, bottom: 8),
+            child: Text(
+              '矩阵教务是老系统，只提供部分成绩，接口也不稳定。'
+              '新教务已经覆盖它的功能，除非新教务取不到数据，否则不用开。',
+              style: AppTheme.caption.copyWith(
+                fontSize: 10.5,
+                height: 1.6,
+                color: AppTheme.textTertiary,
+              ),
+            ),
+          ),
+          _SourceCard(
+            kind: SourceKind.matrix,
+            account:
+                sources.where((s) => s.kind == SourceKind.matrix).firstOrNull,
+          ),
+        ],
         const SizedBox(height: 16),
         _SyncActions(state: state),
         const SizedBox(height: 18),

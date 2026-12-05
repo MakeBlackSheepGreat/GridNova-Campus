@@ -135,6 +135,9 @@ class CourseBlock extends StatelessWidget {
     this.locationFontSize = 9.5,
     this.showLocation = true,
     this.opacity = 1.0,
+    this.centerContent = true,
+    this.locationOnOwnLine = true,
+    this.borderWidth = 1.3,
   });
 
   final CourseSession session;
@@ -145,6 +148,15 @@ class CourseBlock extends StatelessWidget {
   final double locationFontSize;
   final bool showLocation;
   final double opacity;
+
+  /// 内容是否垂直居中。
+  final bool centerContent;
+
+  /// 地点是否单独占一行。关闭后与课程名合并显示。
+  final bool locationOnOwnLine;
+
+  /// 外边框宽度，0 表示不显示边框。
+  final double borderWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -160,7 +172,9 @@ class CourseBlock extends StatelessWidget {
           decoration: BoxDecoration(
             color: opacity >= 1.0 ? colors.soft : colors.soft.withValues(alpha: opacity),
             borderRadius: BorderRadius.circular(9),
-            border: Border.all(color: colors.border, width: 1.3),
+            border: borderWidth > 0
+                ? Border.all(color: colors.border, width: borderWidth)
+                : null,
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(8),
@@ -220,10 +234,9 @@ class CourseBlock extends StatelessWidget {
                         .clamp(1, 4);
 
                     // 内容整体垂直居中：课程少时字不会全挤在格子上半截。
-                    return Padding(
+                    final content = Padding(
                       padding: EdgeInsets.fromLTRB(dense ? 3 : 4, 2, 2, 2),
-                      child: Center(
-                        child: Column(
+                      child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -238,7 +251,18 @@ class CourseBlock extends StatelessWidget {
                                 color: colors.text,
                               ),
                             ),
-                            if (hasLoc) ...[
+                            if (hasLoc && !locationOnOwnLine)
+                              Text(
+                                ' $locText',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: nameSize * 0.85,
+                                  height: 1.25,
+                                  color: colors.text.withValues(alpha: 0.72),
+                                ),
+                              ),
+                            if (hasLoc && locationOnOwnLine) ...[
                               const SizedBox(height: 2),
                               // 地点强制单行，用 FittedBox 兜底缩放。
                               //
@@ -266,8 +290,11 @@ class CourseBlock extends StatelessWidget {
                             ],
                           ],
                         ),
-                      ),
                     );
+
+                    // 垂直居中由设置控制：关闭时顶对齐，
+                    // 方便用户按自己的阅读习惯选择。
+                    return centerContent ? Center(child: content) : content;
                   },
                 ),
               ],

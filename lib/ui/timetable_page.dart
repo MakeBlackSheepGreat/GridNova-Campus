@@ -301,6 +301,8 @@ class _TimetablePageState extends State<TimetablePage>
                     contentWidth: contentWidth,
                     totalHeight: totalHeight,
                     slotCount: schedule.slotCount,
+                    showTimeInGutter: state.showTimeInGutter,
+                    showDateInWeekRow: state.showDateInWeekRow,
                     showWeekend: showWeekend,
                     todayColumn: _todayColumn(showWeekend),
                     buildBlocks: (w, sh) => _buildBlocks(
@@ -388,20 +390,17 @@ class _TimetablePageState extends State<TimetablePage>
         // 严格贴合网格。
         //
         // 之前上下各缩了一点（top + 1.5、bottom - 3），
-        // 而背景线画在 slotOffset(i) + slotHeight - 0.5，
-        // 两者对不上，格子看起来就不是均分的。
-        // 现在上下边都取网格的精确边界，只留 0.5px 避免盖住虚线。
+        // 格子之间留 2px 间隙：贴着虚线太挤，留一点呼吸感。
         final top = slotOffset(first.startSlot, slotHeight, bandGap);
         final bottom = slotOffset(first.endSlot + 1, slotHeight, bandGap);
-        final height = bottom - top - 1;
-
-        // 左右也只留 0.5px 给纵向虚线。
-        final left = (day - 1) * colWidth + 0.5;
-        final width = colWidth - 1;
+        final height = bottom - top - 4;
+        final gap = state.columnGap;
+        final left = (day - 1) * colWidth + gap;
+        final width = colWidth - gap * 2;
 
         blocks.add(Positioned(
           left: left,
-          top: top + 0.5,
+          top: top + 2,
           width: width,
           height: height,
           child: items.length > 1
@@ -417,6 +416,9 @@ class _TimetablePageState extends State<TimetablePage>
                   locationFontSize: state.locationFontSize,
                   showLocation: state.showLocation,
                   opacity: state.cardOpacity,
+                  centerContent: state.centerCardContent,
+                  locationOnOwnLine: state.locationOnOwnLine,
+                  borderWidth: state.cardBorderWidth,
                   onTap: () => _openDetail(context, state, items.first.$1, first),
                 ),
         ));
@@ -427,15 +429,17 @@ class _TimetablePageState extends State<TimetablePage>
     //
     // 考试只在特定某一天，不像课程按周重复。这里把「第 N 周、周几」
     // 匹配上的考试画成一个小卡片，位置落在它开考的那一节。
-    blocks.addAll(_buildExamBlocks(
+    if (state.showExamInTimetable) {
+      blocks.addAll(_buildExamBlocks(
       state: state,
       schedule: schedule,
       week: week,
       days: days,
       slotHeight: slotHeight,
       bandGap: bandGap,
-      colWidth: colWidth,
-    ));
+        colWidth: colWidth,
+      ));
+    }
 
     return blocks;
   }
@@ -593,6 +597,8 @@ class _WeekPage extends StatelessWidget {
     required this.contentWidth,
     required this.totalHeight,
     required this.slotCount,
+    required this.showTimeInGutter,
+    required this.showDateInWeekRow,
     required this.showWeekend,
     required this.buildBlocks,
     required this.todayColumn,
@@ -610,6 +616,12 @@ class _WeekPage extends StatelessWidget {
 
   /// 节次总数。用于在 LayoutBuilder 里按真实可用高度重算每节高度。
   final int slotCount;
+
+  /// 时间列是否显示具体时间。
+  final bool showTimeInGutter;
+
+  /// 星期栏是否显示具体日期。
+  final bool showDateInWeekRow;
   final bool showWeekend;
   final List<Widget> Function(int week, double slotHeight) buildBlocks;
   final int? todayColumn;
@@ -640,6 +652,7 @@ class _WeekPage extends StatelessWidget {
                 schedule: schedule,
                 slotHeight: h,
                 bandGap: bandGap,
+                showTime: showTimeInGutter,
               ),
             ),
             Expanded(
