@@ -13,7 +13,18 @@ $env:FLUTTER_STORAGE_BASE_URL = 'https://storage.flutter-io.cn'
 flutter build apk --release --target-platform android-arm64
 ```
 
-产物：`build/app/outputs/flutter-apk/app-release.apk`（20.0 MB）
+产物：`build/app/outputs/flutter-apk/app-release.apk`
+
+体积随构建选项变化很大：
+
+| 配置 | 体积 |
+| --- | --- |
+| `--target-platform android-arm64`（单架构，无混淆） | 21.4 MB |
+| 同上 + R8 混淆与资源裁剪 | 18.5 MB |
+| 三合一 `android-arm,android-arm64,android-x64` | ~52 MB |
+
+要出最小包：`flutter build apk --release --target-platform android-arm64`
+（R8 已在 `build.gradle.kts` 里默认开启）
 
 四个关键前提，缺一个都会失败：
 
@@ -208,3 +219,49 @@ flutter analyze
 flutter test
 flutter build apk --release --target-platform android-arm64
 ```
+
+---
+
+## R8 混淆开启后的报错
+
+**症状**：
+
+```
+ERROR: Missing classes detected while running R8.
+ERROR: R8: Missing class com.google.android.play.core.splitcompat.SplitCompatApplication
+       (referenced from: void io.flutter.embedding.android.FlutterPlayStoreSplitApplication.<init>())
+```
+
+**原因**：Flutter 引擎引用了 Play Core 的延迟组件类，但本工程没有引入
+`com.google.android.play:core` 依赖。R8 找不到类，默认视为错误。
+
+**解决**：`android/app/proguard-rules.pro` 加两行：
+
+```proguard
+-dontwarn com.google.android.play.core.**
+-dontwarn io.flutter.embedding.engine.deferredcomponents.**
+```
+
+不影响功能：deferred components 只在 Google Play 分模块下发时用到，
+本应用不分模块。
+
+---
+
+## Gradle 依赖解析失败
+
+**症状**：
+
+```
+Could not resolve org.jetbrains.kotlin:kotlin-stdlib:2.0.21
+Gradle threw an error while downloading artifacts from the network
+```
+
+**原因**：到 Maven 源的网络抖动。CI 上尤其常见。
+
+**解决**（两层）：
+
+1. 构建命令套重试（CI 里用 `nick-fields/retry`）
+2. 仓库顺序：官方源在前，镜像兜底
+
+`android/settings.gradle.kts` 里的顺序要注意——CI runner 在海外，
+访问 `dl.google.com` 是直连，走阿里云镜像反而绕远路，镜像超时会拖垮整个解析。

@@ -9,15 +9,15 @@
 ### 打 tag（自动建 Release）
 
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
+git tag v2.0.0
+git push origin v2.0.0
 ```
 
 会依次执行：
 
 ```
 test（analyze + test + 凭证扫描）
-  ├── android  → APK
+  ├── android  → 4 个 APK（按架构拆分）
   ├── ios      → 未签名 .app
   ├── windows  → zip
   ├── linux    → tar.gz
@@ -38,9 +38,26 @@ test（analyze + test + 凭证扫描）
 
 ## 产物说明
 
+### Android：按架构拆分
+
+不再出三合一 APK。三合一会把 arm / arm64 / x64 三套 Flutter 引擎都塞进去，
+体积约是单架构的 3 倍。
+
+| 文件名 | 体积 | 适用 |
+| --- | --- | --- |
+| `xikexiaogezi-<tag>-android-arm64-v8a.apk` | ~18 MB | **推荐**，绝大多数手机 |
+| `xikexiaogezi-<tag>-android-armeabi-v7a.apk` | ~16 MB | 老机型（32 位） |
+| `xikexiaogezi-<tag>-android-x86_64.apk` | ~19 MB | 模拟器 / x86 平板 |
+| `xikexiaogezi-<tag>-android-universal.apk` | ~52 MB | 分不清架构时的兜底 |
+
+用 `--split-per-abi` 生成前三个，再单独构建一次 universal。
+注意顺序：`--split-per-abi` 会覆盖 `app-release.apk`，
+所以 universal 必须在 split 之后重新构建。
+
+### 其他平台
+
 | 平台 | 文件名 | 说明 |
 | --- | --- | --- |
-| Android | `xikexiaogezi-<tag>-android.apk` | 直接安装 |
 | iOS | `xikexiaogezi-<tag>-ios-unsigned.zip` | **未签名**，需自备证书重签 |
 | Windows | `xikexiaogezi-<tag>-windows.zip` | 解压运行 `swust_black.exe` |
 | Linux | `xikexiaogezi-<tag>-linux.tar.gz` | 解压运行 `bundle/swust_black` |
@@ -51,6 +68,50 @@ test（analyze + test + 凭证扫描）
 签名需要 Apple 开发者证书（$99/年）和 provisioning profile。CI 上没有这些东西，
 所以只能产出未签名包。想装到真机得自己用 Xcode 重签——这是 iOS 的硬性要求，
 不是配置遗漏。
+
+---
+
+## 体积优化
+
+v2.0 相比 v0.1 的 APK 体积减少了约 65%（52 MB → 18 MB），靠两件事：
+
+### 1. 按架构拆包
+
+见上。用户只下载自己架构的那一份。
+
+### 2. 开启 R8 混淆与资源裁剪
+
+`android/app/build.gradle.kts`：
+
+```kotlin
+isMinifyEnabled = true
+isShrinkResources = true
+proguardFiles(
+    getDefaultProguardFile("proguard-android-optimize.txt"),
+    "proguard-rules.pro",
+)
+```
+
+单 arm64 包从 21.4 MB 降到 18.5 MB（-13.5%）。
+
+**开启 R8 时会遇到的坑**：Flutter 引擎引用了 Play Core 的延迟组件
+（`com.google.android.play.core.splitcompat.*`），但本工程没有引入该依赖，
+R8 找不到类会直接失败：
+
+```
+ERROR: Missing classes detected while running R8.
+ERROR: R8: Missing class com.google.android.play.core.splitcompat.SplitCompatApplication
+```
+
+在 `proguard-rules.pro` 里加 `-dontwarn` 解决：
+
+```proguard
+-dontwarn com.google.android.play.core.**
+-dontwarn io.flutter.embedding.engine.deferredcomponents.**
+```
+
+这不影响功能：deferred components 只在 Google Play 分模块下发时用到，
+我们不分模块，相关代码永远不会执行。
 
 ---
 
@@ -84,6 +145,40 @@ base64 -w 0 release.keystore
 
 ---
 
+## Gradle 依赖下载失败
+
+CI 上偶尔会看到：
+
+```
+Could not resolve org.jetbrains.kotlin:kotlin-stdlib:2.0.21
+Gradle threw an error while downloading artifacts from the network
+```
+
+这是 runner 到 Maven 源的**瞬时抖动**，不是配置错误。两层防护：
+
+### 1. 构建步骤带重试
+
+两个 `flutter build apk` 步骤套了 `nick-fields/retry`，最多 3 次。
+这类抖动重试基本都能过。
+
+### 2. 仓库顺序：官方源优先，镜像兜底
+
+`android/settings.gradle.kts` 里的顺序是：
+
+```kotlin
+maven { url = uri("https://dl.google.com/dl/android/maven2/") }
+mavenCentral()
+maven { url = uri("https://maven.aliyun.com/repository/google") }
+maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
+maven { url = uri("https://maven.aliyun.com/repository/public") }
+```
+
+**为什么官方源在前**：CI runner 在海外，访问 `dl.google.com` 和 Maven Central
+是直连；而阿里云镜像对它反而是绕远路，镜像一超时就会拖垮整个解析。
+本地在国内，官方源走不通时自动落到镜像。
+
+---
+
 ## 本地复现 CI
 
 ```bash
@@ -92,8 +187,13 @@ flutter analyze
 flutter test
 python tools/check_secrets.py --all
 
-# 各平台构建
+# Android（按架构拆分）
+flutter build apk --release --split-per-abi
+
+# Android（通用包）
 flutter build apk --release --target-platform android-arm,android-arm64,android-x64
+
+# 其他平台
 flutter build windows --release
 flutter build linux --release
 flutter build macos --release
@@ -108,8 +208,9 @@ flutter build ios --release --no-codesign
 因为 Flutter 的小版本升级偶尔会引入破坏性变更，锁住版本能让构建可复现。
 升级时改 `env.FLUTTER_VERSION`，同时更新本机 SDK。
 
-**Linux 构建需要系统依赖**。工作流里装了 `libgtk-3-dev` 等五个包，
-少一个就会在 CMake 阶段失败。
+**Linux 构建需要系统依赖**。工作流里装了 `libgtk-3-dev`、`libsecret-1-dev`
+等七个包，少一个就会在 CMake 阶段失败。其中 `libsecret-1-dev` 是
+`flutter_secure_storage_linux` 的硬依赖。
 
 **没有缓存 Gradle 依赖**。首次构建 Android 约 3-5 分钟。
 加缓存能快一些，但缓存失效时的排查成本更高，暂时不加。

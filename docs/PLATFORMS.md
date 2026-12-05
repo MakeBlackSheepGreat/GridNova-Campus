@@ -10,9 +10,28 @@
 当前已在 `nubia NX302J / Android 13 (API 33) / arm64-v8a` 上验证。
 
 ```bash
-flutter build apk --release
-# 产物：build/app/outputs/flutter-apk/app-release.apk
+# 单架构（体积最小，约 18.5 MB）
+flutter build apk --release --target-platform android-arm64
+
+# 按 ABI 拆成三个包
+flutter build apk --release --split-per-abi
+
+# 三合一（约 52 MB，兼容所有架构）
+flutter build apk --release --target-platform android-arm,android-arm64,android-x64
+
 adb install -r build/app/outputs/flutter-apk/app-release.apk
+```
+
+### 体积对照
+
+| 构建方式 | 体积 | 适用 |
+| --- | --- | --- |
+| `--target-platform android-arm64` | ~18.5 MB | 绝大多数现代手机 |
+| `--split-per-abi` | 16~19 MB × 3 | 分发给不同架构的用户 |
+| 三合一 | ~52 MB | 不确定架构时的兜底 |
+
+R8 混淆与资源裁剪已在 `build.gradle.kts` 里默认开启，
+如需临时关闭排查问题，把 `isMinifyEnabled` 和 `isShrinkResources` 改回 `false`。
 ```
 
 必要的工程配置（已写入仓库）：

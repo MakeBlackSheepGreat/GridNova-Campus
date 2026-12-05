@@ -123,14 +123,85 @@ offsetOfSlot(slot) = Σ_{s<slot} slotHeight  +  分带间隙（第 4、8 节之�
 | `forbidden` | 会话过期 | 状态标为「需要重新登录」 |
 | `layout` | 页面结构变化 | 如实告知解析失败，不猜数据 |
 
+### 8. 为什么建索引而不是每次全表扫描
+
+课表渲染时 `sessionsAt` 会被调用「每天 × 每页」次（7 天 × 3 页 = 21），
+`courseOf` 则对每条 session 调用一次。不做索引的话，一帧就是几百次全表扫描。
+
+`Repository` 里预建了四个 Map：
+
+```dart
+Map<String, List<CourseSession>> _sessionsBySem;   // 按学期分组
+Map<String, Course>              _courseById;      // O(1) 查课程
+```
+
+session 组内**按 (星期, 起始节) 预排序**，`sessionsAt` 不再每次重排。
+
+**失效策略是显式的**：`invalidateIndex()` 在 `merge` 和两处直接改 `document`
+的地方调用。没做自动感知——`document` 是可变对象，无法可靠侦测外部改动，
+显式失效比隐式魔法更可维护。
+
+### 9. 为什么用可变静态字段而不是 ThemeExtension
+
+全项目有 200 多处 `AppTheme.xxx` 的写法。改成 `ThemeExtension` 意味着
+每处都要变成 `Theme.of(context).extension<AppTheme>()!.xxx`，改动面巨大。
+
+当前做法：`AppTheme` 的颜色是**可变静态字段**，切换主题时先调 `apply(brightness)`
+写入新值，再重建整棵树。代价是必须保证 `apply` 在 build 之前调用（`main.dart`
+里已经这样做），收益是 200 多处调用点一行都不用改。
+
+### 10. MD3 色板的简化
+
+`Md3Scheme.fromSeed` 不是完整的 HCT 实现——完整版需要引入
+`material_color_utilities`（约 400 KB）。
+
+本应用只需要「换个种子色整站配色就变」的效果，所以用 HSL 近似：
+保留种子色相，按固定明度阶梯生成，亮暗两套映射到 MD3 角色色。
+
+语义色（红/绿/橙）**不跟随种子色**——它们的含义必须稳定，
+否则「危险」变成紫色就没人认得出来了。
+
+### 11. 课表时间栏为什么用 Transform 反向补偿
+
+时间栏（1-12 节次与起止时间）在 `_WeekPage` 内部，会跟着 PageView 一起滑走。
+
+试过把它提到 PageView 外面用 `Row(时间栏, Expanded(PageView))`——
+但整个布局是按 `gutterWidth` 算的，改动后出现
+`BOTTOM OVERFLOWED BY 1831 PIXELS`。
+
+最终方案：不改结构，监听 `_pageController` 算出实时位移，
+时间栏用 `Transform.translate` 反向平移抵消。视觉上固定在左边，
+布局完全不动。
+
 ## 测试
 
-98 个测试，覆盖：
+169 个测试，覆盖：
 
+**基础数据**
 - 作息时间常量与教务处公示逐条对齐
 - 周次编码/解析（含单双周）、节次解析（含中文数字）
 - 学期周次换算的边界（开学前、末周、跨月）
+
+**加密与存储**
 - 加密往返、错误密码、密文篡改、密钥销毁
 - 保险库文件格式、原子写、备份、改密码后旧密码失效
+
+**解析**
 - HTML 网格重建（rowspan/colspan）、课程格子解析、成绩/考试表解析
-- 多源合并去重、GPA 加权、冲突检测、当前周钳位
+- AEXP 分页 URL 构造（第 1 页必须带 currYearterm）
+- 校历 PDF 的日期与周次提取
+
+**合并与统计**
+- 多源合并去重、GPA 加权、必修绩点、冲突检测、当前周钳位
+- 空 bundle 不清空已有课表、只给成绩的数据源不清空课表
+- 空学期清理（入学前的学年不应出现）
+
+**索引**
+- 按学期隔离、按天过滤、周次过滤、排序
+- merge 后缓存失效
+
+**真实场景回归**（`regression_test.dart`）
+- 实验课多周次不被去重
+- 校历开学日能覆盖旧推算值
+- 考试倒计时按自然日算（周六看周日应显示 1 天后）
+- 自定义课程的空 weeks 表示每周都有
