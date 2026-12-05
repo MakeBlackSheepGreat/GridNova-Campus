@@ -466,7 +466,12 @@ class CourseSession {
   int get span => endSlot - startSlot + 1;
 
   /// 是否在 [week] 周上课。
-  bool inWeek(int week) => weeks.contains(week);
+  /// 这一周是否要上课。
+  ///
+  /// 空集合表示「每周都有」——自定义课程不选周次时就是这个语义。
+  /// 之前直接 `weeks.contains(week)`，空集合会返回 false，
+  /// 结果自定义课程一周都显示不出来。
+  bool inWeek(int week) => weeks.isEmpty || weeks.contains(week);
 
   /// 与另一个格子是否时间冲突。
   bool conflictsWith(CourseSession other) {

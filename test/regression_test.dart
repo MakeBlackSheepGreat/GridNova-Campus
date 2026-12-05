@@ -377,4 +377,57 @@ void main() {
       expect(customs.first.name, '自定义课');
     });
   });
+
+  group('自定义课程周次', () {
+    test('空 weeks 表示每周都有', () {
+      // 之前 inWeek 直接 weeks.contains(week)，空集合永远 false，
+      // 导致自定义课程一周都显示不出来
+      const s = CourseSession(
+        id: 'x',
+        courseId: 'c',
+        semesterId: '2026-2027-1',
+        weekday: 1,
+        startSlot: 1,
+        endSlot: 2,
+        weeks: {},
+      );
+      for (var w = 1; w <= 20; w++) {
+        expect(s.inWeek(w), isTrue, reason: '空 weeks 应在第 $w 周生效');
+      }
+    });
+
+    test('非空 weeks 只在该周生效', () {
+      const s = CourseSession(
+        id: 'x',
+        courseId: 'c',
+        semesterId: '2026-2027-1',
+        weekday: 1,
+        startSlot: 1,
+        endSlot: 2,
+        weeks: {3, 4, 5},
+      );
+      expect(s.inWeek(2), isFalse);
+      expect(s.inWeek(3), isTrue);
+      expect(s.inWeek(5), isTrue);
+      expect(s.inWeek(6), isFalse);
+    });
+
+    test('自定义课程按周次正确出现在课表上', () {
+      final doc = VaultDocument();
+      final repo = Repository(doc);
+      final id = repo.addCustomCourse(
+        semesterId: '2026-2027-1',
+        name: '补课',
+        weekday: 3,
+        startSlot: 5,
+        endSlot: 6,
+        weeks: {3, 4},
+      );
+
+      expect(repo.sessionsAt('2026-2027-1', 2, 3), isEmpty);
+      expect(repo.sessionsAt('2026-2027-1', 3, 3), hasLength(1));
+      expect(repo.sessionsAt('2026-2027-1', 4, 3).first.courseId, id);
+      expect(repo.sessionsAt('2026-2027-1', 5, 3), isEmpty);
+    });
+  });
 }

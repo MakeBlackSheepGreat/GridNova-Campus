@@ -39,6 +39,10 @@ class _CustomCourseSheetState extends State<_CustomCourseSheet> {
   int _startSlot = 1;
   int _endSlot = 2;
 
+  /// 上课周次范围（含两端）。null 表示用默认（第 1 周 / 最后一周）。
+  int? _weekFrom = 1;
+  int? _weekTo;
+
   @override
   void dispose() {
     _name.dispose();
@@ -66,6 +70,7 @@ class _CustomCourseSheetState extends State<_CustomCourseSheet> {
       weekday: _weekday,
       startSlot: _startSlot,
       endSlot: _endSlot,
+      weeks: _buildWeeks(state.totalWeeks),
     );
     if (!mounted) return;
     if (ok) {
@@ -83,7 +88,9 @@ class _CustomCourseSheetState extends State<_CustomCourseSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final schedule = context.watch<AppState>().schedule;
+    final state = context.watch<AppState>();
+    final schedule = state.schedule;
+    final totalWeeks = state.totalWeeks;
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
 
     return Container(
@@ -182,6 +189,59 @@ class _CustomCourseSheetState extends State<_CustomCourseSheet> {
               ),
             ),
 
+            const SizedBox(height: 18),
+
+            // 周次
+            Row(
+              children: [
+                _Label('上课周次'),
+                const Spacer(),
+                Text(
+                  _weekHint(totalWeeks),
+                  style: AppTheme.caption.copyWith(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.accent,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: _SlotPicker(
+                    label: '从',
+                    value: _weekFrom ?? 1,
+                    maxSlot: totalWeeks,
+                    onChanged: (v) => setState(() {
+                      _weekFrom = v;
+                      if ((_weekTo ?? totalWeeks) < v) {
+                        _weekTo = v;
+                      }
+                    }),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _SlotPicker(
+                    label: '到',
+                    value: _weekTo ?? totalWeeks,
+                    minSlot: _weekFrom ?? 1,
+                    maxSlot: totalWeeks,
+                    onChanged: (v) => setState(() => _weekTo = v),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '默认值表示每周都有',
+              style: AppTheme.caption.copyWith(
+                fontSize: 10.5,
+                color: AppTheme.textTertiary,
+              ),
+            ),
             const SizedBox(height: 22),
             Row(
               children: [
@@ -213,6 +273,24 @@ class _CustomCourseSheetState extends State<_CustomCourseSheet> {
     );
   }
 
+  /// 由范围生成周次集合。
+  ///
+  /// 空集合表示「每周都有」（inWeek 对空集合返回 true）。
+  Set<int> _buildWeeks(int totalWeeks) {
+    final from = _weekFrom ?? 1;
+    final to = _weekTo ?? totalWeeks;
+    if (from <= 1 && to >= totalWeeks) return const {};
+    return {for (var w = from; w <= to && w <= totalWeeks; w++) w};
+  }
+
+  /// 周次的展示文本。
+  String _weekHint(int totalWeeks) {
+    final from = _weekFrom ?? 1;
+    final to = _weekTo ?? totalWeeks;
+    if (from <= 1 && to >= totalWeeks) return '每周';
+    if (from == to) return '第 $from 周';
+    return '第 $from - $to 周';
+  }
   /// 把选中的节次换算成时间范围，让用户确认没选错。
   String _rangeHint(Schedule schedule) {
     final a = schedule.slotAt(_startSlot);
