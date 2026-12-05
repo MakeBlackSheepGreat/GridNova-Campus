@@ -12,6 +12,7 @@ import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
 import '../theme.dart';
+import 'custom_course_sheet.dart';
 
 /// 打开课表样式弹窗。
 Future<void> showTimetableStyleSheet(BuildContext context) {
@@ -108,6 +109,28 @@ class _TimetableStyleSheet extends StatelessWidget {
               ),
 
               const SizedBox(height: 8),
+              const SizedBox(height: 8),
+              const _GroupLabel('自定义'),
+              _ActionRow(
+                icon: Icons.add_circle_outline_rounded,
+                title: '添加自定义课程',
+                subtitle: '教务系统里没有的课，手动加进课表',
+                onTap: () async {
+                  final ok = await showCustomCourseSheet(context);
+                  if (ok == true && context.mounted) {
+                    Navigator.of(context).pop();
+                  }
+                },
+              ),
+              _ActionRow(
+                icon: Icons.list_alt_rounded,
+                title: '管理自定义课程',
+                subtitle: '查看并删除已添加的课程',
+                onTap: () {
+                  Navigator.of(context).pop();
+                  showCustomCourseManager(context);
+                },
+              ),
               const _GroupLabel('显示内容'),
               _SwitchRow(
                 icon: Icons.location_on_outlined,
@@ -132,6 +155,57 @@ class _TimetableStyleSheet extends StatelessWidget {
   }
 }
 
+/// 一行可点击的动作项（图标 + 标题 + 说明 + 箭头）。
+class _ActionRow extends StatelessWidget {
+  const _ActionRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 11, 16, 11),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: AppTheme.textSecondary),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: AppTheme.body.copyWith(fontSize: 13.5)),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: AppTheme.caption.copyWith(
+                      fontSize: 10.5,
+                      color: AppTheme.textTertiary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: AppTheme.textTertiary.withValues(alpha: 0.6),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 class _GroupLabel extends StatelessWidget {
   const _GroupLabel(this.text);
   final String text;

@@ -270,6 +270,55 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     await _vault?.save();
   }
+  /// 新增自定义课程并立即保存。
+  Future<bool> addCustomCourse({
+    required String name,
+    String? teacher,
+    String? location,
+    required int weekday,
+    required int startSlot,
+    required int endSlot,
+    Set<int> weeks = const {},
+  }) async {
+    final repo = _repository;
+    final sem = semester;
+    if (repo == null || sem == null) return false;
+    if (name.trim().isEmpty) return false;
+
+    repo.addCustomCourse(
+      semesterId: sem.id,
+      name: name.trim(),
+      teacher: teacher,
+      location: location,
+      weekday: weekday,
+      startSlot: startSlot,
+      endSlot: endSlot,
+      weeks: weeks,
+    );
+    _repository = Repository(repo.document);
+    notifyListeners();
+    await _vault?.save();
+    return true;
+  }
+
+  /// 删除自定义课程。
+  Future<bool> removeCustomCourse(String courseId) async {
+    final repo = _repository;
+    if (repo == null) return false;
+    if (!repo.removeCustomCourse(courseId)) return false;
+    _repository = Repository(repo.document);
+    notifyListeners();
+    await _vault?.save();
+    return true;
+  }
+
+  /// 当前学期的自定义课程。
+  List<Course> get customCourses {
+    final repo = _repository;
+    final sem = semester;
+    if (repo == null || sem == null) return const [];
+    return repo.customCoursesOf(sem.id);
+  }
   /// 保存设置到保险库。
   Future<void> persistSettings() async {
     notifyListeners();

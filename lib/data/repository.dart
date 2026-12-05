@@ -128,6 +128,75 @@ class Repository {
     return out;
   }
 
+  /// 自定义课程的来源标识。
+  ///
+  /// 用固定 id 而不是真实系统 id，merge 清理时按 sourceId 精确匹配，
+  /// 所以自定义课程不会被任何一次同步删掉。
+  static const String customSourceId = 'custom';
+
+  /// 新增一门自定义课程及其时段。
+  ///
+  /// [weeks] 为空表示「每周都有」。
+  /// 返回新课程的 id。
+  String addCustomCourse({
+    required String semesterId,
+    required String name,
+    String? teacher,
+    String? location,
+    required int weekday,
+    required int startSlot,
+    required int endSlot,
+    Set<int> weeks = const {},
+  }) {
+    final now = DateTime.now();
+    final courseId = 'custom-${stableId([semesterId, name, '${now.microsecondsSinceEpoch}'])}';
+    final province = Provenance(sourceId: customSourceId, fetchedAt: now);
+
+    _doc.courses.add(Course(
+      id: courseId,
+      semesterId: semesterId,
+      name: name,
+      teacher: (teacher?.trim().isEmpty ?? true) ? null : teacher!.trim(),
+      provenance: province,
+    ));
+
+    _doc.sessions.add(CourseSession(
+      id: 'custom-s-${stableId([courseId, '$weekday', '$startSlot', '$endSlot'])}',
+      courseId: courseId,
+      semesterId: semesterId,
+      weekday: weekday,
+      startSlot: startSlot,
+      endSlot: endSlot,
+      // 空集合 = 每周都有
+      weeks: weeks,
+      location: (location?.trim().isEmpty ?? true) ? null : location!.trim(),
+      teacher: (teacher?.trim().isEmpty ?? true) ? null : teacher!.trim(),
+      provenance: province,
+    ));
+
+    invalidateIndex();
+    return courseId;
+  }
+
+  /// 删除一门自定义课程及其全部时段。
+  ///
+  /// 只允许删自定义课程——教务同步来的数据删了也会在下次同步回来，
+  /// 让用户以为自己删掉了反而更困惑。
+  bool removeCustomCourse(String courseId) {
+    final course = courseById(courseId);
+    if (course == null) return false;
+    if (course.provenance?.sourceId != customSourceId) return false;
+
+    _doc.sessions.removeWhere((s) => s.courseId == courseId);
+    _doc.courses.removeWhere((c) => c.id == courseId);
+    invalidateIndex();
+    return true;
+  }
+
+  /// 该学期的自定义课程。
+  List<Course> customCoursesOf(String semesterId) => coursesOf(semesterId)
+      .where((c) => c.provenance?.sourceId == customSourceId)
+      .toList();
   /// 合并一个抓取结果。
   ///
   /// 返回实际新增/更新的条目数量，便于给用户看到"这次同步拿到了什么"。

@@ -270,4 +270,111 @@ void main() {
       }
     });
   });
+
+  group('自定义课程', () {
+    test('添加后能查到，且标记为自定义来源', () {
+      final doc = VaultDocument();
+      final repo = Repository(doc);
+
+      final id = repo.addCustomCourse(
+        semesterId: '2026-2027-1',
+        name: '补课',
+        teacher: '张老师',
+        location: '东9 3-48',
+        weekday: 3,
+        startSlot: 5,
+        endSlot: 6,
+      );
+
+      final c = repo.courseById(id);
+      expect(c, isNotNull);
+      expect(c!.name, '补课');
+      expect(c.provenance?.sourceId, Repository.customSourceId);
+
+      final s = repo.sessionsOf('2026-2027-1').firstWhere((x) => x.courseId == id);
+      expect(s.weekday, 3);
+      expect(s.startSlot, 5);
+      expect(s.endSlot, 6);
+    });
+
+    test('同步不会删掉自定义课程', () {
+      final doc = VaultDocument();
+      final repo = Repository(doc);
+      final id = repo.addCustomCourse(
+        semesterId: '2026-2027-1',
+        name: '补课',
+        weekday: 1,
+        startSlot: 1,
+        endSlot: 2,
+      );
+
+      // 模拟一次教务同步（sourceId 是真实系统，不是 custom）
+      repo.merge(
+        FetchBundle(
+          courses: [
+            const Course(id: 'c1', semesterId: '2026-2027-1', name: '高数'),
+          ],
+          sessions: [
+            CourseSession(
+              id: 's1',
+              courseId: 'c1',
+              semesterId: '2026-2027-1',
+              weekday: 2,
+              startSlot: 1,
+              endSlot: 2,
+              weeks: const {1},
+            ),
+          ],
+        ),
+        sourceId: 'jwglxt',
+      );
+
+      expect(repo.courseById(id), isNotNull, reason: '自定义课程不该被同步清掉');
+    });
+
+    test('可以删除自定义课程', () {
+      final doc = VaultDocument();
+      final repo = Repository(doc);
+      final id = repo.addCustomCourse(
+        semesterId: '2026-2027-1',
+        name: '补课',
+        weekday: 1,
+        startSlot: 1,
+        endSlot: 2,
+      );
+      expect(repo.removeCustomCourse(id), isTrue);
+      expect(repo.courseById(id), isNull);
+      expect(repo.sessionsOf('2026-2027-1'), isEmpty);
+    });
+
+    test('不能删除教务同步来的课程', () {
+      final doc = VaultDocument(
+        courses: [
+          const Course(id: 'c1', semesterId: '2026-2027-1', name: '高数'),
+        ],
+      );
+      final repo = Repository(doc);
+      expect(repo.removeCustomCourse('c1'), isFalse,
+          reason: '教务课程删了下次同步还会回来，不如不让删');
+    });
+
+    test('customCoursesOf 只返回自定义的', () {
+      final doc = VaultDocument(
+        courses: [
+          const Course(id: 'c1', semesterId: '2026-2027-1', name: '教务课'),
+        ],
+      );
+      final repo = Repository(doc);
+      repo.addCustomCourse(
+        semesterId: '2026-2027-1',
+        name: '自定义课',
+        weekday: 1,
+        startSlot: 1,
+        endSlot: 2,
+      );
+      final customs = repo.customCoursesOf('2026-2027-1');
+      expect(customs, hasLength(1));
+      expect(customs.first.name, '自定义课');
+    });
+  });
 }
