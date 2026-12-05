@@ -344,42 +344,67 @@ jobs:
       - name: 列出待发布文件
         run: ls -lh dist
 
+      # Release 正文从仓库里的 RELEASE_NOTES_<tag>.md 读取，
+      # 不再在 workflow 里硬编码。
+      #
+      # 之前正文只有一段简短的下载表格，v2.1.0 的详细更新日志
+      # （RELEASE_NOTES_v2.1.0.md）虽然提交了却没用上——
+      # 用户在 Release 页面看不到任何更新说明。
+      #
+      # 现在：优先读 RELEASE_NOTES_<tag>.md，找不到就退回 README 的摘要。
+      - name: 组装 Release 正文
+        id: notes
+        run: |
+          TAG="${{ github.ref_name }}"
+          NOTES="RELEASE_NOTES_${TAG}.md"
+
+          {
+            echo "body<<__BODY_EOF__"
+            if [ -f "$NOTES" ]; then
+              echo "> 完整更新说明见下方。"
+              echo ""
+              cat "$NOTES"
+            else
+              echo "## 西科小格子 ${TAG}"
+              echo ""
+              echo "西南科技大学本地校园管理中心。以课表为中心，辐射成绩、考试、实验安排。"
+              echo ""
+              echo "> 本版本没有单独的更新日志文件（\`$NOTES\`）。"
+            fi
+
+            echo ""
+            echo "---"
+            echo ""
+            echo "## 下载"
+            echo ""
+            echo "| 平台 | 文件 | 说明 |"
+            echo "| --- | --- | --- |"
+            echo "| Android | \`*-android-arm64-v8a.apk\` | **推荐**。绝大多数手机选这个，体积最小 |"
+            echo "| Android | \`*-android-armeabi-v7a.apk\` | 老机型（32 位）选这个 |"
+            echo "| Android | \`*-android-x86_64.apk\` | 模拟器 / x86 平板选这个 |"
+            echo "| Android | \`*-android-universal.apk\` | 分不清架构就选它，体积最大但一定能跑 |"
+            echo "| iOS | \`*-ios-unsigned.zip\` | **未签名**，需要自备证书重签才能装真机 |"
+            echo "| Windows | \`*-windows-x64.zip\` | 解压后运行 \`swust_black.exe\` |"
+            echo "| Linux | \`*-linux-x64.tar.gz\` | 解压后运行 \`bundle/swust_black\` |"
+            echo "| macOS | \`*-macos.zip\` | 首次打开需在「系统设置 → 隐私与安全性」里放行 |"
+            echo ""
+            echo "## 校验"
+            echo ""
+            echo "下载后可核对 SHA256："
+            echo ""
+            echo '```'
+            echo "sha256sum *"
+            echo '```'
+            echo "__BODY_EOF__"
+          } >> "$GITHUB_OUTPUT"
+
       - name: 生成 Release
         uses: softprops/action-gh-release@v2
         with:
           name: 西科小格子 ${{ github.ref_name }}
           draft: false
           prerelease: ${{ contains(github.ref_name, '-') }}
-          generate_release_notes: true
-          body: |
-            ## 西科小格子 ${{ github.ref_name }}
-
-            西南科技大学本地校园管理中心。以课表为中心，辐射成绩、考试、实验安排。
-
-            ### 下载
-
-            | 平台 | 文件 | 说明 |
-            | --- | --- | --- |
-            | Android | `*-android-arm64-v8a.apk` | **推荐**。绝大多数手机选这个，体积最小 |
-            | Android | `*-android-armeabi-v7a.apk` | 老机型（32 位）选这个 |
-            | Android | `*-android-x86_64.apk` | 模拟器 / x86 平板选这个 |
-            | Android | `*-android-universal.apk` | 分不清架构就选它，体积最大但一定能跑 |
-            | iOS | `*-ios-unsigned.zip` | **未签名**，需要自备证书重签才能装真机 |
-            | Windows | `*-windows-x64.zip` | 解压后运行 `swust_black.exe` |
-            | Linux | `*-linux-x64.tar.gz` | 解压后运行 `bundle/swust_black` |
-            | macOS | `*-macos.zip` | 首次打开需在「系统设置 → 隐私与安全性」里放行 |
-
-            ### 关于数据
-
-            所有数据存在本机，不上传任何服务器。密钥由系统密钥库托管，
-            文件拷到别的设备解不开。详见 README 的安全模型一节。
-
-            ### 校验
-
-            下载后可核对 SHA256：
-            ```
-            sha256sum *
-            ```
+          body: ${{ steps.notes.outputs.body }}
           files: |
             dist/*.apk
             dist/*.zip
