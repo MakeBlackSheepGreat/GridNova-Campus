@@ -553,6 +553,17 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// 强制重算主题并重建整棵树。
+  ///
+  /// `AppTheme` 的颜色是静态字段，只有 `main.dart` 的 `Consumer`
+  /// 重建时才会重新执行 `AppTheme.apply()`。页面内部的 `setState`
+  /// 不会触发它——所以主题页的「预览」按钮改了全局变量却看不到效果。
+  ///
+  /// 调这个方法来主动通知上层。
+  void refreshTheme() {
+    notifyListeners();
+  }
+
   /// 是否启用预测性返回手势。
   bool get predictiveBack =>
       _repository?.document.settings.predictiveBack ?? true;

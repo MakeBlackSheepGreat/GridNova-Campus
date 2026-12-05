@@ -912,8 +912,20 @@ class AppTheme {
       'none' => const _NoTransitionsBuilder(),
       _ => const _SlideRightBuilder(),
     };
+
+    // 预测性返回只支持平台默认转场。
+    //
+    // Android 的预测性返回（Predictive Back）是系统级手势：
+    // 它需要在返回手势进行中实时拿到路由的「预览」，这个预览
+    // 由平台默认的 PredictiveBackPageTransitionsBuilder 提供。
+    // 一旦换成自定义 builder，系统就接管不到，手势直接失效。
+    //
+    // 所以：开了预测性返回 → Android 用平台默认，其它平台仍用自定义。
+    // 没开 → 全平台都用自定义。
     return PageTransitionsTheme(builders: {
-      TargetPlatform.android: builder,
+      TargetPlatform.android: predictiveBack
+          ? const PredictiveBackPageTransitionsBuilder()
+          : builder,
       TargetPlatform.iOS: builder,
       TargetPlatform.windows: builder,
       TargetPlatform.macOS: builder,

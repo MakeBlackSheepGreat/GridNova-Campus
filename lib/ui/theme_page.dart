@@ -79,6 +79,11 @@ class _ThemeBodyState extends State<_ThemeBody> {
       HSLColor.fromAHSL(1.0, _hue, _saturation, _lightness).toColor();
 
   /// 临时预览：直接把当前参数推给全局，不保存。
+  ///
+  /// 关键是最后那句 refreshTheme()：
+  /// AppTheme 的颜色是静态字段，只有 main.dart 的 Consumer 重建时
+  /// 才会重新执行 AppTheme.apply()。setState 只重建本页，不会触发
+  /// 上层 Consumer——所以之前点「预览」看不到任何变化。
   void _preview() {
     activeCustomTheme = CustomThemeStyle(
       id: '__preview__',
@@ -89,6 +94,7 @@ class _ThemeBodyState extends State<_ThemeBody> {
       darkBias: _darkBias,
     );
     setState(() {});
+    context.read<AppState>().refreshTheme();
   }
 
   /// 保存成一套样式。

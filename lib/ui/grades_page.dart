@@ -116,21 +116,26 @@ class _GradesPageState extends State<GradesPage> {
       child: ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
-        _ScopeSelector(
-          label: scopeLabel,
-          scopes: scopes,
-          selected: scope,
-          onSelect: (id) => setState(() => _scope = id),
+        // 学期选择器放进统计卡片内部（见 _StatsCard 的 scopeSelector 参数），
+        // 不再单独占一行——原来那一行加上下间距白吃了近 60px。
+        _StatsCard(
+          stats: stats,
+          cumulative: scope == null,
+          scopeLabel: scopeLabel,
+          scopeSelector: _ScopeSelector(
+            label: scopeLabel,
+            scopes: scopes,
+            selected: scope,
+            onSelect: (id) => setState(() => _scope = id),
+          ),
         ),
-        const SizedBox(height: 12),
-        _StatsCard(stats: stats, cumulative: scope == null, scopeLabel: scopeLabel),
 
         // 学分进度：培养方案的全部课程统计
         if (state.hasPlan) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           _CreditCard(state: state),
         ],
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
 
         // 搜索框与筛选合并到一行，省掉一整行高度。
         //
@@ -248,12 +253,20 @@ class _GradesPageState extends State<GradesPage> {
 }
 
 class _StatsCard extends StatelessWidget {
-  const _StatsCard({required this.stats, required this.cumulative, this.scopeLabel});
+  const _StatsCard({
+    required this.stats,
+    required this.cumulative,
+    this.scopeLabel,
+    this.scopeSelector,
+  });
 
   final AcademicStats stats;
   final bool cumulative;
   /// 顶部下拉当前选中的范围名称。
   final String? scopeLabel;
+
+  /// 学期选择器，嵌在卡片标题行里省掉一整行高度。
+  final Widget? scopeSelector;
 
   @override
   Widget build(BuildContext context) {
@@ -271,18 +284,20 @@ class _StatsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // 标题行：学期选择器嵌在这里，不再单独占一行。
           Row(
             children: [
               Expanded(
-                child: Text(
-                  scopeLabel ?? (cumulative ? '累计学业' : '本学期'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTheme.caption.copyWith(
-                    color: AppTheme.onHeroTertiary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+                child: scopeSelector ??
+                    Text(
+                      scopeLabel ?? (cumulative ? '累计学业' : '本学期'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.caption.copyWith(
+                        color: AppTheme.onHeroTertiary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
               ),
               if (cumulative) ...[
                 const SizedBox(width: 8),
@@ -300,7 +315,7 @@ class _StatsCard extends StatelessWidget {
               ],
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
