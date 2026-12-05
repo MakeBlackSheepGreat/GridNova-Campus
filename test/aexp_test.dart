@@ -218,4 +218,29 @@ void main() {
       expect(adapter.parseLabTimeForTest(''), isNull);
     });
   });
+
+  group('课表分页 URL', () {
+    test('第 1 页也必须带 currYearterm', () {
+      final a = AexpAdapter();
+      final u0 = a.timetableUrlForTest('https://sjjx.dean.swust.edu.cn', 0, '2025-2026-1');
+      expect(u0, contains('currYearterm=2025-2026-1'),
+          reason: '第 1 页不带学期参数会导致各学期都返回当前学期的数据（串学期）');
+      // 第 1 页不能带 pageNum（pageNum=1 是无效值）
+      expect(u0, isNot(contains('page.pageNum')));
+    });
+
+    test('第 2 页起带 pageNum 且 pageNum 从 2 开始', () {
+      final a = AexpAdapter();
+      final u1 = a.timetableUrlForTest('https://sjjx.dean.swust.edu.cn', 1, '2025-2026-1');
+      expect(u1, contains('page.pageNum=2'));
+      expect(u1, contains('currYearterm=2025-2026-1'));
+    });
+
+    test('不同学期生成的 URL 不同', () {
+      final a = AexpAdapter();
+      final a1 = a.timetableUrlForTest('https://x', 0, '2025-2026-1');
+      final a2 = a.timetableUrlForTest('https://x', 0, '2025-2026-2');
+      expect(a1, isNot(equals(a2)));
+    });
+  });
 }

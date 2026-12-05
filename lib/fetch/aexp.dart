@@ -150,8 +150,18 @@ class AexpAdapter implements AcademicAdapter {
     //   第 3 页 → page.pageNum=3
     // 也就是说 `pageNum=1` 是无效值（会返回第 1 页的内容）。
     // 所以页码从 2 开始递增。
+    // 第 1 页也必须带 currYearterm。
+    //
+    // 之前的写法是「第 1 页发裸请求」，理由是 HAR 里第一页确实没有参数。
+    // 但那样做的后果是：每个学期的第 1 页拿到的都是**当前学期**的数据
+    //（实测各学期第 1 页长度全是 15155，完全相同），
+    // 于是当前学期的实验课被复制到了每一个历史学期里——就是「串学期」。
+    //
+    // 带上 currYearterm 后，各学期的第 1 页才会返回各自的真实数据。
+    // pageNum 仍从 2 开始（pageNum=1 是无效值，会返回第 1 页内容）。
     String urlFor(int pageIndex, String term) => pageIndex == 0
         ? '$origin$_timetablePath'
+            '?currTeachCourseCode=%25&currWeek=%25&currYearterm=$term'
         : '$origin$_timetablePath'
             '?page.pageNum=${pageIndex + 1}&currTeachCourseCode=%25&currWeek=%25&currYearterm=$term';
 
@@ -201,7 +211,9 @@ class AexpAdapter implements AcademicAdapter {
           break;
         }
   
-        if (page == 0) totalPages = _readTotalPages(body);
+        if (page == 0) {
+          totalPages = _readTotalPages(body);
+        }
   
         final parsed = _parseTimetable(body, term, province);
         var added = 0;
@@ -506,6 +518,18 @@ class AexpAdapter implements AcademicAdapter {
       _parseTimetable(html, semesterId, province);
 
   /// 暴露给单元测试：读取总页数。
+  /// 构造课表分页请求地址。
+  ///
+  /// **第 1 页也必须带 currYearterm**。之前第 1 页发裸请求，
+  /// 结果每个学期拿到的都是当前学期的数据（各学期第 1 页长度全是 15155），
+  /// 当前学期的实验课被复制进了每个历史学期——就是「串学期」。
+  String timetableUrlForTest(String origin, int pageIndex, String term) =>
+      pageIndex == 0
+          ? '$origin$_timetablePath'
+              '?currTeachCourseCode=%25&currWeek=%25&currYearterm=$term'
+          : '$origin$_timetablePath'
+              '?page.pageNum=${pageIndex + 1}'
+              '&currTeachCourseCode=%25&currWeek=%25&currYearterm=$term';
   int readTotalPagesForTest(String html) => _readTotalPages(html);
   /// 暴露给单元测试：解析单条时间文本。
   (int, int, int, int)? parseLabTimeForTest(String text) => _parseLabTime(text);
