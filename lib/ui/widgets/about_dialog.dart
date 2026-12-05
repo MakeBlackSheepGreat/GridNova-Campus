@@ -1,110 +1,38 @@
-/// 「关于」弹窗，同时承担首次启动的强制阅读。
+/// 「关于」弹窗。
 ///
-/// ## 两种形态
+/// 随时可关，只做信息展示。
 ///
-/// * **普通打开**（设置页点「西科小格子」）：随时可关。
-/// * **首次启动**（`showOnboarding`）：必须滚到底 + 等满 10 秒才能点确认，
-///   返回键、点外部、下滑全部无效。
+/// ## 首次使用的说明去哪了
 ///
-/// 强制那版不是为了刁难用户，而是这份说明里写了「数据只在本机、
-/// 换设备解不开」这类会直接影响数据安全的事实——用户得真的看到。
+/// 曾经这里还有一个 `showOnboarding` 强制阅读形态（必须滚到底 + 等 10 秒）。
+/// 现在那份内容已经合并进 [WelcomePage]——用户在创建本地数据之前
+/// 就在页面上滚完了，不必再弹一次窗。
+///
+/// 这个文件只保留「关于」用途，不再有强制逻辑。
 library;
 
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../theme.dart';
 
 const String kRepoUrl = 'https://github.com/MakeBlackSheepGreat/SWUST-Black';
 const String kAuthor = 'LiteBlackSheep';
-const String kAppVersion = '0.1.0';
+const String kAppVersion = '2.1.0';
 
-/// 首次启动强制阅读的等待秒数。
-const int kOnboardingWaitSeconds = 10;
-
-/// 普通「关于」弹窗。
+/// 「关于」弹窗。
 Future<void> showAboutDialog2(BuildContext context) {
   return showDialog<void>(
     context: context,
-    builder: (_) => const _AboutDialog(forceRead: false),
+    builder: (_) => const _AboutDialog(),
   );
 }
 
-/// 首次启动的强制阅读弹窗。
-///
-/// 调用方必须 await 它，并且不要给它可取消的出口。
-Future<void> showOnboarding(BuildContext context) {
-  return showDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => const _AboutDialog(forceRead: true),
-  );
-}
-
-class _AboutDialog extends StatefulWidget {
-  const _AboutDialog({required this.forceRead});
-
-  final bool forceRead;
-
-  @override
-  State<_AboutDialog> createState() => _AboutDialogState();
-}
-
-class _AboutDialogState extends State<_AboutDialog> {
-  Timer? _timer;
-  int _remaining = kOnboardingWaitSeconds;
-  final _scroll = ScrollController();
-  bool _scrolledToBottom = false;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.forceRead) {
-      _startCountdown();
-      _scroll.addListener(_checkBottom);
-      // 内容不足一屏时监听不会触发，首帧后主动判断一次
-      WidgetsBinding.instance.addPostFrameCallback((_) => _checkBottom());
-    }
-  }
-
-  void _startCountdown() {
-    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (!mounted) {
-        t.cancel();
-        return;
-      }
-      setState(() => _remaining--);
-      if (_remaining <= 0) t.cancel();
-    });
-  }
-
-  void _checkBottom() {
-    if (!_scroll.hasClients) return;
-    final atBottom = _scroll.position.pixels >=
-        _scroll.position.maxScrollExtent - 24;
-    if (atBottom && !_scrolledToBottom) {
-      setState(() => _scrolledToBottom = true);
-    }
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    _scroll.dispose();
-    super.dispose();
-  }
-
-  bool get _canConfirm =>
-      !widget.forceRead || (_remaining <= 0 && _scrolledToBottom);
+class _AboutDialog extends StatelessWidget {
+  const _AboutDialog();
 
   @override
   Widget build(BuildContext context) {
-    // 强制模式下吃掉返回键，不给绕过的机会。
-    return PopScope(
-      canPop: !widget.forceRead,
-      child: AlertDialog(
+    return AlertDialog(
         backgroundColor: AppTheme.surfaceHigh,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
@@ -145,33 +73,6 @@ class _AboutDialogState extends State<_AboutDialog> {
                 ),
               ],
             ),
-            if (widget.forceRead) ...[
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-                decoration: BoxDecoration(
-                  color: AppTheme.warning.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(9),
-                  border: Border.all(color: AppTheme.warning.withValues(alpha: 0.3)),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.info_outline_rounded, size: 14, color: AppTheme.warning),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        '首次使用请读完这份说明，它关系到你的数据安全',
-                        style: AppTheme.caption.copyWith(
-                          fontSize: 11,
-                          height: 1.4,
-                          color: AppTheme.warning,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
           ],
         ),
         content: SizedBox(
@@ -179,9 +80,7 @@ class _AboutDialogState extends State<_AboutDialog> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 380),
             child: Scrollbar(
-              controller: _scroll,
               child: SingleChildScrollView(
-                controller: _scroll,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -226,42 +125,18 @@ class _AboutDialogState extends State<_AboutDialog> {
         ),
         actionsPadding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
         actions: [
-          if (!widget.forceRead)
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('关闭'),
-            ),
-          if (widget.forceRead)
-            Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: Text(
-                _remaining > 0
-                    ? '请稍候 ${_remaining}s'
-                    : (_scrolledToBottom ? '' : '请先读到底部'),
-                style: AppTheme.caption.copyWith(
-                  fontSize: 11,
-                  color: AppTheme.textTertiary,
-                ),
-              ),
-            ),
           FilledButton(
-            onPressed: _canConfirm
-                ? () {
-                    HapticFeedback.mediumImpact();
-                    Navigator.of(context).pop();
-                  }
-                : null,
+            onPressed: () => Navigator.of(context).pop(),
             style: FilledButton.styleFrom(
               minimumSize: const Size(0, 44),
               padding: const EdgeInsets.symmetric(horizontal: 18),
             ),
-            child: Text(
-              widget.forceRead ? '我已阅读并充分了解' : '知道了',
-              style: const TextStyle(fontSize: 13.5),
+            child: const Text(
+              '知道了',
+              style: TextStyle(fontSize: 13.5),
             ),
           ),
         ],
-      ),
     );
   }
 }

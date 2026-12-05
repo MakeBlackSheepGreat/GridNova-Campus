@@ -12,7 +12,6 @@ import 'campus_hub_page.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
 import 'timetable_page.dart';
-import 'widgets/about_dialog.dart';
 import 'widgets/captcha_dialog.dart';
 import 'breakpoints.dart';
 import 'widgets/glass.dart';
@@ -40,25 +39,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    // 首次启动强制读一遍说明：数据只在本机、换设备解不开这些事
-    // 必须让用户真的看到，否则他会在换手机后才发现数据没了。
-    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowOnboarding());
-  }
-
-  /// 首次启动弹一次强制阅读，读完写回标记。
-  Future<void> _maybeShowOnboarding() async {
-    final state = context.read<AppState>();
-    final settings = state.repository?.document.settings;
-    if (settings == null || settings.onboardingSeen) return;
-    if (!mounted) return;
-
-    await showOnboarding(context);
-
-    if (!mounted) return;
-    final repo = state.repository;
-    if (repo == null) return;
-    repo.document.settings = repo.document.settings.copyWith(onboardingSeen: true);
-    await state.persistSettings();
+    // 不再弹「首次使用说明」弹窗：那份内容已经合并进 WelcomePage，
+    // 用户在创建本地数据之前就滚完了。这里什么都不用做。
   }
 
   @override

@@ -71,11 +71,13 @@ void main() {
 
     await mount(tester, state);
 
-    expect(find.text('开始使用'), findsOneWidget);
-    expect(find.text('创建本地数据'), findsOneWidget);
+    // 首次使用页现在合并了「关于」弹窗的说明，标题是必读提示。
+    expect(find.text('开始前请读完这份说明，它关系到你的数据安全'), findsOneWidget);
     // 首次创建需要两次输入。
     expect(find.text('不需要密码'), findsOneWidget);
+    expect(find.text('这是什么'), findsOneWidget);
   });
+
 
   testWidgets('创建保险库后进入课表主界面，底部导航齐全', (tester) async {
     sizePhone(tester);
@@ -83,7 +85,7 @@ void main() {
     await tester.runAsync(() => state.init());
 
     await mount(tester, state);
-    expect(find.text('开始使用'), findsOneWidget);
+    expect(find.text('开始前请读完这份说明，它关系到你的数据安全'), findsOneWidget);
 
     // 直接走 AppState（真实 IO 放在 runAsync 里），再验证 UI 反应。
     await tester.runAsync(() => state.createVault());
