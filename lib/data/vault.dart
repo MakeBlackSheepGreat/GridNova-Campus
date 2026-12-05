@@ -681,6 +681,8 @@ class VaultDocument {
     List<CourseSession>? sessions,
     List<GradeRecord>? grades,
     List<ExamRecord>? exams,
+    List<PlanCourse>? planCourses,
+    List<PlanRequirement>? planRequirements,
     AppSettings? settings,
   })  : sources = sources ?? <SourceAccount>[],
         semesters = semesters ?? <Semester>[],
@@ -688,6 +690,8 @@ class VaultDocument {
         sessions = sessions ?? <CourseSession>[],
         grades = grades ?? <GradeRecord>[],
         exams = exams ?? <ExamRecord>[],
+        planCourses = planCourses ?? <PlanCourse>[],
+        planRequirements = planRequirements ?? <PlanRequirement>[],
         settings = settings ?? const AppSettings();
 
   final int schemaVersion;
@@ -702,6 +706,16 @@ class VaultDocument {
   final List<CourseSession> sessions;
   final List<GradeRecord> grades;
   final List<ExamRecord> exams;
+
+  /// 培养方案里的全部课程（含未修的）。
+  ///
+  /// 与 [grades] 的区别：grades 只有已修完的、带成绩的课程；
+  /// planCourses 是培养方案的全部课程，包括还没修的。
+  final List<PlanCourse> planCourses;
+
+  /// 学分要求节点（学年 / 必修 / 选修 等分组）。
+  final List<PlanRequirement> planRequirements;
+
   AppSettings settings;
 
   bool get isFirstRun => sources.isEmpty && courses.isEmpty && semesters.isEmpty;
@@ -728,6 +742,8 @@ class VaultDocument {
         'sessions': sessions.map((e) => e.toJson()).toList(),
         'grades': grades.map((e) => e.toJson()).toList(),
         'exams': exams.map((e) => e.toJson()).toList(),
+        'planCourses': planCourses.map((e) => e.toJson()).toList(),
+        'planRequirements': planRequirements.map((e) => e.toJson()).toList(),
         'settings': settings.toJson(),
       };
 
@@ -745,6 +761,11 @@ class VaultDocument {
         sessions: _list(json['sessions']).map((e) => CourseSession.fromJson(e)).toList(),
         grades: _list(json['grades']).map((e) => GradeRecord.fromJson(e)).toList(),
         exams: _list(json['exams']).map((e) => ExamRecord.fromJson(e)).toList(),
+        planCourses:
+            _list(json['planCourses']).map((e) => PlanCourse.fromJson(e)).toList(),
+        planRequirements: _list(json['planRequirements'])
+            .map((e) => PlanRequirement.fromJson(e))
+            .toList(),
         settings: json['settings'] == null
             ? const AppSettings()
             : AppSettings.fromJson((json['settings'] as Map).cast<String, dynamic>()),

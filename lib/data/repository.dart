@@ -241,6 +241,21 @@ class Repository {
       }
     }
 
+    // 培养方案：整体替换，不做增量。
+    //
+    // 它是教务系统按当前培养方案算出来的快照，不是逐条累积的记录。
+    // 增量合并会在培养方案调整后留下已删除的课程。
+    if (bundle.planCourses.isNotEmpty) {
+      _doc.planCourses
+        ..clear()
+        ..addAll(bundle.planCourses);
+    }
+    if (bundle.planRequirements.isNotEmpty) {
+      _doc.planRequirements
+        ..clear()
+        ..addAll(bundle.planRequirements);
+    }
+
     // 学期
     for (final s in bundle.semesters) {
       final idx = _doc.semesters.indexWhere((e) => e.id == s.id);

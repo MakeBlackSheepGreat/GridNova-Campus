@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
 import 'state/app_state.dart';
+import 'credit_page.dart';
 import 'theme.dart';
 import 'widgets/captcha_dialog.dart';
 import 'widgets/empty_state.dart';
@@ -123,6 +124,12 @@ class _GradesPageState extends State<GradesPage> {
         ),
         const SizedBox(height: 12),
         _StatsCard(stats: stats, cumulative: scope == null, scopeLabel: scopeLabel),
+
+        // 学分进度：培养方案的全部课程统计
+        if (state.hasPlan) ...[
+          const SizedBox(height: 12),
+          _CreditCard(state: state),
+        ],
         const SizedBox(height: 16),
 
         // 搜索框
@@ -640,6 +647,92 @@ class _MiniTag extends StatelessWidget {
         borderRadius: BorderRadius.circular(4),
       ),
       child: Text(text, style: TextStyle(fontSize: 9, color: color, fontWeight: FontWeight.w600)),
+    );
+  }
+}
+
+/// 学分进度卡片（成绩页顶部）。
+///
+/// 只显示进度概览，点进去看完整明细——避免成绩页被撑得太长。
+class _CreditCard extends StatelessWidget {
+  const _CreditCard({required this.state});
+
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final earned = state.earnedCredit;
+    final total = state.planTotalCredit;
+    final ratio = total > 0 ? (earned / total).clamp(0.0, 1.0) : 0.0;
+
+    return InkWell(
+      onTap: () => showCreditPage(context),
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainer,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppTheme.outline),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(
+                  '学分进度',
+                  style: AppTheme.body.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  '查看详情',
+                  style: AppTheme.caption.copyWith(
+                    fontSize: 11.5,
+                    color: AppTheme.accent,
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded,
+                    size: 16, color: AppTheme.accent),
+              ],
+            ),
+            const SizedBox(height: 11),
+            // 进度条
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: LinearProgressIndicator(
+                value: ratio,
+                minHeight: 6,
+                backgroundColor: AppTheme.outline.withValues(alpha: 0.4),
+                valueColor: AlwaysStoppedAnimation(AppTheme.accent),
+              ),
+            ),
+            const SizedBox(height: 9),
+            Row(
+              children: [
+                Text(
+                  '已修 ${earned.toStringAsFixed(1)} / ${total.toStringAsFixed(1)}',
+                  style: AppTheme.caption.copyWith(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  '还差 ${state.remainingCredit.toStringAsFixed(1)} 学分',
+                  style: AppTheme.caption.copyWith(
+                    fontSize: 11,
+                    color: AppTheme.textTertiary,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

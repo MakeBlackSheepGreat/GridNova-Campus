@@ -15,8 +15,10 @@
 ///   * 学期参数 `xnm`=学年起始年，`xqm`=3(秋) / 12(春) / 16(夏)。
 library;
 
+import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:html/dom.dart' as dom;
 
 import '../auth/unified_auth.dart';
@@ -124,6 +126,16 @@ class JwglxtAdapter implements AcademicAdapter {
     ctx.report(0.1, '读取当前学期');
     final term = await _resolveTerm(ctx, base, semester);
 
+    // 培养方案（学业情况）：拿全部课程与学分要求
+    try {
+      ctx.report(0.7, '读取培养方案');
+      final plan = await _fetchPlan(ctx, base, bundle.profile);
+      bundle.planRequirements.addAll(plan.$1);
+      bundle.planCourses.addAll(plan.$2);
+    } catch (e) {
+      bundle.addWarning('培养方案未取到：${_msg(e)}');
+    }
+
     // 校历：拿各学期的真实开学日。
     // 拿不到就退回 _guessSemester 的推算值，不影响主流程。
     ctx.report(0.15, '读取校历');
@@ -194,6 +206,173 @@ class JwglxtAdapter implements AcademicAdapter {
   }
 
   String _msg(Object e) => e is FetchException ? e.message : e.toString();
+
+  /// 抓取培养方案（学业情况）。
+  ///
+  /// ## 接口
+  ///
+  /// 主页面：`GET /xsxy/xsxyqk_cxXsxyqkIndex.html?gnmkdm=N105515`
+  ///   返回学分要求树（HTML 片段，节点形如 `xfyqjd_id='202531105zx1wfx'`）
+  ///
+  /// 课程列表：`POST /xsxy/xsxyqk_cxJxzxjhxfyqKcxx.html?gnmkdm=N105515`
+  ///   参数 `xfyqjd_id=<节点>&xh_id=<学号>`
+  ///   返回该节点下全部课程的 JSON
+  ///
+  /// ## 为什么不用 GET
+  ///
+  /// 课程接口只接受 POST。参数里的 `xh_id` 是学号，
+  /// 从学籍信息里取；取不到就退化为只抓主页面（拿不到课程明细）。
+  Future<(List<PlanRequirement>, List<PlanCourse>)> _fetchPlan(
+    FetchContext ctx,
+    String base,
+    StudentProfile? profile,
+  ) async {
+    const mod = 'N105515';
+    final reqs = <PlanRequirement>[];
+    final courses = <PlanCourse>[];
+
+    // ── 1. 主页面：拿学分要求树 ──
+    final indexUri =
+        Uri.parse('$base/xsxy/xsxyqk_cxXsxyqkIndex.html'
+            '?echarts=1&gnmkdm=$mod&layout=default');
+    final indexRes = await ctx.session.get(indexUri);
+    final html = indexRes.body;
+
+    // 节点格式：
+    //   xfyqjd_id='202531105zx1wfx' ... yxxf='14.0' yqzdxf='0' sftg='0'
+    final nodeRe = RegExp(
+      r"xfyqjd_id='([^']+)'[^>]*?>\s*<p[^>]*?yxxf='([^']*)'"
+      r"[^>]*?yqzdxf='([^']*)'[^>]*?sftg='([^']*)'",
+      multiLine: true,
+    );
+    final nodeIds = <String>[];
+    for (final m in nodeRe.allMatches(html)) {
+      final id = m.group(1)!;
+      if (nodeIds.contains(id)) continue;
+      nodeIds.add(id);
+      reqs.add(PlanRequirement(
+        id: id,
+        name: _planNodeName(html, id),
+        earnedCredit: double.tryParse(m.group(2) ?? ''),
+        requiredCredit: double.tryParse(m.group(3) ?? ''),
+        passed: m.group(4) == '1',
+      ));
+    }
+
+    debugPrint('[plan] 找到 ${reqs.length} 个学分要求节点');
+
+    // ── 2. 逐个节点抓课程 ──
+    // 学号：优先用学籍信息，拿不到就从个人设置接口取。
+    //
+    // `/xbsy/xbsy_cxGrxx.html` 返回当前登录用户的完整信息，
+    // 其中的 `yhlybid` 就是学号——学籍信息抓取失败时靠它兜底。
+    var xh = profile?.studentNo ?? '';
+    if (xh.isEmpty) {
+      try {
+        final me = await ctx.session.get(
+          Uri.parse('$base/xbsy/xbsy_cxGrxx.html'
+              '?_t=${DateTime.now().millisecondsSinceEpoch}'),
+        );
+        if (me.statusCode == 200) {
+          final m = RegExp(r'"yhlybid"\s*:\s*"([^"]+)"').firstMatch(me.body);
+          if (m != null) xh = m.group(1)!;
+        }
+      } catch (e) {
+        debugPrint('[plan] 取学号失败: $e');
+      }
+    }
+    if (xh.isEmpty) {
+      debugPrint('[plan] 没有学号，跳过课程明细');
+      return (reqs, courses);
+    }
+    debugPrint('[plan] 学号 = $xh');
+
+    // 只抓叶节点（带 wfx 后缀或特殊节点），父节点没有课程
+    final leaves = nodeIds.where((id) =>
+        id.endsWith('wfx') ||
+        id == 'qtkcxfyq' ||
+        id == 'cxcyqkxfyq');
+
+    for (final id in leaves) {
+      try {
+        final res = await ctx.session.postForm(
+          Uri.parse('$base/xsxy/xsxyqk_cxJxzxjhxfyqKcxx.html?gnmkdm=$mod'),
+          {
+            'fromXh_id': '',
+            'xfyqjd_id': id,
+            'xh_id': xh,
+          },
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+            'X-Requested-With': 'XMLHttpRequest',
+            'Referer': indexUri.toString(),
+          },
+        );
+        if (res.statusCode != 200) continue;
+        final decoded = jsonDecode(res.body);
+        if (decoded is! List) continue;
+
+        for (final raw in decoded) {
+          if (raw is! Map) continue;
+          final j = raw.cast<String, dynamic>();
+          courses.add(_parsePlanCourse(j));
+        }
+        debugPrint('[plan] $id → ${decoded.length} 门课');
+      } catch (e) {
+        debugPrint('[plan] $id 失败: $e');
+      }
+    }
+
+    debugPrint('[plan] 共 ${courses.length} 门课');
+    return (reqs, courses);
+  }
+
+  /// 从主页面 HTML 里取节点名称（如「必修」「选修」「其他课程」）。
+  String _planNodeName(String html, String id) {
+    final idx = html.indexOf("xfyqjd_id='$id'");
+    if (idx < 0) return id;
+    final seg = html.substring(idx, (idx + 500).clamp(0, html.length));
+    // 形如 data-content='必修' 或 >必修&nbsp;
+    final m1 = RegExp(r"data-content='([^']+)'").firstMatch(seg);
+    if (m1 != null) return m1.group(1)!;
+    final m2 = RegExp(r">([\u4e00-\u9fa5]{2,8})&nbsp;").firstMatch(seg);
+    if (m2 != null) return m2.group(1)!;
+    return id;
+  }
+
+  /// 把接口返回的一条课程 JSON 转成 [PlanCourse]。
+  PlanCourse _parsePlanCourse(Map<String, dynamic> j) {
+    String? str(String k) {
+      final v = j[k];
+      if (v == null) return null;
+      final s = v.toString().trim();
+      return s.isEmpty ? null : s;
+    }
+
+    double? num_(String k) {
+      final v = str(k);
+      return v == null ? null : double.tryParse(v);
+    }
+
+    // 学期：XNMC="2025-2026" + XQMMC="1" → "2025-2026-1"
+    final xn = str('XNMC');
+    final xq = str('XQMMC');
+    final sem = (xn != null && xq != null) ? '$xn-$xq' : null;
+
+    return PlanCourse(
+      courseName: str('KCMC') ?? '',
+      courseCode: str('KCH'),
+      credit: num_('XF'),
+      planCredit: num_('JHXF'),
+      courseType: str('KCXZMC'),
+      category: str('KCLBMC'),
+      status: str('XDZT'),
+      score: num_('CJ'),
+      scoreText: str('CJ'),
+      semesterName: sem,
+      inPlan: str('SFJHKC') == '是',
+    );
+  }
 
   /// 解析 (xnm, xqm)。
   Future<(String, String)> _resolveTerm(FetchContext ctx, String base, Semester? semester) async {

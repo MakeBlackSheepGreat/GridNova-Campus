@@ -910,3 +910,135 @@ int? parseInt(dynamic value) {
   if (d == null) return null;
   return d.round();
 }
+
+/// 培养方案里的一门课程（可能已修，也可能未修）。
+///
+/// 数据来自教务系统的「学业情况」页（gnmkdm=N105515），
+/// 接口 `/xsxy/xsxyqk_cxJxzxjhxfyqKcxx.html` 按「学分要求节点」返回。
+///
+/// 字段对应：
+///   KCMC    课程名称
+///   KCH     课程号
+///   XF      学分
+///   JHXF    计划学分（与 XF 相同，教务系统这两列是同一个值）
+///   KCXZMC  课程性质（必修 / 选修 / 限选 / 任选）
+///   KCLBMC  课程类别（通识必修 / 专业必修 / 实验课 …）
+///   XDZT    修读状态：1=未修 3=未修 4=已修完（4 一定带成绩）
+///   CJ      成绩
+///   XNMC / XQMMC  修读学年 / 学期
+///   SFJHKC  是否计划内课程
+class PlanCourse {
+  const PlanCourse({
+    required this.courseName,
+    this.courseCode,
+    this.credit,
+    this.planCredit,
+    this.courseType,
+    this.category,
+    this.status,
+    this.score,
+    this.scoreText,
+    this.semesterName,
+    this.inPlan = true,
+  });
+
+  final String courseName;
+  final String? courseCode;
+
+  /// 学分。
+  final double? credit;
+
+  /// 计划学分（教务系统里与 credit 相同）。
+  final double? planCredit;
+
+  /// 课程性质：必修 / 选修 / 限选 / 任选。
+  final String? courseType;
+
+  /// 课程类别：通识必修 / 专业必修 / 实验课 …
+  final String? category;
+
+  /// 修读状态：1/3 = 未修，4 = 已修完。
+  final String? status;
+
+  final double? score;
+  final String? scoreText;
+
+  /// 修读学期，形如 "2025-2026-1"。未修课程为 null。
+  final String? semesterName;
+
+  /// 是否属于培养方案内的计划课程。
+  final bool inPlan;
+
+  /// 是否已修完。
+  bool get completed => status == '4';
+
+  Map<String, dynamic> toJson() => {
+        'courseName': courseName,
+        if (courseCode != null) 'courseCode': courseCode,
+        if (credit != null) 'credit': credit,
+        if (planCredit != null) 'planCredit': planCredit,
+        if (courseType != null) 'courseType': courseType,
+        if (category != null) 'category': category,
+        if (status != null) 'status': status,
+        if (score != null) 'score': score,
+        if (scoreText != null) 'scoreText': scoreText,
+        if (semesterName != null) 'semesterName': semesterName,
+        'inPlan': inPlan,
+      };
+
+  factory PlanCourse.fromJson(Map<String, dynamic> j) => PlanCourse(
+        courseName: j['courseName'] as String? ?? '',
+        courseCode: j['courseCode'] as String?,
+        credit: (j['credit'] as num?)?.toDouble(),
+        planCredit: (j['planCredit'] as num?)?.toDouble(),
+        courseType: j['courseType'] as String?,
+        category: j['category'] as String?,
+        status: j['status'] as String?,
+        score: (j['score'] as num?)?.toDouble(),
+        scoreText: j['scoreText'] as String?,
+        semesterName: j['semesterName'] as String?,
+        inPlan: j['inPlan'] as bool? ?? true,
+      );
+}
+
+/// 一个学分要求节点（培养方案的分组）。
+///
+/// 教务系统把培养方案拆成树：根 → 学年 → 学分要求节点。
+/// 每个节点下挂一批课程，带「要求学分」与「已修学分」。
+class PlanRequirement {
+  const PlanRequirement({
+    required this.id,
+    required this.name,
+    this.requiredCredit,
+    this.earnedCredit,
+    this.passed = false,
+  });
+
+  final String id;
+  final String name;
+
+  /// 要求学分。
+  final double? requiredCredit;
+
+  /// 已修学分。
+  final double? earnedCredit;
+
+  /// 是否已满足要求。
+  final bool passed;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        if (requiredCredit != null) 'requiredCredit': requiredCredit,
+        if (earnedCredit != null) 'earnedCredit': earnedCredit,
+        'passed': passed,
+      };
+
+  factory PlanRequirement.fromJson(Map<String, dynamic> j) => PlanRequirement(
+        id: j['id'] as String? ?? '',
+        name: j['name'] as String? ?? '',
+        requiredCredit: (j['requiredCredit'] as num?)?.toDouble(),
+        earnedCredit: (j['earnedCredit'] as num?)?.toDouble(),
+        passed: j['passed'] as bool? ?? false,
+      );
+}

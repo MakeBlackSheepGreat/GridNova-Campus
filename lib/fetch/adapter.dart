@@ -97,6 +97,8 @@ class FetchBundle {
     List<CourseSession>? sessions,
     List<GradeRecord>? grades,
     List<ExamRecord>? exams,
+    List<PlanCourse>? planCourses,
+    List<PlanRequirement>? planRequirements,
     this.profile,
     List<String>? warnings,
   })  : semesters = semesters ?? [],
@@ -104,6 +106,8 @@ class FetchBundle {
         sessions = sessions ?? [],
         grades = grades ?? [],
         exams = exams ?? [],
+        planCourses = planCourses ?? [],
+        planRequirements = planRequirements ?? [],
         warnings = warnings ?? [];
 
   final List<Semester> semesters;
@@ -111,6 +115,12 @@ class FetchBundle {
   final List<CourseSession> sessions;
   final List<GradeRecord> grades;
   final List<ExamRecord> exams;
+
+  /// 培养方案里的全部课程（含未修的）。
+  final List<PlanCourse> planCourses;
+
+  /// 学分要求节点（学年 / 必修 / 选修 等分组）。
+  final List<PlanRequirement> planRequirements;
   final StudentProfile? profile;
 
   /// 非致命问题（某个板块解析失败等），展示在数据源详情里。
