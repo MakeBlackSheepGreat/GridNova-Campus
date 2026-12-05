@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import 'data/vault.dart';
+import 'core/app_version.dart';
 import 'debug/debug_recorder.dart';
 import 'ui/home_page.dart';
 import 'ui/state/app_state.dart';
@@ -29,6 +30,8 @@ void main() async {
   ));
 
   // 仅 debug 版：初始化真机调试记录目录。
+  // 版本号：从 pubspec.yaml 读，全项目唯一来源
+  await AppVersion.load();
   await DebugRecorder.init();
 
   final state = AppState();

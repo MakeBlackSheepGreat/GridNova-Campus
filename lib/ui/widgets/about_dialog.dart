@@ -13,11 +13,13 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../../core/app_version.dart';
 import '../theme.dart';
 
 const String kRepoUrl = 'https://github.com/MakeBlackSheepGreat/SWUST-Black';
 const String kAuthor = 'LiteBlackSheep';
-const String kAppVersion = '2.2.0';
+/// 版本号现在从 AppVersion 读（唯一来源是 pubspec.yaml）。
+/// 保留这个常量是为了兼容旧引用，值在 build 时取。
 
 /// 「关于」弹窗。
 Future<void> showAboutDialog2(BuildContext context) {
@@ -62,7 +64,7 @@ class _AboutDialog extends StatelessWidget {
                       Text('西科小格子', style: AppTheme.title.copyWith(fontSize: 17)),
                       const SizedBox(height: 2),
                       Text(
-                        'v$kAppVersion · $kAuthor',
+                        '${AppVersion.display} · $kAuthor',
                         style: AppTheme.caption.copyWith(
                           fontSize: 10.5,
                           color: AppTheme.textTertiary,

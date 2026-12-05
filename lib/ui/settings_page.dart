@@ -19,6 +19,7 @@ import 'interaction_page.dart';
 import 'notification_page.dart';
 import 'theme_page.dart';
 import 'breakpoints.dart';
+import '../core/app_version.dart';
 import 'theme.dart';
 import 'widgets/about_dialog.dart';
 import 'widgets/empty_state.dart';
@@ -260,7 +261,7 @@ class SettingsPage extends StatelessWidget {
             _Tile(
               icon: Icons.info_outline_rounded,
               title: '西科小格子',
-              subtitle: 'v0.1.0 · 完全本地运行 · 免费无广告',
+              subtitle: '${AppVersion.display} · 完全本地运行 · 免费无广告',
               onTap: () => _showAbout(context),
             ),
             _Divider(),
