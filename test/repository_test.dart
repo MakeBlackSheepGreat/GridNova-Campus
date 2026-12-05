@@ -383,4 +383,97 @@ void main() {
       expect(copy.courses.length, 2);
     });
   });
+
+  group('索引缓存', () {
+    CourseSession sess(String id, String sem, int weekday, int start) =>
+        CourseSession(
+          id: id,
+          courseId: 'c1',
+          semesterId: sem,
+          weekday: weekday,
+          startSlot: start,
+          endSlot: start + 1,
+          weeks: const {1, 2, 3},
+        );
+
+    test('sessionsAt 只返回该学期该天的课', () {
+      final doc = VaultDocument(sessions: [
+        sess('a', '2026-2027-1', 1, 1),
+        sess('b', '2026-2027-1', 2, 1),
+        sess('c', '2025-2026-1', 1, 1),
+      ]);
+      final repo = Repository(doc);
+
+      final r = repo.sessionsAt('2026-2027-1', 1, 1);
+      expect(r.map((s) => s.id), ['a']);
+    });
+
+    test('sessionsAt 结果按起始节次排序', () {
+      final doc = VaultDocument(sessions: [
+        sess('late', '2026-2027-1', 1, 5),
+        sess('early', '2026-2027-1', 1, 1),
+      ]);
+      final repo = Repository(doc);
+      final r = repo.sessionsAt('2026-2027-1', 1, 1);
+      expect(r.map((s) => s.id), ['early', 'late']);
+    });
+
+    test('不在该周的课不返回', () {
+      final doc = VaultDocument(sessions: [
+        CourseSession(
+          id: 'x',
+          courseId: 'c1',
+          semesterId: '2026-2027-1',
+          weekday: 1,
+          startSlot: 1,
+          endSlot: 2,
+          weeks: const {5, 6},
+        ),
+      ]);
+      final repo = Repository(doc);
+      expect(repo.sessionsAt('2026-2027-1', 1, 1), isEmpty);
+      expect(repo.sessionsAt('2026-2027-1', 5, 1), hasLength(1));
+    });
+
+    test('merge 之后索引自动失效，能读到新数据', () {
+      final doc = VaultDocument(sessions: [
+        sess('old', '2026-2027-1', 1, 1),
+      ]);
+      final repo = Repository(doc);
+
+      // 先读一次，让索引建立
+      expect(repo.sessionsAt('2026-2027-1', 1, 1), hasLength(1));
+
+      // 合并一条新数据
+      repo.merge(FetchBundle(sessions: [
+        sess('new', '2026-2027-1', 1, 3),
+      ]), sourceId: 'src1');
+
+      final after = repo.sessionsAt('2026-2027-1', 1, 1);
+      expect(after.map((s) => s.id), contains('new'),
+          reason: 'merge 后索引必须失效，否则读到陈旧缓存');
+    });
+
+    test('courseById 是 O(1) 且结果正确', () {
+      final doc = VaultDocument(courses: [
+        const Course(id: 'c1', semesterId: '2026-2027-1', name: '高数'),
+        const Course(id: 'c2', semesterId: '2026-2027-1', name: '英语'),
+      ]);
+      final repo = Repository(doc);
+      expect(repo.courseById('c1')?.name, '高数');
+      expect(repo.courseById('c2')?.name, '英语');
+      expect(repo.courseById('missing'), isNull);
+    });
+
+    test('coursesOf 按学期隔离', () {
+      final doc = VaultDocument(courses: [
+        const Course(id: 'c1', semesterId: '2026-2027-1', name: 'A'),
+        const Course(id: 'c2', semesterId: '2025-2026-1', name: 'B'),
+      ]);
+      final repo = Repository(doc);
+      expect(repo.coursesOf('2026-2027-1').map((c) => c.id), ['c1']);
+      expect(repo.coursesOf('2025-2026-1').map((c) => c.id), ['c2']);
+      expect(repo.coursesOf('不存在'), isEmpty);
+    });
+  });
 }

@@ -171,6 +171,7 @@ class AppState extends ChangeNotifier {
     );
     repo.document.semesters.add(sem);
     repo.document.settings = repo.document.settings.copyWith(activeSemesterId: sem.id);
+    repo.invalidateIndex();
 
     for (final kind in SourceKind.values) {
       // 新教务（课表/成绩/考试）与实验教务（实验课表）默认打开，
@@ -205,6 +206,7 @@ class AppState extends ChangeNotifier {
         repo.document.sessions
             .removeWhere((s) => staleSourceIds.contains(s.provenance?.sourceId));
         repo.document.courses.removeWhere((c) => staleSourceIds.contains(c.provenance?.sourceId));
+        repo.invalidateIndex();
         return true;
       }
     }

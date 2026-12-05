@@ -21,43 +21,120 @@ class Repository {
 
   VaultDocument get document => _doc;
 
-  List<Semester> get semesters => [..._doc.semesters]..sort((a, b) => b.startDate.compareTo(a.startDate));
+  // ── 索引 ────────────────────────────────────────────────────
+  //
+  // 课表渲染时 sessionsAt 会被调用「每天 × 每页」次（7 天 × 3 页 = 21），
+  // courseOf 则对每条 session 调用一次。不做索引的话，一帧就是几百次
+  // 全表扫描——数据涨到几百条时肉眼可见地卡。
+  //
+  // 这里把「按学期分组」和「id → Course」缓存成 Map，
+  // 首次访问时建一次，之后都是 O(1)。
+  //
+  // 失效策略：merge / 直接改 document 后调用 invalidateIndex()。
+  // 没有做成自动感知是因为 document 是可变对象，
+  // 无法可靠地侦测外部改动——显式失效比隐式魔法更可维护。
+
+  Map<String, List<Course>>? _coursesBySem;
+  Map<String, List<CourseSession>>? _sessionsBySem;
+  Map<String, List<GradeRecord>>? _gradesBySem;
+  Map<String, List<ExamRecord>>? _examsBySem;
+  Map<String, Course>? _courseById;
+
+  /// 丢弃索引缓存。数据变更后必须调用。
+  void invalidateIndex() {
+    _coursesBySem = null;
+    _sessionsBySem = null;
+    _gradesBySem = null;
+    _examsBySem = null;
+    _courseById = null;
+  }
+
+  Map<String, List<Course>> get _courseIndex => _coursesBySem ??= () {
+        final m = <String, List<Course>>{};
+        for (final c in _doc.courses) {
+          (m[c.semesterId] ??= []).add(c);
+        }
+        return m;
+      }();
+
+  Map<String, List<CourseSession>> get _sessionIndex => _sessionsBySem ??= () {
+        final m = <String, List<CourseSession>>{};
+        for (final s in _doc.sessions) {
+          (m[s.semesterId] ??= []).add(s);
+        }
+        // 组内按 (星期, 起始节) 预排序，sessionsAt 就不用每次再排
+        for (final list in m.values) {
+          list.sort((a, b) {
+            final w = a.weekday.compareTo(b.weekday);
+            return w != 0 ? w : a.startSlot.compareTo(b.startSlot);
+          });
+        }
+        return m;
+      }();
+
+  Map<String, List<GradeRecord>> get _gradeIndex => _gradesBySem ??= () {
+        final m = <String, List<GradeRecord>>{};
+        for (final g in _doc.grades) {
+          (m[g.semesterId] ??= []).add(g);
+        }
+        return m;
+      }();
+
+  Map<String, List<ExamRecord>> get _examIndex => _examsBySem ??= () {
+        final m = <String, List<ExamRecord>>{};
+        for (final e in _doc.exams) {
+          (m[e.semesterId] ??= []).add(e);
+        }
+        return m;
+      }();
+
+  Map<String, Course> get _courseMap => _courseById ??= {
+        for (final c in _doc.courses) c.id: c,
+      };
+
+  List<Semester> get semesters =>
+      [..._doc.semesters]..sort((a, b) => b.startDate.compareTo(a.startDate));
 
   Semester? get activeSemester => _doc.activeSemester;
 
   /// 指定学期的全部课程。
   List<Course> coursesOf(String semesterId) =>
-      _doc.courses.where((c) => c.semesterId == semesterId).toList();
+      List.unmodifiable(_courseIndex[semesterId] ?? const <Course>[]);
 
   /// 指定学期的全部时段。
   List<CourseSession> sessionsOf(String semesterId) =>
-      _doc.sessions.where((s) => s.semesterId == semesterId).toList();
+      List.unmodifiable(_sessionIndex[semesterId] ?? const <CourseSession>[]);
 
   List<GradeRecord> gradesOf(String semesterId) =>
-      _doc.grades.where((g) => g.semesterId == semesterId).toList();
+      List.unmodifiable(_gradeIndex[semesterId] ?? const <GradeRecord>[]);
 
   List<ExamRecord> examsOf(String semesterId) =>
-      _doc.exams.where((e) => e.semesterId == semesterId).toList();
+      List.unmodifiable(_examIndex[semesterId] ?? const <ExamRecord>[]);
 
-  Course? courseById(String id) {
-    for (final c in _doc.courses) {
-      if (c.id == id) return c;
-    }
-    return null;
-  }
+  /// 按 id 取课程。O(1)。
+  Course? courseById(String id) => _courseMap[id];
 
   /// 某学期某周某天的时段（已按节次排序）。
+  ///
+  /// 只遍历该学期的 session（索引已预排序），不再全表扫描 + 每次排序。
   List<CourseSession> sessionsAt(String semesterId, int week, int weekday) {
-    return _doc.sessions
-        .where((s) => s.semesterId == semesterId && s.weekday == weekday && s.inWeek(week))
-        .toList()
-      ..sort((a, b) => a.startSlot.compareTo(b.startSlot));
+    final all = _sessionIndex[semesterId];
+    if (all == null || all.isEmpty) return const [];
+    final out = <CourseSession>[];
+    for (final s in all) {
+      if (s.weekday != weekday) continue;
+      if (s.inWeek(week)) out.add(s);
+    }
+    return out;
   }
 
   /// 合并一个抓取结果。
   ///
   /// 返回实际新增/更新的条目数量，便于给用户看到"这次同步拿到了什么"。
   MergeReport merge(FetchBundle bundle, {String? sourceId}) {
+    // 数据要变了，先丢弃索引，避免读到陈旧缓存。
+    invalidateIndex();
+
     var addedCourses = 0;
     var addedSessions = 0;
     var addedGrades = 0;

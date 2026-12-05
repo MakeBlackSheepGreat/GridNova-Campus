@@ -1,0 +1,428 @@
+/// 课表的网格与背景：星期栏、时间栏、分隔线、考试块。
+///
+/// 从 timetable_page.dart 拆出来，那个文件曾经 1300 行、13 个类，
+/// 改一处要在里面翻半天。这里只放「画格子」相关的组件，
+/// 与「格子里的内容」（课程卡片）分开。
+library;
+
+import 'package:flutter/material.dart';
+
+import '../core/swust_time.dart';
+import '../data/models.dart';
+import 'theme.dart';
+
+class WeekdayBar extends StatelessWidget {
+  const WeekdayBar({
+    super.key,
+    required this.week,
+    required this.semester,
+    required this.days,
+    required this.today,
+    required this.gutterWidth,
+    this.columnWidth,
+  });
+
+  final int week;
+  final Semester? semester;
+  final int days;
+  final DateTime today;
+  final double gutterWidth;
+
+  /// 指定列宽时按固定宽度排列，否则用 Expanded 均分。
+  final double? columnWidth;
+
+  static const _names = ['一', '二', '三', '四', '五', '六', '日'];
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.zero,
+      child: Row(
+        children: [
+          SizedBox(width: gutterWidth),
+          for (var i = 0; i < days; i++)
+            if (columnWidth == null)
+              Expanded(
+                child: DayCell(
+                  label: _names[i],
+                  date: semester?.dateOf(week, i + 1),
+                  today: today,
+                ),
+              )
+            else
+              SizedBox(
+                width: columnWidth,
+                child: DayCell(
+                  label: _names[i],
+                  date: semester?.dateOf(week, i + 1),
+                  today: today,
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+}
+
+class DayCell extends StatelessWidget {
+  const DayCell({
+    super.key,required this.label, this.date, required this.today});
+
+  final String label;
+  final DateTime? date;
+  final DateTime today;
+
+  @override
+  Widget build(BuildContext context) {
+    final isToday = date != null &&
+        date!.year == today.year &&
+        date!.month == today.month &&
+        date!.day == today.day;
+
+    // 紧凑排列：星期与日期各一行，行高压到刚好不溢出（容器高 42）。
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          maxLines: 1,
+          style: AppTheme.caption.copyWith(
+            color: isToday ? AppTheme.accent : AppTheme.textTertiary,
+            fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
+            fontSize: 10,
+            height: 1.05,
+          ),
+        ),
+        Text(
+          date == null ? '--' : '${date!.month}/${date!.day}',
+          maxLines: 1,
+          style: TextStyle(
+            fontSize: 9.5,
+            height: 1.1,
+            fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
+            color: isToday ? AppTheme.accent : AppTheme.textSecondary,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class SlotGutter extends StatelessWidget {
+  const SlotGutter({
+    super.key,
+    required this.schedule,
+    required this.slotHeight,
+    required this.bandGap,
+  });
+
+  final Schedule schedule;
+  final double slotHeight;
+  final double bandGap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (var i = 1; i <= schedule.slotCount; i++) ...[
+          SizedBox(
+            height: slotHeight,
+            child: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  // 三行：节次号 / 开始 / 结束。
+                  // 之前只写了开始时间，用户看不出这节课上到几点。
+                  Text(
+                    '$i',
+                    style: TextStyle(
+                      fontSize: 10,
+                      height: 1.05,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.textSecondary,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  Text(
+                    schedule.slotAt(i).start,
+                    style: TextStyle(
+                      fontSize: 7.5,
+                      height: 1.1,
+                      color: AppTheme.textTertiary,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  Text(
+                    schedule.slotAt(i).end,
+                    style: TextStyle(
+                      fontSize: 7.5,
+                      height: 1.1,
+                      color: AppTheme.textTertiary.withValues(alpha: 0.75),
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (i == 4 || i == 8) SizedBox(height: bandGap),
+        ],
+      ],
+    );
+  }
+}
+
+class GridBackground extends StatelessWidget {
+  const GridBackground({
+    super.key,
+    required this.dayCount,
+    required this.slotCount,
+    required this.slotHeight,
+    required this.bandGap,
+    required this.todayColumn,
+    required this.week,
+    required this.currentWeek,
+  });
+
+  final int dayCount;
+  final int slotCount;
+  final double slotHeight;
+  final double bandGap;
+  final int? todayColumn;
+  final int week;
+  final int currentWeek;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final colWidth = constraints.maxWidth / dayCount;
+        return Stack(
+          children: [
+            // 今天所在列的高亮。
+            if (todayColumn != null && week == currentWeek)
+              Positioned(
+                left: todayColumn! * colWidth,
+                top: 0,
+                bottom: 0,
+                width: colWidth,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: AppTheme.accent.withValues(alpha: 0.045),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+            // 横向分隔线：每一节的底边一条虚线。
+            //
+            // 之前的写法有两个问题：
+            //   1. 循环到 slotCount 时算的是 slotCount+1 的偏移，
+            //      多出一行，最后一条线画到格子外面去了
+            //   2. 分带处（第 4、8 节后）alpha 设成 0，那里完全不画线，
+            //      于是分带上下两块之间是空的——就是「格子没分好」
+            for (var i = 1; i <= slotCount; i++)
+              Positioned(
+                left: 0,
+                right: 0,
+                top: slotOffset(i, slotHeight, bandGap) +
+                    slotHeight -
+                    0.5,
+                child: DashLine(
+                  color: AppTheme.outline.withValues(
+                    alpha: (i == 4 || i == 8) ? 0.55 : 0.32,
+                  ),
+                ),
+              ),
+            // 纵向分隔线也用虚线，和参考图一致。
+            for (var d = 1; d < dayCount; d++)
+              Positioned(
+                left: d * colWidth - 0.5,
+                top: 0,
+                bottom: 0,
+                width: 1,
+                child: VDashLine(
+                  color: AppTheme.outline.withValues(alpha: 0.28),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// 课表里的考试卡片。
+///
+/// 与课程块区分：考试用橙色系 + 「考试」角标，
+/// 一眼能看出这天有考试，不是普通课程。
+class ExamBlock extends StatelessWidget {
+  const ExamBlock({
+    super.key,required this.exam});
+
+  final ExamRecord exam;
+
+  @override
+  Widget build(BuildContext context) {
+    final warn = AppTheme.warning;
+    final bg = AppTheme.isDark
+        ? Color.alphaBlend(warn.withValues(alpha: 0.16), const Color(0xFF14161C))
+        : Color.alphaBlend(warn.withValues(alpha: 0.10), Colors.white);
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(7),
+      child: Container(
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(color: warn.withValues(alpha: 0.65), width: 1.3),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final narrow = c.maxWidth < 62;
+          // 高度决定能放几行：格子矮时只留角标 + 一行课名。
+          final roomy = c.maxHeight > 48;
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(3, 2, 2, 2),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // 「考试」角标
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: warn.withValues(alpha: 0.9),
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                  child: const Text(
+                    '考试',
+                    style: TextStyle(
+                      fontSize: 7.5,
+                      height: 1.1,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  exam.courseName,
+                  maxLines: c.maxHeight > 46 ? 3 : 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: narrow ? 8 : 8.5,
+                    height: 1.2,
+                    fontWeight: FontWeight.w600,
+                    color: warn,
+                  ),
+                ),
+                if (roomy && exam.location != null) ...[
+                  const SizedBox(height: 1),
+                  Text(
+                    '@${exam.location!}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 7.5,
+                      height: 1.15,
+                      color: warn.withValues(alpha: 0.8),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          );
+        },
+      ),
+      ),
+    );
+  }
+}
+/// 横向虚线（1px 高，按 3px 实 3px 空循环）。
+class DashLine extends StatelessWidget {
+  const DashLine({
+    super.key,required this.color});
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, c) {
+        const dash = 3.0;
+        const gap = 3.0;
+        final count = (c.maxWidth / (dash + gap)).floor();
+        return Row(
+          children: [
+            for (var i = 0; i < count; i++) ...[
+              Container(width: dash, height: 1, color: color),
+              if (i < count - 1) const SizedBox(width: gap),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// 纵向虚线（1px 宽）。
+class VDashLine extends StatelessWidget {
+  const VDashLine({
+    super.key,required this.color});
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    // 用 CustomPaint 而不是拼 Column：
+    // Column 在 Positioned(width: 1) 里高度受限，虚线会被裁掉大半。
+    return CustomPaint(
+      painter: VDashPainter(color),
+      size: Size.infinite,
+    );
+  }
+}
+
+class VDashPainter extends CustomPainter {
+  VDashPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const dash = 3.0;
+    const gap = 3.0;
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1;
+    var y = 0.0;
+    while (y < size.height) {
+      canvas.drawLine(
+        Offset(0.5, y),
+        Offset(0.5, (y + dash).clamp(0, size.height)),
+        paint,
+      );
+      y += dash + gap;
+    }
+  }
+
+  @override
+  bool shouldRepaint(VDashPainter old) => old.color != color;
+}
+/// 同一时间格出现多门课时使用的堆叠卡片。
+///
+/// 参考成熟课程表 App：占满整格，内部纵向排列每一门课，
+/// 右上角打红色「重课」角标。横向切分会把课程名挤成一列单字，
+/// 纵向堆叠则每一门都能读到名字。
+
+/// 第 [slot] 节（1 基）距顶部的偏移。
+///
+/// 分带（第 4、8 节后）会插入额外间隙，所以不能简单乘 slotHeight。
+double slotOffset(int slot, double slotHeight, double bandGap) {
+  var y = 0.0;
+  for (var s = 1; s < slot; s++) {
+    y += slotHeight;
+    if (s == 4 || s == 8) y += bandGap;
+  }
+  return y;
+}
