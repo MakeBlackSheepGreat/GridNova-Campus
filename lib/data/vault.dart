@@ -139,12 +139,17 @@ class AppSettings {
     this.activeCustomThemeId,
     // ── 交互 ──
     this.hapticFeedback = true,
-    this.hapticStrength = 'medium',
+    this.hapticIntensity = 0.5,
     this.animationSpeed = 1.0,
     this.pageTransition = 'slide',
-    this.glassEffect = false,
-    this.glassBlur = 18.0,
-    this.glassOpacity = 0.72,
+    // 液态玻璃默认开启且用强档。
+    //
+    // 之前默认关闭、模糊 18、不透明度 0.72——即使开了也几乎看不出来，
+    // 因为 0.72 的底色太实，背后的模糊透不上来。
+    // 现在默认开启，模糊 28、不透明度 0.55，透得明显。
+    this.glassEffect = true,
+    this.glassBlur = 28.0,
+    this.glassOpacity = 0.55,
     this.swipeThreshold = 200.0,
     this.bounceEffect = true,
     this.longPressMenu = true,
@@ -284,8 +289,13 @@ class AppSettings {
   /// 是否开启震动反馈。
   final bool hapticFeedback;
 
-  /// 震动强度：light / medium / heavy。
-  final String hapticStrength;
+  /// 震动强度，0.0 ~ 1.0 无级调节。
+  ///
+  /// 之前是三档字符串（light/medium/heavy），但 Android 的
+  /// HapticFeedback 只有 lightImpact / mediumImpact / heavyImpact
+  /// 三档，中间值无法表达。改用 VibrationEffect 的 amplitude
+  /// 才能真正无级——见 hapticBuzz()。
+  final double hapticIntensity;
 
   /// 动画速度倍率（0.5 = 快一倍，2.0 = 慢一倍）。
   final double animationSpeed;
@@ -418,7 +428,7 @@ class AppSettings {
     String? activeCustomThemeId,
     bool clearActiveCustomTheme = false,
     bool? hapticFeedback,
-    String? hapticStrength,
+    double? hapticIntensity,
     double? animationSpeed,
     String? pageTransition,
     bool? glassEffect,
@@ -491,7 +501,7 @@ class AppSettings {
             ? null
             : (activeCustomThemeId ?? this.activeCustomThemeId),
         hapticFeedback: hapticFeedback ?? this.hapticFeedback,
-        hapticStrength: hapticStrength ?? this.hapticStrength,
+        hapticIntensity: hapticIntensity ?? this.hapticIntensity,
         animationSpeed: animationSpeed ?? this.animationSpeed,
         pageTransition: pageTransition ?? this.pageTransition,
         glassEffect: glassEffect ?? this.glassEffect,
@@ -555,7 +565,7 @@ class AppSettings {
         'customThemes': customThemes.map((e) => e.toJson()).toList(),
         'activeCustomThemeId': activeCustomThemeId,
         'hapticFeedback': hapticFeedback,
-        'hapticStrength': hapticStrength,
+        'hapticIntensity': hapticIntensity,
         'animationSpeed': animationSpeed,
         'pageTransition': pageTransition,
         'glassEffect': glassEffect,
@@ -632,12 +642,12 @@ class AppSettings {
             const [],
         activeCustomThemeId: json['activeCustomThemeId'] as String?,
         hapticFeedback: json['hapticFeedback'] as bool? ?? true,
-        hapticStrength: json['hapticStrength'] as String? ?? 'medium',
+        hapticIntensity: (json['hapticIntensity'] as num?)?.toDouble() ?? 0.5,
         animationSpeed: (json['animationSpeed'] as num?)?.toDouble() ?? 1.0,
         pageTransition: json['pageTransition'] as String? ?? 'slide',
-        glassEffect: json['glassEffect'] as bool? ?? false,
-        glassBlur: (json['glassBlur'] as num?)?.toDouble() ?? 18.0,
-        glassOpacity: (json['glassOpacity'] as num?)?.toDouble() ?? 0.72,
+        glassEffect: json['glassEffect'] as bool? ?? true,
+        glassBlur: (json['glassBlur'] as num?)?.toDouble() ?? 28.0,
+        glassOpacity: (json['glassOpacity'] as num?)?.toDouble() ?? 0.55,
         swipeThreshold: (json['swipeThreshold'] as num?)?.toDouble() ?? 200.0,
         bounceEffect: json['bounceEffect'] as bool? ?? true,
         longPressMenu: json['longPressMenu'] as bool? ?? true,

@@ -197,7 +197,7 @@ class AppState extends ChangeNotifier {
           CoursePalette.fromName(v.document!.settings.coursePalette);
       cardTextMode = v.document!.settings.cardTextMode;
       globalAnimationSpeed = v.document!.settings.animationSpeed;
-      globalHapticStrength = v.document!.settings.hapticStrength;
+      globalHapticIntensity = v.document!.settings.hapticIntensity;
       activeMd3Theme = Md3Theme.fromName(v.document!.settings.md3Theme);
       final seed = v.document!.settings.customSeedColor;
       customSeedColor = seed == null ? null : Color(seed);
@@ -433,8 +433,8 @@ class AppState extends ChangeNotifier {
 
   bool get hapticFeedback =>
       _repository?.document.settings.hapticFeedback ?? true;
-  String get hapticStrength =>
-      _repository?.document.settings.hapticStrength ?? 'medium';
+  double get hapticIntensity =>
+      _repository?.document.settings.hapticIntensity ?? 0.5;
   double get animationSpeed =>
       _repository?.document.settings.animationSpeed ?? 1.0;
   String get pageTransition =>
@@ -480,7 +480,7 @@ class AppState extends ChangeNotifier {
   /// 统一更新交互/通知类设置。
   Future<void> updateInteraction({
     bool? hapticFeedback,
-    String? hapticStrength,
+    double? hapticIntensity,
     double? animationSpeed,
     String? pageTransition,
     bool? glassEffect,
@@ -507,7 +507,7 @@ class AppState extends ChangeNotifier {
     if (repo == null) return;
     repo.document.settings = repo.document.settings.copyWith(
       hapticFeedback: hapticFeedback,
-      hapticStrength: hapticStrength,
+      hapticIntensity: hapticIntensity,
       animationSpeed: animationSpeed,
       pageTransition: pageTransition,
       glassEffect: glassEffect,
@@ -532,7 +532,7 @@ class AppState extends ChangeNotifier {
     );
     // 同步到全局，让 scaleDuration / hapticClick 立刻用新值
     globalAnimationSpeed = repo.document.settings.animationSpeed;
-    globalHapticStrength = repo.document.settings.hapticStrength;
+    globalHapticIntensity = repo.document.settings.hapticIntensity;
     pageTransition = repo.document.settings.pageTransition;
     showScrollIndicator = repo.document.settings.showScrollIndicator;
     bounceEffect = repo.document.settings.bounceEffect;

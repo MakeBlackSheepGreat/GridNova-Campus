@@ -251,6 +251,21 @@ class PlatformBridge {
     }
   }
 
+  /// 按强度触发一次震动（0.0 ~ 1.0 无级）。
+  ///
+  /// Android 侧用 VibrationEffect 的 amplitude 实现真正无级；
+  /// 其他平台退回 Flutter 的三档 HapticFeedback。
+  static Future<void> hapticBuzz(double intensity) async {
+    if (!supported) return;
+    try {
+      await _channel.invokeMethod<bool>('hapticBuzz', {
+        'intensity': intensity.clamp(0.0, 1.0),
+      });
+    } catch (e) {
+      debugPrint('[platform] hapticBuzz 失败: $e');
+    }
+  }
+
   /// 当前设备是否可能支持实时活动（API 36+）。
   static Future<bool> liveUpdateSupported() async {
     if (!supported) return false;

@@ -108,16 +108,16 @@ class _Body extends StatelessWidget {
           ),
           if (s.hapticFeedback) ...[
             _Divider(),
-            _Segmented(
+            _Slider(
               icon: Icons.graphic_eq_rounded,
               title: '震动强度',
-              value: s.hapticStrength,
-              options: const [
-                (key: 'light', label: '轻'),
-                (key: 'medium', label: '中'),
-                (key: 'heavy', label: '重'),
-              ],
-              onSelect: (v) => upd(hapticStrength: v),
+              desc: '无级调节，0% 最轻、100% 最强',
+              value: s.hapticIntensity,
+              min: 0,
+              max: 1,
+              divisions: 20,
+              display: '${(s.hapticIntensity * 100).toStringAsFixed(0)}%',
+              onChanged: (v) => upd(hapticIntensity: v),
             ),
           ],
         ]),

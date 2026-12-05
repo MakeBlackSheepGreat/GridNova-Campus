@@ -9,6 +9,8 @@ import 'package:flutter/material.dart';
 import '../data/vault.dart';
 import 'package:flutter/services.dart';
 
+import '../platform/platform_bridge.dart';
+
 /// 课程色板。按课程名散列取值，同名课程永远同色。
 const List<Color> coursePalette = [
   Color(0xFF4C8DFF), // 蓝
@@ -219,17 +221,17 @@ double animationSpeed = 1.0;
 
 /// 全局变量的别名 setter。
 ///
-/// AppState 里有同名 getter（animationSpeed / hapticStrength），
+/// AppState 里有同名 getter（animationSpeed / hapticIntensity），
 /// 直接赋值会解析成 getter 而报「no setter」。用这两个名字写入全局。
 set globalAnimationSpeed(double v) => animationSpeed = v;
-set globalHapticStrength(String v) => hapticStrength = v;
+set globalHapticIntensity(double v) => hapticIntensity = v;
 
 /// 按当前速度倍率缩放一个时长。
 Duration scaleDuration(Duration d) =>
     Duration(microseconds: (d.inMicroseconds / animationSpeed).round());
 
-/// 当前震动强度（light / medium / heavy）。
-String hapticStrength = 'medium';
+/// 当前震动强度，0.0 ~ 1.0。
+double hapticIntensity = 0.5;
 
 /// 当前页面转场：slide / fade / scale / none。
 String pageTransition = 'slide';
@@ -242,18 +244,18 @@ bool bounceEffect = true;
 
 /// 按当前强度触发一次点击反馈。
 ///
-/// HapticFeedback.selectionClick 只有一种力度，
-/// 这里按设置分成三档：轻用 lightImpact、中用 selectionClick、重用 mediumImpact。
+/// Flutter 的 HapticFeedback 只有三档，中间值表达不了。
+/// 这里按强度分三段映射到最接近的档位——
+/// 真正无级的震动在 Android 侧由 VibrationEffect 的 amplitude 实现。
 void hapticClick() {
-  switch (hapticStrength) {
-    case 'light':
-      HapticFeedback.lightImpact();
-      break;
-    case 'heavy':
-      HapticFeedback.mediumImpact();
-      break;
-    default:
-      HapticFeedback.selectionClick();
+  // 优先走平台的无级震动；平台不支持时退回三档。
+  PlatformBridge.hapticBuzz(hapticIntensity);
+  // 同时给一个系统级轻反馈做兜底——平台调用是异步的，
+  // 这个同步触发能保证低延迟的手感。
+  if (hapticIntensity < 0.34) {
+    HapticFeedback.selectionClick();
+  } else if (hapticIntensity >= 0.67) {
+    HapticFeedback.mediumImpact();
   }
 }
 
@@ -880,14 +882,24 @@ class AppTheme {
   /// 关闭时退回淡入上移，避免部分国产 ROM 上侧滑手势与返回冲突。
   /// 按「交互 → 页面转场」构造转场主题。
   ///
-  /// 关闭预测性返回时强制用所选转场；开启时返回 null 走平台默认。
+  /// **转场选择优先于预测性返回**。
+  ///
+  /// 之前的逻辑是「开了预测性返回就返回 null 走平台默认」，
+  /// 而预测性返回默认就是开启的——于是用户无论选滑动/淡入/缩放，
+  /// 全都被忽略，看到的永远是平台默认动画。这就是
+  /// 「转场看起来很不明显、看不出是哪种动画」的原因。
+  ///
+  /// 现在：选了具体转场就用它；只有选「平台默认」才返回 null。
+  /// 预测性返回是否可用由系统决定，与转场样式无关。
   static PageTransitionsTheme? _transitions(bool predictiveBack) {
-    if (predictiveBack) return null;
+    // 显式选了「平台默认」才交回系统
+    if (pageTransition == 'default') return null;
+
     final builder = switch (pageTransition) {
-      'fade' => const FadeUpwardsPageTransitionsBuilder(),
-      'scale' => const ZoomPageTransitionsBuilder(),
+      'fade' => const _FadeThroughBuilder(),
+      'scale' => const _ScaleFadeBuilder(),
       'none' => const _NoTransitionsBuilder(),
-      _ => const CupertinoPageTransitionsBuilder(),
+      _ => const _SlideRightBuilder(),
     };
     return PageTransitionsTheme(builders: {
       TargetPlatform.android: builder,
@@ -911,7 +923,95 @@ class AppTheme {
       fontSize: 13, fontFeatures: const [FontFeature.tabularFigures()], color: textPrimary);
 }
 
-/// 无动画转场：直接显示，适合追求极致响应速度的用户。
+// ── 自定义页面转场 ──────────────────────────────────────
+//
+// 内置的 FadeUpwards / Zoom 幅度都很小（淡入 + 上移 4%），
+// 在手机上几乎看不出来。这里自己写，把位移和缩放幅度加大，
+// 让「选了哪种转场」一眼能分辨。
+
+/// 滑动：从右侧滑入，旧页左移 1/4。
+class _SlideRightBuilder extends PageTransitionsBuilder {
+  const _SlideRightBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    const curve = Curves.easeOutCubic;
+    final enter = Tween<Offset>(
+      begin: const Offset(1, 0),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(parent: animation, curve: curve));
+
+    final exit = Tween<Offset>(
+      begin: Offset.zero,
+      end: const Offset(-0.25, 0),
+    ).animate(CurvedAnimation(parent: secondaryAnimation, curve: curve));
+
+    return SlideTransition(
+      position: exit,
+      child: SlideTransition(position: enter, child: child),
+    );
+  }
+}
+
+/// 淡入：透明度 + 轻微上移，位移比内置的大得多。
+class _FadeThroughBuilder extends PageTransitionsBuilder {
+  const _FadeThroughBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final fade = CurvedAnimation(
+      parent: animation,
+      curve: const Interval(0.15, 1.0, curve: Curves.easeOut),
+    );
+    final rise = Tween<Offset>(
+      begin: const Offset(0, 0.08),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic));
+
+    return FadeTransition(
+      opacity: fade,
+      child: SlideTransition(position: rise, child: child),
+    );
+  }
+}
+
+/// 缩放：从 88% 放大到 100%，同时淡入。
+class _ScaleFadeBuilder extends PageTransitionsBuilder {
+  const _ScaleFadeBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final scale = Tween<double>(begin: 0.88, end: 1.0).animate(
+      CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+    );
+    final fade = CurvedAnimation(parent: animation, curve: Curves.easeOut);
+
+    return FadeTransition(
+      opacity: fade,
+      child: ScaleTransition(scale: scale, child: child),
+    );
+  }
+}
+
+/// 无动画：直接显示，适合追求极致响应速度的用户。
 class _NoTransitionsBuilder extends PageTransitionsBuilder {
   const _NoTransitionsBuilder();
 

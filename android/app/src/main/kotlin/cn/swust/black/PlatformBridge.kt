@@ -66,6 +66,14 @@ class PlatformBridge(private val activity: MainActivity) : MethodChannel.MethodC
                 }
                 "liveUpdateSupported" -> result.success(LiveUpdates.isSupported(ctx))
 
+                // ── 无级震动 ──────────────────────────
+                "hapticBuzz" -> {
+                    val intensity = (call.argument<Number>("intensity"))
+                        ?.toFloat() ?: 0.5f
+                    hapticBuzz(intensity)
+                    result.success(true)
+                }
+
                 else -> result.notImplemented()
             }
         } catch (e: Exception) {
@@ -213,6 +221,52 @@ class PlatformBridge(private val activity: MainActivity) : MethodChannel.MethodC
         }
         val events = CalendarExporter.parseEvents(json)
         result.success(CalendarExporter.export(ctx, events))
+    }
+
+    /**
+     * 按强度触发一次震动。
+     *
+     * Flutter 的 HapticFeedback 只有三档（light/selection/medium），
+     * 中间值表达不了。这里用 VibrationEffect.createOneShot 配合
+     * amplitude 实现真正的无级调节。
+     *
+     * amplitude 范围 1~255（0 表示关闭），所以 intensity 0~1 映射到 1~255。
+     */
+    private fun hapticBuzz(intensity: Float) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            // Android 8 以下没有 amplitude 控制，退回三档
+            val v = ctx.getSystemService(Context.VIBRATOR_SERVICE)
+                as? android.os.Vibrator ?: return
+            if (intensity < 0.34f) v.vibrate(8)
+            else if (intensity < 0.67f) v.vibrate(15)
+            else v.vibrate(25)
+            return
+        }
+
+        val v = ctx.getSystemService(Context.VIBRATOR_SERVICE)
+            as? android.os.Vibrator ?: return
+        if (!v.hasVibrator()) return
+
+        // 0 → 完全不震；其余映射到 1~255
+        val amp = (intensity.coerceIn(0f, 1f) * 255).toInt().coerceIn(1, 255)
+        // 时长也随强度略微变化，强震动更"实"
+        val ms = (8 + intensity * 14).toLong()
+
+        try {
+            v.vibrate(
+                android.os.VibrationEffect.createOneShot(
+                    ms,
+                    amp
+                )
+            )
+        } catch (e: Exception) {
+            // 部分 ROM 限制了 amplitude，退回默认震动
+            try {
+                v.vibrate(ms)
+            } catch (ignored: Exception) {
+                // 完全不可用就静默
+            }
+        }
     }
 
     // ── 实时活动 ──────────────────────────────────────
