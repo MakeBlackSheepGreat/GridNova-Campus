@@ -16,6 +16,7 @@ import '../../data/repository.dart';
 import '../../auth/unified_auth.dart';
 import '../../debug/debug_recorder.dart';
 import '../../data/vault.dart';
+import '../theme.dart';
 import '../../fetch/adapter.dart';
 import '../../fetch/registry.dart';
 import '../../net/session.dart';
@@ -116,6 +117,9 @@ class AppState extends ChangeNotifier {
     try {
       await v.create();
       _repository = Repository(v.document!);
+      // 启动时把配色方案同步到全局，colorForSeed 才能立刻生效。
+      activePalette =
+          CoursePalette.fromName(v.document!.settings.coursePalette);
       _vaultState = VaultState.unlocked;
       _seedDefaultSources();
       await v.save();
@@ -300,6 +304,23 @@ class AppState extends ChangeNotifier {
   /// 只显示自定义课程。
   bool get showCustomCoursesOnly =>
       _repository?.document.settings.showCustomCoursesOnly ?? false;
+
+  /// 当前课程配色方案。
+  CoursePalette get coursePalette =>
+      CoursePalette.fromName(_repository?.document.settings.coursePalette);
+
+  /// 切换配色方案。
+  Future<void> setCoursePalette(CoursePalette p) async {
+    final repo = _repository;
+    if (repo == null) return;
+    repo.document.settings =
+        repo.document.settings.copyWith(coursePalette: p.name);
+    // 全局变量同步，colorForSeed 立刻用新色板。
+    activePalette = p;
+    notifyListeners();
+    await _vault?.save();
+  }
+
 
   /// 切换当前查看的学期。
   /// 切换当前查看的学期。

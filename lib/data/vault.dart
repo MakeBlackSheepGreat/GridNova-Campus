@@ -51,6 +51,7 @@ class AppSettings {
     this.cardBorderWidth = 1.3,
     this.longTableMode = false,
     this.showCustomCoursesOnly = false,
+    this.coursePalette = 'standard',
   });
 
   /// 当前展示的学期 id。
@@ -135,6 +136,9 @@ class AppSettings {
   /// 只显示自定义课程（用于核对手动添加的安排）。
   final bool showCustomCoursesOnly;
 
+  /// 课程配色方案名（CoursePalette.name）。
+  final String coursePalette;
+
   AppSettings copyWith({
     String? activeSemesterId,
     int? manualWeek,
@@ -163,6 +167,7 @@ class AppSettings {
     double? cardBorderWidth,
     bool? longTableMode,
     bool? showCustomCoursesOnly,
+    String? coursePalette,
   }) =>
       AppSettings(
         activeSemesterId: activeSemesterId ?? this.activeSemesterId,
@@ -193,6 +198,7 @@ class AppSettings {
         longTableMode: longTableMode ?? this.longTableMode,
         showCustomCoursesOnly:
             showCustomCoursesOnly ?? this.showCustomCoursesOnly,
+        coursePalette: coursePalette ?? this.coursePalette,
       );
 
   Map<String, dynamic> toJson() => {
@@ -222,6 +228,7 @@ class AppSettings {
         'cardBorderWidth': cardBorderWidth,
         'longTableMode': longTableMode,
         'showCustomCoursesOnly': showCustomCoursesOnly,
+        'coursePalette': coursePalette,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -255,6 +262,7 @@ class AppSettings {
         longTableMode: json['longTableMode'] as bool? ?? false,
         showCustomCoursesOnly:
             json['showCustomCoursesOnly'] as bool? ?? false,
+        coursePalette: json['coursePalette'] as String? ?? 'standard',
       );
 }
 

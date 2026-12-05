@@ -76,6 +76,12 @@ class _TimetableStyleSheet extends StatelessWidget {
               ),
               const SizedBox(height: 16),
 
+              const _GroupLabel('配色'),
+              _PaletteRow(
+                current: state.coursePalette,
+                onSelect: (p) => state.setCoursePalette(p),
+              ),
+
               const _GroupLabel('布局'),
               _SliderRow(
                 icon: Icons.text_fields_rounded,
@@ -277,6 +283,131 @@ class _ActionRow extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+/// 配色方案选择：一行显示当前方案的色板，点击弹出全部方案。
+class _PaletteRow extends StatelessWidget {
+  const _PaletteRow({required this.current, required this.onSelect});
+
+  final CoursePalette current;
+  final ValueChanged<CoursePalette> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () => _pick(context),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 16, 12),
+        child: Row(
+          children: [
+            Icon(Icons.palette_outlined, size: 18, color: AppTheme.textSecondary),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('配色方案', style: AppTheme.body.copyWith(fontSize: 13.5)),
+                  const SizedBox(height: 2),
+                  Text(
+                    '切换后课表颜色立刻变化',
+                    style: AppTheme.caption.copyWith(
+                      fontSize: 10.5,
+                      color: AppTheme.textTertiary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            // 当前方案的色板预览
+            Row(
+              children: [
+                for (var i = 0; i < 4; i++)
+                  Container(
+                    width: 13,
+                    height: 13,
+                    margin: const EdgeInsets.only(left: 2),
+                    decoration: BoxDecoration(
+                      color: current.colors[i * 3 % current.colors.length],
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(width: 6),
+            Text(
+              current.label,
+              style: AppTheme.caption.copyWith(fontSize: 11),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pick(BuildContext context) async {
+    final picked = await showModalBottomSheet<CoursePalette>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (_) => Container(
+        decoration: BoxDecoration(
+          color: AppTheme.surfaceHigh,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppTheme.outline,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text('选择配色方案',
+                style: AppTheme.title.copyWith(fontSize: 18)),
+            const SizedBox(height: 12),
+            for (final p in CoursePalette.values)
+              InkWell(
+                onTap: () => Navigator.of(context).pop(p),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < 5; i++)
+                        Container(
+                          width: 18,
+                          height: 18,
+                          margin: const EdgeInsets.only(right: 3),
+                          decoration: BoxDecoration(
+                            color: p.colors[i * 2 % p.colors.length],
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          p.label,
+                          style: AppTheme.body.copyWith(fontSize: 14),
+                        ),
+                      ),
+                      if (p == current)
+                        Icon(Icons.check_rounded,
+                            size: 19, color: AppTheme.accent),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked != null) onSelect(picked);
   }
 }
 class _GroupLabel extends StatelessWidget {

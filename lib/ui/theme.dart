@@ -23,7 +23,111 @@ const List<Color> coursePalette = [
   Color(0xFF4FB3E8), // 天蓝
 ];
 
-Color colorForSeed(int seed) => coursePalette[seed.abs() % coursePalette.length];
+/// 配色方案。
+///
+/// 每套是一组 12 色的课程色板。切换后课表里所有课程的颜色
+/// 按同样的散列规则重新取值，观感整体改变但不打乱课程区分度。
+enum CoursePalette {
+  /// 默认：明亮、区分度高。
+  standard('经典', [
+    Color(0xFF4C8DFF),
+    Color(0xFF3FCF8E),
+    Color(0xFFFFB020),
+    Color(0xFFE5556E),
+    Color(0xFF9B6BFF),
+    Color(0xFF2BC7C7),
+    Color(0xFFFF7A45),
+    Color(0xFF7BBE3F),
+    Color(0xFFD96BD4),
+    Color(0xFF5C7CFA),
+    Color(0xFFC4A63C),
+    Color(0xFF4FB3E8),
+  ]),
+
+  /// 朝虹微光：低饱和的莫兰迪色，偏灰调。
+  aurora('朝虹微光', [
+    Color(0xFF9B8FB4),
+    Color(0xFF7FA8A0),
+    Color(0xFFC49A8A),
+    Color(0xFF8E9AB8),
+    Color(0xFFB08FA8),
+    Color(0xFF8FA88B),
+    Color(0xFFC4A882),
+    Color(0xFF7E92A8),
+    Color(0xFFA88F9B),
+    Color(0xFF9AA88F),
+    Color(0xFFB89A9A),
+    Color(0xFF8B9AA8),
+  ]),
+
+  /// 彩墨余韵：黄粉紫为主，柔和。
+  ink('彩墨余韵', [
+    Color(0xFFD9C84A),
+    Color(0xFFE88AA8),
+    Color(0xFFB49AE0),
+    Color(0xFFE0B86B),
+    Color(0xFF9AC8D9),
+    Color(0xFFD98AA8),
+    Color(0xFFC8D96B),
+    Color(0xFFA88AD9),
+    Color(0xFFE0A88A),
+    Color(0xFF8AD9C8),
+    Color(0xFFD9A8C8),
+    Color(0xFFB8C88A),
+  ]),
+
+  /// 绿树成荫：绿色系，深浅错落。
+  forest('绿树成荫', [
+    Color(0xFF4A9E5C),
+    Color(0xFF6BB86B),
+    Color(0xFF3D8B4F),
+    Color(0xFF8BC88A),
+    Color(0xFF5CA878),
+    Color(0xFF2F7A45),
+    Color(0xFF7AC89B),
+    Color(0xFF4D9E7A),
+    Color(0xFF9AD9A8),
+    Color(0xFF3F8B6B),
+    Color(0xFF6BA87A),
+    Color(0xFF55A88B),
+  ]),
+
+  /// 蔚蓝海洋：蓝青系。
+  ocean('蔚蓝海洋', [
+    Color(0xFF3A7CA8),
+    Color(0xFF4A9EB8),
+    Color(0xFF2F6B8B),
+    Color(0xFF5CB8C8),
+    Color(0xFF3A8BA8),
+    Color(0xFF2F5F7A),
+    Color(0xFF6BC8D9),
+    Color(0xFF4A8BB8),
+    Color(0xFF7AD9E0),
+    Color(0xFF3A6B9E),
+    Color(0xFF5CA8B8),
+    Color(0xFF2F7A9E),
+  ]);
+
+  const CoursePalette(this.label, this.colors);
+
+  final String label;
+  final List<Color> colors;
+
+  static CoursePalette fromName(String? name) {
+    for (final p in CoursePalette.values) {
+      if (p.name == name) return p;
+    }
+    return CoursePalette.standard;
+  }
+}
+
+/// 当前生效的配色方案。由 AppState 在启动和切换时设置。
+CoursePalette activePalette = CoursePalette.standard;
+
+Color colorForSeed(int seed) {
+  final list = activePalette.colors;
+  return list[seed.abs() % list.length];
+}
 
 /// 课程色块的深浅变体。
 class CourseColors {

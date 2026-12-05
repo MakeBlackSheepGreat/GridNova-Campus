@@ -305,8 +305,35 @@ class ExamBlock extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: LayoutBuilder(
         builder: (context, c) {
-          // 高度决定能放几行：格子矮时只留角标 + 一行课名。
-          final roomy = c.maxHeight > 48;
+          // 与 CourseBlock 完全相同的字号推导。
+          // CourseBlock 会按可用宽度把字号缩到 0.6~1.0 倍，
+          // 这里之前直接用原始值，所以考试格子的字明显大一圈。
+          final usable = c.maxWidth - 8;
+          final fitChars = usable / nameFontSize;
+          final nameScale =
+              fitChars >= 3.5 ? 1.0 : (fitChars / 3.5).clamp(0.6, 1.0);
+          final nameSize = nameFontSize * nameScale;
+
+          final hasLoc = exam.location != null && exam.location!.isNotEmpty;
+          final locText = hasLoc ? '@${exam.location!}' : '';
+
+          double fitLoc(double maxSize, double minSize) {
+            if (locText.isEmpty) return maxSize;
+            var units = 0.0;
+            for (final ch in locText.runes) {
+              units += ch < 128 ? 0.62 : 1.0;
+            }
+            if (units <= 0) return maxSize;
+            return (usable / units).clamp(minSize, maxSize);
+          }
+
+          final locSize =
+              hasLoc ? fitLoc(locationFontSize, 6.5) : locationFontSize;
+
+          final rowH = nameSize * 1.25;
+          final reserved = hasLoc ? locSize * 1.25 + 2 : 0;
+          final nameRows =
+              ((c.maxHeight - 6 - reserved) / rowH).floor().clamp(1, 3);
           return Padding(
             padding: const EdgeInsets.fromLTRB(4, 2, 2, 2),
             child: Column(
@@ -323,7 +350,7 @@ class ExamBlock extends StatelessWidget {
                   child: const Text(
                     '考试',
                     style: TextStyle(
-                      fontSize: 7.5,
+                      fontSize: 7,
                       height: 1.1,
                       fontWeight: FontWeight.w700,
                       color: Colors.white,
@@ -335,10 +362,10 @@ class ExamBlock extends StatelessWidget {
                 Flexible(
                   child: Text(
                     exam.courseName,
-                    maxLines: roomy ? 3 : 2,
+                    maxLines: nameRows,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: nameFontSize,
+                      fontSize: nameSize,
                       height: 1.2,
                       fontWeight: FontWeight.w600,
                       color: warn,
@@ -352,10 +379,10 @@ class ExamBlock extends StatelessWidget {
                   const SizedBox(height: 1),
                   Text(
                     '@${exam.location!}',
-                    maxLines: roomy ? 2 : 1,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: locationFontSize,
+                      fontSize: locSize,
                       height: 1.25,
                       color: warn.withValues(alpha: 0.85),
                     ),
