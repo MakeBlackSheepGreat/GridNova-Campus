@@ -420,34 +420,40 @@ class Md3Scheme {
         onPrimary: tone(0.16, pc.clamp(0.35, 0.90)),
         primaryContainer: tone(0.34, pc.clamp(0.30, 0.75)),
         onPrimaryContainer: tone(0.92, pc.clamp(0.20, 0.55)),
-        // 深色：底色压得很暗，靠色相区分主题。
-        // 明度阶梯 0.09 / 0.14 / 0.18 / 0.23 拉开层次。
-        surface: tone(0.09, bgChroma),
-        surfaceContainer: tone(0.14, bgChroma * 0.85),
-        surfaceVariant: tone(0.18, bgChroma * 0.75),
-        surfaceContainerHigh: tone(0.23, bgChroma * 0.65),
-        outline: tone(0.34, bgChroma * 0.9),
-        onSurface: tone(0.94, bgChroma * 0.25),
-        onSurfaceVariant: tone(0.74, bgChroma * 0.5),
+        // 深色：底色不再压到近黑，否则饱和度再高也看不出色相。
+        //
+        // 明度阶梯从 0.09/0.14/0.18/0.23 提到 0.12/0.18/0.23/0.29：
+        //   - 底色 0.09 → 0.12，让 21% 的色度能显出来
+        //   - 层间差从 0.04~0.05 拉到 0.05~0.06，卡片与背景更分明
+        surface: tone(0.12, bgChroma),
+        surfaceContainer: tone(0.18, bgChroma * 0.88),
+        surfaceVariant: tone(0.23, bgChroma * 0.78),
+        surfaceContainerHigh: tone(0.29, bgChroma * 0.68),
+        outline: tone(0.38, bgChroma * 0.95),
+        onSurface: tone(0.95, bgChroma * 0.25),
+        onSurfaceVariant: tone(0.76, bgChroma * 0.5),
         dark: true,
       );
     }
 
     // 浅色：底色带明显色调（不是惨白），卡片逐级加深。
-    // 明度阶梯 0.96 / 0.93 / 0.89 / 0.85，比原来的 0.99/0.97 层次清楚得多。
+    //
+    // 明度阶梯从 0.96/0.93/0.89/0.85 提到 0.94/0.90/0.85/0.80：
+    //   - 底色 0.96 → 0.94，白得没那么刺眼，色相更容易显出来
+    //   - 层间差从 0.03~0.04 拉到 0.04~0.05，卡片和背景一眼分得清
     return Md3Scheme(
       seed: seed,
       primary: tone(0.40, pc.clamp(0.45, 0.95)),
       onPrimary: tone(0.99, 0.05),
       primaryContainer: tone(0.86, pc.clamp(0.35, 0.75)),
       onPrimaryContainer: tone(0.18, pc.clamp(0.45, 0.90)),
-      surface: tone(0.96, bgChroma),
-      surfaceContainer: tone(0.93, bgChroma * 0.85),
-      surfaceVariant: tone(0.89, bgChroma * 0.7),
-      surfaceContainerHigh: tone(0.85, bgChroma * 0.6),
-      outline: tone(0.72, bgChroma * 0.8),
-      onSurface: tone(0.13, bgChroma * 0.6),
-      onSurfaceVariant: tone(0.40, bgChroma * 0.9),
+      surface: tone(0.94, bgChroma),
+      surfaceContainer: tone(0.90, bgChroma * 0.88),
+      surfaceVariant: tone(0.85, bgChroma * 0.72),
+      surfaceContainerHigh: tone(0.80, bgChroma * 0.62),
+      outline: tone(0.70, bgChroma * 0.85),
+      onSurface: tone(0.12, bgChroma * 0.6),
+      onSurfaceVariant: tone(0.38, bgChroma * 0.9),
       dark: false,
     );
   }
