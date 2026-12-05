@@ -229,16 +229,19 @@ jobs:
 
   # Linux 出 x64 + arm64 两个包。
   #
-  # Flutter 的 `build linux` 支持 --target-platform linux-arm64，
-  # 但**必须在 arm64 主机上构建**，或者配好完整的交叉编译 sysroot。
+  # ## 为什么 arm64 要走交叉编译
   #
-  # 这里用 matrix 跑两种 runner：
-  #   ubuntu-latest      → x64（原生构建）
-  #   ubuntu-24.04-arm   → arm64（GitHub 官方 ARM runner，原生构建）
+  # Flutter 官方只发布 linux-x64 的 SDK 压缩包
+  #（releases_linux.json 里所有 stable 版本的 dart_sdk_arch 都是 x64）。
+  # 在 arm64 runner 上 `subosito/flutter-action` 会直接失败：
+  #   "Unable to determine Flutter version for channel: stable
+  #    version: 3.41.5 architecture: arm64"
   #
-  # 用原生 ARM runner 而不是交叉编译：Flutter 的 linux-arm64 交叉编译
-  # 需要自备 aarch64 sysroot（libgtk-3-dev / libsecret-1-dev 的 arm64 版本），
-  # 配置复杂且容易因为 sysroot 版本不匹配失败。原生 runner 一步到位。
+  # 所以只能用 x64 runner + aarch64 交叉工具链，配合
+  # `--target-platform linux-arm64 --target-sysroot /`。
+  #
+  # 依赖要装两份：x64 的给 Flutter 工具链自己用，
+  # arm64 的（:arm64 后缀）给目标产物链接。
   linux:
     name: Linux (${{ matrix.arch }})
     needs: test
@@ -247,24 +250,44 @@ jobs:
       matrix:
         include:
           - arch: x64
-            runner: ubuntu-latest
             target: linux-x64
+            cross: false
           - arch: arm64
-            runner: ubuntu-24.04-arm
             target: linux-arm64
-    runs-on: ${{ matrix.runner }}
+            cross: true
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: 启用 arm64 多架构源
+        if: matrix.cross
+        run: |
+          sudo dpkg --add-architecture arm64
+          # Ubuntu 的 arm64 包在 ports 源里，默认的 archive 源没有
+          sudo sed -i 's|^deb http://archive.ubuntu.com/ubuntu/|deb [arch=amd64] http://archive.ubuntu.com/ubuntu/|g' /etc/apt/sources.list
+          sudo sed -i 's|^deb http://security.ubuntu.com/ubuntu/|deb [arch=amd64] http://security.ubuntu.com/ubuntu/|g' /etc/apt/sources.list
+          echo "deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports noble main restricted universe multiverse" | sudo tee -a /etc/apt/sources.list
+          echo "deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports noble-updates main restricted universe multiverse" | sudo tee -a /etc/apt/sources.list
+          sudo apt-get update
 
       - name: 安装系统依赖
         run: |
           sudo apt-get update
           # libsecret-1-dev 是 flutter_secure_storage_linux 的硬依赖，
           # 少了它 CMake 会在 pkg_check_modules 阶段直接失败。
-          sudo apt-get install -y \
-            clang cmake ninja-build pkg-config \
+          PKGS="clang cmake ninja-build pkg-config \
             libgtk-3-dev liblzma-dev libstdc++-12-dev \
-            libsecret-1-dev libjsoncpp-dev
+            libsecret-1-dev libjsoncpp-dev"
+          if [ "${{ matrix.cross }}" = "true" ]; then
+            # 交叉编译需要 aarch64 版本的开发包 + 交叉编译器
+            sudo apt-get install -y gcc-aarch64-linux-gnu g++-aarch64-linux-gnu \
+              binutils-aarch64-linux-gnu
+            for p in $PKGS; do
+              sudo apt-get install -y "${p}:arm64" || echo "skip ${p}:arm64"
+            done
+          else
+            sudo apt-get install -y $PKGS
+          fi
 
       - uses: subosito/flutter-action@v2
         with:
@@ -276,7 +299,14 @@ jobs:
         run: flutter pub get
 
       - name: 构建
-        run: flutter build linux --release --target-platform ${{ matrix.target }}
+        run: |
+          if [ "${{ matrix.cross }}" = "true" ]; then
+            flutter build linux --release \
+              --target-platform linux-arm64 \
+              --target-sysroot /
+          else
+            flutter build linux --release --target-platform linux-x64
+          fi
 
       - name: 打包
         run: |
