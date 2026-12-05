@@ -28,11 +28,25 @@ const List<({String title, String subtitle, IconData icon, String url})>
     icon: Icons.map_outlined,
     url: 'https://www.swust.edu.cn/11129/list.htm',
   ),
+  // 三个教务系统：用浏览器打开，会自动走统一身份认证。
+  // 在应用里同步之外，有时需要看原始页面（比如打印成绩单）。
   (
-    title: '教务处',
-    subtitle: '教学通知、考试安排、学籍管理',
+    title: '新教务系统',
+    subtitle: '正方 jwglxt · 课表 / 成绩 / 考试',
     icon: Icons.school_outlined,
-    url: 'https://jwc.swust.edu.cn/',
+    url: 'https://jwxt.swust.edu.cn/',
+  ),
+  (
+    title: '老教务系统',
+    subtitle: '矩阵教务 · 成绩与学籍',
+    icon: Icons.history_edu_outlined,
+    url: 'https://matrix.dean.swust.edu.cn/acadmicManager/',
+  ),
+  (
+    title: '实验教务系统',
+    subtitle: '正方 AEXP · 实验课表',
+    icon: Icons.science_outlined,
+    url: 'https://sjjx.dean.swust.edu.cn/aexp/',
   ),
   (
     title: '一站式服务大厅',

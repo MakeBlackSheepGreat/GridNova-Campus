@@ -392,6 +392,8 @@ class Repository {
     final gpa = gradedCredit > 0 ? weightedPoints / gradedCredit : 0.0;
     final avgScore = hundredScaleCredit > 0 ? hundredScaleSum / hundredScaleCredit : 0.0;
 
+    final req = _requiredStats(grades);
+
     return AcademicStats(
       courseCount: grades.length,
       totalCredit: totalCredit,
@@ -399,7 +401,29 @@ class Repository {
       gpa: gpa,
       weightedAverage: avgScore,
       failedCount: grades.where((g) => !g.passed).length,
+      requiredGpa: req.$1,
+      requiredCredit: req.$2,
     );
+  }
+
+  /// 必修课的 (平均绩点, 总学分)，按学分加权。
+  ///
+  /// 「必修」的判定与成绩页筛选共用同一套规则：courseType 或 nature
+  /// 里含「必修」。不同学期教务写法略有差异（必修 / 必修课 / 公共必修），
+  /// 用包含匹配最稳。
+  (double, double) _requiredStats(List<GradeRecord> grades) {
+    var points = 0.0;
+    var credit = 0.0;
+    for (final g in grades) {
+      final t = '${g.courseType ?? ''}${g.nature ?? ''}';
+      if (!t.contains('必修')) continue;
+      final cr = g.credit ?? 0;
+      if (cr <= 0) continue;
+      if (g.effectiveGradePoint <= 0) continue;
+      points += g.effectiveGradePoint * cr;
+      credit += cr;
+    }
+    return (credit > 0 ? points / credit : 0.0, credit);
   }
 
   /// 全部学期累计统计。
@@ -424,6 +448,7 @@ class Repository {
         sumCredit += cr;
       }
     }
+    final req = _requiredStats(all);
     return AcademicStats(
       courseCount: all.length,
       totalCredit: totalCredit,
@@ -431,6 +456,8 @@ class Repository {
       gpa: graded > 0 ? weighted / graded : 0.0,
       weightedAverage: sumCredit > 0 ? sum / sumCredit : 0.0,
       failedCount: all.where((g) => !g.passed).length,
+      requiredGpa: req.$1,
+      requiredCredit: req.$2,
     );
   }
 
@@ -516,6 +543,8 @@ class AcademicStats {
     required this.gpa,
     required this.weightedAverage,
     required this.failedCount,
+    this.requiredGpa = 0,
+    this.requiredCredit = 0,
   });
 
   final int courseCount;
@@ -524,6 +553,15 @@ class AcademicStats {
   final double gpa;
   final double weightedAverage;
   final int failedCount;
+
+  /// 必修课平均绩点（按学分加权）。
+  ///
+  /// 单独算是因为保研、评奖学金看的是必修绩点，
+  /// 而不是含选修的总绩点——混在一起会虚高。
+  final double requiredGpa;
+
+  /// 必修课总学分，用于说明 requiredGpa 的样本量。
+  final double requiredCredit;
 }
 
 /// 课表冲突。

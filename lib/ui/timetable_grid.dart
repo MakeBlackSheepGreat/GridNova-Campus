@@ -259,9 +259,13 @@ class GridBackground extends StatelessWidget {
 /// 一眼能看出这天有考试，不是普通课程。
 class ExamBlock extends StatelessWidget {
   const ExamBlock({
-    super.key,required this.exam});
+    super.key,
+    required this.exam,
+    this.onTap,
+  });
 
   final ExamRecord exam;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -270,7 +274,10 @@ class ExamBlock extends StatelessWidget {
         ? Color.alphaBlend(warn.withValues(alpha: 0.16), const Color(0xFF14161C))
         : Color.alphaBlend(warn.withValues(alpha: 0.10), Colors.white);
 
-    return ClipRRect(
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: ClipRRect(
       borderRadius: BorderRadius.circular(7),
       child: Container(
       decoration: BoxDecoration(
@@ -338,10 +345,10 @@ class ExamBlock extends StatelessWidget {
         },
       ),
       ),
+      ),
     );
   }
-}
-/// 横向虚线（1px 高，按 3px 实 3px 空循环）。
+}/// 横向虚线（1px 高，按 3px 实 3px 空循环）。
 class DashLine extends StatelessWidget {
   const DashLine({
     super.key,required this.color});

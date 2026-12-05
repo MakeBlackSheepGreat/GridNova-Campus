@@ -42,8 +42,8 @@ class _GradesPageState extends State<GradesPage> {
     switch (type) {
       case '必修':
         return t.contains('必修');
-      case '选修':
-        return t.contains('选修') && !t.contains('任选');
+      case '限选':
+        return t.contains('限选');
       case '任选':
         return t.contains('任选');
       case '体育':
@@ -154,7 +154,7 @@ class _GradesPageState extends State<GradesPage> {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              for (final t in const ['全部', '必修', '选修', '任选', '体育']) ...[
+              for (final t in const ['全部', '必修', '限选', '任选', '体育']) ...[
                 _FilterChip(
                   label: t,
                   selected: t == '全部' ? _typeFilter == null : _typeFilter == t,
@@ -301,6 +301,15 @@ class _StatsCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
+                    // 必修绩点单独列出：保研与评奖学金看的是它，
+                    // 而不是含选修的总绩点（后者会虚高）。
+                    if (stats.requiredCredit > 0) ...[
+                      _Metric(
+                        label: '必修绩点',
+                        value: stats.requiredGpa.toStringAsFixed(2),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
                     _Metric(
                       label: '加权平均分',
                       value: stats.weightedAverage > 0 ? stats.weightedAverage.toStringAsFixed(1) : '--',

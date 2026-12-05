@@ -18,6 +18,7 @@ import 'state/app_state.dart';
 import 'theme.dart';
 import 'widgets/captcha_dialog.dart';
 import 'widgets/course_detail_sheet.dart';
+import 'widgets/exam_detail_sheet.dart';
 import 'widgets/empty_state.dart';
 import 'widgets/home_intent.dart';
 import 'widgets/timetable_style_sheet.dart';
@@ -459,16 +460,29 @@ class _TimetablePageState extends State<TimetablePage>
       final slot = _slotAtTime(schedule, start);
       if (slot == null) continue;
 
+      // 考试占 2 小节（一场 100 分钟 ≈ 两节）。
+      // 只画 1 节会让它看起来像普通一节课，和课程混在一起分不清。
+      final span = (slot + 1 <= schedule.slotCount) ? 2 : 1;
+
       final top = slotOffset(slot, slotHeight, bandGap);
+      final bottom = slotOffset(slot + span, slotHeight, bandGap);
       out.add(Positioned(
         left: (day - 1) * colWidth + 1,
         top: top + 1,
         width: colWidth - 2,
-        height: slotHeight - 2,
-        child: ExamBlock(exam: e),
+        height: bottom - top - 2,
+        child: ExamBlock(
+          exam: e,
+          onTap: () => _openExamDetail(context, e),
+        ),
       ));
     }
     return out;
+  }
+
+  /// 打开考试详情。与课程详情用同一套弹窗样式。
+  void _openExamDetail(BuildContext context, ExamRecord exam) {
+    showExamDetail(context, exam, semester: context.read<AppState>().semester);
   }
 
   /// 找出某个时刻对应的节次（1 基）。找不到返回 null。
@@ -593,17 +607,18 @@ class _WeekPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 用真实可用高度重算每节高度。
+    // 每节高度 = (真实可用高度 - 分带间隙) / 节次数。
     //
-    // 上层给的 slotHeight 是按「屏幕高度 - 估算的固定开销」算出来的，
-    // 但底栏高度因机型而异（有的带手势条、有的是三键导航），
-    // 估小了第 6 讲就会被底栏截断。这里直接量 Expanded 实际剩多少。
+    // 只用 LayoutBuilder 量到的真实高度，不再和上层估算的 slotHeight 取小值。
+    // 之前那行 `h = fitted.clamp(0, slotHeight)` 会在估算值偏小时
+    // 把课表压扁、底部留白——而估算值必然不准，因为底栏高度随机型
+    //（手势条 / 三键导航）和系统设置变化。
+    //
+    // 所有节次共用同一个 h，所以 12 节严格等高。
     return LayoutBuilder(
       builder: (context, box) {
         final available = box.maxHeight - 2; // 留 2px 余量避免浮点溢出
-        final fitted = ((available - bandGap * 2) / slotCount)
-            .clamp(14.0, 200.0);
-        final h = fitted.clamp(0.0, slotHeight);
+        final h = ((available - bandGap * 2) / slotCount).clamp(14.0, 200.0);
         final total = slotCount * h + bandGap * 2;
 
         return Row(
