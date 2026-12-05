@@ -880,16 +880,28 @@ class _WeekPage extends StatelessWidget {
         final h = ((available - bandGap * 2) / slotCount).clamp(14.0, 200.0);
         final total = slotCount * h + bandGap * 2;
 
-        // 用 LayoutBuilder 量到的真实宽度，而不是外层估算的 contentWidth。
+        // 网格与格子必须用**同一个**宽度，否则 colWidth 不一致，
+        // 格子会相对网格线系统性偏移。
         //
-        // 之前 buildBlocks 收到的是 contentWidth（= 屏宽 - 时间栏），
-        // 而 GridBackground 用 Positioned.fill 铺满**实际**可用宽度。
-        // 两者相差一个右侧留白，于是格子按稍宽的 colWidth 定位，
-        // 每一列都往右多占一点——累积到第 2、3 讲就能看出溢出。
+        // 之前这里减了 kTimetableRightInset，但 Expanded 会把子组件
+        // 强制撑满（SizedBox 的 width 在 Expanded 里不生效），
+        // 于是 GridBackground 拿到的是完整宽度、buildBlocks 拿到的是
+        // 减过留白的宽度，两者相差 2px，colWidth 差 0.29px，
+        // 7 列累积下来格子就整体偏左。
+        //
+        // 现在两边都用 realWidth。
+        //
+        // 注意要减掉 kTimetableRightInset：外层 Padding(right: inset)
+        // 会让 Row 的可用宽度变成 maxWidth - inset，
+        // 所以 realWidth 必须用同一个值，否则又会对不齐。
         final realWidth =
             (box.maxWidth - gutterWidth - kTimetableRightInset).clamp(0.0, 1e6);
 
-        return Row(
+        return Padding(
+          // 右侧留白：给整块课表留出 2px，周日列不贴屏幕边缘。
+          // 放在 Row 外面，这样内部宽度计算不受影响。
+          padding: const EdgeInsets.only(right: kTimetableRightInset),
+          child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // 时间栏固定：用 Transform 反向平移抵消 PageView 的滑动。
@@ -947,7 +959,8 @@ class _WeekPage extends StatelessWidget {
                 ),
               ),
             ],
-          );
+          ),
+        );
       },
     );
   }
