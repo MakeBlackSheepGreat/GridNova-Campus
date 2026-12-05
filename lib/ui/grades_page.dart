@@ -132,58 +132,70 @@ class _GradesPageState extends State<GradesPage> {
         ],
         const SizedBox(height: 16),
 
-        // 搜索框
-        TextField(
-          onChanged: (v) => setState(() => _query = v),
-          style: AppTheme.body.copyWith(fontSize: 13.5),
-          decoration: InputDecoration(
-            isDense: true,
-            hintText: '搜索课程名',
-            hintStyle: AppTheme.caption.copyWith(fontSize: 12.5, color: AppTheme.textTertiary),
-            prefixIcon: Icon(Icons.search_rounded, size: 18, color: AppTheme.textTertiary),
-            prefixIconConstraints: const BoxConstraints(minWidth: 38),
-            suffixIcon: _query.isEmpty
-                ? null
-                : GestureDetector(
-                    onTap: () => setState(() => _query = ''),
-                    child: Icon(Icons.close_rounded, size: 17, color: AppTheme.textTertiary),
+        // 搜索框与筛选合并到一行，省掉一整行高度。
+        //
+        // 之前搜索框独占一行、筛选器再占一行，中间还有间距——
+        // 在 360px 屏上这两行吃掉了近 100px，把成绩列表挤得很靠下。
+        Row(
+          children: [
+            Expanded(
+              child: SizedBox(
+                height: 38,
+                child: TextField(
+                  onChanged: (v) => setState(() => _query = v),
+                  style: AppTheme.body.copyWith(fontSize: 13),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: '搜索课程',
+                    hintStyle: AppTheme.caption.copyWith(
+                        fontSize: 12, color: AppTheme.textTertiary),
+                    prefixIcon: Icon(Icons.search_rounded,
+                        size: 17, color: AppTheme.textTertiary),
+                    prefixIconConstraints:
+                        const BoxConstraints(minWidth: 34),
+                    suffixIcon: _query.isEmpty
+                        ? null
+                        : GestureDetector(
+                            onTap: () => setState(() => _query = ''),
+                            child: Icon(Icons.close_rounded,
+                                size: 16, color: AppTheme.textTertiary),
+                          ),
+                    filled: true,
+                    fillColor: AppTheme.surface,
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 8),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(color: AppTheme.outline),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(color: AppTheme.outline),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(color: AppTheme.accent),
+                    ),
                   ),
-            filled: true,
-            fillColor: AppTheme.surface,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(11),
-              borderSide: BorderSide(color: AppTheme.outline),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(11),
-              borderSide: BorderSide(color: AppTheme.outline),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(11),
-              borderSide: BorderSide(color: AppTheme.accent),
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-
-        // 课程性质分类
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final t in const ['全部', '必修', '限选', '任选', '体育']) ...[
-                _FilterChip(
-                  label: t,
-                  selected: t == '全部' ? _typeFilter == null : _typeFilter == t,
-                  onTap: () => setState(() => _typeFilter = t == '全部' ? null : t),
                 ),
-                const SizedBox(width: 7),
-              ],
-            ],
-          ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            // 性质筛选收进一个下拉菜单，不再占一整行
+            _TypeMenu(
+              value: _typeFilter,
+              onChanged: (v) => setState(() => _typeFilter = v),
+            ),
+            const SizedBox(width: 6),
+            _IconToggle(
+              icon: Icons.error_outline_rounded,
+              tooltip: '只看不及格',
+              active: _onlyFailed,
+              onTap: () => setState(() => _onlyFailed = !_onlyFailed),
+            ),
+          ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
 
         // 明细标题行：数量 + 只看不及格 + 折叠
         Row(
@@ -208,11 +220,6 @@ class _GradesPageState extends State<GradesPage> {
               ),
             ),
             const Spacer(),
-            _FilterChip(
-              label: '只看不及格',
-              selected: _onlyFailed,
-              onTap: () => setState(() => _onlyFailed = !_onlyFailed),
-            ),
           ],
         ),
         const SizedBox(height: 10),
@@ -512,37 +519,6 @@ class _ScopeSelector extends StatelessWidget {
     );
   }
 }
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({required this.label, required this.selected, required this.onTap});
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: selected ? AppTheme.accent.withValues(alpha: 0.16) : AppTheme.surfaceHigh,
-          borderRadius: BorderRadius.circular(7),
-          border: Border.all(color: selected ? AppTheme.accent.withValues(alpha: 0.5) : AppTheme.outline),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            color: selected ? AppTheme.accent : AppTheme.textSecondary,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 class _GradeRow extends StatelessWidget {
   const _GradeRow({required this.grade, this.showSemester = false});
@@ -680,23 +656,42 @@ class _CreditCard extends StatelessWidget {
           children: [
             Row(
               children: [
+                Icon(Icons.donut_large_rounded,
+                    size: 15, color: AppTheme.accent),
+                const SizedBox(width: 7),
                 Text(
-                  '学分进度',
+                  '学分统计',
                   style: AppTheme.body.copyWith(
-                    fontSize: 13,
+                    fontSize: 13.5,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 const Spacer(),
-                Text(
-                  '查看详情',
-                  style: AppTheme.caption.copyWith(
-                    fontSize: 11.5,
-                    color: AppTheme.accent,
+                // 做成明确的按钮，而不是一行小字——
+                // 之前「查看详情」太弱，用户不知道这张卡能点。
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppTheme.accent.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '查看',
+                        style: AppTheme.caption.copyWith(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.accent,
+                        ),
+                      ),
+                      Icon(Icons.chevron_right_rounded,
+                          size: 14, color: AppTheme.accent),
+                    ],
                   ),
                 ),
-                Icon(Icons.chevron_right_rounded,
-                    size: 16, color: AppTheme.accent),
               ],
             ),
             const SizedBox(height: 11),
@@ -731,6 +726,104 @@ class _CreditCard extends StatelessWidget {
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 课程性质下拉（替代原来占一整行的筛选条）。
+class _TypeMenu extends StatelessWidget {
+  const _TypeMenu({required this.value, required this.onChanged});
+
+  final String? value;
+  final ValueChanged<String?> onChanged;
+
+  static const _options = ['全部', '必修', '限选', '任选', '体育'];
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<String>(
+      tooltip: '课程性质',
+      initialValue: value ?? '全部',
+      onSelected: (v) => onChanged(v == '全部' ? null : v),
+      itemBuilder: (_) => [
+        for (final o in _options)
+          PopupMenuItem(value: o, height: 42, child: Text(o)),
+      ],
+      child: Container(
+        height: 38,
+        padding: const EdgeInsets.symmetric(horizontal: 11),
+        decoration: BoxDecoration(
+          color: value == null
+              ? AppTheme.surface
+              : AppTheme.accent.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: value == null ? AppTheme.outline : AppTheme.accent,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              value ?? '全部',
+              style: AppTheme.caption.copyWith(
+                fontSize: 12,
+                fontWeight: value == null ? FontWeight.w400 : FontWeight.w600,
+                color: value == null ? AppTheme.textSecondary : AppTheme.accent,
+              ),
+            ),
+            Icon(
+              Icons.arrow_drop_down_rounded,
+              size: 18,
+              color: value == null ? AppTheme.textTertiary : AppTheme.accent,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 方形图标开关（只看不及格等）。
+class _IconToggle extends StatelessWidget {
+  const _IconToggle({
+    required this.icon,
+    required this.tooltip,
+    required this.active,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: 38,
+          height: 38,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: active
+                ? AppTheme.danger.withValues(alpha: 0.12)
+                : AppTheme.surface,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: active ? AppTheme.danger : AppTheme.outline,
+            ),
+          ),
+          child: Icon(
+            icon,
+            size: 17,
+            color: active ? AppTheme.danger : AppTheme.textTertiary,
+          ),
         ),
       ),
     );
