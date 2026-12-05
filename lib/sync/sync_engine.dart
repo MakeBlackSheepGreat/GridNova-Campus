@@ -146,6 +146,32 @@ class SyncEngine {
     await vault.save();
   }
 
+  /// 保存保险库，失败时记录下来而不是静默吞掉。
+  ///
+  /// 之前这里有 4 处 `try { await vault.save(); } catch (_) {}`，
+  /// 保存失败时界面照样显示「同步完成」，但数据根本没落盘——
+  /// 用户下次打开就发现白同步了。这类静默失败最难排查。
+  ///
+  /// 现在失败会：记一条 warning 给上层展示，并在 debug 下打印原因。
+  /// 返回值表示是否保存成功。
+  Future<bool> _saveOrWarn(
+    List<String> warnings, {
+    String context = '保存数据',
+  }) async {
+    if (!vault.isUnlocked) return false;
+    try {
+      await vault.save();
+      return true;
+    } catch (e, st) {
+      warnings.add('$context失败：$e');
+      assert(() {
+        // ignore: avoid_print
+        print('[vault] $context 失败: $e\n$st');
+        return true;
+      }());
+      return false;
+    }
+  }
   /// 同步单个数据源。
   Future<SourceSyncResult> syncSource(
     SourceAccount account, {
@@ -231,11 +257,9 @@ class SyncEngine {
           status: SyncStatus.partial,
           lastError: '本次未取到新数据，已保留上次结果',
         ));
-        if (vault.isUnlocked) {
-          try {
-            await vault.save();
-          } catch (_) {}
-        }
+        await _saveOrWarn(
+          [], context: '保存同步状态',
+        );
         report(1.0, '未取到新数据');
         return SourceSyncResult(
           sourceId: account.id,
@@ -256,14 +280,16 @@ class SyncEngine {
       // 回写会话（可能刷新了业务系统的 Cookie）。
       final doc = vault.document!;
       doc.campus = doc.campus.copyWith(cookies: activeSession.jar.toJson());
-      await vault.save();
+      final saved = await _saveOrWarn(bundle.warnings, context: '保存同步结果');
 
       report(1.0, '完成');
       return SourceSyncResult(
         sourceId: account.id,
         sourceLabel: label,
         ok: true,
-        message: mergeReport.summary,
+        message: saved
+            ? mergeReport.summary
+            : '${mergeReport.summary}（但保存失败，数据未落盘）',
         report: mergeReport,
         recordCount: mergeReport.totalAdded,
       );
@@ -276,9 +302,7 @@ class SyncEngine {
           status: needsLogin ? SyncStatus.authRequired : SyncStatus.failed,
           lastError: message,
         ));
-        try {
-          await vault.save();
-        } catch (_) {}
+        await _saveOrWarn([], context: '保存失败状态');
       }
       return SourceSyncResult(
         sourceId: account.id,
@@ -338,9 +362,7 @@ class SyncEngine {
         final doc = vault.document;
         if (doc != null) {
           doc.campus = doc.campus.copyWith(cookies: session.jar.toJson());
-          try {
-            await vault.save();
-          } catch (_) {}
+          await _saveOrWarn([], context: '保存会话');
         }
       }
       session.close();

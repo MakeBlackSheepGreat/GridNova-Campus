@@ -75,9 +75,13 @@ class AppState extends ChangeNotifier {
       final cleaned = _ensureDefaults();
       _selectedWeek = currentWeek;
       if (cleaned) {
+        // 启动时补默认值后回写。失败不阻塞启动，但要留痕——
+        // 静默吞掉的话，下次启动又会重新补一遍，永远发现不了问题。
         try {
           await _vault!.save();
-        } catch (_) {}
+        } catch (e) {
+          debugPrint('[vault] 启动时保存默认值失败: $e');
+        }
       }
     }
 

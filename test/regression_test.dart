@@ -1,0 +1,273 @@
+/// 真实场景回归测试。
+///
+/// 这里的每一条都对应一个**实际发生过的线上问题**，
+/// 不是为凑覆盖率写的。命名里带上现象，方便日后对号入座。
+library;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:swust_black/core/swust_time.dart';
+import 'package:swust_black/data/models.dart';
+import 'package:swust_black/data/repository.dart';
+import 'package:swust_black/data/vault.dart';
+import 'package:swust_black/fetch/adapter.dart';
+import 'package:swust_black/fetch/parsers.dart';
+
+void main() {
+  group('课表解析：真实教务返回的边界情况', () {
+    test('同一门课多个周次不能被去重掉', () {
+      // 实验课每周都有一条记录，id 必须含周次，否则 14 条只剩 1 条
+      final ids = <String>{};
+      for (final week in [3, 4, 7, 8, 9, 10, 11, 12, 13, 14]) {
+        ids.add('aes-${stableId(['c1', '$week', '3', '7', '8', '东9 3-48'])}');
+      }
+      expect(ids.length, 10, reason: '每条周次必须生成不同 id');
+    });
+
+    test('节次文本 "1-2节" 解析为 (1, 2)', () {
+      expect(parseSlots('1-2节'), (1, 2));
+      expect(parseSlots('9~10'), (9, 10));
+      expect(parseSlots('3'), (3, 3));
+    });
+
+    test('周次文本支持单周、范围、单双周', () {
+      expect(parseWeeks('5'), {5});
+      expect(parseWeeks('3-6'), {3, 4, 5, 6});
+      expect(parseWeeks('1-10单周'), {1, 3, 5, 7, 9});
+      expect(parseWeeks('2-16双周'), {2, 4, 6, 8, 10, 12, 14, 16});
+    });
+
+    test('越界节次被钳制到有效范围，不抛异常', () {
+      // 教务偶尔返回 0 或 99，不能让整个同步崩掉
+      final s = Schedule.swust;
+      expect(s.slotAt(0).index, 1);
+      expect(s.slotAt(999).index, s.slotCount);
+    });
+  });
+
+  group('学期：周次计算', () {
+    test('开学日当天算第 1 周', () {
+      final sem = Semester(
+        id: '2026-2027-1',
+        name: '测试',
+        startDate: DateTime(2026, 8, 31),
+        totalWeeks: 20,
+      );
+      expect(sem.weekOf(DateTime(2026, 8, 31)), 1);
+      expect(sem.weekOf(DateTime(2026, 9, 6)), 1, reason: '同一周的周日仍是第 1 周');
+      expect(sem.weekOf(DateTime(2026, 9, 7)), 2);
+    });
+
+    test('开学前的日期返回 0，不返回负数', () {
+      final sem = Semester(
+        id: 'x',
+        name: '测试',
+        startDate: DateTime(2026, 8, 31),
+        totalWeeks: 20,
+      );
+      expect(sem.weekOf(DateTime(2026, 8, 1)), 0);
+      expect(sem.weekOf(DateTime(2025, 1, 1)), 0);
+    });
+
+    test('内置校历的开学日都是周一', () {
+      swustCalendar.forEach((id, v) {
+        final d = DateTime(v.year, v.month, v.day);
+        expect(d.weekday, DateTime.monday,
+            reason: '$id 的开学日 ${v.year}-${v.month}-${v.day} 不是周一');
+      });
+    });
+  });
+
+  group('合并：不能丢数据', () {
+    test('空 bundle 不会清空已有课表', () {
+      // 一次网络抖动返回空数据，不能把上次的课表删掉
+      final doc = VaultDocument(sessions: [
+        CourseSession(
+          id: 's1',
+          courseId: 'c1',
+          semesterId: '2026-2027-1',
+          weekday: 1,
+          startSlot: 1,
+          endSlot: 2,
+          weeks: const {1},
+        ),
+      ]);
+      final repo = Repository(doc);
+
+      repo.merge(FetchBundle(), sourceId: 'src1');
+
+      expect(doc.sessions, hasLength(1), reason: '空 bundle 不该删任何东西');
+    });
+
+    test('只提供成绩的数据源不会清空课表', () {
+      final doc = VaultDocument(
+        courses: [const Course(id: 'c1', semesterId: '2026-2027-1', name: 'A')],
+        sessions: [
+          CourseSession(
+            id: 's1',
+            courseId: 'c1',
+            semesterId: '2026-2027-1',
+            weekday: 1,
+            startSlot: 1,
+            endSlot: 2,
+            weeks: const {1},
+          ),
+        ],
+      );
+      final repo = Repository(doc);
+
+      // 老教务只给成绩
+      repo.merge(
+        FetchBundle(grades: [
+          const GradeRecord(id: 'g1', semesterId: '2026-2027-1', courseName: 'A'),
+        ]),
+        sourceId: 'matrix',
+      );
+
+      expect(doc.sessions, hasLength(1), reason: '只抓成绩的同步不能清掉课表');
+    });
+
+    test('同一数据源重复同步不产生重复课程', () {
+      final doc = VaultDocument();
+      final repo = Repository(doc);
+      final bundle = FetchBundle(
+        courses: [const Course(id: 'c1', semesterId: '2026-2027-1', name: '高数')],
+        sessions: [
+          CourseSession(
+            id: 's1',
+            courseId: 'c1',
+            semesterId: '2026-2027-1',
+            weekday: 1,
+            startSlot: 1,
+            endSlot: 2,
+            weeks: const {1},
+          ),
+        ],
+      );
+
+      repo.merge(bundle, sourceId: 'jwglxt');
+      repo.merge(bundle, sourceId: 'jwglxt');
+
+      expect(doc.courses.where((c) => c.id == 'c1'), hasLength(1));
+      expect(doc.sessions.where((s) => s.id == 's1'), hasLength(1));
+    });
+  });
+
+  group('学期元数据：不被错误覆盖', () {
+    test('校历给出的开学日比旧值早时也要更新', () {
+      // 旧版推算 9/1，校历是 8/31——更早，必须能覆盖
+      final doc = VaultDocument(
+        semesters: [
+          Semester(
+            id: '2026-2027-1',
+            name: 'A',
+            startDate: DateTime(2026, 9, 1),
+          ),
+        ],
+      );
+      final repo = Repository(doc);
+      repo.merge(FetchBundle(sessions: [
+        CourseSession(
+          id: 's1',
+          courseId: 'c1',
+          semesterId: '2026-2027-1',
+          weekday: 1,
+          startSlot: 1,
+          endSlot: 2,
+          weeks: const {1},
+        ),
+      ], semesters: [
+        Semester(
+          id: '2026-2027-1',
+          name: 'A',
+          startDate: DateTime(2026, 8, 31),
+        ),
+      ]));
+
+      expect(doc.semesters.first.startDate, DateTime(2026, 8, 31));
+    });
+
+    test('入学前的空学期会被清理', () {
+      final doc = VaultDocument(
+        semesters: [
+          Semester(id: '2026-2027-1', name: '有课', startDate: DateTime(2026, 8, 31)),
+          Semester(id: '2023-2024-1', name: '入学前', startDate: DateTime(2023, 9, 1)),
+        ],
+      );
+      final repo = Repository(doc);
+      repo.merge(FetchBundle(sessions: [
+        CourseSession(
+          id: 's1',
+          courseId: 'c1',
+          semesterId: '2026-2027-1',
+          weekday: 1,
+          startSlot: 1,
+          endSlot: 2,
+          weeks: const {1},
+        ),
+      ]));
+
+      expect(doc.semesters.map((s) => s.id), ['2026-2027-1']);
+    });
+  });
+
+  group('设置：向后兼容', () {
+    test('旧版本设置缺字段时用默认值，不抛异常', () {
+      // 老用户的 vault 里没有新加的字段
+      final settings = AppSettings.fromJson({
+        'activeSemesterId': '2026-2027-1',
+        'themeMode': 'dark',
+      });
+      expect(settings.themeMode, 'dark');
+      expect(settings.courseFontSize, greaterThan(0));
+      expect(settings.fontScale, greaterThan(0));
+      expect(settings.onboardingSeen, isFalse);
+    });
+
+    test('默认主题是浅色', () {
+      expect(const AppSettings().themeMode, 'light');
+    });
+
+    test('设置序列化往返一致', () {
+      const original = AppSettings(
+        activeSemesterId: '2026-2027-1',
+        themeMode: 'light',
+        courseFontSize: 12.5,
+        showLocation: false,
+      );
+      final back = AppSettings.fromJson(original.toJson());
+      expect(back.themeMode, original.themeMode);
+      expect(back.courseFontSize, original.courseFontSize);
+      expect(back.showLocation, original.showLocation);
+    });
+  });
+
+  group('成绩：通过判定', () {
+    test('百分制 60 分及以上算通过', () {
+      expect(
+        const GradeRecord(id: '1', semesterId: 'x', courseName: 'A', score: 60).passed,
+        isTrue,
+      );
+      expect(
+        const GradeRecord(id: '2', semesterId: 'x', courseName: 'B', score: 59.9).passed,
+        isFalse,
+      );
+    });
+
+    test('等级制成绩按文本判定', () {
+      for (final t in ['优秀', '良好', '中等', '及格', '通过', '合格']) {
+        expect(
+          GradeRecord(id: t, semesterId: 'x', courseName: 'A', scoreText: t).passed,
+          isTrue,
+          reason: '「$t」应判为通过',
+        );
+      }
+      for (final t in ['不及格', '未通过', '不合格']) {
+        expect(
+          GradeRecord(id: t, semesterId: 'x', courseName: 'A', scoreText: t).passed,
+          isFalse,
+          reason: '「$t」应判为未通过',
+        );
+      }
+    });
+  });
+}
