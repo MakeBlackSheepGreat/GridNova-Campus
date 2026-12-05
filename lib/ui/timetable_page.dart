@@ -410,7 +410,84 @@ class _TimetablePageState extends State<TimetablePage>
         ));
       }
     }
+
+    // 考试块：叠加在课程之上。
+    //
+    // 考试只在特定某一天，不像课程按周重复。这里把「第 N 周、周几」
+    // 匹配上的考试画成一个小卡片，位置落在它开考的那一节。
+    blocks.addAll(_buildExamBlocks(
+      state: state,
+      schedule: schedule,
+      week: week,
+      days: days,
+      slotHeight: slotHeight,
+      bandGap: bandGap,
+      colWidth: colWidth,
+    ));
+
     return blocks;
+  }
+
+  /// 把当周的考试画成课表格子里的卡片。
+  List<Widget> _buildExamBlocks({
+    required AppState state,
+    required Schedule schedule,
+    required int week,
+    required int days,
+    required double slotHeight,
+    required double bandGap,
+    required double colWidth,
+  }) {
+    final out = <Widget>[];
+    final sem = state.semester;
+    if (sem == null) return out;
+
+    final exams = state.repository?.document.exams ?? const <ExamRecord>[];
+    for (final e in exams) {
+      if (e.semesterId != sem.id) continue;
+      final start = e.startsAt;
+      if (start == null) continue;
+
+      // 必须落在当前显示的周
+      if (sem.weekOf(start) != week) continue;
+
+      final day = start.weekday;
+      if (day < 1 || day > days) continue;
+
+      final slot = _slotAtTime(schedule, start);
+      if (slot == null) continue;
+
+      final top = _offsetOfSlot(slot, slotHeight, bandGap);
+      out.add(Positioned(
+        left: (day - 1) * colWidth + 1,
+        top: top + 1,
+        width: colWidth - 2,
+        height: slotHeight - 2,
+        child: _ExamBlock(exam: e),
+      ));
+    }
+    return out;
+  }
+
+  /// 找出某个时刻对应的节次（1 基）。找不到返回 null。
+  int? _slotAtTime(Schedule schedule, DateTime t) {
+    final minutes = t.hour * 60 + t.minute;
+    for (var i = 1; i <= schedule.slotCount; i++) {
+      final s = schedule.slotAt(i);
+      final parts = s.start.split(':');
+      if (parts.length < 2) continue;
+      final sm =
+          (int.tryParse(parts[0]) ?? 0) * 60 + (int.tryParse(parts[1]) ?? 0);
+      if (minutes >= sm && minutes < sm + 45) return i;
+    }
+    // 兜底：早于第一节的按第一节算
+    final first = schedule.slotAt(1);
+    final fp = first.start.split(':');
+    if (fp.length >= 2) {
+      final fm = (int.tryParse(fp[0]) ?? 0) * 60 + (int.tryParse(fp[1]) ?? 0);
+      if (minutes < fm) return 1;
+    }
+    return null;
   }
 
   void _openDetail(BuildContext context, AppState state, Course course, CourseSession session) {
@@ -817,6 +894,93 @@ class _GridBackground extends StatelessWidget {
   }
 }
 
+/// 课表里的考试卡片。
+///
+/// 与课程块区分：考试用橙色系 + 「考试」角标，
+/// 一眼能看出这天有考试，不是普通课程。
+class _ExamBlock extends StatelessWidget {
+  const _ExamBlock({required this.exam});
+
+  final ExamRecord exam;
+
+  @override
+  Widget build(BuildContext context) {
+    final warn = AppTheme.warning;
+    final bg = AppTheme.isDark
+        ? Color.alphaBlend(warn.withValues(alpha: 0.16), const Color(0xFF14161C))
+        : Color.alphaBlend(warn.withValues(alpha: 0.10), Colors.white);
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(7),
+      child: Container(
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(color: warn.withValues(alpha: 0.65), width: 1.3),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final narrow = c.maxWidth < 62;
+          // 高度决定能放几行：格子矮时只留角标 + 一行课名。
+          final roomy = c.maxHeight > 48;
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(3, 2, 2, 2),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // 「考试」角标
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: warn.withValues(alpha: 0.9),
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                  child: const Text(
+                    '考试',
+                    style: TextStyle(
+                      fontSize: 7.5,
+                      height: 1.1,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  exam.courseName,
+                  maxLines: c.maxHeight > 46 ? 3 : 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: narrow ? 8 : 8.5,
+                    height: 1.2,
+                    fontWeight: FontWeight.w600,
+                    color: warn,
+                  ),
+                ),
+                if (roomy && exam.location != null) ...[
+                  const SizedBox(height: 1),
+                  Text(
+                    '@${exam.location!}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 7.5,
+                      height: 1.15,
+                      color: warn.withValues(alpha: 0.8),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          );
+        },
+      ),
+      ),
+    );
+  }
+}
 /// 横向虚线（1px 高，按 3px 实 3px 空循环）。
 class _DashLine extends StatelessWidget {
   const _DashLine({required this.color});
