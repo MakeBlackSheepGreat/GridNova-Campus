@@ -250,12 +250,12 @@ v2.0 的背景色度只有 3%（浅色模式下），在 HSL 里肉眼等同纯�
 | Android | `*-android-arm64-v8a.apk`（推荐）/ `armeabi-v7a` / `x86_64` / `universal` |
 | iOS | `*-ios-unsigned.zip`（未签名，需自备证书重签） |
 | Windows | `*-windows-x64.zip` |
-| Linux | `*-linux-x64.tar.gz` / `*-linux-arm64.tar.gz`（新增） |
+| Linux | `*-linux-x64.tar.gz` |
 | macOS | `*-macos.zip` |
 
-**Linux 新增 arm64**：用 GitHub 官方的 ARM runner 原生构建，而不是交叉编译——Flutter 的 `linux-arm64` 交叉编译需要自备完整的 aarch64 sysroot，配置复杂且容易因版本不匹配失败。
-
 > **Windows 只有 x64**：Flutter 的 `build windows` 没有 `--target-platform` 参数，产物架构由 CMake 生成器决定。Windows on ARM 需要 Visual Studio 的 ARM64 工具链 + 手动改 CMake，Flutter 官方尚未列为稳定支持。
+>
+> **Linux 只有 x64**：试过两条路都不通——Flutter 官方只发布 linux-x64 的 SDK（arm64 runner 上直接报「Unable to determine Flutter version」）；x64 runner 交叉编译则被 Flutter 明确拒绝（「Cross-build from Linux x64 host to Linux arm64 target is not currently supported」）。ARM Linux 用户可以用 x64 包配合 box64 转译，或自己从源码构建。
 
 ---
 

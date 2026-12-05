@@ -227,67 +227,43 @@ jobs:
           path: out/*.zip
           if-no-files-found: error
 
-  # Linux 出 x64 + arm64 两个包。
+  # Linux 只出 x64。
   #
-  # ## 为什么 arm64 要走交叉编译
+  # ## 为什么没有 arm64
   #
-  # Flutter 官方只发布 linux-x64 的 SDK 压缩包
-  #（releases_linux.json 里所有 stable 版本的 dart_sdk_arch 都是 x64）。
-  # 在 arm64 runner 上 `subosito/flutter-action` 会直接失败：
-  #   "Unable to determine Flutter version for channel: stable
-  #    version: 3.41.5 architecture: arm64"
+  # 试过两条路，都走不通：
   #
-  # 所以只能用 x64 runner + aarch64 交叉工具链，配合
-  # `--target-platform linux-arm64 --target-sysroot /`。
+  # 1. **arm64 runner 原生构建**
+  #    Flutter 官方只发布 linux-x64 的 SDK 压缩包
+  #    （releases_linux.json 里所有 stable 版本的 dart_sdk_arch 都是 x64）。
+  #    在 ubuntu-24.04-arm 上 flutter-action 直接报：
+  #      Unable to determine Flutter version for channel: stable
+  #      version: 3.41.5 architecture: arm64
   #
-  # 依赖要装两份：x64 的给 Flutter 工具链自己用，
-  # arm64 的（:arm64 后缀）给目标产物链接。
+  # 2. **x64 runner 交叉编译**
+  #    即使装好 aarch64 交叉工具链 + 双架构依赖，Flutter 自己拒绝：
+  #      Cross-build from Linux x64 host to Linux arm64 target
+  #      is not currently supported.
+  #
+  # 结论：Flutter 目前不支持 Linux 交叉编译，也没有 arm64 的 Linux SDK。
+  # 与其发一个没验证过的包，不如不发——ARM Linux 用户可以用
+  # x64 包配合 box64 之类的转译层跑，或者自己从源码构建。
   linux:
-    name: Linux (${{ matrix.arch }})
+    name: Linux (x64)
     needs: test
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: x64
-            target: linux-x64
-            cross: false
-          - arch: arm64
-            target: linux-arm64
-            cross: true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: 启用 arm64 多架构源
-        if: matrix.cross
-        run: |
-          sudo dpkg --add-architecture arm64
-          # Ubuntu 的 arm64 包在 ports 源里，默认的 archive 源没有
-          sudo sed -i 's|^deb http://archive.ubuntu.com/ubuntu/|deb [arch=amd64] http://archive.ubuntu.com/ubuntu/|g' /etc/apt/sources.list
-          sudo sed -i 's|^deb http://security.ubuntu.com/ubuntu/|deb [arch=amd64] http://security.ubuntu.com/ubuntu/|g' /etc/apt/sources.list
-          echo "deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports noble main restricted universe multiverse" | sudo tee -a /etc/apt/sources.list
-          echo "deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports noble-updates main restricted universe multiverse" | sudo tee -a /etc/apt/sources.list
-          sudo apt-get update
 
       - name: 安装系统依赖
         run: |
           sudo apt-get update
           # libsecret-1-dev 是 flutter_secure_storage_linux 的硬依赖，
           # 少了它 CMake 会在 pkg_check_modules 阶段直接失败。
-          PKGS="clang cmake ninja-build pkg-config \
+          sudo apt-get install -y \
+            clang cmake ninja-build pkg-config \
             libgtk-3-dev liblzma-dev libstdc++-12-dev \
-            libsecret-1-dev libjsoncpp-dev"
-          if [ "${{ matrix.cross }}" = "true" ]; then
-            # 交叉编译需要 aarch64 版本的开发包 + 交叉编译器
-            sudo apt-get install -y gcc-aarch64-linux-gnu g++-aarch64-linux-gnu \
-              binutils-aarch64-linux-gnu
-            for p in $PKGS; do
-              sudo apt-get install -y "${p}:arm64" || echo "skip ${p}:arm64"
-            done
-          else
-            sudo apt-get install -y $PKGS
-          fi
+            libsecret-1-dev libjsoncpp-dev
 
       - uses: subosito/flutter-action@v2
         with:
@@ -299,24 +275,17 @@ jobs:
         run: flutter pub get
 
       - name: 构建
-        run: |
-          if [ "${{ matrix.cross }}" = "true" ]; then
-            flutter build linux --release \
-              --target-platform linux-arm64 \
-              --target-sysroot /
-          else
-            flutter build linux --release --target-platform linux-x64
-          fi
+        run: flutter build linux --release
 
       - name: 打包
         run: |
           mkdir -p out
-          cd "build/linux/${{ matrix.arch }}/release"
-          tar -czf "$GITHUB_WORKSPACE/out/xikexiaogezi-${GITHUB_REF_NAME}-linux-${{ matrix.arch }}.tar.gz" bundle
+          cd build/linux/x64/release
+          tar -czf "$GITHUB_WORKSPACE/out/xikexiaogezi-${GITHUB_REF_NAME}-linux-x64.tar.gz" bundle
 
       - uses: actions/upload-artifact@v4
         with:
-          name: linux-${{ matrix.arch }}
+          name: linux
           path: out/*.tar.gz
           if-no-files-found: error
 
@@ -398,7 +367,6 @@ jobs:
             | iOS | `*-ios-unsigned.zip` | **未签名**，需要自备证书重签才能装真机 |
             | Windows | `*-windows-x64.zip` | 解压后运行 `swust_black.exe` |
             | Linux | `*-linux-x64.tar.gz` | 解压后运行 `bundle/swust_black` |
-            | Linux | `*-linux-arm64.tar.gz` | ARM 设备（树莓派、国产 ARM 本）选这个 |
             | macOS | `*-macos.zip` | 首次打开需在「系统设置 → 隐私与安全性」里放行 |
 
             ### 关于数据
