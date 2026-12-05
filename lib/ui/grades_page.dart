@@ -10,6 +10,7 @@ import 'state/app_state.dart';
 import 'theme.dart';
 import 'widgets/captcha_dialog.dart';
 import 'widgets/empty_state.dart';
+import 'home_page.dart';
 import 'widgets/home_intent.dart';
 
 class GradesPage extends StatefulWidget {
@@ -65,7 +66,7 @@ class _GradesPageState extends State<GradesPage> {
         title: '还没有成绩数据',
         message: '同步一次教务系统后，这里会显示全部修读成绩与绩点统计。',
         actionLabel: '手机号登录 / 同步',
-        onAction: () => HomePageIntent.of(context)?.goToTab(3),
+        onAction: () => HomePageIntent.of(context)?.goToTab(kSettingsTab),
       );
     }
 

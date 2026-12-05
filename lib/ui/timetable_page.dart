@@ -25,6 +25,7 @@ import 'widgets/course_detail_sheet.dart';
 import 'widgets/glass.dart';
 import 'widgets/exam_detail_sheet.dart';
 import 'widgets/empty_state.dart';
+import 'home_page.dart';
 import 'widgets/home_intent.dart';
 import 'widgets/timetable_settings_page.dart';
 import 'timetable_cards.dart';
@@ -416,8 +417,11 @@ class _TimetablePageState extends State<TimetablePage>
   }
 
   void _goToSources(BuildContext context) {
-    // 通过全局 HomePage 的导航切换；这里用一个简单回调约定。
-    HomePageIntent.of(context)?.goToTab(3);
+    // 数据源入口在「设置」页（tab 4），不是「综合」页（tab 3）。
+    //
+    // tab 顺序：0 课表 / 1 成绩 / 2 考试 / 3 综合 / 4 设置
+    // 之前这里写的是 3，点「手机号登录」会跳到综合页。
+    HomePageIntent.of(context)?.goToTab(kSettingsTab);
   }
 
   /// 就在课表页触发一次同步，省得用户再去右上角找图标。

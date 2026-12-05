@@ -17,6 +17,14 @@ import 'breakpoints.dart';
 import 'widgets/glass.dart';
 import 'widgets/home_intent.dart';
 
+/// 「设置」页的索引——数据源、账号登录都在这一页。
+///
+/// 抽成顶层常量是因为之前有多处硬编码 `goToTab(3)`，
+/// 而 3 是「综合」页，点「手机号登录」会跳到错误的地方。
+///
+/// tab 顺序：0 课表 / 1 成绩 / 2 考试 / 3 综合 / 4 设置
+const int kSettingsTab = 4;
+
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -68,14 +76,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     // 学校所有系统共用统一身份认证，没有会话就先引导登录。
     if (!state.isAuthenticated) {
       _snack('请先验证手机号登录统一身份认证');
-      _goToTab(3);
+      _goToTab(kSettingsTab);
       return;
     }
 
     final enabled = state.sources.where((s) => s.enabled).toList();
     if (enabled.isEmpty) {
       _snack('还没有启用的数据源，请先到「数据源」打开要同步的系统');
-      _goToTab(3);
+      _goToTab(kSettingsTab);
       return;
     }
 
@@ -88,7 +96,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       if (outcome.needsLogin) {
         // 会话过期，直接把用户带到登录入口。
         Future<void>.delayed(const Duration(milliseconds: 600), () {
-          if (mounted) _goToTab(3);
+          if (mounted) _goToTab(kSettingsTab);
         });
       }
     } else if (state.statusMessage != null) {

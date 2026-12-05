@@ -10,6 +10,7 @@ import 'breakpoints.dart';
 import 'theme.dart';
 import 'widgets/captcha_dialog.dart';
 import 'widgets/empty_state.dart';
+import 'home_page.dart';
 import 'widgets/home_intent.dart';
 
 class ExamsPage extends StatefulWidget {
@@ -41,7 +42,7 @@ class _ExamsPageState extends State<ExamsPage> {
         title: '还没有考试安排',
         message: '教务系统公布考试安排后，同步一次就会显示在这里，\n并自动计算倒计时与考场信息。',
         actionLabel: '手机号登录 / 同步',
-        onAction: () => HomePageIntent.of(context)?.goToTab(3),
+        onAction: () => HomePageIntent.of(context)?.goToTab(kSettingsTab),
       );
     }
 
