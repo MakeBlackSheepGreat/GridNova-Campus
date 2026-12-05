@@ -14,6 +14,7 @@ import 'theme.dart';
 import 'timetable_page.dart';
 import 'widgets/about_dialog.dart';
 import 'widgets/captcha_dialog.dart';
+import 'widgets/glass.dart';
 import 'widgets/home_intent.dart';
 
 class HomePage extends StatefulWidget {
@@ -179,17 +180,28 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ],
           ),
         ),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _tab,
-          onDestinationSelected: _goToTab,
-          destinations: [
-            for (final t in _tabs)
-              NavigationDestination(
-                icon: Icon(t.icon),
-                selectedIcon: Icon(t.active),
-                label: t.label,
-              ),
-          ],
+        bottomNavigationBar: GlassContainer(
+          // 液态玻璃：开启时底栏透出下层内容
+          enabled: state.glassEffect,
+          blur: state.glassBlur,
+          opacity: state.glassOpacity,
+          child: NavigationBar(
+            selectedIndex: _tab,
+            onDestinationSelected: _goToTab,
+            // 玻璃模式下底栏自身必须透明，否则看不到背后的模糊
+            backgroundColor:
+                state.glassEffect ? Colors.transparent : null,
+            surfaceTintColor: Colors.transparent,
+            elevation: 0,
+            destinations: [
+              for (final t in _tabs)
+                NavigationDestination(
+                  icon: Icon(t.icon),
+                  selectedIcon: Icon(t.active),
+                  label: t.label,
+                ),
+            ],
+          ),
         ),
       ),
     );

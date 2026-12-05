@@ -72,6 +72,11 @@ class SwustBlackApp extends StatelessWidget {
           darkTheme: AppTheme.dark(predictiveBack: state.predictiveBack),
           theme: AppTheme.light(predictiveBack: state.predictiveBack),
           home: const _Root(),
+          // 边界回弹：关闭时用 ClampingScrollPhysics，
+          // 滚到头就停住，没有 iOS 那种橡皮筋效果。
+          scrollBehavior: state.bounceEffect
+              ? null
+              : const _ClampingScrollBehavior(),
           builder: (context, child) {
             // 字号缩放：用户设置值 × 系统无障碍缩放，相乘后再夹紧，
             // 避免超大字号撕裂课表网格。
@@ -143,4 +148,16 @@ class _RootState extends State<_Root> {
 
     return const WelcomePage();
   }
+}
+
+/// 无回弹的滚动行为。
+///
+/// 默认的 MaterialScrollBehavior 在 Android 上已经是 Clamping，
+/// 但在 iOS / macOS 上会带橡皮筋回弹。这个类强制所有平台都用 Clamping。
+class _ClampingScrollBehavior extends MaterialScrollBehavior {
+  const _ClampingScrollBehavior();
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) =>
+      const ClampingScrollPhysics();
 }

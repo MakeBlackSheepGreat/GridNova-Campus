@@ -13,6 +13,7 @@ import 'package:provider/provider.dart';
 
 import '../../data/models.dart';
 import '../state/app_state.dart';
+import 'glass.dart';
 import '../theme.dart';
 import 'custom_course_sheet.dart';
 
@@ -340,12 +341,7 @@ class _CourseDetail extends StatelessWidget {
   Widget build(BuildContext context) {
     final isCustom = course.provenance?.sourceId == 'custom';
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceHigh,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
+    return GlassSheet(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

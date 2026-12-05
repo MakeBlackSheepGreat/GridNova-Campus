@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
+import 'glass.dart';
 import '../theme.dart';
 
 /// 打开课表样式弹窗。
@@ -450,12 +451,7 @@ class _PaletteRow extends StatelessWidget {
     final picked = await showModalBottomSheet<CoursePalette>(
       context: context,
       backgroundColor: Colors.transparent,
-      builder: (_) => Container(
-        decoration: BoxDecoration(
-          color: AppTheme.surfaceHigh,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-        ),
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
+      builder: (_) => GlassSheet(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,

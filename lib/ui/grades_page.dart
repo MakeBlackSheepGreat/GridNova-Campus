@@ -8,6 +8,7 @@ import '../data/models.dart';
 import '../data/repository.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
+import 'widgets/captcha_dialog.dart';
 import 'widgets/empty_state.dart';
 import 'widgets/home_intent.dart';
 
@@ -101,7 +102,16 @@ class _GradesPageState extends State<GradesPage> {
     final scopeLabel =
         scopes.firstWhere((s) => s.id == scope, orElse: () => scopes.first).label;
 
-    return ListView(
+    return RefreshIndicator(
+      // 下拉刷新：由「交互 → 下拉刷新」控制，关闭时退化成普通列表
+      onRefresh: () async {
+        if (!state.pullToRefresh) return;
+        await state.sync(
+          full: false,
+          onCaptcha: (c) => showCaptchaDialog(context, c),
+        );
+      },
+      child: ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
         _ScopeSelector(
@@ -217,6 +227,7 @@ class _GradesPageState extends State<GradesPage> {
         else
           ...shown.map((g) => _GradeRow(grade: g, showSemester: false)),
       ],
+      ),
     );
   }
 }

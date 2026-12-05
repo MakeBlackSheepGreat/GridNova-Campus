@@ -11,6 +11,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/swust_time.dart';
 import '../state/app_state.dart';
+import 'glass.dart';
 import '../theme.dart';
 
 /// 打开「添加自定义课程」弹窗。返回 true 表示已添加。
@@ -115,11 +116,8 @@ class _CustomCourseSheetState extends State<_CustomCourseSheet> {
     final totalWeeks = state.totalWeeks;
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceHigh,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-      ),
+    return GlassSheet(
+      // 键盘弹起时把内容顶上去
       padding: EdgeInsets.fromLTRB(20, 10, 20, 24 + bottom),
       child: SingleChildScrollView(
         child: Column(

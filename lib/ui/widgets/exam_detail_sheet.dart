@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/models.dart';
 import '../theme.dart';
+import 'glass.dart';
 
 /// 打开考试详情弹窗。
 Future<void> showExamDetail(
@@ -35,12 +36,7 @@ class ExamDetailSheet extends StatelessWidget {
         ? semester!.weekOf(start)
         : null;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceHigh,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
+    return GlassSheet(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -231,6 +231,15 @@ Duration scaleDuration(Duration d) =>
 /// 当前震动强度（light / medium / heavy）。
 String hapticStrength = 'medium';
 
+/// 当前页面转场：slide / fade / scale / none。
+String pageTransition = 'slide';
+
+/// 是否显示滚动条。
+bool showScrollIndicator = true;
+
+/// 是否开启边界回弹。
+bool bounceEffect = true;
+
 /// 按当前强度触发一次点击反馈。
 ///
 /// HapticFeedback.selectionClick 只有一种力度，
@@ -762,6 +771,13 @@ class AppTheme {
           );
         }),
       ),
+      scrollbarTheme: ScrollbarThemeData(
+        thickness: WidgetStatePropertyAll(showScrollIndicator ? 4.0 : 0.0),
+        radius: const Radius.circular(2),
+        thumbColor: WidgetStatePropertyAll(
+          outline.withValues(alpha: 0.6),
+        ),
+      ),
       dialogTheme: DialogThemeData(
         backgroundColor: surfaceHigh,
         surfaceTintColor: Colors.transparent,
@@ -840,6 +856,14 @@ class AppTheme {
           statusBarBrightness: Brightness.light,
         ),
       ),
+      // 滚动条：关闭时把厚度设为 0，视觉上完全消失
+      scrollbarTheme: ScrollbarThemeData(
+        thickness: WidgetStatePropertyAll(showScrollIndicator ? 4.0 : 0.0),
+        radius: const Radius.circular(2),
+        thumbColor: WidgetStatePropertyAll(
+          s.outline.withValues(alpha: 0.6),
+        ),
+      ),
       // 底栏跟随 MD3 容器色，不再用 ColorScheme 的默认值
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: s.surfaceContainer,
@@ -854,11 +878,23 @@ class AppTheme {
   ///
   /// 开启预测性返回时返回 null（用平台默认，Android 13+ 带跟手预览）；
   /// 关闭时退回淡入上移，避免部分国产 ROM 上侧滑手势与返回冲突。
+  /// 按「交互 → 页面转场」构造转场主题。
+  ///
+  /// 关闭预测性返回时强制用所选转场；开启时返回 null 走平台默认。
   static PageTransitionsTheme? _transitions(bool predictiveBack) {
     if (predictiveBack) return null;
-    return const PageTransitionsTheme(builders: {
-      TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
-      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+    final builder = switch (pageTransition) {
+      'fade' => const FadeUpwardsPageTransitionsBuilder(),
+      'scale' => const ZoomPageTransitionsBuilder(),
+      'none' => const _NoTransitionsBuilder(),
+      _ => const CupertinoPageTransitionsBuilder(),
+    };
+    return PageTransitionsTheme(builders: {
+      TargetPlatform.android: builder,
+      TargetPlatform.iOS: builder,
+      TargetPlatform.windows: builder,
+      TargetPlatform.macOS: builder,
+      TargetPlatform.linux: builder,
     });
   }
 
@@ -875,3 +911,17 @@ class AppTheme {
       fontSize: 13, fontFeatures: const [FontFeature.tabularFigures()], color: textPrimary);
 }
 
+/// 无动画转场：直接显示，适合追求极致响应速度的用户。
+class _NoTransitionsBuilder extends PageTransitionsBuilder {
+  const _NoTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) =>
+      child;
+}

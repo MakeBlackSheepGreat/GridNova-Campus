@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../data/models.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
+import 'widgets/captcha_dialog.dart';
 import 'widgets/empty_state.dart';
 import 'widgets/home_intent.dart';
 
@@ -70,7 +71,16 @@ class _ExamsPageState extends State<ExamsPage> {
       return t == null || !t.isAfter(now.subtract(const Duration(hours: 3)));
     }).toList();
 
-    return ListView(
+    return RefreshIndicator(
+      // 下拉刷新：由「交互 → 下拉刷新」控制，关闭时退化成普通列表
+      onRefresh: () async {
+        if (!state.pullToRefresh) return;
+        await state.sync(
+          full: false,
+          onCaptcha: (c) => showCaptchaDialog(context, c),
+        );
+      },
+      child: ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
         _ScopeSelector(
@@ -98,6 +108,7 @@ class _ExamsPageState extends State<ExamsPage> {
             )),
         ],
       ],
+      ),
     );
   }
 }

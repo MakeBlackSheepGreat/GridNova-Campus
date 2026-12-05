@@ -138,6 +138,7 @@ class CourseBlock extends StatelessWidget {
     this.centerContent = true,
     this.locationOnOwnLine = true,
     this.borderWidth = 1.3,
+    this.onLongPress,
   });
 
   final CourseSession session;
@@ -158,6 +159,9 @@ class CourseBlock extends StatelessWidget {
   /// 外边框宽度，0 表示不显示边框。
   final double borderWidth;
 
+  /// 长按回调（由「交互 → 长按快捷菜单」控制是否传入）。
+  final VoidCallback? onLongPress;
+
   @override
   Widget build(BuildContext context) {
     final base = colorForSeed(course.colorSeed);
@@ -167,6 +171,7 @@ class CourseBlock extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
+        onLongPress: onLongPress,
         borderRadius: BorderRadius.circular(9),
         child: Ink(
           decoration: BoxDecoration(

@@ -22,6 +22,7 @@ import 'state/app_state.dart';
 import 'theme.dart';
 import 'widgets/captcha_dialog.dart';
 import 'widgets/course_detail_sheet.dart';
+import 'widgets/glass.dart';
 import 'widgets/exam_detail_sheet.dart';
 import 'widgets/empty_state.dart';
 import 'widgets/home_intent.dart';
@@ -444,6 +445,11 @@ class _TimetablePageState extends State<TimetablePage>
                   centerContent: state.centerCardContent,
                   locationOnOwnLine: state.locationOnOwnLine,
                   borderWidth: state.cardBorderWidth,
+                  // 长按快捷菜单：由「交互 → 长按快捷菜单」控制
+                  onLongPress: state.longPressMenu
+                      ? () => _showQuickMenu(
+                            context, state, items.first.$1, first)
+                      : null,
                   onTap: () => _openDetail(context, state, items.first.$1, first),
                 ),
         ));
@@ -542,6 +548,96 @@ class _TimetablePageState extends State<TimetablePage>
       if (minutes < fm) return 1;
     }
     return null;
+  }
+
+  /// 长按课程弹出的快捷菜单。
+  ///
+  /// 比「点开详情 → 再找操作」少一步，适合高频操作（看地点、复制课名）。
+  void _showQuickMenu(
+    BuildContext context,
+    AppState state,
+    Course course,
+    CourseSession session,
+  ) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => GlassSheet(
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppTheme.outline,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              course.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTheme.title.copyWith(fontSize: 17, height: 1.3),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              [
+                if (course.teacher != null) course.teacher!,
+                if (session.location != null) '@${session.location}',
+              ].join(' · '),
+              style: AppTheme.caption.copyWith(
+                fontSize: 11.5,
+                color: AppTheme.textTertiary,
+              ),
+            ),
+            const SizedBox(height: 18),
+            _QuickAction(
+              icon: Icons.info_outline_rounded,
+              label: '查看详情',
+              onTap: () {
+                Navigator.of(ctx).pop();
+                _openDetail(context, state, course, session);
+              },
+            ),
+            _QuickAction(
+              icon: Icons.place_outlined,
+              label: session.location == null
+                  ? '无地点信息'
+                  : '复制地点「${session.location}」',
+              enabled: session.location != null,
+              onTap: () {
+                Navigator.of(ctx).pop();
+                if (session.location != null) {
+                  Clipboard.setData(ClipboardData(text: session.location!));
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(
+                      SnackBar(content: Text('已复制「${session.location}」')),
+                    );
+                }
+              },
+            ),
+            _QuickAction(
+              icon: Icons.content_copy_rounded,
+              label: '复制课程名',
+              onTap: () {
+                Navigator.of(ctx).pop();
+                Clipboard.setData(ClipboardData(text: course.name));
+                ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(const SnackBar(content: Text('已复制课程名')));
+              },
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _openDetail(BuildContext context, AppState state, Course course, CourseSession session) {
@@ -776,6 +872,46 @@ class _TimetableBackground extends StatelessWidget {
       child: Opacity(
         opacity: opacity.clamp(0.0, 1.0),
         child: img,
+      ),
+    );
+  }
+}
+
+/// 快捷菜单里的一行操作。
+class _QuickAction extends StatelessWidget {
+  const _QuickAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.enabled = true,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = enabled ? AppTheme.textPrimary : AppTheme.textTertiary;
+    return InkWell(
+      onTap: enabled ? onTap : null,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 13),
+        child: Row(
+          children: [
+            Icon(icon, size: 19, color: color),
+            const SizedBox(width: 13),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTheme.body.copyWith(fontSize: 14, color: color),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
