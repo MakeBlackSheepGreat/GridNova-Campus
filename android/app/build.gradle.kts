@@ -40,8 +40,17 @@ if (keystorePropertiesFile.exists()) {
 }
 
 // 优先用 key.properties（本地覆盖 / 自定义），否则用仓库内置的固定 keystore
-val bundledKeystore = file("swust-release.keystore")
+//
+// 注意：这里用 rootProject.file() 而不是 file()。
+// file() 相对于「模块目录」，在某些 Gradle 配置阶段解析会失败；
+// rootProject.file() 是显式的、稳定的。
+val bundledKeystore = rootProject.file("app/swust-release.keystore")
 val hasReleaseKeystore = keystorePropertiesFile.exists() || bundledKeystore.exists()
+
+// 构建时打印一次，方便排查「为什么还是 debug 签名」
+println("[signing] key.properties=${keystorePropertiesFile.exists()} " +
+        "bundled=${bundledKeystore.exists()} path=${bundledKeystore.absolutePath} " +
+        "→ ${if (hasReleaseKeystore) "release" else "debug"}")
 
 // 内置 keystore 的参数（与 swust-release.keystore 一致）
 val bundledStorePassword = "swustblack2026"
