@@ -26,7 +26,13 @@ class AppSettings {
   const AppSettings({
     this.activeSemesterId = '',
     this.manualWeek,
-    this.showWeekend = false,
+    // 默认显示周末。
+    //
+    // 之前构造函数是 false、fromJson 是 true，两处不一致：
+    // 新建保险库走构造函数 → 不显示周末；读已有数据走 fromJson → 显示。
+    // 结果同一份设置在不同路径下表现不同。
+    // 周末本来就有课，默认显示更符合预期。
+    this.showWeekend = true,
     this.autoLockMinutes = 10,
     this.themeMode = 'light',
     this.accentColor = 0xFF0A84FF,
@@ -59,6 +65,7 @@ class AppSettings {
     this.md3Theme = 'defaultBlue',
     this.customSeedColor,
     this.predictiveBack = true,
+    this.weekendDefaultFixed = false,
   });
 
   /// 当前展示的学期 id。
@@ -170,6 +177,13 @@ class AppSettings {
   /// 自定义种子色 ARGB。非 null 时优先于 [md3Theme]。
   final int? customSeedColor;
 
+  /// 是否已把「默认不显示周末」的旧值纠正过来。
+  ///
+  /// 早期版本构造函数默认 false、fromJson 默认 true，两处不一致，
+  /// 导致新建的保险库不显示周末。这个标记保证只纠正一次——
+  /// 用户之后主动关掉周末不应该被再次打开。
+  final bool weekendDefaultFixed;
+
   /// 是否启用预测性返回手势（Android 13+）。
   ///
   /// 开启后返回手势会有跟手的预览动画。默认开启，
@@ -214,6 +228,7 @@ class AppSettings {
     int? customSeedColor,
     bool clearCustomSeed = false,
     bool? predictiveBack,
+    bool? weekendDefaultFixed,
   }) =>
       AppSettings(
         activeSemesterId: activeSemesterId ?? this.activeSemesterId,
@@ -257,6 +272,8 @@ class AppSettings {
             ? null
             : (customSeedColor ?? this.customSeedColor),
         predictiveBack: predictiveBack ?? this.predictiveBack,
+        weekendDefaultFixed:
+            weekendDefaultFixed ?? this.weekendDefaultFixed,
       );
 
   Map<String, dynamic> toJson() => {
@@ -294,6 +311,7 @@ class AppSettings {
         'md3Theme': md3Theme,
         'customSeedColor': customSeedColor,
         'predictiveBack': predictiveBack,
+        'weekendDefaultFixed': weekendDefaultFixed,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -337,6 +355,8 @@ class AppSettings {
         md3Theme: json['md3Theme'] as String? ?? 'defaultBlue',
         customSeedColor: (json['customSeedColor'] as num?)?.toInt(),
         predictiveBack: json['predictiveBack'] as bool? ?? true,
+        weekendDefaultFixed:
+            json['weekendDefaultFixed'] as bool? ?? false,
       );
 }
 

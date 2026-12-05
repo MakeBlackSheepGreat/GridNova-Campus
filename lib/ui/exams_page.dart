@@ -201,10 +201,23 @@ class _ExamCard extends StatelessWidget {
   final Semester? semester;
   final bool muted;
 
+  /// 距考试还有几天（按自然日算）。
+  ///
+  /// 不能用 `start.difference(now).inDays`：那是截断取整。
+  /// 周六 13:35 距周日 10:00 实际相差 20 小时，inDays 会得到 0，
+  /// 于是明天的考试显示成「今天」。
+  /// 这里只比较日期部分，跨过零点就算一天。
+  static int? _daysUntil(DateTime? target, DateTime now) {
+    if (target == null) return null;
+    final a = DateTime(target.year, target.month, target.day);
+    final b = DateTime(now.year, now.month, now.day);
+    return a.difference(b).inDays;
+  }
+
   @override
   Widget build(BuildContext context) {
     final start = exam.startsAt;
-    final days = start?.difference(now).inDays;
+    final days = _daysUntil(start, now);
     final isSoon = days != null && days >= 0 && days <= 3;
 
     return Container(

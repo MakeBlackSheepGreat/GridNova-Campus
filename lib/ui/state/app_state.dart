@@ -205,6 +205,20 @@ class AppState extends ChangeNotifier {
     }
     repo.document.sources.removeWhere((s) => s.id.isEmpty);
 
+    // 一次性纠正「默认不显示周末」的旧值。
+    //
+    // 早期构造函数默认 false、fromJson 默认 true，两处不一致，
+    // 新建保险库的用户拿到的是不显示周末。这里统一打开一次，
+    // 之后用户主动关掉就不会再被改动。
+    var migrated = false;
+    if (!repo.document.settings.weekendDefaultFixed) {
+      repo.document.settings = repo.document.settings.copyWith(
+        showWeekend: true,
+        weekendDefaultFixed: true,
+      );
+      migrated = true;
+    }
+
     // 一次性清理历史遗留：老教务（matrix）早期也尝试过提供课表，
     // 但那是通用表格解析器猜出来的，会把菜单、统计表误当成课程。
     // 实验教务（aexp）不同——实验课只存在于它那里，必须保留。
@@ -224,7 +238,7 @@ class AppState extends ChangeNotifier {
         return true;
       }
     }
-    return false;
+    return migrated;
   }
 
   void _setBusy(bool value) {

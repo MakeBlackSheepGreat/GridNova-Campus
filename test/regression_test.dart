@@ -430,4 +430,46 @@ void main() {
       expect(repo.sessionsAt('2026-2027-1', 5, 3), isEmpty);
     });
   });
+
+  group('考试倒计时', () {
+    /// 复刻 ExamsPage 里的算法，便于单测。
+    int? daysUntil(DateTime? target, DateTime now) {
+      if (target == null) return null;
+      final a = DateTime(target.year, target.month, target.day);
+      final b = DateTime(now.year, now.month, now.day);
+      return a.difference(b).inDays;
+    }
+
+    test('周六下午看周日上午的考试，应显示 1 天后而不是今天', () {
+      // 这正是用户截图里的情况：周六 13:35，考试周日 10:00。
+      // 用 difference().inDays 只有 20 小时，截断成 0 → 错误显示「今天」。
+      final now = DateTime(2026, 12, 5, 13, 35); // 周六
+      final exam = DateTime(2026, 12, 6, 10, 0); // 周日
+      expect(daysUntil(exam, now), 1);
+    });
+
+    test('同一天不同时刻显示 0（今天）', () {
+      final now = DateTime(2026, 12, 6, 8, 0);
+      final exam = DateTime(2026, 12, 6, 16, 0);
+      expect(daysUntil(exam, now), 0);
+    });
+
+    test('刚过零点也算新的一天', () {
+      final now = DateTime(2026, 12, 6, 23, 59);
+      final exam = DateTime(2026, 12, 7, 0, 30);
+      expect(daysUntil(exam, now), 1);
+    });
+
+    test('跨月正确', () {
+      final now = DateTime(2026, 11, 30, 20, 0);
+      final exam = DateTime(2026, 12, 2, 9, 0);
+      expect(daysUntil(exam, now), 2);
+    });
+
+    test('已过去的日期返回负数', () {
+      final now = DateTime(2026, 12, 10);
+      final exam = DateTime(2026, 12, 6);
+      expect(daysUntil(exam, now), -4);
+    });
+  });
 }
