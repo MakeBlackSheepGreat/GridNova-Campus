@@ -253,7 +253,17 @@ class AexpAdapter implements AcademicAdapter {
     if (bundle.sessions.isEmpty) {
       bundle.addWarning('本学期暂无实验安排（教务系统未排实验课）');
     }
-    for (final t in terms) {
+
+    // 只登记**真的抓到数据**的学期。
+    //
+    // 之前是把枚举出来的所有学期都登记一遍，于是入学之前的学年
+    // （比如 2023-2024）也会凭空出现在学期下拉里，点进去是空的。
+    // 现在按实际有 session 的学期反推。
+    final hitTerms = <String>{};
+    for (final s in bundle.sessions) {
+      hitTerms.add(s.semesterId);
+    }
+    for (final t in hitTerms) {
       bundle.semesters.add(_guessSemester(t));
     }
     ctx.report(1.0, '完成，共 ${bundle.sessions.length} 条实验安排');

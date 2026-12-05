@@ -217,6 +217,19 @@ class Repository {
       _doc.profile = _doc.profile.merge(profile);
     }
 
+    // 清理「三无」学期：没有课表、没有成绩、也没有考试。
+    //
+    // 这类学期是早期版本枚举学年时凭空造出来的（比如入学前的 2023-2024），
+    // 会在学期下拉里留下一个点进去是空白的条目。
+    // 只删完全没有数据的，任何一类有记录都保留。
+    final usedSemIds = <String>{
+      ..._doc.sessions.map((s) => s.semesterId),
+      ..._doc.grades.map((g) => g.semesterId),
+      ..._doc.exams.map((e) => e.semesterId),
+      ..._doc.courses.map((c) => c.semesterId),
+    };
+    _doc.semesters.removeWhere((s) => !usedSemIds.contains(s.id));
+
     // 首次同步时选定学期。
     if (_doc.settings.activeSemesterId.isEmpty && _doc.semesters.isNotEmpty) {
       final sorted = [..._doc.semesters]..sort((a, b) => b.startDate.compareTo(a.startDate));

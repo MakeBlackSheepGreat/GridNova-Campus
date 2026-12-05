@@ -442,8 +442,13 @@ class JwglxtAdapter implements AcademicAdapter {
       if (!p.isEmpty) profile = p;
     }
 
+    // 只有真的抓到课表数据时才登记这个学期。
+    //
+    // 否则枚举出来的「入学前学年」也会凭空出现在学期下拉里，
+    // 点进去是空的——学生根本没入学，不该有那个学期。
+    final hasData = courses.isNotEmpty || sessions.isNotEmpty;
     return FetchBundle(
-      semesters: [_guessSemester(semesterId, now)],
+      semesters: hasData ? [_guessSemester(semesterId, now)] : const [],
       courses: courses.values.toList(),
       sessions: sessions,
       profile: profile,
