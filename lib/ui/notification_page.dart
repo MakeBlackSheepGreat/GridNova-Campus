@@ -29,11 +29,13 @@ class NotificationPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.bg,
+      // 读 Theme 而不是静态字段：主题切换时 Flutter 会自动重建，
+      // 且不影响 Navigator 的路由栈。
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('通知'),
         titleTextStyle: AppTheme.titleLarge.copyWith(fontSize: 19),
-        backgroundColor: AppTheme.bg,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         elevation: 0,
         scrolledUnderElevation: 0,
       ),
@@ -222,7 +224,7 @@ class _BodyState extends State<_Body> {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: AppTheme.surface,
+            color: Theme.of(context).colorScheme.surfaceContainer,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: AppTheme.outline),
           ),
@@ -280,7 +282,7 @@ class _BodyState extends State<_Body> {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: AppTheme.surface,
+            color: Theme.of(context).colorScheme.surfaceContainer,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: AppTheme.outline),
           ),
@@ -431,7 +433,7 @@ class _Card extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: AppTheme.surface,
+        color: Theme.of(context).colorScheme.surfaceContainer,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppTheme.outline),
       ),
@@ -689,7 +691,7 @@ class _HourChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: AppTheme.surfaceHigh,
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: AppTheme.outline),
       ),

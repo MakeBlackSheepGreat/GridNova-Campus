@@ -39,7 +39,7 @@ class _WelcomePageState extends State<WelcomePage> {
     // 「打开应用的一瞬间出现打不开本地数据」。
     if (vs == VaultState.locked) {
       return Scaffold(
-        backgroundColor: AppTheme.bg,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         body: const Center(
           child: SizedBox(
             width: 28,
@@ -53,7 +53,9 @@ class _WelcomePageState extends State<WelcomePage> {
     final isFirstRun = vs == VaultState.empty;
 
     return Scaffold(
-      backgroundColor: AppTheme.bg,
+      // 读 Theme 而不是静态字段：主题切换时 Flutter 会自动重建，
+      // 且不影响 Navigator 的路由栈。
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -217,7 +219,7 @@ class _WelcomePageState extends State<WelcomePage> {
       builder: (sheetContext) => Container(
         constraints: const BoxConstraints(maxHeight: 400),
         decoration: BoxDecoration(
-          color: AppTheme.surfaceHigh,
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
           borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         ),
         child: ListView(
@@ -346,7 +348,7 @@ class _Point extends StatelessWidget {
             height: 34,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: AppTheme.surfaceHigh,
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(9),
               border: Border.all(color: AppTheme.outline),
             ),

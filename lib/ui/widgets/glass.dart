@@ -61,7 +61,7 @@ class GlassContainer extends StatelessWidget {
     if (!enabled) {
       return DecoratedBox(
         decoration: BoxDecoration(
-          color: AppTheme.surface,
+          color: Theme.of(context).colorScheme.surfaceContainer,
           borderRadius: radius,
           border: border,
         ),

@@ -174,7 +174,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return HomePageIntent(
       goToTab: _goToTab,
       child: Scaffold(
-        backgroundColor: AppTheme.bg,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         // 课表页不用 AppBar：它的「课程表」标题与下面的「第 14 周」
         // 重复占两行，白扔 56px。按钮改由 WeekHeader 自己渲染，
         // 整页只留一行周次头。
@@ -312,7 +312,7 @@ class _SyncBar extends StatelessWidget {
       right: 12,
       bottom: 12,
       child: Material(
-        color: AppTheme.surfaceHigher,
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(14),
         elevation: 6,
         child: Container(

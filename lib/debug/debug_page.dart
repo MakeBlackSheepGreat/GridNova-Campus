@@ -108,7 +108,7 @@ class _DebugPageState extends State<DebugPage> {
     final entries = DebugRecorder.entries;
 
     return Scaffold(
-      backgroundColor: AppTheme.bg,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('调试面板'),
         actions: [

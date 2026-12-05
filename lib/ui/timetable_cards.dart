@@ -20,7 +20,7 @@ class StackedBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: AppTheme.surface,
+        color: Theme.of(context).colorScheme.surfaceContainer,
         borderRadius: BorderRadius.circular(9),
         border: Border.all(color: AppTheme.warning.withValues(alpha: 0.45)),
       ),

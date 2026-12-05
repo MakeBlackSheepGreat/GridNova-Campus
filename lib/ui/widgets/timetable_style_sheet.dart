@@ -39,7 +39,7 @@ class _TimetableStyleSheet extends StatelessWidget {
       builder: (context, controller) {
         return Container(
           decoration: BoxDecoration(
-            color: AppTheme.surfaceHigh,
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
             border: Border.all(color: AppTheme.outline, width: 0.5),
           ),
@@ -348,7 +348,7 @@ class _TextModeRow extends StatelessWidget {
           // 三段式切换
           Container(
             decoration: BoxDecoration(
-              color: AppTheme.surface,
+              color: Theme.of(context).colorScheme.surfaceContainer,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: AppTheme.outline),
             ),

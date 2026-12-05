@@ -136,7 +136,7 @@ class ExamDetailSheet extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: AppTheme.surface,
+              color: Theme.of(context).colorScheme.surfaceContainer,
               borderRadius: BorderRadius.circular(11),
               border: Border.all(color: AppTheme.outline),
             ),

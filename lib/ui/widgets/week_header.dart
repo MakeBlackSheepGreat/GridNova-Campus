@@ -244,7 +244,7 @@ class _SemesterPicker extends StatelessWidget {
       initialValue: current.id,
       onSelected: onSelected,
       offset: const Offset(-120, 28),
-      color: AppTheme.surfaceHigh,
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
       // 菜单宽度不能跟着触发按钮走，否则学期名会被截断
       constraints: const BoxConstraints(minWidth: 240, maxWidth: 300),
       shape: RoundedRectangleBorder(

@@ -449,7 +449,7 @@ class _ScopeSelector extends StatelessWidget {
         initialValue: selected ?? _kScopeAll,
         onSelected: (v) => onSelect(v == _kScopeAll ? null : v),
         offset: const Offset(0, 44),
-        color: AppTheme.surfaceHigh,
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(13),
           side: BorderSide(color: AppTheme.outline),
@@ -482,7 +482,7 @@ class _ScopeSelector extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.fromLTRB(13, 9, 11, 9),
           decoration: BoxDecoration(
-            color: AppTheme.surface,
+            color: Theme.of(context).colorScheme.surfaceContainer,
             borderRadius: BorderRadius.circular(11),
             border: Border.all(color: AppTheme.outline),
           ),
@@ -555,7 +555,7 @@ class _GradeRow extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: AppTheme.surface,
+        color: Theme.of(context).colorScheme.surfaceContainer,
         borderRadius: BorderRadius.circular(13),
         border: Border.all(color: failed ? AppTheme.danger.withValues(alpha: 0.3) : AppTheme.outline),
       ),

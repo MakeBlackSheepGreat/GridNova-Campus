@@ -301,7 +301,7 @@ class SettingsPage extends StatelessWidget {
       backgroundColor: Colors.transparent,
       builder: (sheetContext) => Container(
         decoration: BoxDecoration(
-          color: AppTheme.surfaceHigh,
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
           borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         ),
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
@@ -366,7 +366,7 @@ class SettingsPage extends StatelessWidget {
       backgroundColor: Colors.transparent,
       builder: (sheetContext) => Container(
         decoration: BoxDecoration(
-          color: AppTheme.surfaceHigh,
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
           borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         ),
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
@@ -454,7 +454,7 @@ class SettingsPage extends StatelessWidget {
       backgroundColor: Colors.transparent,
       builder: (sheetContext) => Container(
         decoration: BoxDecoration(
-          color: AppTheme.surfaceHigh,
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
           borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         ),
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
@@ -510,7 +510,7 @@ class SettingsPage extends StatelessWidget {
       builder: (sheetContext) => Container(
         constraints: const BoxConstraints(maxHeight: 380),
         decoration: BoxDecoration(
-          color: AppTheme.surfaceHigh,
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
           borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         ),
         child: ListView(
@@ -605,7 +605,7 @@ class _Card extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: AppTheme.surface,
+        color: Theme.of(context).colorScheme.surfaceContainer,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppTheme.outline),
       ),

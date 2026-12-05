@@ -23,11 +23,13 @@ class SourcesPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.bg,
+      // 读 Theme 而不是静态字段：主题切换时 Flutter 会自动重建，
+      // 且不影响 Navigator 的路由栈。
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('数据源'),
         titleTextStyle: AppTheme.titleLarge.copyWith(fontSize: 19),
-        backgroundColor: AppTheme.bg,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         elevation: 0,
         scrolledUnderElevation: 0,
       ),
@@ -145,7 +147,7 @@ class SourcesBody extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: AppTheme.surface,
+            color: Theme.of(context).colorScheme.surfaceContainer,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: AppTheme.outline),
           ),
@@ -508,7 +510,7 @@ class _SourceCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: AppTheme.surface,
+        color: Theme.of(context).colorScheme.surfaceContainer,
         borderRadius: BorderRadius.circular(15),
         border: Border.all(
           color: enabled ? AppTheme.accent.withValues(alpha: 0.26) : AppTheme.outline,
@@ -730,7 +732,7 @@ class _LoginSheetState extends State<_LoginSheet> {
     return Container(
       margin: EdgeInsets.only(bottom: bottom),
       decoration: BoxDecoration(
-        color: AppTheme.surfaceHigh,
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       child: SingleChildScrollView(

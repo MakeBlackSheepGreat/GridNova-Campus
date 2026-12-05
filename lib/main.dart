@@ -66,19 +66,13 @@ class SwustBlackApp extends StatelessWidget {
         // 传旧字段会把角色色覆盖掉，导致 Scaffold 走 MD3、
         // 底栏却还是旧蓝色，两套配色并存。
         return MaterialApp(
-          // key 绑定主题与配色方案。
+          // 这里曾经用 key 绑定主题状态来强制整棵树重建，
+          // 但换 key 会把 Navigator 的路由栈一起重置——
+          // 用户在设置页切换主题，会被弹回课表页。
           //
-          // 全项目有 24 处直接读 AppTheme.bg / surface 这类静态字段
-          //（Scaffold 背景、卡片底色等），它们不经过 Theme.of(context)，
-          // 所以主题切换时 Flutter 的重建机制覆盖不到。
-          //
-          // 之前的表现：切到深色后卡片变深了，但页面背景还是浅的——
-          // 因为 Scaffold 是在旧主题下渲染的，setState 只重建了子组件。
-          //
-          // 换 key 会让整棵树重新挂载，所有静态字段都读到新值。
-          // 代价是丢失滚动位置，但主题切换本身是低频操作，可以接受。
-          key: ValueKey('${AppTheme.isDark}_${activeMd3Theme.name}'
-              '_${activeCustomTheme?.id ?? ''}'),
+          // 现在改成让页面读 Theme.of(context)（见各页 Scaffold），
+          // Flutter 的 InheritedWidget 机制会自动重建，
+          // 既不用重置路由，也能拿到新配色。
           title: 'SWUST Black',
           debugShowCheckedModeBanner: false,
           themeMode: mode,
@@ -124,7 +118,7 @@ class _RootState extends State<_Root> {
 
     if (!state.initialized) {
       return Scaffold(
-        backgroundColor: AppTheme.bg,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         body: Center(
           child: SizedBox(
             width: 28,
@@ -151,7 +145,7 @@ class _RootState extends State<_Root> {
         if (mounted) state.openVault();
       });
       return Scaffold(
-        backgroundColor: AppTheme.bg,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         body: Center(
           child: SizedBox(
             width: 28,
