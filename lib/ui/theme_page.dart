@@ -232,44 +232,6 @@ class _ThemeBodyState extends State<_ThemeBody> {
         ),
 
         const SizedBox(height: 20),
-        const _SectionLabel('交互'),
-        _Card(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-              child: Row(
-                children: [
-                  Icon(Icons.swipe_right_alt_rounded,
-                      size: 19, color: AppTheme.textSecondary),
-                  const SizedBox(width: 13),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('预测性返回手势',
-                            style: AppTheme.body.copyWith(fontSize: 14)),
-                        const SizedBox(height: 3),
-                        Text(
-                          '返回时显示跟手的预览动画（Android 13+）。'
-                          '个别机型上与侧滑冲突时可以关掉。',
-                          style: AppTheme.caption.copyWith(
-                            fontSize: 10.5,
-                            height: 1.55,
-                            color: AppTheme.textTertiary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Switch(
-                    value: state.predictiveBack,
-                    onChanged: (v) => state.setPredictiveBack(v),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
       ],
     );
   }

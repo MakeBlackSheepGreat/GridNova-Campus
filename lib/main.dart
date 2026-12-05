@@ -49,7 +49,6 @@ class SwustBlackApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return Consumer<AppState>(
       builder: (context, state, _) {
-        final accent = Color(state.accentColor);
         final mode = switch (state.themeMode) {
           'light' => ThemeMode.light,
           'system' => ThemeMode.system,
@@ -63,14 +62,15 @@ class SwustBlackApp extends StatelessWidget {
             : (mode == ThemeMode.light ? Brightness.light : Brightness.dark);
         AppTheme.apply(effective);
 
+        // 不再传 accentColor：颜色由 MD3 色板统一决定，
+        // 传旧字段会把角色色覆盖掉，导致 Scaffold 走 MD3、
+        // 底栏却还是旧蓝色，两套配色并存。
         return MaterialApp(
           title: 'SWUST Black',
           debugShowCheckedModeBanner: false,
           themeMode: mode,
-          darkTheme: AppTheme.dark(
-              accentColor: accent, predictiveBack: state.predictiveBack),
-          theme: AppTheme.light(
-              accentColor: accent, predictiveBack: state.predictiveBack),
+          darkTheme: AppTheme.dark(predictiveBack: state.predictiveBack),
+          theme: AppTheme.light(predictiveBack: state.predictiveBack),
           home: const _Root(),
           builder: (context, child) {
             // 字号缩放：用户设置值 × 系统无障碍缩放，相乘后再夹紧，

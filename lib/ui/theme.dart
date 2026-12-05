@@ -563,15 +563,28 @@ class AppTheme {
 
 
   static ThemeData dark({Color? accentColor, bool predictiveBack = true}) {
-    final seed = accentColor ?? accent;
+    // 同 light：用 MD3 推导出的角色色，不再从 accentColor 重新生成。
+    final s = _heroSeed ??
+        Md3Scheme.fromSeed(
+          customSeedColor ?? activeMd3Theme.seed,
+          dark: true,
+        );
     final scheme = ColorScheme.fromSeed(
-      seedColor: seed,
+      seedColor: s.seed,
       brightness: Brightness.dark,
     ).copyWith(
-      surface: surface,
-      primary: seed,
+      primary: s.primary,
+      onPrimary: s.onPrimary,
+      primaryContainer: s.primaryContainer,
+      onPrimaryContainer: s.onPrimaryContainer,
+      surface: s.surface,
+      onSurface: s.onSurface,
+      surfaceContainerHighest: s.surfaceVariant,
+      surfaceContainerHigh: s.surfaceContainerHigh,
+      surfaceContainer: s.surfaceContainer,
+      outline: s.outline,
+      onSurfaceVariant: s.onSurfaceVariant,
       error: danger,
-      outline: outline,
     );
 
     return ThemeData(
@@ -623,14 +636,14 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: seed, width: 1.6),
+          borderSide: BorderSide(color: s.primary, width: 1.6),
         ),
         labelStyle: TextStyle(color: textSecondary),
         hintStyle: TextStyle(color: textTertiary),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: seed,
+          backgroundColor: s.primary,
           foregroundColor: Colors.white,
           minimumSize: const Size(0, 50),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -647,12 +660,12 @@ class AppTheme {
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(foregroundColor: seed),
+        style: TextButton.styleFrom(foregroundColor: s.primary),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: surface,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: seed.withValues(alpha: 0.16),
+        indicatorColor: s.primary.withValues(alpha: 0.16),
         height: 64,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
@@ -660,14 +673,14 @@ class AppTheme {
           return TextStyle(
             fontSize: 11,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-            color: selected ? seed : textTertiary,
+            color: selected ? s.primary : textTertiary,
           );
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
             size: 22,
-            color: selected ? seed : textTertiary,
+            color: selected ? s.primary : textTertiary,
           );
         }),
       ),
@@ -704,11 +717,34 @@ class AppTheme {
   }
 
   static ThemeData light({Color? accentColor, bool predictiveBack = true}) {
-    final seed = accentColor ?? accent;
-    final scheme = ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.light);
+    // 用 MD3 推导出的色板，而不是再从 accentColor 生成一次——
+    // 后者会把 AppTheme.apply 算好的角色色整个覆盖掉，
+    // 结果 Scaffold 走 MD3、NavigationBar 走旧色，两套并存。
+    final s = _heroSeed ?? Md3Scheme.fromSeed(
+      customSeedColor ?? activeMd3Theme.seed,
+      dark: false,
+    );
+    final scheme = ColorScheme.fromSeed(
+      seedColor: s.seed,
+      brightness: Brightness.light,
+    ).copyWith(
+      primary: s.primary,
+      onPrimary: s.onPrimary,
+      primaryContainer: s.primaryContainer,
+      onPrimaryContainer: s.onPrimaryContainer,
+      surface: s.surface,
+      onSurface: s.onSurface,
+      surfaceContainerHighest: s.surfaceVariant,
+      surfaceContainerHigh: s.surfaceContainerHigh,
+      surfaceContainer: s.surfaceContainer,
+      outline: s.outline,
+      onSurfaceVariant: s.onSurfaceVariant,
+    );
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
+      scaffoldBackgroundColor: s.surface,
+      canvasColor: s.surface,
       pageTransitionsTheme: _transitions(predictiveBack),
     );
   }

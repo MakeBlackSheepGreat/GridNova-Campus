@@ -15,6 +15,7 @@ import '../debug/debug_recorder.dart';
 import '../data/vault.dart';
 import 'state/app_state.dart';
 import 'sources_page.dart';
+import 'interaction_page.dart';
 import 'theme_page.dart';
 import 'theme.dart';
 import 'widgets/about_dialog.dart';
@@ -119,6 +120,13 @@ class SettingsPage extends StatelessWidget {
               subtitle:
                   '${state.md3Theme.label} · ${_themeLabel(state.themeMode)}',
               onTap: () => showThemePage(context),
+            ),
+            _Divider(),
+            _Tile(
+              icon: Icons.touch_app_outlined,
+              title: '交互',
+              subtitle: state.predictiveBack ? '预测性返回 · 开' : '预测性返回 · 关',
+              onTap: () => showInteractionPage(context),
             ),
             _Divider(),
             Padding(
