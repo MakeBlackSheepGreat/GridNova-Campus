@@ -1,0 +1,123 @@
+/// 响应式断点。
+///
+/// 按 Material Design 3 的窗口尺寸分类：
+///
+///   compact      < 600    手机竖屏
+///   medium       600~840  手机横屏 / 小平板
+///   expanded     840~1240 平板横屏 / 小窗口桌面
+///   large        1240~1600 桌面
+///   extraLarge   >= 1600  大屏桌面
+///
+/// 每一档对应不同的布局策略，而不是简单缩放——
+/// 手机上底部导航栏，桌面上应该是侧边栏。
+library;
+
+import 'package:flutter/material.dart';
+
+enum Breakpoint {
+  compact,
+  medium,
+  expanded,
+  large,
+  extraLarge;
+
+  /// 当前窗口属于哪一档。
+  static Breakpoint of(BuildContext context) {
+    final w = MediaQuery.sizeOf(context).width;
+    if (w < 600) return Breakpoint.compact;
+    if (w < 840) return Breakpoint.medium;
+    if (w < 1240) return Breakpoint.expanded;
+    if (w < 1600) return Breakpoint.large;
+    return Breakpoint.extraLarge;
+  }
+
+  static Breakpoint fromWidth(double w) {
+    if (w < 600) return Breakpoint.compact;
+    if (w < 840) return Breakpoint.medium;
+    if (w < 1240) return Breakpoint.expanded;
+    if (w < 1600) return Breakpoint.large;
+    return Breakpoint.extraLarge;
+  }
+
+  /// 是否应该用侧边导航栏（而不是底部导航栏）。
+  ///
+  /// 平板横屏和桌面用侧栏：横向空间充裕，侧栏能同时展示
+  /// 图标和文字，比底部栏更省垂直空间。
+  bool get useSideRail =>
+      this == Breakpoint.expanded ||
+      this == Breakpoint.large ||
+      this == Breakpoint.extraLarge;
+
+  /// 侧栏是否展开显示文字（否则只显示图标）。
+  bool get railExtended =>
+      this == Breakpoint.large || this == Breakpoint.extraLarge;
+
+  /// 内容区最大宽度。
+  ///
+  /// 大屏上正文不能无限拉宽——一行 200 个字符没人读得下去。
+  /// 超过这个宽度就居中留白。
+  double? get contentMaxWidth => switch (this) {
+        Breakpoint.compact => null,
+        Breakpoint.medium => 720,
+        Breakpoint.expanded => 960,
+        Breakpoint.large => 1100,
+        Breakpoint.extraLarge => 1280,
+      };
+
+  /// 页面水平内边距。
+  double get pagePadding => switch (this) {
+        Breakpoint.compact => 16,
+        Breakpoint.medium => 20,
+        Breakpoint.expanded => 24,
+        Breakpoint.large => 32,
+        Breakpoint.extraLarge => 40,
+      };
+
+  /// 课表是否显示周末（大屏空间够，默认显示）。
+  bool get preferWeekend => this != Breakpoint.compact;
+
+  /// 描述文字（给设置页展示）。
+  String get label => switch (this) {
+        Breakpoint.compact => '手机',
+        Breakpoint.medium => '小平板 / 横屏',
+        Breakpoint.expanded => '平板',
+        Breakpoint.large => '桌面',
+        Breakpoint.extraLarge => '大屏桌面',
+      };
+}
+
+/// 把内容限制在最大宽度内并居中。
+///
+/// 大屏上直接铺满会显得空洞、行宽过长。
+class ContentClamp extends StatelessWidget {
+  const ContentClamp({
+    super.key,
+    required this.child,
+    this.maxWidth,
+    this.padding,
+  });
+
+  final Widget child;
+
+  /// 不传则按当前断点自动取。
+  final double? maxWidth;
+  final EdgeInsets? padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final bp = Breakpoint.of(context);
+    final w = maxWidth ?? bp.contentMaxWidth;
+    final p = padding ??
+        EdgeInsets.symmetric(horizontal: bp.pagePadding);
+
+    if (w == null) {
+      return Padding(padding: p, child: child);
+    }
+    return Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: w),
+        child: Padding(padding: p, child: child),
+      ),
+    );
+  }
+}

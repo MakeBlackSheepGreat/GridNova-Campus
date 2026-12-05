@@ -5,6 +5,17 @@
 #include "flutter_window.h"
 #include "utils.h"
 
+// 标题必须用 Unicode 转义而不是裸中文字面量。
+//
+// MSVC 默认按系统 ANSI 代码页（中文系统是 GBK）解释源文件里的
+// 非 ASCII 字符，而源文件本身是 UTF-8，于是中文标题被按 GBK
+// 解码成乱码显示在标题栏。
+//
+// 两种解法：给编译器加 /utf-8（改 CMake），或用 \u 转义（改源码）。
+// 这里选后者——不依赖构建配置，任何环境都对。
+static const wchar_t kWindowTitle[] =
+    L"\u897F\u79D1\u5C0F\u683C\u5B50";
+
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
   // Attach to console when present (e.g., 'flutter run') or create a
@@ -27,7 +38,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
-  if (!window.Create(L"西科小格子", origin, size)) {
+  if (!window.Create(kWindowTitle, origin, size)) {
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);

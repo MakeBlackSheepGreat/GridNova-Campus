@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../data/models.dart';
 import 'state/app_state.dart';
+import 'breakpoints.dart';
 import 'theme.dart';
 import 'widgets/captcha_dialog.dart';
 import 'widgets/empty_state.dart';
@@ -81,7 +82,8 @@ class _ExamsPageState extends State<ExamsPage> {
         );
       },
       child: ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+      padding: EdgeInsets.fromLTRB(
+        Breakpoint.of(context).pagePadding, 8, Breakpoint.of(context).pagePadding, 32),
       children: [
         _ScopeSelector(
           label: scopeLabel,

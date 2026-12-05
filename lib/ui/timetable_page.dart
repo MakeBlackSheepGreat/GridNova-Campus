@@ -67,13 +67,7 @@ class _TimetablePageState extends State<TimetablePage>
     _pageController = PageController();
     _displayWeek = ValueNotifier<int>(1);
     // 时间栏反向补偿用：记录 PageView 的连续位移。
-    _pageController.addListener(() {
-      final page = _pageController.page;
-      if (page == null) return;
-      final base = (_displayWeek.value - 1).toDouble();
-      final w = MediaQuery.maybeOf(context)?.size.width ?? 0;
-      _pageShift.value = (page - base) * w;
-    });
+    _pageController.addListener(_onPageScroll);
     // 首帧后跳到当前周，避免总是从第 1 周开始
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -87,9 +81,28 @@ class _TimetablePageState extends State<TimetablePage>
 
   @override
   void dispose() {
+    // 先摘监听器再 dispose controller，避免回调里用到已释放的 notifier
+    _pageController.removeListener(_onPageScroll);
     _pageController.dispose();
     _displayWeek.dispose();
+    _pageShift.dispose();
     super.dispose();
+  }
+
+  /// PageView 滚动回调：只更新时间栏的反向补偿位移。
+  ///
+  /// 抽成具名方法是为了能在 dispose 里 removeListener。
+  /// 匿名闭包摘不掉，会在页面销毁后继续被调用。
+  void _onPageScroll() {
+    final page = _pageController.page;
+    if (page == null) return;
+    if (!mounted) return;
+    final base = (_displayWeek.value - 1).toDouble();
+    final w = MediaQuery.maybeOf(context)?.size.width ?? 0;
+    final next = (page - base) * w;
+    // 位移没变就不通知，减少时间栏无谓重建
+    if ((_pageShift.value - next).abs() < 0.5) return;
+    _pageShift.value = next;
   }
 
   /// 跳到指定周（点周次条、点箭头、回本周都走这里）。

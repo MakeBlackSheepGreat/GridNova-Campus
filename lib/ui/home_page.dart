@@ -14,6 +14,7 @@ import 'theme.dart';
 import 'timetable_page.dart';
 import 'widgets/about_dialog.dart';
 import 'widgets/captcha_dialog.dart';
+import 'breakpoints.dart';
 import 'widgets/glass.dart';
 import 'widgets/home_intent.dart';
 
@@ -120,11 +121,55 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  /// 侧边导航栏（平板横屏 / 桌面）。
+  ///
+  /// 展开模式显示图标 + 文字，紧凑模式只显示图标。
+  /// 宽度按断点决定：expanded 用 NavigationRail 默认宽，
+  /// large 以上展开成带文字的宽栏。
+  Widget _buildRail(AppState state, Breakpoint bp) {
+    return GlassContainer(
+      enabled: state.glassEffect,
+      blur: state.glassBlur,
+      opacity: state.glassOpacity,
+      child: NavigationRail(
+        selectedIndex: _tab,
+        onDestinationSelected: _goToTab,
+        extended: bp.railExtended,
+        labelType: bp.railExtended
+            ? NavigationRailLabelType.none
+            : NavigationRailLabelType.all,
+        backgroundColor:
+            state.glassEffect ? Colors.transparent : null,
+        leading: bp.railExtended
+            ? Padding(
+                padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+                child: Text(
+                  '西科小格子',
+                  style: AppTheme.title.copyWith(fontSize: 16),
+                ),
+              )
+            : const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: Icon(Icons.school_rounded, size: 22),
+              ),
+        destinations: [
+          for (final t in _tabs)
+            NavigationRailDestination(
+              icon: Icon(t.icon),
+              selectedIcon: Icon(t.active),
+              label: Text(t.label),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final progress = state.syncProgress;
     final syncing = progress != null;
+    final bp = Breakpoint.of(context);
 
     return HomePageIntent(
       goToTab: _goToTab,
@@ -164,23 +209,36 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         body: SafeArea(
           top: _tab == 0,
           bottom: false,
-          child: Stack(
+          child: Row(
             children: [
-              IndexedStack(
-                index: _tab,
-                children: [
-                  TimetablePage(onSync: _sync),
-                  GradesPage(),
-                  ExamsPage(),
-                  CampusHubPage(),
-                  SettingsPage(),
-                ],
+              if (bp.useSideRail) _buildRail(state, bp),
+              Expanded(
+                child: Stack(
+                  children: [
+                    IndexedStack(
+                      index: _tab,
+                      children: [
+                        TimetablePage(onSync: _sync),
+                        GradesPage(),
+                        ExamsPage(),
+                        CampusHubPage(),
+                        SettingsPage(),
+                      ],
+                    ),
+                    if (syncing) _SyncBar(progress: progress),
+                  ],
+                ),
               ),
-              if (syncing) _SyncBar(progress: progress),
             ],
           ),
         ),
-        bottomNavigationBar: GlassContainer(
+        // 大屏用侧边导航栏，小屏用底部导航栏。
+        //
+        // 平板横屏和桌面横向空间充裕，侧栏能同时放图标和文字，
+        // 还省下一整条底部空间给内容。
+        bottomNavigationBar: bp.useSideRail
+            ? null
+            : GlassContainer(
           // 液态玻璃：开启时底栏透出下层内容
           enabled: state.glassEffect,
           blur: state.glassBlur,

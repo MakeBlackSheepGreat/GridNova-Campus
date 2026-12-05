@@ -8,8 +8,10 @@
 ///   - 底部弹窗（showModalBottomSheet 的内容容器）
 library;
 
+import 'dart:io' show Platform;
 import 'dart:ui' show ImageFilter;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -37,6 +39,19 @@ class GlassContainer extends StatelessWidget {
   final BorderRadius? borderRadius;
   final Border? border;
 
+  /// 桌面平台是否可用 BackdropFilter。
+  ///
+  /// Windows / Linux 上 BackdropFilter 走的是 CPU 路径，
+  /// 每帧要对整个背景做一次高斯模糊。底栏常驻时这个开销
+  /// 会累积成持续掉帧，长时间运行后 Impeller 还可能崩。
+  ///
+  /// 所以桌面端直接降级成「半透明无模糊」——视觉上接近，
+  /// 但没有模糊的算力代价。
+  static bool get _blurSupported {
+    if (kIsWeb) return false;
+    return Platform.isAndroid || Platform.isIOS || Platform.isMacOS;
+  }
+
   @override
   Widget build(BuildContext context) {
     final radius = borderRadius ?? BorderRadius.zero;
@@ -47,6 +62,18 @@ class GlassContainer extends StatelessWidget {
       return DecoratedBox(
         decoration: BoxDecoration(
           color: AppTheme.surface,
+          borderRadius: radius,
+          border: border,
+        ),
+        child: child,
+      );
+    }
+
+    // 桌面端：只做半透明，不做模糊
+    if (!_blurSupported) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: tint,
           borderRadius: radius,
           border: border,
         ),

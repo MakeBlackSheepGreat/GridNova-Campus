@@ -18,6 +18,7 @@ import 'sources_page.dart';
 import 'interaction_page.dart';
 import 'notification_page.dart';
 import 'theme_page.dart';
+import 'breakpoints.dart';
 import 'theme.dart';
 import 'widgets/about_dialog.dart';
 import 'widgets/empty_state.dart';
@@ -32,7 +33,8 @@ class SettingsPage extends StatelessWidget {
     final settings = state.repository?.document.settings ?? const AppSettings();
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+      padding: EdgeInsets.fromLTRB(
+        Breakpoint.of(context).pagePadding, 8, Breakpoint.of(context).pagePadding, 40),
       children: [
         // 数据源入口放在最上面：它是配置类操作的第一步，
         // 外显姓名与上次同步时间，不用点进去就能确认状态。

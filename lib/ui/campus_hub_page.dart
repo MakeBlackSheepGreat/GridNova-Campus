@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/swust_time.dart';
+import 'breakpoints.dart';
 import 'theme.dart';
 
 /// 学校官网上的常用链接。
@@ -75,7 +76,8 @@ class CampusHubPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+      padding: EdgeInsets.fromLTRB(
+        Breakpoint.of(context).pagePadding, 8, Breakpoint.of(context).pagePadding, 32),
       children: [
         const _SectionLabel('校历'),
         _CalendarCard(),
