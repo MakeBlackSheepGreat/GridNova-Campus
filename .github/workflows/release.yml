@@ -111,14 +111,24 @@ jobs:
       #
       # 同时给出一个 universal 包作为兜底：极少数用户分不清架构，
       # 或者用的是 x86 模拟器，装 universal 一定能跑。
+      # Gradle 偶尔会在下载依赖时失败（runner 到 Maven Central 的瞬时抖动），
+      # 报 "Could not resolve org.jetbrains.kotlin:kotlin-stdlib"。
+      # 这不是配置问题，重试一次基本都能过。
       - name: 构建 APK（按架构拆分）
-        run: |
-          flutter build apk --release --split-per-abi
+        uses: nick-fields/retry@v3
+        with:
+          timeout_minutes: 20
+          max_attempts: 3
+          retry_wait_seconds: 15
+          command: flutter build apk --release --split-per-abi
 
       - name: 构建通用 APK
-        run: |
-          flutter build apk --release \
-            --target-platform android-arm,android-arm64,android-x64
+        uses: nick-fields/retry@v3
+        with:
+          timeout_minutes: 20
+          max_attempts: 3
+          retry_wait_seconds: 15
+          command: flutter build apk --release --target-platform android-arm,android-arm64,android-x64
 
       - name: 重命名产物
         run: |

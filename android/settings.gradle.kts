@@ -17,11 +17,17 @@ pluginManagement {
         // 下面两个地址都能正常提供 Android 构件：
         //   1) 阿里云 google 镜像
         //   2) dl.google.com/dl/android/maven2（Google Maven 的真实后端）
-        maven { url = uri("https://maven.aliyun.com/repository/google") }
+        // 顺序很重要：官方源在前，镜像兜底。
+        //
+        // CI runner 在海外，访问 dl.google.com / Maven Central 是直连，
+        // 而阿里云镜像对它反而是绕远路——镜像超时会导致整个解析失败
+        //（CI 上出现过 "Could not resolve kotlin-stdlib:2.0.21"）。
+        // 本地在国内，官方源走不通时自动落到镜像。
         maven { url = uri("https://dl.google.com/dl/android/maven2/") }
+        mavenCentral()
+        maven { url = uri("https://maven.aliyun.com/repository/google") }
         maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
         maven { url = uri("https://maven.aliyun.com/repository/public") }
-                mavenCentral()
         // 注意不要加 gradlePluginPortal()：它会 303 跳到 repo.maven.apache.org，
         // 在国内单线程只有约 0.1MB/s，而 kotlin-compiler-embeddable 是 50MB 的包。
     }
