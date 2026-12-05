@@ -16,6 +16,7 @@ import '../data/vault.dart';
 import 'state/app_state.dart';
 import 'sources_page.dart';
 import 'interaction_page.dart';
+import 'notification_page.dart';
 import 'theme_page.dart';
 import 'theme.dart';
 import 'widgets/about_dialog.dart';
@@ -127,6 +128,15 @@ class SettingsPage extends StatelessWidget {
               title: '交互',
               subtitle: state.predictiveBack ? '预测性返回 · 开' : '预测性返回 · 关',
               onTap: () => showInteractionPage(context),
+            ),
+            _Divider(),
+            _Tile(
+              icon: Icons.notifications_none_rounded,
+              title: '通知',
+              subtitle: state.notificationsEnabled
+                  ? '上课提醒 · 提前 ${state.notifyBeforeMinutes} 分钟'
+                  : '未开启',
+              onTap: () => showNotificationPage(context),
             ),
             _Divider(),
             Padding(

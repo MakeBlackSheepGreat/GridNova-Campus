@@ -211,6 +211,43 @@ CoursePalette activePalette = CoursePalette.standard;
 /// 当前卡片文字颜色模式（auto / dark / light）。
 String cardTextMode = 'auto';
 
+/// 全局动画速度倍率。1.0 = 标准，0.5 = 快一倍。
+///
+/// 用一个全局变量而不是 ThemeExtension，理由同 AppTheme 的颜色字段：
+/// 全项目有几十处 Duration 写死，改造成本太高。
+double animationSpeed = 1.0;
+
+/// 全局变量的别名 setter。
+///
+/// AppState 里有同名 getter（animationSpeed / hapticStrength），
+/// 直接赋值会解析成 getter 而报「no setter」。用这两个名字写入全局。
+set globalAnimationSpeed(double v) => animationSpeed = v;
+set globalHapticStrength(String v) => hapticStrength = v;
+
+/// 按当前速度倍率缩放一个时长。
+Duration scaleDuration(Duration d) =>
+    Duration(microseconds: (d.inMicroseconds / animationSpeed).round());
+
+/// 当前震动强度（light / medium / heavy）。
+String hapticStrength = 'medium';
+
+/// 按当前强度触发一次点击反馈。
+///
+/// HapticFeedback.selectionClick 只有一种力度，
+/// 这里按设置分成三档：轻用 lightImpact、中用 selectionClick、重用 mediumImpact。
+void hapticClick() {
+  switch (hapticStrength) {
+    case 'light':
+      HapticFeedback.lightImpact();
+      break;
+    case 'heavy':
+      HapticFeedback.mediumImpact();
+      break;
+    default:
+      HapticFeedback.selectionClick();
+  }
+}
+
 Color colorForSeed(int seed) {
   final list = activePalette.colors;
   return list[seed.abs() % list.length];

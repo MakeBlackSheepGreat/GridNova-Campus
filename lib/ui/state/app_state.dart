@@ -123,6 +123,8 @@ class AppState extends ChangeNotifier {
       activePalette =
           CoursePalette.fromName(v.document!.settings.coursePalette);
       cardTextMode = v.document!.settings.cardTextMode;
+      globalAnimationSpeed = v.document!.settings.animationSpeed;
+      globalHapticStrength = v.document!.settings.hapticStrength;
       activeMd3Theme = Md3Theme.fromName(v.document!.settings.md3Theme);
       final seed = v.document!.settings.customSeedColor;
       customSeedColor = seed == null ? null : Color(seed);
@@ -352,6 +354,114 @@ class AppState extends ChangeNotifier {
   Color? get customSeedColorValue {
     final v = _repository?.document.settings.customSeedColor;
     return v == null ? null : Color(v);
+  }
+
+  // ── 交互 ──────────────────────────────────────────────
+
+  bool get hapticFeedback =>
+      _repository?.document.settings.hapticFeedback ?? true;
+  String get hapticStrength =>
+      _repository?.document.settings.hapticStrength ?? 'medium';
+  double get animationSpeed =>
+      _repository?.document.settings.animationSpeed ?? 1.0;
+  String get pageTransition =>
+      _repository?.document.settings.pageTransition ?? 'slide';
+  bool get glassEffect => _repository?.document.settings.glassEffect ?? false;
+  double get glassBlur => _repository?.document.settings.glassBlur ?? 18.0;
+  double get glassOpacity =>
+      _repository?.document.settings.glassOpacity ?? 0.72;
+  double get swipeThreshold =>
+      _repository?.document.settings.swipeThreshold ?? 200.0;
+  bool get bounceEffect => _repository?.document.settings.bounceEffect ?? true;
+  bool get longPressMenu =>
+      _repository?.document.settings.longPressMenu ?? true;
+  bool get pullToRefresh =>
+      _repository?.document.settings.pullToRefresh ?? true;
+  bool get showScrollIndicator =>
+      _repository?.document.settings.showScrollIndicator ?? true;
+
+  // ── 通知 ──────────────────────────────────────────────
+
+  bool get notificationsEnabled =>
+      _repository?.document.settings.notificationsEnabled ?? false;
+  int get notifyBeforeMinutes =>
+      _repository?.document.settings.notifyBeforeMinutes ?? 20;
+  bool get notifyOnExamDay =>
+      _repository?.document.settings.notifyOnExamDay ?? true;
+  int get notifyExamBeforeMinutes =>
+      _repository?.document.settings.notifyExamBeforeMinutes ?? 60;
+  bool get quietHoursEnabled =>
+      _repository?.document.settings.quietHoursEnabled ?? false;
+  int get quietHoursStart =>
+      _repository?.document.settings.quietHoursStart ?? 23;
+  int get quietHoursEnd => _repository?.document.settings.quietHoursEnd ?? 7;
+  bool get exactAlarmEnabled =>
+      _repository?.document.settings.exactAlarmEnabled ?? false;
+  bool get batteryOptimizationIgnored =>
+      _repository?.document.settings.batteryOptimizationIgnored ?? false;
+  bool get liveUpdatesEnabled =>
+      _repository?.document.settings.liveUpdatesEnabled ?? true;
+  bool get calendarExportEnabled =>
+      _repository?.document.settings.calendarExportEnabled ?? false;
+
+  /// 统一更新交互/通知类设置。
+  Future<void> updateInteraction({
+    bool? hapticFeedback,
+    String? hapticStrength,
+    double? animationSpeed,
+    String? pageTransition,
+    bool? glassEffect,
+    double? glassBlur,
+    double? glassOpacity,
+    double? swipeThreshold,
+    bool? bounceEffect,
+    bool? longPressMenu,
+    bool? pullToRefresh,
+    bool? showScrollIndicator,
+    bool? notificationsEnabled,
+    int? notifyBeforeMinutes,
+    bool? notifyOnExamDay,
+    int? notifyExamBeforeMinutes,
+    bool? quietHoursEnabled,
+    int? quietHoursStart,
+    int? quietHoursEnd,
+    bool? exactAlarmEnabled,
+    bool? batteryOptimizationIgnored,
+    bool? liveUpdatesEnabled,
+    bool? calendarExportEnabled,
+  }) async {
+    final repo = _repository;
+    if (repo == null) return;
+    repo.document.settings = repo.document.settings.copyWith(
+      hapticFeedback: hapticFeedback,
+      hapticStrength: hapticStrength,
+      animationSpeed: animationSpeed,
+      pageTransition: pageTransition,
+      glassEffect: glassEffect,
+      glassBlur: glassBlur,
+      glassOpacity: glassOpacity,
+      swipeThreshold: swipeThreshold,
+      bounceEffect: bounceEffect,
+      longPressMenu: longPressMenu,
+      pullToRefresh: pullToRefresh,
+      showScrollIndicator: showScrollIndicator,
+      notificationsEnabled: notificationsEnabled,
+      notifyBeforeMinutes: notifyBeforeMinutes,
+      notifyOnExamDay: notifyOnExamDay,
+      notifyExamBeforeMinutes: notifyExamBeforeMinutes,
+      quietHoursEnabled: quietHoursEnabled,
+      quietHoursStart: quietHoursStart,
+      quietHoursEnd: quietHoursEnd,
+      exactAlarmEnabled: exactAlarmEnabled,
+      batteryOptimizationIgnored: batteryOptimizationIgnored,
+      liveUpdatesEnabled: liveUpdatesEnabled,
+      calendarExportEnabled: calendarExportEnabled,
+    );
+    // 同步到全局，让 scaleDuration / hapticClick 立刻用新值
+    globalAnimationSpeed = repo.document.settings.animationSpeed;
+    globalHapticStrength = repo.document.settings.hapticStrength;
+    notifyListeners();
+    await _vault?.save();
   }
 
   /// 是否启用预测性返回手势。

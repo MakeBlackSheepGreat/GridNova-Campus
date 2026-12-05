@@ -274,14 +274,16 @@ class _TimetablePageState extends State<TimetablePage>
               behavior: HitTestBehavior.translucent,
               onHorizontalDragEnd: (d) {
                 final v = d.primaryVelocity ?? 0;
-                if (v.abs() < 200) return;
+                // 阈值由「交互 → 横滑切换阈值」控制
+                if (v.abs() < state.swipeThreshold) return;
                 final target = _pageController.page?.round() ?? 0;
                 final next = v < 0 ? target + 1 : target - 1;
                 if (next < 0 || next >= state.totalWeeks) return;
                 HapticFeedback.selectionClick();
                 _pageController.animateToPage(
                   next,
-                  duration: const Duration(milliseconds: 260),
+                  // 时长按「动画速度」设置缩放
+                  duration: scaleDuration(const Duration(milliseconds: 260)),
                   curve: Curves.easeOutCubic,
                 );
               },

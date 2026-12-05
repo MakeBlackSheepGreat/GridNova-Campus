@@ -138,6 +138,33 @@ class AppSettings {
     this.weekendDefaultFixed = false,
     this.customThemes = const [],
     this.activeCustomThemeId,
+    // ── 交互 ──
+    this.hapticFeedback = true,
+    this.hapticStrength = 'medium',
+    this.animationSpeed = 1.0,
+    this.pageTransition = 'slide',
+    this.glassEffect = false,
+    this.glassBlur = 18.0,
+    this.glassOpacity = 0.72,
+    this.swipeThreshold = 200.0,
+    this.bounceEffect = true,
+    this.longPressMenu = true,
+    this.pullToRefresh = true,
+    this.showScrollIndicator = true,
+    // ── 通知 ──
+    this.notificationsEnabled = false,
+    this.notifyBeforeMinutes = 20,
+    this.notifyOnExamDay = true,
+    this.notifyExamBeforeMinutes = 60,
+    this.quietHoursEnabled = false,
+    this.quietHoursStart = 23,
+    this.quietHoursEnd = 7,
+    this.exactAlarmEnabled = false,
+    this.batteryOptimizationIgnored = false,
+    this.liveUpdatesEnabled = true,
+    // ── 日历 ──
+    this.calendarExportEnabled = false,
+    this.calendarId,
   });
 
   /// 当前展示的学期 id。
@@ -255,6 +282,84 @@ class AppSettings {
   /// 当前选中的自定义样式 id（null 表示用预设主题）。
   final String? activeCustomThemeId;
 
+  // ── 交互 ──────────────────────────────────────────────
+
+  /// 是否开启震动反馈。
+  final bool hapticFeedback;
+
+  /// 震动强度：light / medium / heavy。
+  final String hapticStrength;
+
+  /// 动画速度倍率（0.5 = 快一倍，2.0 = 慢一倍）。
+  final double animationSpeed;
+
+  /// 页面转场：slide / fade / scale / none。
+  final String pageTransition;
+
+  /// 是否开启液态玻璃效果（毛玻璃背景）。
+  final bool glassEffect;
+
+  /// 玻璃模糊半径。
+  final double glassBlur;
+
+  /// 玻璃不透明度。
+  final double glassOpacity;
+
+  /// 横滑切换周的触发速度阈值（像素/秒）。
+  final double swipeThreshold;
+
+  /// 是否开启边界回弹。
+  final bool bounceEffect;
+
+  /// 长按是否弹出快捷菜单。
+  final bool longPressMenu;
+
+  /// 是否开启下拉刷新。
+  final bool pullToRefresh;
+
+  /// 是否显示滚动条。
+  final bool showScrollIndicator;
+
+  // ── 通知 ──────────────────────────────────────────────
+
+  /// 是否开启上课提醒。
+  final bool notificationsEnabled;
+
+  /// 上课前多少分钟提醒。
+  final int notifyBeforeMinutes;
+
+  /// 考试当天是否提醒。
+  final bool notifyOnExamDay;
+
+  /// 考试前多少分钟提醒。
+  final int notifyExamBeforeMinutes;
+
+  /// 是否开启免打扰时段。
+  final bool quietHoursEnabled;
+
+  /// 免打扰开始小时（0-23）。
+  final int quietHoursStart;
+
+  /// 免打扰结束小时（0-23）。
+  final int quietHoursEnd;
+
+  /// 是否已申请精确闹钟权限。
+  final bool exactAlarmEnabled;
+
+  /// 是否已加入电池优化白名单。
+  final bool batteryOptimizationIgnored;
+
+  /// 是否启用 Android 16 实时活动。
+  final bool liveUpdatesEnabled;
+
+  // ── 日历 ──────────────────────────────────────────────
+
+  /// 是否已导出到日历。
+  final bool calendarExportEnabled;
+
+  /// 导出到的日历 id。
+  final String? calendarId;
+
   /// 是否已把「默认不显示周末」的旧值纠正过来。
   ///
   /// 早期版本构造函数默认 false、fromJson 默认 true，两处不一致，
@@ -310,6 +415,30 @@ class AppSettings {
     List<CustomThemeStyle>? customThemes,
     String? activeCustomThemeId,
     bool clearActiveCustomTheme = false,
+    bool? hapticFeedback,
+    String? hapticStrength,
+    double? animationSpeed,
+    String? pageTransition,
+    bool? glassEffect,
+    double? glassBlur,
+    double? glassOpacity,
+    double? swipeThreshold,
+    bool? bounceEffect,
+    bool? longPressMenu,
+    bool? pullToRefresh,
+    bool? showScrollIndicator,
+    bool? notificationsEnabled,
+    int? notifyBeforeMinutes,
+    bool? notifyOnExamDay,
+    int? notifyExamBeforeMinutes,
+    bool? quietHoursEnabled,
+    int? quietHoursStart,
+    int? quietHoursEnd,
+    bool? exactAlarmEnabled,
+    bool? batteryOptimizationIgnored,
+    bool? liveUpdatesEnabled,
+    bool? calendarExportEnabled,
+    String? calendarId,
   }) =>
       AppSettings(
         activeSemesterId: activeSemesterId ?? this.activeSemesterId,
@@ -359,6 +488,30 @@ class AppSettings {
         activeCustomThemeId: clearActiveCustomTheme
             ? null
             : (activeCustomThemeId ?? this.activeCustomThemeId),
+        hapticFeedback: hapticFeedback ?? this.hapticFeedback,
+        hapticStrength: hapticStrength ?? this.hapticStrength,
+        animationSpeed: animationSpeed ?? this.animationSpeed,
+        pageTransition: pageTransition ?? this.pageTransition,
+        glassEffect: glassEffect ?? this.glassEffect,
+        glassBlur: glassBlur ?? this.glassBlur,
+        glassOpacity: glassOpacity ?? this.glassOpacity,
+        swipeThreshold: swipeThreshold ?? this.swipeThreshold,
+        bounceEffect: bounceEffect ?? this.bounceEffect,
+        longPressMenu: longPressMenu ?? this.longPressMenu,
+        pullToRefresh: pullToRefresh ?? this.pullToRefresh,
+        showScrollIndicator: showScrollIndicator ?? this.showScrollIndicator,
+        notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
+        notifyBeforeMinutes: notifyBeforeMinutes ?? this.notifyBeforeMinutes,
+        notifyOnExamDay: notifyOnExamDay ?? this.notifyOnExamDay,
+        notifyExamBeforeMinutes: notifyExamBeforeMinutes ?? this.notifyExamBeforeMinutes,
+        quietHoursEnabled: quietHoursEnabled ?? this.quietHoursEnabled,
+        quietHoursStart: quietHoursStart ?? this.quietHoursStart,
+        quietHoursEnd: quietHoursEnd ?? this.quietHoursEnd,
+        exactAlarmEnabled: exactAlarmEnabled ?? this.exactAlarmEnabled,
+        batteryOptimizationIgnored: batteryOptimizationIgnored ?? this.batteryOptimizationIgnored,
+        liveUpdatesEnabled: liveUpdatesEnabled ?? this.liveUpdatesEnabled,
+        calendarExportEnabled: calendarExportEnabled ?? this.calendarExportEnabled,
+        calendarId: calendarId ?? this.calendarId,
       );
 
   Map<String, dynamic> toJson() => {
@@ -399,6 +552,30 @@ class AppSettings {
         'weekendDefaultFixed': weekendDefaultFixed,
         'customThemes': customThemes.map((e) => e.toJson()).toList(),
         'activeCustomThemeId': activeCustomThemeId,
+        'hapticFeedback': hapticFeedback,
+        'hapticStrength': hapticStrength,
+        'animationSpeed': animationSpeed,
+        'pageTransition': pageTransition,
+        'glassEffect': glassEffect,
+        'glassBlur': glassBlur,
+        'glassOpacity': glassOpacity,
+        'swipeThreshold': swipeThreshold,
+        'bounceEffect': bounceEffect,
+        'longPressMenu': longPressMenu,
+        'pullToRefresh': pullToRefresh,
+        'showScrollIndicator': showScrollIndicator,
+        'notificationsEnabled': notificationsEnabled,
+        'notifyBeforeMinutes': notifyBeforeMinutes,
+        'notifyOnExamDay': notifyOnExamDay,
+        'notifyExamBeforeMinutes': notifyExamBeforeMinutes,
+        'quietHoursEnabled': quietHoursEnabled,
+        'quietHoursStart': quietHoursStart,
+        'quietHoursEnd': quietHoursEnd,
+        'exactAlarmEnabled': exactAlarmEnabled,
+        'batteryOptimizationIgnored': batteryOptimizationIgnored,
+        'liveUpdatesEnabled': liveUpdatesEnabled,
+        'calendarExportEnabled': calendarExportEnabled,
+        'calendarId': calendarId,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -450,6 +627,30 @@ class AppSettings {
                 .toList() ??
             const [],
         activeCustomThemeId: json['activeCustomThemeId'] as String?,
+        hapticFeedback: json['hapticFeedback'] as bool? ?? true,
+        hapticStrength: json['hapticStrength'] as String? ?? 'medium',
+        animationSpeed: (json['animationSpeed'] as num?)?.toDouble() ?? 1.0,
+        pageTransition: json['pageTransition'] as String? ?? 'slide',
+        glassEffect: json['glassEffect'] as bool? ?? false,
+        glassBlur: (json['glassBlur'] as num?)?.toDouble() ?? 18.0,
+        glassOpacity: (json['glassOpacity'] as num?)?.toDouble() ?? 0.72,
+        swipeThreshold: (json['swipeThreshold'] as num?)?.toDouble() ?? 200.0,
+        bounceEffect: json['bounceEffect'] as bool? ?? true,
+        longPressMenu: json['longPressMenu'] as bool? ?? true,
+        pullToRefresh: json['pullToRefresh'] as bool? ?? true,
+        showScrollIndicator: json['showScrollIndicator'] as bool? ?? true,
+        notificationsEnabled: json['notificationsEnabled'] as bool? ?? false,
+        notifyBeforeMinutes: (json['notifyBeforeMinutes'] as num?)?.toInt() ?? 20,
+        notifyOnExamDay: json['notifyOnExamDay'] as bool? ?? true,
+        notifyExamBeforeMinutes: (json['notifyExamBeforeMinutes'] as num?)?.toInt() ?? 60,
+        quietHoursEnabled: json['quietHoursEnabled'] as bool? ?? false,
+        quietHoursStart: (json['quietHoursStart'] as num?)?.toInt() ?? 23,
+        quietHoursEnd: (json['quietHoursEnd'] as num?)?.toInt() ?? 7,
+        exactAlarmEnabled: json['exactAlarmEnabled'] as bool? ?? false,
+        batteryOptimizationIgnored: json['batteryOptimizationIgnored'] as bool? ?? false,
+        liveUpdatesEnabled: json['liveUpdatesEnabled'] as bool? ?? true,
+        calendarExportEnabled: json['calendarExportEnabled'] as bool? ?? false,
+        calendarId: json['calendarId'] as String?,
       );
 }
 
