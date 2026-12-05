@@ -103,7 +103,19 @@ jobs:
             echo "未配置签名密钥，将使用 debug 签名（可用于测试，不能上架）"
           fi
 
-      - name: 构建 APK
+      # 按 ABI 拆包，不要三合一。
+      #
+      # 三合一 APK 会把 arm / arm64 / x64 三套 Flutter 引擎都塞进去，
+      # 体积约为单架构的 3 倍（本地单 arm64 是 21 MB，三合一 60+ MB）。
+      # 拆开后每个用户只下载自己架构的那一份，实际下载量反而更小。
+      #
+      # 同时给出一个 universal 包作为兜底：极少数用户分不清架构，
+      # 或者用的是 x86 模拟器，装 universal 一定能跑。
+      - name: 构建 APK（按架构拆分）
+        run: |
+          flutter build apk --release --split-per-abi
+
+      - name: 构建通用 APK
         run: |
           flutter build apk --release \
             --target-platform android-arm,android-arm64,android-x64
@@ -111,8 +123,21 @@ jobs:
       - name: 重命名产物
         run: |
           mkdir -p out
+          V="${GITHUB_REF_NAME}"
+
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
+             "out/xikexiaogezi-${V}-android-arm64-v8a.apk"
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk \
+             "out/xikexiaogezi-${V}-android-armeabi-v7a.apk"
+          cp build/app/outputs/flutter-apk/app-x86_64-release.apk \
+             "out/xikexiaogezi-${V}-android-x86_64.apk"
+
+          # 通用包最后再拷：上面那次 split 构建会覆盖 app-release.apk，
+          # 所以必须重新构建一次 universal 才能拿到三合一产物。
           cp build/app/outputs/flutter-apk/app-release.apk \
-             "out/xikexiaogezi-${GITHUB_REF_NAME}-android.apk"
+             "out/xikexiaogezi-${V}-android-universal.apk"
+
+          ls -lh out
 
       - uses: actions/upload-artifact@v4
         with:
@@ -297,7 +322,10 @@ jobs:
 
             | 平台 | 文件 | 说明 |
             | --- | --- | --- |
-            | Android | `*-android.apk` | 直接安装。用 debug 签名，可正常使用但不能上架商店 |
+            | Android | `*-android-arm64-v8a.apk` | **推荐**。绝大多数手机选这个，体积最小 |
+            | Android | `*-android-armeabi-v7a.apk` | 老机型（32 位）选这个 |
+            | Android | `*-android-x86_64.apk` | 模拟器 / x86 平板选这个 |
+            | Android | `*-android-universal.apk` | 分不清架构就选它，体积最大但一定能跑 |
             | iOS | `*-ios-unsigned.zip` | **未签名**，需要自备证书重签才能装真机 |
             | Windows | `*-windows.zip` | 解压后运行 `swust_black.exe` |
             | Linux | `*-linux.tar.gz` | 解压后运行 `bundle/swust_black` |

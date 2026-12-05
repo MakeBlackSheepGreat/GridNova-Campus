@@ -85,8 +85,19 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // R8 混淆 + 资源裁剪。
+            //
+            // 之前两项都关着，APK 里塞进了所有未被引用的资源
+            // 和完整的未混淆代码。开启后一般能小 20~30%。
+            //
+            // Flutter 官方默认就是开启的，只是这个工程当初为了
+            // 排查问题关掉了，之后没再打开。
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }

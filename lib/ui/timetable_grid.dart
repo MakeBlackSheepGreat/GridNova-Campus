@@ -315,27 +315,33 @@ class ExamBlock extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  exam.courseName,
-                  maxLines: c.maxHeight > 46 ? 3 : 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: narrow ? 8 : 8.5,
-                    height: 1.2,
-                    fontWeight: FontWeight.w600,
-                    color: warn,
+                // 课程名可伸缩，避免它把地点挤掉。
+                Flexible(
+                  child: Text(
+                    exam.courseName,
+                    maxLines: roomy ? 3 : 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: narrow ? 8 : 8.5,
+                      height: 1.2,
+                      fontWeight: FontWeight.w600,
+                      color: warn,
+                    ),
                   ),
                 ),
-                if (roomy && exam.location != null) ...[
+                // 地点始终显示：考试最要紧的就是去哪考。
+                // 之前加了 roomy 条件，格子稍矮就不显示，
+                // 而课程名又占满行数，结果地点永远看不到。
+                if (exam.location != null && exam.location!.isNotEmpty) ...[
                   const SizedBox(height: 1),
                   Text(
                     '@${exam.location!}',
-                    maxLines: 1,
+                    maxLines: roomy ? 2 : 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 7.5,
                       height: 1.15,
-                      color: warn.withValues(alpha: 0.8),
+                      color: warn.withValues(alpha: 0.85),
                     ),
                   ),
                 ],
