@@ -18,6 +18,7 @@ dependencies:
   intl: ^0.20.2
   # 应用数据目录（android/ios/windows/macos/linux 均有实现）
   path_provider: ^2.1.5
+  image_picker: ^1.1.2
   # 密码学：PBKDF2-HMAC-SHA256 + AES-256-GCM，纯 Dart
   cryptography: ^2.7.0
   # 轻量状态管理

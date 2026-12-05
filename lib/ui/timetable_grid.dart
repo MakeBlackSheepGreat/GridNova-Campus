@@ -274,10 +274,20 @@ class ExamBlock extends StatelessWidget {
     this.onTap,
     this.nameFontSize = 11,
     this.locationFontSize = 9.5,
+    this.colorSeed = 0,
+    this.opacity = 1.0,
+    this.borderWidth = 1.3,
+    this.centerContent = true,
   });
 
   final ExamRecord exam;
   final VoidCallback? onTap;
+
+  /// 与课程卡片相同的取色种子，让考试也用当前配色方案的颜色。
+  final int colorSeed;
+  final double opacity;
+  final double borderWidth;
+  final bool centerContent;
 
   // 与 CourseBlock 保持一致的参数，由课表页统一传入。
   // 之前考试格子用的是自己写死的字号，和课程格子明显是两套。
@@ -286,10 +296,8 @@ class ExamBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final warn = AppTheme.warning;
-    final bg = AppTheme.isDark
-        ? Color.alphaBlend(warn.withValues(alpha: 0.16), const Color(0xFF14161C))
-        : Color.alphaBlend(warn.withValues(alpha: 0.10), Colors.white);
+    // 与课程卡片同一套取色：跟随当前配色方案，不再单独用橙色。
+    final colors = CourseColors(colorForSeed(colorSeed));
 
     return GestureDetector(
       onTap: onTap,
@@ -298,9 +306,11 @@ class ExamBlock extends StatelessWidget {
       borderRadius: BorderRadius.circular(9),
       child: Container(
       decoration: BoxDecoration(
-        color: bg,
+        color: opacity >= 1.0 ? colors.soft : colors.soft.withValues(alpha: opacity),
         borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: warn.withValues(alpha: 0.65), width: 1.3),
+        border: borderWidth > 0
+              ? Border.all(color: colors.border, width: borderWidth)
+              : null,
       ),
       clipBehavior: Clip.antiAlias,
       child: LayoutBuilder(
@@ -344,7 +354,7 @@ class ExamBlock extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
                   decoration: BoxDecoration(
-                    color: warn.withValues(alpha: 0.9),
+                    color: colors.border,
                     borderRadius: BorderRadius.circular(3),
                   ),
                   child: const Text(
@@ -368,23 +378,33 @@ class ExamBlock extends StatelessWidget {
                       fontSize: nameSize,
                       height: 1.2,
                       fontWeight: FontWeight.w600,
-                      color: warn,
+                      color: colors.text,
                     ),
                   ),
                 ),
                 // 地点始终显示：考试最要紧的就是去哪考。
                 // 之前加了 roomy 条件，格子稍矮就不显示，
                 // 而课程名又占满行数，结果地点永远看不到。
-                if (exam.location != null && exam.location!.isNotEmpty) ...[
-                  const SizedBox(height: 1),
-                  Text(
-                    '@${exam.location!}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: locSize,
-                      height: 1.25,
-                      color: warn.withValues(alpha: 0.85),
+                if (hasLoc) ...[
+                  const SizedBox(height: 2),
+                  // 与课程卡片一样用 FittedBox 兜底：
+                  // 字号估算再准也可能和实际渲染有偏差，
+                  // 这里保证「无论如何都在一行里放全」，不截断不换行。
+                  SizedBox(
+                    width: double.infinity,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        locText,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: TextStyle(
+                          fontSize: locSize,
+                          height: 1.25,
+                          color: colors.text.withValues(alpha: 0.72),
+                        ),
+                      ),
                     ),
                   ),
                 ],

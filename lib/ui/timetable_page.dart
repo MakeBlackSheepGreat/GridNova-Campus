@@ -8,6 +8,9 @@
 library;
 
 
+import 'dart:io';
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -303,6 +306,9 @@ class _TimetablePageState extends State<TimetablePage>
                     slotCount: schedule.slotCount,
                     showTimeInGutter: state.showTimeInGutter,
                     showDateInWeekRow: state.showDateInWeekRow,
+                    bgPath: state.backgroundImagePath,
+                    bgOpacity: state.backgroundImageOpacity,
+                    bgBlur: state.backgroundImageBlur,
                     showWeekend: showWeekend,
                     todayColumn: _todayColumn(showWeekend),
                     buildBlocks: (w, sh) => _buildBlocks(
@@ -599,6 +605,9 @@ class _WeekPage extends StatelessWidget {
     required this.slotCount,
     required this.showTimeInGutter,
     required this.showDateInWeekRow,
+    this.bgPath,
+    this.bgOpacity = 0.18,
+    this.bgBlur = 0.0,
     required this.showWeekend,
     required this.buildBlocks,
     required this.todayColumn,
@@ -622,6 +631,11 @@ class _WeekPage extends StatelessWidget {
 
   /// 星期栏是否显示具体日期。
   final bool showDateInWeekRow;
+
+  /// 课表背景图路径（null 表示不用）。
+  final String? bgPath;
+  final double bgOpacity;
+  final double bgBlur;
   final bool showWeekend;
   final List<Widget> Function(int week, double slotHeight) buildBlocks;
   final int? todayColumn;
@@ -663,6 +677,16 @@ class _WeekPage extends StatelessWidget {
                     height: total,
                     child: Stack(
                       children: [
+                        // 背景图铺在最底层，压在半透明蒙版下，
+                        // 保证课程卡片始终读得清。
+                        if (bgPath != null)
+                          Positioned.fill(
+                            child: _TimetableBackground(
+                              path: bgPath!,
+                              opacity: bgOpacity,
+                              blur: bgBlur,
+                            ),
+                          ),
                         Positioned.fill(
                           child: GridBackground(
                             dayCount: days,
@@ -683,6 +707,45 @@ class _WeekPage extends StatelessWidget {
             ],
           );
       },
+    );
+  }
+}
+
+/// 课表背景图。
+///
+/// 图片本身不透明，这里靠 ImageFiltered 做模糊、外面套一层
+/// 半透明蒙版控制强度——直接调 opacity 会让下层网格线也变淡。
+class _TimetableBackground extends StatelessWidget {
+  const _TimetableBackground({
+    required this.path,
+    required this.opacity,
+    required this.blur,
+  });
+
+  final String path;
+  final double opacity;
+  final double blur;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget img = Image.file(
+      File(path),
+      fit: BoxFit.cover,
+      errorBuilder: (context, error, stack) => const SizedBox.shrink(),
+    );
+
+    if (blur > 0) {
+      img = ImageFiltered(
+        imageFilter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+        child: img,
+      );
+    }
+
+    return IgnorePointer(
+      child: Opacity(
+        opacity: opacity.clamp(0.0, 1.0),
+        child: img,
+      ),
     );
   }
 }

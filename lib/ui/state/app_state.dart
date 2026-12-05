@@ -8,6 +8,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/swust_time.dart';
@@ -120,6 +121,7 @@ class AppState extends ChangeNotifier {
       // 启动时把配色方案同步到全局，colorForSeed 才能立刻生效。
       activePalette =
           CoursePalette.fromName(v.document!.settings.coursePalette);
+      cardTextMode = v.document!.settings.cardTextMode;
       _vaultState = VaultState.unlocked;
       _seedDefaultSources();
       await v.save();
@@ -308,6 +310,87 @@ class AppState extends ChangeNotifier {
   /// 当前课程配色方案。
   CoursePalette get coursePalette =>
       CoursePalette.fromName(_repository?.document.settings.coursePalette);
+
+  /// 课表背景图路径。
+  String? get backgroundImagePath =>
+      _repository?.document.settings.backgroundImagePath;
+
+  /// 背景图不透明度。
+  double get backgroundImageOpacity =>
+      _repository?.document.settings.backgroundImageOpacity ?? 0.18;
+
+  /// 背景图模糊半径。
+  double get backgroundImageBlur =>
+      _repository?.document.settings.backgroundImageBlur ?? 0.0;
+
+  /// 选择并保存课表背景图。
+  ///
+  /// 图片复制到应用私有目录，只把路径记进设置——
+  /// 直接存进保险库会让每次同步都重写几 MB 的加密文件。
+  Future<bool> pickBackgroundImage() async {
+    final repo = _repository;
+    if (repo == null) return false;
+
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 2000,
+      imageQuality: 88,
+    );
+    if (picked == null) return false;
+
+    final dir = await getApplicationSupportDirectory();
+    final target = File('${dir.path}/timetable_bg.jpg');
+    await File(picked.path).copy(target.path);
+
+    // 换图后旧文件可能残留，这里直接覆盖同名文件，不需要额外清理。
+    repo.document.settings = repo.document.settings.copyWith(
+      backgroundImagePath: target.path,
+    );
+    notifyListeners();
+    await _vault?.save();
+    return true;
+  }
+
+  /// 移除背景图。
+  Future<void> clearBackgroundImage() async {
+    final repo = _repository;
+    if (repo == null) return;
+    repo.document.settings =
+        repo.document.settings.copyWith(clearBackgroundImage: true);
+    notifyListeners();
+    await _vault?.save();
+  }
+
+  /// 调整背景图不透明度 / 模糊。
+  Future<void> updateBackgroundImage({
+    double? opacity,
+    double? blur,
+  }) async {
+    final repo = _repository;
+    if (repo == null) return;
+    repo.document.settings = repo.document.settings.copyWith(
+      backgroundImageOpacity: opacity,
+      backgroundImageBlur: blur,
+    );
+    notifyListeners();
+    await _vault?.save();
+  }
+
+  /// 当前卡片文字颜色模式。
+  String get cardTextModeValue =>
+      _repository?.document.settings.cardTextMode ?? 'auto';
+
+  /// 切换卡片文字颜色模式（auto / dark / light）。
+  Future<void> setCardTextMode(String mode) async {
+    final repo = _repository;
+    if (repo == null) return;
+    repo.document.settings =
+        repo.document.settings.copyWith(cardTextMode: mode);
+    cardTextMode = mode;
+    notifyListeners();
+    await _vault?.save();
+  }
 
   /// 切换配色方案。
   Future<void> setCoursePalette(CoursePalette p) async {

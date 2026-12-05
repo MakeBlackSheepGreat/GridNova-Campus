@@ -52,6 +52,10 @@ class AppSettings {
     this.longTableMode = false,
     this.showCustomCoursesOnly = false,
     this.coursePalette = 'standard',
+    this.cardTextMode = 'auto',
+    this.backgroundImagePath,
+    this.backgroundImageOpacity = 0.18,
+    this.backgroundImageBlur = 0.0,
   });
 
   /// 当前展示的学期 id。
@@ -139,6 +143,24 @@ class AppSettings {
   /// 课程配色方案名（CoursePalette.name）。
   final String coursePalette;
 
+  /// 课程卡片文字颜色模式。
+  ///
+  /// auto = 跟随配色自动（默认）；dark = 统一深色；light = 统一浅色。
+  /// 有些配色（如素纸）在特定屏幕上对比度不够，允许手动指定。
+  final String cardTextMode;
+
+  /// 课表背景图的本地路径（null 表示不用背景图）。
+  ///
+  /// 存的是应用私有目录里的绝对路径——图片本身不放进保险库，
+  /// 否则每次同步都要重写几 MB 的加密文件。
+  final String? backgroundImagePath;
+
+  /// 背景图不透明度（0.05 ~ 0.5），太高会影响课程卡片可读性。
+  final double backgroundImageOpacity;
+
+  /// 背景图模糊半径（0 ~ 20），越大越不抢视线。
+  final double backgroundImageBlur;
+
   AppSettings copyWith({
     String? activeSemesterId,
     int? manualWeek,
@@ -168,6 +190,11 @@ class AppSettings {
     bool? longTableMode,
     bool? showCustomCoursesOnly,
     String? coursePalette,
+    String? cardTextMode,
+    String? backgroundImagePath,
+    bool clearBackgroundImage = false,
+    double? backgroundImageOpacity,
+    double? backgroundImageBlur,
   }) =>
       AppSettings(
         activeSemesterId: activeSemesterId ?? this.activeSemesterId,
@@ -199,6 +226,13 @@ class AppSettings {
         showCustomCoursesOnly:
             showCustomCoursesOnly ?? this.showCustomCoursesOnly,
         coursePalette: coursePalette ?? this.coursePalette,
+        cardTextMode: cardTextMode ?? this.cardTextMode,
+        backgroundImagePath: clearBackgroundImage
+            ? null
+            : (backgroundImagePath ?? this.backgroundImagePath),
+        backgroundImageOpacity:
+            backgroundImageOpacity ?? this.backgroundImageOpacity,
+        backgroundImageBlur: backgroundImageBlur ?? this.backgroundImageBlur,
       );
 
   Map<String, dynamic> toJson() => {
@@ -229,6 +263,10 @@ class AppSettings {
         'longTableMode': longTableMode,
         'showCustomCoursesOnly': showCustomCoursesOnly,
         'coursePalette': coursePalette,
+        'cardTextMode': cardTextMode,
+        'backgroundImagePath': backgroundImagePath,
+        'backgroundImageOpacity': backgroundImageOpacity,
+        'backgroundImageBlur': backgroundImageBlur,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -263,6 +301,12 @@ class AppSettings {
         showCustomCoursesOnly:
             json['showCustomCoursesOnly'] as bool? ?? false,
         coursePalette: json['coursePalette'] as String? ?? 'standard',
+        cardTextMode: json['cardTextMode'] as String? ?? 'auto',
+        backgroundImagePath: json['backgroundImagePath'] as String?,
+        backgroundImageOpacity:
+            (json['backgroundImageOpacity'] as num?)?.toDouble() ?? 0.18,
+        backgroundImageBlur:
+            (json['backgroundImageBlur'] as num?)?.toDouble() ?? 0.0,
       );
 }
 

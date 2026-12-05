@@ -82,6 +82,38 @@ class _TimetableStyleSheet extends StatelessWidget {
                 onSelect: (p) => state.setCoursePalette(p),
               ),
 
+              _TextModeRow(
+                current: state.cardTextModeValue,
+                onSelect: (m) => state.setCardTextMode(m),
+              ),
+
+              _BackgroundImageRow(state: state),
+              if (state.backgroundImagePath != null) ...[
+                _SliderRow(
+                  icon: Icons.opacity_rounded,
+                  title: '背景图强度',
+                  value: state.backgroundImageOpacity,
+                  min: 0.05,
+                  max: 0.5,
+                  divisions: 45,
+                  display: state.backgroundImageOpacity.toStringAsFixed(2),
+                  onChanged: (v) =>
+                      state.updateBackgroundImage(opacity: v),
+                ),
+                _SliderRow(
+                  icon: Icons.blur_on_rounded,
+                  title: '背景图模糊',
+                  value: state.backgroundImageBlur,
+                  min: 0,
+                  max: 20,
+                  divisions: 20,
+                  display: state.backgroundImageBlur.toStringAsFixed(0),
+                  onChanged: (v) => state.updateBackgroundImage(blur: v),
+                ),
+              ],
+
+              const _GroupLabel('布局'),
+              const _GroupLabel('布局'),
               const _GroupLabel('布局'),
               _SliderRow(
                 icon: Icons.text_fields_rounded,
@@ -281,6 +313,145 @@ class _ActionRow extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+/// 课表背景图：选择 / 移除。
+class _BackgroundImageRow extends StatelessWidget {
+  const _BackgroundImageRow({required this.state});
+
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final has = state.backgroundImagePath != null;
+    return InkWell(
+      onTap: () async {
+        if (has) {
+          await state.clearBackgroundImage();
+          return;
+        }
+        final ok = await state.pickBackgroundImage();
+        if (!ok && context.mounted) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(const SnackBar(content: Text('没有选择图片')));
+        }
+      },
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 16, 12),
+        child: Row(
+          children: [
+            Icon(Icons.image_outlined, size: 18, color: AppTheme.textSecondary),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('课表背景图',
+                      style: AppTheme.body.copyWith(fontSize: 13.5)),
+                  const SizedBox(height: 2),
+                  Text(
+                    has ? '已设置，点击移除' : '从相册选一张图铺在课表底层',
+                    style: AppTheme.caption.copyWith(
+                      fontSize: 10.5,
+                      color: AppTheme.textTertiary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              has ? Icons.delete_outline_rounded : Icons.add_photo_alternate_outlined,
+              size: 19,
+              color: has ? AppTheme.danger : AppTheme.textTertiary,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+/// 卡片文字颜色模式选择。
+class _TextModeRow extends StatelessWidget {
+  const _TextModeRow({required this.current, required this.onSelect});
+
+  final String current;
+  final ValueChanged<String> onSelect;
+
+  static const _modes = [
+    (key: 'auto', label: '自动', desc: '跟随配色明暗'),
+    (key: 'dark', label: '深色', desc: '统一用深色文字'),
+    (key: 'light', label: '浅色', desc: '统一用浅色文字'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 16, 12),
+      child: Row(
+        children: [
+          Icon(Icons.text_fields_rounded,
+              size: 18, color: AppTheme.textSecondary),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('卡片文字颜色',
+                    style: AppTheme.body.copyWith(fontSize: 13.5)),
+                const SizedBox(height: 2),
+                Text(
+                  '个别配色对比度不够时可以手动指定',
+                  style: AppTheme.caption.copyWith(
+                    fontSize: 10.5,
+                    color: AppTheme.textTertiary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          // 三段式切换
+          Container(
+            decoration: BoxDecoration(
+              color: AppTheme.surface,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: AppTheme.outline),
+            ),
+            child: Row(
+              children: [
+                for (final m in _modes)
+                  GestureDetector(
+                    onTap: () => onSelect(m.key),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: current == m.key
+                            ? AppTheme.accent
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                      child: Text(
+                        m.label,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: current == m.key
+                              ? FontWeight.w600
+                              : FontWeight.w400,
+                          color: current == m.key
+                              ? Colors.white
+                              : AppTheme.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
