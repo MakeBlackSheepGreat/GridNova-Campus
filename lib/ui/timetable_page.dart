@@ -25,7 +25,7 @@ import 'widgets/course_detail_sheet.dart';
 import 'widgets/exam_detail_sheet.dart';
 import 'widgets/empty_state.dart';
 import 'widgets/home_intent.dart';
-import 'widgets/timetable_style_sheet.dart';
+import 'widgets/timetable_settings_page.dart';
 import 'timetable_cards.dart';
 import 'timetable_grid.dart';
 import 'widgets/week_header.dart';
@@ -240,7 +240,7 @@ class _TimetablePageState extends State<TimetablePage>
                 onToday: () => _jumpTo(state.currentWeek, state),
                 semesters: state.semesters,
                 onSemesterSelected: state.selectSemester,
-                onOpenStyle: () => showTimetableStyleSheet(context),
+                onOpenStyle: () => showTimetableSettingsPage(context),
                 onSync: widget.onSync,
                 syncing: state.syncProgress != null,
               ),
