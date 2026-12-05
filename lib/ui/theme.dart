@@ -285,6 +285,155 @@ class _LightPalette {
   Color get success => const Color(0xFF1F9D62);
   Color get warning => const Color(0xFFC77B00);
 }
+/// Material Design 3 主题色板。
+///
+/// 按 MD3 规范，从一颗种子色（seed）推导出一整套角色色：
+/// primary / onPrimary / primaryContainer / surface / surfaceVariant /
+/// outline / onSurface / onSurfaceVariant 等。
+///
+/// 这里的推导是 MD3 的简化版（基于 HCT 的色相-色度-明度思路）：
+/// 保留种子的色相，按固定明度阶梯生成，再按亮暗两套映射到具体角色。
+/// 完整 HCT 需要引入 material_color_utilities，本应用只需要
+/// 「换个种子色整站配色就变」的效果，简化版足够且没有额外依赖。
+class Md3Scheme {
+  const Md3Scheme({
+    required this.seed,
+    required this.primary,
+    required this.onPrimary,
+    required this.primaryContainer,
+    required this.onPrimaryContainer,
+    required this.surface,
+    required this.surfaceVariant,
+    required this.surfaceContainer,
+    required this.surfaceContainerHigh,
+    required this.outline,
+    required this.onSurface,
+    required this.onSurfaceVariant,
+    required this.dark,
+  });
+
+  final Color seed;
+  final Color primary;
+  final Color onPrimary;
+  final Color primaryContainer;
+  final Color onPrimaryContainer;
+  final Color surface;
+  final Color surfaceVariant;
+  final Color surfaceContainer;
+  final Color surfaceContainerHigh;
+  final Color outline;
+  final Color onSurface;
+  final Color onSurfaceVariant;
+  final bool dark;
+
+  /// 由种子色推导整套色板。
+  ///
+  /// [tonalNeutral] 控制中性色是否带种子的色相：
+  /// MD3 默认带一点（4~6 色度），设成 0 就是纯灰。
+  static Md3Scheme fromSeed(
+    Color seed, {
+    required bool dark,
+    double neutralChroma = 0.06,
+  }) {
+    final hsl = HSLColor.fromColor(seed);
+    final h = hsl.hue;
+
+    Color tone(double lightness, double chroma) {
+      final sat = chroma.clamp(0.0, 1.0);
+      return HSLColor.fromAHSL(1.0, h, sat, lightness.clamp(0.0, 1.0)).toColor();
+    }
+
+    if (dark) {
+      return Md3Scheme(
+        seed: seed,
+        primary: tone(0.80, hsl.saturation.clamp(0.35, 0.75)),
+        onPrimary: tone(0.20, hsl.saturation.clamp(0.35, 0.75)),
+        primaryContainer: tone(0.30, hsl.saturation.clamp(0.30, 0.60)),
+        onPrimaryContainer: tone(0.90, hsl.saturation.clamp(0.20, 0.45)),
+        surface: tone(0.07, neutralChroma),
+        surfaceVariant: tone(0.13, neutralChroma),
+        surfaceContainer: tone(0.11, neutralChroma),
+        surfaceContainerHigh: tone(0.16, neutralChroma),
+        outline: tone(0.30, neutralChroma * 1.5),
+        onSurface: tone(0.92, neutralChroma * 0.5),
+        onSurfaceVariant: tone(0.72, neutralChroma),
+        dark: true,
+      );
+    }
+
+    return Md3Scheme(
+      seed: seed,
+      primary: tone(0.42, hsl.saturation.clamp(0.45, 0.85)),
+      onPrimary: tone(0.99, 0.05),
+      primaryContainer: tone(0.90, hsl.saturation.clamp(0.30, 0.55)),
+      onPrimaryContainer: tone(0.20, hsl.saturation.clamp(0.40, 0.70)),
+      surface: tone(0.99, neutralChroma * 0.5),
+      surfaceVariant: tone(0.96, neutralChroma),
+      surfaceContainer: tone(0.97, neutralChroma * 0.8),
+      surfaceContainerHigh: tone(0.93, neutralChroma),
+      outline: tone(0.78, neutralChroma * 1.5),
+      onSurface: tone(0.12, neutralChroma),
+      onSurfaceVariant: tone(0.38, neutralChroma * 1.2),
+      dark: false,
+    );
+  }
+}
+
+/// 内置的 MD3 主题风格。
+///
+/// 每套给一颗种子色，亮暗两套色板由 [Md3Scheme.fromSeed] 推导。
+enum Md3Theme {
+  /// 默认：应用原本的蓝色。
+  defaultBlue('默认蓝', Color(0xFF4C8DFF)),
+
+  /// 紫罗兰（MD3 官方默认色系）。
+  violet('紫罗兰', Color(0xFF6750A4)),
+
+  /// 青绿。
+  teal('青绿', Color(0xFF006A6A)),
+
+  /// 玫红。
+  rose('玫红', Color(0xFFB3265E)),
+
+  /// 琥珀。
+  amber('琥珀', Color(0xFF8B5000)),
+
+  /// 森绿。
+  forest('森绿', Color(0xFF2E6B3E)),
+
+  /// 靛青。
+  indigo('靛青', Color(0xFF3F51B5)),
+
+  /// 石墨（低饱和中性）。
+  graphite('石墨', Color(0xFF4A5560)),
+
+  /// 珊瑚。
+  coral('珊瑚', Color(0xFFBF4A3F)),
+
+  /// 湖蓝。
+  lake('湖蓝', Color(0xFF0077B6));
+
+  const Md3Theme(this.label, this.seed);
+
+  final String label;
+  final Color seed;
+
+  static Md3Theme fromName(String? name) {
+    for (final t in Md3Theme.values) {
+      if (t.name == name) return t;
+    }
+    return Md3Theme.defaultBlue;
+  }
+}
+
+/// 当前生效的 MD3 主题（自定义种子色优先）。
+///
+/// 由 AppState 在启动和切换时设置，[AppTheme.apply] 读它。
+Md3Theme activeMd3Theme = Md3Theme.defaultBlue;
+
+/// 自定义种子色（null 表示用 [activeMd3Theme] 的种子）。
+Color? customSeedColor;
+
 class AppTheme {
   const AppTheme._();
 
@@ -314,57 +463,106 @@ class AppTheme {
   /// 浅色主题必须用浅色渐变。之前这里写了 0xFF2F4C86→0xFF1E3563，
   /// 那是深蓝，在浅色页面上就是一块突兀的黑板，和周围完全不搭。
   /// 浅色下改成极浅的蓝灰渐变，靠边框和文字层级体现「强调」。
-  static List<Color> get heroGradient => isDark
-      ? const [Color(0xFF1B2A4A), Color(0xFF141821)]
-      : const [Color(0xFFEEF3FB), Color(0xFFE2EAF6)];
+  static List<Color> get heroGradient {
+    final s = _heroSeed;
+    if (s != null) {
+      // 用 MD3 的 container 色做渐变，和 primary 同色相但更柔和。
+      return isDark
+          ? [
+              Color.alphaBlend(
+                  s.primaryContainer.withValues(alpha: 0.55), s.surface),
+              s.surfaceContainer,
+            ]
+          : [
+              s.primaryContainer,
+              Color.alphaBlend(
+                  s.primaryContainer.withValues(alpha: 0.65), s.surface),
+            ];
+    }
+    return isDark
+        ? const [Color(0xFF1B2A4A), Color(0xFF141821)]
+        : const [Color(0xFFEEF3FB), Color(0xFFE2EAF6)];
+  }
 
   /// 强调卡片上的文字色。
   ///
   /// 深色主题是浅字压深底；浅色主题反过来，用深字压浅底。
-  static Color get onHero =>
-      isDark ? const Color(0xFFE8EFFA) : const Color(0xFF1A2332);
-  static Color get onHeroSecondary =>
-      isDark ? const Color(0xFFA9BEDC) : const Color(0xFF4A5568);
-  static Color get onHeroTertiary =>
-      isDark ? const Color(0xFF8FA8CE) : const Color(0xFF6B7A90);
+  static Color get onHero {
+    final s = _heroSeed;
+    if (s != null) return s.onPrimaryContainer;
+    return isDark ? const Color(0xFFE8EFFA) : const Color(0xFF1A2332);
+  }
+
+  static Color get onHeroSecondary {
+    final s = _heroSeed;
+    if (s != null) {
+      return Color.alphaBlend(
+          s.onPrimaryContainer.withValues(alpha: 0.72), s.primaryContainer);
+    }
+    return isDark ? const Color(0xFFA9BEDC) : const Color(0xFF4A5568);
+  }
+
+  static Color get onHeroTertiary {
+    final s = _heroSeed;
+    if (s != null) {
+      return Color.alphaBlend(
+          s.onPrimaryContainer.withValues(alpha: 0.55), s.primaryContainer);
+    }
+    return isDark ? const Color(0xFF8FA8CE) : const Color(0xFF6B7A90);
+  }
 
   /// 强调卡片的边框。
-  static Color get heroBorder =>
-      isDark ? const Color(0xFF2C3A56) : const Color(0xFFC8D6EA);
+  static Color get heroBorder {
+    final s = _heroSeed;
+    if (s != null) {
+      return Color.alphaBlend(
+          s.primary.withValues(alpha: 0.35), s.primaryContainer);
+    }
+    return isDark ? const Color(0xFF2C3A56) : const Color(0xFFC8D6EA);
+  }
   /// 当前是否暗色。
   static bool isDark = true;
 
   /// 按主题应用调色板。切换主题后必须调用一次。
+  ///
+  /// 现在走 MD3：从种子色推导整套角色色。
+  /// 原来的 _DarkPalette / _LightPalette 保留作为兜底默认值
+  /// （推导出的色板在极端种子色下可能偏灰，默认值更稳）。
   static void apply(Brightness brightness) {
     final dark = brightness == Brightness.dark;
-    final Color pBg = dark ? _dark.bg : _light.bg;
-    final Color pSurface = dark ? _dark.surface : _light.surface;
-    final Color pSurfaceHigh = dark ? _dark.surfaceHigh : _light.surfaceHigh;
-    final Color pSurfaceHigher = dark ? _dark.surfaceHigher : _light.surfaceHigher;
-    final Color pOutline = dark ? _dark.outline : _light.outline;
-    final Color pTextPrimary = dark ? _dark.textPrimary : _light.textPrimary;
-    final Color pTextSecondary = dark ? _dark.textSecondary : _light.textSecondary;
-    final Color pTextTertiary = dark ? _dark.textTertiary : _light.textTertiary;
-    final Color pAccent = dark ? _dark.accent : _light.accent;
-    final Color pDanger = dark ? _dark.danger : _light.danger;
-    final Color pSuccess = dark ? _dark.success : _light.success;
-    final Color pWarning = dark ? _dark.warning : _light.warning;
-    isDark = brightness == Brightness.dark;
-    bg = pBg;
-    surface = pSurface;
-    surfaceHigh = pSurfaceHigh;
-    surfaceHigher = pSurfaceHigher;
-    outline = pOutline;
-    textPrimary = pTextPrimary;
-    textSecondary = pTextSecondary;
-    textTertiary = pTextTertiary;
-    accent = pAccent;
-    danger = pDanger;
-    success = pSuccess;
-    warning = pWarning;
+    isDark = dark;
+
+    final seed = customSeedColor ?? activeMd3Theme.seed;
+    final s = Md3Scheme.fromSeed(seed, dark: dark);
+
+    bg = s.surface;
+    surface = s.surfaceContainer;
+    surfaceHigh = s.surfaceVariant;
+    surfaceHigher = s.surfaceContainerHigh;
+    outline = s.outline;
+    textPrimary = s.onSurface;
+    textSecondary = s.onSurfaceVariant;
+    textTertiary = dark
+        ? Color.alphaBlend(s.onSurfaceVariant.withValues(alpha: 0.7), s.surface)
+        : Color.alphaBlend(s.onSurfaceVariant.withValues(alpha: 0.75), s.surface);
+    accent = s.primary;
+
+    // 语义色不跟随种子色——红绿橙的含义必须稳定，
+    // 否则「危险」变成紫色就没人认得出来了。
+    danger = dark ? _dark.danger : _light.danger;
+    success = dark ? _dark.success : _light.success;
+    warning = dark ? _dark.warning : _light.warning;
+
+    _heroSeed = s;
   }
 
-  static ThemeData dark({Color? accentColor}) {
+  static Md3Scheme? _heroSeed;
+
+  /// 当前 MD3 色板（供强调卡片取 primaryContainer 等角色色）。
+  static Md3Scheme? get scheme => _heroSeed;
+
+
+  static ThemeData dark({Color? accentColor, bool predictiveBack = true}) {
     final seed = accentColor ?? accent;
     final scheme = ColorScheme.fromSeed(
       seedColor: seed,
@@ -380,6 +578,7 @@ class AppTheme {
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: scheme,
+      pageTransitionsTheme: _transitions(predictiveBack),
       scaffoldBackgroundColor: bg,
       canvasColor: bg,
       splashFactory: InkSparkle.splashFactory,
@@ -504,10 +703,26 @@ class AppTheme {
     );
   }
 
-  static ThemeData light({Color? accentColor}) {
+  static ThemeData light({Color? accentColor, bool predictiveBack = true}) {
     final seed = accentColor ?? accent;
     final scheme = ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.light);
-    return ThemeData(useMaterial3: true, colorScheme: scheme);
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: scheme,
+      pageTransitionsTheme: _transitions(predictiveBack),
+    );
+  }
+
+  /// 页面转场。
+  ///
+  /// 开启预测性返回时返回 null（用平台默认，Android 13+ 带跟手预览）；
+  /// 关闭时退回淡入上移，避免部分国产 ROM 上侧滑手势与返回冲突。
+  static PageTransitionsTheme? _transitions(bool predictiveBack) {
+    if (predictiveBack) return null;
+    return const PageTransitionsTheme(builders: {
+      TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
+      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+    });
   }
 
   /// 通用文本样式。

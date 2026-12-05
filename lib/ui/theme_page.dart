@@ -1,0 +1,492 @@
+/// 主题设置二级页。
+///
+/// 从设置页推入，提供 MD3 主题风格选择与全局自定义种子色。
+/// 做成二级页而不是塞进设置列表，是因为这里控件多
+///（10 套预设 + 色相/明度/饱和度三根滑杆），
+/// 和「数据源」一样属于需要独立空间的配置。
+library;
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import 'state/app_state.dart';
+import 'theme.dart';
+
+/// 打开主题设置页。
+Future<void> showThemePage(BuildContext context) {
+  return Navigator.of(context).push(
+    MaterialPageRoute<void>(builder: (_) => const ThemePage()),
+  );
+}
+
+class ThemePage extends StatelessWidget {
+  const ThemePage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppTheme.bg,
+      appBar: AppBar(
+        title: const Text('主题'),
+        titleTextStyle: AppTheme.titleLarge.copyWith(fontSize: 19),
+        backgroundColor: AppTheme.bg,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+      ),
+      body: const _ThemeBody(),
+    );
+  }
+}
+
+class _ThemeBody extends StatefulWidget {
+  const _ThemeBody();
+
+  @override
+  State<_ThemeBody> createState() => _ThemeBodyState();
+}
+
+class _ThemeBodyState extends State<_ThemeBody> {
+  // 自定义颜色的 HSL 分量。用 HSL 而不是 RGB，
+  // 因为 MD3 的种子色本质就是「色相 + 色度」，调色相最直观。
+  late double _hue;
+  late double _saturation;
+  late double _lightness;
+
+  @override
+  void initState() {
+    super.initState();
+    final seed = context.read<AppState>().customSeedColorValue ??
+        context.read<AppState>().md3Theme.seed;
+    final hsl = HSLColor.fromColor(seed);
+    _hue = hsl.hue;
+    _saturation = hsl.saturation;
+    _lightness = hsl.lightness;
+  }
+
+  Color get _seed =>
+      HSLColor.fromAHSL(1.0, _hue, _saturation, _lightness).toColor();
+
+  Future<void> _apply() async {
+    await context.read<AppState>().setCustomSeed(_seed);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('已应用自定义颜色')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final hasCustom = state.customSeedColorValue != null;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+      children: [
+        const _SectionLabel('明暗模式'),
+        _Card(
+          children: [
+            for (final m in const [
+              (key: 'light', label: '浅色', icon: Icons.light_mode_outlined),
+              (key: 'dark', label: '深色', icon: Icons.dark_mode_outlined),
+              (key: 'system', label: '跟随系统', icon: Icons.brightness_auto_outlined),
+            ])
+              _ModeTile(
+                label: m.label,
+                icon: m.icon,
+                selected: state.themeMode == m.key,
+                onTap: () => state.setThemeMode(m.key),
+              ),
+          ],
+        ),
+
+        const SizedBox(height: 20),
+        const _SectionLabel('主题风格'),
+        Padding(
+          padding: const EdgeInsets.only(left: 2, bottom: 10),
+          child: Text(
+            '按 Material Design 3 规范，从一颗种子色推导整套配色。',
+            style: AppTheme.caption.copyWith(
+              fontSize: 10.5,
+              height: 1.6,
+              color: AppTheme.textTertiary,
+            ),
+          ),
+        ),
+        // 预设主题网格
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 3,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 1.05,
+          ),
+          itemCount: Md3Theme.values.length,
+          itemBuilder: (context, i) {
+            final t = Md3Theme.values[i];
+            return _ThemeSwatch(
+              theme: t,
+              selected: !hasCustom && state.md3Theme == t,
+              onTap: () => state.setMd3Theme(t),
+            );
+          },
+        ),
+
+        const SizedBox(height: 22),
+        const _SectionLabel('自定义颜色'),
+        _Card(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      // 实时预览：用当前 HSL 推导出的 primary
+                      Container(
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          color: _seed,
+                          borderRadius: BorderRadius.circular(9),
+                          border: Border.all(color: AppTheme.outline),
+                        ),
+                      ),
+                      const SizedBox(width: 11),
+                      Expanded(
+                        child: Text(
+                          hasCustom ? '正在使用自定义颜色' : '调整后点「应用」生效',
+                          style: AppTheme.caption.copyWith(
+                            fontSize: 11.5,
+                            color: hasCustom
+                                ? AppTheme.accent
+                                : AppTheme.textTertiary,
+                          ),
+                        ),
+                      ),
+                      if (hasCustom)
+                        TextButton(
+                          onPressed: () => state.setCustomSeed(null),
+                          child: const Text('恢复预设', style: TextStyle(fontSize: 12)),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  _HslSlider(
+                    label: '色相',
+                    value: _hue,
+                    max: 360,
+                    display: '${_hue.toStringAsFixed(0)}°',
+                    gradient: const [
+                      Color(0xFFFF0000),
+                      Color(0xFFFFFF00),
+                      Color(0xFF00FF00),
+                      Color(0xFF00FFFF),
+                      Color(0xFF0000FF),
+                      Color(0xFFFF00FF),
+                      Color(0xFFFF0000),
+                    ],
+                    onChanged: (v) => setState(() => _hue = v),
+                  ),
+                  _HslSlider(
+                    label: '饱和度',
+                    value: _saturation,
+                    max: 1,
+                    display: '${(_saturation * 100).toStringAsFixed(0)}%',
+                    gradient: [
+                      HSLColor.fromAHSL(1, _hue, 0, _lightness).toColor(),
+                      HSLColor.fromAHSL(1, _hue, 1, _lightness).toColor(),
+                    ],
+                    onChanged: (v) => setState(() => _saturation = v),
+                  ),
+                  _HslSlider(
+                    label: '明度',
+                    value: _lightness,
+                    max: 1,
+                    display: '${(_lightness * 100).toStringAsFixed(0)}%',
+                    gradient: [
+                      HSLColor.fromAHSL(1, _hue, _saturation, 0.1).toColor(),
+                      HSLColor.fromAHSL(1, _hue, _saturation, 0.5).toColor(),
+                      HSLColor.fromAHSL(1, _hue, _saturation, 0.9).toColor(),
+                    ],
+                    onChanged: (v) => setState(() => _lightness = v),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: _apply,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 44),
+                      ),
+                      child: const Text('应用'),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                ],
+              ),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 20),
+        const _SectionLabel('交互'),
+        _Card(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+              child: Row(
+                children: [
+                  Icon(Icons.swipe_right_alt_rounded,
+                      size: 19, color: AppTheme.textSecondary),
+                  const SizedBox(width: 13),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('预测性返回手势',
+                            style: AppTheme.body.copyWith(fontSize: 14)),
+                        const SizedBox(height: 3),
+                        Text(
+                          '返回时显示跟手的预览动画（Android 13+）。'
+                          '个别机型上与侧滑冲突时可以关掉。',
+                          style: AppTheme.caption.copyWith(
+                            fontSize: 10.5,
+                            height: 1.55,
+                            color: AppTheme.textTertiary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Switch(
+                    value: state.predictiveBack,
+                    onChanged: (v) => state.setPredictiveBack(v),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 10),
+      child: Text(
+        text,
+        style: AppTheme.caption.copyWith(
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.4,
+          color: AppTheme.textTertiary,
+        ),
+      ),
+    );
+  }
+}
+
+class _Card extends StatelessWidget {
+  const _Card({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.outline),
+      ),
+      child: Column(children: children),
+    );
+  }
+}
+
+class _ModeTile extends StatelessWidget {
+  const _ModeTile({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
+        child: Row(
+          children: [
+            Icon(icon, size: 19, color: AppTheme.textSecondary),
+            const SizedBox(width: 13),
+            Expanded(
+              child: Text(label, style: AppTheme.body.copyWith(fontSize: 14)),
+            ),
+            if (selected)
+              Icon(Icons.check_rounded, size: 19, color: AppTheme.accent),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 一个主题色卡：显示该种子色推导出的三色预览。
+class _ThemeSwatch extends StatelessWidget {
+  const _ThemeSwatch({
+    required this.theme,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final Md3Theme theme;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = AppTheme.isDark;
+    final s = Md3Scheme.fromSeed(theme.seed, dark: dark);
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        decoration: BoxDecoration(
+          color: s.surfaceContainer,
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(
+            color: selected ? s.primary : AppTheme.outline,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        padding: const EdgeInsets.all(9),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            // 三色条：primary / container / surface
+            Row(
+              children: [
+                _dot(s.primary),
+                const SizedBox(width: 3),
+                _dot(s.primaryContainer),
+                const SizedBox(width: 3),
+                _dot(s.surfaceVariant),
+              ],
+            ),
+            const Spacer(),
+            Text(
+              theme.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: s.onSurface,
+              ),
+            ),
+            if (selected)
+              Icon(Icons.check_circle_rounded, size: 14, color: s.primary),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _dot(Color c) => Container(
+        width: 13,
+        height: 13,
+        decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+      );
+}
+
+/// 带渐变底条的滑杆，直观显示当前调的是哪一段。
+class _HslSlider extends StatelessWidget {
+  const _HslSlider({
+    required this.label,
+    required this.value,
+    required this.max,
+    required this.display,
+    required this.gradient,
+    required this.onChanged,
+  });
+
+  final String label;
+  final double value;
+  final double max;
+  final String display;
+  final List<Color> gradient;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(label, style: AppTheme.caption.copyWith(fontSize: 11.5)),
+            const Spacer(),
+            Text(
+              display,
+              style: AppTheme.caption.copyWith(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.accent,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Stack(
+          alignment: Alignment.center,
+          children: [
+            // 渐变底条
+            Container(
+              height: 6,
+              margin: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(3),
+                gradient: LinearGradient(colors: gradient),
+              ),
+            ),
+            SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackHeight: 6,
+                activeTrackColor: Colors.transparent,
+                inactiveTrackColor: Colors.transparent,
+                thumbColor: Colors.white,
+                overlayShape: SliderComponentShape.noOverlay,
+                thumbShape: const RoundSliderThumbShape(
+                  enabledThumbRadius: 8,
+                  elevation: 2,
+                ),
+              ),
+              child: Slider(
+                value: value.clamp(0, max),
+                max: max,
+                onChanged: onChanged,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}

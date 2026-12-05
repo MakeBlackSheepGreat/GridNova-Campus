@@ -56,6 +56,9 @@ class AppSettings {
     this.backgroundImagePath,
     this.backgroundImageOpacity = 0.18,
     this.backgroundImageBlur = 0.0,
+    this.md3Theme = 'defaultBlue',
+    this.customSeedColor,
+    this.predictiveBack = true,
   });
 
   /// 当前展示的学期 id。
@@ -161,6 +164,18 @@ class AppSettings {
   /// 背景图模糊半径（0 ~ 20），越大越不抢视线。
   final double backgroundImageBlur;
 
+  /// MD3 主题风格名（Md3Theme.name）。
+  final String md3Theme;
+
+  /// 自定义种子色 ARGB。非 null 时优先于 [md3Theme]。
+  final int? customSeedColor;
+
+  /// 是否启用预测性返回手势（Android 13+）。
+  ///
+  /// 开启后返回手势会有跟手的预览动画。默认开启，
+  /// 但个别机型（尤其国产 ROM）上可能与侧滑冲突，允许关掉。
+  final bool predictiveBack;
+
   AppSettings copyWith({
     String? activeSemesterId,
     int? manualWeek,
@@ -195,6 +210,10 @@ class AppSettings {
     bool clearBackgroundImage = false,
     double? backgroundImageOpacity,
     double? backgroundImageBlur,
+    String? md3Theme,
+    int? customSeedColor,
+    bool clearCustomSeed = false,
+    bool? predictiveBack,
   }) =>
       AppSettings(
         activeSemesterId: activeSemesterId ?? this.activeSemesterId,
@@ -233,6 +252,11 @@ class AppSettings {
         backgroundImageOpacity:
             backgroundImageOpacity ?? this.backgroundImageOpacity,
         backgroundImageBlur: backgroundImageBlur ?? this.backgroundImageBlur,
+        md3Theme: md3Theme ?? this.md3Theme,
+        customSeedColor: clearCustomSeed
+            ? null
+            : (customSeedColor ?? this.customSeedColor),
+        predictiveBack: predictiveBack ?? this.predictiveBack,
       );
 
   Map<String, dynamic> toJson() => {
@@ -267,6 +291,9 @@ class AppSettings {
         'backgroundImagePath': backgroundImagePath,
         'backgroundImageOpacity': backgroundImageOpacity,
         'backgroundImageBlur': backgroundImageBlur,
+        'md3Theme': md3Theme,
+        'customSeedColor': customSeedColor,
+        'predictiveBack': predictiveBack,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -307,6 +334,9 @@ class AppSettings {
             (json['backgroundImageOpacity'] as num?)?.toDouble() ?? 0.18,
         backgroundImageBlur:
             (json['backgroundImageBlur'] as num?)?.toDouble() ?? 0.0,
+        md3Theme: json['md3Theme'] as String? ?? 'defaultBlue',
+        customSeedColor: (json['customSeedColor'] as num?)?.toInt(),
+        predictiveBack: json['predictiveBack'] as bool? ?? true,
       );
 }
 

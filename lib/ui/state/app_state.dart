@@ -6,6 +6,7 @@ library;
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
@@ -122,6 +123,9 @@ class AppState extends ChangeNotifier {
       activePalette =
           CoursePalette.fromName(v.document!.settings.coursePalette);
       cardTextMode = v.document!.settings.cardTextMode;
+      activeMd3Theme = Md3Theme.fromName(v.document!.settings.md3Theme);
+      final seed = v.document!.settings.customSeedColor;
+      customSeedColor = seed == null ? null : Color(seed);
       _vaultState = VaultState.unlocked;
       _seedDefaultSources();
       await v.save();
@@ -244,6 +248,11 @@ class AppState extends ChangeNotifier {
 
   String get themeMode => _repository?.document.settings.themeMode ?? 'light';
 
+  /// 切换明暗模式（light / dark / system）。
+  Future<void> setThemeMode(String mode) async {
+    await updateAppearance(themeMode: mode);
+  }
+
   /// 全局字号缩放。
   double get fontScale => _repository?.document.settings.fontScale ?? 1.0;
 
@@ -310,6 +319,57 @@ class AppState extends ChangeNotifier {
   /// 当前课程配色方案。
   CoursePalette get coursePalette =>
       CoursePalette.fromName(_repository?.document.settings.coursePalette);
+
+  /// 当前 MD3 主题。
+  Md3Theme get md3Theme =>
+      Md3Theme.fromName(_repository?.document.settings.md3Theme);
+
+  /// 自定义种子色（null 表示用预设主题的种子）。
+  Color? get customSeedColorValue {
+    final v = _repository?.document.settings.customSeedColor;
+    return v == null ? null : Color(v);
+  }
+
+  /// 是否启用预测性返回手势。
+  bool get predictiveBack =>
+      _repository?.document.settings.predictiveBack ?? true;
+
+  /// 切换 MD3 主题风格。
+  Future<void> setMd3Theme(Md3Theme theme) async {
+    final repo = _repository;
+    if (repo == null) return;
+    repo.document.settings = repo.document.settings.copyWith(
+      md3Theme: theme.name,
+      clearCustomSeed: true,
+    );
+    activeMd3Theme = theme;
+    customSeedColor = null;
+    notifyListeners();
+    await _vault?.save();
+  }
+
+  /// 设置自定义种子色。传 null 表示恢复预设主题。
+  Future<void> setCustomSeed(Color? seed) async {
+    final repo = _repository;
+    if (repo == null) return;
+    repo.document.settings = repo.document.settings.copyWith(
+      customSeedColor: seed?.toARGB32(),
+      clearCustomSeed: seed == null,
+    );
+    customSeedColor = seed;
+    notifyListeners();
+    await _vault?.save();
+  }
+
+  /// 切换预测性返回手势。
+  Future<void> setPredictiveBack(bool on) async {
+    final repo = _repository;
+    if (repo == null) return;
+    repo.document.settings =
+        repo.document.settings.copyWith(predictiveBack: on);
+    notifyListeners();
+    await _vault?.save();
+  }
 
   /// 课表背景图路径。
   String? get backgroundImagePath =>

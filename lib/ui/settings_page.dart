@@ -15,6 +15,7 @@ import '../debug/debug_recorder.dart';
 import '../data/vault.dart';
 import 'state/app_state.dart';
 import 'sources_page.dart';
+import 'theme_page.dart';
 import 'theme.dart';
 import 'widgets/about_dialog.dart';
 import 'widgets/empty_state.dart';
@@ -115,12 +116,9 @@ class SettingsPage extends StatelessWidget {
             _Tile(
               icon: Icons.brightness_6_outlined,
               title: '主题',
-              subtitle: switch (state.themeMode) {
-                'light' => '浅色',
-                'dark' => '深色',
-                _ => '跟随系统',
-              },
-              onTap: () => _pickTheme(context, state),
+              subtitle:
+                  '${state.md3Theme.label} · ${_themeLabel(state.themeMode)}',
+              onTap: () => showThemePage(context),
             ),
             _Divider(),
             Padding(
@@ -423,58 +421,12 @@ class SettingsPage extends StatelessWidget {
                 : '${diff.inDays} 天前';
     return '$masked · 上次同步 $ago';
   }
-  /// 选择主题模式（浅色 / 深色 / 跟随系统）。
-  Future<void> _pickTheme(BuildContext context, AppState state) async {
-    final options = <(String, String, IconData)>[
-      ('light', '浅色', Icons.light_mode_outlined),
-      ('dark', '深色', Icons.dark_mode_outlined),
-      ('system', '跟随系统', Icons.brightness_auto_outlined),
-    ];
-
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) => Container(
-        decoration: BoxDecoration(
-          color: AppTheme.surfaceHigh,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-        ),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(left: 4, bottom: 12),
-              child: Text('主题', style: AppTheme.title.copyWith(fontSize: 16)),
-            ),
-            for (final (value, label, icon) in options)
-              InkWell(
-                onTap: () => Navigator.of(sheetContext).pop(value),
-                borderRadius: BorderRadius.circular(10),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 8, vertical: 13),
-                  child: Row(
-                    children: [
-                      Icon(icon, size: 20, color: AppTheme.textSecondary),
-                      const SizedBox(width: 14),
-                      Text(label, style: AppTheme.body.copyWith(fontSize: 14.5)),
-                      const Spacer(),
-                      if (state.themeMode == value)
-                        Icon(Icons.check_rounded,
-                            size: 19, color: AppTheme.accent),
-                    ],
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-
-    if (picked != null) state.updateAppearance(themeMode: picked);
-  }
+  /// 明暗模式的中文名。
+  String _themeLabel(String mode) => switch (mode) {
+        'light' => '浅色',
+        'dark' => '深色',
+        _ => '跟随系统',
+      };
 
   Future<void> _pickAutoLock(BuildContext context, AppState state, AppSettings settings) async {
     final value = await showModalBottomSheet<int>(

@@ -67,8 +67,10 @@ class SwustBlackApp extends StatelessWidget {
           title: 'SWUST Black',
           debugShowCheckedModeBanner: false,
           themeMode: mode,
-          darkTheme: AppTheme.dark(accentColor: accent),
-          theme: AppTheme.light(accentColor: accent),
+          darkTheme: AppTheme.dark(
+              accentColor: accent, predictiveBack: state.predictiveBack),
+          theme: AppTheme.light(
+              accentColor: accent, predictiveBack: state.predictiveBack),
           home: const _Root(),
           builder: (context, child) {
             // 字号缩放：用户设置值 × 系统无障碍缩放，相乘后再夹紧，
