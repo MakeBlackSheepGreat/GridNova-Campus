@@ -11,6 +11,7 @@ library;
 import 'dart:io';
 import 'dart:ui' show ImageFilter;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -52,11 +53,26 @@ class _TimetablePageState extends State<TimetablePage>
   /// 表现为「滑过一半时卡一下」。ValueNotifier 只通知订阅它的组件。
   late final ValueNotifier<int> _displayWeek;
 
+  /// PageView 的实时横向位移（像素，相对当前页）。
+  ///
+  /// 时间栏在每一页内部，会跟着 PageView 一起滑。
+  /// 用这个值反向平移即可把它固定在左边，
+  /// 不需要改动 Row/Expanded 的嵌套（那样容易把布局搞乱）。
+  final ValueNotifier<double> _pageShift = ValueNotifier<double>(0);
+
   @override
   void initState() {
     super.initState();
     _pageController = PageController();
     _displayWeek = ValueNotifier<int>(1);
+    // 时间栏反向补偿用：记录 PageView 的连续位移。
+    _pageController.addListener(() {
+      final page = _pageController.page;
+      if (page == null) return;
+      final base = (_displayWeek.value - 1).toDouble();
+      final w = MediaQuery.maybeOf(context)?.size.width ?? 0;
+      _pageShift.value = (page - base) * w;
+    });
     // 首帧后跳到当前周，避免总是从第 1 周开始
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -301,6 +317,7 @@ class _TimetablePageState extends State<TimetablePage>
                     slotHeight: slotHeight,
                     bandGap: bandGap,
                     gutterWidth: gutterWidth,
+                    shift: _pageShift,
                     contentWidth: contentWidth,
                     totalHeight: totalHeight,
                     slotCount: schedule.slotCount,
@@ -600,6 +617,7 @@ class _WeekPage extends StatelessWidget {
     required this.slotHeight,
     required this.bandGap,
     required this.gutterWidth,
+    required this.shift,
     required this.contentWidth,
     required this.totalHeight,
     required this.slotCount,
@@ -620,6 +638,9 @@ class _WeekPage extends StatelessWidget {
   final double slotHeight;
   final double bandGap;
   final double gutterWidth;
+
+  /// PageView 的实时横向位移，用于把时间栏反向平移固定住。
+  final ValueListenable<double> shift;
   final double contentWidth;
   final double totalHeight;
 
@@ -659,14 +680,22 @@ class _WeekPage extends StatelessWidget {
         return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // 时间栏固定：用 Transform 反向平移抵消 PageView 的滑动。
             SizedBox(
               width: gutterWidth,
               height: total,
-              child: SlotGutter(
-                schedule: schedule,
-                slotHeight: h,
-                bandGap: bandGap,
-                showTime: showTimeInGutter,
+              child: ValueListenableBuilder<double>(
+                valueListenable: shift,
+                builder: (context, dx, child) => Transform.translate(
+                  offset: Offset(dx, 0),
+                  child: child,
+                ),
+                child: SlotGutter(
+                  schedule: schedule,
+                  slotHeight: h,
+                  bandGap: bandGap,
+                  showTime: showTimeInGutter,
+                ),
               ),
             ),
             Expanded(
