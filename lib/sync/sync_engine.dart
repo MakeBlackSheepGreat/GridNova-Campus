@@ -324,6 +324,12 @@ class SyncEngine {
     /// true = 全量（遍历历史学期），false = 轻量（只抓当前学期）。
     bool full = true,
   }) async {
+    // 每轮同步换一组随机浏览器标识。
+    //
+    // 整轮复用同一组：CAS 认证会种 Cookie，同一会话内换 UA
+    // 会让部分系统判定会话异常。随机只在「每轮开始时」发生。
+    CasConfig.rollUserAgents();
+
     final repository = repo;
     if (repository == null) {
       return SyncOutcome([

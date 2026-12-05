@@ -6,9 +6,8 @@ library;
 
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui' show Color;
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -90,6 +89,49 @@ class AppState extends ChangeNotifier {
 
     _initialized = true;
     notifyListeners();
+
+    // 每周首次启动做一次静默轻量同步。
+    //
+    // 延后 3 秒而不是首帧后立刻跑：
+    //   1. 不阻塞首屏渲染与用户操作
+    //   2. 避免和测试里临时目录的创建/清理竞争
+    // 失败静默——用户没有主动触发，不该弹错误。
+    Future<void>.delayed(const Duration(seconds: 3), () {
+      if (!_initialized) return;
+      _maybeAutoSync();
+    });
+  }
+
+  /// 每周首次启动的静默轻量同步。
+  ///
+  /// 只在「这一周还没自动同步过」时跑一次，避免频繁请求学校服务器。
+  /// 失败静默——用户没有主动触发，不该弹错误。
+  Future<void> _maybeAutoSync() async {
+    final repo = _repository;
+    if (repo == null) return;
+    if (!isAuthenticated) return; // 没登录就不必尝试
+    if (busy) return;
+
+    final sem = semester;
+    if (sem == null) return;
+
+    final marker = '${sem.id}:$currentWeek';
+    if (repo.document.settings.lastAutoSyncWeek == marker) {
+      // 这一周已经同步过
+      return;
+    }
+
+    // 先记录标记再同步：即使同步失败，也不要在这一周反复重试，
+    // 否则每次启动都打一轮请求，反而增加服务器压力。
+    repo.document.settings =
+        repo.document.settings.copyWith(lastAutoSyncWeek: marker);
+    await _vault?.save();
+
+    try {
+      await sync(full: false); // 轻量：只刷当前学期
+    } catch (e) {
+      debugPrint('[auto-sync] 静默同步失败: $e');
+    }
   }
 
   Future<Directory> _resolveDir() async {

@@ -164,6 +164,7 @@ class AppSettings {
     // ── 日历 ──
     this.calendarExportEnabled = false,
     this.calendarId,
+    this.lastAutoSyncWeek,
   });
 
   /// 当前展示的学期 id。
@@ -356,6 +357,12 @@ class AppSettings {
   /// 导出到的日历 id。
   final String? calendarId;
 
+  /// 上次自动后台同步时的「学年-周」标识，例如 `2026-2027-1:14`。
+  ///
+  /// 用来判断这一周是否已经自动同步过——每周只在首次启动时跑一次，
+  /// 避免频繁请求学校服务器。
+  final String? lastAutoSyncWeek;
+
   /// 是否已把「默认不显示周末」的旧值纠正过来。
   ///
   /// 早期版本构造函数默认 false、fromJson 默认 true，两处不一致，
@@ -434,6 +441,7 @@ class AppSettings {
     bool? liveUpdatesEnabled,
     bool? calendarExportEnabled,
     String? calendarId,
+    String? lastAutoSyncWeek,
   }) =>
       AppSettings(
         activeSemesterId: activeSemesterId ?? this.activeSemesterId,
@@ -506,6 +514,7 @@ class AppSettings {
         liveUpdatesEnabled: liveUpdatesEnabled ?? this.liveUpdatesEnabled,
         calendarExportEnabled: calendarExportEnabled ?? this.calendarExportEnabled,
         calendarId: calendarId ?? this.calendarId,
+        lastAutoSyncWeek: lastAutoSyncWeek ?? this.lastAutoSyncWeek,
       );
 
   Map<String, dynamic> toJson() => {
@@ -569,6 +578,7 @@ class AppSettings {
         'liveUpdatesEnabled': liveUpdatesEnabled,
         'calendarExportEnabled': calendarExportEnabled,
         'calendarId': calendarId,
+        'lastAutoSyncWeek': lastAutoSyncWeek,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -645,6 +655,7 @@ class AppSettings {
         liveUpdatesEnabled: json['liveUpdatesEnabled'] as bool? ?? true,
         calendarExportEnabled: json['calendarExportEnabled'] as bool? ?? false,
         calendarId: json['calendarId'] as String?,
+        lastAutoSyncWeek: json['lastAutoSyncWeek'] as String?,
       );
 }
 

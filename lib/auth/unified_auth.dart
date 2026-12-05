@@ -42,6 +42,7 @@ import '../fetch/adapter.dart';
 import '../fetch/parsers.dart';
 import '../debug/debug_recorder.dart';
 import '../net/session.dart';
+import 'user_agents.dart';
 
 /// CAS 站点常量。
 class CasConfig {
@@ -63,14 +64,27 @@ class CasConfig {
   static const String smsCodePath = '/authserver/getDynamicCode';
 
   /// 移动端 UA：只有它才会让服务端渲染出手机号登录表单。
-  static const String mobileUserAgent =
+  ///
+  /// 从 [user_agents.dart] 的池子里取。默认是固定值，
+  /// 每次同步开始时由 SyncEngine 调 [rollUserAgents] 换成随机的一组。
+  static String mobileUserAgent =
       'Mozilla/5.0 (Linux; Android 13; NX302J) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36';
 
   /// 桌面端 UA：业务系统用它拿桌面版页面。
-  static const String desktopUserAgent =
+  static String desktopUserAgent =
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+
+  /// 换一组随机的浏览器标识。
+  ///
+  /// 在**每次同步开始时**调用一次，整轮同步复用同一组——
+  /// 同一会话内换 UA 会让部分系统判定会话异常。
+  static void rollUserAgents() {
+    final ua = SyncUserAgents.roll();
+    mobileUserAgent = ua.mobile;
+    desktopUserAgent = ua.desktop;
+  }
 }
 
 /// 短信发送结果。

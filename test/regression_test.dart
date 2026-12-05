@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:swust_black/core/swust_time.dart';
 import 'package:swust_black/data/models.dart';
 import 'package:swust_black/data/repository.dart';
+import 'package:swust_black/auth/user_agents.dart';
 import 'package:swust_black/data/vault.dart';
 import 'package:swust_black/fetch/adapter.dart';
 import 'package:swust_black/fetch/parsers.dart';
@@ -497,6 +498,51 @@ void main() {
       final s = AppSettings.fromJson({'themeMode': 'light'});
       expect(s.toJson().containsKey('accentColor'), isFalse,
           reason: '废弃字段不应再写进保险库');
+    });
+  });
+
+  group('浏览器标识伪装', () {
+    test('移动端 UA 池足够多样', () {
+      expect(SyncUserAgents.mobileCount, greaterThanOrEqualTo(10),
+          reason: '太少容易被识别成固定指纹');
+    });
+
+    test('桌面端 UA 池足够多样', () {
+      expect(SyncUserAgents.desktopCount, greaterThanOrEqualTo(8));
+    });
+
+    test('随机取值落在池子里且会变化', () {
+      final seen = <String>{};
+      for (var i = 0; i < 200; i++) {
+        final ua = randomMobileUserAgent();
+        expect(ua, contains('Mozilla/5.0'));
+        seen.add(ua);
+      }
+      // 200 次采样应该覆盖到多种，而不是永远同一个
+      expect(seen.length, greaterThan(1));
+    });
+
+    test('移动端 UA 都带 Mobile 标识', () {
+      for (var i = 0; i < 100; i++) {
+        final ua = randomMobileUserAgent();
+        expect(ua.contains('Mobile') || ua.contains('iPhone'),
+            isTrue,
+            reason: '移动端 UA 必须能被 CAS 识别成手机，否则不出短信登录表单');
+      }
+    });
+
+    test('桌面端 UA 不带 Mobile 标识', () {
+      for (var i = 0; i < 100; i++) {
+        final ua = randomDesktopUserAgent();
+        expect(ua.contains('Mobile'), isFalse,
+            reason: '桌面端 UA 带了 Mobile 会让业务系统返回移动版页面');
+      }
+    });
+
+    test('roll 出来的组合两端都非空', () {
+      final ua = SyncUserAgents.roll();
+      expect(ua.mobile, isNotEmpty);
+      expect(ua.desktop, isNotEmpty);
     });
   });
 }
