@@ -358,8 +358,8 @@ class ExamBlock extends StatelessWidget {
               ((c.maxHeight - 6 - reserved) / rowH).floor().clamp(1, 3);
 
           return Padding(
-            // 与 CourseBlock 的内层留白一致（右侧留 2，给滚动条/边框让位）
-            padding: const EdgeInsets.fromLTRB(4, 2, 2, 2),
+            // 左右对称，与 CourseBlock 保持一致
+            padding: const EdgeInsets.fromLTRB(3, 2, 3, 2),
             child: Column(
               // 角标要贴着格子顶部，所以整列从顶部开始排，
               // 不能用 Center——那样角标会跟着内容一起垂直居中。
@@ -416,7 +416,7 @@ class ExamBlock extends StatelessWidget {
                     width: double.infinity,
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
+                      alignment: Alignment.center,
                       child: Text(
                         locText,
                         maxLines: 1,

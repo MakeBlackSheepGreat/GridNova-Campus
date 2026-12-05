@@ -91,7 +91,9 @@ class MiniBlock extends StatelessWidget {
             ? Border(top: BorderSide(color: AppTheme.outline, width: 0.6))
             : null,
       ),
-      padding: const EdgeInsets.fromLTRB(5, 3, 3, 3),
+      // 左右对称：之前是 (5,3,3,3)，加上内层的 (4,2,2,2)，
+      // 合计左 9 右 5，内容整体偏右 4px——就是「格子内容偏心」的来源。
+      padding: const EdgeInsets.fromLTRB(4, 3, 4, 3),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -240,15 +242,24 @@ class CourseBlock extends StatelessWidget {
 
                     // 内容整体垂直居中：课程少时字不会全挤在格子上半截。
                     final content = Padding(
-                      padding: EdgeInsets.fromLTRB(dense ? 3 : 4, 2, 2, 2),
+                      // 与内层一样左右对称
+                      padding: EdgeInsets.fromLTRB(
+                          dense ? 2 : 3, 2, dense ? 2 : 3, 2),
                       child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                          // 内容在格子内水平居中。
+                          //
+                          // 之前是 start（左对齐），加上两层 padding 的
+                          // 不对称，文字明显偏右；就算 padding 对称了，
+                          // 左对齐在窄格子里看起来仍是「贴着左边」，
+                          // 和居中的格子边框不成比例。
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
                               course.name,
                               maxLines: nameRows,
                               overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: nameSize,
                                 height: 1.25,
@@ -279,7 +290,7 @@ class CourseBlock extends StatelessWidget {
                                 width: double.infinity,
                                 child: FittedBox(
                                   fit: BoxFit.scaleDown,
-                                  alignment: Alignment.centerLeft,
+                                  alignment: Alignment.center,
                                   child: Text(
                                     locText,
                                     maxLines: 1,
