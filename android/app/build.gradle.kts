@@ -7,12 +7,29 @@ plugins {
 
 // ── 签名配置 ──────────────────────────────────────────────────
 //
-// 优先级：
-//   1. android/key.properties 存在 → 用里面的正式 keystore
-//   2. 否则 → 退回 debug 签名
+// ## 为什么仓库里直接放了 keystore
 //
-// 退回 debug 签名是为了让 CI（以及没有证书的 fork）也能出可安装的包，
-// 代价是不能上架应用商店。key.properties 已被 .gitignore 排除。
+// 这个应用不上架应用商店，只通过 GitHub Release 分发。
+// 签名的作用只有一个：**保证不同版本能用同一个证书**，
+// 这样用户才能覆盖安装（Android 不允许签名不同的包互相覆盖）。
+//
+// 之前 CI 没有配 ANDROID_KEYSTORE_BASE64，Gradle 每次构建都会在
+// runner 上临时生成一个 debug keystore——导致 v2.0 和 v2.1 的签名
+// 指纹不同（a1f58fdd… vs 3947c386…），v2.1 装不上 v2.0。
+//
+// 现在把 keystore 直接放进仓库（开源分发项目的常见做法），
+// 本地与 CI 都用它，签名永久固定。
+//
+// ## 安全性说明
+//
+// 这个 keystore 的密码是公开的，任何人都能拿它签一个「西科小格子」。
+// 但这不构成风险：
+//   - 不上架商店，不存在「冒充发布」的攻击面
+//   - 应用数据用 AES-256-GCM 加密，密钥在用户设备的系统密钥库里，
+//     签名密钥拿不到任何用户数据
+//   - 真正的完整性保障是 GitHub Release 的 SHA256 校验
+//
+// 如果有人 fork 后自己发版，建议换成自己的 keystore。
 import java.util.Properties
 import java.io.FileInputStream
 
@@ -21,7 +38,14 @@ val keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
-val hasReleaseKeystore = keystorePropertiesFile.exists()
+
+// 优先用 key.properties（本地覆盖 / 自定义），否则用仓库内置的固定 keystore
+val bundledKeystore = file("swust-release.keystore")
+val hasReleaseKeystore = keystorePropertiesFile.exists() || bundledKeystore.exists()
+
+// 内置 keystore 的参数（与 swust-release.keystore 一致）
+val bundledStorePassword = "swustblack2026"
+val bundledKeyAlias = "swust-black"
 
 android {
     namespace = "cn.swust.black"
@@ -53,12 +77,21 @@ android {
     }
 
     signingConfigs {
-        if (hasReleaseKeystore) {
+        if (keystorePropertiesFile.exists()) {
+            // 本地覆盖：key.properties 里指定自己的证书
             create("release") {
                 storeFile = file(keystoreProperties["storeFile"] as String)
                 storePassword = keystoreProperties["storePassword"] as String
                 keyAlias = keystoreProperties["keyAlias"] as String
                 keyPassword = keystoreProperties["keyPassword"] as String
+            }
+        } else if (bundledKeystore.exists()) {
+            // 默认：用仓库内置的固定 keystore，保证签名永久一致
+            create("release") {
+                storeFile = bundledKeystore
+                storePassword = bundledStorePassword
+                keyAlias = bundledKeyAlias
+                keyPassword = bundledStorePassword
             }
         }
     }
