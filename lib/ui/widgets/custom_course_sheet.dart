@@ -39,9 +39,27 @@ class _CustomCourseSheetState extends State<_CustomCourseSheet> {
   int _startSlot = 1;
   int _endSlot = 2;
 
-  /// 上课周次范围（含两端）。null 表示用默认（第 1 周 / 最后一周）。
-  int? _weekFrom = 1;
-  int? _weekTo;
+  /// 选中的周次。可以任意勾选，不必连续——
+  /// 现实里很多课是「上几周停几周」。
+  Set<int> _weeks = {};
+  bool _weeksReady = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // 默认全选。用户不想要某些周再点掉即可。
+    // 用 postFrame 是因为 initState 里还拿不到 Provider 的 context。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _weeksReady) return;
+      final total = context.read<AppState>().totalWeeks;
+      if (total > 0) {
+        setState(() {
+          _weeks = {for (var w = 1; w <= total; w++) w};
+          _weeksReady = true;
+        });
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -61,6 +79,10 @@ class _CustomCourseSheetState extends State<_CustomCourseSheet> {
       _toast('结束节次不能早于开始节次');
       return;
     }
+    if (_weeks.isEmpty) {
+      _toast('请至少选择一个上课周次');
+      return;
+    }
 
     final state = context.read<AppState>();
     final ok = await state.addCustomCourse(
@@ -70,7 +92,7 @@ class _CustomCourseSheetState extends State<_CustomCourseSheet> {
       weekday: _weekday,
       startSlot: _startSlot,
       endSlot: _endSlot,
-      weeks: _buildWeeks(state.totalWeeks),
+      weeks: _weeks,
     );
     if (!mounted) return;
     if (ok) {
@@ -152,35 +174,19 @@ class _CustomCourseSheetState extends State<_CustomCourseSheet> {
             ),
             const SizedBox(height: 18),
 
-            // 节次
+            // 节次：直接点选，起止两格
             _Label('节次'),
             const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: _SlotPicker(
-                    label: '开始',
-                    value: _startSlot,
-                    maxSlot: schedule.slotCount,
-                    onChanged: (v) => setState(() {
-                      _startSlot = v;
-                      if (_endSlot < v) _endSlot = v;
-                    }),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _SlotPicker(
-                    label: '结束',
-                    value: _endSlot,
-                    minSlot: _startSlot,
-                    maxSlot: schedule.slotCount,
-                    onChanged: (v) => setState(() => _endSlot = v),
-                  ),
-                ),
-              ],
+            _SlotRangePicker(
+              slotCount: schedule.slotCount,
+              start: _startSlot,
+              end: _endSlot,
+              onChanged: (a, b) => setState(() {
+                _startSlot = a;
+                _endSlot = b;
+              }),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             Text(
               _rangeHint(schedule),
               style: AppTheme.caption.copyWith(
@@ -191,55 +197,50 @@ class _CustomCourseSheetState extends State<_CustomCourseSheet> {
 
             const SizedBox(height: 18),
 
-            // 周次
+            // 周次：可以任意勾选，不必连续。
+            //
+            // 现实里很多课是「上几周停几周」，比如 1-8 周上课、
+            // 9-10 周实习、11-16 周继续。用「从…到…」表达不了，
+            // 所以做成一个个可点的格子。
             Row(
               children: [
                 _Label('上课周次'),
                 const Spacer(),
-                Text(
-                  _weekHint(totalWeeks),
-                  style: AppTheme.caption.copyWith(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.accent,
+                GestureDetector(
+                  onTap: () => setState(() {
+                    _weeks = _weeks.length == totalWeeks
+                        ? <int>{}
+                        : {for (var w = 1; w <= totalWeeks; w++) w};
+                  }),
+                  child: Text(
+                    _weeks.length == totalWeeks
+                        ? '清空'
+                        : '全选',
+                    style: AppTheme.caption.copyWith(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.accent,
+                    ),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: _SlotPicker(
-                    label: '从',
-                    value: _weekFrom ?? 1,
-                    maxSlot: totalWeeks,
-                    onChanged: (v) => setState(() {
-                      _weekFrom = v;
-                      if ((_weekTo ?? totalWeeks) < v) {
-                        _weekTo = v;
-                      }
-                    }),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _SlotPicker(
-                    label: '到',
-                    value: _weekTo ?? totalWeeks,
-                    minSlot: _weekFrom ?? 1,
-                    maxSlot: totalWeeks,
-                    onChanged: (v) => setState(() => _weekTo = v),
-                  ),
-                ),
-              ],
+            _WeekPicker(
+              totalWeeks: totalWeeks,
+              selected: _weeks,
+              onToggle: (w) => setState(() {
+                if (!_weeks.add(w)) _weeks.remove(w);
+              }),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(
-              '默认值表示每周都有',
+              _weekHint(totalWeeks),
               style: AppTheme.caption.copyWith(
                 fontSize: 10.5,
-                color: AppTheme.textTertiary,
+                color: _weeks.isEmpty
+                    ? AppTheme.warning
+                    : AppTheme.textTertiary,
               ),
             ),
             const SizedBox(height: 22),
@@ -273,23 +274,15 @@ class _CustomCourseSheetState extends State<_CustomCourseSheet> {
     );
   }
 
-  /// 由范围生成周次集合。
-  ///
-  /// 空集合表示「每周都有」（inWeek 对空集合返回 true）。
-  Set<int> _buildWeeks(int totalWeeks) {
-    final from = _weekFrom ?? 1;
-    final to = _weekTo ?? totalWeeks;
-    if (from <= 1 && to >= totalWeeks) return const {};
-    return {for (var w = from; w <= to && w <= totalWeeks; w++) w};
-  }
-
   /// 周次的展示文本。
   String _weekHint(int totalWeeks) {
-    final from = _weekFrom ?? 1;
-    final to = _weekTo ?? totalWeeks;
-    if (from <= 1 && to >= totalWeeks) return '每周';
-    if (from == to) return '第 $from 周';
-    return '第 $from - $to 周';
+    if (_weeks.isEmpty) return '请至少选一周';
+    if (_weeks.length == totalWeeks) return '每周都有（共 $totalWeeks 周）';
+    final sorted = _weeks.toList()..sort();
+    if (sorted.length <= 8) {
+      return '第 ${sorted.join('、')} 周';
+    }
+    return '已选 ${sorted.length} 周（${sorted.first}~${sorted.last} 之间）';
   }
   /// 把选中的节次换算成时间范围，让用户确认没选错。
   String _rangeHint(Schedule schedule) {
@@ -299,6 +292,136 @@ class _CustomCourseSheetState extends State<_CustomCourseSheet> {
   }
 }
 
+/// 节次选择：点开始和结束两格，中间自动连起来。
+class _SlotRangePicker extends StatelessWidget {
+  const _SlotRangePicker({
+    required this.slotCount,
+    required this.start,
+    required this.end,
+    required this.onChanged,
+  });
+
+  final int slotCount;
+  final int start;
+  final int end;
+  final void Function(int start, int end) onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (var i = 1; i <= slotCount; i++)
+          GestureDetector(
+            onTap: () {
+              HapticFeedback.selectionClick();
+              // 点在已选范围内：重设起点；点在范围外：扩展范围
+              if (i < start) {
+                onChanged(i, end);
+              } else if (i > end) {
+                onChanged(start, i);
+              } else if (i == start && i != end) {
+                onChanged(i + 1, end);
+              } else if (i == end && i != start) {
+                onChanged(start, i - 1);
+              } else {
+                onChanged(i, i);
+              }
+            },
+            child: Container(
+              width: 38,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: i >= start && i <= end
+                    ? AppTheme.accent
+                    : AppTheme.surface,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: i >= start && i <= end
+                      ? AppTheme.accent
+                      : AppTheme.outline,
+                ),
+              ),
+              child: Text(
+                '$i',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: i >= start && i <= end
+                      ? FontWeight.w700
+                      : FontWeight.w400,
+                  color: i >= start && i <= end
+                      ? Colors.white
+                      : AppTheme.textSecondary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// 周次选择：一格一周，可任意勾选，不要求连续。
+class _WeekPicker extends StatelessWidget {
+  const _WeekPicker({
+    required this.totalWeeks,
+    required this.selected,
+    required this.onToggle,
+  });
+
+  final int totalWeeks;
+  final Set<int> selected;
+  final ValueChanged<int> onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 5,
+      runSpacing: 5,
+      children: [
+        for (var w = 1; w <= totalWeeks; w++)
+          GestureDetector(
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onToggle(w);
+            },
+            child: Container(
+              width: 34,
+              height: 32,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: selected.contains(w)
+                    ? AppTheme.accent
+                    : AppTheme.surface,
+                borderRadius: BorderRadius.circular(7),
+                border: Border.all(
+                  color: selected.contains(w)
+                      ? AppTheme.accent
+                      : AppTheme.outline,
+                ),
+              ),
+              child: Text(
+                '$w',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: selected.contains(w)
+                      ? FontWeight.w700
+                      : FontWeight.w400,
+                  color: selected.contains(w)
+                      ? Colors.white
+                      : AppTheme.textTertiary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
 class _Label extends StatelessWidget {
   const _Label(this.text);
   final String text;
@@ -395,98 +518,6 @@ class _Chip extends StatelessWidget {
             fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
             color: selected ? Colors.white : AppTheme.textSecondary,
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SlotPicker extends StatelessWidget {
-  const _SlotPicker({
-    required this.label,
-    required this.value,
-    required this.onChanged,
-    required this.maxSlot,
-    this.minSlot = 1,
-  });
-
-  final String label;
-  final int value;
-  final int minSlot;
-  final int maxSlot;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Text(label, style: AppTheme.caption.copyWith(fontSize: 12)),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Container(
-            height: 40,
-            decoration: BoxDecoration(
-              color: AppTheme.surface,
-              borderRadius: BorderRadius.circular(9),
-              border: Border.all(color: AppTheme.outline),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                _StepButton(
-                  icon: Icons.remove_rounded,
-                  onTap: value > minSlot
-                      ? () {
-                          HapticFeedback.selectionClick();
-                          onChanged(value - 1);
-                        }
-                      : null,
-                ),
-                Text(
-                  '$value',
-                  style: AppTheme.body.copyWith(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                _StepButton(
-                  icon: Icons.add_rounded,
-                  onTap: value < maxSlot
-                      ? () {
-                          HapticFeedback.selectionClick();
-                          onChanged(value + 1);
-                        }
-                      : null,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _StepButton extends StatelessWidget {
-  const _StepButton({required this.icon, this.onTap});
-
-  final IconData icon;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: SizedBox(
-        width: 36,
-        height: 40,
-        child: Icon(
-          icon,
-          size: 17,
-          color: onTap == null
-              ? AppTheme.textTertiary.withValues(alpha: 0.35)
-              : AppTheme.textSecondary,
         ),
       ),
     );
