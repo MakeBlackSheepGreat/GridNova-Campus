@@ -236,9 +236,13 @@ class GridBackground extends StatelessWidget {
               Positioned(
                 left: 0,
                 right: 0,
-                top: slotOffset(i, slotHeight, bandGap) +
-                    slotHeight -
-                    0.5,
+                // 第 i 节的底边 = 第 i+1 节的顶部。
+                //
+                // 之前写的是 slotOffset(i) + slotHeight——那只在
+                // 「第 i 节后面没有分带」时才对。第 4、8 节后面有
+                // bandGap，那条线就比格子边界少了 8px，
+                // 于是格子看起来「越过了虚线」。
+                top: slotOffset(i + 1, slotHeight, bandGap) - 0.5,
                 child: DashLine(
                   color: AppTheme.outline.withValues(
                     alpha: (i == 4 || i == 8) ? 0.55 : 0.32,
