@@ -589,16 +589,33 @@ class _TimetablePageState extends State<TimetablePage>
       // 只画 1 节会让它看起来像普通一节课，和课程混在一起分不清。
       final span = (slot + 1 <= schedule.slotCount) ? 2 : 1;
 
+      // 与课程块用完全相同的定位与留白参数。
+      //
+      // 之前这里写死 left +1 / width -2 / top +1 / height -2，
+      // 而课程块用的是 columnGap 与内层 Padding(1.5)——两套参数
+      // 导致考试格子比课程格子窄、矮，内容还容易溢出。
       final top = slotOffset(slot, slotHeight, bandGap);
       final bottom = slotOffset(slot + span, slotHeight, bandGap);
+      final gap = state.columnGap;
       out.add(Positioned(
-        left: (day - 1) * colWidth + 1,
-        top: top + 1,
-        width: colWidth - 2,
-        height: bottom - top - 2,
-        child: ExamBlock(
-          exam: e,
-          onTap: () => _openExamDetail(context, e),
+        left: (day - 1) * colWidth + gap,
+        top: top,
+        width: colWidth - gap * 2,
+        height: bottom - top,
+        // 与课程块一致：间隙靠 Padding 制造，不影响 Positioned 边界
+        child: Padding(
+          padding: const EdgeInsets.all(1.5),
+          child: ExamBlock(
+            exam: e,
+            onTap: () => _openExamDetail(context, e),
+            // 与课程格子用完全相同的参数，只多一个「考试」角标。
+            nameFontSize: state.courseFontSize,
+            locationFontSize: state.locationFontSize,
+            opacity: state.cardOpacity,
+            borderWidth: state.cardBorderWidth,
+            centerContent: state.centerCardContent,
+            colorSeed: e.courseName.hashCode,
+          ),
         ),
       ));
     }

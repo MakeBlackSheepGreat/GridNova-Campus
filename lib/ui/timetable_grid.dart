@@ -318,6 +318,7 @@ class ExamBlock extends StatelessWidget {
           // 与 CourseBlock 完全相同的字号推导。
           // CourseBlock 会按可用宽度把字号缩到 0.6~1.0 倍，
           // 这里之前直接用原始值，所以考试格子的字明显大一圈。
+          // 与 CourseBlock 一致：扣掉左右 padding（4 + 2）再留 2px 余量
           final usable = c.maxWidth - 8;
           final fitChars = usable / nameFontSize;
           final nameScale =
@@ -340,38 +341,49 @@ class ExamBlock extends StatelessWidget {
           final locSize =
               hasLoc ? fitLoc(locationFontSize, 6.5) : locationFontSize;
 
+          // 角标占的固定高度（含下方间距）。
+          const badgeH = 14.0;
+          // 格子太矮就不显示角标，否则它会把课程名挤出去。
+          // 单节课的格子高度约 40~50，两节约 90~100。
+          final showBadge = c.maxHeight >= 56;
+
           final rowH = nameSize * 1.25;
-          final reserved = hasLoc ? locSize * 1.25 + 2 : 0;
+          final reserved =
+              (hasLoc ? locSize * 1.25 + 2 : 0) + (showBadge ? badgeH : 0);
           final nameRows =
               ((c.maxHeight - 6 - reserved) / rowH).floor().clamp(1, 3);
+
           return Padding(
-            padding: const EdgeInsets.fromLTRB(4, 2, 4, 2),
+            // 与 CourseBlock 的内层留白一致（右侧留 2，给滚动条/边框让位）
+            padding: const EdgeInsets.fromLTRB(4, 2, 2, 2),
             child: Center(
               child: Column(
               crossAxisAlignment: CrossAxisAlignment.center,
               mainAxisSize: MainAxisSize.min,
               children: [
-                // 「考试」角标：左右居中
-                Center(
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
-                    decoration: BoxDecoration(
-                      color: colors.border,
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                    child: const Text(
-                      '考试',
-                      style: TextStyle(
-                        fontSize: 7,
-                        height: 1.1,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
+                // 「考试」角标：左右居中、位于格子顶部。
+                if (showBadge) ...[
+                  Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 3, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: colors.border,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                      child: const Text(
+                        '考试',
+                        style: TextStyle(
+                          fontSize: 7,
+                          height: 1.1,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 2),
+                  const SizedBox(height: 2),
+                ],
                 // 课程名可伸缩，避免它把地点挤掉。
                 Flexible(
                   child: Text(
