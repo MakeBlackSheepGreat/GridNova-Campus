@@ -17,7 +17,7 @@ import '../theme.dart';
 
 const String kRepoUrl = 'https://github.com/MakeBlackSheepGreat/SWUST-Black';
 const String kAuthor = 'LiteBlackSheep';
-const String kAppVersion = '2.1.2';
+const String kAppVersion = '2.1.3';
 
 /// 「关于」弹窗。
 Future<void> showAboutDialog2(BuildContext context) {

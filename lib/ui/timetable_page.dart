@@ -17,6 +17,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../data/models.dart';
+
 import '../core/swust_time.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
@@ -32,6 +33,11 @@ import 'timetable_cards.dart';
 import 'timetable_grid.dart';
 import 'widgets/week_header.dart';
 
+/// 课表右侧留白。
+///
+/// 周日那一列之前紧贴屏幕边缘，看起来挤。留 2px 让整块课表「透口气」，
+/// 同时保证格子不会因为浮点误差被裁掉最后一条边。
+const double kTimetableRightInset = 2.0;
 class TimetablePage extends StatefulWidget {
   const TimetablePage({super.key, this.onSync});
 
@@ -397,13 +403,13 @@ class _TimetablePageState extends State<TimetablePage>
                     bgBlur: state.backgroundImageBlur,
                     showWeekend: showWeekend,
                     todayColumn: _todayColumn(showWeekend),
-                    buildBlocks: (w, sh) => _buildBlocks(
+                    buildBlocks: (w, sh, wd) => _buildBlocks(
                       state: state,
                       schedule: schedule,
                       days: days,
                       slotHeight: sh,
                       bandGap: bandGap,
-                      totalWidth: contentWidth,
+                      totalWidth: wd,
                       week: w,
                     ),
                   );
@@ -854,7 +860,8 @@ class _WeekPage extends StatelessWidget {
   final double bgOpacity;
   final double bgBlur;
   final bool showWeekend;
-  final List<Widget> Function(int week, double slotHeight) buildBlocks;
+  final List<Widget> Function(int week, double slotHeight, double width)
+      buildBlocks;
   final int? todayColumn;
 
   @override
@@ -872,6 +879,15 @@ class _WeekPage extends StatelessWidget {
         final available = box.maxHeight - 2; // 留 2px 余量避免浮点溢出
         final h = ((available - bandGap * 2) / slotCount).clamp(14.0, 200.0);
         final total = slotCount * h + bandGap * 2;
+
+        // 用 LayoutBuilder 量到的真实宽度，而不是外层估算的 contentWidth。
+        //
+        // 之前 buildBlocks 收到的是 contentWidth（= 屏宽 - 时间栏），
+        // 而 GridBackground 用 Positioned.fill 铺满**实际**可用宽度。
+        // 两者相差一个右侧留白，于是格子按稍宽的 colWidth 定位，
+        // 每一列都往右多占一点——累积到第 2、3 讲就能看出溢出。
+        final realWidth =
+            (box.maxWidth - gutterWidth - kTimetableRightInset).clamp(0.0, 1e6);
 
         return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -898,7 +914,7 @@ class _WeekPage extends StatelessWidget {
               child: SizedBox(
                 height: total,
                 child: SizedBox(
-                    width: contentWidth,
+                    width: realWidth,
                     height: total,
                     child: Stack(
                       children: [
@@ -923,7 +939,8 @@ class _WeekPage extends StatelessWidget {
                             currentWeek: state.currentWeek,
                           ),
                         ),
-                        ...buildBlocks(week, h),
+                        // buildBlocks 现在拿到的是真实宽度（见上面 realWidth）
+                        ...buildBlocks(week, h, realWidth),
                       ],
                     ),
                   ),

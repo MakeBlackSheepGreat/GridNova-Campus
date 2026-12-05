@@ -356,10 +356,12 @@ class ExamBlock extends StatelessWidget {
           return Padding(
             // 与 CourseBlock 的内层留白一致（右侧留 2，给滚动条/边框让位）
             padding: const EdgeInsets.fromLTRB(4, 2, 2, 2),
-            child: Center(
-              child: Column(
+            child: Column(
+              // 角标要贴着格子顶部，所以整列从顶部开始排，
+              // 不能用 Center——那样角标会跟着内容一起垂直居中。
+              mainAxisAlignment: MainAxisAlignment.start,
               crossAxisAlignment: CrossAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
+              mainAxisSize: MainAxisSize.max,
               children: [
                 // 「考试」角标：左右居中、位于格子顶部。
                 if (showBadge) ...[
@@ -425,7 +427,6 @@ class ExamBlock extends StatelessWidget {
                   ),
                 ],
               ],
-              ),
             ),
           );
         },
