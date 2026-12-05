@@ -623,8 +623,8 @@ class AppTheme {
   static Md3Scheme? get scheme => _heroSeed;
 
 
-  static ThemeData dark({Color? accentColor, bool predictiveBack = true}) {
-    // 同 light：用 MD3 推导出的角色色，不再从 accentColor 重新生成。
+  static ThemeData dark({bool predictiveBack = true}) {
+    // 同 light：用 MD3 推导出的角色色。
     final s = _heroSeed ??
         Md3Scheme.fromSeed(
           customSeedColor ?? activeMd3Theme.seed,
@@ -777,10 +777,8 @@ class AppTheme {
     );
   }
 
-  static ThemeData light({Color? accentColor, bool predictiveBack = true}) {
-    // 用 MD3 推导出的色板，而不是再从 accentColor 生成一次——
-    // 后者会把 AppTheme.apply 算好的角色色整个覆盖掉，
-    // 结果 Scaffold 走 MD3、NavigationBar 走旧色，两套并存。
+  static ThemeData light({bool predictiveBack = true}) {
+    // 用 MD3 推导出的色板。
     final s = _heroSeed ?? Md3Scheme.fromSeed(
       customSeedColor ?? activeMd3Theme.seed,
       dark: false,

@@ -777,7 +777,11 @@ class AppState extends ChangeNotifier {
     await _vault?.save();
   }
 
-  int get accentColor => _repository?.document.settings.accentColor ?? 0xFF4A8DFF;
+  /// 当前强调色。
+  ///
+  /// 从 MD3 色板取，不再读设置里的 accentColor 字段
+  ///（那个字段在 v2.0 之后已废弃并删除）。
+  Color get accentColor => AppTheme.accent;
 
   StudentProfile get profile => _repository?.document.profile ?? const StudentProfile();
 

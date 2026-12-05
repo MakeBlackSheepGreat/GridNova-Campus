@@ -105,7 +105,6 @@ class AppSettings {
     this.showWeekend = true,
     this.autoLockMinutes = 10,
     this.themeMode = 'light',
-    this.accentColor = 0xFF0A84FF,
     this.schedule = Schedule.swust,
     this.density = 'standard',
     this.fontScale = 1.0,
@@ -181,9 +180,6 @@ class AppSettings {
 
   /// dark / light / system。
   final String themeMode;
-
-  /// 主题强调色 ARGB。
-  final int accentColor;
 
   /// 作息时间表（可被用户覆盖）。
   final Schedule schedule;
@@ -380,7 +376,6 @@ class AppSettings {
     bool? showWeekend,
     int? autoLockMinutes,
     String? themeMode,
-    int? accentColor,
     Schedule? schedule,
     String? density,
     double? fontScale,
@@ -446,7 +441,6 @@ class AppSettings {
         showWeekend: showWeekend ?? this.showWeekend,
         autoLockMinutes: autoLockMinutes ?? this.autoLockMinutes,
         themeMode: themeMode ?? this.themeMode,
-        accentColor: accentColor ?? this.accentColor,
         schedule: schedule ?? this.schedule,
         fontScale: fontScale ?? this.fontScale,
         courseFontSize: courseFontSize ?? this.courseFontSize,
@@ -520,7 +514,6 @@ class AppSettings {
         'showWeekend': showWeekend,
         'autoLockMinutes': autoLockMinutes,
         'themeMode': themeMode,
-        'accentColor': accentColor,
         'schedule': schedule.toJson(),
         'density': density,
         'fontScale': fontScale,
@@ -584,7 +577,8 @@ class AppSettings {
         showWeekend: json['showWeekend'] as bool? ?? true,
         autoLockMinutes: (json['autoLockMinutes'] as num?)?.toInt() ?? 10,
         themeMode: json['themeMode'] as String? ?? 'light',
-        accentColor: (json['accentColor'] as num?)?.toInt() ?? 0xFF0A84FF,
+        // accentColor 是 v2.0 之前的字段，现在颜色完全由 MD3 色板决定。
+        // 老保险库里仍有这个 key，读到这里直接丢弃，不报错。
         schedule: json['schedule'] == null
             ? Schedule.swust
             : Schedule.fromJson((json['schedule'] as Map).cast<String, dynamic>()),

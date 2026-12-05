@@ -472,4 +472,31 @@ void main() {
       expect(daysUntil(exam, now), -4);
     });
   });
+
+  group('设置迁移', () {
+    test('老保险库里的 accentColor 字段被安全忽略', () {
+      // v2.0 之前的设置里有 accentColor，现在字段已删除。
+      // 反序列化时读到这个 key 必须不报错，其余字段照常读出。
+      final json = {
+        'activeSemesterId': '2026-2027-1',
+        'themeMode': 'dark',
+        'accentColor': 0xFF0A84FF, // 已废弃的字段
+        'courseFontSize': 13.0,
+      };
+      final s = AppSettings.fromJson(json);
+      expect(s.themeMode, 'dark');
+      expect(s.courseFontSize, 13.0);
+    });
+
+    test('缺 accentColor 也能正常反序列化', () {
+      final s = AppSettings.fromJson({'themeMode': 'light'});
+      expect(s.themeMode, 'light');
+    });
+
+    test('序列化不再写入 accentColor', () {
+      final s = AppSettings.fromJson({'themeMode': 'light'});
+      expect(s.toJson().containsKey('accentColor'), isFalse,
+          reason: '废弃字段不应再写进保险库');
+    });
+  });
 }
