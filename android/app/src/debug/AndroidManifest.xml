@@ -23,5 +23,20 @@
             允许通过 adb 备份应用数据，用于取出 DebugRecorder 的抓取快照。
             vault.sbk 仍是密文，备份出来也解不开。
         -->
+
+        <!--
+            调试入口：手动触发提醒恢复。
+            系统的 BOOT_COMPLETED 是受保护广播，adb 发不了，
+            所以加一个自定义 action 走同一段逻辑。
+            只在 debug 包里存在，release 不受影响。
+        -->
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true"
+            tools:replace="android:exported">
+            <intent-filter>
+                <action android:name="cn.swust.black.DEBUG_RESTORE" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

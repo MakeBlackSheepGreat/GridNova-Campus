@@ -32,6 +32,30 @@
             android:name=".ReminderScheduler$Receiver"
             android:exported="false" />
 
+        <!--
+            开机 / 应用更新 / 时间变更后恢复提醒。
+
+            exported=true 是必需的：这些系统广播来自系统进程，
+            不是本应用，exported=false 收不到。
+
+            directBootAware=true 让它在「直接启动」阶段就能跑——
+            此时用户还没解锁设备，存储是加密的，但 SharedPreferences
+            在 direct-boot 阶段可以用（前提是存到 device-protected 区）。
+            没有这个属性时，LOCKED_BOOT_COMPLETED 不会送达。
+        -->
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true"
+            android:directBootAware="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

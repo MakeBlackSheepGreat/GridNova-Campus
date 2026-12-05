@@ -28,6 +28,26 @@ object ReminderScheduler {
     private const val PREFS = "swust_reminders"
     private const val KEY_PAYLOAD = "payload"
 
+    /**
+     * 取存储 payload 的 SharedPreferences。
+     *
+     * 优先用 device-protected 存储：BootReceiver 声明了
+     * directBootAware，会在「用户还没解锁」的阶段运行，
+     * 此时普通（credential-protected）存储读不到，
+     * 只有 device-protected 区可用。
+     *
+     * Android 7 以下没有这个 API，退回普通存储——
+     * 那些版本本来也不支持 direct boot。
+     */
+    private fun prefs(context: Context): android.content.SharedPreferences {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            val dp = context.createDeviceProtectedStorageContext()
+            dp.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        } else {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        }
+    }
+
     /** 一条待触发的提醒。 */
     data class Reminder(
         val id: Int,
@@ -112,6 +132,34 @@ object ReminderScheduler {
         return scheduled
     }
 
+    /**
+     * 系统重启 / 时间变更后恢复全部提醒。
+     *
+     * 直接从 SharedPreferences 读回上次的 payload 重新 setExact，
+     * **不需要 Flutter 引擎**——开机时 Dart 侧还没起来。
+     *
+     * 已经过去的提醒会被 reschedule 内部过滤掉（triggerAt <= now），
+     * 所以重启后不会补发一堆过期通知。
+     *
+     * @return 恢复的条数
+     */
+    fun restore(context: Context): Int {
+        val saved = loadPayload(context)
+        if (saved.isEmpty()) return 0
+
+        // 必须先显式 cancel 一遍旧的。
+        //
+        // reschedule 内部虽然也调 cancelAll，但它依赖 payload 重建
+        // PendingIntent 才能取消——如果 PendingIntent 的 extras 变了
+        //（比如标题带了新的时间），重建出来的就不等于旧的，
+        // cancel 不掉，于是新旧两批同时存在，alarm 数量翻倍。
+        //
+        // 这里先用 saved 里的原样数据 cancel 一次（此时 payload 还没被
+        // reschedule 覆盖），再重排。
+        cancelAll(context)
+        return reschedule(context, saved)
+    }
+
     /** 取消全部已排提醒。 */
     fun cancelAll(context: Context) {
         val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
@@ -154,13 +202,13 @@ object ReminderScheduler {
                 if (r.subText != null) put("s", r.subText)
             })
         }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefs(context)
             .edit().putString(KEY_PAYLOAD, arr.toString()).apply()
     }
 
-    private fun loadPayload(context: Context): List<Reminder> {
-        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_PAYLOAD, null) ?: return emptyList()
+    internal fun loadPayload(context: Context): List<Reminder> {
+        val raw = prefs(context).getString(KEY_PAYLOAD, null)
+            ?: return emptyList()
         return try {
             val arr = JSONArray(raw)
             (0 until arr.length()).map { i ->
