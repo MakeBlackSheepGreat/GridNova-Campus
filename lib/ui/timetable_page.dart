@@ -429,20 +429,31 @@ class _TimetablePageState extends State<TimetablePage>
         // 严格贴合网格。
         //
         // 之前上下各缩了一点（top + 1.5、bottom - 3），
-        // 格子之间留 2px 间隙：贴着虚线太挤，留一点呼吸感。
+        // 格子与网格线精确对齐。
+        //
+        // 之前 top 加 2、height 减 4，虽然看起来有间隙，
+        // 但每格都少 4px，累积下来越往下的格子偏移越大——
+        // 这就是「课程格子和背景网格高度不匹配」的原因。
+        //
+        // 现在：格子的上下边界严格等于网格线的位置，
+        // 间隙靠内层 padding 制造，不影响定位。
         final top = slotOffset(first.startSlot, slotHeight, bandGap);
         final bottom = slotOffset(first.endSlot + 1, slotHeight, bandGap);
-        final height = bottom - top - 4;
+        final height = bottom - top;
         final gap = state.columnGap;
         final left = (day - 1) * colWidth + gap;
         final width = colWidth - gap * 2;
 
         blocks.add(Positioned(
           left: left,
-          top: top + 2,
+          top: top,
           width: width,
           height: height,
-          child: items.length > 1
+          // 间隙靠 Padding 制造，不改变 Positioned 的边界——
+          // 格子始终和网格线对齐，只是视觉上留了呼吸空间。
+          child: Padding(
+            padding: const EdgeInsets.all(1.5),
+            child: items.length > 1
               ? StackedBlock(
                   items: items,
                   onTap: (i) => _openDetail(context, state, items[i].$1, items[i].$2),
@@ -465,6 +476,7 @@ class _TimetablePageState extends State<TimetablePage>
                       : null,
                   onTap: () => _openDetail(context, state, items.first.$1, first),
                 ),
+          ),
         ));
       }
     }

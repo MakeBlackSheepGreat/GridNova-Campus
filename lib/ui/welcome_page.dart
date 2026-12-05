@@ -29,7 +29,28 @@ class _WelcomePageState extends State<WelcomePage> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final isEmpty = state.vaultState == VaultState.empty;
+    final vs = state.vaultState;
+
+    // 三种状态分开处理，不能简单用「不是 empty 就是打不开」。
+    //
+    // locked 不是错误：设备绑定模式下它只是「密钥还没从密钥库读出来」，
+    // _Root 会自动重开。之前把 locked 也归进「打不开」分支，
+    // 于是启动瞬间会闪一下错误页——用户看到的就是
+    // 「打开应用的一瞬间出现打不开本地数据」。
+    if (vs == VaultState.locked) {
+      return Scaffold(
+        backgroundColor: AppTheme.bg,
+        body: const Center(
+          child: SizedBox(
+            width: 28,
+            height: 28,
+            child: CircularProgressIndicator(strokeWidth: 2.4),
+          ),
+        ),
+      );
+    }
+
+    final isFirstRun = vs == VaultState.empty;
 
     return Scaffold(
       backgroundColor: AppTheme.bg,
@@ -39,7 +60,9 @@ class _WelcomePageState extends State<WelcomePage> {
             padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
-              child: isEmpty ? _buildFirstRun(context, state) : _buildCannotOpen(context, state),
+              child: isFirstRun
+                  ? _buildFirstRun(context, state)
+                  : _buildCannotOpen(context, state),
             ),
           ),
         ),
