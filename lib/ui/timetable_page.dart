@@ -297,13 +297,14 @@ class _TimetablePageState extends State<TimetablePage>
                     gutterWidth: gutterWidth,
                     contentWidth: contentWidth,
                     totalHeight: totalHeight,
+                    slotCount: schedule.slotCount,
                     showWeekend: showWeekend,
                     todayColumn: _todayColumn(showWeekend),
-                    buildBlocks: (w) => _buildBlocks(
+                    buildBlocks: (w, sh) => _buildBlocks(
                       state: state,
                       schedule: schedule,
                       days: days,
-                      slotHeight: slotHeight,
+                      slotHeight: sh,
                       bandGap: bandGap,
                       totalWidth: contentWidth,
                       week: w,
@@ -498,6 +499,7 @@ class _WeekPage extends StatelessWidget {
     required this.gutterWidth,
     required this.contentWidth,
     required this.totalHeight,
+    required this.slotCount,
     required this.showWeekend,
     required this.buildBlocks,
     required this.todayColumn,
@@ -512,52 +514,68 @@ class _WeekPage extends StatelessWidget {
   final double gutterWidth;
   final double contentWidth;
   final double totalHeight;
+
+  /// 节次总数。用于在 LayoutBuilder 里按真实可用高度重算每节高度。
+  final int slotCount;
   final bool showWeekend;
-  final List<Widget> Function(int week) buildBlocks;
+  final List<Widget> Function(int week, double slotHeight) buildBlocks;
   final int? todayColumn;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: gutterWidth,
-          height: totalHeight,
-          child: _SlotGutter(
-            schedule: schedule,
-            slotHeight: slotHeight,
-            bandGap: bandGap,
-          ),
-        ),
-        Expanded(
-          child: SizedBox(
-            height: totalHeight,
-            // 不套 SingleChildScrollView：列宽严格均分，内容一定放得下，
-            // 而 ScrollView 会进手势竞技场抢走 PageView 的横滑。
-            child: SizedBox(
-                width: contentWidth,
-                height: totalHeight,
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: _GridBackground(
-                        dayCount: days,
-                        slotCount: schedule.slotCount,
-                        slotHeight: slotHeight,
-                        bandGap: bandGap,
-                        todayColumn: todayColumn,
-                        week: week,
-                        currentWeek: state.currentWeek,
-                      ),
-                    ),
-                    ...buildBlocks(week),
-                  ],
-                ),
+    // 用真实可用高度重算每节高度。
+    //
+    // 上层给的 slotHeight 是按「屏幕高度 - 估算的固定开销」算出来的，
+    // 但底栏高度因机型而异（有的带手势条、有的是三键导航），
+    // 估小了第 6 讲就会被底栏截断。这里直接量 Expanded 实际剩多少。
+    return LayoutBuilder(
+      builder: (context, box) {
+        final available = box.maxHeight - 2; // 留 2px 余量避免浮点溢出
+        final fitted = ((available - bandGap * 2) / slotCount)
+            .clamp(14.0, 200.0);
+        final h = fitted.clamp(0.0, slotHeight);
+        final total = slotCount * h + bandGap * 2;
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: gutterWidth,
+              height: total,
+              child: _SlotGutter(
+                schedule: schedule,
+                slotHeight: h,
+                bandGap: bandGap,
               ),
             ),
-          ),
-      ],
+            Expanded(
+              child: SizedBox(
+                height: total,
+                child: SizedBox(
+                    width: contentWidth,
+                    height: total,
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: _GridBackground(
+                            dayCount: days,
+                            slotCount: schedule.slotCount,
+                            slotHeight: h,
+                            bandGap: bandGap,
+                            todayColumn: todayColumn,
+                            week: week,
+                            currentWeek: state.currentWeek,
+                          ),
+                        ),
+                        ...buildBlocks(week, h),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+      },
     );
   }
 }

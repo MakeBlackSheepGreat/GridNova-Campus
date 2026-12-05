@@ -24,6 +24,35 @@ class _GradesPageState extends State<GradesPage> {
   /// null = 全部修读记录；否则是选中的学期 id。
   String? _scope;
 
+  /// 课程名搜索词。
+  String _query = '';
+
+  /// 课程性质筛选：null = 全部，否则是「必修 / 选修 / 任选 / 体育」之一。
+  String? _typeFilter;
+
+  /// 成绩明细是否折叠。
+  bool _collapsed = false;
+
+  /// 判断一条成绩是否属于某个性质分类。
+  ///
+  /// 教务的 courseType 有「必修 / 选修 / 任选 / 限选」等写法，
+  /// 这里做包含匹配，避免因为多一个字就漏掉。
+  bool _matchType(GradeRecord g, String type) {
+    final t = '${g.courseType ?? ''}${g.nature ?? ''}';
+    switch (type) {
+      case '必修':
+        return t.contains('必修');
+      case '选修':
+        return t.contains('选修') && !t.contains('任选');
+      case '任选':
+        return t.contains('任选');
+      case '体育':
+        return g.courseName.contains('体育');
+      default:
+        return true;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
@@ -54,7 +83,21 @@ class _GradesPageState extends State<GradesPage> {
 
     final stats = state.statsFor(scope);
     final list = state.gradesFor(scope);
-    final shown = _onlyFailed ? list.where((g) => !g.passed).toList() : list;
+
+    // 逐层过滤：不及格 → 课程性质 → 关键词。
+    var shown = list;
+    if (_onlyFailed) {
+      shown = shown.where((g) => !g.passed).toList();
+    }
+    if (_typeFilter != null) {
+      shown = shown.where((g) => _matchType(g, _typeFilter!)).toList();
+    }
+    if (_query.trim().isNotEmpty) {
+      final q = _query.trim().toLowerCase();
+      shown = shown
+          .where((g) => g.courseName.toLowerCase().contains(q))
+          .toList();
+    }
     final scopeLabel =
         scopes.firstWhere((s) => s.id == scope, orElse: () => scopes.first).label;
 
@@ -69,12 +112,83 @@ class _GradesPageState extends State<GradesPage> {
         ),
         const SizedBox(height: 12),
         _StatsCard(stats: stats, cumulative: scope == null, scopeLabel: scopeLabel),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
+
+        // 搜索框
+        TextField(
+          onChanged: (v) => setState(() => _query = v),
+          style: AppTheme.body.copyWith(fontSize: 13.5),
+          decoration: InputDecoration(
+            isDense: true,
+            hintText: '搜索课程名',
+            hintStyle: AppTheme.caption.copyWith(fontSize: 12.5, color: AppTheme.textTertiary),
+            prefixIcon: Icon(Icons.search_rounded, size: 18, color: AppTheme.textTertiary),
+            prefixIconConstraints: const BoxConstraints(minWidth: 38),
+            suffixIcon: _query.isEmpty
+                ? null
+                : GestureDetector(
+                    onTap: () => setState(() => _query = ''),
+                    child: Icon(Icons.close_rounded, size: 17, color: AppTheme.textTertiary),
+                  ),
+            filled: true,
+            fillColor: AppTheme.surface,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(11),
+              borderSide: BorderSide(color: AppTheme.outline),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(11),
+              borderSide: BorderSide(color: AppTheme.outline),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(11),
+              borderSide: BorderSide(color: AppTheme.accent),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+
+        // 课程性质分类
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final t in const ['全部', '必修', '选修', '任选', '体育']) ...[
+                _FilterChip(
+                  label: t,
+                  selected: t == '全部' ? _typeFilter == null : _typeFilter == t,
+                  onTap: () => setState(() => _typeFilter = t == '全部' ? null : t),
+                ),
+                const SizedBox(width: 7),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // 明细标题行：数量 + 只看不及格 + 折叠
         Row(
           children: [
-            Text('成绩明细', style: AppTheme.title.copyWith(fontSize: 15)),
-            const SizedBox(width: 8),
-            Text('${shown.length}', style: AppTheme.caption.copyWith(color: AppTheme.textTertiary)),
+            GestureDetector(
+              onTap: () => setState(() => _collapsed = !_collapsed),
+              child: Row(
+                children: [
+                  Text('成绩明细', style: AppTheme.title.copyWith(fontSize: 15)),
+                  const SizedBox(width: 8),
+                  Text('${shown.length}',
+                      style: AppTheme.caption.copyWith(color: AppTheme.textTertiary)),
+                  const SizedBox(width: 4),
+                  Icon(
+                    _collapsed
+                        ? Icons.expand_more_rounded
+                        : Icons.expand_less_rounded,
+                    size: 18,
+                    color: AppTheme.textTertiary,
+                  ),
+                ],
+              ),
+            ),
             const Spacer(),
             _FilterChip(
               label: '只看不及格',
@@ -84,12 +198,18 @@ class _GradesPageState extends State<GradesPage> {
           ],
         ),
         const SizedBox(height: 10),
-        if (shown.isEmpty)
+        if (_collapsed)
+          const SizedBox.shrink()
+        else if (shown.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 40),
             child: Center(
               child: Text(
-                _onlyFailed ? '没有不及格记录' : '这个学期暂无成绩',
+                _query.isNotEmpty
+                    ? '没有匹配「$_query」的课程'
+                    : _onlyFailed
+                        ? '没有不及格记录'
+                        : '这个学期暂无成绩',
                 style: AppTheme.caption,
               ),
             ),
