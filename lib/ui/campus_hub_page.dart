@@ -12,6 +12,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/swust_time.dart';
 import 'breakpoints.dart';
+import '../data/innovation_classes.dart';
+import 'innovation_classes_page.dart';
 import 'theme.dart';
 
 /// 学校官网上的常用链接。
@@ -85,6 +87,9 @@ class CampusHubPage extends StatelessWidget {
         // 之前只有每一条后面的小标签，顶部没有整体说明。
         const _AtrustBanner(),
         const SizedBox(height: 18),
+        const _SectionLabel('交叉培养创新实践班'),
+        _InnovationEntry(),
+        const SizedBox(height: 20),
         const _SectionLabel('校历'),
         _CalendarCard(),
         const SizedBox(height: 20),
@@ -468,6 +473,57 @@ class _AtrustBanner extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 创新实践班入口（综合页）。
+class _InnovationEntry extends StatelessWidget {
+  const _InnovationEntry();
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () => showInnovationClassesPage(context),
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(15, 13, 13, 13),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainer,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppTheme.outline),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.groups_2_outlined, size: 20, color: AppTheme.accent),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '2026 年创新实践班',
+                    style: AppTheme.body.copyWith(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${kInnovationClasses.length} 个班 · 负责人、师资、培养模式',
+                    style: AppTheme.caption.copyWith(
+                      fontSize: 10.5,
+                      color: AppTheme.textTertiary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded,
+                size: 20, color: AppTheme.textTertiary),
+          ],
+        ),
       ),
     );
   }
