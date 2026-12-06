@@ -83,6 +83,23 @@ class DayCell extends StatelessWidget {
         date!.month == today.month &&
         date!.day == today.day;
 
+    // 法定节假日：整列标红 + 日期后加「休」。
+    //
+    // 学校学生不调休——校历里的「X月X日班」是教职工补班，
+    // 学生那天照常放假，所以这里只标放假，不标补班。
+    final holiday = date == null ? null : holidayOf(date!);
+
+    final mainColor = isToday
+        ? AppTheme.accent
+        : holiday != null
+            ? AppTheme.danger
+            : AppTheme.textTertiary;
+    final subColor = isToday
+        ? AppTheme.accent
+        : holiday != null
+            ? AppTheme.danger
+            : AppTheme.textSecondary;
+
     // 紧凑排列：星期与日期各一行，行高压到刚好不溢出（容器高 42）。
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -92,22 +109,42 @@ class DayCell extends StatelessWidget {
           label,
           maxLines: 1,
           style: AppTheme.caption.copyWith(
-            color: isToday ? AppTheme.accent : AppTheme.textTertiary,
-            fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
+            color: mainColor,
+            fontWeight: isToday || holiday != null
+                ? FontWeight.w700
+                : FontWeight.w500,
             fontSize: 10,
             height: 1.05,
           ),
         ),
-        Text(
-          date == null ? '--' : '${date!.month}/${date!.day}',
-          maxLines: 1,
-          style: TextStyle(
-            fontSize: 9.5,
-            height: 1.1,
-            fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
-            color: isToday ? AppTheme.accent : AppTheme.textSecondary,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              date == null ? '--' : '${date!.month}/${date!.day}',
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 9.5,
+                height: 1.1,
+                fontWeight: isToday || holiday != null
+                    ? FontWeight.w700
+                    : FontWeight.w500,
+                color: subColor,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            if (holiday != null)
+              Text(
+                '休',
+                style: TextStyle(
+                  fontSize: 7.5,
+                  height: 1.1,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.danger,
+                ),
+              ),
+          ],
         ),
       ],
     );

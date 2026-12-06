@@ -13,6 +13,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/swust_time.dart';
 import 'breakpoints.dart';
 import '../data/innovation_classes.dart';
+import 'calendar_page.dart';
 import 'innovation_classes_page.dart';
 import 'theme.dart';
 
@@ -93,6 +94,9 @@ class CampusHubPage extends StatelessWidget {
         const SizedBox(height: 20),
         const _SectionLabel('校历'),
         _CalendarCard(),
+        const SizedBox(height: 8),
+        // 点开看月历与放假安排
+        _CalendarEntry(),
         const SizedBox(height: 20),
         const _SectionLabel('常用入口'),
         _Card(
@@ -523,6 +527,57 @@ class _InnovationEntry extends StatelessWidget {
             ),
             Icon(Icons.chevron_right_rounded,
                 size: 20, color: AppTheme.textTertiary),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 校历详情入口。
+class _CalendarEntry extends StatelessWidget {
+  const _CalendarEntry();
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () => showCalendarPage(context),
+      borderRadius: BorderRadius.circular(13),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 11, 12, 11),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainer,
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(color: AppTheme.outline),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.event_note_outlined, size: 17, color: AppTheme.accent),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '查看完整校历',
+                    style: AppTheme.body.copyWith(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '月历 · 放假安排 · 我的日程',
+                    style: AppTheme.caption.copyWith(
+                      fontSize: 10,
+                      color: AppTheme.textTertiary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded,
+                size: 18, color: AppTheme.textTertiary),
           ],
         ),
       ),

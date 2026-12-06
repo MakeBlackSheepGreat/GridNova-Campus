@@ -1074,3 +1074,41 @@ class PlanRequirement {
         passed: j['passed'] as bool? ?? false,
       );
 }
+
+/// 用户自建的日历事件。
+///
+/// 和教务数据分开存：这是用户自己加的（AI 语音建的、手动建的），
+/// 同步教务不会覆盖它。
+class CalendarEvent {
+  const CalendarEvent({
+    required this.id,
+    required this.title,
+    required this.startAt,
+    required this.endAt,
+    this.note,
+  });
+
+  final String id;
+  final String title;
+  final DateTime startAt;
+  final DateTime endAt;
+  final String? note;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'startAt': startAt.toIso8601String(),
+        'endAt': endAt.toIso8601String(),
+        if (note != null) 'note': note,
+      };
+
+  factory CalendarEvent.fromJson(Map<String, dynamic> j) => CalendarEvent(
+        id: j['id'] as String? ?? '',
+        title: j['title'] as String? ?? '',
+        startAt: DateTime.tryParse(j['startAt'] as String? ?? '') ??
+            DateTime.now(),
+        endAt: DateTime.tryParse(j['endAt'] as String? ?? '') ??
+            DateTime.now(),
+        note: j['note'] as String?,
+      );
+}

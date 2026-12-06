@@ -687,6 +687,7 @@ class VaultDocument {
     List<ExamRecord>? exams,
     List<PlanCourse>? planCourses,
     List<PlanRequirement>? planRequirements,
+    List<CalendarEvent>? calendarEvents,
     AppSettings? settings,
   })  : sources = sources ?? <SourceAccount>[],
         semesters = semesters ?? <Semester>[],
@@ -696,6 +697,7 @@ class VaultDocument {
         exams = exams ?? <ExamRecord>[],
         planCourses = planCourses ?? <PlanCourse>[],
         planRequirements = planRequirements ?? <PlanRequirement>[],
+        calendarEvents = calendarEvents ?? <CalendarEvent>[],
         settings = settings ?? const AppSettings();
 
   final int schemaVersion;
@@ -719,6 +721,9 @@ class VaultDocument {
 
   /// 学分要求节点（学年 / 必修 / 选修 等分组）。
   final List<PlanRequirement> planRequirements;
+
+  /// 用户自建的日历事件（AI 或手动添加）。
+  final List<CalendarEvent> calendarEvents;
 
   AppSettings settings;
 
@@ -748,6 +753,7 @@ class VaultDocument {
         'exams': exams.map((e) => e.toJson()).toList(),
         'planCourses': planCourses.map((e) => e.toJson()).toList(),
         'planRequirements': planRequirements.map((e) => e.toJson()).toList(),
+        'calendarEvents': calendarEvents.map((e) => e.toJson()).toList(),
         'settings': settings.toJson(),
       };
 
@@ -769,6 +775,9 @@ class VaultDocument {
             _list(json['planCourses']).map((e) => PlanCourse.fromJson(e)).toList(),
         planRequirements: _list(json['planRequirements'])
             .map((e) => PlanRequirement.fromJson(e))
+            .toList(),
+        calendarEvents: _list(json['calendarEvents'])
+            .map((e) => CalendarEvent.fromJson(e))
             .toList(),
         settings: json['settings'] == null
             ? const AppSettings()

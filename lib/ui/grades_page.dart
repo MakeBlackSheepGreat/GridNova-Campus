@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
 import 'state/app_state.dart';
+import 'exams_page.dart';
 import 'credit_model.dart';
 import 'credit_page.dart';
 import 'breakpoints.dart';
@@ -41,6 +42,12 @@ class _GradesPageState extends State<GradesPage> {
 
   /// 排序方式：null = 教务原始顺序。
   String? _sortBy;
+
+  /// 当前分段：成绩 / 考试。
+  ///
+  /// 考试页并进来了——两者都是「查教务数据」，分成两个 tab 各占一个
+  /// 底栏位置不划算。合成一页后用分段切换，底栏省出一格给 AI。
+  int _segment = 0;
 
   /// 判断一条成绩是否属于某个性质分类。
   ///
@@ -91,6 +98,20 @@ class _GradesPageState extends State<GradesPage> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
+
+    // 考试分段：直接复用 ExamsBody，底部不留底栏（嵌在成绩页里）。
+    if (_segment == 1) {
+      return Column(
+        children: [
+          _SegmentBar(
+            index: _segment,
+            onChanged: (i) => setState(() => _segment = i),
+          ),
+          const Expanded(child: ExamsBody(bottomPad: 24)),
+        ],
+      );
+    }
+
     final allGrades = state.repository?.document.grades ?? const <GradeRecord>[];
 
     if (allGrades.isEmpty) {
@@ -138,16 +159,25 @@ class _GradesPageState extends State<GradesPage> {
     final scopeLabel =
         scopes.firstWhere((s) => s.id == scope, orElse: () => scopes.first).label;
 
-    return RefreshIndicator(
-      // 下拉刷新：由「交互 → 下拉刷新」控制，关闭时退化成普通列表
-      onRefresh: () async {
-        if (!state.pullToRefresh) return;
-        await state.sync(
-          full: false,
-          onCaptcha: (c) => showCaptchaDialog(context, c),
-        );
-      },
-      child: ListView(
+    // 分段条固定在顶部，列表在它下面滚。
+    // RefreshIndicator 要包住 ListView 而不是整个 Column——
+    // 包 Column 的话下拉手势作用域会盖到分段条上。
+    return Column(
+      children: [
+        _SegmentBar(
+          index: _segment,
+          onChanged: (i) => setState(() => _segment = i),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () async {
+              if (!state.pullToRefresh) return;
+              await state.sync(
+                full: false,
+                onCaptcha: (c) => showCaptchaDialog(context, c),
+              );
+            },
+            child: ListView(
       // 底部要避开浮动底栏，否则最后一条成绩被盖住。
       padding: EdgeInsets.fromLTRB(16, 8, 16, bottomNavPadding(context)),
       children: [
@@ -281,8 +311,11 @@ class _GradesPageState extends State<GradesPage> {
           )
         else
           ...shown.map((g) => _GradeRow(grade: g, showSemester: false)),
+              ],
+            ),
+          ),
+        ),
       ],
-      ),
     );
   }
 }
@@ -915,6 +948,67 @@ class _SortMenu extends StatelessWidget {
                 color: active ? AppTheme.accent : AppTheme.textSecondary,
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 成绩 / 考试 分段切换。
+///
+/// 考试页并进成绩页后，两者用这个切换。放在页面顶部而不是标题栏里，
+/// 是因为它切换的是**内容**，不是页面层级。
+class _SegmentBar extends StatelessWidget {
+  const _SegmentBar({required this.index, required this.onChanged});
+
+  final int index;
+  final ValueChanged<int> onChanged;
+
+  static const _labels = ['成绩', '考试'];
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+      child: Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainer,
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(color: AppTheme.outline),
+        ),
+        child: Row(
+          children: [
+            for (var i = 0; i < _labels.length; i++)
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => onChanged(i),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    padding: const EdgeInsets.symmetric(vertical: 7),
+                    decoration: BoxDecoration(
+                      color: index == i
+                          ? AppTheme.accent
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      _labels[i],
+                      textAlign: TextAlign.center,
+                      style: AppTheme.caption.copyWith(
+                        fontSize: 12.5,
+                        fontWeight: index == i
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                        color: index == i
+                            ? Colors.white
+                            : AppTheme.textSecondary,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
       ),

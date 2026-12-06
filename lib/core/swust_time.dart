@@ -222,3 +222,88 @@ const Map<String, ({int year, int month, int day, int weeks})> swustCalendar = {
   // 来源：同上 PDF，8 月第 1 周 30 日「正式上课」
   '2027-2028-1': (year: 2027, month: 8, day: 30, weeks: 20),
 };
+
+/// 一个法定节假日（放假区间）。
+class SwustHoliday {
+  const SwustHoliday({
+    required this.name,
+    required this.start,
+    required this.end,
+  });
+
+  final String name;
+
+  /// 放假第一天（含）。
+  final DateTime start;
+
+  /// 放假最后一天（含）。
+  final DateTime end;
+}
+
+/// 校历里的法定节假日。
+///
+/// 来源：教务处《2027年春季、秋季学期校历》PDF。
+///
+/// ## 只记放假，不记补班
+///
+/// PDF 里有「X月X日班」的标注，那是**教职工补班**。学校学生不调休——
+/// 补班日学生照常放假，所以这里不收录。
+final List<SwustHoliday> swustHolidays = [
+  // ── 2026 秋 ──
+  SwustHoliday(
+    name: '中秋节',
+    start: DateTime(2026, 9, 15),
+    end: DateTime(2026, 9, 15),
+  ),
+  SwustHoliday(
+    name: '国庆节',
+    start: DateTime(2026, 10, 1),
+    end: DateTime(2026, 10, 7),
+  ),
+  SwustHoliday(
+    name: '元旦',
+    start: DateTime(2027, 1, 1),
+    end: DateTime(2027, 1, 1),
+  ),
+  // ── 2027 春 ──
+  SwustHoliday(
+    name: '清明节',
+    start: DateTime(2027, 4, 3),
+    end: DateTime(2027, 4, 5),
+  ),
+  SwustHoliday(
+    name: '劳动节',
+    start: DateTime(2027, 5, 1),
+    end: DateTime(2027, 5, 5),
+  ),
+  SwustHoliday(
+    name: '端午节',
+    start: DateTime(2027, 6, 9),
+    end: DateTime(2027, 6, 9),
+  ),
+  // ── 2027 秋 ──
+  SwustHoliday(
+    name: '中秋节',
+    start: DateTime(2027, 9, 15),
+    end: DateTime(2027, 9, 15),
+  ),
+  SwustHoliday(
+    name: '国庆节',
+    start: DateTime(2027, 10, 1),
+    end: DateTime(2027, 10, 7),
+  ),
+  SwustHoliday(
+    name: '元旦',
+    start: DateTime(2028, 1, 1),
+    end: DateTime(2028, 1, 1),
+  ),
+];
+
+/// 某天是不是法定节假日。是则返回该假期，否则 null。
+SwustHoliday? holidayOf(DateTime day) {
+  final d = DateTime(day.year, day.month, day.day);
+  for (final h in swustHolidays) {
+    if (!d.isBefore(h.start) && !d.isAfter(h.end)) return h;
+  }
+  return null;
+}

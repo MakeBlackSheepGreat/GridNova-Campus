@@ -887,6 +887,43 @@ class AppState extends ChangeNotifier {
   List<PlanRequirement> get planRequirements =>
       _repository?.document.planRequirements ?? const [];
 
+  // ── 自建日历 ────────────────────────────────────────
+
+  /// 用户自建的日历事件。
+  List<CalendarEvent> get calendarEvents =>
+      _repository?.document.calendarEvents ?? const [];
+
+  /// 是否有任何考试数据。
+  bool get hasAnyExam => (_repository?.document.exams ?? const []).isNotEmpty;
+
+  /// 新建一个日历事件。
+  Future<bool> addCalendarEvent({
+    required String title,
+    required DateTime startAt,
+    required DateTime endAt,
+  }) async {
+    final repo = _repository;
+    if (repo == null) return false;
+    repo.document.calendarEvents.add(CalendarEvent(
+      id: 'ce-${DateTime.now().microsecondsSinceEpoch}',
+      title: title,
+      startAt: startAt,
+      endAt: endAt,
+    ));
+    notifyListeners();
+    await _vault?.save();
+    return true;
+  }
+
+  /// 删除一个自建日历事件。
+  Future<void> removeCalendarEvent(String id) async {
+    final repo = _repository;
+    if (repo == null) return;
+    repo.document.calendarEvents.removeWhere((e) => e.id == id);
+    notifyListeners();
+    await _vault?.save();
+  }
+
   /// 是否拿到了培养方案数据。
   bool get hasPlan => planCourses.isNotEmpty;
 

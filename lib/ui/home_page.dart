@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../sync/sync_engine.dart';
-import 'exams_page.dart';
 import 'grades_page.dart';
 import 'settings_page.dart';
 import 'campus_hub_page.dart';
@@ -14,6 +13,7 @@ import 'theme.dart';
 import 'timetable_page.dart';
 import 'breakpoints.dart';
 import 'widgets/ambient_background.dart';
+import 'widgets/ai_orb.dart';
 import 'widgets/glass.dart';
 import 'widgets/home_intent.dart';
 
@@ -23,7 +23,7 @@ import 'widgets/home_intent.dart';
 /// 而 3 是「综合」页，点「手机号登录」会跳到错误的地方。
 ///
 /// tab 顺序：0 课表 / 1 成绩 / 2 考试 / 3 综合 / 4 设置
-const int kSettingsTab = 4;
+const int kSettingsTab = 3;
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -35,10 +35,13 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   int _tab = 0;
 
+  /// 底栏 4 格。
+  ///
+  /// 考试页并进了成绩页（用分段切换），腾出的位置给 AI 精灵球。
+  /// 顺序：课表 / 成绩 / [AI] / 综合 / 设置，AI 插在中间。
   static const _tabs = [
     (label: '课表', icon: Icons.calendar_view_week_outlined, active: Icons.calendar_view_week_rounded),
     (label: '成绩', icon: Icons.insights_outlined, active: Icons.insights_rounded),
-    (label: '考试', icon: Icons.event_note_outlined, active: Icons.event_note_rounded),
     (label: '综合', icon: Icons.apps_outlined, active: Icons.apps_rounded),
     (label: '设置', icon: Icons.settings_outlined, active: Icons.settings_rounded),
   ];
@@ -69,6 +72,42 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (index < 0 || index >= _tabs.length) return;
     setState(() => _tab = index);
   }
+
+  /// 打开 AI 精灵球面板。
+  Future<void> _openAi() async {
+    await showAiOrbSheet(context);
+  }
+
+  /// 底栏的一个普通格子。
+  Widget _navItem(int index) {
+    final t = _tabs[index];
+    final active = _tab == index;
+    return GestureDetector(
+      onTap: () => _goToTab(index),
+      behavior: HitTestBehavior.opaque,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            active ? t.active : t.icon,
+            size: 22,
+            color: active ? AppTheme.accent : AppTheme.textSecondary,
+          ),
+          const SizedBox(height: 3),
+          Text(
+            t.label,
+            style: TextStyle(
+              fontSize: 10.5,
+              height: 1.1,
+              fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+              color: active ? AppTheme.accent : AppTheme.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
 
   /// 侧边导航栏（平板横屏 / 桌面）。
   ///
@@ -135,7 +174,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   children: [
                     const TimetablePage(),
                     GradesPage(),
-                    ExamsPage(),
                     CampusHubPage(),
                     SettingsPage(),
                   ],
@@ -186,24 +224,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 borderRadius: BorderRadius.circular(26),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(26),
-                  child: NavigationBar(
-                    selectedIndex: _tab,
-                    onDestinationSelected: _goToTab,
-                    backgroundColor:
-                        state.glassEffect ? Colors.transparent : null,
-                    surfaceTintColor: Colors.transparent,
-                    elevation: 0,
+                  child: SizedBox(
                     height: 66,
-                    labelBehavior:
-                        NavigationDestinationLabelBehavior.alwaysShow,
-                    destinations: [
-                      for (final t in _tabs)
-                        NavigationDestination(
-                          icon: Icon(t.icon),
-                          selectedIcon: Icon(t.active),
-                          label: t.label,
-                        ),
-                    ],
+                    child: Row(
+                      children: [
+                        // 前两格：课表 / 成绩
+                        for (var i = 0; i < 2; i++)
+                          Expanded(child: _navItem(i)),
+                        // 中间：AI 精灵球
+                        Expanded(child: AiOrb(onTap: _openAi)),
+                        // 后两格：综合 / 设置
+                        for (var i = 2; i < _tabs.length; i++)
+                          Expanded(child: _navItem(i)),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -283,7 +317,9 @@ class _HeaderTitle extends StatelessWidget {
         ],
       );
     }
-    return Text(['', '成绩', '考试安排', '综合', '设置'][tab]);
+    // 4 格：课表(0) 无 AppBar，其余按顺序。
+    // 考试已并入成绩页，不再有独立标题。
+    return Text(['', '成绩', '综合', '设置'][tab]);
   }
 }
 

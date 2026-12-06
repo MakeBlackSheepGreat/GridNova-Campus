@@ -91,11 +91,14 @@ void main() {
     await tester.runAsync(() => state.createVault());
     await settle(tester);
 
+    // 底栏 4 格：考试页并进了成绩页（用分段切换），
+    // 中间腾出的位置给 AI 精灵球。
     expect(find.text('课表'), findsOneWidget);
     expect(find.text('成绩'), findsOneWidget);
-    expect(find.text('考试'), findsOneWidget);
     expect(find.text('综合'), findsOneWidget);
     expect(find.text('设置'), findsOneWidget);
+    // AI 球没有文字标签，用图标断言
+    expect(find.byIcon(Icons.auto_awesome_rounded), findsOneWidget);
 
     // 无数据时应显示引导，而不是空白页。
     expect(find.text('还没有登录'), findsOneWidget);

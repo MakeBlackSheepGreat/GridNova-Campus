@@ -14,14 +14,33 @@ import 'widgets/empty_state.dart';
 import 'home_page.dart';
 import 'widgets/home_intent.dart';
 
-class ExamsPage extends StatefulWidget {
+/// 考试安排（独立页面）。
+///
+/// 已经并入成绩页的「考试」分段，这个类保留给外部直接跳转用
+/// （比如通知点击、首页快捷入口）。
+class ExamsPage extends StatelessWidget {
   const ExamsPage({super.key});
 
   @override
-  State<ExamsPage> createState() => _ExamsPageState();
+  Widget build(BuildContext context) => const ExamsBody();
 }
 
-class _ExamsPageState extends State<ExamsPage> {
+/// 考试安排的正文。
+///
+/// 抽成独立 Widget 是为了嵌进成绩页——两个页面用同一份实现，
+/// 不重复维护。
+class ExamsBody extends StatefulWidget {
+  const ExamsBody({super.key, this.bottomPad});
+
+  /// 底部留白。null 时用 bottomNavPadding(context)。
+  final double? bottomPad;
+
+  @override
+  State<ExamsBody> createState() => _ExamsBodyState();
+}
+
+class _ExamsBodyState extends State<ExamsBody> {
+  double get bottomPad => widget.bottomPad ?? bottomNavPadding(context);
   /// 找到某场考试所属的学期（用于算「第几周」）。
   Semester? _semOf(AppState state, ExamRecord e) {
     for (final s in state.semesters) {
@@ -84,9 +103,9 @@ class _ExamsPageState extends State<ExamsPage> {
         );
       },
       child: ListView(
-      // 底部要避开浮动底栏，否则最后一场考试被盖住。
+      // 底部避让由宿主页面决定（嵌在成绩页时下面没有底栏）
       padding: EdgeInsets.fromLTRB(Breakpoint.of(context).pagePadding, 8,
-          Breakpoint.of(context).pagePadding, bottomNavPadding(context)),
+          Breakpoint.of(context).pagePadding, bottomPad),
       children: [
         _ScopeSelector(
           label: scopeLabel,
