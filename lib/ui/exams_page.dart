@@ -233,6 +233,15 @@ class _ExamCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final start = exam.startsAt;
     final days = _daysUntil(start, now);
+
+    // 没有考试日期的走紧凑样式。
+    //
+    // 之前它们和正常考试用同一张卡片：120px 高、只有一个「时间待定」，
+    // 7 条这样的记录白占了近一屏。紧凑样式一行放得下，同样的空间
+    // 能多显示 4 倍。
+    if (start == null) {
+      return _buildCompact(context);
+    }
     final isSoon = days != null && days >= 0 && days <= 3;
 
     return Padding(
@@ -248,8 +257,7 @@ class _ExamCard extends StatelessWidget {
         child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 日期块。没有日期时整块不画——空占位白吃 52px 宽度。
-          if (start != null)
+          // 日期块
           Container(
             width: 46,
             padding: const EdgeInsets.symmetric(vertical: 7),
@@ -363,6 +371,41 @@ class _ExamCard extends StatelessWidget {
               ),
             ),
         ],
+        ),
+      ),
+    );
+  }
+
+  /// 无日期考试的紧凑行。
+  Widget _buildCompact(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: GlassCard(
+        radius: 11,
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+        border: Border.all(color: AppTheme.outline.withValues(alpha: 0.7)),
+        child: Row(
+          children: [
+            Icon(Icons.schedule_rounded,
+                size: 14, color: AppTheme.textTertiary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                exam.courseName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTheme.body.copyWith(fontSize: 13),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '时间待定',
+              style: AppTheme.caption.copyWith(
+                fontSize: 10,
+                color: AppTheme.textTertiary,
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -407,6 +407,7 @@ class _TimetablePageState extends State<TimetablePage>
                     bgBlur: state.backgroundImageBlur,
                     showWeekend: showWeekend,
                     todayColumn: _todayColumn(showWeekend),
+  onToday: () => _jumpTo(state.currentWeek, state),
                     buildBlocks: (w, sh, wd) => _buildBlocks(
                       state: state,
                       schedule: schedule,
@@ -835,6 +836,7 @@ class _WeekPage extends StatelessWidget {
     required this.showWeekend,
     required this.buildBlocks,
     required this.todayColumn,
+    this.onToday,
   });
 
   final AppState state;
@@ -867,6 +869,9 @@ class _WeekPage extends StatelessWidget {
   final List<Widget> Function(int week, double slotHeight, double width)
       buildBlocks;
   final int? todayColumn;
+
+  /// 点时间栏顶部「本周」时回到当前周。
+  final VoidCallback? onToday;
 
   /// 浮动底栏实际占的高度。
   ///
@@ -935,7 +940,9 @@ class _WeekPage extends StatelessWidget {
             // 时间栏固定：用 Transform 反向平移抵消 PageView 的滑动。
             SizedBox(
               width: gutterWidth,
-              height: total,
+              // 时间栏顶部多出 34px（放「本周」），高度要跟着加，
+              // 否则 12 节会被挤出可用高度，底部溢出。
+              height: total + 34,
               child: ValueListenableBuilder<double>(
                 valueListenable: shift,
                 builder: (context, dx, child) => Transform.translate(
@@ -947,6 +954,11 @@ class _WeekPage extends StatelessWidget {
                   slotHeight: h,
                   bandGap: bandGap,
                   showTime: showTimeInGutter,
+                  // 星期栏高度 = 34，时间栏顶部留同样的高度放「本周」
+                  topInset: 34,
+                  onToday: onToday,
+                  week: week,
+                  currentWeek: state.currentWeek,
                 ),
               ),
             ),

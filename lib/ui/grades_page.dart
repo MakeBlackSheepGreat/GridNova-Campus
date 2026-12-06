@@ -38,6 +38,9 @@ class _GradesPageState extends State<GradesPage> {
   /// 成绩明细是否折叠。
   bool _collapsed = false;
 
+  /// 排序方式：null = 教务原始顺序。
+  String? _sortBy;
+
   /// 判断一条成绩是否属于某个性质分类。
   ///
   /// 教务的 courseType 有「必修 / 选修 / 任选 / 限选」等写法，
@@ -55,6 +58,32 @@ class _GradesPageState extends State<GradesPage> {
         return g.courseName.contains('体育');
       default:
         return true;
+    }
+  }
+
+  /// 按当前排序方式排一遍。
+  ///
+  /// 用稳定排序（List.sort 在 Dart 里不保证稳定，但这里元素是
+  /// 独立的成绩记录，同分时顺序变化不影响阅读）。
+  List<GradeRecord> _applySort(List<GradeRecord> list) {
+    switch (_sortBy) {
+      case 'credit':
+        return [...list]..sort((a, b) {
+            final x = a.credit ?? 0, y = b.credit ?? 0;
+            return y.compareTo(x); // 学分高的在前
+          });
+      case 'score':
+        return [...list]..sort((a, b) {
+            final x = a.score ?? -1, y = b.score ?? -1;
+            return y.compareTo(x); // 分数高的在前
+          });
+      case 'gpa':
+        return [...list]..sort((a, b) {
+            final x = a.gradePoint ?? -1, y = b.gradePoint ?? -1;
+            return y.compareTo(x); // 绩点高的在前
+          });
+      default:
+        return list;
     }
   }
 
@@ -103,6 +132,8 @@ class _GradesPageState extends State<GradesPage> {
           .where((g) => g.courseName.toLowerCase().contains(q))
           .toList();
     }
+    shown = _applySort(shown);
+
     final scopeLabel =
         scopes.firstWhere((s) => s.id == scope, orElse: () => scopes.first).label;
 
@@ -222,9 +253,14 @@ class _GradesPageState extends State<GradesPage> {
               ),
             ),
             const Spacer(),
+            // 排序：学分 / 成绩 / 绩点，再点一次取消
+            _SortMenu(
+              value: _sortBy,
+              onChanged: (v) => setState(() => _sortBy = v),
+            ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         if (_collapsed)
           const SizedBox.shrink()
         else if (shown.isEmpty)
@@ -364,7 +400,7 @@ class _StatsCard extends StatelessWidget {
                       label: '加权平均分',
                       value: stats.weightedAverage > 0 ? stats.weightedAverage.toStringAsFixed(1) : '--',
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 5),
                     _Metric(
                       label: '已获学分',
                       value: '${_fmt(stats.earnedCredit)} / ${_fmt(stats.totalCredit)}',
@@ -372,7 +408,7 @@ class _StatsCard extends StatelessWidget {
                     // 学分进度塞进这块原本空着的右下角，
                     // 省掉原来那张独立的学分卡片（约 90px）。
                     if (creditSummary != null) ...[
-                      const SizedBox(height: 9),
+                      const SizedBox(height: 6),
                       _InlineCredit(
                         summary: creditSummary!,
                         onTap: onOpenCredit,
@@ -381,14 +417,6 @@ class _StatsCard extends StatelessWidget {
                   ],
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              _Pill(label: '课程', value: '${stats.courseCount}'),
-              const SizedBox(width: 8),
-              _Pill(label: '不及格', value: '${stats.failedCount}', danger: stats.failedCount > 0),
             ],
           ),
           // 搜索与筛选嵌在卡片底部，省掉原来独立的一行（约 50px）。
@@ -429,41 +457,6 @@ class _Metric extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _Pill extends StatelessWidget {
-  const _Pill({required this.label, required this.value, this.danger = false});
-
-  final String label;
-  final String value;
-  final bool danger;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = danger ? AppTheme.danger : AppTheme.onHeroSecondary;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(7),
-      ),
-      child: Row(
-        children: [
-          Text(label, style: TextStyle(fontSize: 10, color: color.withValues(alpha: 0.85))),
-          const SizedBox(width: 5),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: color,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -839,6 +832,89 @@ class _InlineCredit extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 排序菜单：学分 / 成绩 / 绩点。
+class _SortMenu extends StatelessWidget {
+  const _SortMenu({required this.value, required this.onChanged});
+
+  final String? value;
+  final ValueChanged<String?> onChanged;
+
+  static const _options = [
+    ('credit', '按学分'),
+    ('score', '按成绩'),
+    ('gpa', '按绩点'),
+  ];
+
+  String get _label {
+    for (final (k, v) in _options) {
+      if (k == value) return v;
+    }
+    return '排序';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final active = value != null;
+    return PopupMenuButton<String>(
+      tooltip: '排序方式',
+      initialValue: value ?? '',
+      onSelected: (v) => onChanged(v.isEmpty ? null : v),
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: '',
+          height: 40,
+          child: Text('默认顺序', style: AppTheme.body.copyWith(fontSize: 13)),
+        ),
+        for (final (k, label) in _options)
+          PopupMenuItem(
+            value: k,
+            height: 40,
+            child: Row(
+              children: [
+                Text(label, style: AppTheme.body.copyWith(fontSize: 13)),
+                if (k == value) ...[
+                  const Spacer(),
+                  Icon(Icons.check_rounded, size: 15, color: AppTheme.accent),
+                ],
+              ],
+            ),
+          ),
+      ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(
+          color: active
+              ? AppTheme.accent.withValues(alpha: 0.12)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(7),
+          border: Border.all(
+            color: active ? AppTheme.accent : AppTheme.outline,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.swap_vert_rounded,
+              size: 14,
+              color: active ? AppTheme.accent : AppTheme.textTertiary,
+            ),
+            const SizedBox(width: 3),
+            Text(
+              _label,
+              style: AppTheme.caption.copyWith(
+                fontSize: 11.5,
+                fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                color: active ? AppTheme.accent : AppTheme.textSecondary,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

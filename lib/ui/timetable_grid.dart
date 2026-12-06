@@ -121,6 +121,10 @@ class SlotGutter extends StatelessWidget {
     required this.slotHeight,
     required this.bandGap,
     this.showTime = true,
+    this.topInset = 0,
+    this.onToday,
+    this.week,
+    this.currentWeek,
   });
 
   final Schedule schedule;
@@ -130,10 +134,57 @@ class SlotGutter extends StatelessWidget {
   /// 是否显示每节的起止时间（08:00 / 08:45）。
   final bool showTime;
 
+  /// 顶部留白（与星期栏同高），用来放「本周」小字。
+  ///
+  /// 这块原本是空的——星期栏占 34px，时间栏从第 1 节才开始画，
+  /// 上方留出一块死白。把「回到本周」塞进去，既省了标题栏的图标，
+  /// 又填掉了这块空白。
+  final double topInset;
+
+  /// 点「本周」时回到当前周。null 表示不显示。
+  final VoidCallback? onToday;
+
+  /// 当前查看的周、真实的本周。
+  final int? week;
+  final int? currentWeek;
+
   @override
   Widget build(BuildContext context) {
+    // 只有「当前不在本周」且给了回调时才显示——在本周时它是废话。
+    final showToday =
+        onToday != null && week != null && currentWeek != null && week != currentWeek;
+
     return Column(
       children: [
+        if (topInset > 0)
+          SizedBox(
+            height: topInset,
+            child: showToday
+                ? Center(
+                    child: GestureDetector(
+                      onTap: onToday,
+                      behavior: HitTestBehavior.opaque,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 3, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: AppTheme.accent.withValues(alpha: 0.13),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          '本周',
+                          style: TextStyle(
+                            fontSize: 9,
+                            height: 1.1,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.accent,
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                : null,
+          ),
         for (var i = 1; i <= schedule.slotCount; i++) ...[
           SizedBox(
             height: slotHeight,

@@ -122,15 +122,8 @@ class _WeekHeaderState extends State<WeekHeader> {
                 ),
 
                 const SizedBox(width: 4),
-                // 一键回到本周：当前周不在视野内时显示。
-                //
-                // onToday 之前定义了、也传进来了，但从来没在这里用过——
-                // 所以用户反馈「希望有个一键本周按钮」。
-                if (widget.week != widget.currentWeek)
-                  _HeaderIconButton(
-                    icon: Icons.today_rounded,
-                    onTap: widget.onToday,
-                  ),
+                // 「回到本周」已移到时间栏顶部（见 SlotGutter.topInset）——
+                // 那里原本是一块空白，放小字既不占新空间，也比图标更直白。
                 if (widget.onOpenStyle != null)
                   _HeaderIconButton(
                     icon: Icons.tune_rounded,
