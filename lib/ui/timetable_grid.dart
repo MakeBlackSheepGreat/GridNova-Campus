@@ -150,41 +150,8 @@ class SlotGutter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 只有「当前不在本周」且给了回调时才显示——在本周时它是废话。
-    final showToday =
-        onToday != null && week != null && currentWeek != null && week != currentWeek;
-
     return Column(
       children: [
-        if (topInset > 0)
-          SizedBox(
-            height: topInset,
-            child: showToday
-                ? Center(
-                    child: GestureDetector(
-                      onTap: onToday,
-                      behavior: HitTestBehavior.opaque,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 3, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: AppTheme.accent.withValues(alpha: 0.13),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          '本周',
-                          style: TextStyle(
-                            fontSize: 9,
-                            height: 1.1,
-                            fontWeight: FontWeight.w600,
-                            color: AppTheme.accent,
-                          ),
-                        ),
-                      ),
-                    ),
-                  )
-                : null,
-          ),
         for (var i = 1; i <= schedule.slotCount; i++) ...[
           SizedBox(
             height: slotHeight,

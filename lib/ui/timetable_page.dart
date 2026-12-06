@@ -323,16 +323,31 @@ class _TimetablePageState extends State<TimetablePage>
               ),
               SizedBox(
                 height: 34,
-                child: Padding(
-                  padding: const EdgeInsets.only(left: gutterWidth),
-                  child: WeekdayBar(
-                    week: week,
-                    semester: semester,
-                    days: days,
-                    today: DateTime.now(),
-                    gutterWidth: 0,
-                    columnWidth: colWidth,
-                  ),
+                child: Row(
+                  children: [
+                    // 星期栏左侧这块（宽 = gutterWidth）原本是空的，
+                    // 正好放「本周」——不占新空间，也不影响下方节次的时间对齐。
+                    //
+                    // 注意不能放进 SlotGutter 内部：那会让第 1 节整体下移，
+                    // 和右侧网格错位（这个坑踩过一次）。
+                    SizedBox(
+                      width: gutterWidth,
+                      child: _TodayChip(
+                        show: week != state.currentWeek,
+                        onTap: () => _jumpTo(state.currentWeek, state),
+                      ),
+                    ),
+                    Expanded(
+                      child: WeekdayBar(
+                        week: week,
+                        semester: semester,
+                        days: days,
+                        today: DateTime.now(),
+                        gutterWidth: 0,
+                        columnWidth: colWidth,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -940,9 +955,7 @@ class _WeekPage extends StatelessWidget {
             // 时间栏固定：用 Transform 反向平移抵消 PageView 的滑动。
             SizedBox(
               width: gutterWidth,
-              // 时间栏顶部多出 34px（放「本周」），高度要跟着加，
-              // 否则 12 节会被挤出可用高度，底部溢出。
-              height: total + 34,
+              height: total,
               child: ValueListenableBuilder<double>(
                 valueListenable: shift,
                 builder: (context, dx, child) => Transform.translate(
@@ -954,11 +967,6 @@ class _WeekPage extends StatelessWidget {
                   slotHeight: h,
                   bandGap: bandGap,
                   showTime: showTimeInGutter,
-                  // 星期栏高度 = 34，时间栏顶部留同样的高度放「本周」
-                  topInset: 34,
-                  onToday: onToday,
-                  week: week,
-                  currentWeek: state.currentWeek,
                 ),
               ),
             ),
@@ -1086,6 +1094,43 @@ class _QuickAction extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 星期栏左侧的「本周」小字。
+///
+/// 只有当前不在本周时显示——在本周时它是废话。
+class _TodayChip extends StatelessWidget {
+  const _TodayChip({required this.show, required this.onTap});
+
+  final bool show;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!show) return const SizedBox.shrink();
+    return Center(
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+          decoration: BoxDecoration(
+            color: AppTheme.accent.withValues(alpha: 0.13),
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: Text(
+            '本周',
+            style: TextStyle(
+              fontSize: 9,
+              height: 1.1,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.accent,
+            ),
+          ),
         ),
       ),
     );
