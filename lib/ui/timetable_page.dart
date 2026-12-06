@@ -20,6 +20,7 @@ import '../data/models.dart';
 
 import '../core/swust_time.dart';
 import 'state/app_state.dart';
+import 'breakpoints.dart';
 import 'theme.dart';
 import 'widgets/captcha_dialog.dart';
 import 'widgets/course_detail_sheet.dart';
@@ -900,7 +901,7 @@ class _WeekPage extends StatelessWidget {
   /// 用户看到的就是「11-12 节的课程看不到了」。
   double _bottomNavReserved(BuildContext context) {
     final safeBottom = MediaQuery.paddingOf(context).bottom;
-    return 112 + safeBottom;
+    return kBottomNavHeight + safeBottom;
   }
 
   @override

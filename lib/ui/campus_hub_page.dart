@@ -78,8 +78,9 @@ class CampusHubPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: EdgeInsets.fromLTRB(
-        Breakpoint.of(context).pagePadding, 8, Breakpoint.of(context).pagePadding, 32),
+      // 底部要避开浮动底栏。
+      padding: EdgeInsets.fromLTRB(Breakpoint.of(context).pagePadding, 8,
+          Breakpoint.of(context).pagePadding, bottomNavPadding(context)),
       children: [
         // 醒目提示：这些入口大多需要校园网或 aTrust。
         //

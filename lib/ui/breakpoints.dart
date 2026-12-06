@@ -121,3 +121,20 @@ class ContentClamp extends StatelessWidget {
     );
   }
 }
+
+/// 浮动底栏占的垂直空间。
+///
+/// 底栏用 Stack + Positioned 浮在内容上，不在 Scaffold 的
+/// bottomNavigationBar 槽位里——所以它**不参与布局**，页面必须
+/// 自己留出这块高度，否则列表最后一项会被盖住。
+///
+/// 112 是实测值：M3 NavigationBar 内容高 80，加上图标 padding、
+/// 文字标签，在 720×1612 @320dpi 的设备上是 222 物理像素
+/// = 111 逻辑像素。取 112 留 1px 余量。
+const double kBottomNavHeight = 112;
+
+/// 列表底部应该留的 padding：底栏高度 + 系统手势条 + 视觉余量。
+///
+/// 直接用在 `ListView(padding: EdgeInsets.only(bottom: ...))` 里。
+double bottomNavPadding(BuildContext context) =>
+    kBottomNavHeight + MediaQuery.paddingOf(context).bottom + 12;

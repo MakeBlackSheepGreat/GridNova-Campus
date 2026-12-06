@@ -9,6 +9,7 @@ import '../data/repository.dart';
 import 'state/app_state.dart';
 import 'credit_model.dart';
 import 'credit_page.dart';
+import 'breakpoints.dart';
 import 'theme.dart';
 import 'widgets/glass.dart';
 import 'widgets/captcha_dialog.dart';
@@ -147,7 +148,8 @@ class _GradesPageState extends State<GradesPage> {
         );
       },
       child: ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+      // 底部要避开浮动底栏，否则最后一条成绩被盖住。
+      padding: EdgeInsets.fromLTRB(16, 8, 16, bottomNavPadding(context)),
       children: [
         // 学期选择器放进统计卡片内部（见 _StatsCard 的 scopeSelector 参数），
         // 不再单独占一行——原来那一行加上下间距白吃了近 60px。

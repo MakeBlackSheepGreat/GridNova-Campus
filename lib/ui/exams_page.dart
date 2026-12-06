@@ -84,8 +84,9 @@ class _ExamsPageState extends State<ExamsPage> {
         );
       },
       child: ListView(
-      padding: EdgeInsets.fromLTRB(
-        Breakpoint.of(context).pagePadding, 8, Breakpoint.of(context).pagePadding, 32),
+      // 底部要避开浮动底栏，否则最后一场考试被盖住。
+      padding: EdgeInsets.fromLTRB(Breakpoint.of(context).pagePadding, 8,
+          Breakpoint.of(context).pagePadding, bottomNavPadding(context)),
       children: [
         _ScopeSelector(
           label: scopeLabel,
