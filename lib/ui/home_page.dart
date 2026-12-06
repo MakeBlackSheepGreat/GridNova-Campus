@@ -153,26 +153,60 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     // 不再放 bottomNavigationBar 槽位：那个槽位把 body 压缩到
     // 「屏幕 - 底栏」，内容永远到不了底栏下面，玻璃层下面是空背景，
     // 模糊纯色等于没效果。用 Stack 浮上去，内容就能透出来。
+    // 悬浮胶囊底栏。
+    //
+    // 不是「贴着屏幕底边的浮动」——那样看起来仍是普通底栏。
+    // 真正悬浮是：左右留边、底部抬起、四角圆角、投影浮起，
+    // 能透出下面的课表内容。
     final navBar = bp.useSideRail
         ? null
-        : GlassContainer(
-            enabled: state.glassEffect,
-            blur: state.glassBlur,
-            opacity: state.glassOpacity,
-            child: NavigationBar(
-              selectedIndex: _tab,
-              onDestinationSelected: _goToTab,
-              backgroundColor: state.glassEffect ? Colors.transparent : null,
-              surfaceTintColor: Colors.transparent,
-              elevation: 0,
-              destinations: [
-                for (final t in _tabs)
-                  NavigationDestination(
-                    icon: Icon(t.icon),
-                    selectedIcon: Icon(t.active),
-                    label: t.label,
+        : Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              0,
+              16,
+              // 底部抬起：手势条高度 + 6，留一点悬浮感但不浪费空间
+              MediaQuery.paddingOf(context).bottom + 6,
+            ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(26),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.10),
+                    blurRadius: 20,
+                    offset: const Offset(0, 6),
                   ),
-              ],
+                ],
+              ),
+              child: GlassContainer(
+                enabled: state.glassEffect,
+                blur: state.glassBlur,
+                opacity: state.glassOpacity,
+                borderRadius: BorderRadius.circular(26),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(26),
+                  child: NavigationBar(
+                    selectedIndex: _tab,
+                    onDestinationSelected: _goToTab,
+                    backgroundColor:
+                        state.glassEffect ? Colors.transparent : null,
+                    surfaceTintColor: Colors.transparent,
+                    elevation: 0,
+                    height: 66,
+                    labelBehavior:
+                        NavigationDestinationLabelBehavior.alwaysShow,
+                    destinations: [
+                      for (final t in _tabs)
+                        NavigationDestination(
+                          icon: Icon(t.icon),
+                          selectedIcon: Icon(t.active),
+                          label: t.label,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           );
 

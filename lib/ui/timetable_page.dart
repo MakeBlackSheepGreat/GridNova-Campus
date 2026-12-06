@@ -280,19 +280,16 @@ class _TimetablePageState extends State<TimetablePage>
     // 课表页**没有 AppBar**（顶栏已并入周次头），所以 appBarBudget = 0。
     const headerBudget = 70.0;    // 周次头：38 + 32
     const weekdayBudget = 34.0;   // 星期栏
-    // 底栏是浮动的（Stack + Positioned），会盖在内容上。
+    // 注意：这里**不扣底栏**。
     //
-    // 课表必须自己让出这块高度，否则最后两节（11、12 讲）
-    // 会被底栏遮住——这是「改完玻璃之后 11-12 节看不到了」的原因。
-    //
-    // 96 不够：M3 NavigationBar 本身 80，加上手势条安全区（约 24）
-    // 和玻璃容器的视觉余量，实际占用 118 左右。
-    const bottomNavBudget = 118.0;
+    // 底栏的避让统一在 _WeekPage 的 LayoutBuilder 里做（_bottomNavReserved）。
+    // 之前这里扣了 118、那里又扣了 112，一共扣了 230px，
+    // 而底栏实际只占 112——多扣的 118 全变成课表底部的空白。
     const appBarBudget = 0.0;     // 课表页无 AppBar
-    const safeMargin = 28.0;      // 余量：不同机型底栏/状态栏高度有差异，留够才不会溢出
+    const safeMargin = 4.0;       // 只留浮点余量
     final padding = MediaQuery.paddingOf(context);
     final usableHeight = screen.height - padding.top - padding.bottom -
-        headerBudget - weekdayBudget - bottomNavBudget - appBarBudget - safeMargin;
+        headerBudget - weekdayBudget - appBarBudget - safeMargin;
 
     // 节次高度按可用高度均分。上限放到 160，确保高分屏也能铺满——
     // 之前卡在 80，12 节只占 578px，下面空一大片，
@@ -900,8 +897,9 @@ class _WeekPage extends StatelessWidget {
   /// 之前按 80 算，少了 31px，12 节里有半节被底栏盖住——
   /// 用户看到的就是「11-12 节的课程看不到了」。
   double _bottomNavReserved(BuildContext context) {
-    final safeBottom = MediaQuery.paddingOf(context).bottom;
-    return kBottomNavHeight + safeBottom;
+    // kBottomNavHeight 已包含手势条安全区（见 breakpoints.dart），
+    // 这里不能再加一次。
+    return kBottomNavHeight;
   }
 
   @override
@@ -918,12 +916,13 @@ class _WeekPage extends StatelessWidget {
       builder: (context, box) {
         // 扣掉浮动底栏占的高度。
         //
-        // 底栏改成 Stack + Positioned 浮在内容上之后，LayoutBuilder
-        // 拿到的是全屏高度——课表按全屏铺满，最后两节（11、12 讲）
-        // 就被底栏盖住了。这是「改完玻璃之后 11-12 节看不到了」的真正原因。
+        // boxH 是 PageView 的高度，它一直延伸到屏幕底部——底栏是
+        // Stack + Positioned 浮在上面的，不参与布局，所以 boxH
+        // **包含**底栏覆盖的那 117px。必须减掉，否则 11、12 节被盖住。
         //
-        // 之前 bottomNavBudget 只影响外层的 slotHeight 估算，
-        // 而实际渲染用的是这里的 LayoutBuilder，所以改那个没效果。
+        // 之前的问题不是「减了」，而是**减了两次**：外层 usableHeight
+        // 也扣了 118，导致总共扣 230px，多扣的部分全变成底部空白。
+        // 现在只在这里减一次。
         final reserved = _bottomNavReserved(context);
         final available = box.maxHeight - reserved - 2;
         final h = ((available - bandGap * 2) / slotCount).clamp(14.0, 200.0);
