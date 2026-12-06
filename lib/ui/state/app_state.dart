@@ -477,6 +477,37 @@ class AppState extends ChangeNotifier {
   bool get calendarExportEnabled =>
       _repository?.document.settings.calendarExportEnabled ?? false;
 
+  // ── 沉浸模式 ────────────────────────────────────────
+  //
+  // 这是**瞬时**状态，不进 vault：退出应用或切页就恢复。
+  // 用户不会希望「下次打开还看不见底栏」。
+
+  bool _immersive = false;
+
+  /// 是否处于沉浸模式（隐藏状态栏 / 顶栏 / 底栏）。
+  bool get immersive => _immersive;
+
+  /// 开关是否允许通过点课表空白处进入沉浸。
+  bool get immersiveOnTap =>
+      _repository?.document.settings.immersiveOnTap ?? false;
+
+  /// 切换沉浸模式。
+  void toggleImmersive() {
+    if (!_immersive) {
+      // 进沉浸前先确认开关打开——否则点空白处不该有任何反应。
+      if (!immersiveOnTap) return;
+    }
+    _immersive = !_immersive;
+    notifyListeners();
+  }
+
+  /// 强制退出沉浸（切页、返回等场景用）。
+  void exitImmersive() {
+    if (!_immersive) return;
+    _immersive = false;
+    notifyListeners();
+  }
+
   /// 统一更新交互/通知类设置。
   Future<void> updateInteraction({
     bool? hapticFeedback,
@@ -490,6 +521,7 @@ class AppState extends ChangeNotifier {
     bool? bounceEffect,
     bool? longPressMenu,
     bool? pullToRefresh,
+    bool? immersiveOnTap,
     bool? showScrollIndicator,
     bool? notificationsEnabled,
     int? notifyBeforeMinutes,
@@ -517,6 +549,7 @@ class AppState extends ChangeNotifier {
       bounceEffect: bounceEffect,
       longPressMenu: longPressMenu,
       pullToRefresh: pullToRefresh,
+      immersiveOnTap: immersiveOnTap,
       showScrollIndicator: showScrollIndicator,
       notificationsEnabled: notificationsEnabled,
       notifyBeforeMinutes: notifyBeforeMinutes,

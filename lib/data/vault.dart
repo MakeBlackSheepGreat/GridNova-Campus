@@ -158,6 +158,8 @@ class AppSettings {
     this.bounceEffect = true,
     this.longPressMenu = true,
     this.pullToRefresh = true,
+    // 点课表空白处进入沉浸：隐藏系统状态栏、顶栏、底栏。
+    this.immersiveOnTap = false,
     this.showScrollIndicator = true,
     // ── 通知 ──
     this.notificationsEnabled = false,
@@ -328,6 +330,14 @@ class AppSettings {
   /// 是否开启下拉刷新。
   final bool pullToRefresh;
 
+  /// 点课表空白处是否进入沉浸模式。
+  ///
+  /// 沉浸时隐藏系统状态栏、周次头（顶栏）和底部导航栏，
+  /// 让课表占满整屏。再点一次空白处恢复。
+  ///
+  /// 默认关闭——这是个偏好，不该默认接管用户的点击行为。
+  final bool immersiveOnTap;
+
   /// 是否显示滚动条。
   final bool showScrollIndicator;
 
@@ -442,6 +452,7 @@ class AppSettings {
     bool? bounceEffect,
     bool? longPressMenu,
     bool? pullToRefresh,
+    bool? immersiveOnTap,
     bool? showScrollIndicator,
     bool? notificationsEnabled,
     int? notifyBeforeMinutes,
@@ -515,6 +526,7 @@ class AppSettings {
         bounceEffect: bounceEffect ?? this.bounceEffect,
         longPressMenu: longPressMenu ?? this.longPressMenu,
         pullToRefresh: pullToRefresh ?? this.pullToRefresh,
+        immersiveOnTap: immersiveOnTap ?? this.immersiveOnTap,
         showScrollIndicator: showScrollIndicator ?? this.showScrollIndicator,
         notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
         notifyBeforeMinutes: notifyBeforeMinutes ?? this.notifyBeforeMinutes,
@@ -579,6 +591,7 @@ class AppSettings {
         'bounceEffect': bounceEffect,
         'longPressMenu': longPressMenu,
         'pullToRefresh': pullToRefresh,
+        'immersiveOnTap': immersiveOnTap,
         'showScrollIndicator': showScrollIndicator,
         'notificationsEnabled': notificationsEnabled,
         'notifyBeforeMinutes': notifyBeforeMinutes,
@@ -656,6 +669,7 @@ class AppSettings {
         bounceEffect: json['bounceEffect'] as bool? ?? true,
         longPressMenu: json['longPressMenu'] as bool? ?? true,
         pullToRefresh: json['pullToRefresh'] as bool? ?? true,
+        immersiveOnTap: json['immersiveOnTap'] as bool? ?? false,
         showScrollIndicator: json['showScrollIndicator'] as bool? ?? true,
         notificationsEnabled: json['notificationsEnabled'] as bool? ?? false,
         notifyBeforeMinutes: (json['notifyBeforeMinutes'] as num?)?.toInt() ?? 20,

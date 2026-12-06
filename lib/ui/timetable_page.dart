@@ -21,6 +21,7 @@ import '../data/models.dart';
 import '../core/swust_time.dart';
 import 'state/app_state.dart';
 import 'breakpoints.dart';
+import 'immersive.dart';
 import 'theme.dart';
 import 'widgets/captcha_dialog.dart';
 import 'widgets/course_detail_sheet.dart';
@@ -306,18 +307,30 @@ class _TimetablePageState extends State<TimetablePage>
           builder: (context, week, _) => Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              WeekHeader(
-                semester: semester,
-                week: week,
-                currentWeek: state.currentWeek,
-                totalWeeks: state.totalWeeks,
-                onWeekSelected: (w) => _jumpTo(w, state),
-                onPrev: () => _jumpTo(week - 1, state),
-                onNext: () => _jumpTo(week + 1, state),
-                onToday: () => _jumpTo(state.currentWeek, state),
-                semesters: state.semesters,
-                onSemesterSelected: state.selectSemester,
-                onOpenStyle: () => showTimetableSettingsPage(context),
+              // 沉浸模式下顶栏向上收起。
+              //
+              // 用 AnimatedSize 而不是直接 if：高度从 70 收到 0，
+              // 下面的星期栏和课表会跟着平滑上移，视觉上是「向上隐藏」。
+              AnimatedSize(
+                duration: scaleDuration(const Duration(milliseconds: 200)),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: state.immersive
+                    ? const SizedBox(width: double.infinity)
+                    : WeekHeader(
+                        semester: semester,
+                        week: week,
+                        currentWeek: state.currentWeek,
+                        totalWeeks: state.totalWeeks,
+                        onWeekSelected: (w) => _jumpTo(w, state),
+                        onPrev: () => _jumpTo(week - 1, state),
+                        onNext: () => _jumpTo(week + 1, state),
+                        onToday: () => _jumpTo(state.currentWeek, state),
+                        semesters: state.semesters,
+                        onSemesterSelected: state.selectSemester,
+                        onOpenStyle: () =>
+                            showTimetableSettingsPage(context),
+                      ),
               ),
               SizedBox(
                 height: 34,
@@ -362,6 +375,13 @@ class _TimetablePageState extends State<TimetablePage>
             // 让空白区域的手势一定落到这里，直接驱动 PageController。
             child: GestureDetector(
               behavior: HitTestBehavior.translucent,
+              // 点空白处进出沉浸。课块自己的 InkWell 会先吃掉点击，
+              // 所以这里只会在真正没课的地方触发。
+              onTap: () {
+                if (!state.immersiveOnTap) return;
+                state.toggleImmersive();
+                applyImmersiveSystemUi(state.immersive);
+              },
               onHorizontalDragEnd: (d) {
                 final v = d.primaryVelocity ?? 0;
                 // 阈值由「交互 → 横滑切换阈值」控制
@@ -923,7 +943,8 @@ class _WeekPage extends StatelessWidget {
         // 之前的问题不是「减了」，而是**减了两次**：外层 usableHeight
         // 也扣了 118，导致总共扣 230px，多扣的部分全变成底部空白。
         // 现在只在这里减一次。
-        final reserved = _bottomNavReserved(context);
+        // 沉浸时底栏已滑出屏幕，不该再为它留空间——否则底部空一截。
+        final reserved = state.immersive ? 0.0 : _bottomNavReserved(context);
         final available = box.maxHeight - reserved - 2;
         final h = ((available - bandGap * 2) / slotCount).clamp(14.0, 200.0);
         final total = slotCount * h + bandGap * 2;

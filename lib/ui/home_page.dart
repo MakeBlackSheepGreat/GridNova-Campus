@@ -12,6 +12,7 @@ import 'state/app_state.dart';
 import 'theme.dart';
 import 'timetable_page.dart';
 import 'breakpoints.dart';
+import 'immersive.dart';
 import 'widgets/ambient_background.dart';
 import 'widgets/ai_orb.dart';
 import 'widgets/glass.dart';
@@ -70,6 +71,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   void _goToTab(int index) {
     if (index < 0 || index >= _tabs.length) return;
+    // 切页就退出沉浸——用户换了页面，不该还看不到底栏。
+    final s = context.read<AppState>();
+    if (s.immersive) {
+      s.exitImmersive();
+      applyImmersiveSystemUi(false);
+    }
     setState(() => _tab = index);
   }
 
@@ -161,7 +168,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
     // 内容区（不含底栏）
     final content = SafeArea(
-      top: _tab == 0,
+      // 沉浸时连顶部安全区也不避让——状态栏已经隐藏了，
+      // 再留一块 padding 会让课表顶上悬空一截。
+      top: _tab == 0 && !state.immersive,
       bottom: false,
       child: Row(
         children: [
@@ -278,7 +287,25 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             children: [
               content,
               if (navBar != null)
-                Positioned(left: 0, right: 0, bottom: 0, child: navBar),
+                // 沉浸模式下底栏向下滑出屏幕。
+            //
+            // AnimatedSlide 而不是直接移除：滑出有过渡，用户能看出
+            // 是「隐藏」而不是「消失」。
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: IgnorePointer(
+                  ignoring: state.immersive,
+                  child: AnimatedSlide(
+                    duration: scaleDuration(const Duration(milliseconds: 200)),
+                    curve: Curves.easeOutCubic,
+                    offset:
+                        state.immersive ? const Offset(0, 1.4) : Offset.zero,
+                    child: navBar,
+                  ),
+                ),
+              ),
             ],
           ),
         ),

@@ -84,6 +84,15 @@ class _Body extends StatelessWidget {
             onChanged: (v) => upd(pullToRefresh: v),
           ),
           _Divider(),
+          _Switch(
+            icon: Icons.fullscreen_rounded,
+            title: '点空白处沉浸',
+            desc: '在课表空白处点一下，隐藏状态栏、顶栏和底栏，'
+                '课表占满整屏；再点一下恢复。',
+            value: s.immersiveOnTap,
+            onChanged: (v) => upd(immersiveOnTap: v),
+          ),
+          _Divider(),
           _Slider(
             icon: Icons.speed_rounded,
             title: '横滑切换阈值',

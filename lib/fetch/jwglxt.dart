@@ -283,7 +283,18 @@ class JwglxtAdapter implements AcademicAdapter {
     }
     if (xh.isEmpty) {
       debugPrint('[plan] 没有学号，跳过课程明细');
-      return (reqs, courses);
+      // 诊断：建议学期覆盖率。
+    //
+    // 这个数字应该接近「计划内课程数」——教务系统给每门计划内课
+    // 都排了建议修读学期（任选课除外）。如果明显偏低，说明字段
+    // 没取到，学分页会把大批课程堆进「未安排」。
+    final withSuggested = courses.where((e) => e.suggestedSemester != null).length;
+    debugPrint('[plan] 建议学期覆盖 $withSuggested / ${courses.length} 门');
+    if (withSuggested < courses.length ~/ 2) {
+      debugPrint('[plan] ⚠ 覆盖率过低，检查 JYXDXNMC 字段或学号是否正确');
+    }
+
+    return (reqs, courses);
     }
     debugPrint('[plan] 学号 = $xh');
 
@@ -315,7 +326,7 @@ class JwglxtAdapter implements AcademicAdapter {
         for (final raw in decoded) {
           if (raw is! Map) continue;
           final j = raw.cast<String, dynamic>();
-          courses.add(_parsePlanCourse(j));
+          courses.add(parsePlanCourse(j));
         }
         debugPrint('[plan] $id → ${decoded.length} 门课');
       } catch (e) {
@@ -341,7 +352,31 @@ class JwglxtAdapter implements AcademicAdapter {
   }
 
   /// 把接口返回的一条课程 JSON 转成 [PlanCourse]。
-  PlanCourse _parsePlanCourse(Map<String, dynamic> j) {
+  /// "2025" → "2025-2026"。
+  ///
+  /// 教务系统里 `JYXDXNM` 只给了起始年，而学期标识要 "2025-2026"
+  /// 这种跨年格式。学年起始年 n 对应的学年就是 n-(n+1)。
+  static String? _expandAcademicYear(String? startYear) {
+    if (startYear == null) return null;
+    final y = int.tryParse(startYear);
+    if (y == null || y < 2000 || y > 2100) return null;
+    return '$y-${y + 1}';
+  }
+
+  /// 学期后缀是否合法（1 / 2 / 3）。
+  ///
+  /// `JYXDXQM` 是 "3"(秋) / "12"(春) / "16"(夏) 那套编码，
+  /// 和 `JYXDXQMC` 的 "1"/"2"/"3" 不是一回事——混用会拼出
+  /// "2025-2026-12" 这种非法学期。
+  static bool _looksLikeSemesterSuffix(String s) =>
+      s == '1' || s == '2' || s == '3';
+
+  /// 解析一门培养方案课程。
+  ///
+  /// 标 `@visibleForTesting` 是为了能用真实接口 JSON 做回归测试——
+  /// 之前「建议修读学期」字段丢失过，靠肉眼看不出来，必须有测试兜住。
+  @visibleForTesting
+  static PlanCourse parsePlanCourse(Map<String, dynamic> j) {
     String? str(String k) {
       final v = j[k];
       if (v == null) return null;
@@ -363,9 +398,29 @@ class JwglxtAdapter implements AcademicAdapter {
     //
     // 注意用带 C 后缀的那组（JYXDXNMC="2025-2026"、JYXDXQMC="1"），
     // 不要用 JYXDXNM/JYXDXQM（那是 "2025" 和 "3"，3 表示秋季）。
-    final jxn = str('JYXDXNMC');
-    final jxq = str('JYXDXQMC');
-    final suggested = (jxn != null && jxq != null) ? '$jxn-$jxq' : null;
+    //
+    // ## 为什么要多源兜底
+    //
+    // 实测发现：带 C 后缀的字段在某些响应里缺失（比如 POST 时
+    // `xh_id` 为空，服务端返回精简结构）。而用户看到的直接后果是
+    // 「85 门课全挤在未安排里」——其实教务系统给每门课都排了
+    // 建议修读学期，除了任选课。
+    //
+    // 所以这里逐级降级：
+    //   1. JYXDXNMC + JYXDXQMC（首选，"2025-2026" + "1"）
+    //   2. CJXNMC + CJXQMC（成绩学年学期，通常与建议一致）
+    //   3. JYXDXNM 推出的学年 + JYXDXQMC（"2025" → "2025-2026"）
+    //   4. XNMC + JYXDXQMC（实际学年，作为最后兜底）
+    final jxq = str('JYXDXQMC') ?? str('JYXDXQM');
+    final jxn = str('JYXDXNMC') ??
+        str('CJXNMC') ??
+        _expandAcademicYear(str('JYXDXNM')) ??
+        str('XNMC');
+    // 只有「学年-学期」两段都齐了才算数。
+    final suggested =
+        (jxn != null && jxq != null && _looksLikeSemesterSuffix(jxq))
+            ? '$jxn-$jxq'
+            : null;
 
     return PlanCourse(
       courseName: str('KCMC') ?? '',
