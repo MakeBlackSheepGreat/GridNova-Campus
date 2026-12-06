@@ -39,10 +39,9 @@ import 'widgets/week_header.dart';
 /// 同时保证格子不会因为浮点误差被裁掉最后一条边。
 const double kTimetableRightInset = 2.0;
 class TimetablePage extends StatefulWidget {
-  const TimetablePage({super.key, this.onSync});
+  const TimetablePage({super.key});
 
   /// 顶栏的同步动作由 HomePage 提供。
-  final VoidCallback? onSync;
 
   @override
   State<TimetablePage> createState() => _TimetablePageState();
@@ -321,8 +320,6 @@ class _TimetablePageState extends State<TimetablePage>
                 semesters: state.semesters,
                 onSemesterSelected: state.selectSemester,
                 onOpenStyle: () => showTimetableSettingsPage(context),
-                onSync: widget.onSync,
-                syncing: state.syncProgress != null,
               ),
               SizedBox(
                 height: 34,

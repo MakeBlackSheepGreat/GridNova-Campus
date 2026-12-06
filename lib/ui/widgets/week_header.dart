@@ -27,8 +27,6 @@ class WeekHeader extends StatefulWidget {
     this.semesters = const [],
     this.onSemesterSelected,
     this.onOpenStyle,
-    this.onSync,
-    this.syncing = false,
   });
 
   final Semester? semester;
@@ -47,9 +45,6 @@ class WeekHeader extends StatefulWidget {
   /// 打开课表样式弹窗。
   final VoidCallback? onOpenStyle;
 
-  /// 同步教务系统。
-  final VoidCallback? onSync;
-  final bool syncing;
 
   @override
   State<WeekHeader> createState() => _WeekHeaderState();
@@ -141,12 +136,7 @@ class _WeekHeaderState extends State<WeekHeader> {
                     icon: Icons.tune_rounded,
                     onTap: widget.onOpenStyle,
                   ),
-                if (widget.onSync != null)
-                  _HeaderIconButton(
-                    icon: Icons.sync_rounded,
-                    onTap: widget.syncing ? null : widget.onSync,
-                    busy: widget.syncing,
-                  ),
+                // 同步按钮已移除：入口统一在「设置 → 数据源」。
               ],
             ),
           ),
@@ -314,11 +304,11 @@ class _SemesterPicker extends StatelessWidget {
 
 /// 周次头里的小图标按钮（替代原 AppBar 的动作）。
 class _HeaderIconButton extends StatelessWidget {
-  const _HeaderIconButton({required this.icon, this.onTap, this.busy = false});
+  const _HeaderIconButton({required this.icon, this.onTap});
 
   final IconData icon;
   final VoidCallback? onTap;
-  final bool busy;
+
 
   @override
   Widget build(BuildContext context) {
@@ -329,19 +319,13 @@ class _HeaderIconButton extends StatelessWidget {
         width: 30,
         height: 30,
         child: Center(
-          child: busy
-              ? const SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Icon(
-                  icon,
-                  size: 19,
-                  color: onTap == null
-                      ? AppTheme.textTertiary.withValues(alpha: 0.4)
-                      : AppTheme.textSecondary,
-                ),
+          child: Icon(
+            icon,
+            size: 19,
+            color: onTap == null
+                ? AppTheme.textTertiary.withValues(alpha: 0.4)
+                : AppTheme.textSecondary,
+          ),
         ),
       ),
     );

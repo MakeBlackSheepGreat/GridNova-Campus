@@ -12,7 +12,6 @@ import 'campus_hub_page.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
 import 'timetable_page.dart';
-import 'widgets/captcha_dialog.dart';
 import 'breakpoints.dart';
 import 'widgets/ambient_background.dart';
 import 'widgets/glass.dart';
@@ -69,47 +68,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void _goToTab(int index) {
     if (index < 0 || index >= _tabs.length) return;
     setState(() => _tab = index);
-  }
-
-  Future<void> _sync() async {
-    final state = context.read<AppState>();
-
-    // 学校所有系统共用统一身份认证，没有会话就先引导登录。
-    if (!state.isAuthenticated) {
-      _snack('请先验证手机号登录统一身份认证');
-      _goToTab(kSettingsTab);
-      return;
-    }
-
-    final enabled = state.sources.where((s) => s.enabled).toList();
-    if (enabled.isEmpty) {
-      _snack('还没有启用的数据源，请先到「数据源」打开要同步的系统');
-      _goToTab(kSettingsTab);
-      return;
-    }
-
-    final outcome = await state.sync(
-      onCaptcha: (challenge) => showCaptchaDialog(context, challenge),
-    );
-    if (!mounted) return;
-    if (outcome != null) {
-      _snack(outcome.summary);
-      if (outcome.needsLogin) {
-        // 会话过期，直接把用户带到登录入口。
-        Future<void>.delayed(const Duration(milliseconds: 600), () {
-          if (mounted) _goToTab(kSettingsTab);
-        });
-      }
-    } else if (state.statusMessage != null) {
-      _snack(state.statusMessage!);
-    }
-  }
-
-  void _snack(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   /// 侧边导航栏（平板横屏 / 桌面）。
@@ -175,7 +133,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 IndexedStack(
                   index: _tab,
                   children: [
-                    TimetablePage(onSync: _sync),
+                    const TimetablePage(),
                     GradesPage(),
                     ExamsPage(),
                     CampusHubPage(),
@@ -240,23 +198,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     ? Colors.transparent
                     : AppTheme.bg,
                 title: _HeaderTitle(tab: _tab, state: state),
-                actions: [
-                  if (_tab == 1 || _tab == 2)
-                    IconButton(
-                      tooltip: '同步教务系统',
-                      onPressed: syncing ? null : _sync,
-                      icon: syncing
-                          ? SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: AppTheme.accent),
-                            )
-                          : Icon(Icons.sync_rounded,
-                              size: 21, color: AppTheme.textSecondary),
-                    ),
-                  const SizedBox(width: 4),
-                ],
+                // 同步入口统一收在「设置 → 数据源」，
+                // 各页标题栏不再放重复按钮——数据源页有轻量/全量两个
+                // 明确选项，比这里的单个图标更清楚。
+                actions: const [SizedBox(width: 8)],
               ),
                 ),
               ),
