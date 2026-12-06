@@ -14,6 +14,14 @@
     <!-- 导出课程到系统日历 -->
     <uses-permission android:name="android.permission.READ_CALENDAR"/>
     <uses-permission android:name="android.permission.WRITE_CALENDAR"/>
+    <!-- AI 语音输入：用系统语音识别，音频不出设备 -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- Android 11+ 需要声明才能查询语音识别服务 -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
+        </intent>
+    </queries>
 
     <application
         android:label="西科小格子"

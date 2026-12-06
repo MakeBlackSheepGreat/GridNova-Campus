@@ -257,6 +257,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       goToTab: _goToTab,
       child: Scaffold(
         backgroundColor: Colors.transparent,
+        // 键盘弹出时不压缩 body。
+        //
+        // 课表是按「可用高度 ÷ 12 节」算格子高度的，body 一被压缩，
+        // 格子高度骤减、课程名放不下，整片课表报 OVERFLOWED。
+        // AI 面板自己用 viewInsets 避让键盘，不需要 Scaffold 帮忙。
+        resizeToAvoidBottomInset: false,
         appBar: _tab == 0
             ? null
             : PreferredSize(

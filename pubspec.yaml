@@ -1,7 +1,7 @@
 name: swust_black
 description: 西科小格子 · 西南科技大学本地校园管理中心
 publish_to: 'none'
-version: 3.1.0+29
+version: 3.2.0+30
 
 environment:
   sdk: ^3.11.0
@@ -28,6 +28,7 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   url_launcher: ^6.3.3
   package_info_plus: ^10.2.2
+  speech_to_text: ^7.4.0
 
 dev_dependencies:
   flutter_test:

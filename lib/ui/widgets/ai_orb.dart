@@ -19,6 +19,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 
 import '../state/app_state.dart';
 import '../theme.dart';
@@ -127,8 +128,105 @@ class _AiSheetState extends State<_AiSheet> {
   /// 解析结果。null 表示还没输入。
   AiCommand? _result;
 
+  // ── 语音 ──
+  //
+  // 用系统语音识别（Android SpeechRecognizer / iOS Speech），
+  // 识别在设备上完成，音频不出设备——和「纯本地」的定位一致。
+  final _speech = SpeechToText();
+  bool _listening = false;
+  bool _speechReady = false;
+  String _speechError = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _initSpeech();
+  }
+
+  Future<void> _initSpeech() async {
+    try {
+      final ok = await _speech.initialize(
+        onError: (e) {
+          if (!mounted) return;
+          setState(() {
+            _listening = false;
+            _speechError = _friendlySpeechError(e.errorMsg);
+          });
+        },
+        onStatus: (s) {
+          if (!mounted) return;
+          if (s == 'done' || s == 'notListening') {
+            setState(() => _listening = false);
+          }
+        },
+      );
+      if (!mounted) return;
+      setState(() => _speechReady = ok);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _speechReady = false;
+        _speechError = '这台设备没有语音识别服务，用键盘输入吧';
+      });
+    }
+    // initialize 返回 false 但没有回调错误：同样是设备不支持。
+    if (mounted && !_speechReady && _speechError.isEmpty) {
+      setState(() => _speechError = '这台设备没有语音识别服务，用键盘输入吧');
+    }
+  }
+
+  /// 把系统错误码翻成人话。
+  String _friendlySpeechError(String raw) {
+    if (raw.contains('permission')) return '没有麦克风权限';
+    if (raw.contains('no_match')) return '没听清，再说一次';
+    if (raw.contains('network')) return '语音识别需要联网';
+    if (raw.contains('busy')) return '识别忙，稍后再试';
+    return '识别失败';
+  }
+
+  Future<void> _toggleListen() async {
+    if (_listening) {
+      await _speech.stop();
+      if (mounted) setState(() => _listening = false);
+      return;
+    }
+
+    // 首次可能还没拿到权限，再试一次初始化。
+    if (!_speechReady) {
+      await _initSpeech();
+      if (!_speechReady) {
+        if (mounted) {
+          setState(() => _speechError = '语音不可用，检查一下麦克风权限');
+        }
+        return;
+      }
+    }
+
+    setState(() {
+      _listening = true;
+      _speechError = '';
+    });
+
+    await _speech.listen(
+      onResult: (r) {
+        if (!mounted) return;
+        _controller.text = r.recognizedWords;
+        // 边听边解析：用户说完之前就能看到结果预览。
+        _parse(r.recognizedWords);
+        if (r.finalResult) setState(() => _listening = false);
+      },
+      listenOptions: SpeechListenOptions(
+        localeId: 'zh_CN',
+        partialResults: true,
+        cancelOnError: true,
+        listenMode: ListenMode.dictation,
+      ),
+    );
+  }
+
   @override
   void dispose() {
+    _speech.cancel();
     _controller.dispose();
     _focus.dispose();
     super.dispose();
@@ -229,8 +327,50 @@ class _AiSheetState extends State<_AiSheet> {
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(color: AppTheme.accent),
                 ),
+                // 语音输入：点一下开始听，再点停止。
+                suffixIcon: _MicButton(
+                  listening: _listening,
+                  onTap: _toggleListen,
+                ),
               ),
             ),
+
+            // 语音状态
+            if (_listening)
+              Padding(
+                padding: const EdgeInsets.only(top: 8, left: 4),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 11,
+                      height: 11,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 1.6,
+                        color: AppTheme.accent,
+                      ),
+                    ),
+                    const SizedBox(width: 7),
+                    Text(
+                      '正在听…',
+                      style: AppTheme.caption.copyWith(
+                        fontSize: 10.5,
+                        color: AppTheme.accent,
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else if (_speechError.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8, left: 4),
+                child: Text(
+                  _speechError,
+                  style: AppTheme.caption.copyWith(
+                    fontSize: 10.5,
+                    color: AppTheme.warning,
+                  ),
+                ),
+              ),
 
             if (_result != null) ...[
               const SizedBox(height: 14),
@@ -382,6 +522,82 @@ class _Examples extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// 麦克风按钮。
+///
+/// 聆听时变红并轻微脉动——不用文字也能看出「正在录音」。
+class _MicButton extends StatefulWidget {
+  const _MicButton({required this.listening, required this.onTap});
+
+  final bool listening;
+  final VoidCallback onTap;
+
+  @override
+  State<_MicButton> createState() => _MicButtonState();
+}
+
+class _MicButtonState extends State<_MicButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    );
+    if (widget.listening) _c.repeat(reverse: true);
+  }
+
+  @override
+  void didUpdateWidget(covariant _MicButton old) {
+    super.didUpdateWidget(old);
+    if (widget.listening && !_c.isAnimating) {
+      _c.repeat(reverse: true);
+    } else if (!widget.listening && _c.isAnimating) {
+      _c.stop();
+      _c.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: widget.onTap,
+      behavior: HitTestBehavior.opaque,
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (context, _) {
+          final t = _c.value;
+          final color =
+              widget.listening ? AppTheme.danger : AppTheme.textSecondary;
+          return Container(
+            margin: const EdgeInsets.only(right: 6),
+            padding: const EdgeInsets.all(7),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: widget.listening
+                  ? AppTheme.danger.withValues(alpha: 0.10 + t * 0.12)
+                  : Colors.transparent,
+            ),
+            child: Icon(
+              widget.listening ? Icons.stop_rounded : Icons.mic_none_rounded,
+              size: 19,
+              color: color,
+            ),
+          );
+        },
+      ),
     );
   }
 }

@@ -254,13 +254,32 @@ class CourseBlock extends StatelessWidget {
                     // 行数上限 4：课程名占满后必须给地点留位置，
                     // 否则地点被挤出格子，界面出现 OVERFLOWED 提示条。
                     final rowH = nameSize * 1.25;
-                    final reserved = hasLoc ? locSize * 1.3 + 3 : 0;
+
+                    // 地点要不要显示，先看放不放得下。
+                    //
+                    // 格子矮的时候（12 节全显示时每节只有 ~60px），
+                    // 「课程名 1 行 + 地点」也可能超出去，Flutter 会画
+                    // 黄黑条纹并报 OVERFLOWED。宁可暂时不显示地点，
+                    // 也不能让整个格子错位。
+                    final locNeeded = hasLoc ? locSize * 1.3 + 3 : 0.0;
+                    final showLoc =
+                        hasLoc && constraints.maxHeight - rowH >= locNeeded;
+                    final reserved = showLoc ? locNeeded : 0.0;
+
+                    // 上下 padding 各 2，共 4；再留 1px 取整余量。
                     final nameRows =
-                        ((constraints.maxHeight - 6 - reserved) / rowH)
+                        ((constraints.maxHeight - 5 - reserved) / rowH)
                             .floor()
                             .clamp(1, 4);
 
                     // 内容整体垂直居中：课程少时字不会全挤在格子上半截。
+                    //
+                    // 内容整体垂直居中：课程少时字不会全挤在格子上半截。
+                    //
+                    // 不再套 FittedBox/ClipRect：FittedBox 会把长课名横向
+                    // 缩到看不见，ClipRect 挡不住布局期的溢出警告。
+                    // 溢出的真正来源是「键盘弹出压缩 body」，已在
+                    // HomePage 用 resizeToAvoidBottomInset: false 从根上解决。
                     final content = Padding(
                       // 与内层一样左右对称
                       padding: EdgeInsets.fromLTRB(
@@ -287,7 +306,7 @@ class CourseBlock extends StatelessWidget {
                                 color: colors.text,
                               ),
                             ),
-                            if (hasLoc && !locationOnOwnLine)
+                            if (showLoc && !locationOnOwnLine)
                               Text(
                                 ' $locText',
                                 maxLines: 1,
@@ -298,7 +317,7 @@ class CourseBlock extends StatelessWidget {
                                   color: colors.text.withValues(alpha: 0.72),
                                 ),
                               ),
-                            if (hasLoc && locationOnOwnLine) ...[
+                            if (showLoc && locationOnOwnLine) ...[
                               const SizedBox(height: 2),
                               // 地点强制单行，用 FittedBox 兜底缩放。
                               //
