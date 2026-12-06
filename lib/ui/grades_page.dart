@@ -9,6 +9,7 @@ import '../data/repository.dart';
 import 'state/app_state.dart';
 import 'credit_page.dart';
 import 'theme.dart';
+import 'widgets/glass.dart';
 import 'widgets/captcha_dialog.dart';
 import 'widgets/empty_state.dart';
 import 'home_page.dart';
@@ -550,15 +551,17 @@ class _GradeRow extends StatelessWidget {
             ? (grade.score! >= 85 ? AppTheme.success : (grade.score! >= 70 ? AppTheme.accent : AppTheme.warning))
             : AppTheme.textPrimary);
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: failed ? AppTheme.danger.withValues(alpha: 0.3) : AppTheme.outline),
-      ),
-      child: Row(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: GlassCard(
+        radius: 13,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        border: Border.all(
+          color: failed
+              ? AppTheme.danger.withValues(alpha: 0.3)
+              : AppTheme.outline,
+        ),
+        child: Row(
         children: [
           Expanded(
             child: Column(
@@ -618,6 +621,7 @@ class _GradeRow extends StatelessWidget {
             ],
           ),
         ],
+        ),
       ),
     );
   }

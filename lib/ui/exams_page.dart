@@ -8,6 +8,7 @@ import '../data/models.dart';
 import 'state/app_state.dart';
 import 'breakpoints.dart';
 import 'theme.dart';
+import 'widgets/glass.dart';
 import 'widgets/captcha_dialog.dart';
 import 'widgets/empty_state.dart';
 import 'home_page.dart';
@@ -234,17 +235,17 @@ class _ExamCard extends StatelessWidget {
     final days = _daysUntil(start, now);
     final isSoon = days != null && days >= 0 && days <= 3;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(15),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: GlassCard(
+        radius: 15,
+        padding: const EdgeInsets.all(15),
         border: Border.all(
-          color: isSoon && !muted ? AppTheme.warning.withValues(alpha: 0.4) : AppTheme.outline,
+          color: isSoon && !muted
+              ? AppTheme.warning.withValues(alpha: 0.4)
+              : AppTheme.outline,
         ),
-      ),
-      child: Row(
+        child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // 日期块
@@ -361,6 +362,7 @@ class _ExamCard extends StatelessWidget {
               ),
             ),
         ],
+        ),
       ),
     );
   }

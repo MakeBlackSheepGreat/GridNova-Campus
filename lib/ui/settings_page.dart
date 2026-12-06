@@ -21,6 +21,7 @@ import 'theme_page.dart';
 import 'breakpoints.dart';
 import '../core/app_version.dart';
 import 'theme.dart';
+import 'widgets/glass.dart';
 import 'widgets/about_dialog.dart';
 import 'widgets/empty_state.dart';
 
@@ -604,13 +605,11 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.outline),
-      ),
-      clipBehavior: Clip.antiAlias,
+    // 用 GlassCard：开启液态玻璃时整组设置项变成毛玻璃材质，
+    // 关闭时是普通卡片——开关的效果一眼能看出来。
+    return GlassCard(
+      radius: 16,
+      padding: EdgeInsets.zero,
       child: Column(children: children),
     );
   }

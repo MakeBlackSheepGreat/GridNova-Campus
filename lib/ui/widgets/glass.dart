@@ -200,3 +200,62 @@ class GlassSheet extends StatelessWidget {
     );
   }
 }
+
+/// 玻璃卡片：列表里的每一张卡片。
+///
+/// 开启液态玻璃时用毛玻璃材质，关闭时退化成普通卡片——
+/// 两者**视觉差异明显**，这样用户能直接看出开关的作用。
+///
+/// ## 为什么卡片也要玻璃化
+///
+/// 之前只有底栏和弹窗是玻璃，底栏下面往往是空背景，
+/// 开关打开后全局几乎看不出变化。卡片铺满整个列表，
+/// 玻璃化之后整屏都能看出材质变化。
+class GlassCard extends StatelessWidget {
+  const GlassCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(14),
+    this.radius = 14,
+    this.border,
+    this.color,
+  });
+
+  final Widget child;
+  final EdgeInsets padding;
+  final double radius;
+  final Border? border;
+
+  /// 关闭玻璃时用的底色（默认 surfaceContainer）。
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final base = color ?? Theme.of(context).colorScheme.surfaceContainer;
+
+    if (!state.glassEffect) {
+      // 普通卡片：不透明底 + 细边框
+      return Container(
+        padding: padding,
+        decoration: BoxDecoration(
+          color: base,
+          borderRadius: BorderRadius.circular(radius),
+          border: border ?? Border.all(color: AppTheme.outline),
+        ),
+        child: child,
+      );
+    }
+
+    // 玻璃卡片：毛玻璃 + 边缘高光 + 极淡的边框
+    return GlassContainer(
+      enabled: true,
+      blur: state.glassBlur * 0.6, // 卡片比底栏小，模糊强度相应降低
+      opacity: state.glassOpacity,
+      borderRadius: BorderRadius.circular(radius),
+      border: border ??
+          Border.all(color: AppTheme.outline.withValues(alpha: 0.5)),
+      child: Padding(padding: padding, child: child),
+    );
+  }
+}
