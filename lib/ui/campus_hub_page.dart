@@ -79,6 +79,12 @@ class CampusHubPage extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(
         Breakpoint.of(context).pagePadding, 8, Breakpoint.of(context).pagePadding, 32),
       children: [
+        // 醒目提示：这些入口大多需要校园网或 aTrust。
+        //
+        // 用户反馈「点了打不开，不知道要先连 aTrust」——
+        // 之前只有每一条后面的小标签，顶部没有整体说明。
+        const _AtrustBanner(),
+        const SizedBox(height: 18),
         const _SectionLabel('校历'),
         _CalendarCard(),
         const SizedBox(height: 20),
@@ -413,6 +419,55 @@ class _IntranetTag extends StatelessWidget {
           fontWeight: FontWeight.w600,
           color: c,
         ),
+      ),
+    );
+  }
+}
+
+/// 顶部提示条：说明这些入口需要校园网或 aTrust。
+class _AtrustBanner extends StatelessWidget {
+  const _AtrustBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: AppTheme.warning.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: AppTheme.warning.withValues(alpha: 0.32)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.wifi_off_rounded, size: 17, color: AppTheme.warning),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '以下入口需先连接校园网或 aTrust',
+                  style: AppTheme.caption.copyWith(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.warning,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '在校外时先打开学校的 aTrust VPN 客户端登录，'
+                  '再点下面的链接。校园网内可直接访问。',
+                  style: AppTheme.caption.copyWith(
+                    fontSize: 10.5,
+                    height: 1.55,
+                    color: AppTheme.textTertiary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

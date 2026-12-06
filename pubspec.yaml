@@ -1,7 +1,7 @@
 name: swust_black
 description: 西科小格子 · 西南科技大学本地校园管理中心
 publish_to: 'none'
-version: 2.3.0+16
+version: 2.4.0+17
 
 environment:
   sdk: ^3.11.0

@@ -663,6 +663,19 @@ class GradeRecord {
   final String? remark;
   final Provenance? provenance;
 
+  /// 是否可能是学位课。
+  ///
+  /// 教务系统**没有**「学位课」这个字段，只给必修 / 限选 / 任选三种性质。
+  /// 这里按「必修 + 专业类」推断——这是西南科技大学学位课的主要构成，
+  /// 但不等于官方名单（公共必修里的高数、大英通常也是学位课）。
+  ///
+  /// UI 上标注为「学位课（推断）」，不写成确定结论。
+  bool get isDegreeCourse {
+    final t = courseType ?? '';
+    // 必修且不是纯公共课，才可能是学位课
+    return t.contains('必修') && !(remark ?? '').contains('公共');
+  }
+
   /// 是否通过。
   bool get passed {
     if (score != null) return score! >= 60;
@@ -737,11 +750,18 @@ class ExamRecord {
     this.examBatch,
     this.remark,
     this.provenance,
+    this.isCustom = false,
   });
 
   final String id;
   final String semesterId;
   final String courseName;
+
+  /// 是否用户手动添加（教务系统里没有的小考试）。
+  ///
+  /// 自定义考试不会被同步覆盖——`Repository.merge` 清理旧考试时
+  /// 会跳过这类记录。
+  final bool isCustom;
 
   /// 考试日期（本地 0 点）。
   final DateTime? examDate;
@@ -785,6 +805,7 @@ class ExamRecord {
         'examType': examType,
         'examBatch': examBatch,
         'remark': remark,
+        'isCustom': isCustom,
         if (provenance != null) 'provenance': provenance!.toJson(),
       };
 
@@ -803,6 +824,7 @@ class ExamRecord {
         provenance: json['provenance'] == null
             ? null
             : Provenance.fromJson((json['provenance'] as Map).cast<String, dynamic>()),
+        isCustom: json['isCustom'] as bool? ?? false,
       );
 }
 

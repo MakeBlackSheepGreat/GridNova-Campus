@@ -940,7 +940,14 @@ class _WeekPage extends StatelessWidget {
                               blur: bgBlur,
                             ),
                           ),
-                        Positioned.fill(
+                        Positioned(
+                          left: 0,
+                          top: 0,
+                          // 显式给宽度：Expanded 会把子组件强制撑满，
+                          // GridBackground 若用 constraints.maxWidth 会
+                          // 拿到比 realWidth 大的值，列宽就和格子对不上。
+                          width: realWidth,
+                          height: total,
                           child: GridBackground(
                             dayCount: days,
                             slotCount: schedule.slotCount,

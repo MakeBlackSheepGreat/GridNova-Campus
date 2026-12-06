@@ -586,6 +586,13 @@ class _GradeRow extends StatelessWidget {
                       const SizedBox(width: 6),
                       _MiniTag(text: grade.courseType!, color: AppTheme.textTertiary),
                     ],
+                    // 学位课标识。教务系统没有这个字段，按「必修」推断，
+                    // 所以文案写成「学位」而不是「学位课」——
+                    // 避免让用户以为这是官方名单。
+                    if (grade.isDegreeCourse) ...[
+                      const SizedBox(width: 6),
+                      _MiniTag(text: '学位', color: AppTheme.accent),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 5),

@@ -283,7 +283,12 @@ class SettingsPage extends StatelessWidget {
               icon: Icons.person_outline_rounded,
               title: '作者',
               subtitle: 'LiteBlackSheep',
-              onTap: null,
+            ),
+            _Divider(),
+            _Tile(
+              icon: Icons.favorite_outline_rounded,
+              title: '鸣谢',
+              subtitle: '年少血热 · 旧梦 · 风吹雨',
             ),
           ],
         ),

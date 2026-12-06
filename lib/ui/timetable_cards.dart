@@ -224,21 +224,41 @@ class CourseBlock extends StatelessWidget {
                     // 地点字号：下限 6.5，保证长地点（如「@东6教学楼E5-07
                     // 软件项目开发与实践实验室」）也能一行放全。
                     // 不换行、不省略——地点是必须看全的信息。
+                    // 地点字号的下限跟随用户设置，不再写死 6.5。
+                    //
+                    // 之前写死 6.5，用户把地点字号调到 7 以下时会被强制
+                    // 拉回 6.5，看起来「调小到一定程度就不变了」；
+                    // 加上 FittedBox 的缩放，小字号时内容会缩到看不清。
                     final locSize = hasLoc
-                        ? fitFontSize(locText, locationFontSize, 6.5)
+                        ? fitFontSize(
+                            locText,
+                            locationFontSize,
+                            (locationFontSize * 0.85).clamp(5.0, locationFontSize),
+                          )
                         : locationFontSize;
-                    final fitChars = usable / nameFontSize;
-                    final nameScale =
-                        fitChars >= 3.5 ? 1.0 : (fitChars / 3.5).clamp(0.6, 1.0);
-                    final nameSize = nameFontSize * nameScale;
+                    // 字号上限按「一行至少放 3.5 个字」反算。
+                    //
+                    // 之前的写法是 nameSize = nameFontSize × nameScale，
+                    // 而 nameScale 又由 nameFontSize 反算（字号越大系数越小），
+                    // 两者相乘几乎抵消——用户调到某个值后就不再有变化。
+                    //
+                    // 现在直接给字号封顶：用户设多少就用多少，只有当它
+                    // 大到一行放不下 3.5 个字时才压到上限。3.5 这个值
+                    // 是实测出来的——低于它「模拟电子技术」会被拆成
+                    // 三行，看起来像一列竖排的字。
+                    final maxNameSize = usable / 3.5;
+                    final nameSize = nameFontSize <= maxNameSize
+                        ? nameFontSize
+                        : maxNameSize.clamp(7.0, nameFontSize);
 
                     // 行数上限 4：课程名占满后必须给地点留位置，
                     // 否则地点被挤出格子，界面出现 OVERFLOWED 提示条。
                     final rowH = nameSize * 1.25;
                     final reserved = hasLoc ? locSize * 1.3 + 3 : 0;
-                    final nameRows = ((constraints.maxHeight - 6 - reserved) / rowH)
-                        .floor()
-                        .clamp(1, 4);
+                    final nameRows =
+                        ((constraints.maxHeight - 6 - reserved) / rowH)
+                            .floor()
+                            .clamp(1, 4);
 
                     // 内容整体垂直居中：课程少时字不会全挤在格子上半截。
                     final content = Padding(
