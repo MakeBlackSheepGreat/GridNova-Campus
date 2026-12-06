@@ -272,7 +272,7 @@ class _StatsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
         gradient: LinearGradient(
@@ -607,8 +607,12 @@ class _GradeRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          // 分数与「分」并排，不再竖排——
+          // 竖排时「分」独占一行，右侧白占 12px 高度。
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            mainAxisSize: MainAxisSize.min,
             children: [
               Text(
                 grade.scoreText ?? grade.score?.toString() ?? '--',
@@ -620,11 +624,14 @@ class _GradeRow extends StatelessWidget {
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
-              if (grade.score != null && grade.scoreText != null)
+              if (grade.score != null && grade.scoreText != null) ...[
+                const SizedBox(width: 1),
                 Text(
                   '分',
-                  style: AppTheme.caption.copyWith(fontSize: 9, color: AppTheme.textTertiary),
+                  style: AppTheme.caption
+                      .copyWith(fontSize: 9, color: AppTheme.textTertiary),
                 ),
+              ],
             ],
           ),
         ],

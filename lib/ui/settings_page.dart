@@ -648,7 +648,7 @@ class _Tile extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
         child: Row(
           children: [
             Icon(icon, size: 18, color: danger ? AppTheme.danger : AppTheme.textSecondary),
@@ -664,10 +664,10 @@ class _Tile extends StatelessWidget {
                       color: danger ? AppTheme.danger : AppTheme.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: AppTheme.caption.copyWith(fontSize: 11, color: AppTheme.textTertiary),
+                    style: AppTheme.caption.copyWith(fontSize: 10.5, color: AppTheme.textTertiary),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),

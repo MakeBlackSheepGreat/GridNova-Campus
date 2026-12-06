@@ -93,7 +93,7 @@ class _ExamsPageState extends State<ExamsPage> {
           selected: scope,
           onSelect: (id) => setState(() => _scope = id),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 8),
         if (upcoming.isNotEmpty) ...[
           SectionLabel('即将开始 · ${upcoming.length}'),
           ...upcoming.map((e) => _ExamCard(
@@ -239,7 +239,7 @@ class _ExamCard extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 10),
       child: GlassCard(
         radius: 15,
-        padding: const EdgeInsets.all(15),
+        padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
         border: Border.all(
           color: isSoon && !muted
               ? AppTheme.warning.withValues(alpha: 0.4)
@@ -248,10 +248,11 @@ class _ExamCard extends StatelessWidget {
         child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 日期块
+          // 日期块。没有日期时整块不画——空占位白吃 52px 宽度。
+          if (start != null)
           Container(
-            width: 52,
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            width: 46,
+            padding: const EdgeInsets.symmetric(vertical: 7),
             decoration: BoxDecoration(
               color: muted ? AppTheme.surfaceHigh : AppTheme.accent.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(10),
@@ -259,7 +260,7 @@ class _ExamCard extends StatelessWidget {
             child: Column(
               children: [
                 Text(
-                  start == null ? '--' : '${start.month}/${start.day}',
+                  '${start.month}/${start.day}',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -269,11 +270,11 @@ class _ExamCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  start == null ? '' : _weekdayName(start.weekday),
+                  _weekdayName(start.weekday),
                   style: AppTheme.caption.copyWith(fontSize: 9.5, color: AppTheme.textTertiary),
                 ),
                 // 第几周：直接给出周次，比换算日期直观。
-                if (start != null && semester != null) ...[
+                if (semester != null) ...[
                   const SizedBox(height: 3),
                   Text(
                     '第${semester!.weekOf(start)}周',
