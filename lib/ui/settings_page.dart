@@ -135,6 +135,18 @@ class SettingsPage extends StatelessWidget {
               onTap: () => showInteractionPage(context),
             ),
             _Divider(),
+            // 沉浸开关直接放在这里，不再藏进「交互」二级页——
+            // 用户提需求时说的是「设置页新增开关」，找得到才算有。
+            _SwitchTile(
+              icon: Icons.fullscreen_rounded,
+              title: '点空白处沉浸',
+              subtitle: state.immersiveOnTap
+                  ? '课表空白处点一下，隐藏状态栏、顶栏和底栏'
+                  : '关闭时不响应空白处点击',
+              value: state.immersiveOnTap,
+              onChanged: (v) => state.updateInteraction(immersiveOnTap: v),
+            ),
+            _Divider(),
             _Tile(
               icon: Icons.notifications_none_rounded,
               title: '通知',
@@ -685,3 +697,60 @@ class _Tile extends StatelessWidget {
   }
 }
 
+/// 带开关的设置行。
+class _SwitchTile extends StatelessWidget {
+  const _SwitchTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () => onChanged(!value),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 13, 12, 13),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: AppTheme.textSecondary),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: AppTheme.body.copyWith(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: AppTheme.caption.copyWith(
+                      fontSize: 11,
+                      height: 1.4,
+                      color: AppTheme.textTertiary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Switch(value: value, onChanged: onChanged),
+          ],
+        ),
+      ),
+    );
+  }
+}

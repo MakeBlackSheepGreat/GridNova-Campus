@@ -23,6 +23,7 @@ import 'breakpoints.dart';
 import 'credit_model.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
+import 'widgets/captcha_dialog.dart';
 
 Future<void> showCreditPage(BuildContext context) {
   return Navigator.of(context).push(
@@ -173,12 +174,19 @@ class _CreditPageState extends State<CreditPage> {
         const SizedBox(height: 18),
 
         // 课程列表
-        for (final entry in shownGroups.entries)
+        for (final entry in shownGroups.entries) ...[
+          // 「未安排」里堆了几十门，几乎一定是培养方案数据过期：
+          // 教务系统给每门计划内课程都排了建议修读学期（任选课除外），
+          // 应用里读到空值就会全归到这里。给个一键同步，别让用户
+          // 只看到一个巨大的分组却不知道怎么办。
+          if (entry.key == '未安排' && entry.value.length > 30)
+            _StaleHint(count: entry.value.length),
           _GroupSection(
             title: entry.key,
             courses: entry.value,
             groupBy: _groupBy,
           ),
+        ],
 
         if (shown.isEmpty)
           Padding(
@@ -829,6 +837,89 @@ class _Tag extends StatelessWidget {
           fontSize: 8.5,
           fontWeight: FontWeight.w600,
           color: color,
+        ),
+      ),
+    );
+  }
+}
+
+/// 「未安排」分组的过期提示。
+///
+/// 只在数量异常多时出现（> 30 门）——少量未安排是正常的
+/// （计划外课程、跨专业修读的课本来就没有建议学期）。
+class _StaleHint extends StatefulWidget {
+  const _StaleHint({required this.count});
+
+  final int count;
+
+  @override
+  State<_StaleHint> createState() => _StaleHintState();
+}
+
+class _StaleHintState extends State<_StaleHint> {
+  bool _busy = false;
+
+  Future<void> _resync() async {
+    final state = context.read<AppState>();
+    setState(() => _busy = true);
+    final outcome = await state.sync(
+      full: true,
+      onCaptcha: (c) => showCaptchaDialog(context, c),
+    );
+    if (!mounted) return;
+    setState(() => _busy = false);
+    final msg = outcome?.summary ?? state.statusMessage ?? '同步结束';
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(13, 11, 11, 11),
+        decoration: BoxDecoration(
+          color: AppTheme.warning.withValues(alpha: 0.09),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: AppTheme.warning.withValues(alpha: 0.35),
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.info_outline_rounded,
+                size: 16, color: AppTheme.warning),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                '有 ${widget.count} 门课没有建议学期。教务系统其实给每门'
+                '计划内课程都排了学期，这多半是本地数据过期——同步一次就好。',
+                style: AppTheme.caption.copyWith(
+                  fontSize: 10.5,
+                  height: 1.55,
+                  color: AppTheme.textSecondary,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            TextButton(
+              onPressed: _busy ? null : _resync,
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, 32),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                foregroundColor: AppTheme.warning,
+              ),
+              child: _busy
+                  ? const SizedBox(
+                      width: 13,
+                      height: 13,
+                      child: CircularProgressIndicator(strokeWidth: 1.8),
+                    )
+                  : const Text('同步', style: TextStyle(fontSize: 12)),
+            ),
+          ],
         ),
       ),
     );
