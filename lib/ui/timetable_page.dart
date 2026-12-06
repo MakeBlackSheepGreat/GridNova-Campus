@@ -280,7 +280,14 @@ class _TimetablePageState extends State<TimetablePage>
     // 课表页**没有 AppBar**（顶栏已并入周次头），所以 appBarBudget = 0。
     const headerBudget = 70.0;    // 周次头：38 + 32
     const weekdayBudget = 34.0;   // 星期栏
-    const bottomNavBudget = 96.0; // M3 NavigationBar 80 + 余量
+    // 底栏是浮动的（Stack + Positioned），会盖在内容上。
+    //
+    // 课表必须自己让出这块高度，否则最后两节（11、12 讲）
+    // 会被底栏遮住——这是「改完玻璃之后 11-12 节看不到了」的原因。
+    //
+    // 96 不够：M3 NavigationBar 本身 80，加上手势条安全区（约 24）
+    // 和玻璃容器的视觉余量，实际占用 118 左右。
+    const bottomNavBudget = 118.0;
     const appBarBudget = 0.0;     // 课表页无 AppBar
     const safeMargin = 28.0;      // 余量：不同机型底栏/状态栏高度有差异，留够才不会溢出
     final padding = MediaQuery.paddingOf(context);
@@ -864,6 +871,21 @@ class _WeekPage extends StatelessWidget {
       buildBlocks;
   final int? todayColumn;
 
+  /// 浮动底栏实际占的高度。
+  ///
+  /// 底栏不在 Scaffold 的槽位里，所以 LayoutBuilder 拿不到它，必须自己算。
+  ///
+  /// 80 是 M3 NavigationBar 的**内容高度**，但实际渲染还要加上
+  /// 图标上下的 padding 和文字标签，实测约 111（720x1612 @ 320dpi
+  /// 的设备上，底栏物理高 222px = 111 逻辑像素）。
+  ///
+  /// 之前按 80 算，少了 31px，12 节里有半节被底栏盖住——
+  /// 用户看到的就是「11-12 节的课程看不到了」。
+  double _bottomNavReserved(BuildContext context) {
+    final safeBottom = MediaQuery.paddingOf(context).bottom;
+    return 112 + safeBottom;
+  }
+
   @override
   Widget build(BuildContext context) {
     // 每节高度 = (真实可用高度 - 分带间隙) / 节次数。
@@ -876,7 +898,16 @@ class _WeekPage extends StatelessWidget {
     // 所有节次共用同一个 h，所以 12 节严格等高。
     return LayoutBuilder(
       builder: (context, box) {
-        final available = box.maxHeight - 2; // 留 2px 余量避免浮点溢出
+        // 扣掉浮动底栏占的高度。
+        //
+        // 底栏改成 Stack + Positioned 浮在内容上之后，LayoutBuilder
+        // 拿到的是全屏高度——课表按全屏铺满，最后两节（11、12 讲）
+        // 就被底栏盖住了。这是「改完玻璃之后 11-12 节看不到了」的真正原因。
+        //
+        // 之前 bottomNavBudget 只影响外层的 slotHeight 估算，
+        // 而实际渲染用的是这里的 LayoutBuilder，所以改那个没效果。
+        final reserved = _bottomNavReserved(context);
+        final available = box.maxHeight - reserved - 2;
         final h = ((available - bandGap * 2) / slotCount).clamp(14.0, 200.0);
         final total = slotCount * h + bandGap * 2;
 

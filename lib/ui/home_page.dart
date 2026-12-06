@@ -224,11 +224,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         backgroundColor: Colors.transparent,
         appBar: _tab == 0
             ? null
-            : AppBar(
+            : PreferredSize(
+                preferredSize: const Size.fromHeight(kToolbarHeight),
+                child: GlassContainer(
+                  enabled: state.glassEffect,
+                  blur: state.glassBlur,
+                  opacity: state.glassOpacity,
+                  child: AppBar(
                 titleSpacing: 18,
                 elevation: 0,
                 scrolledUnderElevation: 0,
-                backgroundColor: AppTheme.bg,
+                // 玻璃模式：AppBar 自身透明，外层包 GlassContainer，
+                // 让列表内容从下面透上来。
+                backgroundColor: state.glassEffect
+                    ? Colors.transparent
+                    : AppTheme.bg,
                 title: _HeaderTitle(tab: _tab, state: state),
                 actions: [
                   if (_tab == 1 || _tab == 2)
@@ -247,6 +257,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     ),
                   const SizedBox(width: 4),
                 ],
+              ),
+                ),
               ),
         body: AmbientBackground(
           child: Stack(

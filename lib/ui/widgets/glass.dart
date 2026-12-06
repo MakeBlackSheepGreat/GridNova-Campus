@@ -25,6 +25,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
+import '../theme.dart';
 import 'ambient_background.dart';
 
 /// 玻璃容器。
@@ -197,6 +198,59 @@ class GlassSheet extends StatelessWidget {
       blur: state.glassBlur.clamp(16.0, 32.0),
       opacity: state.glassOpacity,
       borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      child: Padding(padding: padding, child: child),
+    );
+  }
+}
+
+/// 玻璃卡片：列表里的每一张卡片。
+///
+/// 开启液态玻璃时用毛玻璃材质，关闭时退化成普通卡片。
+/// 两者视觉差异明显，开关的效果一眼能看出来。
+class GlassCard extends StatelessWidget {
+  const GlassCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(14),
+    this.radius = 14,
+    this.border,
+    this.color,
+  });
+
+  final Widget child;
+  final EdgeInsets padding;
+  final double radius;
+  final Border? border;
+
+  /// 关闭玻璃时用的底色（默认 surfaceContainer）。
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final base = color ?? Theme.of(context).colorScheme.surfaceContainer;
+
+    if (!state.glassEffect) {
+      return Container(
+        padding: padding,
+        decoration: BoxDecoration(
+          color: base,
+          borderRadius: BorderRadius.circular(radius),
+          border: border ?? Border.all(color: AppTheme.outline),
+        ),
+        child: child,
+      );
+    }
+
+    // 卡片比底栏小，模糊强度按 0.6 缩放——
+    // 小面积上过度模糊会让内容看不清。
+    return GlassContainer(
+      enabled: true,
+      blur: (state.glassBlur * 0.6).clamp(8.0, 20.0),
+      opacity: state.glassOpacity,
+      borderRadius: BorderRadius.circular(radius),
+      border: border ??
+          Border.all(color: AppTheme.outline.withValues(alpha: 0.5)),
       child: Padding(padding: padding, child: child),
     );
   }
