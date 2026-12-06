@@ -147,9 +147,13 @@ class AppSettings {
     // 之前默认关闭、模糊 18、不透明度 0.72——即使开了也几乎看不出来，
     // 因为 0.72 的底色太实，背后的模糊透不上来。
     // 现在默认开启，模糊 28、不透明度 0.55，透得明显。
+    // 默认用规范区间的中间偏浓：
+    // 模糊 20（M3E 规范 16~24），不透明度 0.78（规范 72%~86%）。
+    // 之前是 28 / 0.55——模糊过大导致背景完全糊成一片，
+    // 不透明度又太低，玻璃几乎透明，两者叠加反而看不出材质。
     this.glassEffect = true,
-    this.glassBlur = 28.0,
-    this.glassOpacity = 0.55,
+    this.glassBlur = 20.0,
+    this.glassOpacity = 0.78,
     this.swipeThreshold = 200.0,
     this.bounceEffect = true,
     this.longPressMenu = true,
@@ -646,8 +650,8 @@ class AppSettings {
         animationSpeed: (json['animationSpeed'] as num?)?.toDouble() ?? 1.0,
         pageTransition: json['pageTransition'] as String? ?? 'slide',
         glassEffect: json['glassEffect'] as bool? ?? true,
-        glassBlur: (json['glassBlur'] as num?)?.toDouble() ?? 28.0,
-        glassOpacity: (json['glassOpacity'] as num?)?.toDouble() ?? 0.55,
+        glassBlur: (json['glassBlur'] as num?)?.toDouble() ?? 20.0,
+        glassOpacity: (json['glassOpacity'] as num?)?.toDouble() ?? 0.78,
         swipeThreshold: (json['swipeThreshold'] as num?)?.toDouble() ?? 200.0,
         bounceEffect: json['bounceEffect'] as bool? ?? true,
         longPressMenu: json['longPressMenu'] as bool? ?? true,

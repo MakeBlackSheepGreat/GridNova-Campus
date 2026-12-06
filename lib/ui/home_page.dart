@@ -14,6 +14,7 @@ import 'theme.dart';
 import 'timetable_page.dart';
 import 'widgets/captcha_dialog.dart';
 import 'breakpoints.dart';
+import 'widgets/ambient_background.dart';
 import 'widgets/glass.dart';
 import 'widgets/home_intent.dart';
 
@@ -161,13 +162,66 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final syncing = progress != null;
     final bp = Breakpoint.of(context);
 
+    // 内容区（不含底栏）
+    final content = SafeArea(
+      top: _tab == 0,
+      bottom: false,
+      child: Row(
+        children: [
+          if (bp.useSideRail) _buildRail(state, bp),
+          Expanded(
+            child: Stack(
+              children: [
+                IndexedStack(
+                  index: _tab,
+                  children: [
+                    TimetablePage(onSync: _sync),
+                    GradesPage(),
+                    ExamsPage(),
+                    CampusHubPage(),
+                    SettingsPage(),
+                  ],
+                ),
+                if (syncing) _SyncBar(progress: progress),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+
+    // 浮动底栏。
+    //
+    // 不再放 bottomNavigationBar 槽位：那个槽位把 body 压缩到
+    // 「屏幕 - 底栏」，内容永远到不了底栏下面，玻璃层下面是空背景，
+    // 模糊纯色等于没效果。用 Stack 浮上去，内容就能透出来。
+    final navBar = bp.useSideRail
+        ? null
+        : GlassContainer(
+            enabled: state.glassEffect,
+            blur: state.glassBlur,
+            opacity: state.glassOpacity,
+            child: NavigationBar(
+              selectedIndex: _tab,
+              onDestinationSelected: _goToTab,
+              backgroundColor: state.glassEffect ? Colors.transparent : null,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              destinations: [
+                for (final t in _tabs)
+                  NavigationDestination(
+                    icon: Icon(t.icon),
+                    selectedIcon: Icon(t.active),
+                    label: t.label,
+                  ),
+              ],
+            ),
+          );
+
     return HomePageIntent(
       goToTab: _goToTab,
       child: Scaffold(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        // 课表页不用 AppBar：它的「课程表」标题与下面的「第 14 周」
-        // 重复占两行，白扔 56px。按钮改由 WeekHeader 自己渲染，
-        // 整页只留一行周次头。
+        backgroundColor: Colors.transparent,
         appBar: _tab == 0
             ? null
             : AppBar(
@@ -194,60 +248,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   const SizedBox(width: 4),
                 ],
               ),
-        // 课表页没有 AppBar，必须自己避开状态栏；
-        // 其他页由 AppBar 承担该职责，再加 SafeArea 会多出一块空白。
-        body: SafeArea(
-          top: _tab == 0,
-          bottom: false,
-          child: Row(
+        body: AmbientBackground(
+          child: Stack(
             children: [
-              if (bp.useSideRail) _buildRail(state, bp),
-              Expanded(
-                child: Stack(
-                  children: [
-                    IndexedStack(
-                      index: _tab,
-                      children: [
-                        TimetablePage(onSync: _sync),
-                        GradesPage(),
-                        ExamsPage(),
-                        CampusHubPage(),
-                        SettingsPage(),
-                      ],
-                    ),
-                    if (syncing) _SyncBar(progress: progress),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        // 大屏用侧边导航栏，小屏用底部导航栏。
-        //
-        // 平板横屏和桌面横向空间充裕，侧栏能同时放图标和文字，
-        // 还省下一整条底部空间给内容。
-        bottomNavigationBar: bp.useSideRail
-            ? null
-            : GlassContainer(
-          // 液态玻璃：开启时底栏透出下层内容
-          enabled: state.glassEffect,
-          blur: state.glassBlur,
-          opacity: state.glassOpacity,
-          child: NavigationBar(
-            selectedIndex: _tab,
-            onDestinationSelected: _goToTab,
-            // 玻璃模式下底栏自身必须透明，否则看不到背后的模糊
-            backgroundColor:
-                state.glassEffect ? Colors.transparent : null,
-            surfaceTintColor: Colors.transparent,
-            elevation: 0,
-            destinations: [
-              for (final t in _tabs)
-                NavigationDestination(
-                  icon: Icon(t.icon),
-                  selectedIcon: Icon(t.active),
-                  label: t.label,
-                ),
+              content,
+              if (navBar != null)
+                Positioned(left: 0, right: 0, bottom: 0, child: navBar),
             ],
           ),
         ),

@@ -8,7 +8,6 @@ import '../data/models.dart';
 import 'state/app_state.dart';
 import 'breakpoints.dart';
 import 'theme.dart';
-import 'widgets/glass.dart';
 import 'widgets/captcha_dialog.dart';
 import 'widgets/empty_state.dart';
 import 'home_page.dart';
@@ -237,13 +236,16 @@ class _ExamCard extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: GlassCard(
-        radius: 15,
+      child: Container(
         padding: const EdgeInsets.all(15),
-        border: Border.all(
-          color: isSoon && !muted
-              ? AppTheme.warning.withValues(alpha: 0.4)
-              : AppTheme.outline,
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainer,
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(
+            color: isSoon && !muted
+                ? AppTheme.warning.withValues(alpha: 0.4)
+                : AppTheme.outline,
+          ),
         ),
         child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

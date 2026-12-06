@@ -20,7 +20,6 @@ import 'breakpoints.dart';
 import 'credit_model.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
-import 'widgets/glass.dart';
 
 Future<void> showCreditPage(BuildContext context) {
   return Navigator.of(context).push(
@@ -637,10 +636,13 @@ class _CourseTile extends StatelessWidget {
     final st = StudyStatus.of(course);
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
-      child: GlassCard(
-        radius: 10,
+      child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        border: Border.all(color: AppTheme.outline.withValues(alpha: 0.7)),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainer,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: AppTheme.outline.withValues(alpha: 0.7)),
+        ),
         child: Row(
           children: [
             Expanded(
