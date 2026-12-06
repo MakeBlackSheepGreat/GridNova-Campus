@@ -8,6 +8,7 @@ CI 在打 tag 时按这个名字读取，作为 GitHub Release 的正文。
 
 | 版本 | 摘要 |
 |---|---|
+| [v3.4.0](RELEASE_NOTES_v3.4.0.md) | 这一版支持往课表里直接新建日程。 |
 | [v3.3.2](RELEASE_NOTES_v3.3.2.md) | 这一版放大「回到本周」按钮。 |
 | [v3.3.1](RELEASE_NOTES_v3.3.1.md) | 这一版把底栏胶囊做成真的能看出来。 |
 | [v3.3.0](RELEASE_NOTES_v3.3.0.md) | 这一版把两个功能挪到看得见的地方。 |

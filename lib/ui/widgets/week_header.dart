@@ -27,6 +27,7 @@ class WeekHeader extends StatefulWidget {
     this.semesters = const [],
     this.onSemesterSelected,
     this.onOpenStyle,
+    this.onCreateEvent,
   });
 
   final Semester? semester;
@@ -44,6 +45,9 @@ class WeekHeader extends StatefulWidget {
 
   /// 打开课表样式弹窗。
   final VoidCallback? onOpenStyle;
+
+  /// 新建日程。
+  final VoidCallback? onCreateEvent;
 
 
   @override
@@ -124,6 +128,14 @@ class _WeekHeaderState extends State<WeekHeader> {
                 const SizedBox(width: 4),
                 // 「回到本周」已移到时间栏顶部（见 SlotGutter.topInset）——
                 // 那里原本是一块空白，放小字既不占新空间，也比图标更直白。
+                //
+                // 新建日程放右上角最右：它是这一屏唯一的「写入」动作，
+                // 和 tune（调整课表外观）性质不同，排在前面更显眼。
+                if (widget.onCreateEvent != null)
+                  _HeaderIconButton(
+                    icon: Icons.add_rounded,
+                    onTap: widget.onCreateEvent,
+                  ),
                 if (widget.onOpenStyle != null)
                   _HeaderIconButton(
                     icon: Icons.tune_rounded,

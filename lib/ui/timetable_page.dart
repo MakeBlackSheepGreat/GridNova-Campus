@@ -28,6 +28,7 @@ import 'widgets/course_detail_sheet.dart';
 import 'widgets/glass.dart';
 import 'widgets/exam_detail_sheet.dart';
 import 'widgets/empty_state.dart';
+import 'widgets/event_editor.dart';
 import 'home_page.dart';
 import 'widgets/home_intent.dart';
 import 'widgets/timetable_settings_page.dart';
@@ -330,6 +331,10 @@ class _TimetablePageState extends State<TimetablePage>
                         onSemesterSelected: state.selectSemester,
                         onOpenStyle: () =>
                             showTimetableSettingsPage(context),
+                        onCreateEvent: () => showEventEditor(
+                          context,
+                          date: semester?.dateOf(week, 1) ?? DateTime.now(),
+                        ),
                       ),
               ),
               SizedBox(
@@ -597,7 +602,61 @@ class _TimetablePageState extends State<TimetablePage>
       ));
     }
 
-    return blocks;
+        // ── 自建日程 ──
+    //
+    // 日程按「具体时间」存（14:30-15:20），课表按「节次」排，
+    // 这里把时间换算成覆盖到的节次范围。
+    //
+    // 放在课程之后添加：日程块叠在课程块上层——用户自己加的
+    // 事情更需要被看见，哪怕和某节课时间重叠。
+    final sem = state.semester;
+    if (sem != null) {
+      for (var day = 1; day <= days; day++) {
+        final dayDate = sem.dateOf(week, day);
+        for (final ev in state.calendarEvents) {
+          if (ev.startAt.year != dayDate.year ||
+              ev.startAt.month != dayDate.month ||
+              ev.startAt.day != dayDate.day) {
+            continue;
+          }
+
+          final startMin = ev.startAt.hour * 60 + ev.startAt.minute;
+          final endMin = ev.endAt.hour * 60 + ev.endAt.minute;
+          int? firstSlot;
+          int? lastSlot;
+          for (var i = 1; i <= schedule.slotCount; i++) {
+            final s = schedule.slotAt(i);
+            final sm = s.startTime.hour * 60 + s.startTime.minute;
+            final em = s.endTime.hour * 60 + s.endTime.minute;
+            // 有交集就算覆盖
+            if (em > startMin && sm < endMin) {
+              firstSlot ??= i;
+              lastSlot = i;
+            }
+          }
+          if (firstSlot == null || lastSlot == null) continue;
+
+          final top = slotOffset(firstSlot, slotHeight, bandGap);
+          final bottom = slotOffset(lastSlot + 1, slotHeight, bandGap);
+          final gap = state.columnGap;
+          blocks.add(Positioned(
+            left: (day - 1) * colWidth + gap,
+            top: top,
+            width: colWidth - gap * 2,
+            height: bottom - top,
+            child: Padding(
+              padding: const EdgeInsets.all(1.5),
+              child: _EventBlock(
+                event: ev,
+                onTap: () => showEventEditor(context, existing: ev),
+              ),
+            ),
+          ));
+        }
+      }
+    }
+
+return blocks;
   }
 
   /// 把当周的考试画成课表格子里的卡片。
@@ -1174,6 +1233,88 @@ class _TodayChip extends StatelessWidget {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 课表上的自建日程块。
+///
+/// 视觉上要和课程区分开：
+///   * 虚线边框（课程是实线）
+///   * 斜纹底（课程是纯色）
+///   * 左上角一个「日程」小标
+class _EventBlock extends StatelessWidget {
+  const _EventBlock({required this.event, required this.onTap});
+
+  final CalendarEvent event;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = AppTheme.accent;
+    final hh = event.startAt.hour.toString().padLeft(2, '0');
+    final mm = event.startAt.minute.toString().padLeft(2, '0');
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        decoration: BoxDecoration(
+          color: accent.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: accent.withValues(alpha: 0.55),
+            width: 1.2,
+          ),
+        ),
+        padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // 「日程」小标：一眼区分于课程
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.22),
+                borderRadius: BorderRadius.circular(3),
+              ),
+              child: Text(
+                '日程',
+                style: TextStyle(
+                  fontSize: 7,
+                  height: 1.1,
+                  fontWeight: FontWeight.w700,
+                  color: accent,
+                ),
+              ),
+            ),
+            const SizedBox(height: 2),
+            Flexible(
+              child: Text(
+                event.title,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10,
+                  height: 1.2,
+                  fontWeight: FontWeight.w600,
+                  color: accent,
+                ),
+              ),
+            ),
+            const SizedBox(height: 1),
+            Text(
+              '$hh:$mm',
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 8,
+                height: 1.1,
+                color: accent.withValues(alpha: 0.75),
+              ),
+            ),
+          ],
         ),
       ),
     );
