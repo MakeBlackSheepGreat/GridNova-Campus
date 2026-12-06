@@ -75,7 +75,10 @@ class GlassContainer extends StatelessWidget {
       // outline（浅色是 #DDE1E8，白底上基本看不见）明显得多。
       return DecoratedBox(
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHigh,
+          // 用 surfaceContainerLowest 而不是 High：浅色主题下它是纯白，
+          // 和页面背景（浅灰）拉开明显明度差，胶囊才「浮」得出来。
+          // 之前用 High，两者只差 39 个色阶，实测几乎看不出边界。
+          color: Theme.of(context).colorScheme.surfaceContainerLowest,
           borderRadius: radius,
           border: border ?? Border.all(color: nonGlassBorderColor(context)),
         ),

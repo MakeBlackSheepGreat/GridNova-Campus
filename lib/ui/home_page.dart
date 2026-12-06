@@ -218,11 +218,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(26),
+                // 投影要够重才有「浮起来」的感觉。
+                // 之前 alpha 0.10 / blur 20 在浅色背景上几乎看不出，
+                // 配合圆角一起被用户形容成「完全看不出来」。
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.10),
-                    blurRadius: 20,
-                    offset: const Offset(0, 6),
+                    color: Colors.black.withValues(alpha: 0.16),
+                    blurRadius: 24,
+                    offset: const Offset(0, 8),
                   ),
                 ],
               ),
