@@ -27,9 +27,14 @@ import '../ai_command.dart';
 
 /// 底栏中间的 AI 精灵球。
 class AiOrb extends StatefulWidget {
-  const AiOrb({super.key, required this.onTap});
+  const AiOrb({super.key, required this.onTap, this.onVoiceResult});
 
   final VoidCallback onTap;
+
+  /// 长按说话结束后回传识别文字。
+  ///
+  /// 为空时禁用长按语音（比如设备没有语音识别服务）。
+  final ValueChanged<String>? onVoiceResult;
 
   @override
   State<AiOrb> createState() => _AiOrbState();
@@ -38,6 +43,13 @@ class AiOrb extends StatefulWidget {
 class _AiOrbState extends State<AiOrb>
     with SingleTickerProviderStateMixin {
   late final AnimationController _c;
+
+  // ── 长按语音 ──
+  final _speech = SpeechToText();
+  bool _listening = false;
+  bool _speechReady = false;
+  String _heard = '';
+  OverlayEntry? _overlay;
 
   @override
   void initState() {
@@ -51,22 +63,147 @@ class _AiOrbState extends State<AiOrb>
 
   @override
   void dispose() {
+    _removeOverlay();
+    _speech.cancel();
     _c.dispose();
     super.dispose();
+  }
+
+  void _removeOverlay() {
+    _overlay?.remove();
+    _overlay = null;
+  }
+
+  /// 长按开始：启动识别并弹一个「正在听」浮层。
+  Future<void> _startVoice() async {
+    if (widget.onVoiceResult == null) return;
+    if (_listening) return;
+
+    if (!_speechReady) {
+      try {
+        _speechReady = await _speech.initialize(
+          onError: (e) {
+            if (mounted) _stopVoice(cancel: true);
+          },
+          onStatus: (s) {
+            if (s == 'done' || s == 'notListening') {
+              if (mounted && _listening) _stopVoice();
+            }
+          },
+        );
+      } catch (_) {
+        _speechReady = false;
+      }
+    }
+
+    if (!_speechReady) {
+      // 设备没有语音服务：直接给个提示，别让长按看起来没反应。
+      _showOverlay('这台设备没有语音识别服务');
+      await Future<void>.delayed(const Duration(milliseconds: 1400));
+      _removeOverlay();
+      return;
+    }
+
+    _heard = '';
+    setState(() => _listening = true);
+    _showOverlay('正在听…');
+
+    await _speech.listen(
+      onResult: (r) {
+        if (!mounted) return;
+        _heard = r.recognizedWords;
+        _updateOverlay(_heard.isEmpty ? '正在听…' : _heard);
+      },
+      listenOptions: SpeechListenOptions(
+        localeId: 'zh_CN',
+        partialResults: true,
+        cancelOnError: true,
+        listenMode: ListenMode.dictation,
+      ),
+    );
+  }
+
+  /// 长按结束：停止识别，把文字交给上层。
+  Future<void> _stopVoice({bool cancel = false}) async {
+    if (!_listening && _overlay == null) return;
+    setState(() => _listening = false);
+    await _speech.stop();
+    _removeOverlay();
+    if (cancel) return;
+    final text = _heard.trim();
+    if (text.isNotEmpty) widget.onVoiceResult?.call(text);
+  }
+
+  void _showOverlay(String text) {
+    _removeOverlay();
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null) return;
+    final origin = box.localToGlobal(Offset.zero);
+    _overlay = OverlayEntry(
+      builder: (_) => Positioned(
+        left: 24,
+        right: 24,
+        top: origin.dy - 72,
+        child: IgnorePointer(
+          child: Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+              decoration: BoxDecoration(
+                color: AppTheme.accent,
+                borderRadius: BorderRadius.circular(14),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.18),
+                    blurRadius: 18,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Text(
+                text,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 13,
+                  height: 1.3,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    Overlay.of(context).insert(_overlay!);
+  }
+
+  void _updateOverlay(String text) {
+    _removeOverlay();
+    _showOverlay(text);
   }
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: widget.onTap,
+      // 长按说话：按住开始听，松开发送。
+      //
+      // 用 onLongPressStart/End 而不是 onLongPress——后者只在长按
+      // 达成的瞬间触发一次，感知不到手指抬起。
+      onLongPressStart: (_) => _startVoice(),
+      onLongPressEnd: (_) => _stopVoice(),
+      onLongPressCancel: _removeOverlay,
       behavior: HitTestBehavior.opaque,
       child: Center(
         child: AnimatedBuilder(
           animation: _c,
           builder: (context, _) {
             final t = _c.value;
-            final scale = 1.0 + t * 0.06;
-            final glow = 0.18 + t * 0.14;
+            // 聆听时球明显放大一圈，配合红色调，一眼看出在录音。
+            final scale = _listening ? 1.18 : 1.0 + t * 0.06;
+            final glow = _listening ? 0.42 : 0.18 + t * 0.14;
             return Transform.scale(
               scale: scale,
               child: Container(
@@ -77,9 +214,12 @@ class _AiOrbState extends State<AiOrb>
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
+                    // 聆听时转红：光靠放大不够，颜色变化才是
+                    // 「正在录音」最直接的信号。
                     colors: [
-                      AppTheme.accent,
-                      AppTheme.accent.withValues(alpha: 0.72),
+                      _listening ? AppTheme.danger : AppTheme.accent,
+                      (_listening ? AppTheme.danger : AppTheme.accent)
+                          .withValues(alpha: 0.72),
                     ],
                   ),
                   boxShadow: [
@@ -105,17 +245,20 @@ class _AiOrbState extends State<AiOrb>
 }
 
 /// 打开 AI 面板。
-Future<void> showAiOrbSheet(BuildContext context) async {
+Future<void> showAiOrbSheet(BuildContext context, {String? initialText}) async {
   await showModalBottomSheet<void>(
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
-    builder: (_) => const _AiSheet(),
+    builder: (_) => _AiSheet(initialText: initialText),
   );
 }
 
 class _AiSheet extends StatefulWidget {
-  const _AiSheet();
+  const _AiSheet({this.initialText});
+
+  /// 预填内容：长按语音球说完话后，把识别结果直接带进来。
+  final String? initialText;
 
   @override
   State<_AiSheet> createState() => _AiSheetState();
@@ -140,6 +283,14 @@ class _AiSheetState extends State<_AiSheet> {
   @override
   void initState() {
     super.initState();
+    final pre = widget.initialText;
+    if (pre != null && pre.trim().isNotEmpty) {
+      _controller.text = pre;
+      // 直接解析，用户进来就看到结果卡，省一次点击。
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _parse(pre);
+      });
+    }
     _initSpeech();
   }
 

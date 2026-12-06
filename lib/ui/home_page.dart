@@ -244,7 +244,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         for (var i = 0; i < 2; i++)
                           Expanded(child: _navItem(i)),
                         // 中间：AI 精灵球
-                        Expanded(child: AiOrb(onTap: _openAi)),
+                        Expanded(
+                          child: AiOrb(
+                            onTap: _openAi,
+                            // 长按说完话，把识别结果带进面板并直接解析。
+                            onVoiceResult: (text) =>
+                                showAiOrbSheet(context, initialText: text),
+                          ),
+                        ),
                         // 后两格：综合 / 设置
                         for (var i = 2; i < _tabs.length; i++)
                           Expanded(child: _navItem(i)),
