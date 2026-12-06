@@ -357,25 +357,25 @@ jobs:
       - name: 列出待发布文件
         run: ls -lh dist
 
-      # Release 正文从仓库里的 RELEASE_NOTES_<tag>.md 读取，
+      # Release 正文从仓库里的 changelog/RELEASE_NOTES_<tag>.md 读取，
       # 不再在 workflow 里硬编码。
       #
       # 之前正文只有一段简短的下载表格，v2.1.0 的详细更新日志
-      # （RELEASE_NOTES_v2.1.0.md）虽然提交了却没用上——
+      # （changelog/RELEASE_NOTES_v2.1.0.md）虽然提交了却没用上——
       # 用户在 Release 页面看不到任何更新说明。
       #
-      # 现在：优先读 RELEASE_NOTES_<tag>.md，找不到就退回 README 的摘要。
+      # 现在：优先读 changelog/RELEASE_NOTES_<tag>.md，找不到就退回摘要。
       # Release 正文从仓库里的 RELEASE_NOTES_<tag>.md 读取。
       #
       # 之前正文只有一段简短的下载表格，v2.1.0 的详细更新日志
-      # （RELEASE_NOTES_v2.1.0.md）虽然提交了却没用上——
+      # （changelog/RELEASE_NOTES_v2.1.0.md）虽然提交了却没用上——
       # 用户在 Release 页面看不到任何更新说明。
       #
-      # 现在：优先读 RELEASE_NOTES_<tag>.md，找不到就退回摘要。
+      # 现在：优先读 changelog/RELEASE_NOTES_<tag>.md，找不到就退回摘要。
       - name: 组装 Release 正文
         run: |
           TAG="${{ github.ref_name }}"
-          NOTES="RELEASE_NOTES_${TAG}.md"
+          NOTES="changelog/RELEASE_NOTES_${TAG}.md"
           OUT="$RUNNER_TEMP/release_body.md"
 
           if [ -f "$NOTES" ]; then
