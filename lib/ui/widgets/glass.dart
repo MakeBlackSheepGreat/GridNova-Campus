@@ -1,11 +1,22 @@
 /// 液态玻璃效果。
 ///
-/// 用 BackdropFilter 把下层的背景模糊后透出来，模拟 iOS / macOS 的
-/// 半透明材质。关闭时直接返回不透明容器，没有任何性能开销。
+/// ## 视觉构成（参考 Kyant0/AndroidLiquidGlass）
 ///
-/// 两个使用场景：
-///   - 底栏（NavigationBar 的容器）
-///   - 底部弹窗（showModalBottomSheet 的内容容器）
+/// 真正的「液态玻璃」不是单纯的模糊，而是四层叠加：
+///
+///   1. **背景模糊** — BackdropFilter 把下层内容模糊
+///   2. **边缘高光** — 边框内侧一圈亮线，模拟玻璃边缘的折射
+///   3. **内阴影** — 边缘内侧的暗部，让玻璃有厚度感
+///   4. **色调叠加** — 半透明的表面色
+///
+/// 参考库用 RuntimeShader 做真实的光线折射（屏幕空间扭曲），
+/// Flutter 侧没有等价的稳定 API，所以这里用「模糊 + 高光 + 内阴影」
+/// 近似——视觉上接近，性能可控。
+///
+/// ## 平台差异
+///
+/// Windows / Linux 的 BackdropFilter 走 CPU 路径，底栏常驻时开销会
+/// 累积成持续掉帧。桌面端自动降级为「半透明无模糊」。
 library;
 
 import 'dart:io' show Platform;
@@ -19,8 +30,6 @@ import '../state/app_state.dart';
 import '../theme.dart';
 
 /// 玻璃容器。
-///
-/// [enabled] 为 false 时退化成普通不透明容器。
 class GlassContainer extends StatelessWidget {
   const GlassContainer({
     super.key,
@@ -30,6 +39,7 @@ class GlassContainer extends StatelessWidget {
     this.opacity = 0.72,
     this.borderRadius,
     this.border,
+    this.highlight = true,
   });
 
   final Widget child;
@@ -39,14 +49,10 @@ class GlassContainer extends StatelessWidget {
   final BorderRadius? borderRadius;
   final Border? border;
 
+  /// 是否画边缘高光。关闭后只有模糊 + 色调。
+  final bool highlight;
+
   /// 桌面平台是否可用 BackdropFilter。
-  ///
-  /// Windows / Linux 上 BackdropFilter 走的是 CPU 路径，
-  /// 每帧要对整个背景做一次高斯模糊。底栏常驻时这个开销
-  /// 会累积成持续掉帧，长时间运行后 Impeller 还可能崩。
-  ///
-  /// 所以桌面端直接降级成「半透明无模糊」——视觉上接近，
-  /// 但没有模糊的算力代价。
   static bool get _blurSupported {
     if (kIsWeb) return false;
     return Platform.isAndroid || Platform.isIOS || Platform.isMacOS;
@@ -55,13 +61,12 @@ class GlassContainer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = borderRadius ?? BorderRadius.zero;
-    // 玻璃底色：用 surface 叠上透明度，让下层模糊透出来
     final tint = AppTheme.surface.withValues(alpha: opacity);
 
     if (!enabled) {
       return DecoratedBox(
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainer,
+          color: AppTheme.surface,
           borderRadius: radius,
           border: border,
         ),
@@ -89,18 +94,90 @@ class GlassContainer extends StatelessWidget {
           decoration: BoxDecoration(
             color: tint,
             borderRadius: radius,
-            border: border,
           ),
-          child: child,
+          child: highlight
+              ? CustomPaint(
+                  foregroundPainter: _GlassEdgePainter(
+                    radius: radius,
+                    color: AppTheme.textPrimary,
+                    border: border,
+                  ),
+                  child: child,
+                )
+              : child,
         ),
       ),
     );
   }
 }
 
-/// 底部弹窗的玻璃外壳。
+/// 玻璃边缘的绘制：外侧一圈亮线 + 内侧一道暗影。
 ///
-/// 统一弹窗的圆角、玻璃效果与安全区，避免每个 sheet 各写一套。
+/// 这两笔是「玻璃有厚度」的关键——只有模糊的话看起来像磨砂塑料。
+class _GlassEdgePainter extends CustomPainter {
+  const _GlassEdgePainter({
+    required this.radius,
+    required this.color,
+    this.border,
+  });
+
+  final BorderRadius radius;
+  final Color color;
+  final Border? border;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rrect = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(radius.topLeft.x),
+    );
+
+    // 外圈亮线：上边最亮，往下渐弱——模拟光从上方打下来
+    final highlightPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          color.withValues(alpha: 0.28),
+          color.withValues(alpha: 0.04),
+        ],
+      ).createShader(Offset.zero & size);
+    canvas.drawRRect(rrect.deflate(0.6), highlightPaint);
+
+    // 内阴影：右下方向偏移，制造厚度
+    final innerPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          Colors.transparent,
+          color.withValues(alpha: 0.10),
+        ],
+      ).createShader(Offset.zero & size);
+    canvas.drawRRect(rrect.deflate(1.6), innerPaint);
+
+    // 用户自定义边框
+    if (border != null && border!.top.width > 0) {
+      canvas.drawRRect(
+        rrect.deflate(0.5),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = border!.top.width
+          ..color = border!.top.color,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GlassEdgePainter old) =>
+      old.radius != radius || old.color != color || old.border != border;
+}
+
+/// 底部弹窗的玻璃外壳。
 class GlassSheet extends StatelessWidget {
   const GlassSheet({
     super.key,

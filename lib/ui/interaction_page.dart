@@ -154,57 +154,6 @@ class _Body extends StatelessWidget {
           ),
         ]),
 
-        // ── 玻璃质感 ──
-        const SizedBox(height: 20),
-        const _Label('玻璃质感'),
-        Padding(
-          padding: const EdgeInsets.only(left: 2, bottom: 10),
-          child: Text(
-            '半透明毛玻璃效果，让底栏和浮层透出背景。'
-            '低端机型上可能影响流畅度。',
-            style: AppTheme.caption.copyWith(
-              fontSize: 10.5,
-              height: 1.6,
-              color: AppTheme.textTertiary,
-            ),
-          ),
-        ),
-        _Card(children: [
-          _Switch(
-            icon: Icons.blur_on_rounded,
-            title: '液态玻璃',
-            desc: '底栏与弹窗使用毛玻璃背景',
-            value: s.glassEffect,
-            onChanged: (v) => upd(glassEffect: v),
-          ),
-          if (s.glassEffect) ...[
-            _Divider(),
-            _Slider(
-              icon: Icons.blur_linear_rounded,
-              title: '模糊强度',
-              desc: '数值越大越朦胧',
-              value: s.glassBlur,
-              min: 4,
-              max: 40,
-              divisions: 18,
-              display: s.glassBlur.toStringAsFixed(0),
-              onChanged: (v) => upd(glassBlur: v),
-            ),
-            _Divider(),
-            _Slider(
-              icon: Icons.opacity_rounded,
-              title: '玻璃透明度',
-              desc: '越低越透',
-              value: s.glassOpacity,
-              min: 0.3,
-              max: 1.0,
-              divisions: 14,
-              display: '${(s.glassOpacity * 100).toStringAsFixed(0)}%',
-              onChanged: (v) => upd(glassOpacity: v),
-            ),
-          ],
-        ]),
-
         // ── 其他 ──
         const SizedBox(height: 20),
         const _Label('其他'),

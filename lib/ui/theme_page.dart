@@ -12,6 +12,7 @@ import 'package:provider/provider.dart';
 import '../data/vault.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
+import 'widgets/glass.dart';
 
 /// 打开主题设置页。
 Future<void> showThemePage(BuildContext context) {
@@ -364,7 +365,71 @@ class _ThemeBodyState extends State<_ThemeBody> {
           ],
         ),
 
-        const SizedBox(height: 20),
+        // ── 玻璃质感 ──
+        const SizedBox(height: 22),
+        const _SectionLabel('玻璃质感'),
+        Padding(
+          padding: const EdgeInsets.only(left: 2, bottom: 10),
+          child: Text(
+            '底栏与弹窗的毛玻璃材质。边缘高光模拟玻璃厚度，'
+            '桌面端自动降级为半透明。',
+            style: AppTheme.caption.copyWith(
+              fontSize: 10.5,
+              height: 1.6,
+              color: AppTheme.textTertiary,
+            ),
+          ),
+        ),
+        // 实时预览：在渐变背景上放一块玻璃，直接看效果
+        if (state.glassEffect) ...[
+          const _GlassPreview(),
+          const SizedBox(height: 12),
+        ],
+        _Card(children: [
+          _Switch(
+            icon: Icons.blur_on_rounded,
+            title: '液态玻璃',
+            desc: '底栏与弹窗使用毛玻璃背景',
+            value: state.glassEffect,
+            onChanged: (v) => state.updateInteraction(glassEffect: v),
+          ),
+          if (state.glassEffect) ...[
+            Divider(
+                height: 1,
+                thickness: 0.5,
+                indent: 48,
+                endIndent: 16,
+                color: AppTheme.outline),
+            _Slider(
+              icon: Icons.blur_linear_rounded,
+              title: '模糊强度',
+              desc: '数值越大越朦胧',
+              value: state.glassBlur,
+              min: 4,
+              max: 40,
+              divisions: 18,
+              display: state.glassBlur.toStringAsFixed(0),
+              onChanged: (v) => state.updateInteraction(glassBlur: v),
+            ),
+            Divider(
+                height: 1,
+                thickness: 0.5,
+                indent: 48,
+                endIndent: 16,
+                color: AppTheme.outline),
+            _Slider(
+              icon: Icons.opacity_rounded,
+              title: '玻璃透明度',
+              desc: '越低越透',
+              value: state.glassOpacity,
+              min: 0.3,
+              max: 1.0,
+              divisions: 14,
+              display: '${(state.glassOpacity * 100).toStringAsFixed(0)}%',
+              onChanged: (v) => state.updateInteraction(glassOpacity: v),
+            ),
+          ],
+        ]),
 
         const SizedBox(height: 20),
       ],
@@ -666,4 +731,203 @@ class _SavedThemeRow extends StatelessWidget {
         height: 11,
         decoration: BoxDecoration(color: c, shape: BoxShape.circle),
       );
+}
+
+/// 开关行（与交互页同款样式）。
+class _Switch extends StatelessWidget {
+  const _Switch({
+    required this.icon,
+    required this.title,
+    required this.desc,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final IconData icon;
+  final String title;
+  final String desc;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 13, 10, 13),
+      child: Row(
+        children: [
+          Icon(icon, size: 19, color: AppTheme.textSecondary),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: AppTheme.body.copyWith(fontSize: 14)),
+                const SizedBox(height: 3),
+                Text(
+                  desc,
+                  style: AppTheme.caption.copyWith(
+                    fontSize: 10.5,
+                    height: 1.5,
+                    color: AppTheme.textTertiary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Switch(value: value, onChanged: onChanged),
+        ],
+      ),
+    );
+  }
+}
+
+/// 滑杆行。
+class _Slider extends StatelessWidget {
+  const _Slider({
+    required this.icon,
+    required this.title,
+    required this.desc,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.divisions,
+    required this.display,
+    required this.onChanged,
+  });
+
+  final IconData icon;
+  final String title;
+  final String desc;
+  final double value;
+  final double min;
+  final double max;
+  final int divisions;
+  final String display;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 13, 16, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 19, color: AppTheme.textSecondary),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: AppTheme.body.copyWith(fontSize: 14)),
+                    const SizedBox(height: 3),
+                    Text(
+                      desc,
+                      style: AppTheme.caption.copyWith(
+                        fontSize: 10.5,
+                        height: 1.5,
+                        color: AppTheme.textTertiary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                display,
+                style: AppTheme.caption.copyWith(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.accent,
+                ),
+              ),
+            ],
+          ),
+          Slider(
+            value: value.clamp(min, max),
+            min: min,
+            max: max,
+            divisions: divisions,
+            onChanged: onChanged,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 玻璃效果预览。
+///
+/// 用彩色圆点做背景，上面盖一块玻璃——能直观看出模糊强度和透明度。
+class _GlassPreview extends StatelessWidget {
+  const _GlassPreview();
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: SizedBox(
+        height: 96,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // 背景：几个彩色圆点，用来体现模糊
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainer,
+              ),
+              child: CustomPaint(painter: _DotBgPainter()),
+            ),
+            // 玻璃层
+            Positioned(
+              left: 14,
+              right: 14,
+              top: 14,
+              bottom: 14,
+              child: GlassContainer(
+                enabled: true,
+                blur: state.glassBlur,
+                opacity: state.glassOpacity,
+                borderRadius: BorderRadius.circular(12),
+                child: Center(
+                  child: Text(
+                    '玻璃预览',
+                    style: AppTheme.caption.copyWith(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textPrimary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DotBgPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final dots = [
+      (0.15, 0.3, 22.0, AppTheme.accent),
+      (0.42, 0.72, 18.0, AppTheme.success),
+      (0.68, 0.28, 24.0, AppTheme.warning),
+      (0.88, 0.66, 16.0, AppTheme.danger),
+    ];
+    for (final (dx, dy, r, c) in dots) {
+      canvas.drawCircle(
+        Offset(size.width * dx, size.height * dy),
+        r,
+        Paint()..color = c.withValues(alpha: 0.75),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DotBgPainter old) => false;
 }
