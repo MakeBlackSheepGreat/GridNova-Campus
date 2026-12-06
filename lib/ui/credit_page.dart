@@ -1,15 +1,18 @@
-/// 学分统计（二级页）。
+/// 学分修读进度。
 ///
-/// ## 版式
+/// ## 三种分类维度
 ///
-/// 顶部：总览数字（已修 / 需修 / 还差）+ 分段进度条
-/// 中部：通识选修 5 学分要求（学校硬性规定，不在培养方案里）
-/// 底部：课程列表，按「已修 / 在修 / 未修」分组，每组内按学期排列
+/// 1. **课程性质**：必修 / 限选 / 任选
+/// 2. **修读情况**：已修 / 在修 / 未修
+/// 3. **建议修读学期**：2025-2026-1 … 2028-2029-2
 ///
-/// ## 为什么这样分组
+/// 每个维度下面再挂一层筛选（比如选了「按性质」后，还能只筛必修）。
 ///
-/// 用户最关心的是「还差什么」——未修的排在最后不好找，
-/// 所以顺序是已修 → 在修 → 未修，每个状态内按学期倒序。
+/// ## 数据来源
+///
+/// 全部课程来自教务系统「学业情况」页（gnmkdm=N105515）。
+/// 建议修读学期取自 `JYXDXNMC` + `JYXDXQMC`——未修的课也有，
+/// 所以能按学期铺开，而不是全堆在「未安排」里。
 library;
 
 import 'package:flutter/material.dart';
@@ -27,6 +30,21 @@ Future<void> showCreditPage(BuildContext context) {
   );
 }
 
+/// 分类维度。
+enum CreditGroupBy {
+  /// 按课程性质：必修 / 限选 / 任选。
+  nature('按性质'),
+
+  /// 按修读情况：已修 / 在修 / 未修。
+  status('按状态'),
+
+  /// 按建议修读学期。
+  semester('按学期');
+
+  const CreditGroupBy(this.label);
+  final String label;
+}
+
 class CreditPage extends StatefulWidget {
   const CreditPage({super.key});
 
@@ -35,8 +53,19 @@ class CreditPage extends StatefulWidget {
 }
 
 class _CreditPageState extends State<CreditPage> {
-  /// 当前展开的状态分组。默认展开「未修」——那是用户最需要看的。
-  final Set<StudyStatus> _expanded = {StudyStatus.pending};
+  CreditGroupBy _groupBy = CreditGroupBy.nature;
+
+  /// 二级筛选：具体选中哪一项。null = 全部。
+  String? _filter;
+
+  /// 切换分类维度时清掉二级筛选。
+  void _setGroupBy(CreditGroupBy g) {
+    if (g == _groupBy) return;
+    setState(() {
+      _groupBy = g;
+      _filter = null;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,9 +74,9 @@ class _CreditPageState extends State<CreditPage> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('学分统计'),
+        title: const Text('学分修读进度'),
         titleTextStyle: AppTheme.titleLarge.copyWith(fontSize: 19),
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
       ),
@@ -89,21 +118,23 @@ class _CreditPageState extends State<CreditPage> {
   }
 
   Widget _buildBody(AppState state) {
-    final courses = state.planCourses;
-    final summary = CreditSummary.from(courses);
+    final all = state.planCourses;
+    final planOnly = all.where((c) => c.inPlan).toList();
+    final summary = CreditSummary.from(all);
 
-    // 按状态分组
-    final byStatus = <StudyStatus, List<PlanCourse>>{
-      StudyStatus.completed: [],
-      StudyStatus.ongoing: [],
-      StudyStatus.pending: [],
-    };
-    for (final c in courses) {
-      // 未修只看计划内——计划外的未修课程不是「要修的」
-      final st = StudyStatus.of(c);
-      if (st == StudyStatus.pending && !c.inPlan) continue;
-      byStatus[st]!.add(c);
-    }
+    // 当前维度下的分组
+    final groups = _group(all);
+
+    // 二级筛选选项
+    final options = _filterOptions(groups);
+
+    // 应用筛选后的列表
+    final shown = _filter == null
+        ? all
+        : all.where((c) => _keyOf(c) == _filter).toList();
+
+    // 按当前维度再分组显示
+    final shownGroups = _group(shown);
 
     return ListView(
       padding: EdgeInsets.fromLTRB(
@@ -113,47 +144,123 @@ class _CreditPageState extends State<CreditPage> {
         40,
       ),
       children: [
-        _SummaryHeader(summary: summary),
+        _SummaryBar(summary: summary, planCount: planOnly.length),
         const SizedBox(height: 14),
         _ProgressBar(summary: summary),
-        const SizedBox(height: 20),
-        const _Label('通识选修要求'),
-        const _GeneralCreditCard(),
-        const SizedBox(height: 24),
-        const _Label('课程明细'),
-        for (final st in [
-          StudyStatus.completed,
-          StudyStatus.ongoing,
-          StudyStatus.pending,
-        ])
-          if (byStatus[st]!.isNotEmpty)
-            _StatusSection(
-              status: st,
-              courses: byStatus[st]!,
-              expanded: _expanded.contains(st),
-              onToggle: () => setState(() {
-                if (_expanded.contains(st)) {
-                  _expanded.remove(st);
-                } else {
-                  _expanded.add(st);
-                }
-              }),
+        const SizedBox(height: 16),
+
+        // 一级：分类维度
+        _Segmented(
+          items: [
+            for (final g in CreditGroupBy.values) (g.name, g.label),
+          ],
+          selected: _groupBy.name,
+          onSelect: (k) => _setGroupBy(
+            CreditGroupBy.values.firstWhere((g) => g.name == k),
+          ),
+        ),
+
+        // 二级：具体筛选项
+        if (options.isNotEmpty) ...[
+          const SizedBox(height: 9),
+          _ChipRow(
+            items: options,
+            selected: _filter,
+            onSelect: (k) => setState(() => _filter = k),
+          ),
+        ],
+
+        const SizedBox(height: 18),
+
+        // 课程列表
+        for (final entry in shownGroups.entries)
+          _GroupSection(
+            title: entry.key,
+            courses: entry.value,
+            groupBy: _groupBy,
+          ),
+
+        if (shown.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 40),
+            child: Center(
+              child: Text('这个筛选下没有课程', style: AppTheme.caption),
             ),
+          ),
       ],
     );
+  }
+
+  /// 按当前维度分组。返回有序的 map。
+  Map<String, List<PlanCourse>> _group(List<PlanCourse> list) {
+    final map = <String, List<PlanCourse>>{};
+    for (final c in list) {
+      map.putIfAbsent(_keyOf(c), () => []).add(c);
+    }
+    // 排序
+    final keys = map.keys.toList()..sort(_compareKeys);
+    return {for (final k in keys) k: map[k]!};
+  }
+
+  int _compareKeys(String a, String b) {
+    switch (_groupBy) {
+      case CreditGroupBy.nature:
+        // 必修 → 限选 → 任选 → 其他
+        const order = {'必修': 0, '限选': 1, '任选': 2};
+        return (order[a] ?? 9).compareTo(order[b] ?? 9);
+      case CreditGroupBy.status:
+        const order = {'已修': 0, '在修': 1, '未修': 2};
+        return (order[a] ?? 9).compareTo(order[b] ?? 9);
+      case CreditGroupBy.semester:
+        // 学期按时间正序（第一学期在前）
+        if (a == '未安排') return 1;
+        if (b == '未安排') return -1;
+        return a.compareTo(b);
+    }
+  }
+
+  /// 一门课在当前维度下属于哪一组。
+  String _keyOf(PlanCourse c) {
+    switch (_groupBy) {
+      case CreditGroupBy.nature:
+        final t = c.courseType ?? '';
+        if (t.contains('必修')) return '必修';
+        if (t.contains('限选')) return '限选';
+        if (t.contains('任选')) return '任选';
+        return t.isEmpty ? '其他' : t;
+      case CreditGroupBy.status:
+        return StudyStatus.of(c).label;
+      case CreditGroupBy.semester:
+        // 优先用建议修读学期——已修的课两个字段都有，
+        // 但未修的课只有建议学期。用实际学期会把未修的课全归到「未安排」。
+        return c.suggestedSemester ?? c.semesterName ?? '未安排';
+    }
+  }
+
+  /// 二级筛选项：当前维度下所有的组名。
+  List<(String?, String)> _filterOptions(
+      Map<String, List<PlanCourse>> groups) {
+    if (groups.length <= 1) return const [];
+    return [
+      (null, '全部'),
+      for (final k in groups.keys)
+        (k, '$k · ${groups[k]!.length}'),
+    ];
   }
 }
 
 // ── 总览 ────────────────────────────────────────────────
 
-class _SummaryHeader extends StatelessWidget {
-  const _SummaryHeader({required this.summary});
+class _SummaryBar extends StatelessWidget {
+  const _SummaryBar({required this.summary, required this.planCount});
+
   final CreditSummary summary;
+  final int planCount;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 8),
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 6),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainer,
         borderRadius: BorderRadius.circular(16),
@@ -168,7 +275,7 @@ class _SummaryHeader extends StatelessWidget {
               color: AppTheme.accent,
             ),
           ),
-          _VDivider(),
+          const _VDivider(),
           Expanded(
             child: _Stat(
               value: summary.requiredTotal.toStringAsFixed(1),
@@ -176,7 +283,7 @@ class _SummaryHeader extends StatelessWidget {
               color: AppTheme.textPrimary,
             ),
           ),
-          _VDivider(),
+          const _VDivider(),
           Expanded(
             child: _Stat(
               value: summary.ongoing > 0
@@ -186,7 +293,7 @@ class _SummaryHeader extends StatelessWidget {
               color: AppTheme.success,
             ),
           ),
-          _VDivider(),
+          const _VDivider(),
           Expanded(
             child: _Stat(
               value: summary.remaining.toStringAsFixed(1),
@@ -201,13 +308,11 @@ class _SummaryHeader extends StatelessWidget {
 }
 
 class _VDivider extends StatelessWidget {
+  const _VDivider();
+
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 0.5,
-      height: 34,
-      color: AppTheme.outline,
-    );
+    return Container(width: 0.5, height: 32, color: AppTheme.outline);
   }
 }
 
@@ -234,7 +339,7 @@ class _Stat extends StatelessWidget {
               value,
               maxLines: 1,
               style: TextStyle(
-                fontSize: 23,
+                fontSize: 22,
                 fontWeight: FontWeight.w700,
                 color: color,
                 height: 1.1,
@@ -242,11 +347,11 @@ class _Stat extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 5),
+        const SizedBox(height: 4),
         Text(
           label,
           style: AppTheme.caption.copyWith(
-            fontSize: 10.5,
+            fontSize: 10,
             color: AppTheme.textTertiary,
           ),
         ),
@@ -259,19 +364,18 @@ class _Stat extends StatelessWidget {
 
 class _ProgressBar extends StatelessWidget {
   const _ProgressBar({required this.summary});
+
   final CreditSummary summary;
 
   @override
   Widget build(BuildContext context) {
-    // 已修可能超过要求（跨专业修的课也算已修），
-    // 进度条按分母截断，避免分段比例超出 100%。
     final reqTotal = summary.requiredTotal - summary.electiveTotal;
     final eleTotal = summary.electiveTotal;
     final reqEarned = summary.requiredEarned.clamp(0.0, reqTotal);
     final eleEarned = summary.electiveEarned.clamp(0.0, eleTotal);
 
     return Container(
-      padding: const EdgeInsets.all(15),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainer,
         borderRadius: BorderRadius.circular(14),
@@ -295,11 +399,11 @@ class _ProgressBar extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 9),
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
             child: SizedBox(
-              height: 8,
+              height: 7,
               child: Row(
                 children: [
                   _segment(reqEarned, AppTheme.accent),
@@ -312,7 +416,7 @@ class _ProgressBar extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Row(
             children: [
               _LegendItem(
@@ -377,152 +481,158 @@ class _LegendItem extends StatelessWidget {
   }
 }
 
-// ── 通识选修 ────────────────────────────────────────────
+// ── 一级分类（分段控件）──────────────────────────────────
 
-class _GeneralCreditCard extends StatelessWidget {
-  const _GeneralCreditCard();
+class _Segmented extends StatelessWidget {
+  const _Segmented({
+    required this.items,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final List<(String, String)> items;
+  final String selected;
+  final ValueChanged<String> onSelect;
 
   @override
   Widget build(BuildContext context) {
-    final totalRequired = kGeneralRequirements
-        .fold(0.0, (s, r) => s + r.required);
-    final totalEarned =
-        kGeneralRequirements.fold(0.0, (s, r) => s + r.earned);
-
     return Container(
-      padding: const EdgeInsets.fromLTRB(15, 13, 15, 13),
+      padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(11),
         border: Border.all(color: AppTheme.outline),
       ),
-      child: Column(
+      child: Row(
         children: [
-          Row(
-            children: [
-              Icon(Icons.verified_outlined,
-                  size: 15, color: AppTheme.warning),
-              const SizedBox(width: 8),
-              Text(
-                '学校要求 $totalRequired 学分',
-                style: AppTheme.caption.copyWith(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
+          for (final (key, label) in items)
+            Expanded(
+              child: GestureDetector(
+                onTap: () => onSelect(key),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  decoration: BoxDecoration(
+                    color: selected == key
+                        ? AppTheme.accent
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: AppTheme.caption.copyWith(
+                      fontSize: 12,
+                      fontWeight: selected == key
+                          ? FontWeight.w600
+                          : FontWeight.w400,
+                      color: selected == key
+                          ? Colors.white
+                          : AppTheme.textSecondary,
+                    ),
+                  ),
                 ),
               ),
-              const Spacer(),
-              Text(
-                '已修 ${totalEarned.toStringAsFixed(1)}',
-                style: AppTheme.caption.copyWith(
-                  fontSize: 11,
-                  color: AppTheme.textTertiary,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          for (var i = 0; i < kGeneralRequirements.length; i++) ...[
-            if (i > 0) const SizedBox(height: 9),
-            _GeneralRow(req: kGeneralRequirements[i]),
-          ],
-          const SizedBox(height: 10),
-          Text(
-            '通识选修课不在培养方案数据里，需自行对照教务系统的选课记录。',
-            style: AppTheme.caption.copyWith(
-              fontSize: 10,
-              height: 1.5,
-              color: AppTheme.textTertiary,
             ),
-          ),
         ],
       ),
     );
   }
 }
 
-class _GeneralRow extends StatelessWidget {
-  const _GeneralRow({required this.req});
-  final GeneralRequirement req;
+// ── 二级筛选（chip 行）──────────────────────────────────
+
+class _ChipRow extends StatelessWidget {
+  const _ChipRow({
+    required this.items,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  /// (key, label)。key 为 null 表示「全部」。
+  final List<(String?, String)> items;
+  final String? selected;
+  final ValueChanged<String?> onSelect;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 5,
-          height: 5,
-          decoration: BoxDecoration(
-            color: req.satisfied ? AppTheme.success : AppTheme.outline,
-            shape: BoxShape.circle,
-          ),
-        ),
-        const SizedBox(width: 9),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(req.name,
-                  style: AppTheme.body.copyWith(fontSize: 12.5)),
-              if (req.note != null)
-                Text(
-                  req.note!,
-                  style: AppTheme.caption.copyWith(
-                    fontSize: 9.5,
-                    color: AppTheme.textTertiary,
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      child: Row(
+        children: [
+          for (final (key, label) in items) ...[
+            GestureDetector(
+              onTap: () => onSelect(key),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                decoration: BoxDecoration(
+                  color: selected == key
+                      ? AppTheme.accent.withValues(alpha: 0.14)
+                      : Theme.of(context).colorScheme.surfaceContainer,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: selected == key ? AppTheme.accent : AppTheme.outline,
                   ),
                 ),
-            ],
-          ),
-        ),
-        Text(
-          '${req.earned.toStringAsFixed(1)} / ${req.required.toStringAsFixed(1)}',
-          style: AppTheme.caption.copyWith(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w600,
-            color: req.satisfied ? AppTheme.success : AppTheme.textSecondary,
-          ),
-        ),
-      ],
+                child: Text(
+                  label,
+                  style: AppTheme.caption.copyWith(
+                    fontSize: 11.5,
+                    fontWeight:
+                        selected == key ? FontWeight.w600 : FontWeight.w400,
+                    color: selected == key
+                        ? AppTheme.accent
+                        : AppTheme.textSecondary,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 7),
+          ],
+        ],
+      ),
     );
   }
 }
 
-// ── 状态分组 ────────────────────────────────────────────
+// ── 分组区块 ────────────────────────────────────────────
 
-class _StatusSection extends StatelessWidget {
-  const _StatusSection({
-    required this.status,
+class _GroupSection extends StatefulWidget {
+  const _GroupSection({
+    required this.title,
     required this.courses,
-    required this.expanded,
-    required this.onToggle,
+    required this.groupBy,
   });
 
-  final StudyStatus status;
+  final String title;
   final List<PlanCourse> courses;
-  final bool expanded;
-  final VoidCallback onToggle;
+  final CreditGroupBy groupBy;
 
-  Color get _color => switch (status) {
-        StudyStatus.completed => AppTheme.accent,
-        StudyStatus.ongoing => AppTheme.success,
-        StudyStatus.pending => AppTheme.warning,
-      };
+  @override
+  State<_GroupSection> createState() => _GroupSectionState();
+}
+
+class _GroupSectionState extends State<_GroupSection> {
+  /// 默认展开「未修」——那是用户最需要看的。
+  late bool _open = widget.title == '未修';
 
   @override
   Widget build(BuildContext context) {
-    final credit =
-        courses.fold(0.0, (s, c) => s + (c.credit ?? c.planCredit ?? 0));
+    final credit = widget.courses
+        .fold(0.0, (s, c) => s + (c.credit ?? c.planCredit ?? 0));
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Column(
         children: [
           InkWell(
-            onTap: onToggle,
+            onTap: () => setState(() => _open = !_open),
             borderRadius: BorderRadius.circular(12),
             child: Container(
               padding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.surfaceContainer,
                 borderRadius: BorderRadius.circular(12),
@@ -534,114 +644,85 @@ class _StatusSection extends StatelessWidget {
                     width: 7,
                     height: 7,
                     decoration: BoxDecoration(
-                      color: _color,
+                      color: _dotColor(widget.title),
                       shape: BoxShape.circle,
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 9),
                   Text(
-                    status.label,
+                    widget.title,
                     style: AppTheme.body.copyWith(
-                      fontSize: 13.5,
+                      fontSize: 13,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 7),
                   Text(
-                    '${courses.length} 门',
+                    '${widget.courses.length} 门',
                     style: AppTheme.caption.copyWith(
-                      fontSize: 11,
+                      fontSize: 10.5,
                       color: AppTheme.textTertiary,
                     ),
                   ),
                   const Spacer(),
                   Text(
-                    '${credit.toStringAsFixed(1)} 学分',
+                    '${credit.toStringAsFixed(1)} 分',
                     style: AppTheme.caption.copyWith(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w500,
                       color: AppTheme.textSecondary,
                     ),
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 3),
                   Icon(
-                    expanded
+                    _open
                         ? Icons.expand_less_rounded
                         : Icons.expand_more_rounded,
-                    size: 19,
+                    size: 18,
                     color: AppTheme.textTertiary,
                   ),
                 ],
               ),
             ),
           ),
-          if (expanded) ...[
-            const SizedBox(height: 8),
-            for (final g in groupBySemester(courses))
-              _SemesterBlock(group: g),
+          if (_open) ...[
+            const SizedBox(height: 6),
+            for (final c in widget.courses) _CourseTile(course: c),
           ],
         ],
       ),
     );
   }
-}
 
-class _SemesterBlock extends StatelessWidget {
-  const _SemesterBlock({required this.group});
-  final SemesterGroup group;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 8, bottom: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 6),
-            child: Row(
-              children: [
-                Text(
-                  group.semester,
-                  style: AppTheme.caption.copyWith(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.textSecondary,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  '${group.count} 门 · ${group.credit.toStringAsFixed(1)} 分',
-                  style: AppTheme.caption.copyWith(
-                    fontSize: 10,
-                    color: AppTheme.textTertiary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          for (final c in group.courses) _CourseTile(course: c),
-        ],
-      ),
-    );
+  Color _dotColor(String title) {
+    if (title.contains('必修')) return AppTheme.accent;
+    if (title.contains('限选')) return AppTheme.success;
+    if (title.contains('任选')) return AppTheme.warning;
+    if (title == '已修') return AppTheme.accent;
+    if (title == '在修') return AppTheme.success;
+    if (title == '未修') return AppTheme.warning;
+    return AppTheme.textTertiary;
   }
 }
 
 class _CourseTile extends StatelessWidget {
   const _CourseTile({required this.course});
+
   final PlanCourse course;
 
   @override
   Widget build(BuildContext context) {
     final st = StudyStatus.of(course);
+    final done = st == StudyStatus.completed;
+
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(bottom: 5, left: 6),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surfaceContainer,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppTheme.outline.withValues(alpha: 0.7)),
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(color: AppTheme.outline.withValues(alpha: 0.6)),
         ),
         child: Row(
           children: [
@@ -663,15 +744,29 @@ class _CourseTile extends StatelessWidget {
                         ),
                       ),
                       if (course.courseType != null) ...[
-                        const SizedBox(width: 6),
-                        _MiniTag(text: course.courseType!),
+                        const SizedBox(width: 5),
+                        _Tag(
+                          text: course.courseType!,
+                          color: course.courseType!.contains('必修')
+                              ? AppTheme.accent
+                              : AppTheme.success,
+                        ),
+                      ],
+                      if (!done) ...[
+                        const SizedBox(width: 5),
+                        _Tag(text: st.label, color: AppTheme.warning),
                       ],
                     ],
                   ),
-                  if (course.category != null) ...[
+                  if (course.category != null ||
+                      course.suggestedSemester != null) ...[
                     const SizedBox(height: 2),
                     Text(
-                      course.category!,
+                      [
+                        if (course.suggestedSemester != null)
+                          '建议 ${course.suggestedSemester}',
+                        if (course.category != null) course.category!,
+                      ].join(' · '),
                       style: AppTheme.caption.copyWith(
                         fontSize: 9.5,
                         color: AppTheme.textTertiary,
@@ -682,28 +777,29 @@ class _CourseTile extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   (course.credit ?? 0).toStringAsFixed(1),
                   style: AppTheme.caption.copyWith(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: st == StudyStatus.completed
-                        ? AppTheme.textPrimary
-                        : AppTheme.textTertiary,
+                    color: done ? AppTheme.textPrimary : AppTheme.textTertiary,
                   ),
                 ),
-                Text(
-                  st == StudyStatus.completed && course.scoreText != null
-                      ? '${course.scoreText}'
-                      : '学分',
-                  style: AppTheme.caption.copyWith(
-                    fontSize: 9,
-                    color: AppTheme.textTertiary,
+                if (done && course.scoreText != null) ...[
+                  const SizedBox(width: 5),
+                  Text(
+                    course.scoreText!,
+                    style: AppTheme.caption.copyWith(
+                      fontSize: 10,
+                      color: AppTheme.textTertiary,
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ],
@@ -713,14 +809,14 @@ class _CourseTile extends StatelessWidget {
   }
 }
 
-class _MiniTag extends StatelessWidget {
-  const _MiniTag({required this.text});
+class _Tag extends StatelessWidget {
+  const _Tag({required this.text, required this.color});
+
   final String text;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    final required = text.contains('必修');
-    final color = required ? AppTheme.accent : AppTheme.success;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
       decoration: BoxDecoration(
@@ -733,29 +829,6 @@ class _MiniTag extends StatelessWidget {
           fontSize: 8.5,
           fontWeight: FontWeight.w600,
           color: color,
-        ),
-      ),
-    );
-  }
-}
-
-// ── 小部件 ──────────────────────────────────────────────
-
-class _Label extends StatelessWidget {
-  const _Label(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 9),
-      child: Text(
-        text,
-        style: AppTheme.caption.copyWith(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.3,
-          color: AppTheme.textTertiary,
         ),
       ),
     );

@@ -961,6 +961,7 @@ class PlanCourse {
     this.score,
     this.scoreText,
     this.semesterName,
+    this.suggestedSemester,
     this.inPlan = true,
   });
 
@@ -985,8 +986,15 @@ class PlanCourse {
   final double? score;
   final String? scoreText;
 
-  /// 修读学期，形如 "2025-2026-1"。未修课程为 null。
+  /// 实际修读学期，形如 "2025-2026-1"。未修课程为 null。
   final String? semesterName;
+
+  /// **建议**修读学期，形如 "2026-2027-1"。
+  ///
+  /// 来自教务系统的 `JYXDXNMC` + `JYXDXQMC`。培养方案给每门课排了
+  /// 建议修读时间，未修的课也能按这个分学期——之前只抓了实际修读
+  /// 学期（XNMC/XQMMC），所以未修课程全挤在「未安排」里。
+  final String? suggestedSemester;
 
   /// 是否属于培养方案内的计划课程。
   final bool inPlan;
@@ -1005,6 +1013,7 @@ class PlanCourse {
         if (score != null) 'score': score,
         if (scoreText != null) 'scoreText': scoreText,
         if (semesterName != null) 'semesterName': semesterName,
+        if (suggestedSemester != null) 'suggestedSemester': suggestedSemester,
         'inPlan': inPlan,
       };
 
@@ -1019,6 +1028,7 @@ class PlanCourse {
         score: (j['score'] as num?)?.toDouble(),
         scoreText: j['scoreText'] as String?,
         semesterName: j['semesterName'] as String?,
+        suggestedSemester: j['suggestedSemester'] as String?,
         inPlan: j['inPlan'] as bool? ?? true,
       );
 }

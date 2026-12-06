@@ -354,10 +354,18 @@ class JwglxtAdapter implements AcademicAdapter {
       return v == null ? null : double.tryParse(v);
     }
 
-    // 学期：XNMC="2025-2026" + XQMMC="1" → "2025-2026-1"
+    // 实际修读学期：XNMC="2025-2026" + XQMMC="1" → "2025-2026-1"
     final xn = str('XNMC');
     final xq = str('XQMMC');
     final sem = (xn != null && xq != null) ? '$xn-$xq' : null;
+
+    // 建议修读学期：JYXDXNMC + JYXDXQMC
+    //
+    // 注意用带 C 后缀的那组（JYXDXNMC="2025-2026"、JYXDXQMC="1"），
+    // 不要用 JYXDXNM/JYXDXQM（那是 "2025" 和 "3"，3 表示秋季）。
+    final jxn = str('JYXDXNMC');
+    final jxq = str('JYXDXQMC');
+    final suggested = (jxn != null && jxq != null) ? '$jxn-$jxq' : null;
 
     return PlanCourse(
       courseName: str('KCMC') ?? '',
@@ -370,6 +378,7 @@ class JwglxtAdapter implements AcademicAdapter {
       score: num_('CJ'),
       scoreText: str('CJ'),
       semesterName: sem,
+      suggestedSemester: suggested,
       inPlan: str('SFJHKC') == '是',
     );
   }
