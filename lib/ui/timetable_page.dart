@@ -1133,23 +1133,45 @@ class _TodayChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!show) return const SizedBox.shrink();
-    return Center(
+    // 撑满时间栏那 34px 宽的区域，别再缩成一小块。
+    //
+    // 之前是 padding 4/2 + 字号 9，实际渲染只有 23×11 逻辑像素
+    // （720px 屏上是 46×22 物理），既看不清也难点。现在整块占满，
+    // 点击区域从 253 平方逻辑像素涨到 850。
+    return SizedBox.expand(
       child: GestureDetector(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-          decoration: BoxDecoration(
-            color: AppTheme.accent.withValues(alpha: 0.13),
-            borderRadius: BorderRadius.circular(4),
-          ),
-          child: Text(
-            '本周',
-            style: TextStyle(
-              fontSize: 9,
-              height: 1.1,
-              fontWeight: FontWeight.w600,
-              color: AppTheme.accent,
+        child: Center(
+          child: Container(
+            // 只留垂直边距：横向空间本来就窄（时间栏 34px），
+            // 再减左右 margin 会把「本周」挤成「本」。
+            margin: const EdgeInsets.symmetric(vertical: 3),
+            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+            decoration: BoxDecoration(
+              color: AppTheme.accent.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(7),
+              // 加一圈同色描边，边界更清楚
+              border: Border.all(
+                color: AppTheme.accent.withValues(alpha: 0.28),
+              ),
+            ),
+            // FittedBox 兜底：万一某个字号下两字放不下，
+            // 等比缩一点而不是截成「本」。
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '本周',
+                maxLines: 1,
+                softWrap: false,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 10,
+                  height: 1.15,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.accent,
+                ),
+              ),
             ),
           ),
         ),
