@@ -36,6 +36,14 @@ class AppState extends ChangeNotifier {
   Repository? _repository;
   Repository? get repository => _repository;
 
+  /// 全部课程（含自定义）。
+  ///
+  /// 导出和统计要用；页面层一般不直接读它，走 sessionsAt / courseOf。
+  List<Course> get courses => _repository?.document.courses ?? const [];
+
+  /// 全部时段。
+  List<CourseSession> get sessions => _repository?.document.sessions ?? const [];
+
   bool _busy = false;
   bool get busy => _busy;
 

@@ -29,6 +29,7 @@ import 'widgets/glass.dart';
 import 'widgets/exam_detail_sheet.dart';
 import 'widgets/empty_state.dart';
 import 'widgets/event_editor.dart';
+import 'widgets/timetable_transfer.dart';
 import 'home_page.dart';
 import 'widgets/home_intent.dart';
 import 'widgets/timetable_settings_page.dart';
@@ -335,6 +336,7 @@ class _TimetablePageState extends State<TimetablePage>
                           context,
                           date: semester?.dateOf(week, 1) ?? DateTime.now(),
                         ),
+                        onTransfer: () => showTimetableTransfer(context),
                       ),
               ),
               SizedBox(

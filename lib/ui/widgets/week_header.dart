@@ -28,6 +28,7 @@ class WeekHeader extends StatefulWidget {
     this.onSemesterSelected,
     this.onOpenStyle,
     this.onCreateEvent,
+    this.onTransfer,
   });
 
   final Semester? semester;
@@ -48,6 +49,9 @@ class WeekHeader extends StatefulWidget {
 
   /// 新建日程。
   final VoidCallback? onCreateEvent;
+
+  /// 导入 / 导出课表。
+  final VoidCallback? onTransfer;
 
 
   @override
@@ -101,26 +105,26 @@ class _WeekHeaderState extends State<WeekHeader> {
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Row(
               children: [
-                Text(
-                  '第 ${widget.week} 周',
-                  style: AppTheme.titleLarge.copyWith(fontSize: 19, height: 1.1),
-                ),
-                const SizedBox(width: 8),
-
-                // 学期名占中间剩余宽度。
+                // 课表下拉放最左：它是这一屏的「数据来源」开关，
+                // 切换学期 / 导入的课表都在这里。
                 //
-                // 这里必须用 Expanded（参与弹性分配），不能用
-                // Spacer + Flexible 组合——那样文字会拿到无界宽度，
-                // 被渲染成一条竖线。
+                // 之前学期名挤在右侧、被「第 N 周」抢走宽度，学期长一点
+                // 就被截断；现在独占左侧，宽度由内容决定。
+                // Expanded + 左对齐：让选择器拿满剩余宽度。
+                //
+                // 之前是 Flexible + Spacer，两者按 flex 分空间，
+                // 学期名只分到一半，「2026-2027学年第一学期」被截成
+                // 「2026-2027学年第...」。
                 Expanded(
                   child: sem == null
                       ? const SizedBox.shrink()
                       : Align(
-                          alignment: Alignment.centerRight,
+                          alignment: Alignment.centerLeft,
                           child: _SemesterPicker(
                             current: sem,
                             semesters: widget.semesters,
                             onSelected: widget.onSemesterSelected,
+                            onTransfer: widget.onTransfer,
                           ),
                         ),
                 ),
@@ -147,14 +151,32 @@ class _WeekHeaderState extends State<WeekHeader> {
           ),
         ),
 
-        // ── 第二行：细周次条 ────────────────────────────────
+        // ── 第二行：周次标题 + 细周次条（合并到一行）──────────
+        //
+        // 「第 N 周」原来独占一行，加上周次条、星期栏，顶部要吃掉
+        // 38 + 32 + 44 = 114px。把标题并进周次条这行省下 38px，
+        // 一周能多露出将近一节课的高度。
         SizedBox(
           height: 32,
-          child: ListView.builder(
-            controller: _chips,
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            itemCount: widget.totalWeeks,
+          child: Row(
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 12, right: 8),
+                child: Text(
+                  '第 ${widget.week} 周',
+                  style: AppTheme.titleLarge.copyWith(
+                    fontSize: 15,
+                    height: 1.1,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: ListView.builder(
+                  controller: _chips,
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.only(right: 10),
+                  itemCount: widget.totalWeeks,
             itemBuilder: (context, index) {
               final w = index + 1;
               final selected = w == widget.week;
@@ -212,6 +234,9 @@ class _WeekHeaderState extends State<WeekHeader> {
               );
             },
           ),
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -224,11 +249,13 @@ class _SemesterPicker extends StatelessWidget {
     required this.current,
     required this.semesters,
     this.onSelected,
+    this.onTransfer,
   });
 
   final Semester current;
   final List<Semester> semesters;
   final ValueChanged<String>? onSelected;
+  final VoidCallback? onTransfer;
 
   @override
   Widget build(BuildContext context) {
@@ -246,7 +273,13 @@ class _SemesterPicker extends StatelessWidget {
     return PopupMenuButton<String>(
       tooltip: '切换学期',
       initialValue: current.id,
-      onSelected: onSelected,
+      onSelected: (v) {
+        if (v == '__transfer__') {
+          onTransfer?.call();
+        } else {
+          onSelected?.call(v);
+        }
+      },
       offset: const Offset(-120, 28),
       color: Theme.of(context).colorScheme.surfaceContainerHighest,
       // 菜单宽度不能跟着触发按钮走，否则学期名会被截断
@@ -283,6 +316,26 @@ class _SemesterPicker extends StatelessWidget {
               ],
             ),
           ),
+        // 导入 / 导出放在学期菜单最下面：同属「数据」类操作，
+        // 塞进第一行会挤掉学期名。
+        if (onTransfer != null) ...[
+          const PopupMenuDivider(),
+          PopupMenuItem<String>(
+            value: '__transfer__',
+            height: 42,
+            child: Row(
+              children: [
+                Icon(Icons.swap_vert_rounded,
+                    size: 14, color: AppTheme.textTertiary),
+                const SizedBox(width: 9),
+                Text(
+                  '导入 / 导出课表…',
+                  style: AppTheme.body.copyWith(fontSize: 12.5),
+                ),
+              ],
+            ),
+          ),
+        ],
       ],
       child: Row(
         mainAxisSize: MainAxisSize.min,
