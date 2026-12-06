@@ -309,7 +309,7 @@ class _DarkPalette {
   Color get surface => const Color(0xFF121317);
   Color get surfaceHigh => const Color(0xFF1A1C21);
   Color get surfaceHigher => const Color(0xFF22252B);
-  Color get outline => const Color(0xFF2A2D34);
+  Color get outline => const Color(0xFF383D47);
   Color get textPrimary => const Color(0xFFF2F3F5);
   Color get textSecondary => const Color(0xFF9BA1AC);
   Color get textTertiary => const Color(0xFF646A76);
@@ -326,7 +326,7 @@ class _LightPalette {
   Color get surface => const Color(0xFFFFFFFF);
   Color get surfaceHigh => const Color(0xFFF0F2F5);
   Color get surfaceHigher => const Color(0xFFE6E9EE);
-  Color get outline => const Color(0xFFDDE1E8);
+  Color get outline => const Color(0xFFCBD1DB);
   Color get textPrimary => const Color(0xFF14161A);
   Color get textSecondary => const Color(0xFF5C636E);
   Color get textTertiary => const Color(0xFF8B929E);
@@ -429,7 +429,7 @@ class Md3Scheme {
         surfaceContainer: tone(0.18, bgChroma * 0.88),
         surfaceVariant: tone(0.23, bgChroma * 0.78),
         surfaceContainerHigh: tone(0.29, bgChroma * 0.68),
-        outline: tone(0.38, bgChroma * 0.95),
+        outline: tone(0.46, bgChroma * 0.95),
         onSurface: tone(0.95, bgChroma * 0.25),
         onSurfaceVariant: tone(0.76, bgChroma * 0.5),
         dark: true,
@@ -451,7 +451,7 @@ class Md3Scheme {
       surfaceContainer: tone(0.90, bgChroma * 0.88),
       surfaceVariant: tone(0.85, bgChroma * 0.72),
       surfaceContainerHigh: tone(0.80, bgChroma * 0.62),
-      outline: tone(0.70, bgChroma * 0.85),
+      outline: tone(0.62, bgChroma * 0.85),
       onSurface: tone(0.12, bgChroma * 0.6),
       onSurfaceVariant: tone(0.38, bgChroma * 0.9),
       dark: false,

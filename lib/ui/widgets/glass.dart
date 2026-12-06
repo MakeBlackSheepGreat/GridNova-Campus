@@ -62,11 +62,22 @@ class GlassContainer extends StatelessWidget {
     final radius = borderRadius ?? BorderRadius.zero;
 
     if (!enabled) {
+      // 关闭玻璃时的实色卡片。
+      //
+      // ## 为什么必须有默认边框
+      //
+      // 之前这里直接透传 `border`——而多数调用方不传，于是卡片完全
+      // 没有边框。背景用的 surfaceContainer 和页面背景（surface）
+      // 只差一档明度，浅色主题下几乎同色，整块卡片糊在背景里，
+      // 用户反馈「不开玻璃很多组件看不清边界」就是这个原因。
+      //
+      // 现在：没传 border 就用 onSurface 的低透明度描边，比主题里的
+      // outline（浅色是 #DDE1E8，白底上基本看不见）明显得多。
       return DecoratedBox(
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainer,
+          color: Theme.of(context).colorScheme.surfaceContainerHigh,
           borderRadius: radius,
-          border: border,
+          border: border ?? Border.all(color: nonGlassBorderColor(context)),
         ),
         child: child,
       );

@@ -151,3 +151,16 @@ Color glassBorderColor(BuildContext context) {
   final scheme = Theme.of(context).colorScheme;
   return scheme.outlineVariant.withValues(alpha: 0.45);
 }
+
+/// 关闭玻璃时的卡片描边色。
+///
+/// 用 onSurface 的低透明度，而不是主题的 outline：outline 是给分隔线
+/// 用的，浅色主题下是 #DDE1E8，放在白底卡片上几乎看不出边界。
+/// 这里要的是「能看见一圈线」，所以取前景色降透明度。
+Color nonGlassBorderColor(BuildContext context) {
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  return Theme.of(context)
+      .colorScheme
+      .onSurface
+      .withValues(alpha: dark ? 0.22 : 0.16);
+}
