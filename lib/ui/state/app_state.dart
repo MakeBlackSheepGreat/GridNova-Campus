@@ -1351,7 +1351,9 @@ class AppState extends ChangeNotifier {
     final session = SyncEngine.sessionFrom(repo.document.campus);
     try {
       await UnifiedAuthService(session: session).logout();
-    } catch (_) {}
+    } catch (_) {
+      // 最佳努力：服务端登出失败也要清本地会话，忽略。
+    }
     session.close();
     repo.document.campus = repo.document.campus.copyWith(clearSession: true);
     await _vault?.save();

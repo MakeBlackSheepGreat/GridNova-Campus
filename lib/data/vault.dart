@@ -883,14 +883,26 @@ class Vault {
   File get _tmp => File('${directory.path}${Platform.pathSeparator}$tmpName');
 
   /// 磁盘上是否已有保险库文件。
+  ///
+  /// 三种情况都返回 false：文件不存在、文件太短（写了一半）、读不了。
+  /// 对调用方来说「没有可用的库」是同一个结论，所以不区分。
+  ///
+  /// 但读不了和不存在要分开记日志——前者是权限/IO 问题，用户会看到
+  /// 「没有数据」而实际数据还在，排查时这两条线索差别很大。
   Future<bool> exists() async {
     try {
       if (await _file.exists()) {
         final len = await _file.length();
         return len > VaultFormat.headerFixedSize;
       }
-    } catch (_) {}
-    return false;
+      return false;
+    } on FileSystemException catch (e) {
+      debugPrint('[vault] 检查文件失败：${e.message} (${e.osError?.errorCode})');
+      return false;
+    } catch (e) {
+      debugPrint('[vault] 检查文件失败：$e');
+      return false;
+    }
   }
 
   /// 初始化：准备目录，并尝试自动打开。
@@ -933,7 +945,9 @@ class Vault {
       if (await _backup.exists()) {
         try {
           await _backup.copy(_file.path);
-        } catch (_) {}
+        } catch (_) {
+          // 最佳努力：失败不阻塞主流程，忽略。
+        }
       } else {
         return OpenResult.fail(OpenFailure.missing);
       }
@@ -1019,7 +1033,9 @@ class Vault {
           await _backup.delete();
         }
         await _file.rename(_backup.path);
-      } catch (_) {}
+      } catch (_) {
+        // 最佳努力：失败不阻塞主流程，忽略。
+      }
     }
 
     // 3) 原子替换
@@ -1029,7 +1045,9 @@ class Vault {
       await _tmp.copy(_file.path);
       try {
         await _tmp.delete();
-      } catch (_) {}
+      } catch (_) {
+        // 最佳努力：失败不阻塞主流程，忽略。
+      }
     }
   }
 
@@ -1089,7 +1107,9 @@ class Vault {
     for (final f in [_file, _backup, _tmp]) {
       try {
         if (await f.exists()) await f.delete();
-      } catch (_) {}
+      } catch (_) {
+        // 最佳努力：失败不阻塞主流程，忽略。
+      }
     }
     await keyStore.delete();
     _state = VaultState.empty;

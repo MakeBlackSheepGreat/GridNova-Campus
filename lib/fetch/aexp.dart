@@ -128,7 +128,9 @@ class AexpAdapter implements AcademicAdapter {
           followRedirects: true,
           headers: {'Referer': '$origin/aexp/stuIndex.jsp'},
         );
-      } catch (_) {}
+      } catch (_) {
+        // 最佳努力：预热请求失败不影响后续正常请求，忽略。
+      }
     }
 
     // 分页抓取。

@@ -187,7 +187,9 @@ class UnifiedAuthService {
       if (json is Map && json['success'] == true) {
         return json['bind'] == true;
       }
-    } catch (_) {}
+    } catch (_) {
+      // 最佳努力：清理旧会话失败不影响新登录，忽略。
+    }
     return false;
   }
 
@@ -405,7 +407,9 @@ class UnifiedAuthService {
         followRedirects: true,
         userAgentOverride: CasConfig.mobileUserAgent,
       );
-    } catch (_) {}
+    } catch (_) {
+      // 最佳努力：失败不阻塞主流程，忽略。
+    }
     session.jar.removeAll();
   }
 

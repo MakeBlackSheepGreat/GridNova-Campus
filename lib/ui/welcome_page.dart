@@ -391,7 +391,9 @@ class _WelcomePageState extends State<WelcomePage> {
           files.add(e);
         }
       }
-    } catch (_) {}
+    } catch (_) {
+      // 最佳努力：欢迎页的探测失败不阻塞进入，忽略。
+    }
 
     if (files.isEmpty) {
       if (mounted) {

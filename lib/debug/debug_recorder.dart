@@ -212,7 +212,9 @@ class DebugRecorder {
         const JsonEncoder.withIndent('  ').convert(value),
         flush: true,
       );
-    } catch (_) {}
+    } catch (_) {
+      // 最佳努力：调试记录失败无所谓，忽略。
+    }
   }
 
   /// 清空调试目录。
@@ -225,11 +227,15 @@ class DebugRecorder {
         await for (final e in _dir!.list()) {
           try {
             await e.delete(recursive: true);
-          } catch (_) {}
+          } catch (_) {
+            // 最佳努力：失败不阻塞主流程，忽略。
+          }
         }
       }
       await _writeSessionInfo(_dir!);
-    } catch (_) {}
+    } catch (_) {
+      // 最佳努力：失败不阻塞主流程，忽略。
+    }
   }
 
   /// 目录总大小（MB）。
@@ -241,7 +247,9 @@ class DebugRecorder {
       if (e is File) {
         try {
           total += await e.length();
-        } catch (_) {}
+        } catch (_) {
+          // 最佳努力：失败不阻塞主流程，忽略。
+        }
       }
     }
     return total / (1024 * 1024);
@@ -264,7 +272,9 @@ class DebugRecorder {
         '注意：本目录包含明文会话信息，仅用于本地调试，测试完请清空。\n',
         flush: true,
       );
-    } catch (_) {}
+    } catch (_) {
+      // 最佳努力：失败不阻塞主流程，忽略。
+    }
   }
 
   static String _pad(int v) => v.toString().padLeft(4, '0');

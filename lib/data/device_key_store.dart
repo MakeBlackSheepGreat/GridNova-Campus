@@ -106,7 +106,9 @@ class DeviceKeyStore implements KeyStore {
   Future<void> delete() async {
     try {
       await _storage.delete(key: storageKey);
-    } catch (_) {}
+    } catch (_) {
+      // 最佳努力：删密钥失败时保留旧值，下次启动还能用，忽略。
+    }
   }
 
   @override

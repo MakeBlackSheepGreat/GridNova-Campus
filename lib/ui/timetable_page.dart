@@ -554,10 +554,12 @@ class _TimetablePageState extends State<TimetablePage>
           top: top,
           width: width,
           height: height,
-          // 间隙靠 Padding 制造，不改变 Positioned 的边界——
-          // 格子始终和网格线对齐，只是视觉上留了呼吸空间。
-          child: Padding(
-            padding: const EdgeInsets.all(1.5),
+          // RepaintBoundary 把每个课程块隔成独立图层：
+          // 横向翻页时只有新滑入的那一列重绘，已渲染的格子
+          // 直接复用缓存的图层。一周 20+ 个块，省下来的重绘很可观。
+          child: RepaintBoundary(
+            child: Padding(
+              padding: const EdgeInsets.all(1.5),
             child: items.length > 1
               ? StackedBlock(
                   items: items,
@@ -582,7 +584,7 @@ class _TimetablePageState extends State<TimetablePage>
                   onTap: () => _openDetail(context, state, items.first.$1, first),
                 ),
           ),
-        ));
+        )));
       }
     }
 

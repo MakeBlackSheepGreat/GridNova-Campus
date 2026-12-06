@@ -141,7 +141,9 @@ class CookieJar {
       try {
         final c = SessionCookie.fromJson((item as Map).cast<String, dynamic>());
         if (!c.isExpired) _cookies[_key(c)] = c;
-      } catch (_) {}
+      } catch (_) {
+        // 最佳努力：单条 cookie 解析失败就跳过，不拖累其余，忽略。
+      }
     }
   }
 
