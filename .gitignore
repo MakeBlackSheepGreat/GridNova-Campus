@@ -92,3 +92,6 @@ docs/*.png
 
 # 临时提交信息文件
 commit_msg.txt
+
+# 临时分析目录
+qqdoc/
