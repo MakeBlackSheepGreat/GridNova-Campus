@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
 import 'state/app_state.dart';
+import 'credit_model.dart';
 import 'credit_page.dart';
 import 'theme.dart';
 import 'widgets/glass.dart';
@@ -129,77 +130,72 @@ class _GradesPageState extends State<GradesPage> {
             selected: scope,
             onSelect: (id) => setState(() => _scope = id),
           ),
-        ),
-
-        // 学分进度：培养方案的全部课程统计
-        if (state.hasPlan) ...[
-          const SizedBox(height: 10),
-          _CreditCard(state: state),
-        ],
-        const SizedBox(height: 12),
-
-        // 搜索框与筛选合并到一行，省掉一整行高度。
-        //
-        // 之前搜索框独占一行、筛选器再占一行，中间还有间距——
-        // 在 360px 屏上这两行吃掉了近 100px，把成绩列表挤得很靠下。
-        Row(
-          children: [
-            Expanded(
-              child: SizedBox(
-                height: 38,
-                child: TextField(
-                  onChanged: (v) => setState(() => _query = v),
-                  style: AppTheme.body.copyWith(fontSize: 13),
-                  decoration: InputDecoration(
-                    isDense: true,
-                    hintText: '搜索课程',
-                    hintStyle: AppTheme.caption.copyWith(
-                        fontSize: 12, color: AppTheme.textTertiary),
-                    prefixIcon: Icon(Icons.search_rounded,
-                        size: 17, color: AppTheme.textTertiary),
-                    prefixIconConstraints:
-                        const BoxConstraints(minWidth: 34),
-                    suffixIcon: _query.isEmpty
-                        ? null
-                        : GestureDetector(
-                            onTap: () => setState(() => _query = ''),
-                            child: Icon(Icons.close_rounded,
-                                size: 16, color: AppTheme.textTertiary),
-                          ),
-                    filled: true,
-                    fillColor: AppTheme.surface,
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 8),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide(color: AppTheme.outline),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide(color: AppTheme.outline),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide(color: AppTheme.accent),
+          creditSummary:
+              state.hasPlan ? CreditSummary.from(state.planCourses) : null,
+          onOpenCredit:
+              state.hasPlan ? () => showCreditPage(context) : null,
+          filterRow: Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 34,
+                  child: TextField(
+                    onChanged: (v) => setState(() => _query = v),
+                    style: AppTheme.body.copyWith(fontSize: 12.5),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      hintText: '搜索课程',
+                      hintStyle: AppTheme.caption.copyWith(
+                          fontSize: 11.5, color: AppTheme.textTertiary),
+                      prefixIcon: Icon(Icons.search_rounded,
+                          size: 16, color: AppTheme.textTertiary),
+                      prefixIconConstraints:
+                          const BoxConstraints(minWidth: 30),
+                      suffixIcon: _query.isEmpty
+                          ? null
+                          : GestureDetector(
+                              onTap: () => setState(() => _query = ''),
+                              child: Icon(Icons.close_rounded,
+                                  size: 15, color: AppTheme.textTertiary),
+                            ),
+                      filled: true,
+                      fillColor: AppTheme.onHero.withValues(alpha: 0.10),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 6),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(9),
+                        borderSide: BorderSide(
+                            color: AppTheme.onHero.withValues(alpha: 0.18)),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(9),
+                        borderSide: BorderSide(
+                            color: AppTheme.onHero.withValues(alpha: 0.18)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(9),
+                        borderSide: BorderSide(color: AppTheme.onHero),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            // 性质筛选收进一个下拉菜单，不再占一整行
-            _TypeMenu(
-              value: _typeFilter,
-              onChanged: (v) => setState(() => _typeFilter = v),
-            ),
-            const SizedBox(width: 6),
-            _IconToggle(
-              icon: Icons.error_outline_rounded,
-              tooltip: '只看不及格',
-              active: _onlyFailed,
-              onTap: () => setState(() => _onlyFailed = !_onlyFailed),
-            ),
-          ],
+              const SizedBox(width: 7),
+              _TypeMenu(
+                value: _typeFilter,
+                onChanged: (v) => setState(() => _typeFilter = v),
+                compact: true,
+              ),
+              const SizedBox(width: 6),
+              _IconToggle(
+                icon: Icons.error_outline_rounded,
+                tooltip: '只看不及格',
+                active: _onlyFailed,
+                size: 34,
+                onTap: () => setState(() => _onlyFailed = !_onlyFailed),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 12),
 
@@ -259,6 +255,9 @@ class _StatsCard extends StatelessWidget {
     required this.cumulative,
     this.scopeLabel,
     this.scopeSelector,
+    this.creditSummary,
+    this.onOpenCredit,
+    this.filterRow,
   });
 
   final AcademicStats stats;
@@ -269,10 +268,19 @@ class _StatsCard extends StatelessWidget {
   /// 学期选择器，嵌在卡片标题行里省掉一整行高度。
   final Widget? scopeSelector;
 
+  /// 学分总览（已修/需修）。null 表示没有培养方案数据。
+  final CreditSummary? creditSummary;
+
+  /// 点学分条时打开学分页。
+  final VoidCallback? onOpenCredit;
+
+  /// 搜索与筛选行，嵌在卡片底部。
+  final Widget? filterRow;
+
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
         gradient: LinearGradient(
@@ -361,12 +369,21 @@ class _StatsCard extends StatelessWidget {
                       label: '已获学分',
                       value: '${_fmt(stats.earnedCredit)} / ${_fmt(stats.totalCredit)}',
                     ),
+                    // 学分进度塞进这块原本空着的右下角，
+                    // 省掉原来那张独立的学分卡片（约 90px）。
+                    if (creditSummary != null) ...[
+                      const SizedBox(height: 9),
+                      _InlineCredit(
+                        summary: creditSummary!,
+                        onTap: onOpenCredit,
+                      ),
+                    ],
                   ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           Row(
             children: [
               _Pill(label: '课程', value: '${stats.courseCount}'),
@@ -374,6 +391,11 @@ class _StatsCard extends StatelessWidget {
               _Pill(label: '不及格', value: '${stats.failedCount}', danger: stats.failedCount > 0),
             ],
           ),
+          // 搜索与筛选嵌在卡片底部，省掉原来独立的一行（约 50px）。
+          if (filterRow != null) ...[
+            const SizedBox(height: 10),
+            filterRow!,
+          ],
         ],
       ),
     );
@@ -660,117 +682,15 @@ class _MiniTag extends StatelessWidget {
   }
 }
 
-/// 学分进度卡片（成绩页顶部）。
-///
-/// 只显示进度概览，点进去看完整明细——避免成绩页被撑得太长。
-class _CreditCard extends StatelessWidget {
-  const _CreditCard({required this.state});
-
-  final AppState state;
-
-  @override
-  Widget build(BuildContext context) {
-    final earned = state.earnedCredit;
-    final total = state.planTotalCredit;
-    final ratio = total > 0 ? (earned / total).clamp(0.0, 1.0) : 0.0;
-
-    return InkWell(
-      onTap: () => showCreditPage(context),
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainer,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppTheme.outline),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.donut_large_rounded,
-                    size: 15, color: AppTheme.accent),
-                const SizedBox(width: 7),
-                Text(
-                  '学分统计',
-                  style: AppTheme.body.copyWith(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const Spacer(),
-                // 做成明确的按钮，而不是一行小字——
-                // 之前「查看详情」太弱，用户不知道这张卡能点。
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 9, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppTheme.accent.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        '查看',
-                        style: AppTheme.caption.copyWith(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.accent,
-                        ),
-                      ),
-                      Icon(Icons.chevron_right_rounded,
-                          size: 14, color: AppTheme.accent),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 11),
-            // 进度条
-            ClipRRect(
-              borderRadius: BorderRadius.circular(3),
-              child: LinearProgressIndicator(
-                value: ratio,
-                minHeight: 6,
-                backgroundColor: AppTheme.outline.withValues(alpha: 0.4),
-                valueColor: AlwaysStoppedAnimation(AppTheme.accent),
-              ),
-            ),
-            const SizedBox(height: 9),
-            Row(
-              children: [
-                Text(
-                  '已修 ${earned.toStringAsFixed(1)} / ${total.toStringAsFixed(1)}',
-                  style: AppTheme.caption.copyWith(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  '还差 ${state.remainingCredit.toStringAsFixed(1)} 学分',
-                  style: AppTheme.caption.copyWith(
-                    fontSize: 11,
-                    color: AppTheme.textTertiary,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// 课程性质下拉（替代原来占一整行的筛选条）。
 class _TypeMenu extends StatelessWidget {
-  const _TypeMenu({required this.value, required this.onChanged});
+  const _TypeMenu({required this.value, required this.onChanged, this.compact = false});
 
   final String? value;
   final ValueChanged<String?> onChanged;
+
+  /// 紧凑模式：嵌在绩点卡里时用。
+  final bool compact;
 
   static const _options = ['全部', '必修', '限选', '任选', '体育'];
 
@@ -785,8 +705,8 @@ class _TypeMenu extends StatelessWidget {
           PopupMenuItem(value: o, height: 42, child: Text(o)),
       ],
       child: Container(
-        height: 38,
-        padding: const EdgeInsets.symmetric(horizontal: 11),
+        height: compact ? 34 : 38,
+        padding: EdgeInsets.symmetric(horizontal: compact ? 9 : 11),
         decoration: BoxDecoration(
           color: value == null
               ? AppTheme.surface
@@ -826,12 +746,16 @@ class _IconToggle extends StatelessWidget {
     required this.tooltip,
     required this.active,
     required this.onTap,
+    this.size = 38,
   });
 
   final IconData icon;
   final String tooltip;
   final bool active;
   final VoidCallback onTap;
+
+  /// 边长。嵌在绩点卡里时用 34。
+  final double size;
 
   @override
   Widget build(BuildContext context) {
@@ -840,8 +764,8 @@ class _IconToggle extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: Container(
-          width: 38,
-          height: 38,
+          width: size,
+          height: size,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: active
@@ -858,6 +782,63 @@ class _IconToggle extends StatelessWidget {
             color: active ? AppTheme.danger : AppTheme.textTertiary,
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// 嵌在绩点卡右下角的学分进度条。
+///
+/// 只有一行数字 + 一条细进度条，点整块进学分页。
+class _InlineCredit extends StatelessWidget {
+  const _InlineCredit({required this.summary, this.onTap});
+
+  final CreditSummary summary;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final hero = AppTheme.onHero;
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.donut_large_rounded,
+                  size: 11, color: hero.withValues(alpha: 0.55)),
+              const SizedBox(width: 4),
+              Text(
+                '${summary.earned.toStringAsFixed(1)} / '
+                '${summary.requiredTotal.toStringAsFixed(1)}',
+                style: AppTheme.caption.copyWith(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.onHeroSecondary,
+                ),
+              ),
+              const SizedBox(width: 3),
+              Icon(Icons.chevron_right_rounded,
+                  size: 12, color: hero.withValues(alpha: 0.45)),
+            ],
+          ),
+          const SizedBox(height: 4),
+          SizedBox(
+            width: 104,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(2),
+              child: LinearProgressIndicator(
+                value: summary.ratio,
+                minHeight: 4,
+                backgroundColor: hero.withValues(alpha: 0.16),
+                valueColor: AlwaysStoppedAnimation(hero),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
