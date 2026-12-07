@@ -8,6 +8,7 @@ CI 在打 tag 时按这个名字读取，作为 GitHub Release 的正文。
 
 | 版本 | 摘要 |
 |---|---|
+| [v4.0.2](RELEASE_NOTES_v4.0.2.md) | v4.0.1 的 Release 产物还叫 xikexiaogezi-v4.0.1-android-arm64-v8a.… |
 | [v4.0.1](RELEASE_NOTES_v4.0.1.md) | 包名 cn.swust.black → cn.gridnova.campus。包名是应用在系统里的唯一身份，改了等于换了… |
 | [v4.0.0](RELEASE_NOTES_v4.0.0.md) | 包名从 cn.swust.black 改为 cn.gridnova.campus。 |
 | [v3.10.2](RELEASE_NOTES_v3.10.2.md) | 修沉浸模式，去掉重复开关。 |
