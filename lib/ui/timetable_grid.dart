@@ -275,46 +275,42 @@ class GridBackground extends StatelessWidget {
                 top: 0,
                 bottom: 0,
                 width: colWidth,
+                // 不要圆角：圆角会让高亮块比格子小一圈，
+                // 看起来「这一列和其他列不一样宽」。
                 child: Container(
                   decoration: BoxDecoration(
                     color: AppTheme.accent.withValues(alpha: 0.045),
-                    borderRadius: BorderRadius.circular(8),
                   ),
                 ),
               ),
-            // 横向分隔线：每一节的底边一条虚线。
+            // 横向分隔线。
             //
-            // 之前的写法有两个问题：
-            //   1. 循环到 slotCount 时算的是 slotCount+1 的偏移，
-            //      多出一行，最后一条线画到格子外面去了
-            //   2. 分带处（第 4、8 节后）alpha 设成 0，那里完全不画线，
-            //      于是分带上下两块之间是空的——就是「格子没分好」
-            for (var i = 1; i <= slotCount; i++)
+            // 循环从 0 开始，所以**第一格的上边**也会画出来——
+            // 原来从 1 开始，顶部那圈格子是敞口的，看着像「格子没封上」。
+            //
+            // alpha 全部统一成 0.34。
+            // 原来第 4、8 节后面那两条特意加深到 0.55，想用深浅表达
+            // 上午/下午/晚上的分带；但 bandGap 早就是 0 了，深浅只会让
+            // 人觉得「有的格子分界线深、有的浅」，也就是「格子不一致」。
+            for (var i = 0; i <= slotCount; i++)
               Positioned(
                 left: 0,
                 right: 0,
-                // 第 i 节的底边 = 第 i+1 节的顶部。
-                //
-                // 之前写的是 slotOffset(i) + slotHeight——那只在
-                // 「第 i 节后面没有分带」时才对。第 4、8 节后面有
-                // bandGap，那条线就比格子边界少了 8px，
-                // 于是格子看起来「越过了虚线」。
+                // 第 i 节的底边 = 第 i+1 节的顶部；i=0 时就是顶边。
                 top: slotOffset(i + 1, slotHeight, bandGap) - 0.5,
                 child: DashLine(
-                  color: AppTheme.outline.withValues(
-                    alpha: (i == 4 || i == 8) ? 0.55 : 0.32,
-                  ),
+                  color: AppTheme.outline.withValues(alpha: 0.34),
                 ),
               ),
-            // 纵向分隔线也用虚线，和参考图一致。
-            for (var d = 1; d < dayCount; d++)
+            // 纵向分隔线。同理从 0 到 dayCount，左右两条外边也画上。
+            for (var d = 0; d <= dayCount; d++)
               Positioned(
                 left: d * colWidth - 0.5,
                 top: 0,
                 bottom: 0,
                 width: 1,
                 child: VDashLine(
-                  color: AppTheme.outline.withValues(alpha: 0.28),
+                  color: AppTheme.outline.withValues(alpha: 0.30),
                 ),
               ),
           ],

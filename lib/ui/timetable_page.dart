@@ -284,8 +284,6 @@ class _TimetablePageState extends State<TimetablePage>
     // 上午/下午/晚上的分界，但格子高度完全一致。
     const bandGap = 0.0;
 
-    final screen = MediaQuery.sizeOf(context);
-
     // 宽度：优先均分。
     //
     // 关键约束：360 逻辑像素的屏幕分给 7 列，每列只有 45px，
@@ -300,36 +298,20 @@ class _TimetablePageState extends State<TimetablePage>
     // 代价是列窄：360px 屏 7 列各 45px，减 padding 后约 39px 可用，
     // 11px 中文一行只放 3.5 字。所以字号必须跟着列宽缩，
     // 由 CourseBlock 里的 LayoutBuilder 按实际宽度计算。
-    final availableWidth = screen.width - gutterWidth;
-    final colWidth = availableWidth / days;
-    final contentWidth = availableWidth;
-
-    // 高度：把可用高度均分给所有节次
+    // 宽度和高度都不在这里估。
     //
-    // 拿不到精确可用高度（外层还有 AppBar / 周次头 / 底栏），
-    // 按屏幕高度减固定开销估算，留余量避免溢出。
-    // 各项开销必须和真实布局对得上，否则底部会留白或溢出。
+    // 原来这里按 `screen.width - gutterWidth` 算列宽、按
+    // `screen.height - 各项开销` 算节高，然后把结果往下传。但在
+    // _WeekPage 里又用 LayoutBuilder 实测的 box.maxWidth / box.maxHeight
+    // 重算了一遍——两套数不一样：
     //
-    // 课表页**没有 AppBar**（顶栏已并入周次头），所以 appBarBudget = 0。
-    const headerBudget = 70.0;    // 周次头：38 + 32
-    const weekdayBudget = 34.0;   // 星期栏
-    // 注意：这里**不扣底栏**。
+    //   宽度：估算 (360-34)/7 = 46.57，实测 (360-34-2)/7 = 46.29
+    //   高度：估算把底栏之外的开销都扣了，实测只扣底栏
     //
-    // 底栏的避让统一在 _WeekPage 的 LayoutBuilder 里做（_bottomNavReserved）。
-    // 之前这里扣了 118、那里又扣了 112，一共扣了 230px，
-    // 而底栏实际只占 112——多扣的 118 全变成课表底部的空白。
-    const appBarBudget = 0.0;     // 课表页无 AppBar
-    const safeMargin = 4.0;       // 只留浮点余量
-    final padding = MediaQuery.paddingOf(context);
-    final usableHeight = screen.height - padding.top - padding.bottom -
-        headerBudget - weekdayBudget - appBarBudget - safeMargin;
-
-    // 节次高度按可用高度均分。上限放到 160，确保高分屏也能铺满——
-    // 之前卡在 80，12 节只占 578px，下面空一大片，
-    // 不仅浪费空间，连 PageView 的手势区域都跟着缩水。
-    final rawSlot = (usableHeight - bandGap * 2) / schedule.slotCount;
-    final slotHeight = rawSlot.clamp(14.0, 160.0);
-    final totalHeight = schedule.slotCount * slotHeight + bandGap * 2;
+    // 星期栏用估算值、网格用实测值，两边的列边界就差了 2px，
+    // 7 列累积下来日期和列线对不齐。
+    //
+    // 现在只保留一份：全部由 _WeekPage 的 LayoutBuilder 决定。
     return Column(
       children: [
         // 周次头与星期栏订阅 _displayWeek：翻页时只重建这两块，
@@ -397,7 +379,14 @@ class _TimetablePageState extends State<TimetablePage>
                         days: days,
                         today: DateTime.now(),
                         gutterWidth: 0,
-                        columnWidth: colWidth,
+                        // 不传固定列宽，让 7 个 Expanded 均分。
+                        //
+                        // 传进来的 colWidth 是用 `screen.width - gutterWidth` 估的，
+                        // 而下面网格用的是 `box.maxWidth - gutterWidth - inset`
+                        // 实测值，两者差 2px。7 列累积下来，星期栏的日期
+                        // 会和下面的列线错开——看起来就是「上下格子对不上」。
+                        // 均分后两边都由同一个 Expanded 决定宽度，必然一致。
+                        columnWidth: null,
                       ),
                     ),
                   ],
@@ -474,12 +463,10 @@ class _TimetablePageState extends State<TimetablePage>
                     schedule: schedule,
                     week: week,
                     days: days,
-                    slotHeight: slotHeight,
                     bandGap: bandGap,
                     gutterWidth: gutterWidth,
                     shift: _pageShift,
-                    contentWidth: contentWidth,
-                    totalHeight: totalHeight,
+
                     slotCount: schedule.slotCount,
                     showTimeInGutter: state.showTimeInGutter,
                     showDateInWeekRow: state.showDateInWeekRow,
@@ -962,12 +949,10 @@ class _WeekPage extends StatelessWidget {
     required this.schedule,
     required this.week,
     required this.days,
-    required this.slotHeight,
     required this.bandGap,
     required this.gutterWidth,
     required this.shift,
-    required this.contentWidth,
-    required this.totalHeight,
+
     required this.slotCount,
     required this.showTimeInGutter,
     required this.showDateInWeekRow,
@@ -984,14 +969,12 @@ class _WeekPage extends StatelessWidget {
   final Schedule schedule;
   final int week;
   final int days;
-  final double slotHeight;
   final double bandGap;
   final double gutterWidth;
 
   /// PageView 的实时横向位移，用于把时间栏反向平移固定住。
   final ValueListenable<double> shift;
-  final double contentWidth;
-  final double totalHeight;
+
 
   /// 节次总数。用于在 LayoutBuilder 里按真实可用高度重算每节高度。
   final int slotCount;
