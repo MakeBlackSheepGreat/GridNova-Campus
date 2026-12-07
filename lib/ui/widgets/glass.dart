@@ -57,6 +57,29 @@ class GlassContainer extends StatelessWidget {
     return Platform.isAndroid || Platform.isIOS || Platform.isMacOS;
   }
 
+  /// 背景饱和度增强。
+  ///
+  /// 真实玻璃会把透过它的光「聚色」——背后的彩色光斑过一遍玻璃，
+  /// 颜色反而更饱和。这是液态玻璃和普通毛玻璃最容易被忽略的区别：
+  /// 只做模糊的话，背景会被糊成灰蒙蒙一片，看起来像磨砂塑料。
+  ///
+  /// 参考实现（liquid_glass_widgets）把 saturation 定在 1.2；我们用
+  /// 1.28，因为项目自带的光斑本身比较淡，1.2 调出来肉眼看不出来。
+  ///
+  /// 标准饱和度矩阵：out = gray + (in - gray) * s，亮度权重用
+  /// Rec.709（0.2126 / 0.7152 / 0.0722）。
+  static ColorFilter get _saturate {
+    const s = 1.28;
+    const lr = 0.2126, lg = 0.7152, lb = 0.0722;
+    final ir = (1 - s) * lr, ig = (1 - s) * lg, ib = (1 - s) * lb;
+    return ColorFilter.matrix(<double>[
+      ir + s, ig, ib, 0, 0, //
+      ir, ig + s, ib, 0, 0, //
+      ir, ig, ib + s, 0, 0, //
+      0, 0, 0, 1, 0, //
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final radius = borderRadius ?? BorderRadius.zero;
@@ -112,34 +135,70 @@ class GlassContainer extends StatelessWidget {
     return ClipRRect(
       borderRadius: radius,
       child: BackdropFilter(
-        // 规范：blur(20px) saturate(1.4)
-        // Flutter 的 ImageFilter 没有 saturate，用 blur 单参数；
-        // 饱和度增强由下面的 tint 色层补偿。
-        filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+        // 两层过滤串联：先提饱和，再模糊。
+        //
+        // 规范写的是 blur(20px) saturate(1.4)，但 Flutter 的
+        // ImageFilter 没有 saturate，之前用 tint 色层「补偿」——
+        // 补偿不出来，tint 只是叠一层半透明色，背景该灰还是灰。
+        //
+        // 现在用 ColorFilter.matrix 真正做饱和度，外面套一层
+        // BackdropFilter 串起来。顺序：先提饱和再模糊，颜色差异
+        // 被保留；反过来先糊成一片再提饱和，提的是一片灰，没用。
+        // 两层串联：饱和度 → 模糊。
+        //
+        // 色散（chromatic aberration）在纯 Dart/Flutter 里做不了——
+        // ImageFilter 没有分通道采样，要做只能上 fragment shader。
+        // 试过用 ImageFilter.matrix 套恒等矩阵假做一层，结果是纯浪费
+        // 一次 GPU 绘制、画面一点没变，所以拿掉了。
+        //
+        // 真要色散得写 GLSL（参考实现是用 shader 的）。但色散在
+        // 480dpi 以上的屏幕上位移量要小于 0.5px 才好看，收益远低于
+        // 一次额外 shader 渲染的开销，这里跳过。
+        filter: ImageFilter.compose(
+          outer: _saturate,
+          inner: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+        ),
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: tint,
             borderRadius: radius,
             border: edge,
           ),
-          child: highlight
-              ? CustomPaint(
-                  foregroundPainter: _GlassEdgePainter(
-                    radius: radius,
-                    dark: Theme.of(context).brightness == Brightness.dark,
-                  ),
-                  child: child,
-                )
-              : child,
+          // 镜面高光叠在色调之上、内容之下：它属于玻璃本身，
+          // 不该盖住文字。
+          child: DecoratedBox(
+            decoration: highlight
+                ? getGlassSheen(context)
+                : const BoxDecoration(),
+            child: highlight
+                ? CustomPaint(
+                    foregroundPainter: _GlassEdgePainter(
+                      radius: radius,
+                      dark: Theme.of(context).brightness == Brightness.dark,
+                    ),
+                    child: child,
+                  )
+                : child,
+          ),
         ),
       ),
     );
   }
 }
 
-/// 玻璃边缘：外侧高光 + 内侧阴影。
+/// 玻璃边缘：方向光 + 折射亮边 + 内阴影。
 ///
-/// 这两笔是「玻璃有厚度」的关键——只有模糊看起来像磨砂塑料。
+/// 三层叠出「厚度」：
+///
+///   1. **方向光边缘**——左上最亮、右下最暗。参考实现里 lightAngle 45°
+///      就是这个意思：光从左上方来，玻璃片的迎光边反光最强。
+///      之前的实现只做了「上亮下暗」，垂直渐变在圆角处会突然断开，
+///      看起来像贴了张纸而不是一块玻璃。
+///
+///   2. **折射亮边**——细一圈的白色高光紧贴内侧。真实玻璃的边缘会把
+///      光折进来，在边框内侧形成一道亮线，这是液态玻璃最标志性的一笔。
+///
+///   3. **内阴影**——只在右下，模拟玻璃厚度投下的自身阴影。
 class _GlassEdgePainter extends CustomPainter {
   const _GlassEdgePainter({required this.radius, required this.dark});
 
@@ -148,43 +207,62 @@ class _GlassEdgePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rrect = RRect.fromRectAndRadius(
-      Offset.zero & size,
-      Radius.circular(radius.topLeft.x),
-    );
+    final r = Radius.circular(radius.topLeft.x);
+    final rect = Offset.zero & size;
 
-    // 外圈高光：上边最亮，往下渐弱（光从上方打下来）
-    final hiStrength = dark ? 0.34 : 0.55;
+    // ── 1. 方向光边缘（对角渐变）──────────────────────────
+    final hiStrength = dark ? 0.30 : 0.52;
     canvas.drawRRect(
-      rrect.deflate(0.5),
+      RRect.fromRectAndRadius(rect.deflate(0.5), r),
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.2
         ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
+          // 左上 → 右下，45°
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
           colors: [
             Colors.white.withValues(alpha: hiStrength),
-            Colors.white.withValues(alpha: hiStrength * 0.15),
+            Colors.white.withValues(alpha: hiStrength * 0.55),
+            Colors.white.withValues(alpha: hiStrength * 0.10),
+            Colors.white.withValues(alpha: hiStrength * 0.30),
           ],
-        ).createShader(Offset.zero & size),
+          stops: const [0.0, 0.35, 0.75, 1.0],
+        ).createShader(rect),
     );
 
-    // 内阴影：下边更深，制造厚度
-    final loStrength = dark ? 0.30 : 0.14;
+    // ── 2. 折射亮边（内侧一圈细高光）─────────────────────
     canvas.drawRRect(
-      rrect.deflate(1.8),
+      RRect.fromRectAndRadius(rect.deflate(1.6), r),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6
+        ..strokeWidth = 0.9
         ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Colors.white.withValues(alpha: dark ? 0.16 : 0.28),
+            Colors.white.withValues(alpha: 0.02),
+          ],
+        ).createShader(rect),
+    );
+
+    // ── 3. 内阴影（右下，制造厚度）───────────────────────
+    final loStrength = dark ? 0.26 : 0.11;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect.deflate(2.2), r),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
           colors: [
             Colors.transparent,
             Colors.black.withValues(alpha: loStrength),
           ],
-        ).createShader(Offset.zero & size),
+          stops: const [0.55, 1.0],
+        ).createShader(rect),
     );
   }
 

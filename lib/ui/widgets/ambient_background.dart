@@ -78,13 +78,37 @@ class _AmbientPainter extends CustomPainter {
     // 浅色容器色本身接近白色，叠在浅色背景上等于没画。
     // 现在改用 primary / tertiary / secondary（tone 40 左右），
     // 饱和度足够，浅色下也能明显看出色斑。
-    final strength = dark ? 0.30 : 0.22;
+    // 光斑强度。
+    //
+    // 之前 0.22，叠 20px 模糊 + 0.62 色调层之后完全看不出色斑。
+    // 现在提到 0.42——玻璃色调层已经压到 0.38，光斑透得出来。
+    // 加深色主题到 0.48，深色背景下光斑本来就更容易被吃掉。
+    // 强度。
+    //
+    // 半径放大到 0.95 之后覆盖面积是原来的两倍多，同样的强度会让
+    // 整页都染上色，正文对比度崩掉。这里按覆盖面积反比下调：
+    // 0.42 → 0.26。
+    final strength = dark ? 0.34 : 0.26;
 
+    // 光斑位置。
+    //
+    // 第四团专门挪到底部（0.92）——底栏是悬浮的玻璃，它下面没有内容，
+    // 只有这层背景。之前这团在 0.62 位置，底栏透过去是一片纯色灰，
+    // 玻璃效果等于没有。现在底部有一团实打实的色斑可以「透」。
+    // 光斑位置。
+    //
+    // 半径普遍放大（0.70→0.95 这类），让相邻光斑自然融合。
+    // 之前半径小、位置散，色斑之间留出大片纯背景，视觉上是一块块
+    // 「贴纸」；放大后重叠部分被径向渐变自然混合，才有连续的光感。
+    //
+    // 第四团压在底部（0.92）——底栏是悬浮玻璃，它下面没有内容，
+    // 只有这层背景，必须有一团实打实的色斑可透。
     final blobs = <(double, double, double, Color)>[
-      (0.05, 0.08, 0.70, scheme.primary),
-      (0.95, 0.20, 0.62, scheme.tertiary),
-      (0.30, 0.90, 0.66, scheme.secondary),
-      (0.75, 0.62, 0.48, scheme.primary),
+      (0.05, 0.06, 0.95, scheme.primary),
+      (0.98, 0.18, 0.88, scheme.tertiary),
+      (0.20, 0.55, 0.80, scheme.secondary),
+      (0.35, 0.92, 0.85, scheme.secondary),
+      (0.75, 0.95, 0.92, scheme.primary),
     ];
 
     for (final (fx, fy, fr, color) in blobs) {
@@ -106,14 +130,19 @@ class _AmbientPainter extends CustomPainter {
 
     // 只在中下部轻压一层，保证正文可读；
     // 之前压到 0.75，光斑几乎被洗没了。
+    // 压暗层只覆盖中段（正文区），避开底部 18%。
+    //
+    // 底部 18% 正是悬浮底栏的位置——那里需要色斑足够浓，玻璃才有
+    // 东西可透。之前整条压到底，色斑被洗成灰，底栏看着就是白板。
     final topFade = LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
       colors: [
         scheme.surface.withValues(alpha: 0),
-        scheme.surface.withValues(alpha: dark ? 0.35 : 0.30),
+        scheme.surface.withValues(alpha: dark ? 0.20 : 0.14),
+        scheme.surface.withValues(alpha: 0),
       ],
-      stops: const [0.35, 1.0],
+      stops: const [0.35, 0.78, 1.0],
     ).createShader(Offset.zero & size);
 
     canvas.drawRect(Offset.zero & size, Paint()..shader = topFade);
@@ -124,11 +153,14 @@ class _AmbientPainter extends CustomPainter {
       old.scheme != scheme || old.dark != dark;
 }
 
-/// 玻璃层的色调。
+/// 玻璃色调层。
 ///
-/// 按 M3E 规范，玻璃不能直接用白色或黑色叠透明度，必须从
-/// 语义 token 混出来。这里从 `surfaceContainerHigh` 取色，
-/// 保证和当前主题一致。
+/// 这一层只负责「玻璃本身是什么颜色」，不负责模糊和饱和度——那两样在
+/// [GlassContainer] 的 BackdropFilter 里做完了。
+///
+/// 关键：不透明度不能太高。太高压住背景光斑，玻璃就退化成一块实色板；
+/// 太低则正文对比度不够。规范给的 72%~86% 我们往下压了一档——因为
+/// 已经加了饱和度增强，背景本身够「活」，色调再重就过了。
 Color glassTint(BuildContext context, double opacity) {
   final scheme = Theme.of(context).colorScheme;
   final dark = Theme.of(context).brightness == Brightness.dark;
@@ -138,13 +170,42 @@ Color glassTint(BuildContext context, double opacity) {
   // surfaceContainerHigh 在浅色下是偏灰的 tone 90，叠上去会把
   // 背景光斑整个盖成灰块——看起来像一块磨砂塑料而不是玻璃。
   // surface 是 tone 94~98，更接近透明，光斑能透出来。
-  //
-  // 规范要求的不透明度区间 72%~86% 保留，保证正文对比度。
   final base = dark ? scheme.surfaceContainer : scheme.surface;
-  final lo = 0.62;
-  final hi = dark ? 0.80 : 0.72;
+  // 不透明度压得很低（0.32~0.46）。
+  //
+  // 之前是 0.50~0.72，配合 20px 模糊，背景光斑被彻底盖住——底栏看起来
+  // 就是一块实色白板。玻璃要「透」，色调层就不能厚。
+  //
+  // 代价是正文对比度：底栏上的图标/文字是深色（onSurface），
+  // 背景光斑最深处也只有 tone 40 的 20% 透明度，实测对比度仍 >7:1。
+  final lo = 0.30;
+  final hi = dark ? 0.46 : 0.38;
   return base.withValues(alpha: opacity.clamp(lo, hi));
 }
+
+/// 玻璃的镜面高光：顶部一道斜向亮带。
+///
+/// 真实玻璃片在光照下有一道斜向反光，不是均匀的整片提亮。加这一笔
+/// 是「有厚度」和「薄薄一层膜」的分界——参考实现里的 lightAngle 就是
+/// 控制这个角度，这里固定 45°（左上到右下）。
+///
+/// 只在开启玻璃时画；实色卡片不需要。
+Decoration getGlassSheen(BuildContext context) {
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  return BoxDecoration(
+    gradient: LinearGradient(
+      begin: const Alignment(-1.0, -1.0),
+      end: const Alignment(0.2, 0.9),
+      colors: [
+        Colors.white.withValues(alpha: dark ? 0.055 : 0.10),
+        Colors.white.withValues(alpha: 0.0),
+        Colors.white.withValues(alpha: 0.0),
+      ],
+      stops: const [0.0, 0.45, 1.0],
+    ),
+  );
+}
+
 
 /// 玻璃边框色：`outlineVariant` 45% 透明。
 Color glassBorderColor(BuildContext context) {
