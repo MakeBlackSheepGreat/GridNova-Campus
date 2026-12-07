@@ -13,6 +13,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../event_list_page.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import 'course_list_page.dart';
@@ -78,6 +79,17 @@ class _SettingsBody extends StatelessWidget {
         const _SectionLabel('管理'),
         _Card(
           children: [
+            // 日程管理放这里而不是课表右上角：右上角已经有新建和调节，
+            // 再塞一个会把学期名挤掉。日程和课程同属「这一屏有什么」，
+            // 摆在课程列表旁边最自然。
+            _Entry(
+              icon: Icons.event_note_rounded,
+              title: '日程管理',
+              subtitle: state.calendarEvents.isEmpty
+                  ? '还没有日程'
+                  : '${state.calendarEvents.length} 条日程 · 点开可改可删',
+              onTap: () => showEventListPage(context),
+            ),
             _Entry(
               icon: Icons.list_alt_rounded,
               title: '课程列表',

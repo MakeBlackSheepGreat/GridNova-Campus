@@ -496,6 +496,14 @@ class AppState extends ChangeNotifier {
   bool get immersive => _immersive;
 
   /// 开关是否允许通过点课表空白处进入沉浸。
+  /// AI 解析引擎名字（`rules` / `needle`）。
+  String get aiEngine =>
+      _repository?.document.settings.aiEngine ?? 'rules';
+
+  /// 长按 AI 球是否直接开始语音输入。
+  bool get longPressVoice =>
+      _repository?.document.settings.longPressVoice ?? true;
+
   bool get immersiveOnTap =>
       _repository?.document.settings.immersiveOnTap ?? false;
 
@@ -530,6 +538,8 @@ class AppState extends ChangeNotifier {
     bool? longPressMenu,
     bool? pullToRefresh,
     bool? immersiveOnTap,
+    String? aiEngine,
+    bool? longPressVoice,
     bool? showScrollIndicator,
     bool? notificationsEnabled,
     int? notifyBeforeMinutes,
@@ -558,6 +568,8 @@ class AppState extends ChangeNotifier {
       longPressMenu: longPressMenu,
       pullToRefresh: pullToRefresh,
       immersiveOnTap: immersiveOnTap,
+      aiEngine: aiEngine,
+      longPressVoice: longPressVoice,
       showScrollIndicator: showScrollIndicator,
       notificationsEnabled: notificationsEnabled,
       notifyBeforeMinutes: notifyBeforeMinutes,

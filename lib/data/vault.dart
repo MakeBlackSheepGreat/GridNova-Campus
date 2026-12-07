@@ -160,6 +160,8 @@ class AppSettings {
     this.pullToRefresh = true,
     // 点课表空白处进入沉浸：隐藏系统状态栏、顶栏、底栏。
     this.immersiveOnTap = false,
+    this.aiEngine = 'rules',
+    this.longPressVoice = true,
     this.showScrollIndicator = true,
     // ── 通知 ──
     this.notificationsEnabled = false,
@@ -338,6 +340,12 @@ class AppSettings {
   /// 默认关闭——这是个偏好，不该默认接管用户的点击行为。
   final bool immersiveOnTap;
 
+  /// AI 解析引擎：`rules`（规则）/ `needle`（模型，实验性）。
+  final String aiEngine;
+
+  /// 长按 AI 球是否直接开始语音输入。
+  final bool longPressVoice;
+
   /// 是否显示滚动条。
   final bool showScrollIndicator;
 
@@ -453,6 +461,8 @@ class AppSettings {
     bool? longPressMenu,
     bool? pullToRefresh,
     bool? immersiveOnTap,
+    String? aiEngine,
+    bool? longPressVoice,
     bool? showScrollIndicator,
     bool? notificationsEnabled,
     int? notifyBeforeMinutes,
@@ -527,6 +537,8 @@ class AppSettings {
         longPressMenu: longPressMenu ?? this.longPressMenu,
         pullToRefresh: pullToRefresh ?? this.pullToRefresh,
         immersiveOnTap: immersiveOnTap ?? this.immersiveOnTap,
+        aiEngine: aiEngine ?? this.aiEngine,
+        longPressVoice: longPressVoice ?? this.longPressVoice,
         showScrollIndicator: showScrollIndicator ?? this.showScrollIndicator,
         notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
         notifyBeforeMinutes: notifyBeforeMinutes ?? this.notifyBeforeMinutes,
@@ -592,6 +604,8 @@ class AppSettings {
         'longPressMenu': longPressMenu,
         'pullToRefresh': pullToRefresh,
         'immersiveOnTap': immersiveOnTap,
+        'aiEngine': aiEngine,
+        'longPressVoice': longPressVoice,
         'showScrollIndicator': showScrollIndicator,
         'notificationsEnabled': notificationsEnabled,
         'notifyBeforeMinutes': notifyBeforeMinutes,
@@ -670,6 +684,8 @@ class AppSettings {
         longPressMenu: json['longPressMenu'] as bool? ?? true,
         pullToRefresh: json['pullToRefresh'] as bool? ?? true,
         immersiveOnTap: json['immersiveOnTap'] as bool? ?? false,
+        aiEngine: json['aiEngine'] as String? ?? 'rules',
+        longPressVoice: json['longPressVoice'] as bool? ?? true,
         showScrollIndicator: json['showScrollIndicator'] as bool? ?? true,
         notificationsEnabled: json['notificationsEnabled'] as bool? ?? false,
         notifyBeforeMinutes: (json['notifyBeforeMinutes'] as num?)?.toInt() ?? 20,

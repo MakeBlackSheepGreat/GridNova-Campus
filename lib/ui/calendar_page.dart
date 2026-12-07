@@ -71,7 +71,14 @@ class _CalendarPageState extends State<CalendarPage> {
             32,
           ),
           children: [
-            _SemesterList(semesters: state.semesters, active: state.semester),
+            _SemesterList(
+              semesters: state.semesters,
+              active: state.semester,
+              // 点学期 → 月历跳到那个学期的开学月
+              onSelect: (start) => setState(
+                () => _month = DateTime(start.year, start.month),
+              ),
+            ),
             const SizedBox(height: 20),
             _MonthCalendar(
               month: _month,
@@ -97,119 +104,225 @@ class _CalendarPageState extends State<CalendarPage> {
 
 // ── 学期列表 ────────────────────────────────────────────
 
+/// 学期列表：已同步的学期 + 内置校历，合并成一份、每行可点。
+///
+/// 之前这里只列 `state.semesters`（同步过的），综合页另有一份
+/// `swustCalendar`（内置的、含未来学年）——两份数据互不相干，
+/// 而且都不能点，看不出「点一下能跳到那个学期」。
+///
+/// 现在合成一份：同步过的排在前面并标「当前」，内置的补在后面，
+/// 点任意一行把月历跳到那个学期的开学月。
 class _SemesterList extends StatelessWidget {
-  const _SemesterList({required this.semesters, this.active});
+  const _SemesterList({
+    required this.semesters,
+    this.active,
+    required this.onSelect,
+  });
 
   final List<Semester> semesters;
   final Semester? active;
+  final ValueChanged<DateTime> onSelect;
 
   @override
   Widget build(BuildContext context) {
-    if (semesters.isEmpty) {
-      return const SizedBox.shrink();
+    // 1) 已同步的学期
+    final entries = <_TermEntry>[];
+    final seen = <String>{};
+    for (final s in semesters) {
+      seen.add(s.id);
+      entries.add(_TermEntry(
+        id: s.id,
+        name: s.name,
+        start: s.startDate,
+        weeks: s.totalWeeks,
+        synced: true,
+      ));
     }
-    final sorted = [...semesters]..sort((a, b) => b.startDate.compareTo(a.startDate));
+    // 2) 内置校历里还没同步的，补在后面
+    swustCalendar.forEach((id, info) {
+      if (seen.contains(id)) return;
+      entries.add(_TermEntry(
+        id: id,
+        name: _semesterNameOf(id),
+        start: DateTime(info.year, info.month, info.day),
+        weeks: info.weeks,
+        synced: false,
+      ));
+    });
+
+    if (entries.isEmpty) return const SizedBox.shrink();
+    entries.sort((a, b) => b.start.compareTo(a.start));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const _Label('学期'),
-        for (final s in sorted) _SemesterTile(semester: s, isActive: s.id == active?.id),
+        for (final e in entries)
+          _SemesterTile(
+            entry: e,
+            isActive: e.id == active?.id,
+            onTap: () => onSelect(e.start),
+          ),
       ],
     );
   }
 }
 
-class _SemesterTile extends StatelessWidget {
-  const _SemesterTile({required this.semester, required this.isActive});
+/// 一行学期数据（同步的和内置的统一表示）。
+class _TermEntry {
+  const _TermEntry({
+    required this.id,
+    required this.name,
+    required this.start,
+    required this.weeks,
+    required this.synced,
+  });
 
-  final Semester semester;
+  final String id;
+  final String name;
+  final DateTime start;
+  final int weeks;
+
+  /// 是否已同步（有课表数据）。false 表示只有内置校历日期。
+  final bool synced;
+}
+
+/// `2026-09-07` → `9/7`
+String _fmt(DateTime d) => '${d.month}/${d.day}';
+
+/// `2026-2027-1` → `2026-2027学年第一学期`
+String _semesterNameOf(String id) {
+  final parts = id.split('-');
+  if (parts.length < 3) return id;
+  const cn = ['', '一', '二', '三'];
+  final seq = int.tryParse(parts[2]) ?? 0;
+  final label = seq >= 1 && seq <= 3 ? cn[seq] : parts[2];
+  return '${parts[0]}-${parts[1]}学年第$label学期';
+}
+
+class _SemesterTile extends StatelessWidget {
+  const _SemesterTile({
+    required this.entry,
+    required this.isActive,
+    required this.onTap,
+  });
+
+  final _TermEntry entry;
   final bool isActive;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final end = entry.start.add(Duration(days: entry.weeks * 7 - 1));
+    final now = DateTime.now();
+    final isNow = !now.isBefore(entry.start) && !now.isAfter(end);
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 7),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(13, 11, 13, 11),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainer,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isActive ? AppTheme.accent : AppTheme.outline,
-          ),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              Icons.calendar_month_outlined,
-              size: 17,
-              color: isActive ? AppTheme.accent : AppTheme.textSecondary,
-            ),
-            const SizedBox(width: 11),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          semester.name,
-                          style: AppTheme.body.copyWith(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      if (isActive) ...[
-                        const SizedBox(width: 7),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 5, vertical: 1),
-                          decoration: BoxDecoration(
-                            color: AppTheme.accent.withValues(alpha: 0.13),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            '当前',
-                            style: AppTheme.caption.copyWith(
-                              fontSize: 9,
-                              fontWeight: FontWeight.w600,
-                              color: AppTheme.accent,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    '${_fmt(semester.startDate)} 开学 · '
-                    '共 ${semester.totalWeeks} 周 · '
-                    '${_fmt(_endOf(semester))} 结束',
-                    style: AppTheme.caption.copyWith(
-                      fontSize: 10,
-                      color: AppTheme.textTertiary,
-                    ),
-                  ),
-                ],
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(13, 11, 11, 11),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainer,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: isActive ? AppTheme.accent : AppTheme.outline,
               ),
             ),
-          ],
+            child: Row(
+              children: [
+                Icon(
+                  Icons.calendar_month_outlined,
+                  size: 17,
+                  color: isActive ? AppTheme.accent : AppTheme.textSecondary,
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              entry.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTheme.body.copyWith(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          if (isActive) ...[
+                            const SizedBox(width: 7),
+                            _Tag(text: '当前', color: AppTheme.accent),
+                          ] else if (isNow) ...[
+                            const SizedBox(width: 7),
+                            _Tag(text: '进行中', color: AppTheme.success),
+                          ],
+
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        // 「未同步」放这儿而不是标题行：学校学期名有 11 个字，
+                        // 标题行再塞标签会被截成「2027-2028学年第一...」。
+                        '${entry.synced ? '' : '未同步 · '}'
+                        '${_fmt(entry.start)} 开学 · '
+                        '共 ${entry.weeks} 周 · '
+                        '${_fmt(end)} 结束',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.caption.copyWith(
+                          fontSize: 10.5,
+                          color: AppTheme.textTertiary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Icon(Icons.chevron_right_rounded,
+                    size: 17, color: AppTheme.textTertiary),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
-
-  static String _fmt(DateTime d) => '${d.year} 年 ${d.month} 月 ${d.day} 日';
-
-  /// 学期最后一天：第 totalWeeks 周的周日。
-  static DateTime _endOf(Semester s) =>
-      s.mondayOf(s.totalWeeks).add(const Duration(days: 6));
 }
 
-// ── 月历 ────────────────────────────────────────────────
+class _Tag extends StatelessWidget {
+  const _Tag({required this.text, required this.color});
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.13),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        text,
+        style: AppTheme.caption.copyWith(
+          fontSize: 9,
+          fontWeight: FontWeight.w600,
+          color: color,
+        ),
+      ),
+    );
+  }
+}
 
 class _MonthCalendar extends StatelessWidget {
   const _MonthCalendar({

@@ -77,6 +77,8 @@ class _AiOrbState extends State<AiOrb>
   /// 长按开始：启动识别并弹一个「正在听」浮层。
   Future<void> _startVoice() async {
     if (widget.onVoiceResult == null) return;
+    // 设置里关掉了长按语音就什么都不做
+    if (!context.read<AppState>().longPressVoice) return;
     if (_listening) return;
 
     if (!_speechReady) {

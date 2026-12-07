@@ -3,11 +3,9 @@
 每个版本的说明按版本号倒序排列。文件名是 `RELEASE_NOTES_<tag>.md`，
 CI 在打 tag 时按这个名字读取，作为 GitHub Release 的正文。
 
-> 新增版本时，在这里放一份 `RELEASE_NOTES_vX.Y.Z.md`，
-> 然后打同名 tag，Release 页面就会自动带上这份说明。
-
 | 版本 | 摘要 |
 |---|---|
+| [v3.8.0](RELEASE_NOTES_v3.8.0.md) | 日程能统一管了，校历合成一处，AI 有了自己的设置页。 |
 | [v3.7.0](RELEASE_NOTES_v3.7.0.md) | 这一版重排成绩页和学分页的信息层次。 |
 | [v3.6.1](RELEASE_NOTES_v3.6.1.md) | 修 iOS 构建。 |
 | [v3.6.0](RELEASE_NOTES_v3.6.0.md) | 这一版把课表顶部压扁一行、加了课表切换下拉，并支持 .ics 导入导出。 |

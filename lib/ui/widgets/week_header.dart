@@ -29,6 +29,7 @@ class WeekHeader extends StatefulWidget {
     this.onOpenStyle,
     this.onCreateEvent,
     this.onTransfer,
+    this.onEventList,
   });
 
   final Semester? semester;
@@ -52,6 +53,9 @@ class WeekHeader extends StatefulWidget {
 
   /// 导入 / 导出课表。
   final VoidCallback? onTransfer;
+
+  /// 日程管理（列表页）。
+  final VoidCallback? onEventList;
 
 
   @override

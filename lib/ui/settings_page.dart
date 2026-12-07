@@ -15,6 +15,7 @@ import '../debug/debug_recorder.dart';
 import '../data/vault.dart';
 import 'state/app_state.dart';
 import 'sources_page.dart';
+import 'ai_settings_page.dart';
 import 'interaction_page.dart';
 import 'notification_page.dart';
 import 'theme_page.dart';
@@ -133,6 +134,15 @@ class SettingsPage extends StatelessWidget {
               title: '交互',
               subtitle: state.predictiveBack ? '预测性返回 · 开' : '预测性返回 · 关',
               onTap: () => showInteractionPage(context),
+            ),
+            _Divider(),
+            _Tile(
+              icon: Icons.auto_awesome_rounded,
+              title: 'AI 工具',
+              subtitle: state.aiEngine == 'needle'
+                  ? 'Needle 模型'
+                  : '规则解析 · 长按语音${state.longPressVoice ? '开' : '关'}',
+              onTap: () => showAiSettingsPage(context),
             ),
             _Divider(),
             // 沉浸开关直接放在这里，不再藏进「交互」二级页——

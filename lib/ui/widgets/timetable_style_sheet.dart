@@ -15,6 +15,11 @@ import 'glass.dart';
 import '../theme.dart';
 
 /// 打开课表样式弹窗。
+///
+/// [onManageEvents] 是「日程管理」的跳转。日程管理放在这个面板里
+/// 而不是课表右上角：右上角已经有新建和调节两个按钮，再塞一个会把
+/// 学期名挤掉，而且「管理日程」跟「调课表长什么样」同属课表这一屏的
+/// 附属操作，收进面板更合适。
 Future<void> showTimetableStyleSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,

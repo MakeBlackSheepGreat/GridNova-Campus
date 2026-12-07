@@ -10,7 +10,6 @@ library;
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../core/swust_time.dart';
 import 'breakpoints.dart';
 import '../data/innovation_classes.dart';
 import 'calendar_page.dart';
@@ -93,9 +92,9 @@ class CampusHubPage extends StatelessWidget {
         _InnovationEntry(),
         const SizedBox(height: 20),
         const _SectionLabel('校历'),
-        _CalendarCard(),
-        const SizedBox(height: 8),
-        // 点开看月历与放假安排
+        // 学期的开学日、周数、月历、放假安排、我的日程都在校历页里，
+        // 这里只留一个入口——之前在这儿又列一遍学期表，日期还不能点，
+        // 用户看不出来能进详情。
         _CalendarEntry(),
         const SizedBox(height: 20),
         const _SectionLabel('常用入口'),
@@ -132,130 +131,6 @@ class _SectionLabel extends StatelessWidget {
       ),
     );
   }
-}
-
-/// 内置校历表：列出已知学期的开学日与周数。
-class _CalendarCard extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    // 按学年倒序，最近的排前面
-    final entries = swustCalendar.entries.toList()
-      ..sort((a, b) => b.key.compareTo(a.key));
-
-    if (entries.isEmpty) {
-      return _Card(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(
-              '暂无校历数据',
-              style: AppTheme.caption.copyWith(color: AppTheme.textTertiary),
-            ),
-          ),
-        ],
-      );
-    }
-
-    return _Card(
-      children: [
-        for (var i = 0; i < entries.length; i++) ...[
-          if (i > 0) const _Divider(),
-          _TermRow(id: entries[i].key, info: entries[i].value),
-        ],
-      ],
-    );
-  }
-}
-
-class _TermRow extends StatelessWidget {
-  const _TermRow({required this.id, required this.info});
-
-  final String id;
-  final ({int year, int month, int day, int weeks}) info;
-
-  @override
-  Widget build(BuildContext context) {
-    final start = DateTime(info.year, info.month, info.day);
-    final end = start.add(Duration(days: info.weeks * 7 - 1));
-    // 当前是否处于这个学期
-    final now = DateTime.now();
-    final isCurrent = !now.isBefore(start) && !now.isAfter(end);
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            Icons.calendar_today_rounded,
-            size: 17,
-            color: isCurrent ? AppTheme.accent : AppTheme.textTertiary,
-          ),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        _termName(id),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTheme.body.copyWith(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    if (isCurrent) ...[
-                      const SizedBox(width: 7),
-                      Container(
-                        padding:
-                            const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                        decoration: BoxDecoration(
-                          color: AppTheme.accent.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          '当前',
-                          style: AppTheme.caption.copyWith(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.accent,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  '${_fmt(start)} 开学 · 共 ${info.weeks} 周 · '
-                  '${_fmt(end)} 结束',
-                  style: AppTheme.caption.copyWith(
-                    fontSize: 10.5,
-                    color: AppTheme.textTertiary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  static String _termName(String id) {
-    final m = RegExp(r'(\d{4})-(\d{4})-(\d)').firstMatch(id);
-    if (m == null) return id;
-    final idx = int.tryParse(m.group(3)!) ?? 1;
-    return '${m.group(1)}-${m.group(2)}学年'
-        '${idx == 1 ? '第一' : idx == 2 ? '第二' : '第三'}学期';
-  }
-
-  static String _fmt(DateTime d) => '${d.year} 年 ${d.month} 月 ${d.day} 日';
 }
 
 class _LinkTile extends StatelessWidget {
@@ -339,7 +214,6 @@ class _LinkTile extends StatelessWidget {
     );
   }
 }
-
 class _Note extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -371,7 +245,6 @@ class _Note extends StatelessWidget {
     );
   }
 }
-
 class _Card extends StatelessWidget {
   const _Card({required this.children});
   final List<Widget> children;
@@ -388,7 +261,6 @@ class _Card extends StatelessWidget {
     );
   }
 }
-
 class _Divider extends StatelessWidget {
   const _Divider();
 
@@ -403,7 +275,6 @@ class _Divider extends StatelessWidget {
     );
   }
 }
-
 /// 「需校园网 / aTrust」标签。
 ///
 /// 教务、实验、一站式大厅都部署在内网，校外打不开。
@@ -433,7 +304,6 @@ class _IntranetTag extends StatelessWidget {
     );
   }
 }
-
 /// 顶部提示条：说明这些入口需要校园网或 aTrust。
 class _AtrustBanner extends StatelessWidget {
   const _AtrustBanner();
@@ -482,7 +352,6 @@ class _AtrustBanner extends StatelessWidget {
     );
   }
 }
-
 /// 创新实践班入口（综合页）。
 class _InnovationEntry extends StatelessWidget {
   const _InnovationEntry();
