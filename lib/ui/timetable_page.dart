@@ -309,17 +309,21 @@ class _TimetablePageState extends State<TimetablePage>
           builder: (context, week, _) => Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // 沉浸模式下顶栏向上收起。
+              // 沉浸模式下顶栏向上滑出。
               //
-              // 用 AnimatedSize 而不是直接 if：高度从 70 收到 0，
-              // 下面的星期栏和课表会跟着平滑上移，视觉上是「向上隐藏」。
-              AnimatedSize(
-                duration: scaleDuration(const Duration(milliseconds: 200)),
-                curve: Curves.easeOutCubic,
-                alignment: Alignment.topCenter,
-                child: state.immersive
-                    ? const SizedBox(width: double.infinity)
-                    : WeekHeader(
+              // **不用 AnimatedSize 收高度**——那样课表会跟着重排，
+              // 每节高度变化，格子里的文字跟着重新折行，视觉上是
+              // 「整屏缩放」，很跳。
+              //
+              // 改成 ClipRect + AnimatedSlide：顶栏滑到上方裁剪掉，
+              // 但它占的高度还在，课表网格的可用空间一秒都没变。
+              // 用户要的就是「只把顶栏收起来，课表别动」。
+              ClipRect(
+                child: AnimatedSlide(
+                  duration: scaleDuration(const Duration(milliseconds: 200)),
+                  curve: Curves.easeOutCubic,
+                  offset: state.immersive ? const Offset(0, -1.05) : Offset.zero,
+                  child: WeekHeader(
                         semester: semester,
                         week: week,
                         currentWeek: state.currentWeek,
@@ -338,7 +342,8 @@ class _TimetablePageState extends State<TimetablePage>
                         ),
                         onTransfer: () => showTimetableTransfer(context),
                       ),
-              ),
+                      ),
+                    ),
               SizedBox(
                 height: 34,
                 child: Row(

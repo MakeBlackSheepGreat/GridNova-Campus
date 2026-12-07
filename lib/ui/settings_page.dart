@@ -149,19 +149,12 @@ class SettingsPage extends StatelessWidget {
               subtitle: state.predictiveBack ? '预测性返回 · 开' : '预测性返回 · 关',
               onTap: () => showInteractionPage(context),
             ),
-            _Divider(),
-            // 沉浸开关放在交互而不是外观：它改的是「点一下会发生什么」，
-            // 不是「看起来什么样」。之前塞在外观卡片里，用户按视觉找
-            // 根本找不到。
-            _SwitchTile(
-              icon: Icons.fullscreen_rounded,
-              title: '点空白处沉浸',
-              subtitle: state.immersiveOnTap
-                  ? '课表空白处点一下，隐藏状态栏、顶栏和底栏'
-                  : '关闭时不响应空白处点击',
-              value: state.immersiveOnTap,
-              onChanged: (v) => state.updateInteraction(immersiveOnTap: v),
-            ),
+            // 沉浸开关只在「交互」二级页里，这里不重复放。
+            //
+            // 之前这里和 interaction_page 各有一个同名开关，两个都能改
+            // 同一个值——用户看到两个「点空白处沉浸」，不知道哪个是准的。
+            // 二级页里那个信息更全（有说明文字、和长按菜单/下拉刷新同在
+            // 手势分组下），留那个。
           ],
         ),
 
@@ -566,64 +559,6 @@ class _Tile extends StatelessWidget {
             ?trailing,
             if (onTap != null && trailing == null)
               Icon(Icons.chevron_right_rounded, size: 18, color: AppTheme.textTertiary),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// 带开关的设置行。
-class _SwitchTile extends StatelessWidget {
-  const _SwitchTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () => onChanged(!value),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 13, 12, 13),
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: AppTheme.textSecondary),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: AppTheme.body.copyWith(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: AppTheme.caption.copyWith(
-                      fontSize: 11,
-                      height: 1.4,
-                      color: AppTheme.textTertiary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Switch(value: value, onChanged: onChanged),
           ],
         ),
       ),

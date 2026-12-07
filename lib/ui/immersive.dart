@@ -1,24 +1,34 @@
 /// 沉浸模式的系统 UI 控制。
 ///
-/// 沉浸时隐藏状态栏和导航栏，让课表占满整屏；退出时恢复。
+/// ## 什么叫「沉浸」
 ///
-/// ## 为什么单独一个文件
+/// 不是「铺满整个物理屏幕」——那会把内容顶到前置摄像头、屏幕圆角、
+/// 手势条底下。真正要做的是**收起界面元素，但不侵占系统安全区**：
 ///
-/// 这个调用要同时被课表页（进入点）和首页（切 tab 时恢复）用到。
-/// 放在任一方都会造成单向依赖，所以提出来。
+///   * 顶栏（学期名、周次行、星期栏）滑出去
+///   * 底栏胶囊滑出去
+///   * 课表网格本身不动，尺寸不变
+///   * 系统状态栏保持可见（时间、电量），安全区照常留白
+///
+/// 之前用 `SystemUiMode.immersiveSticky` 把系统状态栏也藏了，同时把
+/// SafeArea 的 top 置 0，结果课表最上面几行钻到摄像头开孔下面，最下面
+/// 压进手势条——「沉浸」反而丢了信息。
 library;
 
 import 'package:flutter/services.dart';
 
-/// 应用沉浸/恢复系统 UI。
+/// 应用/退出沉浸。
 ///
-/// [immersive] 为 true 时用 `immersiveSticky`——它在用户从边缘滑动时
-/// 会临时显示状态栏但不会退出沉浸，比 `immersive` 更稳定。
+/// **不再动系统 UI 模式**。理由：
 ///
-/// 恢复用 `edgeToEdge`：Android 15 起系统强制边到边绘制，
-/// 用 `manual` 反而会让内容被裁到安全区外。
+///   1. 藏掉状态栏并不能多显示内容——SafeArea 的留白还在，只是从
+///      「状态栏底下」变成「空着」。
+///   2. Android 15 起强制 edge-to-edge，`immersiveSticky` 的行为在
+///      各厂商 ROM 上不一致，有的会连导航手势一起吃掉。
+///   3. 前置摄像头开孔、屏幕圆角是物理限制，藏状态栏解决不了，
+///      只有保留安全区才不会遮挡。
+///
+/// 保留这个函数是为了不动调用方；实际只做一次「确保是 edgeToEdge」。
 Future<void> applyImmersiveSystemUi(bool immersive) {
-  return SystemChrome.setEnabledSystemUIMode(
-    immersive ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
-  );
+  return SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 }

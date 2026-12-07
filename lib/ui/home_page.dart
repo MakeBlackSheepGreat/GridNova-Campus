@@ -166,9 +166,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
     // 内容区（不含底栏）
     final content = SafeArea(
-      // 沉浸时连顶部安全区也不避让——状态栏已经隐藏了，
-      // 再留一块 padding 会让课表顶上悬空一截。
-      top: _tab == 0 && !state.immersive,
+      // 沉浸时**仍然**保留顶部安全区。
+      //
+      // 之前沉浸把 top 置 false，课表第一个节次顶到前置摄像头开孔和
+      // 屏幕圆角下面，被切掉一截——用户反馈「沉浸后反而信息被遮挡」
+      // 就是这个。摄像头和圆角是物理限制，藏状态栏解决不了。
+      top: _tab == 0,
       bottom: false,
       child: Row(
         children: [
