@@ -1,7 +1,20 @@
-/// 交互设置（二级页）。
+/// 手势与触感设置（二级页）。
 ///
-/// 手势、震动、动效、玻璃质感——凡是「用起来的手感」都归这里，
-/// 与「主题」（管颜色）分开。
+/// ## 这里只放「做了这个动作会发生什么」
+///
+/// 判断标准：**关掉它，功能还在不在？**
+///
+///   * 长按菜单关掉 → 长按**没反应了** → 交互
+///   * 下拉刷新关掉 → 下拉**不同步了** → 交互
+///   * 沉浸点开关掉 → 点空白**没反应了** → 交互
+///   * 横滑阈值 → 直接改手势灵敏度 → 交互
+///
+/// 反过来，动画速度 / 页面转场 / 边界回弹 / 预测性返回这四项，
+/// 关掉之后功能全都还能用，只是没有那段动画——那是「看起来什么样」，
+/// 归「外观 → 动效」。玻璃质感同理，也在外观下面。
+///
+/// 之前这四项都堆在这个页面里，找它们的路径是「外观 → 手势与动效」，
+/// 但它又不改手势，分类名和内容对不上。
 library;
 
 import 'package:flutter/material.dart';
@@ -26,7 +39,7 @@ class InteractionPage extends StatelessWidget {
       // 且不影响 Navigator 的路由栈。
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('交互'),
+        title: const Text('手势与触感'),
         titleTextStyle: AppTheme.titleLarge.copyWith(fontSize: 19),
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         elevation: 0,
@@ -51,23 +64,6 @@ class _Body extends StatelessWidget {
         // ── 手势 ──
         const _Label('手势'),
         _Card(children: [
-          _Switch(
-            icon: Icons.swipe_right_alt_rounded,
-            title: '预测性返回手势',
-            desc: '返回时显示跟手的预览动画（Android 13+）。'
-                '个别机型上与侧滑冲突时可以关掉。',
-            value: s.predictiveBack,
-            onChanged: (v) => s.setPredictiveBack(v),
-          ),
-          _Divider(),
-          _Switch(
-            icon: Icons.ads_click_rounded,
-            title: '边界回弹',
-            desc: '滑到头时轻微回弹，提示已经到底',
-            value: s.bounceEffect,
-            onChanged: (v) => upd(bounceEffect: v),
-          ),
-          _Divider(),
           _Switch(
             icon: Icons.touch_app_rounded,
             title: '长按快捷菜单',
@@ -133,35 +129,7 @@ class _Body extends StatelessWidget {
           ],
         ]),
 
-        // ── 动效 ──
-        const SizedBox(height: 20),
-        const _Label('动效'),
-        _Card(children: [
-          _Slider(
-            icon: Icons.timer_outlined,
-            title: '动画速度',
-            desc: '100% 为标准，调低更快',
-            value: s.animationSpeed,
-            min: 0.5,
-            max: 2.0,
-            divisions: 15,
-            display: '${(s.animationSpeed * 100).toStringAsFixed(0)}%',
-            onChanged: (v) => upd(animationSpeed: v),
-          ),
-          _Divider(),
-          _Segmented(
-            icon: Icons.animation_rounded,
-            title: '页面转场',
-            value: s.pageTransition,
-            options: const [
-              (key: 'slide', label: '滑动'),
-              (key: 'fade', label: '淡入'),
-              (key: 'scale', label: '缩放'),
-              (key: 'none', label: '无'),
-            ],
-            onSelect: (v) => upd(pageTransition: v),
-          ),
-        ]),
+
 
         // ── 其他 ──
         const SizedBox(height: 20),
@@ -384,76 +352,5 @@ class _Slider extends StatelessWidget {
     );
   }
 }
-
-class _Segmented extends StatelessWidget {
-  const _Segmented({
-    required this.icon,
-    required this.title,
-    required this.value,
-    required this.options,
-    required this.onSelect,
-  });
-
-  final IconData icon;
-  final String title;
-  final String value;
-  final List<({String key, String label})> options;
-  final ValueChanged<String> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 13, 14, 13),
-      child: Row(
-        children: [
-          Icon(icon, size: 19, color: AppTheme.textSecondary),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Text(title, style: AppTheme.body.copyWith(fontSize: 14)),
-          ),
-          Container(
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppTheme.outline),
-            ),
-            child: Row(
-              children: [
-                for (final o in options)
-                  GestureDetector(
-                    onTap: () => onSelect(o.key),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 9, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: value == o.key
-                            ? AppTheme.accent
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(7),
-                      ),
-                      child: Text(
-                        o.label,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: value == o.key
-                              ? FontWeight.w600
-                              : FontWeight.w400,
-                          color: value == o.key
-                              ? Colors.white
-                              : AppTheme.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-
 
 

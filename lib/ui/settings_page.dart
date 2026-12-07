@@ -13,6 +13,7 @@ import '../debug/debug_page.dart';
 import '../debug/debug_recorder.dart';
 import '../data/vault.dart';
 import 'glass_page.dart';
+import 'motion_page.dart';
 import 'state/app_state.dart';
 import 'sources_page.dart';
 import 'ai_settings_page.dart';
@@ -95,12 +96,14 @@ class SettingsPage extends StatelessWidget {
               onTap: () => showThemePage(context),
             ),
             _Divider(),
-            // 玻璃效果是「看起来什么样」，归外观。
+            // 玻璃质感与动效都属于「看起来什么样」，归外观。
             //
-            // 之前放在「交互 → 手势与动效」里——它管的是预测性返回、
-            // 边界回弹、长按菜单这些「点一下会发生什么」，玻璃显然不是。
-            // 想找玻璃开关的人会先在外观里找，找不到再往下翻，
-            // 这个路径本身就不对。
+            // 判断标准：关掉之后功能还在不在。玻璃关掉 → 底栏变实色，
+            // 还能用；动效关掉 → 还能跳转，只是没有过渡动画。
+            // 反过来，长按菜单关掉 → 长按没反应，那才是交互。
+            //
+            // 之前这些全堆在「交互 → 手势与动效」里，但那个页面根本
+            // 不改手势，分类名和内容对不上。
             _Tile(
               icon: Icons.blur_on_rounded,
               title: '玻璃质感',
@@ -109,6 +112,14 @@ class SettingsPage extends StatelessWidget {
                       ' · 不透明 ${(state.glassOpacity * 100).toStringAsFixed(0)}%'
                   : '已关闭 · 使用实色底',
               onTap: () => showGlassPage(context),
+            ),
+            _Divider(),
+            _Tile(
+              icon: Icons.animation_rounded,
+              title: '动效',
+              subtitle: '${_transitionLabel(state.pageTransition)} · '
+                  '速度 ${(state.animationSpeed * 100).toStringAsFixed(0)}%',
+              onTap: () => showMotionPage(context),
             ),
             _Divider(),
             Padding(
@@ -162,8 +173,11 @@ class SettingsPage extends StatelessWidget {
           children: [
             _Tile(
               icon: Icons.touch_app_outlined,
-              title: '手势与动效',
-              subtitle: state.predictiveBack ? '预测性返回 · 开' : '预测性返回 · 关',
+              // 动效和玻璃搬走之后，这页只剩手势行为和触感。
+              // 叫「交互」太泛，又和外面的分组名撞；「手势与触感」
+              // 才是它真正管的东西。
+              title: '手势与触感',
+              subtitle: '长按菜单 · 下拉刷新${state.hapticFeedback ? ' · 震动' : ''}',
               onTap: () => showInteractionPage(context),
             ),
             // 沉浸开关只在「交互」二级页里，这里不重复放。
@@ -349,6 +363,14 @@ class SettingsPage extends StatelessWidget {
         'light' => '浅色',
         'dark' => '深色',
         _ => '跟随系统',
+      };
+
+  /// 页面转场的中文名，用于「动效」条目的副标题。
+  String _transitionLabel(String key) => switch (key) {
+        'fade' => '淡入',
+        'scale' => '缩放',
+        'none' => '无转场',
+        _ => '滑动',
       };
 
   Future<void> _pickAutoLock(BuildContext context, AppState state, AppSettings settings) async {
