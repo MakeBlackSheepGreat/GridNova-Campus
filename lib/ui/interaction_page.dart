@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 
 import 'state/app_state.dart';
 import 'theme.dart';
+import 'widgets/glass.dart';
 
 Future<void> showInteractionPage(BuildContext context) {
   return Navigator.of(context).push(
@@ -161,6 +162,72 @@ class _Body extends StatelessWidget {
             ],
             onSelect: (v) => upd(pageTransition: v),
           ),
+        ]),
+
+        // ── 玻璃质感 ──
+        const SizedBox(height: 22),
+        const _Label('玻璃质感'),
+        Padding(
+          padding: const EdgeInsets.only(left: 2, bottom: 10),
+          child: Text(
+            '底栏与弹窗的毛玻璃材质。边缘高光模拟玻璃厚度，'
+            '桌面端自动降级为半透明。',
+            style: AppTheme.caption.copyWith(
+              fontSize: 10.5,
+              height: 1.6,
+              color: AppTheme.textTertiary,
+            ),
+          ),
+        ),
+        // 实时预览：在渐变背景上放一块玻璃，直接看效果
+        if (s.glassEffect) ...[
+          const _GlassPreview(),
+          const SizedBox(height: 12),
+        ],
+        _Card(children: [
+          _Switch(
+            icon: Icons.blur_on_rounded,
+            title: '液态玻璃',
+            desc: '底栏与弹窗使用毛玻璃背景',
+            value: s.glassEffect,
+            onChanged: (v) => upd(glassEffect: v),
+          ),
+          if (s.glassEffect) ...[
+            Divider(
+                height: 1,
+                thickness: 0.5,
+                indent: 48,
+                endIndent: 16,
+                color: AppTheme.outline),
+            _Slider(
+              icon: Icons.blur_linear_rounded,
+              title: '模糊强度',
+              desc: '数值越大越朦胧',
+              value: s.glassBlur,
+              min: 4,
+              max: 40,
+              divisions: 18,
+              display: s.glassBlur.toStringAsFixed(0),
+              onChanged: (v) => upd(glassBlur: v),
+            ),
+            Divider(
+                height: 1,
+                thickness: 0.5,
+                indent: 48,
+                endIndent: 16,
+                color: AppTheme.outline),
+            _Slider(
+              icon: Icons.opacity_rounded,
+              title: '玻璃透明度',
+              desc: '越低越透',
+              value: s.glassOpacity,
+              min: 0.3,
+              max: 1.0,
+              divisions: 14,
+              display: '${(s.glassOpacity * 100).toStringAsFixed(0)}%',
+              onChanged: (v) => upd(glassOpacity: v),
+            ),
+          ],
         ]),
 
         // ── 其他 ──
@@ -452,4 +519,79 @@ class _Segmented extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 玻璃效果预览。
+///
+/// 用彩色圆点做背景，上面盖一块玻璃——能直观看出模糊强度和透明度。
+class _GlassPreview extends StatelessWidget {
+  const _GlassPreview();
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: SizedBox(
+        height: 96,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // 背景：几个彩色圆点，用来体现模糊
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainer,
+              ),
+              child: CustomPaint(painter: _DotBgPainter()),
+            ),
+            // 玻璃层
+            Positioned(
+              left: 14,
+              right: 14,
+              top: 14,
+              bottom: 14,
+              child: GlassContainer(
+                enabled: true,
+                blur: state.glassBlur,
+                opacity: state.glassOpacity,
+                borderRadius: BorderRadius.circular(12),
+                child: Center(
+                  child: Text(
+                    '玻璃预览',
+                    style: AppTheme.caption.copyWith(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textPrimary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DotBgPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final dots = [
+      (0.15, 0.3, 22.0, AppTheme.accent),
+      (0.42, 0.72, 18.0, AppTheme.success),
+      (0.68, 0.28, 24.0, AppTheme.warning),
+      (0.88, 0.66, 16.0, AppTheme.danger),
+    ];
+    for (final (dx, dy, r, c) in dots) {
+      canvas.drawCircle(
+        Offset(size.width * dx, size.height * dy),
+        r,
+        Paint()..color = c.withValues(alpha: 0.75),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DotBgPainter old) => false;
 }

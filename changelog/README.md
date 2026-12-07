@@ -5,6 +5,7 @@ CI 在打 tag 时按这个名字读取，作为 GitHub Release 的正文。
 
 | 版本 | 摘要 |
 |---|---|
+| [v3.10.1](RELEASE_NOTES_v3.10.1.md) | 设置项归位。 |
 | [v3.10.0](RELEASE_NOTES_v3.10.0.md) | 玻璃质感重做，参考 [liquid_glass_widgets](https://github.com/David102… |
 | [v3.9.1](RELEASE_NOTES_v3.9.1.md) | 配置项归位。 |
 | [v3.9.0](RELEASE_NOTES_v3.9.0.md) | 这一版是架构级的整理：把「学校」抽成一层，顺手砍掉两处明显的性能浪费。 |

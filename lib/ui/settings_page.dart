@@ -76,8 +76,13 @@ class SettingsPage extends StatelessWidget {
         // 学期配置（当前学期/开学日期/总周数/当前周）已移到
         // 课表页设置里——它直接决定课表怎么排，和课表是一体的。
 
-        // 外观：主题与全局字号是全局设置，作用于整个应用，
-        // 所以放设置页而不是课表页。课表页只管课表自己的参数。
+        // ── 外观：只放「看起来什么样」────────────────────
+        //
+        // 之前这一张卡片塞了六项：主题、交互、AI 工具、点空白处沉浸、
+        // 通知、全局字号。后四项跟「外观」没关系，混在一起导致找一个
+        // 开关得先猜它归哪类。
+        //
+        // 现在按性质拆开：外观只管视觉，交互/通知/AI 各归各位。
         const SectionLabel('外观'),
         _Card(
           children: [
@@ -87,43 +92,6 @@ class SettingsPage extends StatelessWidget {
               subtitle:
                   '${state.md3Theme.label} · ${_themeLabel(state.themeMode)}',
               onTap: () => showThemePage(context),
-            ),
-            _Divider(),
-            _Tile(
-              icon: Icons.touch_app_outlined,
-              title: '交互',
-              subtitle: state.predictiveBack ? '预测性返回 · 开' : '预测性返回 · 关',
-              onTap: () => showInteractionPage(context),
-            ),
-            _Divider(),
-            _Tile(
-              icon: Icons.auto_awesome_rounded,
-              title: 'AI 工具',
-              subtitle: state.aiEngine == 'needle'
-                  ? 'Needle 模型'
-                  : '规则解析 · 长按语音${state.longPressVoice ? '开' : '关'}',
-              onTap: () => showAiSettingsPage(context),
-            ),
-            _Divider(),
-            // 沉浸开关直接放在这里，不再藏进「交互」二级页——
-            // 用户提需求时说的是「设置页新增开关」，找得到才算有。
-            _SwitchTile(
-              icon: Icons.fullscreen_rounded,
-              title: '点空白处沉浸',
-              subtitle: state.immersiveOnTap
-                  ? '课表空白处点一下，隐藏状态栏、顶栏和底栏'
-                  : '关闭时不响应空白处点击',
-              value: state.immersiveOnTap,
-              onChanged: (v) => state.updateInteraction(immersiveOnTap: v),
-            ),
-            _Divider(),
-            _Tile(
-              icon: Icons.notifications_none_rounded,
-              title: '通知',
-              subtitle: state.notificationsEnabled
-                  ? '上课提醒 · 提前 ${state.notifyBeforeMinutes} 分钟'
-                  : '未开启',
-              onTap: () => showNotificationPage(context),
             ),
             _Divider(),
             Padding(
@@ -167,6 +135,62 @@ class SettingsPage extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
+          ],
+        ),
+
+        // ── 交互：手势、点击响应、动效 ────────────────────
+        const SectionLabel('交互'),
+        _Card(
+          children: [
+            _Tile(
+              icon: Icons.touch_app_outlined,
+              title: '手势与动效',
+              subtitle: state.predictiveBack ? '预测性返回 · 开' : '预测性返回 · 关',
+              onTap: () => showInteractionPage(context),
+            ),
+            _Divider(),
+            // 沉浸开关放在交互而不是外观：它改的是「点一下会发生什么」，
+            // 不是「看起来什么样」。之前塞在外观卡片里，用户按视觉找
+            // 根本找不到。
+            _SwitchTile(
+              icon: Icons.fullscreen_rounded,
+              title: '点空白处沉浸',
+              subtitle: state.immersiveOnTap
+                  ? '课表空白处点一下，隐藏状态栏、顶栏和底栏'
+                  : '关闭时不响应空白处点击',
+              value: state.immersiveOnTap,
+              onChanged: (v) => state.updateInteraction(immersiveOnTap: v),
+            ),
+          ],
+        ),
+
+        // ── 通知 ──────────────────────────────────────────
+        const SectionLabel('通知'),
+        _Card(
+          children: [
+            _Tile(
+              icon: Icons.notifications_none_rounded,
+              title: '提醒',
+              subtitle: state.notificationsEnabled
+                  ? '上课提醒 · 提前 ${state.notifyBeforeMinutes} 分钟'
+                  : '未开启',
+              onTap: () => showNotificationPage(context),
+            ),
+          ],
+        ),
+
+        // ── AI ────────────────────────────────────────────
+        const SectionLabel('AI'),
+        _Card(
+          children: [
+            _Tile(
+              icon: Icons.auto_awesome_rounded,
+              title: 'AI 工具',
+              subtitle: state.aiEngine == 'needle'
+                  ? 'Needle 模型'
+                  : '规则解析 · 长按语音${state.longPressVoice ? '开' : '关'}',
+              onTap: () => showAiSettingsPage(context),
             ),
           ],
         ),
