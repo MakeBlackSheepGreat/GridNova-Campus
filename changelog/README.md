@@ -3,8 +3,12 @@
 每个版本的说明按版本号倒序排列。文件名是 `RELEASE_NOTES_<tag>.md`，
 CI 在打 tag 时按这个名字读取，作为 GitHub Release 的正文。
 
+> v4.0.0 起项目更名为「格新校园」/ GridNova Campus。
+> 之前的版本叫「西科小格子」/ SWUST Black，历史说明保持原样。
+
 | 版本 | 摘要 |
 |---|---|
+| [v4.0.0](RELEASE_NOTES_v4.0.0.md) | 包名从 cn.swust.black 改为 cn.gridnova.campus。 |
 | [v3.10.2](RELEASE_NOTES_v3.10.2.md) | 修沉浸模式，去掉重复开关。 |
 | [v3.10.1](RELEASE_NOTES_v3.10.1.md) | 设置项归位。 |
 | [v3.10.0](RELEASE_NOTES_v3.10.0.md) | 玻璃质感重做，参考 [liquid_glass_widgets](https://github.com/David102… |

@@ -5,13 +5,13 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:swust_black/core/swust_time.dart';
-import 'package:swust_black/data/models.dart';
-import 'package:swust_black/data/repository.dart';
-import 'package:swust_black/auth/user_agents.dart';
-import 'package:swust_black/data/vault.dart';
-import 'package:swust_black/fetch/adapter.dart';
-import 'package:swust_black/fetch/parsers.dart';
+import 'package:gridnova_campus/core/campus_time.dart';
+import 'package:gridnova_campus/data/models.dart';
+import 'package:gridnova_campus/data/repository.dart';
+import 'package:gridnova_campus/auth/user_agents.dart';
+import 'package:gridnova_campus/data/vault.dart';
+import 'package:gridnova_campus/fetch/adapter.dart';
+import 'package:gridnova_campus/fetch/parsers.dart';
 
 void main() {
   group('课表解析：真实教务返回的边界情况', () {

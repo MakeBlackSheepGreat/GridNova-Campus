@@ -510,7 +510,7 @@ class _Logo extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         Text(
-          'SWUST BLACK',
+          'GRIDNOVA CAMPUS',
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w700,

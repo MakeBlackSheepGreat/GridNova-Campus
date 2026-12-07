@@ -17,7 +17,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../core/swust_time.dart';
+import '../core/campus_time.dart';
 import '../school/school.dart';
 import '../data/models.dart';
 import 'breakpoints.dart';

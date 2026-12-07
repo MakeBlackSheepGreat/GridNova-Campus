@@ -60,13 +60,13 @@ flutter config --jdk-dir="C:\Users\<user>\.jdks\jdk-21.0.11+10"
 # 2. 确认 flutter doctor 中 Visual Studio 项为 √
 flutter doctor -v
 flutter build windows --release
-# 产物：build/windows/x64/runner/Release/swust_black.exe
+# 产物：build/windows/x64/runner/Release/gridnova_campus.exe
 ```
 
 产物是一个目录（含 `flutter_windows.dll` 等），分发时需要整个目录打包。
 
-平台差异点：`path_provider` 在 Windows 上返回 `%APPDATA%\cn.swust.black.swust_black`，
-保险库文件位于其下的 `swust_black\vault.sbk`。
+平台差异点：`path_provider` 在 Windows 上返回 `%APPDATA%\cn.gridnova.campus.gridnova_campus`，
+保险库文件位于其下的 `gridnova_campus\vault.sbk`。
 
 ---
 
@@ -104,7 +104,7 @@ Flutter 官方 SDK **不支持** `ohos` 作为构建目标。需要 OpenHarmony 
 3. 用 OHOS 版 Flutter 生成平台目录：
 
    ```bash
-   cd SWUST-Black
+   cd GridNova-Campus
    flutter create --platforms ohos .
    ```
 

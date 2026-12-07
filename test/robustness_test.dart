@@ -5,8 +5,8 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:swust_black/core/swust_time.dart';
-import 'package:swust_black/data/models.dart';
+import 'package:gridnova_campus/core/campus_time.dart';
+import 'package:gridnova_campus/data/models.dart';
 
 void main() {
   // 2026-08-31 是周一。

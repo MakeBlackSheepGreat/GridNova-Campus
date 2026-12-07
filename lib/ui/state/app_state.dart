@@ -11,11 +11,11 @@ import 'package:flutter/widgets.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
-import '../../core/swust_time.dart';
+import '../../core/campus_time.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart';
 import '../../school/school.dart';
-import '../../school/swust_profile.dart';
+import '../../school/swust_school.dart';
 import '../../auth/unified_auth.dart';
 import '../../debug/debug_recorder.dart';
 import '../../data/vault.dart';
@@ -191,7 +191,7 @@ class AppState extends ChangeNotifier {
       // 极端情况下（桌面容器权限异常）退回当前目录，保证不崩。
       base = Directory.current;
     }
-    final dir = Directory('${base.path}${Platform.pathSeparator}swust_black');
+    final dir = Directory('${base.path}${Platform.pathSeparator}gridnova_campus');
     if (!await dir.exists()) {
       await dir.create(recursive: true);
     }

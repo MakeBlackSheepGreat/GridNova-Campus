@@ -5,10 +5,10 @@
 // 'flutter create' template.
 
 // The application's name. By default this is also the title of the Flutter window.
-PRODUCT_NAME = swust_black
+PRODUCT_NAME = gridnova_campus
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = cn.swust.black.swustBlack
+PRODUCT_BUNDLE_IDENTIFIER = cn.gridnova.campus
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 cn.swust.black. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 cn.gridnova.campus. All rights reserved.

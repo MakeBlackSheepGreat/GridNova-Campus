@@ -1,4 +1,4 @@
-/// SWUST Black 入口。
+/// GridNova Campus 入口。
 ///
 /// 完全本地运行：不注册任何网络监听、不上报任何遥测。
 /// 唯一的外联发生在用户主动点击「同步」时，且只发往用户自己配置的教务系统域名。
@@ -38,15 +38,15 @@ void main() async {
   runApp(
     ChangeNotifierProvider<AppState>.value(
       value: state,
-      child: const SwustBlackApp(),
+      child: const GridNovaApp(),
     ),
   );
   // 初始化放到首帧之后，避免启动白屏。
   await state.init();
 }
 
-class SwustBlackApp extends StatelessWidget {
-  const SwustBlackApp({super.key});
+class GridNovaApp extends StatelessWidget {
+  const GridNovaApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -92,7 +92,7 @@ class SwustBlackApp extends StatelessWidget {
           // 现在改成让页面读 Theme.of(context)（见各页 Scaffold），
           // Flutter 的 InheritedWidget 机制会自动重建，
           // 既不用重置路由，也能拿到新配色。
-          title: 'SWUST Black',
+          title: 'GridNova Campus',
           debugShowCheckedModeBanner: false,
           themeMode: mode,
           darkTheme: AppTheme.dark(predictiveBack: state.predictiveBack),

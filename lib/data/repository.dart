@@ -9,7 +9,7 @@
 ///   * 学籍：字段级合并，空值不覆盖非空值。
 library;
 
-import '../core/swust_time.dart';
+import '../core/campus_time.dart';
 import '../fetch/adapter.dart';
 import 'models.dart';
 import 'vault.dart';

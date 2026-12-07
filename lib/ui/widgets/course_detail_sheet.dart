@@ -6,7 +6,7 @@ library;
 
 import 'package:flutter/material.dart';
 
-import '../../core/swust_time.dart';
+import '../../core/campus_time.dart';
 import '../../data/models.dart';
 import '../theme.dart';
 import 'empty_state.dart';

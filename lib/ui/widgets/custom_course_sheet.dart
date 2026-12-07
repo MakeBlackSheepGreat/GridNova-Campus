@@ -9,7 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/swust_time.dart';
+import '../../core/campus_time.dart';
 import '../state/app_state.dart';
 import 'glass.dart';
 import '../theme.dart';

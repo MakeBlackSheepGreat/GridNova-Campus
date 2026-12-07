@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:swust_black/ui/theme.dart';
-import 'package:swust_black/ui/widgets/empty_state.dart';
+import 'package:gridnova_campus/ui/theme.dart';
+import 'package:gridnova_campus/ui/widgets/empty_state.dart';
 
 void main() {
   testWidgets('空状态渲染标题、说明与操作按钮', (tester) async {

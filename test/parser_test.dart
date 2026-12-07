@@ -2,9 +2,9 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:html/parser.dart' as html_parser;
-import 'package:swust_black/data/models.dart';
-import 'package:swust_black/fetch/generic_parser.dart';
-import 'package:swust_black/fetch/parsers.dart';
+import 'package:gridnova_campus/data/models.dart';
+import 'package:gridnova_campus/fetch/generic_parser.dart';
+import 'package:gridnova_campus/fetch/parsers.dart';
 
 /// 一段仿真的正方 jwglxt 课表 HTML（结构取自实际页面特征：`#kbtable` 网格 +
 /// 带 `title` 属性的 `<font>` 标注教师/周次/地点）。

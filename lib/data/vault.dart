@@ -16,7 +16,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 
-import '../core/swust_time.dart';
+import '../core/campus_time.dart';
 import 'crypto.dart';
 import 'device_key_store.dart';
 import 'models.dart';

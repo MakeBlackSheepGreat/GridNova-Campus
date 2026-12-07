@@ -10,7 +10,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:swust_black/fetch/jwglxt.dart';
+import 'package:gridnova_campus/fetch/jwglxt.dart';
 
 void main() {
   group('培养方案课程解析', () {

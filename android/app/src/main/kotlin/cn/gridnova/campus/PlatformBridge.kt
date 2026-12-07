@@ -1,4 +1,4 @@
-package cn.swust.black
+package cn.gridnova.campus
 
 import android.Manifest
 import android.app.AlarmManager
@@ -24,7 +24,7 @@ import io.flutter.plugin.common.MethodChannel
 class PlatformBridge(private val activity: MainActivity) : MethodChannel.MethodCallHandler {
 
     companion object {
-        const val CHANNEL = "cn.swust.black/platform"
+        const val CHANNEL = "cn.gridnova.campus/platform"
 
         // 权限请求的 requestCode，避免与其他插件冲突
         const val REQ_NOTIFICATIONS = 0x5B01

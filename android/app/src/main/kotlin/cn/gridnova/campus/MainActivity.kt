@@ -1,4 +1,4 @@
-package cn.swust.black
+package cn.gridnova.campus
 
 import android.content.pm.PackageManager
 import io.flutter.embedding.android.FlutterActivity

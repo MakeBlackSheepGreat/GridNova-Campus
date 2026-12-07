@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:swust_black/core/swust_time.dart';
-import 'package:swust_black/data/models.dart';
-import 'package:swust_black/data/repository.dart';
-import 'package:swust_black/fetch/adapter.dart';
-import 'package:swust_black/data/vault.dart';
-import 'package:swust_black/fetch/parsers.dart';
-import 'package:swust_black/sync/sync_engine.dart';
+import 'package:gridnova_campus/core/campus_time.dart';
+import 'package:gridnova_campus/data/models.dart';
+import 'package:gridnova_campus/data/repository.dart';
+import 'package:gridnova_campus/fetch/adapter.dart';
+import 'package:gridnova_campus/data/vault.dart';
+import 'package:gridnova_campus/fetch/parsers.dart';
+import 'package:gridnova_campus/sync/sync_engine.dart';
 
 void main() {
   group('SWUST 作息时间', () {

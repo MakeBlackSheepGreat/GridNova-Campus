@@ -2,14 +2,14 @@
 ///
 /// 把原来散在三处的学校特有数据集中到这里：
 ///
-///   * `core/swust_time.dart`——作息、校历、节假日、时段
+///   * `core/campus_time.dart`——作息、校历、节假日、时段
 ///   * `ui/credit_model.dart`——通识选修 5 学分
 ///   * `ui/campus_hub_page.dart`——常用入口链接
 ///
 /// 这些数据本身没变，只是换了归属。接第二所学校时照着这个文件写一份即可。
 library;
 
-import '../../core/swust_time.dart';
+import '../../core/campus_time.dart';
 import '../../data/models.dart';
 import 'school.dart';
 

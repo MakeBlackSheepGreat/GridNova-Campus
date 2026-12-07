@@ -1,4 +1,4 @@
-# 西科小格子 v2.1.0
+# 格新校园 v2.1.0
 
 > 西南科技大学本地校园管理中心。以课表为中心，辐射成绩、考试、实验安排。
 > 纯本地存储，无云端、无遥测、无广告。
@@ -35,7 +35,7 @@ Android 的 `AlarmManager` 任务存在内存里，重启会全部清空。
 
 ### 日历导出
 
-把本学期课表写进系统日历，创建一条专用日历「西科小格子」。连续周次用 `RRULE` 表达（一条事件搞定整个学期），不连续周次逐周写入。
+把本学期课表写进系统日历，创建一条专用日历「格新校园」。连续周次用 `RRULE` 表达（一条事件搞定整个学期），不连续周次逐周写入。
 
 ### Android 16 实时活动
 
@@ -288,7 +288,7 @@ v2.0 是「欢迎页 + 首次启动强制阅读弹窗」两处，用户要点两
 
 - **标题乱码修复** — `main.cpp` 里的中文字面量改用 `\u` 转义（MSVC 默认按 GBK 解释 UTF-8 源文件）
 - **卡顿与闪退修复** — 监听器泄漏 + `BackdropFilter` 降级
-- **debug 包隔离** — `cn.swust.black.debug` 独立包名，关闭 R8、保留调试符号
+- **debug 包隔离** — `cn.gridnova.campus.debug` 独立包名，关闭 R8、保留调试符号
 
 ### 构建产物
 
@@ -342,4 +342,4 @@ v2.0 是「欢迎页 + 首次启动强制阅读弹窗」两处，用户要点两
 
 **作者**：LiteBlackSheep
 **协议**：MIT
-**项目**：https://github.com/MakeBlackSheepGreat/SWUST-Black
+**项目**：https://github.com/MakeBlackSheepGreat/GridNova-Campus

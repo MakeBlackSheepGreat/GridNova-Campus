@@ -1,4 +1,4 @@
-package cn.swust.black
+package cn.gridnova.campus
 
 import android.app.Notification
 import android.app.NotificationManager

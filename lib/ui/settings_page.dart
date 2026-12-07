@@ -261,7 +261,7 @@ class SettingsPage extends StatelessWidget {
           children: [
             _Tile(
               icon: Icons.info_outline_rounded,
-              title: '西科小格子',
+              title: '格新校园',
               subtitle: '${AppVersion.display} · 完全本地运行 · 免费无广告',
               onTap: () => _showAbout(context),
             ),
@@ -269,7 +269,7 @@ class SettingsPage extends StatelessWidget {
             _Tile(
               icon: Icons.code_rounded,
               title: '开源项目',
-              subtitle: 'github.com/MakeBlackSheepGreat/SWUST-Black',
+              subtitle: 'github.com/MakeBlackSheepGreat/GridNova-Campus',
               onTap: () => _openRepo(context),
             ),
             _Divider(),
@@ -369,7 +369,7 @@ class SettingsPage extends StatelessWidget {
     final dir = state.dataDir;
     if (dir == null) return;
     final stamp = DateTime.now().toIso8601String().substring(0, 19).replaceAll(':', '-');
-    final path = '${dir.path}${Platform.pathSeparator}swust-black-backup-$stamp.json';
+    final path = '${dir.path}${Platform.pathSeparator}gridnova-campus-backup-$stamp.json';
     final ok = await state.exportBackup(path);
     if (context.mounted) {
       _toast(context, ok ? '已导出到 $path' : '导出失败');
@@ -429,7 +429,7 @@ class SettingsPage extends StatelessWidget {
     }
   }
 
-  static const String _repoUrl = 'https://github.com/MakeBlackSheepGreat/SWUST-Black';
+  static const String _repoUrl = 'https://github.com/MakeBlackSheepGreat/GridNova-Campus';
 
   /// 打开 GitHub 仓库（求 Star）。
   Future<void> _openRepo(BuildContext context) async {

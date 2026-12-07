@@ -1,4 +1,4 @@
-# 西科小格子 v2.1.1
+# 格新校园 v2.1.1
 
 > 西南科技大学本地校园管理中心。以课表为中心，辐射成绩、考试、实验安排。
 > 纯本地存储，无云端、无遥测、无广告。
@@ -69,24 +69,24 @@ CI 依赖 `secrets.ANDROID_KEYSTORE_BASE64`，但这个 secret **从未配置过
 
 ### 修复
 
-生成一个固定 keystore 提交到仓库（`android/app/swust-release.keystore`，有效期 30 年）。
+生成一个固定 keystore 提交到仓库（`android/app/gridnova-release.keystore`，有效期 30 年）。
 
 构建优先级：
 
 1. `android/key.properties`（本地覆盖 / fork 自定义）
-2. `android/app/swust-release.keystore`（仓库内置，默认）
+2. `android/app/gridnova-release.keystore`（仓库内置，默认）
 3. 都没有才退回 debug 签名
 
 现在四个架构的签名完全一致：
 
 ```
-DN: CN=SWUST Black, OU=LiteBlackSheep, O=SWUST-Black
+DN: CN=GridNova Campus, OU=LiteBlackSheep, O=GridNova-Campus
 SHA-256: d6af08c41f9cec292304c6dbc8154ae018b98a638ec6b6a028d9805b11cdc0ec
 ```
 
 ### 关于安全性
 
-这个 keystore 的密码是公开的，任何人都能拿它签一个「西科小格子」。但这不构成风险：
+这个 keystore 的密码是公开的，任何人都能拿它签一个「格新校园」。但这不构成风险：
 
 - 不上架商店，不存在「冒充发布」的攻击面
 - 应用数据用 AES-256-GCM 加密，密钥在用户设备的系统密钥库里，签名密钥拿不到任何用户数据
@@ -160,8 +160,8 @@ v2.1.0 的 Release 正文只有一段简短的下载表格，看不到任何更�
 | Android | `*-android-x86_64.apk` | 模拟器 / x86 平板选这个 |
 | Android | `*-android-universal.apk` | 分不清架构就选它，体积最大但一定能跑 |
 | iOS | `*-ios-unsigned.zip` | **未签名**，需要自备证书重签才能装真机 |
-| Windows | `*-windows-x64.zip` | 解压后运行 `swust_black.exe` |
-| Linux | `*-linux-x64.tar.gz` | 解压后运行 `bundle/swust_black` |
+| Windows | `*-windows-x64.zip` | 解压后运行 `gridnova_campus.exe` |
+| Linux | `*-linux-x64.tar.gz` | 解压后运行 `bundle/gridnova_campus` |
 | macOS | `*-macos.zip` | 首次打开需在「系统设置 → 隐私与安全性」里放行 |
 
 > **Windows / Linux 只有 x64**：Flutter 官方不发布 arm64 的 Linux SDK，也不支持 Linux 交叉编译（`Cross-build from Linux x64 host to Linux arm64 target is not currently supported`）；`build windows` 没有 `--target-platform` 参数。
@@ -190,4 +190,4 @@ sha256sum *
 
 **作者**：LiteBlackSheep
 **协议**：MIT
-**项目**：https://github.com/MakeBlackSheepGreat/SWUST-Black
+**项目**：https://github.com/MakeBlackSheepGreat/GridNova-Campus

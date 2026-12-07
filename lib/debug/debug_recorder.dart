@@ -9,13 +9,13 @@
 ///
 /// Android：
 /// ```
-/// /storage/emulated/0/Android/data/cn.swust.black.debug/files/debug/
+/// /storage/emulated/0/Android/data/cn.gridnova.campus.debug/files/debug/
 /// ```
 /// 这是应用外部私有目录，**不需要任何存储权限**，且 `adb pull` 可直接读取。
 ///
 /// 拉取命令：
 /// ```
-/// adb pull /storage/emulated/0/Android/data/cn.swust.black.debug/files/debug ./debug-dump
+/// adb pull /storage/emulated/0/Android/data/cn.gridnova.campus.debug/files/debug ./debug-dump
 /// ```
 ///
 /// ## 安全边界
@@ -259,7 +259,7 @@ class DebugRecorder {
     try {
       final f = File('${dir.path}${Platform.pathSeparator}000_README.txt');
       await f.writeAsString(
-        'SWUST Black 调试快照\n'
+        'GridNova Campus 调试快照\n'
         '==================\n\n'
         '目录：${dir.path}\n'
         '生成：${DateTime.now().toIso8601String()}\n\n'

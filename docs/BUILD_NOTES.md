@@ -150,11 +150,11 @@ Could not GET 'https://storage.googleapis.com/download.flutter.io/io/flutter/x86
 
 **症状**：APK 装上了，点图标闪退。
 
-**原因**：把 `namespace` 从 `cn.swust.black.swust_black` 改成 `cn.swust.black` 时，
-`MainActivity.kt` 仍在 `kotlin/cn/swust/black/swust_black/` 且 `package cn.swust.black.swust_black`，
-而 manifest 里是 `android:name=".MainActivity"`，会解析成不存在的 `cn.swust.black.MainActivity`。
+**原因**：把 `namespace` 从 `cn.gridnova.campus.gridnova_campus` 改成 `cn.gridnova.campus` 时，
+`MainActivity.kt` 仍在 `kotlin/cn/swust/black/gridnova_campus/` 且 `package cn.gridnova.campus.gridnova_campus`，
+而 manifest 里是 `android:name=".MainActivity"`，会解析成不存在的 `cn.gridnova.campus.MainActivity`。
 
-**修法**：把文件移到 `kotlin/cn/swust/black/MainActivity.kt` 并改 `package cn.swust.black`。
+**修法**：把文件移到 `kotlin/cn/swust/black/MainActivity.kt` 并改 `package cn.gridnova.campus`。
 
 ### 8. Gradle daemon 注册表残留
 
@@ -185,10 +185,10 @@ Get-Process java | Stop-Process -Force
 ## APK 验证结果
 
 ```
-package: name='cn.swust.black' versionCode='1' versionName='0.1.0'
+package: name='cn.gridnova.campus' versionCode='1' versionName='0.1.0'
 compileSdkVersion='36'
 sdkVersion:'24'  targetSdkVersion:'36'
-application-label:'SWUST Black'
+application-label:'GridNova Campus'
 Signer #1 certificate DN: C=US, O=Android, CN=Android Debug
 
 lib/arm64-v8a/libapp.so      6593 KB   ← Dart AOT 编译产物
@@ -213,7 +213,7 @@ Get-ChildItem "$env:LOCALAPPDATA\Android\Sdk\ndk"
 # 应有 28.2.13676358 且 build\cmake\android.toolchain.cmake 存在
 
 # 4. 构建
-cd C:\Users\876762330\Desktop\projects\SWUST-Black
+cd C:\Users\876762330\Desktop\projects\GridNova-Campus
 flutter pub get
 flutter analyze
 flutter test

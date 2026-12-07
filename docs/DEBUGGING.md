@@ -4,13 +4,13 @@
 
 | | debug 版 | release 版 |
 | --- | --- | --- |
-| 包名 | `cn.swust.black.debug` | `cn.swust.black` |
+| 包名 | `cn.gridnova.campus.debug` | `cn.gridnova.campus` |
 | 版本名 | `0.1.0-debug` | `0.1.0` |
 | 大小 | 96.7 MB | 20.8 MB |
 | 可调试 | ✅ `debuggable=true` | ❌ |
 | 调试面板 | ✅ 设置页可见 | ❌ 完全不存在 |
 | 抓取快照落盘 | ✅ 每次 HTTP 往返都记 | ❌ |
-| 数据目录 | 独立（`.../cn.swust.black.debug/`） | 独立（`.../cn.swust.black/`） |
+| 数据目录 | 独立（`.../cn.gridnova.campus.debug/`） | 独立（`.../cn.gridnova.campus/`） |
 
 两者**包名不同**，所以能同时装在一台手机上，数据互不干扰。
 
@@ -22,8 +22,8 @@ release 包里这段代码会被编译期裁掉，不会有任何残留写入。
 ## 一、装哪几个
 
 ```bash
-adb install -r dist/SWUST-Black-0.1.0-debug.apk
-adb install -r dist/SWUST-Black-0.1.0-release.apk
+adb install -r dist/GridNova-Campus-0.1.0-debug.apk
+adb install -r dist/GridNova-Campus-0.1.0-release.apk
 ```
 
 或者把 APK 拷到手机，用文件管理器点击安装。
@@ -56,13 +56,13 @@ adb install -r dist/SWUST-Black-0.1.0-release.apk
 debug 版把**每一次 HTTP 往返**原样写到外部目录：
 
 ```
-/storage/emulated/0/Android/data/cn.swust.black.debug/files/debug/
+/storage/emulated/0/Android/data/cn.gridnova.campus.debug/files/debug/
 ```
 
 这个目录**不需要任何存储权限**，`adb pull` 可直接读：
 
 ```bash
-adb pull /storage/emulated/0/Android/data/cn.swust.black.debug/files/debug ./debug-dump
+adb pull /storage/emulated/0/Android/data/cn.gridnova.campus.debug/files/debug ./debug-dump
 ```
 
 ### 目录里有什么

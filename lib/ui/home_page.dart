@@ -139,7 +139,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ? Padding(
                 padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
                 child: Text(
-                  '西科小格子',
+                  '格新校园',
                   style: AppTheme.title.copyWith(fontSize: 16),
                 ),
               )

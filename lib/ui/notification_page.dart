@@ -294,7 +294,7 @@ class _BodyState extends State<_Body> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  '导出会创建一条名为「西科小格子」的日历，'
+                  '导出会创建一条名为「格新校园」的日历，'
                   '重复规则按上课周次生成。'
                   '重新同步课表后需要再导出一次才能更新。',
                   style: AppTheme.caption.copyWith(

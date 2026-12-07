@@ -1,4 +1,4 @@
-package cn.swust.black
+package cn.gridnova.campus
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -39,13 +39,13 @@ class BootReceiver : BroadcastReceiver() {
          * adb shell 没有权限发送，没法在真机上验证恢复逻辑。
          * 这个自定义 action 走同一段代码，可以手动触发：
          *
-         *   adb shell am broadcast -a cn.swust.black.DEBUG_RESTORE \
-         *     -n cn.swust.black.debug/cn.swust.black.BootReceiver
+         *   adb shell am broadcast -a cn.gridnova.campus.DEBUG_RESTORE \
+         *     -n cn.gridnova.campus.debug/cn.gridnova.campus.BootReceiver
          *
          * 只在 debug 包里注册（见 debug/AndroidManifest.xml），
          * release 包不会暴露这个入口。
          */
-        const val DEBUG_ACTION = "cn.swust.black.DEBUG_RESTORE"
+        const val DEBUG_ACTION = "cn.gridnova.campus.DEBUG_RESTORE"
     }
 
     override fun onReceive(context: Context, intent: Intent) {

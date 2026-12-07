@@ -268,7 +268,7 @@ http://cas.swust.edu.cn/authserver/logout
 | 智慧树 | `https://portals.zhihuishu.com/swust` |
 | 教育质量与评估中心 | `http://pgzx.swust.edu.cn/` |
 
-### 作息时间（已固化进 `lib/core/swust_time.dart`）
+### 作息时间（已固化进 `lib/core/campus_time.dart`）
 
 全天 5 个讲次，每讲次 2 节，每节 45 分钟：
 

@@ -1,4 +1,4 @@
-package cn.swust.black
+package cn.gridnova.campus
 
 import android.app.AlarmManager
 import android.app.PendingIntent
@@ -25,7 +25,7 @@ import org.json.JSONObject
  *    而且 Android 对 pending alarm 数量有软上限。
  */
 object ReminderScheduler {
-    private const val PREFS = "swust_reminders"
+    private const val PREFS = "gridnova_reminders"
     private const val KEY_PAYLOAD = "payload"
 
     /**

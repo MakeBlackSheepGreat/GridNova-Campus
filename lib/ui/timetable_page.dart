@@ -18,7 +18,7 @@ import 'package:provider/provider.dart';
 
 import '../data/models.dart';
 
-import '../core/swust_time.dart';
+import '../core/campus_time.dart';
 import 'state/app_state.dart';
 import 'breakpoints.dart';
 import 'immersive.dart';

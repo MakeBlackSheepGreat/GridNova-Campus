@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:swust_black/data/models.dart';
-import 'package:swust_black/fetch/aexp.dart';
+import 'package:gridnova_campus/data/models.dart';
+import 'package:gridnova_campus/fetch/aexp.dart';
 
 /// 用真实抓包内容（HAR 里的 `tablelist` 表格）验证实验课表解析。
 ///

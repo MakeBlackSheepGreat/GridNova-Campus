@@ -1,6 +1,6 @@
 <div align="center">
 
-# 西科小格子
+# 格新校园
 
 **西南科技大学 · 本地校园管理中心**
 
@@ -8,7 +8,11 @@
 
 不上传 · 不登录云端 · 拷走也解不开
 
-[![Release](https://img.shields.io/github/v/release/MakeBlackSheepGreat/SWUST-Black?style=flat-square&color=4C8DFF)](https://github.com/MakeBlackSheepGreat/SWUST-Black/releases)
+> 原名「西科小格子」。v4.0.0 起更名为「格新校园」，
+> 包名 `cn.swust.black` → `cn.gridnova.campus`。
+> 因为包名变更，这是一个全新应用，老版本用户需要重新安装。
+
+[![Release](https://img.shields.io/github/v/release/MakeBlackSheepGreat/GridNova-Campus?style=flat-square&color=4C8DFF)](https://github.com/MakeBlackSheepGreat/GridNova-Campus/releases)
 [![Flutter](https://img.shields.io/badge/Flutter-3.41.5-02569B?style=flat-square&logo=flutter)](https://flutter.dev)
 [![License](https://img.shields.io/badge/License-MIT-3FCF8E?style=flat-square)](LICENSE)
 [![Tests](https://img.shields.io/badge/Tests-169%20passed-3FCF8E?style=flat-square)]()
@@ -102,7 +106,7 @@
 
 ### 直接装
 
-到 [Releases](https://github.com/MakeBlackSheepGreat/SWUST-Black/releases) 下载对应平台的包：
+到 [Releases](https://github.com/MakeBlackSheepGreat/GridNova-Campus/releases) 下载对应平台的包：
 
 | 平台 | 文件 | 说明 |
 | :--- | :--- | :--- |
@@ -111,8 +115,8 @@
 | Android | `*-android-x86_64.apk` | 模拟器 / x86 平板 |
 | Android | `*-android-universal.apk` | 分不清架构就选它，体积最大但一定能跑 |
 | iOS | `*-ios-unsigned.zip` | **未签名**，需自备证书重签 |
-| Windows | `*-windows.zip` | 解压运行 `swust_black.exe` |
-| Linux | `*-linux.tar.gz` | 解压运行 `bundle/swust_black` |
+| Windows | `*-windows.zip` | 解压运行 `gridnova_campus.exe` |
+| Linux | `*-linux.tar.gz` | 解压运行 `bundle/gridnova_campus` |
 | macOS | `*-macos.zip` | 首次打开需在「隐私与安全性」放行 |
 
 ### 自己构建
@@ -146,7 +150,7 @@ Flutter 3.41.5 / Dart 3.11.3
 
 ```
 lib/
-├── core/swust_time.dart          作息表与校历（实测自教务处）
+├── core/campus_time.dart          作息表与校历（实测自教务处）
 ├── data/
 │   ├── models.dart               统一数据模型 + 周次编码
 │   ├── crypto.dart               加密原语（AES-GCM / 文件格式）
@@ -214,7 +218,7 @@ MIT License。欢迎提 Issue 和 PR。
 
 ### 关于调试产物
 
-应用内置了调试记录器，可以把教务系统返回的页面快照存到应用私有目录（`Android/data/cn.swust.black.debug/files/debug/`），用于排查解析偏差。这些快照**不含凭据**，但可能包含课程名、成绩等信息——提交前请自行检查。
+应用内置了调试记录器，可以把教务系统返回的页面快照存到应用私有目录（`Android/data/cn.gridnova.campus.debug/files/debug/`），用于排查解析偏差。这些快照**不含凭据**，但可能包含课程名、成绩等信息——提交前请自行检查。
 
 ---
 

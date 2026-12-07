@@ -23,7 +23,7 @@
 library;
 
 import '../data/models.dart';
-import '../core/swust_time.dart';
+import '../core/campus_time.dart';
 
 /// 一条待导出的课程事件。
 class IcsEvent {
@@ -123,7 +123,7 @@ String buildIcs({
   final b = StringBuffer();
   b.writeln('BEGIN:VCALENDAR');
   b.writeln('VERSION:2.0');
-  b.writeln('PRODID:-//SWUST-Black//西科小格子//CN');
+  b.writeln('PRODID:-//GridNova-Campus//格新校园//CN');
   b.writeln('CALSCALE:GREGORIAN');
   b.writeln('METHOD:PUBLISH');
   b.writeln('X-WR-CALNAME:${_escape(calendarName)}');

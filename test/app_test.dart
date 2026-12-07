@@ -10,14 +10,14 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
-import 'package:swust_black/data/crypto.dart';
-import 'package:swust_black/data/device_key_store.dart';
-import 'package:swust_black/data/models.dart';
-import 'package:swust_black/data/vault.dart';
-import 'package:swust_black/main.dart';
-import 'package:swust_black/ui/sources_page.dart';
-import 'package:swust_black/ui/state/app_state.dart';
-import 'package:swust_black/ui/theme.dart';
+import 'package:gridnova_campus/data/crypto.dart';
+import 'package:gridnova_campus/data/device_key_store.dart';
+import 'package:gridnova_campus/data/models.dart';
+import 'package:gridnova_campus/data/vault.dart';
+import 'package:gridnova_campus/main.dart';
+import 'package:gridnova_campus/ui/sources_page.dart';
+import 'package:gridnova_campus/ui/state/app_state.dart';
+import 'package:gridnova_campus/ui/theme.dart';
 
 /// 有限帧推进：避免 indeterminate 进度条让 pumpAndSettle 永远等不到静止。
 Future<void> settle(WidgetTester tester, {int frames = 12}) async {
@@ -30,7 +30,7 @@ void main() {
   late Directory tempDir;
 
   setUp(() async {
-    tempDir = await Directory.systemTemp.createTemp('swust_black_ui_');
+    tempDir = await Directory.systemTemp.createTemp('gridnova_campus_ui_');
   });
 
   tearDown(() async {
@@ -58,7 +58,7 @@ void main() {
     await tester.pumpWidget(
       ChangeNotifierProvider<AppState>.value(
         value: state,
-        child: const SwustBlackApp(),
+        child: const GridNovaApp(),
       ),
     );
     await settle(tester);

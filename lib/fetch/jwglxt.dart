@@ -23,7 +23,7 @@ import 'package:html/dom.dart' as dom;
 
 import '../auth/unified_auth.dart';
 import '../debug/debug_recorder.dart';
-import '../core/swust_time.dart';
+import '../core/campus_time.dart';
 import '../data/models.dart';
 import '../net/session.dart';
 import 'adapter.dart';

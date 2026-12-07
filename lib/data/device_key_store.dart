@@ -61,7 +61,7 @@ class DeviceKeyStore implements KeyStore {
   final FlutterSecureStorage _storage;
 
   /// 存储键名。带版本号，便于将来轮换。
-  static const String storageKey = 'swust_black.device_key.v1';
+  static const String storageKey = 'gridnova_campus.device_key.v1';
 
   static final Random _random = Random.secure();
 

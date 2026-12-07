@@ -3,10 +3,10 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:swust_black/data/crypto.dart';
-import 'package:swust_black/data/device_key_store.dart';
-import 'package:swust_black/data/models.dart';
-import 'package:swust_black/data/vault.dart';
+import 'package:gridnova_campus/data/crypto.dart';
+import 'package:gridnova_campus/data/device_key_store.dart';
+import 'package:gridnova_campus/data/models.dart';
+import 'package:gridnova_campus/data/vault.dart';
 
 void main() {
   group('CryptoService', () {
@@ -108,7 +108,7 @@ void main() {
     late Directory tempDir;
 
     setUp(() async {
-      tempDir = await Directory.systemTemp.createTemp('swust_black_vault_');
+      tempDir = await Directory.systemTemp.createTemp('gridnova_campus_vault_');
     });
 
     tearDown(() async {

@@ -59,8 +59,8 @@ test（analyze + test + 凭证扫描）
 | 平台 | 文件名 | 说明 |
 | --- | --- | --- |
 | iOS | `xikexiaogezi-<tag>-ios-unsigned.zip` | **未签名**，需自备证书重签 |
-| Windows | `xikexiaogezi-<tag>-windows.zip` | 解压运行 `swust_black.exe` |
-| Linux | `xikexiaogezi-<tag>-linux.tar.gz` | 解压运行 `bundle/swust_black` |
+| Windows | `xikexiaogezi-<tag>-windows.zip` | 解压运行 `gridnova_campus.exe` |
+| Linux | `xikexiaogezi-<tag>-linux.tar.gz` | 解压运行 `bundle/gridnova_campus` |
 | macOS | `xikexiaogezi-<tag>-macos.zip` | 首次打开需在隐私设置里放行 |
 
 ### 为什么 iOS 是未签名的

@@ -4,7 +4,7 @@
 ///
 /// 项目原来把学校相关的数据散在三个地方：
 ///
-///   * `core/swust_time.dart`——作息时间、校历、法定节假日、时段划分
+///   * `core/campus_time.dart`——作息时间、校历、法定节假日、时段划分
 ///   * `fetch/jwglxt.dart` / `aexp.dart`——教务系统的地址和解析规则
 ///   * `ui/credit_model.dart`——通识选修 5 学分这类学分规则
 ///
@@ -27,7 +27,7 @@
 /// 上层的 `AppState`、课表网格、学分页只认 [SchoolProfile]，不认具体学校。
 library;
 
-import '../core/swust_time.dart';
+import '../core/campus_time.dart';
 import '../data/models.dart';
 import '../fetch/adapter.dart';
 

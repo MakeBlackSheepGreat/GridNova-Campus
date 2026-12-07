@@ -1,4 +1,4 @@
-package cn.swust.black
+package cn.gridnova.campus
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -22,9 +22,9 @@ import androidx.core.app.NotificationManagerCompat
  * 合在一个渠道里就没法单独控制。
  */
 object NotifyChannels {
-    const val CLASS = "swust_class_reminder"
-    const val EXAM = "swust_exam_reminder"
-    const val LIVE = "swust_live_update"
+    const val CLASS = "gridnova_class_reminder"
+    const val EXAM = "gridnova_exam_reminder"
+    const val LIVE = "gridnova_live_update"
 
     /** 创建全部渠道。重复调用无害。 */
     fun ensure(context: Context) {

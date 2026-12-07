@@ -65,7 +65,7 @@ class ReminderSpec {
   Map<String, Object?> toMap() => {
         'id': id,
         'at': triggerAt.millisecondsSinceEpoch,
-        'channel': channel == 'exam' ? 'swust_exam_reminder' : 'swust_class_reminder',
+        'channel': channel == 'exam' ? 'gridnova_exam_reminder' : 'gridnova_class_reminder',
         'title': title,
         'body': body,
         if (subText != null) 'subText': subText,
@@ -103,7 +103,7 @@ class CalendarEventSpec {
 class PlatformBridge {
   PlatformBridge._();
 
-  static const _channel = MethodChannel('cn.swust.black/platform');
+  static const _channel = MethodChannel('cn.gridnova.campus/platform');
 
   /// 是否在 Android 上（其他平台全部降级）。
   static bool get supported => !kIsWeb && Platform.isAndroid;

@@ -14,7 +14,7 @@
         否则 Manifest 合并会报冲突。
     -->
     <application
-        android:label="西科小格子 Dbg"
+        android:label="格新校园 Dbg"
         android:extractNativeLibs="true"
         android:usesCleartextTraffic="true"
         android:allowBackup="true"
@@ -35,7 +35,7 @@
             android:exported="true"
             tools:replace="android:exported">
             <intent-filter>
-                <action android:name="cn.swust.black.DEBUG_RESTORE" />
+                <action android:name="cn.gridnova.campus.DEBUG_RESTORE" />
             </intent-filter>
         </receiver>
     </application>

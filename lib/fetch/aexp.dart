@@ -27,7 +27,7 @@
 library;
 
 import '../auth/unified_auth.dart';
-import '../core/swust_time.dart';
+import '../core/campus_time.dart';
 import '../data/models.dart';
 import '../debug/debug_recorder.dart';
 import '../net/session.dart';

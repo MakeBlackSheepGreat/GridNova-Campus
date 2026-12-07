@@ -1,4 +1,4 @@
-# 西科小格子 v2.5.0
+# 格新校园 v2.5.0
 
 > 西南科技大学本地校园管理中心。以课表为中心，辐射成绩、考试、实验安排。
 > 纯本地存储，无云端、无遥测、无广告。
@@ -110,8 +110,8 @@
 | Android | `*-android-x86_64.apk` | 模拟器 / x86 平板选这个 |
 | Android | `*-android-universal.apk` | 分不清架构就选它，体积最大但一定能跑 |
 | iOS | `*-ios-unsigned.zip` | **未签名**，需要自备证书重签才能装真机 |
-| Windows | `*-windows-x64.zip` | 解压后运行 `swust_black.exe` |
-| Linux | `*-linux-x64.tar.gz` | 解压后运行 `bundle/swust_black` |
+| Windows | `*-windows-x64.zip` | 解压后运行 `gridnova_campus.exe` |
+| Linux | `*-linux-x64.tar.gz` | 解压后运行 `bundle/gridnova_campus` |
 | macOS | `*-macos.zip` | 首次打开需在「系统设置 → 隐私与安全性」里放行 |
 
 ---
@@ -139,4 +139,4 @@ sha256sum *
 **作者**：LiteBlackSheep
 **鸣谢**：年少血热 · 旧梦 · 风吹雨
 **协议**：MIT
-**项目**：https://github.com/MakeBlackSheepGreat/SWUST-Black
+**项目**：https://github.com/MakeBlackSheepGreat/GridNova-Campus

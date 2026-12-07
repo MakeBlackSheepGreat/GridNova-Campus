@@ -22,7 +22,7 @@ plugins {
 //
 // ## 安全性说明
 //
-// 这个 keystore 的密码是公开的，任何人都能拿它签一个「西科小格子」。
+// 这个 keystore 的密码是公开的，任何人都能拿它签一个「格新校园」。
 // 但这不构成风险：
 //   - 不上架商店，不存在「冒充发布」的攻击面
 //   - 应用数据用 AES-256-GCM 加密，密钥在用户设备的系统密钥库里，
@@ -44,7 +44,7 @@ if (keystorePropertiesFile.exists()) {
 // 注意：这里用 rootProject.file() 而不是 file()。
 // file() 相对于「模块目录」，在某些 Gradle 配置阶段解析会失败；
 // rootProject.file() 是显式的、稳定的。
-val bundledKeystore = rootProject.file("app/swust-release.keystore")
+val bundledKeystore = rootProject.file("app/gridnova-release.keystore")
 val hasReleaseKeystore = keystorePropertiesFile.exists() || bundledKeystore.exists()
 
 // 构建时打印一次，方便排查「为什么还是 debug 签名」
@@ -52,12 +52,12 @@ println("[signing] key.properties=${keystorePropertiesFile.exists()} " +
         "bundled=${bundledKeystore.exists()} path=${bundledKeystore.absolutePath} " +
         "→ ${if (hasReleaseKeystore) "release" else "debug"}")
 
-// 内置 keystore 的参数（与 swust-release.keystore 一致）
-val bundledStorePassword = "swustblack2026"
-val bundledKeyAlias = "swust-black"
+// 内置 keystore 的参数（与 gridnova-release.keystore 一致）
+val bundledStorePassword = "gridnovacampus2026"
+val bundledKeyAlias = "gridnova-campus"
 
 android {
-    namespace = "cn.swust.black"
+    namespace = "cn.gridnova.campus"
     compileSdk = flutter.compileSdkVersion
 
     // 显式钉住 NDK 版本，而不是用 flutter.ndkVersion。
@@ -78,7 +78,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "cn.swust.black"
+        applicationId = "cn.gridnova.campus"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
@@ -108,15 +108,15 @@ android {
     buildTypes {
         debug {
             // 调试版与正式版并存：
-            //   debug   → cn.swust.black.debug    （可同时安装，独立的保险库目录）
-            //   release → cn.swust.black
+            //   debug   → cn.gridnova.campus.debug    （可同时安装，独立的保险库目录）
+            //   release → cn.gridnova.campus
             // applicationId 不同意味着两者是完全独立的 App，数据互不干扰。
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
             isDebuggable = true
             isMinifyEnabled = false
 
-            resValue("string", "app_name", "西科小格子 Dbg")
+            resValue("string", "app_name", "格新校园 Dbg")
 
             // 关闭 R8：保留完整符号，堆栈可读，便于定位问题。
             // release 变体单独开启，两者互不影响。

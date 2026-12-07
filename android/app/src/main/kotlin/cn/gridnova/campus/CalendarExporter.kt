@@ -1,4 +1,4 @@
-package cn.swust.black
+package cn.gridnova.campus
 
 import android.Manifest
 import android.content.ContentUris
@@ -14,7 +14,7 @@ import java.util.TimeZone
 /**
  * 课程导出到系统日历。
  *
- * 做法：创建一条专用日历「西科小格子」，所有课程事件写进去。
+ * 做法：创建一条专用日历「格新校园」，所有课程事件写进去。
  * 重新导出时先删掉这条日历再重建——比逐条 diff 简单可靠，
  * 代价是用户如果手动改过某个事件，重导会覆盖。
  *
@@ -22,8 +22,8 @@ import java.util.TimeZone
  */
 object CalendarExporter {
     private const val TAG = "CalendarExport"
-    private const val ACCOUNT = "swust-black@local"
-    private const val CAL_NAME = "西科小格子"
+    private const val ACCOUNT = "gridnova-campus@local"
+    private const val CAL_NAME = "格新校园"
 
     data class CourseEvent(
         val courseName: String,

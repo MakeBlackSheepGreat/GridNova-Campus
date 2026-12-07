@@ -14,7 +14,7 @@
 // 两种解法：给编译器加 /utf-8（改 CMake），或用 \u 转义（改源码）。
 // 这里选后者——不依赖构建配置，任何环境都对。
 static const wchar_t kWindowTitle[] =
-    L"\u897F\u79D1\u5C0F\u683C\u5B50";
+    L"\u683C\u65B0\u6821\u56ED";
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {

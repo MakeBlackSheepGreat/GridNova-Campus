@@ -1,7 +1,9 @@
-name: swust_black
-description: 西科小格子 · 西南科技大学本地校园管理中心
+name: gridnova_campus
+description: 格新校园 · 西南科技大学本地校园管理中心
+repository: https://github.com/MakeBlackSheepGreat/GridNova-Campus
+issue_tracker: https://github.com/MakeBlackSheepGreat/GridNova-Campus/issues
 publish_to: 'none'
-version: 3.10.2+49
+version: 4.0.0+50
 
 environment:
   sdk: ^3.11.0

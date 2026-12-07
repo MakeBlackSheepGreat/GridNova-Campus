@@ -1,0 +1,58 @@
+refactor!: 更名「格新校园」/ GridNova Campus，包名改为 cn.gridnova.campus
+
+BREAKING CHANGE: 包名变更意味着这是一个全新应用，老用户收不到自动
+更新，必须卸载重装。旧版数据需先导出备份再在新版恢复。
+
+## 名称
+
+  中文名    西科小格子 → 格新校园
+  英文名    SWUST Black → GridNova Campus
+  包名      cn.swust.black → cn.gridnova.campus
+  Dart 包   swust_black → gridnova_campus
+  GitHub    SWUST-Black → GridNova-Campus
+  主类      SwustBlackApp → GridNovaApp
+
+## 目录
+
+projects/SWUST-Black → projects/gridnova-campus（.git 完整迁移）
+
+## 原生标识
+
+- Android: applicationId + Kotlin 包路径 cn/swust/black → cn/gridnova/campus
+  （7 个 .kt 文件全部迁移并改 package 声明）
+- iOS: PRODUCT_BUNDLE_IDENTIFIER / CFBundleDisplayName / CFBundleName
+- macOS: PRODUCT_NAME / BUNDLE_IDENTIFIER
+- Windows: 窗口标题 Unicode 字面量
+- Linux: BINARY_NAME / APPLICATION_ID
+
+## 应用内标识
+
+- 通知渠道 3 个: swust_*_reminder → gridnova_*_reminder
+- 日历 account: swust-black@local → gridnova-campus@local
+- MethodChannel: cn.swust.black/platform → cn.gridnova.campus/platform
+- 广播 action: cn.swust.black.DEBUG_RESTORE → cn.gridnova.campus.DEBUG_RESTORE
+- SharedPreferences: swust_reminders → gridnova_reminders
+- 密钥 key: swust_black.device_key.v1 → gridnova_campus.device_key.v1
+- .ics PRODID
+- 签名 keystore 文件名与别名
+
+## 文件重命名
+
+- lib/core/swust_time.dart → lib/core/campus_time.dart
+- lib/school/swust_profile.dart → lib/school/swust_school.dart
+  （保留 swust 因为这是「西南科技大学的学校档案」，不是品牌）
+
+## 文案
+
+欢迎页 SWUST BLACK → GRIDNOVA CAMPUS；关于页、设置页、README 同步。
+LICENSE 版权人改为 LiteBlackSheep。
+
+## 没改
+
+- 学校域名（cas/jwxt/matrix/sjjx/soa.swust.edu.cn）—— 真实外部地址
+- 历史 changelog 里的旧版本名 —— 对已发布版本的事实记录
+
+## 验证
+
+211 测试全过，analyze 无问题。
+APK 实测 package=cn.gridnova.campus.debug、label=格新校园 Dbg、正常启动。

@@ -137,7 +137,7 @@ class _DebugPageState extends State<DebugPage> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    '这是调试版（cn.swust.black.debug）。抓取快照与会话会以明文写入下方目录，'
+                    '这是调试版（cn.gridnova.campus.debug）。抓取快照与会话会以明文写入下方目录，'
                     '仅用于本地排查，不要长期保留。',
                     style: AppTheme.caption.copyWith(
                       color: AppTheme.warning,

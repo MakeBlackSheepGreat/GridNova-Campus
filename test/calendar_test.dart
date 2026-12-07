@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:swust_black/fetch/calendar_fetcher.dart';
+import 'package:gridnova_campus/fetch/calendar_fetcher.dart';
 
 void main() {
   group('校历 PDF 解析', () {
