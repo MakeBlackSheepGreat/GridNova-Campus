@@ -161,6 +161,7 @@ class AppSettings {
     // 点课表空白处进入沉浸：隐藏系统状态栏、顶栏、底栏。
     this.immersiveOnTap = false,
     this.aiEngine = 'rules',
+    this.migrationVersion = 0,
     this.longPressVoice = true,
     this.showScrollIndicator = true,
     // ── 通知 ──
@@ -340,6 +341,12 @@ class AppSettings {
   /// 默认关闭——这是个偏好，不该默认接管用户的点击行为。
   final bool immersiveOnTap;
 
+  /// 已执行过的迁移版本号。
+  ///
+  /// 启动时的数据纠错（补默认数据源、清历史遗留课程）全部跑完一次后，
+  /// 把值写到这里；下次启动看到版本够了就直接跳过，不再每次全量扫一遍。
+  final int migrationVersion;
+
   /// AI 解析引擎：`rules`（规则）/ `needle`（模型，实验性）。
   final String aiEngine;
 
@@ -461,6 +468,7 @@ class AppSettings {
     bool? longPressMenu,
     bool? pullToRefresh,
     bool? immersiveOnTap,
+    int? migrationVersion,
     String? aiEngine,
     bool? longPressVoice,
     bool? showScrollIndicator,
@@ -537,6 +545,7 @@ class AppSettings {
         longPressMenu: longPressMenu ?? this.longPressMenu,
         pullToRefresh: pullToRefresh ?? this.pullToRefresh,
         immersiveOnTap: immersiveOnTap ?? this.immersiveOnTap,
+        migrationVersion: migrationVersion ?? this.migrationVersion,
         aiEngine: aiEngine ?? this.aiEngine,
         longPressVoice: longPressVoice ?? this.longPressVoice,
         showScrollIndicator: showScrollIndicator ?? this.showScrollIndicator,
@@ -604,6 +613,7 @@ class AppSettings {
         'longPressMenu': longPressMenu,
         'pullToRefresh': pullToRefresh,
         'immersiveOnTap': immersiveOnTap,
+        'migrationVersion': migrationVersion,
         'aiEngine': aiEngine,
         'longPressVoice': longPressVoice,
         'showScrollIndicator': showScrollIndicator,
@@ -684,6 +694,7 @@ class AppSettings {
         longPressMenu: json['longPressMenu'] as bool? ?? true,
         pullToRefresh: json['pullToRefresh'] as bool? ?? true,
         immersiveOnTap: json['immersiveOnTap'] as bool? ?? false,
+        migrationVersion: json['migrationVersion'] as int? ?? 0,
         aiEngine: json['aiEngine'] as String? ?? 'rules',
         longPressVoice: json['longPressVoice'] as bool? ?? true,
         showScrollIndicator: json['showScrollIndicator'] as bool? ?? true,

@@ -1,207 +1,200 @@
-# 架构说明
+# 架构
+
+> 这份文档回答一个问题：**想把西科小格子搬到另一所学校，要改哪些地方？**
+
+---
 
 ## 分层
 
 ```
-┌─────────────────────────────────────────────┐
-│ ui/          Flutter 界面（课表为核心）        │
-├─────────────────────────────────────────────┤
-│ ui/state/     AppState：唯一可写入口          │
-├─────────────────────────────────────────────┤
-│ sync/         同步编排（登录 → 抓取 → 合并）    │
-├──────────────────────┬──────────────────────┤
-│ fetch/  适配器与解析   │ data/  模型与仓库      │
-├──────────────────────┼──────────────────────┤
-│ net/    HTTP + Cookie │ data/vault  加密存储    │
-├──────────────────────┴──────────────────────┤
-│ core/  SWUST 作息时间、周次换算                │
-└─────────────────────────────────────────────┘
+lib/
+  core/        平台无关的纯数据与算法（时间、版本号）
+  school/      学校档案 ── 换学校只改这里（新目录）
+  fetch/       教务系统适配器 ── 换教务系统只改这里
+  net/         网络层（会话、加密、RSA）
+  data/        存储层（加密保险库、仓储、模型）
+  sync/        同步编排与提醒
+  ui/          界面
 ```
 
-依赖方向严格向下。`net/` 与 `data/vault` 互不相识，`fetch/` 是唯一同时接触两边的层。
-
-## 关键设计决策
-
-### 1. 为什么没有用数据库
-
-单用户、单学校的个人数据量级是「几百条记录」。引入 SQLite（尤其是 SQLCipher）意味着：
-
-- Android / iOS / Windows / macOS / Linux / 鸿蒙 六套原生依赖
-- 桌面端要自己编 sqlcipher 原生库
-- 加密只能覆盖数据库页，密钥管理仍在应用层，安全性并没有实质提升
-
-改成「整个文档加密成一个 blob」之后：
-
-- 磁盘上**零明文**，连表名和列名都不存在
-- 纯 Dart 实现，六端行为完全一致
-- 备份就是复制一个文件
-
-代价是每次保存要重新加密整个文档。在当前数据量下耗时在毫秒级，可以接受。
-如果未来要存图片或大文件，再拆成「索引库 + 附件库」两级。
-
-### 2. 保险库文件格式
+依赖方向是单向的，上层可以依赖下层，反过来不行：
 
 ```
-offset  size  field
-0       4     magic  "SBLK"
-4       1     version
-5       1     kdfId (1 = PBKDF2-HMAC-SHA256)
-6       4     iterations      ← 大端
-10      1     saltLen
-11      n     salt            ← 16 字节随机
-11+n    1     nonceLen
-12+n    12    nonce
-24+n    1     macLen
-25+n    16    mac
-41+n    4     cipherLen
-45+n    m     cipherText
+ui  →  sync  →  fetch  →  net
+ │      │        │
+ └──────┴────────┴────→  data  →  core
+                │
+                └────→  school  →  core
 ```
 
-把 KDF 参数写进文件头而不是写死，好处是以后可以调高迭代次数而不影响旧文件读取。
+---
 
-### 3. 写入的原子性
+## 两个抽象层，别混
 
-```
-1. 写 vault.sbk.tmp 并 flush
-2. vault.sbk → vault.sbk.bak（轮转）
-3. vault.sbk.tmp → vault.sbk（rename，原子）
-```
+| 层 | 接口 | 回答的问题 | 换它意味着 |
+|---|---|---|---|
+| **学校** | `SchoolProfile` | 这个学校作息怎么排？校历是什么？学分规则是什么？ | 换一所学校 |
+| **教务系统** | `AcademicAdapter` | 课表从哪个接口拿？怎么解析？ | 换一个教务系统 |
 
-任何一步崩溃，磁盘上都还存在一份完整可解密的文件。
+**同一所学校可以有多个教务系统**。西科就是三个：正方新教务（`jwglxt`）、矩阵老教务（`aexp`）、实验教务。它们各自实现 `AcademicAdapter`，但作息、校历、学分规则是共用的，放在 `SchoolProfile` 里。
 
-### 4. 多源合并的冲突策略
+反过来，**换学校不一定换教务系统**——如果另一所也用正方 jwglxt，`JwglxtAdapter` 可以直接复用，只需换 `SchoolProfile`。
 
-| 实体 | 去重键 | 冲突处理 |
-| --- | --- | --- |
-| 学期 | `id`（`2026-2027-1`） | 开学日期以较新的抓取为准 |
-| 课程 | `stableId(学期, 课程名, 教师)` | 字段级补全，空值不覆盖非空值 |
-| 时段 | `课程 + 星期 + 起止节 + 周次集合` | 地点/教师以较新抓取为准 |
-| 成绩 | `stableId(学期, 课程名)` | **后抓取覆盖**（成绩会变，补考重修要生效） |
-| 考试 | `stableId(学期, 课程名)` | 后抓取覆盖 |
+---
 
-`stableId` 用 FNV-1a 对字段做散列，字段间用 `\u0001` 分隔以避免 `['ab','c']` 与 `['a','bc']` 撞车
-（这一点有单元测试守着）。
+## 接一所新学校
 
-### 5. 周次用「集合」而不是「起止 + 单双标志」
+### 1. 写学校档案
 
-教务系统的周次写法极其混乱：`1-16周` / `第1-8周` / `1-16(单)` / `2-16双周` / `3,5,7-9`。
-统一解析成 `Set<int>` 之后，渲染、冲突检测、跨系统比较都变成集合运算，不用任何特殊分支。
-
-落盘时编码成紧凑字符串 `"1-16,18"`，是为了出问题时能直接肉眼核对密文解出来的内容。
-
-### 6. 课表渲染用 Stack 绝对定位
-
-`Table` 表达不了「一节课跨 2 节、另一门课在同一列只占 1 节」这种交错。
-用 `Positioned` + 预计算的纵向偏移：
-
-```
-offsetOfSlot(slot) = Σ_{s<slot} slotHeight  +  分带间隙（第 4、8 节之后）
-```
-
-课程块高度 = `offsetOfSlot(end+1) - offsetOfSlot(start)`。
-同一格有多门课时，按数量横向均分宽度。
-
-### 7. 为什么适配器要做「运行时发现」
-
-矩阵老教务用 ColdFusion 的 `index.cfm?event=模块:动作`，这些名字是学校内部枚举。
-写死路径等于给自己埋雷——学校一改模块名就全废。
-
-所以对结构未知的系统，适配器只做三件事：登录 → 抓门户 → 从页面里的链接自行归纳出功能页。
-表格类型靠表头特征词打分判断（`星期一` 加分 → 课表；`学分/绩点` → 成绩；`考试时间/座位号` → 考试）。
-
-代价是准确率不如硬编码，收益是学校改版后大概率还能用。
-
-## 错误语义
-
-同步不抛裸异常给 UI，而是归类成 `FetchErrorKind`：
-
-| 类型 | 含义 | UI 表现 |
-| --- | --- | --- |
-| `network` | 校园网不可达 / 502 | 提示检查网络与代理 |
-| `auth` | 账号密码错误 | 提示核对密码 |
-| `captcha` | 验证码错误 | 重新弹验证码 |
-| `forbidden` | 会话过期 | 状态标为「需要重新登录」 |
-| `layout` | 页面结构变化 | 如实告知解析失败，不猜数据 |
-
-### 8. 为什么建索引而不是每次全表扫描
-
-课表渲染时 `sessionsAt` 会被调用「每天 × 每页」次（7 天 × 3 页 = 21），
-`courseOf` 则对每条 session 调用一次。不做索引的话，一帧就是几百次全表扫描。
-
-`Repository` 里预建了四个 Map：
+新建 `lib/school/<id>_profile.dart`：
 
 ```dart
-Map<String, List<CourseSession>> _sessionsBySem;   // 按学期分组
-Map<String, Course>              _courseById;      // O(1) 查课程
+class XxSchool extends SchoolProfile {
+  const XxSchool();
+
+  @override
+  String get id => 'xx';                 // 稳定 id，存进数据文件，之后不能改
+  @override
+  String get name => 'XX大学';
+  @override
+  String get shortName => 'XX';
+  @override
+  String get tagline => 'XX大学本地校园管理中心';
+
+  // 认证
+  @override
+  Uri get casBaseUrl => Uri.parse('https://cas.xx.edu.cn');
+  @override
+  String? get vpnHint => null;           // 不需要 VPN 就返回 null
+
+  // 教务系统（已有适配器可直接复用）
+  @override
+  List<SourceKind> get sourceKinds => const [SourceKind.jwglxt];
+
+  // 作息与校历
+  @override
+  Schedule get defaultSchedule => /* 从几点上课、每节多少分钟 */;
+  @override
+  Map<String, TermDate> get calendar => /* '2026-2027-1': (year:..., weeks:...) */;
+  @override
+  List<SwustHoliday> get holidays => /* 法定节假日 */;
+  @override
+  List<PeriodBand> get bands => /* 上午/下午/晚上怎么切 */;
+
+  // 学分规则
+  @override
+  List<GeneralRequirement> get generalRequirements => /* 通识选修之类的校级要求 */;
+
+  // 常用入口
+  @override
+  List<CampusLink> get campusLinks => /* 教务处、图书馆、校园地图 */;
+}
 ```
 
-session 组内**按 (星期, 起始节) 预排序**，`sessionsAt` 不再每次重排。
+### 2. 注册
 
-**失效策略是显式的**：`invalidateIndex()` 在 `merge` 和两处直接改 `document`
-的地方调用。没做自动感知——`document` 是可变对象，无法可靠侦测外部改动，
-显式失效比隐式魔法更可维护。
+`lib/school/swust_profile.dart` 底部的 `registerBuiltinSchools()` 里多一行：
 
-### 9. 为什么用可变静态字段而不是 ThemeExtension
+```dart
+void registerBuiltinSchools() {
+  SchoolRegistry.instance
+    ..register(const SwustSchool())
+    ..register(const XxSchool());   // ← 新增
+}
+```
 
-全项目有 200 多处 `AppTheme.xxx` 的写法。改成 `ThemeExtension` 意味着
-每处都要变成 `Theme.of(context).extension<AppTheme>()!.xxx`，改动面巨大。
+### 3. 写教务系统适配器（如果需要）
 
-当前做法：`AppTheme` 的颜色是**可变静态字段**，切换主题时先调 `apply(brightness)`
-写入新值，再重建整棵树。代价是必须保证 `apply` 在 build 之前调用（`main.dart`
-里已经这样做），收益是 200 多处调用点一行都不用改。
+如果新学校用的教务系统和西科不同，实现 `AcademicAdapter`：
 
-### 10. MD3 色板的简化
+```dart
+class XxJwAdapter implements AcademicAdapter {
+  @override
+  SourceKind get kind => SourceKind.xxJw;
+  @override
+  Set<FetchCapability> get capabilities => {FetchCapability.timetable, ...};
+  @override
+  String get casService => 'https://jw.xx.edu.cn/sso';
+  @override
+  Future<DetectResult> detect(...) async { ... }
+  @override
+  Future<bool> isSessionAlive(...) async { ... }
+  @override
+  Future<FetchBundle> fetchAll(FetchContext ctx, {Semester? semester, bool full = true}) async {
+    // 返回标准化的 FetchBundle —— 上层不关心你从哪个接口、用什么格式拿到的
+  }
+  @override
+  Future<String?> currentTermLabel(...) async { ... }
+}
+```
 
-`Md3Scheme.fromSeed` 不是完整的 HCT 实现——完整版需要引入
-`material_color_utilities`（约 400 KB）。
+然后在 `registerBuiltinAdapters()` 里注册。
 
-本应用只需要「换个种子色整站配色就变」的效果，所以用 HSL 近似：
-保留种子色相，按固定明度阶梯生成，亮暗两套映射到 MD3 角色色。
+### 4. 不用改的地方
 
-语义色（红/绿/橙）**不跟随种子色**——它们的含义必须稳定，
-否则「危险」变成紫色就没人认得出来了。
+- `data/` 全部（加密、仓储、模型）
+- `sync/` 全部（同步编排、提醒）
+- `ui/` 的绝大部分——页面读 `state.school.xxx`，不认具体学校
 
-### 11. 课表时间栏为什么用 Transform 反向补偿
+---
 
-时间栏（1-12 节次与起止时间）在 `_WeekPage` 内部，会跟着 PageView 一起滑走。
+## 数据标准化
 
-试过把它提到 PageView 外面用 `Row(时间栏, Expanded(PageView))`——
-但整个布局是按 `gutterWidth` 算的，改动后出现
-`BOTTOM OVERFLOWED BY 1831 PIXELS`。
+抓回来的东西统一走 `FetchBundle`：
 
-最终方案：不改结构，监听 `_pageController` 算出实时位移，
-时间栏用 `Transform.translate` 反向平移抵消。视觉上固定在左边，
-布局完全不动。
+```dart
+class FetchBundle {
+  final List<Semester> semesters;
+  final List<Course> courses;
+  final List<CourseSession> sessions;    // 星期 + 节次 + 周次
+  final List<GradeRecord> grades;
+  final List<ExamRecord> exams;
+  final List<PlanCourse> planCourses;
+  final List<PlanRequirement> planRequirements;
+  final List<String> warnings;           // 解析过程中的可疑之处
+}
+```
 
-## 测试
+**关键约定**：`CourseSession` 只存「星期 + 起止节次 + 周次集合」，**不存具体日期**。日期由 `Semester.dateOf(week, weekday)` 现算。
 
-169 个测试，覆盖：
+这条约定让课表模型和学校解耦：不管哪个学校，课表都是这个形状。导出 .ics 时也是在导出阶段才把周次展开成具体日期。
 
-**基础数据**
-- 作息时间常量与教务处公示逐条对齐
-- 周次编码/解析（含单双周）、节次解析（含中文数字）
-- 学期周次换算的边界（开学前、末周、跨月）
+`warnings` 是新加的：解析器碰到看不懂的行不要静默丢弃，塞进这里，UI 可以提示「有 3 条数据没解析出来」。
 
-**加密与存储**
-- 加密往返、错误密码、密文篡改、密钥销毁
-- 保险库文件格式、原子写、备份、改密码后旧密码失效
+---
 
-**解析**
-- HTML 网格重建（rowspan/colspan）、课程格子解析、成绩/考试表解析
-- AEXP 分页 URL 构造（第 1 页必须带 currYearterm）
-- 校历 PDF 的日期与周次提取
+## 性能约定
 
-**合并与统计**
-- 多源合并去重、GPA 加权、必修绩点、冲突检测、当前周钳位
-- 空 bundle 不清空已有课表、只给成绩的数据源不清空课表
-- 空学期清理（入学前的学年不应出现）
+改代码时守住这几条，不然会不知不觉变卡：
 
-**索引**
-- 按学期隔离、按天过滤、周次过滤、排序
-- merge 后缓存失效
+### 启动
 
-**真实场景回归**（`regression_test.dart`）
-- 实验课多周次不被去重
-- 校历开学日能覆盖旧推算值
-- 考试倒计时按自然日算（周六看周日应显示 1 天后）
-- 自定义课程的空 weeks 表示每周都有
+- **首帧之后再做非关键工作**。`AppState.init()` 里用 `Future.delayed` 延后提醒重排和自动同步。
+- **迁移要带版本号**。`_ensureDefaults` 靠 `settings.migrationVersion` 判断，跑完一次就不再全量扫 `sources` / `sessions` / `courses`。加新迁移时把 `_migrationVersion` +1。
+
+### 动画
+
+- **高频变化的字段用 `context.select` 自订阅，不要在外层 `watch`**。
+  典型例子：`_SyncBar` 原来从 `HomePage.build` 接 `syncProgress`，同步时每秒十几次更新把整个 home（含四个页面壳）全重建；改成 `_SyncBar` 内部 `select` 后只重建那一条。
+
+- **每个课程块包 `RepaintBoundary`**。横向翻页时只有新滑入的列重绘。
+
+- **滚动列表里别做重计算**。排序、fold 这类操作提到 `State` 字段里缓存，或在数据变更时算一次。
+
+### 判断标准
+
+改完之后在真机上滚一遍课表、等一次同步。如果同步进度条出现时页面掉帧，多半是某个 `watch` 订阅了 `syncProgress` 这条链路。
+
+---
+
+## 已知的技术债
+
+诚实记录，方便以后拆：
+
+| 项 | 位置 | 说明 |
+|---|---|---|
+| `AppState` 1360 行 | `ui/state/app_state.dart` | 巨型 ChangeNotifier，什么都管。拆成「认证/同步/设置/界面状态」四个会更好，但改动面太大 |
+| `jwglxt.dart` 1358 行 | `fetch/jwglxt.dart` | 正方教务的解析逻辑集中在一个文件，可以按「课表/成绩/考试/培养方案」拆 |
+| `theme.dart` 956 行 | `ui/theme.dart` | 用可变静态字段做主题，全项目 200 多处直接读 `AppTheme.xxx`。改用 `ThemeExtension` 更干净，但要动所有调用点 |
+
+这些都是「能跑、逻辑清楚、但文件太大」，不影响正确性。

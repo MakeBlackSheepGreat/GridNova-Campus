@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/swust_time.dart';
+import '../school/school.dart';
 import '../data/models.dart';
 import 'breakpoints.dart';
 import 'state/app_state.dart';
@@ -74,6 +75,7 @@ class _CalendarPageState extends State<CalendarPage> {
             _SemesterList(
               semesters: state.semesters,
               active: state.semester,
+              calendar: state.school.calendar,
               // 点学期 → 月历跳到那个学期的开学月
               onSelect: (start) => setState(
                 () => _month = DateTime(start.year, start.month),
@@ -117,11 +119,15 @@ class _SemesterList extends StatelessWidget {
     required this.semesters,
     this.active,
     required this.onSelect,
+    required this.calendar,
   });
 
   final List<Semester> semesters;
   final Semester? active;
   final ValueChanged<DateTime> onSelect;
+
+  /// 学校档案里的校历（已同步学期之外的补充）。
+  final Map<String, TermDate> calendar;
 
   @override
   Widget build(BuildContext context) {
@@ -139,7 +145,7 @@ class _SemesterList extends StatelessWidget {
       ));
     }
     // 2) 内置校历里还没同步的，补在后面
-    swustCalendar.forEach((id, info) {
+    calendar.forEach((id, info) {
       if (seen.contains(id)) return;
       entries.add(_TermEntry(
         id: id,
@@ -499,7 +505,7 @@ class _HolidayList extends StatelessWidget {
   Widget build(BuildContext context) {
     final now = DateTime.now();
     // 只显示今天之后（含）的
-    final upcoming = swustHolidays
+    final upcoming = context.watch<AppState>().school.holidays
         .where((h) => !h.end.isBefore(DateTime(now.year, now.month, now.day)))
         .toList()
       ..sort((a, b) => a.start.compareTo(b.start));

@@ -14,6 +14,8 @@ import 'package:path_provider/path_provider.dart';
 import '../../core/swust_time.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart';
+import '../../school/school.dart';
+import '../../school/swust_profile.dart';
 import '../../auth/unified_auth.dart';
 import '../../debug/debug_recorder.dart';
 import '../../data/vault.dart';
@@ -35,6 +37,13 @@ class AppState extends ChangeNotifier {
 
   Repository? _repository;
   Repository? get repository => _repository;
+
+  /// 当前学校档案。
+  ///
+  /// 作息、校历、节假日、学分规则、常用入口都从这里取——页面不再直接
+  /// 引用 `swustCalendar` / `swustHolidays` 这些常量。换学校时只需在
+  /// [SchoolRegistry] 里换一个实现，页面一行不用动。
+  SchoolProfile get school => SchoolRegistry.instance.fallback;
 
   /// 全部课程（含自定义）。
   ///
@@ -71,6 +80,7 @@ class AppState extends ChangeNotifier {
   // ───────────────────────────────────────────────────────────
 
   Future<void> init() async {
+    registerBuiltinSchools();
     registerBuiltinAdapters();
     if (_vault == null) {
       _dataDir = await _resolveDir();
@@ -288,9 +298,19 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  bool _ensureDefaults() {
+  /// 当前数据结构版本。
+///
+/// 每加一条启动期迁移就 +1。已经跑到这个版本的库直接跳过 [_ensureDefaults]，
+/// 不再每次冷启动都全量扫 sources / sessions / courses——数据量大了以后
+/// 这个扫描是启动耗时里最不值得的一段。
+static const int _migrationVersion = 1;
+
+bool _ensureDefaults() {
     final repo = _repository;
     if (repo == null) return false;
+    if (repo.document.settings.migrationVersion >= _migrationVersion) {
+      return false;
+    }
     for (final kind in SourceKind.values) {
       if (repo.document.sources.every((s) => s.kind != kind)) {
         repo.upsertSource(defaultAccountFor(kind).copyWith(enabled: false));
@@ -330,6 +350,12 @@ class AppState extends ChangeNotifier {
         repo.invalidateIndex();
         return true;
       }
+    }
+    // 标记迁移完成，下次启动直接跳过。
+    if (!migrated) {
+      repo.document.settings =
+          repo.document.settings.copyWith(migrationVersion: _migrationVersion);
+      return true;
     }
     return migrated;
   }

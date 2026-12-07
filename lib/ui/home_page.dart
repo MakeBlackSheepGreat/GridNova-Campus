@@ -162,8 +162,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final progress = state.syncProgress;
-    final syncing = progress != null;
     final bp = Breakpoint.of(context);
 
     // 内容区（不含底栏）
@@ -187,7 +185,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     SettingsPage(),
                   ],
                 ),
-                if (syncing) _SyncBar(progress: progress),
+                // 有没有进度由它自己判断，这里无条件放进去。
+                const _SyncBar(),
               ],
             ),
           ),
@@ -366,13 +365,21 @@ class _HeaderTitle extends StatelessWidget {
   }
 }
 
+/// 同步进度条。
+///
+/// **自己订阅**进度，而不是从外面把 `progress` 传进来。
+///
+/// 同步时 `syncProgress` 每秒更新十几次，之前它在 `HomePage.build` 里读，
+/// 于是整个 home（含课表、成绩、综合、设置四个页面壳）跟着重建——这是
+/// 同步时最明显的卡顿来源。现在进度变化只重建这个小条。
 class _SyncBar extends StatelessWidget {
-  const _SyncBar({required this.progress});
-
-  final SyncProgress progress;
+  const _SyncBar();
 
   @override
   Widget build(BuildContext context) {
+    final progress =
+        context.select<AppState, SyncProgress?>((s) => s.syncProgress);
+    if (progress == null) return const SizedBox.shrink();
     return Positioned(
       left: 12,
       right: 12,
