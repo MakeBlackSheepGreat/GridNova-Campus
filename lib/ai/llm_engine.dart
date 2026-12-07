@@ -1,0 +1,298 @@
+/// 设备端模型解析：把一句话变成 [AiCommand]。
+///
+/// ## 和规则解析的分工
+///
+/// 规则解析覆盖「明天下午三点开会」这类常见说法，零延迟。
+/// 模型负责规则接不住的部分：「下下周三之前找个下午把材料交了」
+/// 这种带推理、带相对时间的表达。
+///
+/// 顺序是**规则优先、模型兜底**：规则能解析出时间就不叫模型，
+/// 省一次几百毫秒的推理。规则失败才走模型。
+library;
+
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:llamadart/llamadart.dart';
+
+import '../ui/ai_command.dart';
+import 'local_model.dart';
+
+/// 用设备端模型解析自然语言。
+class LlmEngine {
+  LlmEngine._();
+
+  static final LlmEngine instance = LlmEngine._();
+
+  LlamaEngine? _engine;
+  Future<void>? _loading;
+  bool _broken = false;
+
+  /// 模型文件就绪且引擎可以加载。
+  Future<bool> isAvailable() async {
+    if (_broken) return false;
+    return LocalModelStore.instance.isReady();
+  }
+
+  /// 已经加载在内存里（推理不用再等）。
+  bool get isLoaded => _engine != null;
+
+  /// 尝试加载，失败返回 false 而不是抛。
+  ///
+  /// 解析路径上不该因为模型加载失败就整个崩掉——
+  /// 退回规则仍然能给用户一个可用的结果。
+  Future<bool> _tryLoad() async {
+    try {
+      await ensureLoaded();
+      return _engine != null;
+    } catch (e) {
+      debugPrint('[llm] 加载失败，退回规则：$e');
+      return false;
+    }
+  }
+
+  /// 加载模型。重复调用会复用同一次加载。
+  Future<void> ensureLoaded() {
+    final loaded = _engine;
+    if (loaded != null) return Future.value();
+    return _loading ??= _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final f = await LocalModelStore.instance.file();
+      if (!await f.exists()) {
+        throw StateError('模型文件不存在');
+      }
+      final engine = LlamaEngine(LlamaBackend());
+      await engine.setModel(LlamaModel(ModelSource.path(f.path)));
+      _engine = engine;
+    } catch (e) {
+      // 加载失败就把自己标成坏掉，避免每次输入都卡在重试上。
+      _broken = true;
+      _loading = null;
+      rethrow;
+    }
+  }
+
+  /// 释放内存。模型占 500MB 左右，切到后台或用户关掉开关时该放掉。
+  Future<void> dispose() async {
+    final e = _engine;
+    _engine = null;
+    _loading = null;
+    await e?.dispose();
+  }
+
+  /// 解析一句话。
+  ///
+  /// 走「让模型直接吐 JSON」这条路，不走 tool calling。
+  ///
+  /// 原本用的是 [ToolDefinition] + `toolChoice: required`，理论上更优雅——
+  /// 模型给的参数天然是结构化的。但真机实测（Qwen2.5 0.5B）：每次推理都跑
+  /// 了 5~12 秒，然后抛异常退回规则，一次都没成功过。
+  ///
+  /// 0.5B 这个量级对 JSON 工具调用的格式支持很勉强。改成明确要求输出 JSON
+  /// 文本、自己再解析——虽然多了「抠 JSON」这一步，但它真的能出结果。
+  Future<AiCommand> parse(String text, {DateTime? now}) async {
+    final base = now ?? DateTime.now();
+    final byRules = AiCommand.parse(text, now: base);
+
+    // 模型优先，规则兜底——不是反过来。
+    //
+    // 之前写的是「规则先跑，能解析就不烧推理」，实测这条策略是错的：
+    //
+    //   「下周三之前找个下午把实验报告交了」
+    //     → 规则给出 title=「之前找个把实验报告交了」，时间 09:00
+    //
+    // 规则对这句话不是「失败」，而是「自信地给出错误答案」。
+    // 只要它返回 createEvent，模型就永远轮不上，用户看到的仍然是
+    // 那堆被挖掉时间词之后的残渣。
+    //
+    // 所以：选了「本地模型」就该由模型主导，规则只在模型挂了时兜底。
+    final engineLoaded = await _tryLoad();
+    if (!engineLoaded) return byRules;
+
+    final engine = _engine;
+    if (engine == null) return byRules;
+
+    final dateNow = base;
+
+    final session = ChatSession(
+      engine,
+      systemPrompt: _systemPrompt(dateNow),
+    );
+
+    Map<String, dynamic>? parsed;
+    try {
+      final reply = await session.send(text);
+      // 原文留在 logcat 里，解析不对时能直接看出模型给了什么。
+      debugPrint('[llm] 原文：${reply.text.replaceAll('\n', ' ')}');
+      parsed = _extractJson(reply.text);
+    } catch (e) {
+      // 模型出错不该让整个 AI 面板崩掉，退回规则结果。
+      debugPrint('[llm] 推理失败，退回规则：$e');
+      return byRules;
+    }
+
+    if (parsed == null) {
+      debugPrint('[llm] 没从回复里找到 JSON，退回规则');
+      return byRules;
+    }
+    return _toCommand(parsed, dateNow, source: text) ?? byRules;
+  }
+
+  /// 从模型回复里取出第一个 JSON 对象。
+  ///
+  /// 0.5B 模型经常在 JSON 前后加「好的，解析结果如下：」或者裹一层
+  /// ```json 围栏，所以不能直接 jsonDecode 整段。
+  ///
+  /// 按括号配对找，而不是用正则——标题里可能出现 `{`，正则容易切歪。
+  static Map<String, dynamic>? _extractJson(String raw) {
+    final start = raw.indexOf('{');
+    if (start < 0) return null;
+
+    var depth = 0;
+    var inString = false;
+    var escaped = false;
+
+    for (var i = start; i < raw.length; i++) {
+      final ch = raw[i];
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (ch == r'\') {
+        escaped = true;
+        continue;
+      }
+      if (ch == '"') {
+        inString = !inString;
+        continue;
+      }
+      if (inString) continue;
+      if (ch == '{') depth++;
+      if (ch == '}') {
+        depth--;
+        if (depth == 0) {
+          final slice = raw.substring(start, i + 1);
+          try {
+            final decoded = jsonDecode(slice);
+            if (decoded is Map<String, dynamic>) return decoded;
+          } catch (_) {
+            return null;
+          }
+          return null;
+        }
+      }
+    }
+    return null;
+  }
+
+  // ── 提示词与结构 ──────────────────────────────────────────
+
+  static String _systemPrompt(DateTime now) {
+    const names = ['一', '二', '三', '四', '五', '六', '日'];
+    final today =
+        '${now.year}-${_two(now.month)}-${_two(now.day)}（周${names[now.weekday - 1]}）';
+    return '''
+你是日程解析器。把用户的话转成日程，只输出一个 JSON 对象。
+
+今天是 $today，现在 ${_two(now.hour)}:${_two(now.minute)}。
+
+输出格式（不要加任何解释、不要用代码围栏）：
+{"title":"做什么","startTime":"HH:mm","endTime":"HH:mm","location":"地点","remindBeforeMinutes":15}
+
+规则：
+1. title 只写做什么，不要把时间和地点混进去，也不要改写成别的动作。
+   例：「这周五中午去二食堂吃个饭」→ title「吃饭」，location「二食堂」。
+   例：「跟导师在办公室碰一下」→ title「碰一下」，location「办公室」。
+2. 说「下午」「晚上」要换算成 13:00 之后的时刻；没说钟点就用 09:00。
+3. 没说结束就是开始后 1 小时。
+4. 没说地点就填空字符串；没说提醒就填 15。
+5. 不是在描述日程就输出 {"title":""}。
+
+注意：不要输出日期。日期由程序按原话另外计算。
+''';
+  }
+
+  static String _two(int v) => v.toString().padLeft(2, '0');
+
+  /// 把模型给的 JSON 转成 [AiCommand]。
+  ///
+  /// 任何一项解析不出来就返回 null，让调用方退回规则结果——
+  /// 宁可给出「没听懂」，也不要给一个时间错乱的日程。
+  static AiCommand? _toCommand(
+    Map<String, dynamic> p,
+    DateTime now, {
+    String source = '',
+  }) {
+    if (p['isEvent'] == false) return null;
+
+    final title = (p['title'] as String? ?? '').trim();
+    if (title.isEmpty) return null;
+
+    // 日期从**用户原话**算，完全不经过模型。
+    //
+    // 试过让模型输出 dateExpr 再由代码换算，实测 0.5B 连「提取原话里的
+    // 日期说法」都做不好：
+    //
+    //   「下周三之前…」 → 「明天」
+    //   「这周五没课…」 → 「今天」
+    //   「后天上午…」   → 「明天」
+    //
+    // 相对日期的算术是小模型的硬伤，而规则解析这段是确定性的、已经
+    // 被单元测试钉死。所以分工改成：日期归规则，钟点/标题/地点归模型。
+    // 日期和钟点都由规则从原话算，模型只负责「读懂在说什么」。
+    //
+    // 试过让模型输出 dateExpr 再由代码换算，实测 0.5B 连「提取原话里的
+    // 日期说法」都做不好：「下周三」说成「明天」、「这周五」说成「今天」、
+    // 「后天」说成「明天」。钟点同样：说「下午3点」它给 13:00——把
+    // 「下午」当成了固定偏移，无视了「3点」。
+    //
+    // 相对日期和时刻的算术是小模型的硬伤，而规则那段是确定性的、
+    // 已经被单元测试钉死。所以分工是：
+    //   规则 → 日期、钟点
+    //   模型 → 标题、地点（这两件规则做不好，正是上模型的理由）
+    final ruleWhen = AiCommand.resolveWhen(source, now: now);
+    final startAt = ruleWhen ??
+        DateTime(now.year, now.month, now.day, 9);
+
+    // 结束时间也用规则：模型给的常常是「09:00–09:00」这种无效区间。
+    var endAt = startAt.add(const Duration(hours: 1));
+    final modelEnd = _parseTime(p['endTime'] as String?);
+    if (modelEnd != null && modelEnd.hour * 60 + modelEnd.minute >
+        startAt.hour * 60 + startAt.minute) {
+      endAt = DateTime(startAt.year, startAt.month, startAt.day,
+          modelEnd.hour, modelEnd.minute);
+    }
+
+    final loc = (p['location'] as String? ?? '').trim();
+    final remind = (p['remindBeforeMinutes'] as num?)?.toInt();
+
+    return AiCommand(
+      kind: AiKind.createEvent,
+      title: '新建日程',
+      detail: '${startAt.month}/${startAt.day} '
+          '${_two(startAt.hour)}:${_two(startAt.minute)}'
+          ' – ${_two(endAt.hour)}:${_two(endAt.minute)}'
+          '${loc.isEmpty ? '' : ' @$loc'}\n$title',
+      eventTitle: title,
+      location: loc.isEmpty ? null : loc,
+      remindBeforeMinutes: remind,
+      startAt: startAt,
+      endAt: endAt,
+    );
+  }
+
+  static DateTime? _parseTime(String? s) {
+    if (s == null) return null;
+    final m = RegExp(r'(\d{1,2})[:：](\d{2})').firstMatch(s);
+    if (m == null) return null;
+    final h = int.tryParse(m.group(1)!);
+    final mi = int.tryParse(m.group(2)!);
+    if (h == null || mi == null || h < 0 || h > 23 || mi < 0 || mi > 59) {
+      return null;
+    }
+    return DateTime(0, 1, 1, h, mi);
+  }
+}

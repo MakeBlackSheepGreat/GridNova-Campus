@@ -8,11 +8,148 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../ai/llm_engine.dart';
+import '../ai/local_model.dart';
 import '../net/session.dart';
 import '../ui/state/app_state.dart';
 import '../ui/theme.dart';
 import 'debug_recorder.dart';
 
+/// AI 解析自测。
+///
+/// 真机上的模型推理没法用 `flutter test` 验——那会换成 release 变体
+/// 并把应用整个卸掉。放进调试面板是最直接的办法：
+/// 点一下就能看到每句话解析成了什么、花了多久。
+///
+/// 只有 debug 版可见（整个 DebugPage 只在 kDebugMode 下露出）。
+class _AiParseProbe extends StatefulWidget {
+  const _AiParseProbe();
+
+  @override
+  State<_AiParseProbe> createState() => _AiParseProbeState();
+}
+
+class _AiParseProbeState extends State<_AiParseProbe> {
+  /// 规则接不住、但人一听就懂的句子。
+  static const _cases = [
+    '下周三之前找个下午把实验报告交了',
+    '这周五没课，中午去二食堂吃个饭',
+    '后天上午跟导师在办公室碰一下',
+    '明天下午3点开会',
+  ];
+
+  bool _running = false;
+  final List<String> _log = [];
+
+  Future<void> _run() async {
+    setState(() {
+      _running = true;
+      _log.clear();
+    });
+
+    void say(String s) {
+      if (!mounted) return;
+      setState(() => _log.add(s));
+    }
+
+    final ready = await LocalModelStore.instance.isReady();
+    say(ready ? '模型已就绪，开始解析' : '模型未下载，将全部走规则解析');
+
+    if (ready) {
+      final t0 = DateTime.now();
+      try {
+        await LlmEngine.instance.ensureLoaded();
+        say('加载 ${DateTime.now().difference(t0).inMilliseconds}ms');
+      } catch (e) {
+        say('加载失败：$e');
+      }
+    }
+
+    for (final text in _cases) {
+      final t0 = DateTime.now();
+      try {
+        final cmd = await LlmEngine.instance.parse(text);
+        final ms = DateTime.now().difference(t0).inMilliseconds;
+        final at = cmd.startAt;
+        say(
+          '「$text」\n'
+          '  ${ms}ms → ${cmd.eventTitle}\n'
+          '  ${at == null ? '无时间' : '${at.month}/${at.day} ${at.hour}:${at.minute.toString().padLeft(2, '0')}'}'
+          '${cmd.location == null ? '' : '  @${cmd.location}'}',
+        );
+      } catch (e) {
+        say('「$text」→ 失败：$e');
+      }
+    }
+
+    if (mounted) setState(() => _running = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainer,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: AppTheme.outline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.psychology_outlined,
+                  size: 16, color: AppTheme.textSecondary),
+              const SizedBox(width: 8),
+              Text('AI 解析自测',
+                  style: AppTheme.body.copyWith(
+                      fontSize: 13, fontWeight: FontWeight.w600)),
+              const Spacer(),
+              TextButton(
+                onPressed: _running ? null : _run,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                ),
+                child: Text(_running ? '解析中…' : '开始',
+                    style: const TextStyle(fontSize: 12.5)),
+              ),
+            ],
+          ),
+          if (_log.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            for (final line in _log)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  line,
+                  style: AppTheme.caption.copyWith(
+                    fontSize: 10.5,
+                    height: 1.5,
+                    color: AppTheme.textSecondary,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+          ] else
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                '跑四句规则接不住的话，看模型解析成什么、花多久。',
+                style: AppTheme.caption.copyWith(
+                  fontSize: 10.5,
+                  height: 1.5,
+                  color: AppTheme.textTertiary,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
 class DebugPage extends StatefulWidget {
   const DebugPage({super.key});
 
@@ -122,6 +259,8 @@ class _DebugPageState extends State<DebugPage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
+          const _AiParseProbe(),
+          const SizedBox(height: 14),
           // 标记：这是调试版
           Container(
             padding: const EdgeInsets.all(14),

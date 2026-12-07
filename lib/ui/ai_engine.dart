@@ -12,20 +12,22 @@
 /// 上层（AI 面板、长按语音）不该关心用的是哪一种，所以抽这层接口。
 /// 换引擎只改 [AiEngines.active]，UI 一行不动。
 ///
-/// ## Needle
+/// ## 为什么不是 Needle
 ///
-/// [cactus-compute/needle](https://github.com/cactus-compute/needle) 是
-/// 一个 26M（Needle 1）/ 45M（Needle 2）的工具调用模型，输出就是
-/// 「调哪个函数、参数是什么」的 JSON，正好对上我们这个场景。
+/// [cactus-compute/needle](https://github.com/cactus-compute/needle) 的思路
+/// 完全对——14MB、专做工具调用和结构化抽取。但它只有 Cactus 自家的原生
+/// 推理引擎，Windows/Linux 没有官方支持，而这个应用要跑五端。
 ///
-/// 但接它需要原生推理引擎（Cactus 的 libcactus.so / xcframework），
-/// 四端各一套，Windows 和 Linux 目前没有官方支持。所以这一版：
+/// 现在用的是 **Qwen2.5-0.5B-Instruct（GGUF）** + llamadart：
 ///
-///   * 接口留好，[NeedleEngine] 存在但 [NeedleEngine.isReady] 恒为 false；
-///   * 设置页能选，选不到引擎时自动回落到规则解析并提示；
-///   * 真要接的时候，只需实现 [NeedleEngine.parse]。
+///   * GGUF 走 llama.cpp，五端都支持；
+///   * 纯 Dart 调用，不用自己写四套原生桥；
+///   * 468MB，按需下载，不进安装包。
+///
+/// 见 lib/ai/local_model.dart 与 lib/ai/llm_engine.dart。
 library;
 
+import '../ai/llm_engine.dart';
 import 'ai_command.dart';
 
 /// 引擎类型。
@@ -33,8 +35,8 @@ enum AiEngineKind {
   /// 规则解析（默认，零依赖）。
   rules('规则解析', '本地正则匹配，零延迟'),
 
-  /// Needle 模型（实验性，需要额外下载）。
-  needle('Needle 模型', '设备端推理，能理解更自由的说法');
+  /// 设备端模型（需要额外下载）。
+  local('本地模型', 'Qwen2.5 0.5B，能理解更自由的说法');
 
   const AiEngineKind(this.label, this.description);
   final String label;
@@ -72,31 +74,52 @@ class RulesEngine implements AiEngine {
   Future<AiCommand> parse(String text) async => AiCommand.parse(text);
 }
 
-/// Needle 引擎占位。
+/// 设备端模型引擎。
 ///
-/// 真正接上需要：
-///   1. 把 `needle2.cact`（13.7 MB）下载到应用目录；
-///   2. 通过 Cactus 的 `libcactus.so` / `xcframework` 加载并推理；
-///   3. 把模型的 JSON 输出映射成 [AiCommand]。
+/// 真正的推理在 [LlmEngine] 里；这里只负责把「引擎是否可用」
+/// 翻译成设置页要的状态。
 ///
-/// 第 2 步是四套原生桥，Windows/Linux 官方还没支持，所以这一版先不接。
-/// 保留这个类是为了让设置页的选项有真实落点，而不是摆个假开关。
-class NeedleEngine implements AiEngine {
-  const NeedleEngine();
+/// 注意 [isReady] 是异步的（要检查磁盘上的模型文件），而界面用的是
+/// 同步 getter——所以状态由 [refresh] 预先查好放进来，界面读缓存。
+class LocalLlmEngine implements AiEngine {
+  LocalLlmEngine();
+
+  bool _ready = false;
+  String _reason = '模型还没下载';
 
   @override
-  AiEngineKind get kind => AiEngineKind.needle;
+  AiEngineKind get kind => AiEngineKind.local;
 
   @override
-  bool get isReady => false;
+  bool get isReady => _ready;
 
   @override
-  String get unavailableReason =>
-      '这个平台还没有 Needle 推理引擎，暂时用规则解析';
+  String get unavailableReason => _ready ? '' : _reason;
+
+  /// 重新检查并返回是否可用。
+  Future<bool> refreshAndCheck() async {
+    await refresh();
+    return _ready;
+  }
+
+  /// 重新检查模型文件。设置页打开时调一次。
+  Future<void> refresh() async {
+    try {
+      final ok = await LlmEngine.instance.isAvailable();
+      _ready = ok;
+      _reason = ok ? '' : '模型还没下载，去「本地模型」里下载后可用';
+    } catch (e) {
+      _ready = false;
+      _reason = '检查模型失败：$e';
+    }
+  }
 
   @override
-  Future<AiCommand> parse(String text) async =>
-      throw UnsupportedError('Needle 引擎尚未接入');
+  Future<AiCommand> parse(String text) async {
+    if (!_ready) await refresh();
+    if (!_ready) return AiCommand.parse(text);
+    return LlmEngine.instance.parse(text);
+  }
 }
 
 /// 引擎注册表。
@@ -104,11 +127,16 @@ class AiEngines {
   AiEngines._();
 
   static const rules = RulesEngine();
-  static const needle = NeedleEngine();
+
+  /// 有状态（要缓存模型可用性），所以是单例不是 const。
+  static final local = LocalLlmEngine();
 
   /// 按名字取引擎，认不出来就给规则引擎。
+  ///
+  /// 旧版本存的 `needle` 也映射到本地模型——那次改名只是换了实现，
+  /// 语义没变，没必要让用户的设置被重置。
   static AiEngine byName(String? name) {
-    if (name == AiEngineKind.needle.name) return needle;
+    if (name == AiEngineKind.local.name || name == 'needle') return local;
     return rules;
   }
 

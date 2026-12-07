@@ -137,6 +137,24 @@ class AiCommand {
     return hasExam && hasQuery;
   }
 
+  /// 把「明天」「下周三」「12月9日」这类说法换算成具体日期。
+  ///
+  /// 专门给模型引擎用：日期算术不交给 0.5B 模型。
+  /// 实测它会把「下周三」算成明天、「这周五」算成今天——
+  /// 相对日期的推算是小模型的弱项，而这段代码是确定性的。
+  static DateTime? resolveDay(String text, {DateTime? now}) {
+    final dt = AiCommand._parseDateTime(text, now ?? DateTime.now());
+    return dt == null ? null : DateTime(dt.year, dt.month, dt.day);
+  }
+
+  /// 把「明天下午3点」整句换算成具体时刻（日期 + 钟点）。
+  ///
+  /// 和 [resolveDay] 一样是给模型引擎用的：日期和钟点的**算术**都不交给
+  /// 小模型。实测 0.5B 会把「下午3点」写成 13:00（把「下午」当成固定
+  /// 偏移，忽略了「3点」）。
+  static DateTime? resolveWhen(String text, {DateTime? now}) =>
+      AiCommand._parseDateTime(text, now ?? DateTime.now());
+
   // ── 时间解析 ──────────────────────────────────────────────
 
   /// 从文本里解析出时间点。解析不出返回 null。
@@ -198,9 +216,21 @@ class AiCommand {
     // 时间点
     final tm = RegExp(r'(\d{1,2})\s*[点:：时]\s*(半|\d{1,2})?').firstMatch(t);
     if (tm == null) {
-      // 只有日期没有时间，默认早 9 点
-      if (dayFound) return DateTime(day.year, day.month, day.day, 9);
-      return null;
+      if (!dayFound) return null;
+      // 只有日期、没有具体钟点。
+      //
+      // 原来一律给 9:00，于是「下周三之前找个下午把材料交了」被排到
+      // 早上 9 点——「下午」这个信息被丢掉了。这里按时段给个合理默认。
+      if (t.contains('晚上') || t.contains('傍晚') || t.contains('夜')) {
+        return DateTime(day.year, day.month, day.day, 19);
+      }
+      if (t.contains('下午')) {
+        return DateTime(day.year, day.month, day.day, 14);
+      }
+      if (t.contains('中午')) {
+        return DateTime(day.year, day.month, day.day, 12);
+      }
+      return DateTime(day.year, day.month, day.day, 9);
     }
 
     var hour = int.parse(tm.group(1)!);

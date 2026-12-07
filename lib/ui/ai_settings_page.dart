@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../ai/local_model.dart';
 import 'ai_engine.dart';
 import 'breakpoints.dart';
 import 'state/app_state.dart';
@@ -15,8 +16,32 @@ Future<void> showAiSettingsPage(BuildContext context) {
   );
 }
 
-class AiSettingsPage extends StatelessWidget {
+class AiSettingsPage extends StatefulWidget {
   const AiSettingsPage({super.key});
+
+  @override
+  State<AiSettingsPage> createState() => _AiSettingsPageState();
+}
+
+class _AiSettingsPageState extends State<AiSettingsPage> {
+  /// 模型是否可用，向上提到页面级。
+  ///
+  /// 之前这个状态只活在 [LocalModelCard] 里，下载完它自己 setState 了，
+  /// 但上面的「解析引擎」卡片不会重建——于是模型下载好了、
+  /// 选项还是灰的「模型还没下载」。
+  bool _modelReady = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+  }
+
+  Future<void> _check() async {
+    final ok = await AiEngines.local.refreshAndCheck();
+    if (!mounted) return;
+    setState(() => _modelReady = ok);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -38,17 +63,22 @@ class AiSettingsPage extends StatelessWidget {
             Breakpoint.of(context).pagePadding,
             32,
           ),
-          children: const [
-            _SectionLabel('解析引擎'),
-            _EngineCard(),
-            SizedBox(height: 16),
-            _SectionLabel('能力'),
-            _CapabilityCard(),
-            SizedBox(height: 16),
-            _SectionLabel('语音'),
-            _VoiceCard(),
-            SizedBox(height: 16),
-            _PrivacyNote(),
+          children: [
+            const _SectionLabel('解析引擎'),
+            _EngineCard(modelReady: _modelReady),
+            const SizedBox(height: 16),
+            const _SectionLabel('本地模型'),
+            LocalModelCard(onChanged: (ready) {
+              if (mounted) setState(() => _modelReady = ready);
+            }),
+            const SizedBox(height: 16),
+            const _SectionLabel('能力'),
+            const _CapabilityCard(),
+            const SizedBox(height: 16),
+            const _SectionLabel('语音'),
+            const _VoiceCard(),
+            const SizedBox(height: 16),
+            const _PrivacyNote(),
           ],
         ),
       ),
@@ -56,6 +86,286 @@ class AiSettingsPage extends StatelessWidget {
   }
 }
 
+/// 本地模型的管理卡片：下载、进度、删除。
+///
+/// 模型 468MB，不进安装包，所以这块是用户真正会用到的地方——
+/// 得让他看清「要下多少」「下到哪了」「占多少盘」。
+class LocalModelCard extends StatefulWidget {
+  const LocalModelCard({super.key, this.onChanged});
+
+  /// 模型可用性变了（下载完成 / 被删掉）。
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  State<LocalModelCard> createState() => _LocalModelCardState();
+}
+
+class _LocalModelCardState extends State<LocalModelCard> {
+  bool _checking = true;
+  bool _ready = false;
+  int _bytes = 0;
+
+  bool _downloading = false;
+  double? _progress;
+  CancelToken? _cancel;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    final store = LocalModelStore.instance;
+    final ready = await store.isReady();
+    final bytes = await store.downloadedBytes();
+    if (!mounted) return;
+    setState(() {
+      _checking = false;
+      _ready = ready;
+      _bytes = bytes;
+    });
+    // 让引擎那边同步状态，并把结果交给页面——
+    // 否则上面的「解析引擎」卡片不知道自己该不该亮。
+    final engineReady = await AiEngines.local.refreshAndCheck();
+    if (mounted) {
+      setState(() {});
+      widget.onChanged?.call(engineReady);
+    }
+  }
+
+  Future<void> _download() async {
+    setState(() {
+      _downloading = true;
+      _progress = null;
+      _error = null;
+      _cancel = CancelToken();
+    });
+
+    try {
+      await LocalModelStore.instance.download(
+        cancel: _cancel,
+        onProgress: (p) {
+          if (!mounted) return;
+          setState(() {
+            _progress = p.fraction;
+            _bytes = p.received;
+          });
+        },
+      );
+      if (!mounted) return;
+      setState(() => _downloading = false);
+      await _refresh();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _downloading = false;
+        _error = '$e';
+      });
+    }
+  }
+
+  Future<void> _delete() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('删除本地模型？', style: TextStyle(fontSize: 17)),
+        content: const Text(
+          '模型文件会被删掉，之后想用需要重新下载。',
+          style: TextStyle(fontSize: 13.5, height: 1.6),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await LocalModelStore.instance.delete();
+    await _refresh();
+  }
+
+  static String _mb(int bytes) =>
+      '${(bytes / 1024 / 1024).toStringAsFixed(1)} MB';
+
+  @override
+  Widget build(BuildContext context) {
+    const spec = kDefaultLocalModel;
+
+    if (_checking) {
+      return _Shell(children: const [
+        Padding(
+          padding: EdgeInsets.all(16),
+          child: SizedBox(
+            height: 18,
+            width: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+      ]);
+    }
+
+    return _Shell(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 13, 14, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.memory_rounded,
+                      size: 19, color: AppTheme.textSecondary),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              spec.label,
+                              style: AppTheme.body.copyWith(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(width: 7),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 5, vertical: 1),
+                              decoration: BoxDecoration(
+                                color: (_ready ? AppTheme.accent : AppTheme.textTertiary)
+                                    .withValues(alpha: 0.13),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                _ready ? '已下载' : spec.sizeText,
+                                style: AppTheme.caption.copyWith(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w600,
+                                  color: _ready
+                                      ? AppTheme.accent
+                                      : AppTheme.textTertiary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          spec.note,
+                          style: AppTheme.caption.copyWith(
+                            fontSize: 10.5,
+                            height: 1.5,
+                            color: AppTheme.textTertiary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              if (_downloading) ...[
+                const SizedBox(height: 12),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: _progress,
+                    minHeight: 5,
+                    backgroundColor: AppTheme.outline,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Text(
+                      _progress == null
+                          ? '正在连接…'
+                          : '${(_progress! * 100).toStringAsFixed(1)}%  ·  ${_mb(_bytes)}',
+                      style: AppTheme.caption.copyWith(
+                        fontSize: 10.5,
+                        color: AppTheme.textTertiary,
+                      ),
+                    ),
+                    const Spacer(),
+                    TextButton(
+                      onPressed: () => _cancel?.cancel(),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(0, 30),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                      ),
+                      child: const Text('取消',
+                          style: TextStyle(fontSize: 12)),
+                    ),
+                  ],
+                ),
+              ],
+              if (_error != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  '下载失败：$_error',
+                  style: AppTheme.caption.copyWith(
+                    fontSize: 10.5,
+                    height: 1.5,
+                    color: AppTheme.danger,
+                  ),
+                ),
+              ],
+              if (!_downloading) ...[
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    if (!_ready)
+                      FilledButton.tonal(
+                        onPressed: _download,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 34),
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                        ),
+                        child: Text('下载模型 (${spec.sizeText})',
+                            style: const TextStyle(fontSize: 12.5)),
+                      )
+                    else
+                      TextButton.icon(
+                        onPressed: _delete,
+                        icon: const Icon(Icons.delete_outline_rounded,
+                            size: 16),
+                        label: Text('删除 (${_mb(_bytes)})',
+                            style: const TextStyle(fontSize: 12.5)),
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppTheme.danger,
+                          minimumSize: const Size(0, 34),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                      ),
+                    if (_ready) ...[
+                      const SizedBox(width: 6),
+                      Text(
+                        '已就绪',
+                        style: AppTheme.caption.copyWith(
+                          fontSize: 11,
+                          color: AppTheme.accent,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
 class _SectionLabel extends StatelessWidget {
   const _SectionLabel(this.text);
   final String text;
@@ -107,7 +417,15 @@ class _Divider extends StatelessWidget {
 
 /// 引擎选择。
 class _EngineCard extends StatelessWidget {
-  const _EngineCard();
+  const _EngineCard({required this.modelReady});
+
+    /// 由页面传下来。模型卡片下载完后会更新它，
+    /// 这样「本地模型」这一行才会从灰变亮。
+  final bool modelReady;
+
+  /// 模型行用页面传下来的状态，其余用引擎自己的。
+  bool? forceReadyOf(AiEngineKind kind) =>
+      kind == AiEngineKind.local ? modelReady : null;
 
   @override
   Widget build(BuildContext context) {
@@ -122,9 +440,11 @@ class _EngineCard extends StatelessWidget {
             kind: kind,
             selected: current.kind == kind,
             engine: AiEngines.byName(kind.name),
+            forceReady: kind == AiEngineKind.local ? modelReady : null,
             onTap: () {
               final target = AiEngines.byName(kind.name);
-              if (!target.isReady) {
+              final usable = forceReadyOf(kind) ?? target.isReady;
+              if (!usable) {
                 ScaffoldMessenger.of(context)
                   ..hideCurrentSnackBar()
                   ..showSnackBar(SnackBar(
@@ -147,6 +467,7 @@ class _EngineRow extends StatelessWidget {
     required this.selected,
     required this.engine,
     required this.onTap,
+    this.forceReady,
   });
 
   final AiEngineKind kind;
@@ -154,9 +475,12 @@ class _EngineRow extends StatelessWidget {
   final AiEngine engine;
   final VoidCallback onTap;
 
+  /// 非 null 时覆盖 [engine.isReady]。
+  final bool? forceReady;
+
   @override
   Widget build(BuildContext context) {
-    final disabled = !engine.isReady;
+    final disabled = !(forceReady ?? engine.isReady);
     final color = disabled ? AppTheme.textTertiary : AppTheme.textPrimary;
 
     return InkWell(
@@ -199,7 +523,7 @@ class _EngineRow extends StatelessWidget {
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
-                            '未接入',
+                            disabled ? '需下载' : '',
                             style: AppTheme.caption.copyWith(
                               fontSize: 9,
                               fontWeight: FontWeight.w600,

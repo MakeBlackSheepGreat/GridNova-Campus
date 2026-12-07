@@ -24,6 +24,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../ai_command.dart';
+import '../ai_engine.dart';
 
 /// 底栏中间的 AI 精灵球。
 class AiOrb extends StatefulWidget {
@@ -386,8 +387,33 @@ class _AiSheetState extends State<_AiSheet> {
   }
 
   void _parse(String text) {
-    setState(() => _result = AiCommand.parse(text));
+    // 规则解析是同步的，先在本地立刻出结果——输入框每敲一个字都会调
+    // 这里，不能等模型。
+    final quick = AiCommand.parse(text);
+    setState(() => _result = quick);
+
+    // 规则接不住时才请模型出手。模型慢（几百毫秒到几秒），所以
+    // 异步补一次；回来时如果输入框已经变了就丢弃这次结果。
+    if (quick.kind != AiKind.unknown && quick.startAt != null) return;
+    if (AiEngines.resolve(_engineName).kind != AiEngineKind.local) return;
+
+    final token = ++_parseToken;
+    AiEngines.local.parse(text).then((cmd) {
+      if (!mounted || token != _parseToken) return;
+      if (cmd.kind == AiKind.unknown) return;
+      if (_controller.text.trim() != text.trim()) return;
+      setState(() => _result = cmd);
+    }).catchError((_) {
+      // 模型出错保持规则结果，不打扰用户。
+    });
   }
+
+  /// 丢弃过期模型结果的序号。
+  int _parseToken = 0;
+
+  /// 当前选中的引擎名。
+  String get _engineName =>
+        context.read<AppState>().aiEngine;
 
   Future<void> _execute() async {
     final cmd = _result;
