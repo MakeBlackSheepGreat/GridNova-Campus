@@ -14,6 +14,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../core/campus_time.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart';
+import '../../school/degree_courses.dart';
 import '../../school/school.dart';
 import '../../school/swust_school.dart';
 import '../../auth/unified_auth.dart';
@@ -82,6 +83,9 @@ class AppState extends ChangeNotifier {
   Future<void> init() async {
     registerBuiltinSchools();
     registerBuiltinAdapters();
+    // 学位课名单是静态数据，读一次全局可用。没有内置文件时退化成空
+    // 目录，成绩页也就不标「学位课」——不猜。
+    await DegreeCourseCatalog.load();
     if (_vault == null) {
       _dataDir = await _resolveDir();
       _vault = Vault(directory: _dataDir!);

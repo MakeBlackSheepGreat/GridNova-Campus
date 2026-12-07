@@ -663,18 +663,15 @@ class GradeRecord {
   final String? remark;
   final Provenance? provenance;
 
-  /// 是否可能是学位课。
-  ///
-  /// 教务系统**没有**「学位课」这个字段，只给必修 / 限选 / 任选三种性质。
-  /// 这里按「必修 + 专业类」推断——这是西南科技大学学位课的主要构成，
-  /// 但不等于官方名单（公共必修里的高数、大英通常也是学位课）。
-  ///
-  /// UI 上标注为「学位课（推断）」，不写成确定结论。
-  bool get isDegreeCourse {
-    final t = courseType ?? '';
-    // 必修且不是纯公共课，才可能是学位课
-    return t.contains('必修') && !(remark ?? '').contains('公共');
-  }
+  // 「学位课」判断已移出本类。
+  //
+  // 原来这里有个 `isDegreeCourse` getter，按「必修 + 备注不含公共」推断。
+  // 但 `remark` 实际上几乎总是空，条件退化成「是必修就算学位课」——
+  // 标出来的「学位」标签比真实名单多得多。
+  //
+  // 教务系统本身没有学位课字段，官方名单只存在于各学院培养方案里。
+  // 所以判断改成由 DegreeCourseCatalog 查内置名单驱动（见
+  // lib/school/degree_courses.dart），没有数据就不标。
 
   /// 是否通过。
   bool get passed {

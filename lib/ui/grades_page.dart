@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../data/models.dart';
 import '../data/repository.dart';
+import '../school/degree_courses.dart';
 import 'state/app_state.dart';
 import 'exams_page.dart';
 import 'credit_model.dart';
@@ -652,12 +653,12 @@ class _GradeRow extends StatelessWidget {
                       const SizedBox(width: 6),
                       _MiniTag(text: grade.courseType!, color: AppTheme.textTertiary),
                     ],
-                    // 学位课标识。教务系统没有这个字段，按「必修」推断，
-                    // 所以文案写成「学位」而不是「学位课」——
-                    // 避免让用户以为这是官方名单。
-                    if (grade.isDegreeCourse) ...[
+                    // 学位课标识。只在内置了官方名单且命中时才标——
+                    // 教务系统给不出这个字段，靠「必修」猜会把普通必修
+                    // 也算进去。没有名单就不标，宁缺勿滥。
+                    if (DegreeCourseCatalog.instance.isDegreeCourse(grade)) ...[
                       const SizedBox(width: 6),
-                      _MiniTag(text: '学位', color: AppTheme.accent),
+                      _MiniTag(text: '学位课', color: AppTheme.accent),
                     ],
                   ],
                 ),
