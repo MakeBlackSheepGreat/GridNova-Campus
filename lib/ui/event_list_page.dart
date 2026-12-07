@@ -151,6 +151,27 @@ class _EventRow extends StatelessWidget {
     return '$s–$e';
   }
 
+  /// 时间 · 地点 · 提醒，一行把要素说全。
+  ///
+  /// 以前只有时间和地点，用户看不出这条日程会不会响——
+  /// 得点进编辑器才知道提醒设成了什么。
+  String get _metaLine {
+    final parts = <String>[_timeRange];
+    if (event.location != null && event.location!.isNotEmpty) {
+      parts.add('@${event.location!}');
+    }
+    final m = event.remindBeforeMinutes;
+    if (m != null) parts.add(_remindText(m));
+    return parts.join(' · ');
+  }
+
+  static String _remindText(int m) {
+    if (m <= 0) return '准时提醒';
+    if (m < 60) return '提前 $m 分钟';
+    if (m % 60 == 0) return '提前 ${m ~/ 60} 小时';
+    return '提前 ${m ~/ 60}h${m % 60}m';
+  }
+
   @override
   Widget build(BuildContext context) {
     final accent = AppTheme.accent;
@@ -239,10 +260,7 @@ class _EventRow extends StatelessWidget {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          event.location == null ||
-                                  event.location!.isEmpty
-                              ? _timeRange
-                              : '$_timeRange · @${event.location!}',
+                          _metaLine,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTheme.caption.copyWith(

@@ -41,6 +41,7 @@ class AiCommand {
     this.hint = '',
     this.eventTitle = '',
     this.location,
+    this.remindBeforeMinutes,
     this.startAt,
     this.endAt,
   });
@@ -61,6 +62,12 @@ class AiCommand {
 
   /// 地点。抽不到时为 null——不猜，让用户在编辑器里补。
   final String? location;
+
+  /// 提前多少分钟提醒。
+  ///
+  /// 用户没说就默认 15 分钟——「记下来」的目的多半是别忘，
+  /// 默认不提醒等于建了个不会响的备忘录。
+  final int? remindBeforeMinutes;
 
   final DateTime? startAt;
   final DateTime? endAt;
@@ -92,14 +99,17 @@ class AiCommand {
     if (dt != null) {
       final place = _extractLocation(text);
       final title = _extractEventTitle(text, place: place);
+      final remind = _parseRemind(text);
       final end = dt.add(const Duration(hours: 1));
       final where = place == null ? '' : ' @$place';
+      final bell = remind == null ? '' : '\n🔔 ${_remindText(remind)}';
       return AiCommand(
         kind: AiKind.createEvent,
         title: '新建日程',
-        detail: '${_fmtDate(dt)} ${_fmtTime(dt)} – ${_fmtTime(end)}$where\n$title',
+        detail: '${_fmtDate(dt)} ${_fmtTime(dt)} – ${_fmtTime(end)}$where$bell\n$title',
         eventTitle: title,
         location: place,
+        remindBeforeMinutes: remind,
         startAt: dt,
         endAt: end,
       );
@@ -216,6 +226,50 @@ class AiCommand {
     return DateTime(day.year, day.month, day.day, hour, minute);
   }
 
+  // ── 提醒解析 ──────────────────────────────────────────────
+
+  /// 用户明确说了「提前 N 分钟/小时提醒」才返回对应分钟数。
+  ///
+  /// 没说就返回 null——由调用方决定默认值（编辑器里是 15 分钟）。
+  /// 这里不替用户假设，因为「不用提醒」也是常见选择。
+  static int? _parseRemind(String t) {
+    // 明确说不要提醒
+    if (RegExp(r'不(用|要|需)?提醒').hasMatch(t) ||
+        t.contains('别提醒')) {
+      return null;
+    }
+
+    // 提前 N 分钟 / N 小时 / N 天
+    final m = RegExp(
+      r'提前\s*(\d{1,3}|半)\s*(分钟|分|小时|钟头|天)',
+    ).firstMatch(t);
+    if (m != null) {
+      final raw = m.group(1)!;
+      final unit = m.group(2)!;
+      final n = raw == '半' ? 0.5 : double.tryParse(raw);
+      if (n == null || n <= 0) return null;
+      final minutes = unit == '天'
+          ? (n * 1440).round()
+          : (unit == '小时' || unit == '钟头')
+              ? (n * 60).round()
+              : n.round();
+      return minutes > 0 && minutes <= 7 * 1440 ? minutes : null;
+    }
+
+    // 「开会前提醒我」这种没给具体数字的，用默认 15 分钟。
+    if (t.contains('提醒')) return 15;
+
+    return null;
+  }
+
+  /// 提醒时长的中文说法。和编辑器里的文案保持一致。
+  static String _remindText(int m) {
+    if (m <= 0) return '准时提醒';
+    if (m < 60) return '提前 $m 分钟提醒';
+    if (m % 60 == 0) return '提前 ${m ~/ 60} 小时提醒';
+    return '提前 ${m ~/ 60} 小时 ${m % 60} 分提醒';
+  }
+
   // ── 地点解析 ──────────────────────────────────────────────
 
   /// 从文本里抽地点。抽不到返回 null。
@@ -277,6 +331,13 @@ class AiCommand {
     s = s.replaceAll(RegExp(r'\d{1,2}月\d{1,2}[日号]'), '');
     s = s.replaceAll(RegExp(r'(上午|下午|中午|晚上|傍晚|凌晨|早上)'), '');
     s = s.replaceAll(RegExp(r'\d{1,2}\s*[点:：时]\s*(半|\d{1,2})?'), '');
+    // 提醒表达也不能留在标题里，否则会变成「抽签提前30分钟提醒」。
+    s = s.replaceAll(
+      RegExp(r'，?\s*提前\s*(\d{1,3}|半)\s*(分钟|分|小时|钟头|天)\s*(提醒我?|叫我)?'),
+      '',
+    );
+    s = s.replaceAll(RegExp(r'[，,]?\s*(不(用|要|需)?提醒|别提醒)(我)?'), '');
+    s = s.replaceAll(RegExp(r'[，,]?\s*(到时候)?提醒我?一下?'), '');
     s = s.replaceAll(RegExp(r'[@＠]'), ' ');
     s = s.replaceAll(RegExp(r'^(要|去|在|到|往|有|安排|添加|新建|加个|加一个)+'), '');
     s = s.replaceAll(RegExp(r'^(要|去|在|到|往|有|安排|添加|新建|加个|加一个)+'), '');
@@ -310,6 +371,7 @@ class AiCommand {
           startAt: startAt!,
           endAt: endAt!,
           location: location,
+          remindBeforeMinutes: remindBeforeMinutes,
         );
       case AiKind.queryExam:
         return state.hasAnyExam;

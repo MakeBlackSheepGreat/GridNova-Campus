@@ -145,8 +145,39 @@ class ReminderService {
       }
     }
 
+    // ── 自建日程提醒 ──
+    //
+    // 之前这里只有课程和考试，用户自己加的日程建完就是死的——
+    // 「明天11点去东八抽签」记下来也不会响。
+    for (final event in repo.document.calendarEvents) {
+      final before = event.remindBeforeMinutes;
+      if (before == null) continue;
+
+      final trigger = event.startAt.subtract(Duration(minutes: before));
+      if (trigger.isBefore(now) || trigger.isAfter(until)) continue;
+      if (_inQuietHours(trigger, quietHoursEnabled, quietStart, quietEnd)) {
+        continue;
+      }
+
+      final when = before <= 0 ? '现在开始' : '$before 分钟后开始';
+      specs.add(ReminderSpec(
+        id: 'event|${event.id}'.hashCode,
+        triggerAt: trigger,
+        channel: 'event',
+        title: '${event.title} · $when',
+        body: [
+          if (event.location != null && event.location!.isNotEmpty)
+            event.location!,
+          '${_two(event.startAt.hour)}:${_two(event.startAt.minute)}',
+        ].join(' · '),
+        subText: '日程提醒',
+      ));
+    }
+
     return specs;
   }
+
+  static String _two(int v) => v.toString().padLeft(2, '0');
 
   /// 某节课在指定日期的开始时刻。
   static DateTime? _sessionStart(

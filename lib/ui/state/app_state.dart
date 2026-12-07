@@ -989,6 +989,7 @@ bool _ensureDefaults() {
     required DateTime startAt,
     required DateTime endAt,
     String? location,
+    int? remindBeforeMinutes,
   }) async {
     final repo = _repository;
     if (repo == null) return false;
@@ -1000,9 +1001,13 @@ bool _ensureDefaults() {
       location: (location == null || location.trim().isEmpty)
           ? null
           : location.trim(),
+      remindBeforeMinutes: remindBeforeMinutes,
     ));
     notifyListeners();
     await _vault?.save();
+    // 日程也可能带提醒。之前这里不重排，导致「建了日程但不响」——
+    // 上课提醒靠同步触发重排，自建日程没有同步这一步。
+    if (remindBeforeMinutes != null) await rescheduleReminders();
     return true;
   }
 
@@ -1010,9 +1015,16 @@ bool _ensureDefaults() {
   Future<void> removeCalendarEvent(String id) async {
     final repo = _repository;
     if (repo == null) return;
+    final removed = repo.document.calendarEvents
+        .where((e) => e.id == id)
+        .map((e) => e.remindBeforeMinutes)
+        .toList();
     repo.document.calendarEvents.removeWhere((e) => e.id == id);
     notifyListeners();
     await _vault?.save();
+    // 删掉的日程如果排过提醒，必须重排一次把它撤掉，
+    // 否则闹钟还在原生侧挂着，到点照样响。
+    if (removed.any((m) => m != null)) await rescheduleReminders();
   }
 
   /// 是否拿到了培养方案数据。

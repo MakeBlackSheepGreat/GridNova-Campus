@@ -56,16 +56,26 @@ class ReminderSpec {
   final int id;
   final DateTime triggerAt;
 
-  /// `class` 或 `exam`。
+  /// `class` / `exam` / `event`。
   final String channel;
   final String title;
   final String body;
   final String? subText;
 
+  /// Dart 侧的短名映射到原生渠道 id。
+  ///
+  /// 三个渠道分开是因为用户可能想保留考试提醒、关掉每节课的提醒，
+  /// 或者反过来——合在一个渠道里就没法单独控制。
+  static const Map<String, String> _channelIds = {
+    'class': 'gridnova_class_reminder',
+    'exam': 'gridnova_exam_reminder',
+    'event': 'gridnova_event_reminder',
+  };
+
   Map<String, Object?> toMap() => {
         'id': id,
         'at': triggerAt.millisecondsSinceEpoch,
-        'channel': channel == 'exam' ? 'gridnova_exam_reminder' : 'gridnova_class_reminder',
+        'channel': _channelIds[channel] ?? 'gridnova_class_reminder',
         'title': title,
         'body': body,
         if (subText != null) 'subText': subText,

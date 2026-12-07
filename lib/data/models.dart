@@ -1083,6 +1083,7 @@ class CalendarEvent {
     required this.startAt,
     required this.endAt,
     this.location,
+    this.remindBeforeMinutes,
     this.note,
   });
 
@@ -1090,6 +1091,11 @@ class CalendarEvent {
   final String title;
   final DateTime startAt;
   final DateTime endAt;
+
+  /// 提前多少分钟提醒。null 表示不提醒。
+  ///
+  /// 0 是合法值（「到点提醒」），所以不能用 0 表示关闭。
+  final int? remindBeforeMinutes;
 
   /// 地点，如「东八」「图书馆」。
   ///
@@ -1105,6 +1111,8 @@ class CalendarEvent {
         'startAt': startAt.toIso8601String(),
         'endAt': endAt.toIso8601String(),
         if (location != null) 'location': location,
+        if (remindBeforeMinutes != null)
+          'remindBeforeMinutes': remindBeforeMinutes,
         if (note != null) 'note': note,
       };
 
@@ -1116,6 +1124,7 @@ class CalendarEvent {
         endAt: DateTime.tryParse(j['endAt'] as String? ?? '') ??
             DateTime.now(),
         location: j['location'] as String?,
+        remindBeforeMinutes: (j['remindBeforeMinutes'] as num?)?.toInt(),
         note: j['note'] as String?,
       );
 }

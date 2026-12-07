@@ -606,6 +606,30 @@ class _MyEvents extends StatelessWidget {
 
   final List<CalendarEvent> events;
 
+  static String _hm(DateTime d) =>
+      '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+  /// 标题下面那行：地点 + 提醒。两样都没有就整行不画。
+  static String _subLine(CalendarEvent e) {
+    final parts = <String>[];
+    if (e.location != null && e.location!.isNotEmpty) {
+      parts.add('@${e.location!}');
+    }
+    final m = e.remindBeforeMinutes;
+    if (m != null) {
+      if (m <= 0) {
+        parts.add('准时提醒');
+      } else if (m < 60) {
+        parts.add('提前 $m 分钟');
+      } else if (m % 60 == 0) {
+        parts.add('提前 ${m ~/ 60} 小时');
+      } else {
+        parts.add('提前 ${m ~/ 60}h${m % 60}m');
+      }
+    }
+    return parts.join(' · ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final sorted = [...events]..sort((a, b) => a.startAt.compareTo(b.startAt));
@@ -640,26 +664,40 @@ class _MyEvents extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: AppTheme.body.copyWith(fontSize: 13),
                         ),
-                        if (e.location != null && e.location!.isNotEmpty)
-                          Text(
-                            '@${e.location!}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTheme.caption.copyWith(
-                              fontSize: 10.5,
-                              color: AppTheme.textTertiary,
-                            ),
+                        if (_subLine(e).isNotEmpty)
+                          Row(
+                            children: [
+                              if (e.remindBeforeMinutes != null) ...[
+                                Icon(Icons.notifications_active_outlined,
+                                    size: 10,
+                                    color: AppTheme.textTertiary),
+                                const SizedBox(width: 3),
+                              ],
+                              Expanded(
+                                child: Text(
+                                  _subLine(e),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTheme.caption.copyWith(
+                                    fontSize: 10.5,
+                                    color: AppTheme.textTertiary,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                       ],
                     ),
                   ),
                   Text(
+                    // 带结束时间。原来只有开始时刻，「11:30」看不出
+                    // 这条日程持续多久。
                     '${e.startAt.month}/${e.startAt.day} '
-                    '${e.startAt.hour.toString().padLeft(2, '0')}:'
-                    '${e.startAt.minute.toString().padLeft(2, '0')}',
+                    '${_hm(e.startAt)}–${_hm(e.endAt)}',
                     style: AppTheme.caption.copyWith(
                       fontSize: 10.5,
                       color: AppTheme.textTertiary,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ],

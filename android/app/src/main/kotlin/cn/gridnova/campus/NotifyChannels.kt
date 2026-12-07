@@ -13,9 +13,10 @@ import androidx.core.app.NotificationManagerCompat
 /**
  * 通知渠道与构建工具。
  *
- * 三个渠道分开：
+ * 四个渠道分开：
  *   - 上课提醒：普通优先级，可关闭
  *   - 考试提醒：高优先级，带声音
+ *   - 日程提醒：自建日程，普通优先级
  *   - 实时活动：低优先级，静默常驻（Android 16 Live Updates）
  *
  * 分开是因为用户可能想保留考试提醒但关掉每节课的提醒，
@@ -24,6 +25,7 @@ import androidx.core.app.NotificationManagerCompat
 object NotifyChannels {
     const val CLASS = "gridnova_class_reminder"
     const val EXAM = "gridnova_exam_reminder"
+    const val EVENT = "gridnova_event_reminder"
     const val LIVE = "gridnova_live_update"
 
     /** 创建全部渠道。重复调用无害。 */
@@ -49,6 +51,17 @@ object NotifyChannels {
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 description = "考试当天与开考前推送"
+                enableVibration(true)
+            }
+        )
+
+        nm.createNotificationChannel(
+            NotificationChannel(
+                EVENT,
+                "日程提醒",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "自己加的日程开始前推送"
                 enableVibration(true)
             }
         )

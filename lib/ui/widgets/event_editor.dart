@@ -45,6 +45,9 @@ class _EventEditorSheetState extends State<_EventEditorSheet> {
   late final TextEditingController _title;
   late final TextEditingController _location;
   late DateTime _date;
+
+  /// 提前多少分钟提醒。null = 不提醒。
+  int? _remind;
   late TimeOfDay _start;
   late TimeOfDay _end;
 
@@ -57,12 +60,16 @@ class _EventEditorSheetState extends State<_EventEditorSheet> {
     if (e != null) {
       _title = TextEditingController(text: e.title);
       _location = TextEditingController(text: e.location ?? '');
+      _remind = e.remindBeforeMinutes;
       _date = DateTime(e.startAt.year, e.startAt.month, e.startAt.day);
       _start = TimeOfDay(hour: e.startAt.hour, minute: e.startAt.minute);
       _end = TimeOfDay(hour: e.endAt.hour, minute: e.endAt.minute);
     } else {
       _title = TextEditingController();
       _location = TextEditingController();
+      // 新建默认提前 15 分钟——「记下来」的目的多半是别忘，
+      // 默认不提醒等于建了个备忘录。用户可改成不提醒。
+      _remind = 15;
       final d = widget.date ?? DateTime.now();
       _date = DateTime(d.year, d.month, d.day);
       // 默认排在上午 9 点——最像「临时加一件事」的时段。
@@ -115,6 +122,78 @@ class _EventEditorSheetState extends State<_EventEditorSheet> {
     });
   }
 
+  /// 提醒时间的展示文案。
+  String get _remindLabel {
+    final m = _remind;
+    if (m == null) return '不提醒';
+    if (m <= 0) return '准时提醒';
+    if (m < 60) return '提前 $m 分钟';
+    if (m % 60 == 0) return '提前 ${m ~/ 60} 小时';
+    return '提前 ${m ~/ 60} 小时 ${m % 60} 分';
+  }
+
+  Future<void> _pickRemind() async {
+    // 用 -1 表示「不提醒」：null 在 showModalBottomSheet 的返回值里
+    // 和「用户点了外面取消」没法区分。
+    const options = <(int, String)>[
+      (-1, '不提醒'),
+      (0, '准时提醒'),
+      (5, '提前 5 分钟'),
+      (15, '提前 15 分钟'),
+      (30, '提前 30 分钟'),
+      (60, '提前 1 小时'),
+      (120, '提前 2 小时'),
+      (1440, '提前 1 天'),
+    ];
+
+    final current = _remind ?? -1;
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      // 八个选项在窄屏上会顶出底部（实测溢出 3.6px），
+      // 所以给高度上限并让内容可滚。
+      builder: (sheetContext) => Container(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.62,
+        ),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 4, bottom: 8),
+                child: Text('提醒时间',
+                    style: AppTheme.title.copyWith(fontSize: 15)),
+              ),
+              for (final o in options)
+                ListTile(
+                  dense: true,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                  selected: current == o.$1,
+                  title: Text(o.$2,
+                      style: AppTheme.body.copyWith(fontSize: 14)),
+                  trailing: current == o.$1
+                      ? Icon(Icons.check_rounded,
+                          size: 18, color: AppTheme.accent)
+                      : null,
+                  onTap: () => Navigator.of(sheetContext).pop(o.$1),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked == null) return;
+    setState(() => _remind = picked < 0 ? null : picked);
+  }
+
   static int _toMin(TimeOfDay t) => t.hour * 60 + t.minute;
 
   /// 24 小时制固定两位，比 Material 的本地化格式短，一行放得下。
@@ -155,6 +234,7 @@ class _EventEditorSheetState extends State<_EventEditorSheet> {
       startAt: startAt,
       endAt: endAt,
       location: _location.text,
+      remindBeforeMinutes: _remind,
     );
 
     if (!mounted) return;
@@ -285,6 +365,15 @@ class _EventEditorSheetState extends State<_EventEditorSheet> {
                   borderSide: BorderSide(color: AppTheme.accent),
                 ),
               ),
+            ),
+            const SizedBox(height: 12),
+
+            // 提醒
+            _Row(
+              icon: Icons.notifications_none_rounded,
+              label: '提醒',
+              value: _remindLabel,
+              onTap: _pickRemind,
             ),
             const SizedBox(height: 12),
 
