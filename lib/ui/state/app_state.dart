@@ -371,7 +371,11 @@ bool _ensureDefaults() {
 
   Semester? get semester => _repository?.activeSemester;
 
-  Schedule get schedule => _repository?.schedule ?? Schedule.swust;
+  /// 当前作息。
+  ///
+  /// 兜底值取学校档案的默认作息，不再硬编码 `Schedule.swust`——
+  /// 否则换学校时这条兜底会悄悄把作息拉回西科的时间表。
+  Schedule get schedule => _repository?.schedule ?? school.defaultSchedule;
 
   int get currentWeek => _repository?.currentWeek() ?? 1;
 
