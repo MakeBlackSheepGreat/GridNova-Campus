@@ -318,19 +318,13 @@ class SettingsPage extends StatelessWidget {
             _Tile(
               icon: Icons.favorite_outline_rounded,
               title: '鸣谢',
-              subtitle: '年少血热 · 旧梦 · 风吹雨',
+              subtitle: '年少血热 · 旧梦 · 风吹雨 · 玉',
             ),
           ],
         ),
       ],
     );
   }
-
-  static   
-
-  
-
-  
 
   /// 数据源入口的副标题：手机号 + 上次同步时间。
   String _syncSubtitle(AppState state) {
