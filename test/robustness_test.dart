@@ -13,6 +13,7 @@ import 'package:gridnova_campus/school/school.dart';
 import 'package:gridnova_campus/school/swust_school.dart';
 import 'package:gridnova_campus/ui/credit_model.dart';
 import 'package:gridnova_campus/ui/timetable_grid.dart';
+import 'package:gridnova_campus/ui/widgets/ambient_background.dart';
 
 void main() {
   // 2026-08-31 是周一。
@@ -303,6 +304,49 @@ void main() {
       ]);
       expect(st.earned, 0);
       expect(r.matches('任意课程', '任意类别'), isFalse);
+    });
+  });
+
+  group('玻璃不透明度映射', () {
+    // 这里锁的是「滑杆必须全程有效」这条约定。
+    // 之前直接 clamp(0.30, 0.38)，滑杆 40% 以上整段被压成 38%，
+    // 用户拖到 100% 画面毫无变化。
+
+    test('滑杆全程单调递增，没有平台期', () {
+      var prev = -1.0;
+      for (var v = 0.30; v <= 1.0001; v += 0.05) {
+        final a = glassAlphaFor(v, dark: false);
+        expect(a, greaterThan(prev), reason: '在 $v 处没有增长');
+        prev = a;
+      }
+    });
+
+    test('相邻 10% 之间的差距足够明显（肉眼可辨）', () {
+      for (var v = 0.30; v < 0.95; v += 0.10) {
+        final a = glassAlphaFor(v, dark: false);
+        final b = glassAlphaFor(v + 0.10, dark: false);
+        // 0.05 的 alpha 差在浅色底上约等于 8~12 个色阶，可辨。
+        expect(b - a, greaterThan(0.04), reason: '$v → ${v + 0.10} 差距过小');
+      }
+    });
+
+    test('浅色主题上限不超过 0.52（否则光斑透不出来）', () {
+      expect(glassAlphaFor(1.0, dark: false), closeTo(0.52, 0.001));
+    });
+
+    test('浅色主题下限 0.16，玻璃仍有一点厚度', () {
+      expect(glassAlphaFor(0.30, dark: false), closeTo(0.16, 0.001));
+    });
+
+    test('深色主题区间是 0.20~0.56', () {
+      expect(glassAlphaFor(0.30, dark: true), closeTo(0.20, 0.001));
+      expect(glassAlphaFor(1.00, dark: true), closeTo(0.56, 0.001));
+    });
+
+    test('超出范围的输入被安全夹住，不抛异常', () {
+      expect(glassAlphaFor(0.0, dark: false), closeTo(0.16, 0.001));
+      expect(glassAlphaFor(-1.0, dark: false), closeTo(0.16, 0.001));
+      expect(glassAlphaFor(5.0, dark: false), closeTo(0.52, 0.001));
     });
   });
 

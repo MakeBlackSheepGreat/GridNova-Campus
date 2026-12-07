@@ -411,7 +411,13 @@ class _TimetablePageState extends State<TimetablePage>
         // 抢横向拖动，导致 PageView 完全翻不动。
         Expanded(
           child: Container(
-            color: AppTheme.bg,
+            // 玻璃模式下必须透明，否则整片课表区被一层实色盖住——
+            // 底栏玻璃下方就没有任何「可透的东西」，看起来是块白板。
+            //
+            // 这是玻璃效果看起来「怪」的结构性原因：AmbientBackground
+            // 的光斑确实画了（顶部能看到蓝色），但课表区这一层把它
+            // 全遮了，于是底栏透出来的永远是纯背景色。
+            color: state.glassEffect ? Colors.transparent : AppTheme.bg,
             // 外面再包一层 GestureDetector 兜底：课块里的 InkWell 会参与
             // 手势竞技场，某些情况下把横滑吃掉。这里用 translucent
             // 让空白区域的手势一定落到这里，直接驱动 PageController。

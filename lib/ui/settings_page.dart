@@ -12,6 +12,7 @@ import 'package:provider/provider.dart';
 import '../debug/debug_page.dart';
 import '../debug/debug_recorder.dart';
 import '../data/vault.dart';
+import 'glass_page.dart';
 import 'state/app_state.dart';
 import 'sources_page.dart';
 import 'ai_settings_page.dart';
@@ -92,6 +93,22 @@ class SettingsPage extends StatelessWidget {
               subtitle:
                   '${state.md3Theme.label} · ${_themeLabel(state.themeMode)}',
               onTap: () => showThemePage(context),
+            ),
+            _Divider(),
+            // 玻璃效果是「看起来什么样」，归外观。
+            //
+            // 之前放在「交互 → 手势与动效」里——它管的是预测性返回、
+            // 边界回弹、长按菜单这些「点一下会发生什么」，玻璃显然不是。
+            // 想找玻璃开关的人会先在外观里找，找不到再往下翻，
+            // 这个路径本身就不对。
+            _Tile(
+              icon: Icons.blur_on_rounded,
+              title: '玻璃质感',
+              subtitle: state.glassEffect
+                  ? '液态玻璃 · 模糊 ${state.glassBlur.toStringAsFixed(0)}'
+                      ' · 不透明 ${(state.glassOpacity * 100).toStringAsFixed(0)}%'
+                  : '已关闭 · 使用实色底',
+              onTap: () => showGlassPage(context),
             ),
             _Divider(),
             Padding(

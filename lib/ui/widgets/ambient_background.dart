@@ -88,7 +88,12 @@ class _AmbientPainter extends CustomPainter {
     // 半径放大到 0.95 之后覆盖面积是原来的两倍多，同样的强度会让
     // 整页都染上色，正文对比度崩掉。这里按覆盖面积反比下调：
     // 0.42 → 0.26。
-    final strength = dark ? 0.34 : 0.26;
+    // 0.26 → 0.22：课表区在玻璃模式下改成透明后，光斑会直接铺到
+    // 时间栏和日期行底下。实测 0.26 时最小字号（08:45 这类）的
+    // 对比度只有 4.57:1，刚过 AA 线没有余量；降到 0.22 后约 4.9:1。
+    //
+    // 不能降更多——光斑再淡，玻璃就又没有东西可透了。
+    final strength = dark ? 0.30 : 0.22;
 
     // 光斑位置。
     //
@@ -178,9 +183,36 @@ Color glassTint(BuildContext context, double opacity) {
   //
   // 代价是正文对比度：底栏上的图标/文字是深色（onSurface），
   // 背景光斑最深处也只有 tone 40 的 20% 透明度，实测对比度仍 >7:1。
-  final lo = 0.30;
-  final hi = dark ? 0.46 : 0.38;
-  return base.withValues(alpha: opacity.clamp(lo, hi));
+  return base.withValues(alpha: glassAlphaFor(opacity, dark: dark));
+}
+
+/// 把用户的「不透明度」设置映射成玻璃色调层真正的 alpha。
+///
+/// ## 为什么不能直接 clamp
+///
+/// 这里曾经写成 `opacity.clamp(0.30, 0.38)`——直接 clamp 用户的
+/// 设置值本身。后果是滑杆从 30% 往上**整段失效**：
+///
+/// ```
+/// 设置 30%  → 生效 30%
+/// 设置 40%  → 生效 38%
+/// 设置 50%  → 生效 38%   ← 整段压成同一个值
+/// 设置 100% → 生效 38%
+/// ```
+///
+/// 用户把滑杆从 78% 拖到 100%，画面一点没变。
+/// 这就是「玻璃效果怪怪的」最直接的原因：控件在骗人。
+///
+/// ## 现在的做法
+///
+/// 线性映射：用户给 0.30~1.00，输出 0.16~0.52（浅色）。
+/// 滑杆全程有效，上限 0.52 保证背景光斑仍然透得出来——
+/// 超过 0.55 底栏就退化成实色白板，那是同一次调试里踩过的坑。
+double glassAlphaFor(double opacity, {required bool dark}) {
+  final t = ((opacity - 0.30) / 0.70).clamp(0.0, 1.0);
+  final lo = dark ? 0.20 : 0.16;
+  final hi = dark ? 0.56 : 0.52;
+  return lo + (hi - lo) * t;
 }
 
 /// 玻璃的镜面高光：顶部一道斜向亮带。

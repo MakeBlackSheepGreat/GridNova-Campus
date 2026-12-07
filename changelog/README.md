@@ -8,6 +8,7 @@ CI 在打 tag 时按这个名字读取，作为 GitHub Release 的正文。
 
 | 版本 | 摘要 |
 |---|---|
+| [v4.2.0](RELEASE_NOTES_v4.2.0.md) | 修玻璃质感：预览背景硬边圆糊成一坨、不透明度滑杆整段失效、玻璃错放在交互页、课表区盖住背景光斑。 |
 | [v4.1.1](RELEASE_NOTES_v4.1.1.md) | 作息兜底从硬编码 Schedule.swust 改成走学校档案。 |
 | [v4.1.0](RELEASE_NOTES_v4.1.0.md) | 修收集表剩下的三条真 Bug：其他学期点「回本周」跳到该学期最后一周、跨带课程格子比同带高 8px、通识选修 5 学分从来没在界面上出现过。 |
 | [v4.0.2](RELEASE_NOTES_v4.0.2.md) | v4.0.1 的 Release 产物还叫 xikexiaogezi-v4.0.1-android-arm64-v8a.… |
