@@ -1252,6 +1252,9 @@ bool _ensureDefaults() {
     notifyListeners();
   }
 
+  /// 手动固定的周次。null 表示按开学日期自动推算。
+  int? get manualWeek => _repository?.document.settings.manualWeek;
+
   Future<void> setManualWeek(int? week) async {
     final repo = _repository;
     if (repo == null) return;

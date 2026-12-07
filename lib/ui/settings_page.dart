@@ -9,7 +9,6 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../data/models.dart';
 import '../debug/debug_page.dart';
 import '../debug/debug_recorder.dart';
 import '../data/vault.dart';
@@ -32,7 +31,6 @@ class SettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final sem = state.semester;
     final settings = state.repository?.document.settings ?? const AppSettings();
 
     return ListView(
@@ -75,46 +73,8 @@ class SettingsPage extends StatelessWidget {
           ),
         ],
 
-        // 学期
-        const SectionLabel('学期'),
-        _Card(
-          children: [
-            _Tile(
-              icon: Icons.school_outlined,
-              title: '当前学期',
-              subtitle: sem?.name ?? '未设置',
-              onTap: () => _pickSemester(context, state),
-            ),
-            _Divider(),
-            _Tile(
-              icon: Icons.event_available_outlined,
-              title: '开学日期（第 1 周周一）',
-              subtitle: sem == null ? '未设置' : _formatDate(sem.startDate),
-              onTap: sem == null ? null : () => _pickStartDate(context, state, sem),
-            ),
-            _Divider(),
-            _Tile(
-              icon: Icons.timelapse_rounded,
-              title: '学期总周数',
-              subtitle: '${sem?.totalWeeks ?? 20} 周',
-              onTap: sem == null ? null : () => _pickTotalWeeks(context, state, sem),
-            ),
-            _Divider(),
-            _Tile(
-              icon: Icons.today_rounded,
-              title: '当前周',
-              subtitle: settings.manualWeek != null
-                  ? '手动固定为第 ${settings.manualWeek} 周'
-                  : '按开学日期自动推算（第 ${state.currentWeek} 周）',
-              trailing: settings.manualWeek != null
-                  ? TextButton(
-                      onPressed: () => state.setManualWeek(null),
-                      child: const Text('恢复自动', style: TextStyle(fontSize: 12)),
-                    )
-                  : null,
-            ),
-          ],
-        ),
+        // 学期配置（当前学期/开学日期/总周数/当前周）已移到
+        // 课表页设置里——它直接决定课表怎么排，和课表是一体的。
 
         // 外观：主题与全局字号是全局设置，作用于整个应用，
         // 所以放设置页而不是课表页。课表页只管课表自己的参数。
@@ -320,132 +280,11 @@ class SettingsPage extends StatelessWidget {
     );
   }
 
-  static String _formatDate(DateTime d) => '${d.year} 年 ${d.month} 月 ${d.day} 日';
+  static   
 
-  Future<void> _pickSemester(BuildContext context, AppState state) async {
-    final semesters = state.semesters;
-    if (semesters.isEmpty) return;
+  
 
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) => Container(
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-        ),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(left: 4, bottom: 12),
-              child: Text('选择学期', style: AppTheme.title.copyWith(fontSize: 16)),
-            ),
-            ...semesters.map((s) {
-              final active = s.id == state.semester?.id;
-              return ListTile(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                selected: active,
-                selectedTileColor: AppTheme.accent.withValues(alpha: 0.1),
-                title: Text(s.name, style: AppTheme.body.copyWith(fontSize: 14)),
-                subtitle: Text(
-                  '第 1 周：${_formatDate(s.startDate)} · 共 ${s.totalWeeks} 周',
-                  style: AppTheme.caption.copyWith(fontSize: 11),
-                ),
-                trailing: active ? Icon(Icons.check_rounded, size: 18, color: AppTheme.accent) : null,
-                onTap: () async {
-                  Navigator.of(sheetContext).pop();
-                  await state.setActiveSemester(s.id);
-                },
-              );
-            }),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _pickStartDate(BuildContext context, AppState state, Semester sem) async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: sem.startDate,
-      firstDate: DateTime(2015),
-      lastDate: DateTime(2040),
-      helpText: '选择第 1 周周一',
-      builder: (context, child) => Theme(
-        data: Theme.of(context).copyWith(
-          datePickerTheme: DatePickerThemeData(
-            backgroundColor: AppTheme.surfaceHigh,
-            surfaceTintColor: Colors.transparent,
-          ),
-        ),
-        child: child ?? const SizedBox.shrink(),
-      ),
-    );
-    if (picked == null) return;
-    // 对齐到当周周一。
-    final monday = picked.subtract(Duration(days: picked.weekday - 1));
-    await state.updateSemester(sem.copyWith(startDate: DateTime(monday.year, monday.month, monday.day)));
-  }
-
-  Future<void> _pickTotalWeeks(BuildContext context, AppState state, Semester sem) async {
-    final value = await showModalBottomSheet<int>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) => Container(
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-        ),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: Text('学期总周数', style: AppTheme.title.copyWith(fontSize: 16)),
-            ),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                for (final w in [16, 17, 18, 19, 20, 21, 22, 24])
-                  GestureDetector(
-                    onTap: () => Navigator.of(sheetContext).pop(w),
-                    child: Container(
-                      width: 58,
-                      height: 46,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: w == sem.totalWeeks
-                            ? AppTheme.accent.withValues(alpha: 0.18)
-                            : AppTheme.surface,
-                        borderRadius: BorderRadius.circular(11),
-                        border: Border.all(
-                          color: w == sem.totalWeeks ? AppTheme.accent : AppTheme.outline,
-                        ),
-                      ),
-                      child: Text(
-                        '$w',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: w == sem.totalWeeks ? AppTheme.accent : AppTheme.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-    if (value == null) return;
-    await state.updateSemester(sem.copyWith(totalWeeks: value));
-  }
+  
 
   /// 数据源入口的副标题：手机号 + 上次同步时间。
   String _syncSubtitle(AppState state) {
@@ -655,6 +494,9 @@ class _Tile extends StatelessWidget {
     required this.title,
     required this.subtitle,
     this.onTap,
+    // 保留给「当前周 / 恢复自动」这类右侧附加控件用；目前没有调用点，
+    // 但删掉会让下次要加时又得改一遍组件签名。
+    // ignore: unused_element_parameter
     this.trailing,
     this.danger = false,
   });
