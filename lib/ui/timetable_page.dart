@@ -566,6 +566,10 @@ class _TimetablePageState extends State<TimetablePage>
               ? StackedBlock(
                   items: items,
                   onTap: (i) => _openDetail(context, state, items[i].$1, items[i].$2),
+                  // 字号跟随设置：之前这里不传，重课堆叠用了写死的 9.5/8，
+                  // 于是同一屏里有的格子字号跟手，有的不跟。
+                  nameFontSize: state.courseFontSize,
+                  locationFontSize: state.locationFontSize,
                 )
               : CourseBlock(
                   session: first,

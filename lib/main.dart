@@ -60,6 +60,22 @@ class SwustBlackApp extends StatelessWidget {
 
         // 调色板必须在这里同步：AppTheme 的颜色是可变静态字段，
         // 切换主题时先按实际生效的亮度写进去，再让下面的 builder 重建。
+        //
+        // 除了亮度，还得把「用哪个种子色」也同步过来。这三个是顶层变量，
+        // 之前只在「打开防护库」那一条路径里写过一次：
+        //
+        //     app_state.dart  activeMd3Theme = Md3Theme.fromName(...)
+        //
+        // 设备绑定解锁走的是另一条路径，没执行那段，于是冷启动时
+        // activeMd3Theme 一直是默认的蓝色——用户看到的就是「清后台后
+        // 颜色回归默认蓝，要再点一下主题才恢复」（收集表 #17）。
+        //
+        // 这里每次重建都同步一次，写的是同一个值，代价可以忽略。
+        activeMd3Theme = state.md3Theme;
+        final seedValue = state.customSeedColorValue;
+        customSeedColor = seedValue;
+        activeCustomTheme = state.currentCustomTheme;
+
         final effective = mode == ThemeMode.system
             ? MediaQuery.platformBrightnessOf(context)
             : (mode == ThemeMode.light ? Brightness.light : Brightness.dark);

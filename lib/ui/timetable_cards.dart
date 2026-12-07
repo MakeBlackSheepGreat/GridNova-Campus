@@ -11,10 +11,19 @@ import 'theme.dart';
 
 class StackedBlock extends StatelessWidget {
   const StackedBlock({
-    super.key,required this.items, required this.onTap});
+    super.key,
+    required this.items,
+    required this.onTap,
+    this.nameFontSize = 9.5,
+    this.locationFontSize = 8,
+  });
 
   final List<(Course, CourseSession)> items;
   final ValueChanged<int> onTap;
+
+  /// 跟随课表样式里的字号设置。
+  final double nameFontSize;
+  final double locationFontSize;
 
   @override
   Widget build(BuildContext context) {
@@ -57,6 +66,8 @@ class StackedBlock extends StatelessWidget {
                         course: items[i].$1,
                         session: items[i].$2,
                         showDivider: i > 0,
+                        nameFontSize: nameFontSize,
+                        locationFontSize: locationFontSize,
                       ),
                     ),
                   ),
@@ -76,11 +87,18 @@ class MiniBlock extends StatelessWidget {
     required this.course,
     required this.session,
     required this.showDivider,
+    required this.nameFontSize,
+    required this.locationFontSize,
   });
 
   final Course course;
   final CourseSession session;
   final bool showDivider;
+
+  /// 跟随用户设置。之前这里写死 9.5 / 8，导致「同一天挤了两门课」的
+  /// 那一格字号和别的格子不一样，调字号时它也不跟着动。
+  final double nameFontSize;
+  final double locationFontSize;
 
   @override
   Widget build(BuildContext context) {
@@ -104,7 +122,7 @@ class MiniBlock extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 9.5,
+              fontSize: nameFontSize,
               height: 1.2,
               fontWeight: FontWeight.w600,
               color: colors.text,
@@ -116,7 +134,7 @@ class MiniBlock extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 8,
+                fontSize: locationFontSize,
                 height: 1.2,
                 color: colors.text.withValues(alpha: 0.75),
               ),

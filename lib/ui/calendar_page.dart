@@ -510,7 +510,8 @@ class _HolidayList extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const _Label('放假安排'),
-        for (final h in upcoming.take(8)) _HolidayTile(holiday: h),
+        for (final h in upcoming.take(8))
+          _HolidayTile(holiday: h, nowYear: now.year),
         const SizedBox(height: 6),
         Padding(
           padding: const EdgeInsets.only(left: 4),
@@ -529,9 +530,12 @@ class _HolidayList extends StatelessWidget {
 }
 
 class _HolidayTile extends StatelessWidget {
-  const _HolidayTile({required this.holiday});
+  const _HolidayTile({required this.holiday, required this.nowYear});
 
   final SwustHoliday holiday;
+
+  /// 只用来判断要不要在日期前标年份。
+  final int nowYear;
 
   @override
   Widget build(BuildContext context) {
@@ -571,6 +575,9 @@ class _HolidayTile extends StatelessWidget {
               ),
             ),
             Text(
+              // 跨年的假期标上年份。不标的话 2027 和 2028 的元旦
+              // 都显示成「1/1 · 1 天」，看起来像重复了两条。
+              '${holiday.start.year != nowYear ? '${holiday.start.year}/' : ''}'
               '${holiday.start.month}/${holiday.start.day}'
               '${days > 1 ? '–${holiday.end.month}/${holiday.end.day}' : ''}'
               ' · $days 天',
