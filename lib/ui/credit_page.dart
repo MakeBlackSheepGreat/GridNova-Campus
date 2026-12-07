@@ -120,7 +120,6 @@ class _CreditPageState extends State<CreditPage> {
 
   Widget _buildBody(AppState state) {
     final all = state.planCourses;
-    final planOnly = all.where((c) => c.inPlan).toList();
     final summary = CreditSummary.from(all);
 
     // 当前维度下的分组
@@ -145,9 +144,7 @@ class _CreditPageState extends State<CreditPage> {
         40,
       ),
       children: [
-        _SummaryBar(summary: summary, planCount: planOnly.length),
-        const SizedBox(height: 14),
-        _ProgressBar(summary: summary),
+        _OverviewCard(summary: summary),
         const SizedBox(height: 16),
 
         // 一级：分类维度
@@ -259,119 +256,13 @@ class _CreditPageState extends State<CreditPage> {
 
 // ── 总览 ────────────────────────────────────────────────
 
-class _SummaryBar extends StatelessWidget {
-  const _SummaryBar({required this.summary, required this.planCount});
-
-  final CreditSummary summary;
-  final int planCount;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 6),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.outline),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _Stat(
-              value: summary.earned.toStringAsFixed(1),
-              label: '已修',
-              color: AppTheme.accent,
-            ),
-          ),
-          const _VDivider(),
-          Expanded(
-            child: _Stat(
-              value: summary.requiredTotal.toStringAsFixed(1),
-              label: '需修',
-              color: AppTheme.textPrimary,
-            ),
-          ),
-          const _VDivider(),
-          Expanded(
-            child: _Stat(
-              value: summary.ongoing > 0
-                  ? summary.ongoing.toStringAsFixed(1)
-                  : '0',
-              label: '在修',
-              color: AppTheme.success,
-            ),
-          ),
-          const _VDivider(),
-          Expanded(
-            child: _Stat(
-              value: summary.remaining.toStringAsFixed(1),
-              label: '还差',
-              color: AppTheme.warning,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _VDivider extends StatelessWidget {
-  const _VDivider();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(width: 0.5, height: 32, color: AppTheme.outline);
-  }
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat({
-    required this.value,
-    required this.label,
-    required this.color,
-  });
-
-  final String value;
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        SizedBox(
-          width: double.infinity,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              value,
-              maxLines: 1,
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-                color: color,
-                height: 1.1,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: AppTheme.caption.copyWith(
-            fontSize: 10,
-            color: AppTheme.textTertiary,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-// ── 进度条 ──────────────────────────────────────────────
-
-class _ProgressBar extends StatelessWidget {
-  const _ProgressBar({required this.summary});
+/// 学分概览：主指标 + 分段进度 + 次要指标，一张卡装完。
+///
+/// 之前是上下两张卡——上面四个等权数字（已修/需修/在修/还差），
+/// 下面又来一遍「完成进度 29.5%」加进度条。同一组数字出现两次，
+/// 四张脸一样大，看不出哪个是重点，还多占约 40px。
+class _OverviewCard extends StatelessWidget {
+  const _OverviewCard({required this.summary});
 
   final CreditSummary summary;
 
@@ -383,31 +274,65 @@ class _ProgressBar extends StatelessWidget {
     final eleEarned = summary.electiveEarned.clamp(0.0, eleTotal);
 
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppTheme.outline),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // 主指标：已修 / 需修，右边百分比
           Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
             children: [
-              Text('完成进度',
-                  style: AppTheme.caption.copyWith(
-                      fontSize: 12, fontWeight: FontWeight.w600)),
+              Text(
+                summary.earned.toStringAsFixed(1),
+                style: TextStyle(
+                  fontSize: 30,
+                  height: 1,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -1,
+                  color: AppTheme.accent,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              const SizedBox(width: 3),
+              Text(
+                '/ ${summary.requiredTotal.toStringAsFixed(1)}',
+                style: AppTheme.caption.copyWith(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.textTertiary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
               const Spacer(),
               Text(
                 '${(summary.ratio * 100).toStringAsFixed(1)}%',
-                style: AppTheme.caption.copyWith(
-                  fontSize: 12,
+                style: TextStyle(
+                  fontSize: 17,
+                  height: 1,
                   fontWeight: FontWeight.w700,
                   color: AppTheme.accent,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 9),
+          const SizedBox(height: 3),
+          Text(
+            '已修 / 需修学分',
+            style: AppTheme.caption.copyWith(
+              fontSize: 10.5,
+              color: AppTheme.textTertiary,
+            ),
+          ),
+          const SizedBox(height: 11),
+
+          // 分段进度条：必修 + 选修各自达成
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
             child: SizedBox(
@@ -442,6 +367,32 @@ class _ProgressBar extends StatelessWidget {
               ),
             ],
           ),
+
+          // 次要指标：在修 / 还差，小字放最后一行
+          const SizedBox(height: 12),
+          Divider(height: 1, color: AppTheme.outline),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              _SmallStat(
+                label: '在修',
+                value: summary.ongoing > 0
+                    ? summary.ongoing.toStringAsFixed(1)
+                    : '0',
+                color: AppTheme.success,
+              ),
+              const SizedBox(width: 24),
+              _SmallStat(
+                label: '还差',
+                value: summary.remaining.toStringAsFixed(1),
+                color: AppTheme.warning,
+              ),
+              // 这里原来写「共 earned + remaining + ongoing 学分」，
+              // 但 remaining 本身已经包含 ongoing（193.5 - 57.0 = 136.5
+              // 里就含在修的 27.8），再加一遍算出 221.25 这种假数字。
+              // 总数上面「/ 193.5」已经写了，不重复。
+            ],
+          ),
         ],
       ),
     );
@@ -451,6 +402,52 @@ class _ProgressBar extends StatelessWidget {
         flex: (value * 10).round().clamp(0, 100000),
         child: Container(color: value > 0 ? color : Colors.transparent),
       );
+}
+
+/// 次要指标：小号「标签 + 值」。
+class _SmallStat extends StatelessWidget {
+  const _SmallStat({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        Container(
+          width: 5,
+          height: 5,
+          margin: const EdgeInsets.only(bottom: 4, right: 5),
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        Text(
+          label,
+          style: AppTheme.caption.copyWith(
+            fontSize: 10.5,
+            color: AppTheme.textTertiary,
+          ),
+        ),
+        const SizedBox(width: 5),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: color,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _LegendItem extends StatelessWidget {

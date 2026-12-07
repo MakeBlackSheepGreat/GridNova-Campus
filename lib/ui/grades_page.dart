@@ -396,6 +396,10 @@ class _StatsCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
+          // 绩点行：平均绩点（主指标）+ 必修绩点 + 加权平均分。
+          //
+          // 必修绩点原来在右列，和平均绩点隔着半个屏，来回看很累。
+          // 保研和评奖学金看的就是必修绩点，两个数该在一眼里。
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -414,46 +418,52 @@ class _StatsCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Text('平均学分绩点', style: AppTheme.caption.copyWith(color: AppTheme.onHeroTertiary, fontSize: 10.5)),
+                  Text('平均学分绩点',
+                      style: AppTheme.caption.copyWith(
+                          color: AppTheme.onHeroTertiary, fontSize: 10.5)),
                 ],
               ),
-              const SizedBox(width: 24),
+              const SizedBox(width: 18),
+              // 竖线分隔主次指标
+              Container(
+                width: 1,
+                height: 32,
+                color: AppTheme.onHero.withValues(alpha: 0.14),
+              ),
+              const SizedBox(width: 16),
               Expanded(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 必修绩点单独列出：保研与评奖学金看的是它，
-                    // 而不是含选修的总绩点（后者会虚高）。
                     if (stats.requiredCredit > 0) ...[
                       _Metric(
                         label: '必修绩点',
                         value: stats.requiredGpa.toStringAsFixed(2),
+                        alignStart: true,
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 7),
                     ],
                     _Metric(
                       label: '加权平均分',
-                      value: stats.weightedAverage > 0 ? stats.weightedAverage.toStringAsFixed(1) : '--',
+                      value: stats.weightedAverage > 0
+                          ? stats.weightedAverage.toStringAsFixed(1)
+                          : '--',
+                      alignStart: true,
                     ),
-                    const SizedBox(height: 5),
-                    _Metric(
-                      label: '已获学分',
-                      value: '${_fmt(stats.earnedCredit)} / ${_fmt(stats.totalCredit)}',
-                    ),
-                    // 学分进度塞进这块原本空着的右下角，
-                    // 省掉原来那张独立的学分卡片（约 90px）。
-                    if (creditSummary != null) ...[
-                      const SizedBox(height: 6),
-                      _InlineCredit(
-                        summary: creditSummary!,
-                        onTap: onOpenCredit,
-                      ),
-                    ],
                   ],
                 ),
               ),
             ],
           ),
+          // 学分进度：通栏按钮。
+          //
+          // 之前是右下角一行小字 + 一条 104px 进度条，没有任何「可点」
+          // 的视觉暗示——同学根本不知道能点进去看详情。现在做成有底色、
+          // 有边框、带「查看 ›」的通栏条，宽度也从 104 涨到整行。
+          if (creditSummary != null) ...[
+            const SizedBox(height: 12),
+            _CreditBar(summary: creditSummary!, onTap: onOpenCredit),
+          ],
           // 搜索与筛选嵌在卡片底部，省掉原来独立的一行（约 50px）。
           if (filterRow != null) ...[
             const SizedBox(height: 10),
@@ -464,19 +474,26 @@ class _StatsCard extends StatelessWidget {
     );
   }
 
-  static String _fmt(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(1);
 }
 
 class _Metric extends StatelessWidget {
-  const _Metric({required this.label, required this.value});
+  const _Metric({
+    required this.label,
+    required this.value,
+    this.alignStart = false,
+  });
 
   final String label;
   final String value;
 
+  /// 靠左排（并排展示时用）；默认靠右。
+  final bool alignStart;
+
   @override
   Widget build(BuildContext context) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.end,
+      mainAxisAlignment:
+          alignStart ? MainAxisAlignment.start : MainAxisAlignment.end,
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
       children: [
@@ -818,8 +835,14 @@ class _IconToggle extends StatelessWidget {
 /// 嵌在绩点卡右下角的学分进度条。
 ///
 /// 只有一行数字 + 一条细进度条，点整块进学分页。
-class _InlineCredit extends StatelessWidget {
-  const _InlineCredit({required this.summary, this.onTap});
+/// 学分进度条（通栏、明确可点）。
+///
+/// 上一版是右下角一行「◯ 57.0 / 193.5 ›」加一条 104px 的细进度条，
+/// 看起来像纯展示，没有可点的暗示——同学反馈「不知道能点」。
+///
+/// 现在：整条有底色和边框，右边明写「查看」，点击区域是整行。
+class _CreditBar extends StatelessWidget {
+  const _CreditBar({required this.summary, this.onTap});
 
   final CreditSummary summary;
   final VoidCallback? onTap;
@@ -827,46 +850,83 @@ class _InlineCredit extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hero = AppTheme.onHero;
+    final pct = (summary.ratio * 100).clamp(0, 100).toStringAsFixed(0);
 
-    return GestureDetector(
-      onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(11),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 9, 9, 11),
+          decoration: BoxDecoration(
+            color: hero.withValues(alpha: 0.09),
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(color: hero.withValues(alpha: 0.20)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.donut_large_rounded,
-                  size: 11, color: hero.withValues(alpha: 0.55)),
-              const SizedBox(width: 4),
-              Text(
-                '${summary.earned.toStringAsFixed(1)} / '
-                '${summary.requiredTotal.toStringAsFixed(1)}',
-                style: AppTheme.caption.copyWith(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.onHeroSecondary,
+              Row(
+                children: [
+                  Icon(Icons.donut_large_rounded,
+                      size: 13, color: hero.withValues(alpha: 0.70)),
+                  const SizedBox(width: 6),
+                  Text(
+                    '学分进度',
+                    style: AppTheme.caption.copyWith(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.onHeroSecondary,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '$pct%',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: hero.withValues(alpha: 0.72),
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    '${summary.earned.toStringAsFixed(1)} / '
+                    '${summary.requiredTotal.toStringAsFixed(1)}',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: hero,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    '查看',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: hero.withValues(alpha: 0.78),
+                    ),
+                  ),
+                  Icon(Icons.chevron_right_rounded,
+                      size: 15, color: hero.withValues(alpha: 0.78)),
+                ],
+              ),
+              const SizedBox(height: 7),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: LinearProgressIndicator(
+                  value: summary.ratio,
+                  minHeight: 5,
+                  backgroundColor: hero.withValues(alpha: 0.15),
+                  valueColor: AlwaysStoppedAnimation(hero),
                 ),
               ),
-              const SizedBox(width: 3),
-              Icon(Icons.chevron_right_rounded,
-                  size: 12, color: hero.withValues(alpha: 0.45)),
             ],
           ),
-          const SizedBox(height: 4),
-          SizedBox(
-            width: 104,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(2),
-              child: LinearProgressIndicator(
-                value: summary.ratio,
-                minHeight: 4,
-                backgroundColor: hero.withValues(alpha: 0.16),
-                valueColor: AlwaysStoppedAnimation(hero),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
