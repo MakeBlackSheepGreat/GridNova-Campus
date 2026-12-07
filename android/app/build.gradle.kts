@@ -53,8 +53,11 @@ println("[signing] key.properties=${keystorePropertiesFile.exists()} " +
         "→ ${if (hasReleaseKeystore) "release" else "debug"}")
 
 // 内置 keystore 的参数（与 gridnova-release.keystore 一致）
-val bundledStorePassword = "gridnovacampus2026"
-val bundledKeyAlias = "gridnova-campus"
+// keystore 的别名与口令是创建时烧进文件的，改文件名不影响它们。
+    // 这两个值必须和 android/app/gridnova-release.keystore 内部一致，
+    // 否则 CI 签名会报 "keystore password was incorrect"。
+    val bundledStorePassword = "swustblack2026"
+val bundledKeyAlias = "swust-black"
 
 android {
     namespace = "cn.gridnova.campus"
