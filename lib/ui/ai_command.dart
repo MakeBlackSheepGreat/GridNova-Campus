@@ -40,6 +40,7 @@ class AiCommand {
     this.detail = '',
     this.hint = '',
     this.eventTitle = '',
+    this.location,
     this.startAt,
     this.endAt,
   });
@@ -57,6 +58,10 @@ class AiCommand {
 
   /// 事件标题。
   final String eventTitle;
+
+  /// 地点。抽不到时为 null——不猜，让用户在编辑器里补。
+  final String? location;
+
   final DateTime? startAt;
   final DateTime? endAt;
 
@@ -85,13 +90,16 @@ class AiCommand {
     // ── 新建事件 ──
     final dt = _parseDateTime(text, base);
     if (dt != null) {
-      final title = _extractEventTitle(text);
+      final place = _extractLocation(text);
+      final title = _extractEventTitle(text, place: place);
       final end = dt.add(const Duration(hours: 1));
+      final where = place == null ? '' : ' @$place';
       return AiCommand(
         kind: AiKind.createEvent,
         title: '新建日程',
-        detail: '${_fmtDate(dt)} ${_fmtTime(dt)} – ${_fmtTime(end)}\n$title',
+        detail: '${_fmtDate(dt)} ${_fmtTime(dt)} – ${_fmtTime(end)}$where\n$title',
         eventTitle: title,
+        location: place,
         startAt: dt,
         endAt: end,
       );
@@ -208,18 +216,71 @@ class AiCommand {
     return DateTime(day.year, day.month, day.day, hour, minute);
   }
 
+  // ── 地点解析 ──────────────────────────────────────────────
+
+  /// 从文本里抽地点。抽不到返回 null。
+  ///
+  /// 中文没有词边界，纯规则做不到「正确分词」，所以这里只认三种
+  /// **有明确信号**的写法，其余一律返 null 交给用户补：
+  ///
+  ///   1. `@东八` / `＠东八`  —— 显式标记，无歧义
+  ///   2. `东八` / `西三` / `南苑`  —— 校内楼栋命名：方位 + 数字
+  ///   3. `图书馆` / `体育馆` / `一食堂` / `东1-101`  —— 已知地点后缀
+  ///
+  /// 不猜的好处：抽错地点比抽不到更糟——用户在日历里看到「集合」
+  /// 配一个错教室，可能真跑去那儿。
+  static String? _extractLocation(String t) {
+    // 1. @ 显式标记，最可靠
+    final at = RegExp(r'[@＠]\s*([^\s，,。；;]{1,12})').firstMatch(t);
+    if (at != null) {
+      final v = at.group(1)!.trim();
+      if (v.isNotEmpty) return v;
+    }
+
+    // 2. 校内楼栋：方位 + 数字（东八 / 西三 / 南苑 这种）
+    //    只吃方位字 + 1~2 个数字/汉字，不会把后面的动词带进来。
+    final block = RegExp(r'([东南西北][一二三四五六七八九十\d]{1,2})').firstMatch(t);
+    if (block != null) return block.group(1);
+
+    // 3. 已知地点后缀。
+    //    前面最多 4 个修饰字，覆盖「一食堂」「老图书馆」「第三教学楼」。
+    const suffix = '图书馆|体育馆|教学楼|实验楼|食堂|操场|体育场|活动中心|'
+        '宿舍|公寓|医务室|办公楼|行政楼|大门|广场|中心|楼|馆|场|厅|室|院|苑';
+    final place = RegExp('([\\\\u4e00-\\\\u9fa5]{0,4}(?:$suffix))').firstMatch(t);
+    if (place != null) {
+      var v = place.group(1)!;
+      // 去掉粘上来的动词/介词前缀
+      v = v.replaceFirst(RegExp(r'^(去|在|到|往|从|至)+'), '');
+      if (v.isNotEmpty) return v;
+    }
+
+    // 4. 带数字的教室号：东1-101 / 东9 3-48
+    final room = RegExp(r'([东南西北]\d+\s*[-－]\s*\d+)').firstMatch(t);
+    if (room != null) return room.group(1)!.replaceAll(' ', '');
+
+    return null;
+  }
+
   /// 从文本里抽事件标题。
   ///
-  /// 去掉时间词后剩下的就是标题；剩不下就用「日程」。
-  static String _extractEventTitle(String t) {
+  /// 去掉时间词、地点词、以及「去/在/到」这类介词后剩下的就是标题；
+  /// 剩不下就用「日程」。
+  static String _extractEventTitle(String t, {String? place}) {
     var s = t;
+    // 先把地点整段刨掉，否则「东八抽签」会把地点留在标题里
+    if (place != null && place.isNotEmpty) {
+      s = s.replaceFirst(place, '');
+    }
     // 去掉时间表达
     s = s.replaceAll(RegExp(r'(大后天|后天|明天|明日|今天|今日)'), '');
     s = s.replaceAll(RegExp(r'(下)?(?:周|星期|礼拜)[一二三四五六日天]'), '');
     s = s.replaceAll(RegExp(r'\d{1,2}月\d{1,2}[日号]'), '');
     s = s.replaceAll(RegExp(r'(上午|下午|中午|晚上|傍晚|凌晨|早上)'), '');
     s = s.replaceAll(RegExp(r'\d{1,2}\s*[点:：时]\s*(半|\d{1,2})?'), '');
-    s = s.replaceAll(RegExp(r'^(要|去|有|安排|添加|新建|加个|加一个)+'), '');
+    s = s.replaceAll(RegExp(r'[@＠]'), ' ');
+    s = s.replaceAll(RegExp(r'^(要|去|在|到|往|有|安排|添加|新建|加个|加一个)+'), '');
+    s = s.replaceAll(RegExp(r'^(要|去|在|到|往|有|安排|添加|新建|加个|加一个)+'), '');
+    s = s.replaceAll(RegExp(r'\s+'), ' ');
     s = s.trim();
     if (s.isEmpty) return '日程';
     // 太长就截断
@@ -248,6 +309,7 @@ class AiCommand {
           title: eventTitle,
           startAt: startAt!,
           endAt: endAt!,
+          location: location,
         );
       case AiKind.queryExam:
         return state.hasAnyExam;

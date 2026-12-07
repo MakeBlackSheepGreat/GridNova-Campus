@@ -1085,6 +1085,7 @@ class CalendarEvent {
     required this.title,
     required this.startAt,
     required this.endAt,
+    this.location,
     this.note,
   });
 
@@ -1092,6 +1093,13 @@ class CalendarEvent {
   final String title;
   final DateTime startAt;
   final DateTime endAt;
+
+  /// 地点，如「东八」「图书馆」。
+  ///
+  /// 和 [note] 分开：地点是结构化信息，日历页、课表事件块、.ics 导出
+  /// 都要单独取用；混进备注里就只能当一段文本显示。
+  final String? location;
+
   final String? note;
 
   Map<String, dynamic> toJson() => {
@@ -1099,6 +1107,7 @@ class CalendarEvent {
         'title': title,
         'startAt': startAt.toIso8601String(),
         'endAt': endAt.toIso8601String(),
+        if (location != null) 'location': location,
         if (note != null) 'note': note,
       };
 
@@ -1109,6 +1118,7 @@ class CalendarEvent {
             DateTime.now(),
         endAt: DateTime.tryParse(j['endAt'] as String? ?? '') ??
             DateTime.now(),
+        location: j['location'] as String?,
         note: j['note'] as String?,
       );
 }

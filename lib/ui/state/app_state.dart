@@ -984,6 +984,7 @@ bool _ensureDefaults() {
     required String title,
     required DateTime startAt,
     required DateTime endAt,
+    String? location,
   }) async {
     final repo = _repository;
     if (repo == null) return false;
@@ -992,6 +993,9 @@ bool _ensureDefaults() {
       title: title,
       startAt: startAt,
       endAt: endAt,
+      location: (location == null || location.trim().isEmpty)
+          ? null
+          : location.trim(),
     ));
     notifyListeners();
     await _vault?.save();

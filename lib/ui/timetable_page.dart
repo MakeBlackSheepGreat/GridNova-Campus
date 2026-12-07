@@ -1354,6 +1354,11 @@ class _EventBlock extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 1),
+            // 格子里只放时间。
+            //
+            // 试过把地点拼进去（`11:30 @东八`），实测格子只有约 60px 宽，
+            // 直接被截成「11:3…」——连时间都看不全，比不显示更糟。
+            // 地点在编辑器、日历页「我的日程」、事件列表里都有。
             Text(
               '$hh:$mm',
               maxLines: 1,

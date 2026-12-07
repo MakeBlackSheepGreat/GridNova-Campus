@@ -239,7 +239,12 @@ class _EventRow extends StatelessWidget {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          _timeRange,
+                          event.location == null ||
+                                  event.location!.isEmpty
+                              ? _timeRange
+                              : '$_timeRange · @${event.location!}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: AppTheme.caption.copyWith(
                             fontSize: 10.5,
                             color: AppTheme.textTertiary,

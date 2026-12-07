@@ -3,7 +3,7 @@ description: 格新校园 · 西南科技大学本地校园管理中心
 repository: https://github.com/MakeBlackSheepGreat/GridNova-Campus
 issue_tracker: https://github.com/MakeBlackSheepGreat/GridNova-Campus/issues
 publish_to: 'none'
-version: 4.4.0+58
+version: 4.5.0+59
 
 environment:
   sdk: ^3.11.0

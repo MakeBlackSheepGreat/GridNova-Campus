@@ -631,11 +631,26 @@ class _MyEvents extends StatelessWidget {
                       size: 15, color: AppTheme.accent),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(
-                      e.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTheme.body.copyWith(fontSize: 13),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          e.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.body.copyWith(fontSize: 13),
+                        ),
+                        if (e.location != null && e.location!.isNotEmpty)
+                          Text(
+                            '@${e.location!}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTheme.caption.copyWith(
+                              fontSize: 10.5,
+                              color: AppTheme.textTertiary,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                   Text(

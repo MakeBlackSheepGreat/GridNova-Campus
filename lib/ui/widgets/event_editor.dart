@@ -43,6 +43,7 @@ class _EventEditorSheet extends StatefulWidget {
 
 class _EventEditorSheetState extends State<_EventEditorSheet> {
   late final TextEditingController _title;
+  late final TextEditingController _location;
   late DateTime _date;
   late TimeOfDay _start;
   late TimeOfDay _end;
@@ -55,11 +56,13 @@ class _EventEditorSheetState extends State<_EventEditorSheet> {
     final e = widget.existing;
     if (e != null) {
       _title = TextEditingController(text: e.title);
+      _location = TextEditingController(text: e.location ?? '');
       _date = DateTime(e.startAt.year, e.startAt.month, e.startAt.day);
       _start = TimeOfDay(hour: e.startAt.hour, minute: e.startAt.minute);
       _end = TimeOfDay(hour: e.endAt.hour, minute: e.endAt.minute);
     } else {
       _title = TextEditingController();
+      _location = TextEditingController();
       final d = widget.date ?? DateTime.now();
       _date = DateTime(d.year, d.month, d.day);
       // 默认排在上午 9 点——最像「临时加一件事」的时段。
@@ -71,6 +74,7 @@ class _EventEditorSheetState extends State<_EventEditorSheet> {
   @override
   void dispose() {
     _title.dispose();
+    _location.dispose();
     super.dispose();
   }
 
@@ -150,6 +154,7 @@ class _EventEditorSheetState extends State<_EventEditorSheet> {
       title: text,
       startAt: startAt,
       endAt: endAt,
+      location: _location.text,
     );
 
     if (!mounted) return;
@@ -222,6 +227,43 @@ class _EventEditorSheetState extends State<_EventEditorSheet> {
               style: AppTheme.body.copyWith(fontSize: 14),
               decoration: InputDecoration(
                 hintText: '做什么？比如「小组讨论」',
+                hintStyle: AppTheme.caption.copyWith(
+                  fontSize: 13,
+                  color: AppTheme.textTertiary,
+                ),
+                filled: true,
+                fillColor: cs.surfaceContainer,
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: AppTheme.outline),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: AppTheme.outline),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: AppTheme.accent),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+
+            // 地点
+            //
+            // 和标题分开而不是塞进备注：AI 解析出的地点、日历页的
+            // 小图标、课表事件块的角标都要单独取用这个字段。
+            TextField(
+              controller: _location,
+              style: AppTheme.body.copyWith(fontSize: 14),
+              decoration: InputDecoration(
+                prefixIcon: Icon(Icons.place_outlined,
+                    size: 18, color: AppTheme.textTertiary),
+                prefixIconConstraints:
+                    const BoxConstraints(minWidth: 42, minHeight: 0),
+                hintText: '在哪？比如「东八」「图书馆」，可不填',
                 hintStyle: AppTheme.caption.copyWith(
                   fontSize: 13,
                   color: AppTheme.textTertiary,
