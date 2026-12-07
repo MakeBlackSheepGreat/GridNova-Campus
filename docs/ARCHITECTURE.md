@@ -193,8 +193,19 @@ class FetchBundle {
 
 | 项 | 位置 | 说明 |
 |---|---|---|
-| `AppState` 1360 行 | `ui/state/app_state.dart` | 巨型 ChangeNotifier，什么都管。拆成「认证/同步/设置/界面状态」四个会更好，但改动面太大 |
+| `AppState` 1414 行 | `ui/state/app_state.dart` | 巨型 ChangeNotifier，什么都管。拆成「认证/同步/设置/界面状态」四个会更好，但改动面太大 |
 | `jwglxt.dart` 1358 行 | `fetch/jwglxt.dart` | 正方教务的解析逻辑集中在一个文件，可以按「课表/成绩/考试/培养方案」拆 |
 | `theme.dart` 956 行 | `ui/theme.dart` | 用可变静态字段做主题，全项目 200 多处直接读 `AppTheme.xxx`。改用 `ThemeExtension` 更干净，但要动所有调用点 |
 
 这些都是「能跑、逻辑清楚、但文件太大」，不影响正确性。
+
+## 已收尾的历史问题
+
+记录在这里，避免以后重复排查：
+
+| 问题 | 根因 | 修法 |
+|---|---|---|
+| 其他学期点「回本周」跳到该学期最后一周 | `Repository.currentWeek()` 把超范围的周次 `clamp` 到 `totalWeeks`，历史学期的「今天」算出来是 30 多周，被压成第 20 周 | 新增 `Repository.semesterOf(now)`（不 clamp），`goToCurrentWeek()` 先切回今天所在学期再跳周次 |
+| 跨带课程格子比同带高 8px | `bandGap = 8` 是**物理间隙**，第 3-4、4-5、7-8 节的高度 = 2×slotHeight + 8，而同带课程是 2×slotHeight | `bandGap` 改为 0，分带改由虚线加深（0.55 / 0.32）表达；新增 `slotHeightOf()` 统一课程块高度算法 |
+| 通识选修 5 学分界面从来没显示过 | `GeneralRequirement` 有**两份互不兼容的定义**：`school/school.dart`（name/credit）和 `ui/credit_model.dart`（required/earned，且 `earned` 全写死 0）。学分页零引用 | 合并为 `school/school.dart` 一份 + `GeneralRequirementStatus` 从真实成绩现算，学分页新增「通识选修」卡片 |
+| 抓取层直接引用 `swustCalendar` | 换学校要同时改 `jwglxt.dart` 和 `aexp.dart` | 新增 `builtinTermOf()` 统一入口，两个抓取器都改走它 |

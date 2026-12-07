@@ -34,47 +34,82 @@ class StackedBlock extends StatelessWidget {
         border: Border.all(color: AppTheme.warning.withValues(alpha: 0.45)),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // 顶部「重课」条：和参考图一样，用醒目的红色标出冲突。
-          Container(
-            height: 15,
-            color: AppTheme.danger.withValues(alpha: 0.85),
-            alignment: Alignment.center,
-            child: const Text(
-              '重课',
-              style: TextStyle(
-                fontSize: 9,
-                height: 1,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-                letterSpacing: 0.5,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = 0; i < items.length; i++)
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () => onTap(i),
-                      behavior: HitTestBehavior.opaque,
-                      child: MiniBlock(
-                        course: items[i].$1,
-                        session: items[i].$2,
-                        showDivider: i > 0,
-                        nameFontSize: nameFontSize,
-                        locationFontSize: locationFontSize,
-                      ),
+      child: LayoutBuilder(
+        builder: (context, c) {
+          // 「重课」条的高度必须按可用高度自适应。
+          //
+          // 之前写死 15px，2 节的格子只有 120px，减掉边框和这条后
+          // 每个 MiniBlock 只剩约 51px；如果这一天叠了 3 门课，
+          // 每块只剩 34px，而「课名 + 地点」两行 = 6+13.2+11.4 = 30.6px，
+          // 再加内边距就溢出了——周五 3-4 节那格出现过
+          // 「OVERFLOWED BY 2 PIXELS」。
+          //
+          // 现在按比例收缩：格子高时 15px，格子矮时压到 12px 并
+          // 同步缩小字号，保证任何高度都不溢出。
+          final h = c.maxHeight - 2; // 扣掉上下各 1px 边框
+
+          // 「重课」条在格子极矮时干脆不画：2 节课的格子本来就只有
+          // 100px 出头，3 门课平摊后每块不到 30px，再占 12px 给标题
+          // 条纹，课名就会被挤出去。冲突信息在详情弹窗里仍然能看到。
+          final showBar = h >= 72;
+          final barHeight = showBar ? (h >= 110 ? 15.0 : 12.0) : 0.0;
+          final barFont = h >= 110 ? 9.0 : 8.0;
+
+          final perItem = (h - barHeight) / items.length;
+          final compact = perItem < 40;
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 顶部「重课」条：和参考图一样，用醒目的红色标出冲突。
+              if (showBar)
+                Container(
+                  height: barHeight,
+                  color: AppTheme.danger.withValues(alpha: 0.85),
+                  alignment: Alignment.center,
+                  child: Text(
+                    '重课',
+                    style: TextStyle(
+                      fontSize: barFont,
+                      height: 1,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                      letterSpacing: 0.5,
                     ),
                   ),
-              ],
-            ),
-          ),
-        ],
+                ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < items.length; i++)
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () => onTap(i),
+                          behavior: HitTestBehavior.opaque,
+                          child: MiniBlock(
+                            course: items[i].$1,
+                            session: items[i].$2,
+                            showDivider: i > 0 && perItem >= 34,
+                            nameFontSize: compact
+                                ? (nameFontSize * 0.85).clamp(7.5, nameFontSize)
+                                : nameFontSize,
+                            locationFontSize: compact
+                                ? (locationFontSize * 0.85)
+                                    .clamp(6.5, locationFontSize)
+                                : locationFontSize,
+                            // 格子实在太矮时不显示地点——宁可少一行，
+                            // 也不能让黄黑条纹盖住课名。
+                            showLocation: perItem >= 34,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -89,6 +124,7 @@ class MiniBlock extends StatelessWidget {
     required this.showDivider,
     required this.nameFontSize,
     required this.locationFontSize,
+    this.showLocation = true,
   });
 
   final Course course;
@@ -99,6 +135,10 @@ class MiniBlock extends StatelessWidget {
   /// 那一格字号和别的格子不一样，调字号时它也不跟着动。
   final double nameFontSize;
   final double locationFontSize;
+
+  /// 是否显示地点。格子太矮时由 [StackedBlock] 关掉，
+  /// 避免「课名 + 地点」两行撑破格子。
+  final bool showLocation;
 
   @override
   Widget build(BuildContext context) {
@@ -128,7 +168,9 @@ class MiniBlock extends StatelessWidget {
               color: colors.text,
             ),
           ),
-          if (session.location != null && session.location!.isNotEmpty)
+          if (showLocation &&
+              session.location != null &&
+              session.location!.isNotEmpty)
             Text(
               '@${session.location!}',
               maxLines: 1,

@@ -564,15 +564,46 @@ class Repository {
   }
 
   /// 当前是第几周。
+  ///
+  /// 结果是 clamp 过的：早于开学给 1，晚于结束给 totalWeeks。
+  /// 想区分「真的在这一周」和「被压到边界」，用 [weekOn]。
   int currentWeek({DateTime? now}) {
     final sem = activeSemester;
     if (sem == null) return 1;
     final manual = _doc.settings.manualWeek;
-    if (manual != null && manual > 0) return manual;
+    if (manual != null && manual > 0) {
+      return manual.clamp(1, sem.totalWeeks);
+    }
     final w = sem.weekOf(now ?? DateTime.now());
     if (w < 1) return 1;
     if (w > sem.totalWeeks) return sem.totalWeeks;
     return w;
+  }
+
+  /// [now] 落在 [sem] 的第几周，不做 clamp；不在范围内返回 null。
+  int? weekOn(Semester sem, {DateTime? now}) {
+    final w = sem.weekOf(now ?? DateTime.now());
+    if (w < 1 || w > sem.totalWeeks) return null;
+    return w;
+  }
+
+  /// [now] 落在哪个学期里（按开学日区间判断，不看 activeSemester）。
+  ///
+  /// 「回本周」需要它：在历史学期里点回本周时，必须先知道
+  /// 今天到底属于哪个学期，不能靠 [currentWeek] 判断——
+  /// 那个值被 clamp 在 1..totalWeeks，任何过去的学期都会返回
+  /// totalWeeks，看起来都像「本周」。
+  ///
+  /// 重叠时取开学日最晚的那个（新学期优先）；都不匹配返回 null
+  /// （寒暑假、或日期在所有学期区间之外）。
+  Semester? semesterOf(DateTime now) {
+    Semester? best;
+    for (final s in _doc.semesters) {
+      final w = s.weekOf(now);
+      if (w < 1 || w > s.totalWeeks) continue;
+      if (best == null || s.startDate.isAfter(best.startDate)) best = s;
+    }
+    return best;
   }
 
   void setActiveSemester(String id) {

@@ -143,6 +143,22 @@ class _TimetablePageState extends State<TimetablePage>
     _pageShift.value = next;
   }
 
+  /// 「回本周」。
+  ///
+  /// 和箭头 / 周次条不同，这个可能跨学期：在历史学期里点它，
+  /// 要先切回今天所在的学期。切完后 PageView 由 build 里的
+  /// needsSync 对齐，这里不用自己跳。
+  Future<void> _goToToday(AppState state) async {
+    final before = state.semester?.id;
+    await state.goToCurrentWeek();
+    if (!mounted) return;
+    if (state.semester?.id != before) {
+      // 学期变了，PageView 会重建，交给 _syncToSelectedWeek
+      return;
+    }
+    _jumpTo(state.selectedWeek, state);
+  }
+
   /// 跳到指定周（点周次条、点箭头、回本周都走这里）。
   void _jumpTo(int week, AppState state) {
     final target = week.clamp(1, state.totalWeeks);
@@ -252,7 +268,21 @@ class _TimetablePageState extends State<TimetablePage>
     //   行高 = (可用高度 - 分带间隙) / 节次数
     // 屏幕太窄时才给列宽下限并允许横向滚动。
     const gutterWidth = 34.0;
-    const bandGap = 8.0;
+
+    // 分带**不用物理间隙**。
+    //
+    // 之前是 8px，副作用：第 3-4、4-5、7-8 节这类跨带课程，
+    // 高度 = 2×slotHeight + 8；而同带课程（1-2、5-6）是 2×slotHeight。
+    // 于是同一屏里 3-4 节的格子比 5-6 节高 8px——用户看到的就是
+    // 「5、6 讲课的格子小于上下课程的格子」。
+    //
+    // 而且 8px 间隙会把可用高度再切掉 16px，12 节全显示时每节只剩
+    // 60px 左右，8px 占比超过 13%，差异非常显眼。
+    //
+    // 现在所有节次严格等分，分带靠 GridBackground 里那条**加深的虚线**
+    // 表达（第 4、8 节后透明度 0.55，其余 0.32），视觉上依然能看出
+    // 上午/下午/晚上的分界，但格子高度完全一致。
+    const bandGap = 0.0;
 
     final screen = MediaQuery.sizeOf(context);
 
@@ -331,7 +361,7 @@ class _TimetablePageState extends State<TimetablePage>
                         onWeekSelected: (w) => _jumpTo(w, state),
                         onPrev: () => _jumpTo(week - 1, state),
                         onNext: () => _jumpTo(week + 1, state),
-                        onToday: () => _jumpTo(state.currentWeek, state),
+                        onToday: () => _goToToday(state),
                         semesters: state.semesters,
                         onSemesterSelected: state.selectSemester,
                         onOpenStyle: () =>
@@ -356,8 +386,8 @@ class _TimetablePageState extends State<TimetablePage>
                     SizedBox(
                       width: gutterWidth,
                       child: _TodayChip(
-                        show: week != state.currentWeek,
-                        onTap: () => _jumpTo(state.currentWeek, state),
+                        show: week != (state.realWeekInActiveSemester ?? state.currentWeek),
+                        onTap: () => _goToToday(state),
                       ),
                     ),
                     Expanded(
@@ -452,7 +482,7 @@ class _TimetablePageState extends State<TimetablePage>
                     bgBlur: state.backgroundImageBlur,
                     showWeekend: showWeekend,
                     todayColumn: _todayColumn(showWeekend),
-  onToday: () => _jumpTo(state.currentWeek, state),
+  onToday: () => _goToToday(state),
                     buildBlocks: (w, sh, wd) => _buildBlocks(
                       state: state,
                       schedule: schedule,

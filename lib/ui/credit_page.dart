@@ -145,6 +145,18 @@ class _CreditPageState extends State<CreditPage> {
       ),
       children: [
         _OverviewCard(summary: summary),
+
+        // 通识选修 5 学分。
+        //
+        // 这 5 学分不在培养方案的必修/选修统计里（教务系统只返回
+        // 本专业计划课程），但毕业审核会查。之前模型写好了、界面
+        // 一次没展示过，等于用户永远看不到自己还差这个。
+        _GeneralRequirementCard(
+          statuses: evaluateGeneralRequirements(
+            state.school.generalRequirements,
+            all,
+          ),
+        ),
         const SizedBox(height: 16),
 
         // 一级：分类维度
@@ -261,6 +273,163 @@ class _CreditPageState extends State<CreditPage> {
 /// 之前是上下两张卡——上面四个等权数字（已修/需修/在修/还差），
 /// 下面又来一遍「完成进度 29.5%」加进度条。同一组数字出现两次，
 /// 四张脸一样大，看不出哪个是重点，还多占约 40px。
+/// 通识选修学分要求卡片。
+///
+/// 学校要求通识选修合计 5 学分（国家安全教育 1 + 美育 2 + 其他任选 2）。
+/// 这几项**不在培养方案数据里**——教务系统只返回本专业的计划课程，
+/// 通识选修是全校任选，所以必须单独算。
+///
+/// 判定方式是关键词匹配（见 [GeneralRequirement.matchers]）。
+/// 匹配不到的项显示 0 而不是假装满足——教务系统没有
+/// 「这门课属于通识哪一类」的字段，匹配不到不代表没修。
+class _GeneralRequirementCard extends StatelessWidget {
+  const _GeneralRequirementCard({required this.statuses});
+
+  final List<GeneralRequirementStatus> statuses;
+
+  @override
+  Widget build(BuildContext context) {
+    if (statuses.isEmpty) return const SizedBox.shrink();
+
+    final totalRequired = statuses.fold(0.0, (s, e) => s + e.required);
+    final totalEarned = statuses.fold(0.0, (s, e) => s + e.earned);
+    final allSatisfied = statuses.every((e) => e.satisfied);
+
+    final hint = allSatisfied
+        ? '通识选修学分已修满'
+        : '距毕业还差 ${_fmtCredit(totalRequired - totalEarned)} 学分通识选修。'
+            '教务系统不返回通识课分类，这里按课程名关键词认定；'
+            '若与实际不符，把课程名反馈给开发者补规则。';
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainer,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppTheme.outline),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  allSatisfied
+                      ? Icons.check_circle_rounded
+                      : Icons.school_outlined,
+                  size: 17,
+                  color: allSatisfied
+                      ? AppTheme.success
+                      : AppTheme.textSecondary,
+                ),
+                const SizedBox(width: 7),
+                Text('通识选修', style: AppTheme.title.copyWith(fontSize: 14)),
+                const Spacer(),
+                Text(
+                  '${_fmtCredit(totalEarned)} / ${_fmtCredit(totalRequired)}',
+                  style: AppTheme.title.copyWith(
+                    fontSize: 14,
+                    color: allSatisfied
+                        ? AppTheme.success
+                        : AppTheme.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            for (var i = 0; i < statuses.length; i++) ...[
+              _GeneralRequirementRow(status: statuses[i]),
+              if (i < statuses.length - 1) const SizedBox(height: 7),
+            ],
+            const SizedBox(height: 10),
+            Text(
+              hint,
+              style: AppTheme.caption.copyWith(
+                height: 1.55,
+                color: AppTheme.textTertiary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GeneralRequirementRow extends StatelessWidget {
+  const _GeneralRequirementRow({required this.status});
+
+  final GeneralRequirementStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final ok = status.satisfied;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          margin: const EdgeInsets.only(top: 5),
+          width: 6,
+          height: 6,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: ok ? AppTheme.success : AppTheme.outline,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                status.name,
+                style: AppTheme.caption.copyWith(
+                  fontSize: 12.5,
+                  color: AppTheme.textPrimary,
+                ),
+              ),
+              // 课程名与要求项同名时不重复显示——
+              // 「国家安全教育」下面再来一行「国家安全教育」毫无信息量。
+              if (_evidence(status) != null)
+                Text(
+                  _evidence(status)!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.caption.copyWith(
+                    fontSize: 10.5,
+                    color: AppTheme.textTertiary,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          '${_fmtCredit(status.earned)} / ${_fmtCredit(status.required)}',
+          style: AppTheme.caption.copyWith(
+            fontSize: 12.5,
+            color: ok ? AppTheme.success : AppTheme.textSecondary,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 学分显示：整数不带小数点，小数保留一位。
+String _fmtCredit(double v) =>
+    v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+
+/// 某要求项的「凭什么算这几分」证据行；没有可用证据时返回 null。
+String? _evidence(GeneralRequirementStatus status) {
+  final names = status.matchedCourses
+      .where((n) => n != status.name)
+      .toList(growable: false);
+  return names.isEmpty ? null : names.join('、');
+}
+
 class _OverviewCard extends StatelessWidget {
   const _OverviewCard({required this.summary});
 

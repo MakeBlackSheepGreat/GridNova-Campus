@@ -1477,8 +1477,8 @@ class JwglxtAdapter implements AcademicAdapter {
     final name = '$year-${year + 1}学年'
         '${idx == 1 ? '第一' : idx == 2 ? '第二' : '第三'}学期';
 
-    // 内置校历：官方公布的开学日与周数
-    final official = swustCalendar[semesterId];
+    // 内置校历：官方公布的开学日与周数（经 campus_time 统一入口）
+    final official = builtinTermOf(semesterId);
     if (official != null) {
       return Semester(
         id: semesterId,

@@ -71,17 +71,21 @@ class SwustSchool extends SchoolProfile {
         GeneralRequirement(
           name: '国家安全教育',
           credit: 1,
-          note: '必修通识',
+          note: '必修通识，课程名含「国家安全」',
+          matchers: ['国家安全'],
         ),
         GeneralRequirement(
           name: '美育通识课',
           credit: 2,
-          note: '艺术类课程',
+          note: '艺术鉴赏、音乐、美术类',
+          matchers: ['美育', '艺术', '音乐', '美术', '鉴赏', '书画', '舞蹈', '戏剧'],
         ),
         GeneralRequirement(
           name: '其他任选通识课',
           credit: 2,
-          note: '其余通识类任选课',
+          note: '其余通识类任选课（通识选修合计 5 学分，修满即满足）',
+          // 前两项之外的都归这里；合计口径见 GeneralRequirementStatus。
+          matchers: ['通识'],
         ),
       ];
 

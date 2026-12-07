@@ -92,16 +92,47 @@ abstract class SchoolProfile {
 typedef TermDate = ({int year, int month, int day, int weeks});
 
 /// 一个通识/校级学分要求项。
+///
+/// **这是全项目唯一的一份定义。**
+///
+/// `ui/credit_model.dart` 里曾经有一份同名但字段不同的（required/earned），
+/// 两份互不兼容，结果学分页一个都没用上，界面上从来没有展示过
+/// 这 5 学分。现在合并到这里：[credit] 是要求值，
+/// 实际修到多少由 [earned] 从成绩数据里现算，不再硬编码 0。
 class GeneralRequirement {
   const GeneralRequirement({
     required this.name,
     required this.credit,
     this.note = '',
+    this.matchers = const [],
   });
 
+  /// 要求项名称，用于界面展示。
   final String name;
+
+  /// 要求达到的学分数。
   final double credit;
+
+  /// 补充说明，例如「艺术鉴赏、音乐、美术类」。
   final String note;
+
+  /// 哪些课程算作这一项。
+  ///
+  /// 教务系统没有「通识选修属于哪一类」这个字段——只给了课程名、
+  /// 课程性质和课程类别。所以只能在课程名/类别里找关键词。
+  /// 匹配不到就退回 [credit] = 0，界面显示「未认定」，
+  /// 不会凭空算出一个假的已修学分。
+  final List<String> matchers;
+
+  /// [courseName] / [category] 是否命中本要求项。
+  bool matches(String courseName, String? category) {
+    if (matchers.isEmpty) return false;
+    final haystack = '$courseName ${category ?? ''}';
+    for (final m in matchers) {
+      if (m.isNotEmpty && haystack.contains(m)) return true;
+    }
+    return false;
+  }
 }
 
 /// 综合页的一个常用入口。

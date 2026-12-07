@@ -1211,7 +1211,39 @@ bool _ensureDefaults() {
 
   void prevWeek() => selectWeek(_selectedWeek - 1);
 
-  void goToCurrentWeek() => selectWeek(currentWeek);
+  /// 「今天」落在哪个学期里（可能没有）。
+  ///
+  /// 注意不能拿 [currentWeek] 判断——它被 clamp 在 1..totalWeeks，
+  /// 过去的学期永远会返回 totalWeeks，看起来「像」在当前周。
+  Semester? get _semesterOfToday => _repository?.semesterOf(DateTime.now());
+
+  /// 当前查看的学期里，「今天」对应第几周；不在该学期范围内返回 null。
+  ///
+  /// 和 [currentWeek] 的区别：这个不做 clamp。用于区分
+  /// 「本周」和「本学期的最后一周」。
+  int? get realWeekInActiveSemester {
+    final sem = semester;
+    if (sem == null) return null;
+    return _repository?.weekOn(sem);
+  }
+
+  /// 回到「本周」。
+  ///
+  /// 如果当前查看的不是今天所在的学期，先切回那个学期再跳周次——
+  /// 否则在历史学期点「回本周」会落到那个学期的最后一周
+  /// （因为 currentWeek 会把超范围的周次 clamp 到 totalWeeks）。
+  Future<void> goToCurrentWeek() async {
+    final repo = _repository;
+    final today = _semesterOfToday;
+
+    if (repo != null && today != null && today.id != semester?.id) {
+      await setActiveSemester(today.id);
+      // setActiveSemester 已经把 _selectedWeek 设成新学期的当前周
+      return;
+    }
+
+    selectWeek(currentWeek);
+  }
 
   Future<void> setActiveSemester(String id) async {
     final repo = _repository;

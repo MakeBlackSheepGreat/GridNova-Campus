@@ -232,7 +232,9 @@ class SlotGutter extends StatelessWidget {
               ),
             ),
           ),
-          if (i == 4 || i == 8) SizedBox(height: bandGap),
+          // bandGap 为 0 时不再插物理间隙——分带改由虚线加深表达，
+          // 见 GridBackground。这里保留判断，方便将来调回间隙方案。
+          if ((i == 4 || i == 8) && bandGap > 0) SizedBox(height: bandGap),
         ],
       ],
     );
@@ -578,4 +580,20 @@ double slotOffset(int slot, double slotHeight, double bandGap) {
     if (s == 4 || s == 8) y += bandGap;
   }
   return y;
+}
+
+/// 从第 [fromSlot] 节到第 [toSlotInclusive] 节的高度（含中间跨带间隙）。
+///
+/// 课程块的高度必须用这个算，**不能**写成 `span * slotHeight`——
+/// 那样会漏掉跨带时插入的间隙，正是「跨带格子比同带高」的来源。
+/// 现在 bandGap 是 0，两者数值相同，但保留这层语义差：
+/// 将来若调回间隙方案，课程块和网格线仍然严格对齐。
+double slotHeightOf(
+  int fromSlot,
+  int toSlotInclusive,
+  double slotHeight,
+  double bandGap,
+) {
+  return slotOffset(toSlotInclusive + 1, slotHeight, bandGap) -
+      slotOffset(fromSlot, slotHeight, bandGap);
 }

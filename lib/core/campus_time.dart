@@ -210,6 +210,14 @@ const List<PeriodBand> swustBands = [
 /// 看 PDF 里「周次 1」那一行的周一日期，替换/新增到这里。
 ///
 /// key 形如 `2026-2027-1`（学年-学期序号）。
+/// 内置校历查表：按学期 id 取官方开学日与周数。
+///
+/// 抓取层（jwglxt / aexp）不应该直接引用 [swustCalendar]——
+/// 那样换学校还得改抓取器。统一走这个函数，将来换成
+/// 学校档案驱动的查表只需改这一处。
+({int year, int month, int day, int weeks})? builtinTermOf(String semesterId) =>
+    swustCalendar[semesterId];
+
 const Map<String, ({int year, int month, int day, int weeks})> swustCalendar = {
   // 2025-2026 学年第二学期：2026 年 3 月 2 日（周一）正式上课，共 19 周
   '2025-2026-2': (year: 2026, month: 3, day: 2, weeks: 19),

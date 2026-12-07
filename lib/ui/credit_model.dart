@@ -18,6 +18,7 @@
 library;
 
 import '../data/models.dart';
+import '../school/school.dart';
 
 /// 修读状态。
 enum StudyStatus {
@@ -41,50 +42,76 @@ enum StudyStatus {
   }
 }
 
-/// 一个通识选修要求项。
-class GeneralRequirement {
-  const GeneralRequirement({
-    required this.name,
-    required this.required,
+/// 某项通识学分要求的达成情况。
+///
+/// [requirement] 来自学校档案（[SchoolProfile.generalRequirements]），
+/// [earned] 是从真实成绩数据里现算的——不再硬编码 0。
+///
+/// ## 为什么不再有第二份 GeneralRequirement
+///
+/// 这个文件原来自己定义了一个同名的 `GeneralRequirement`
+/// （required/earned/note），和 `school/school.dart` 里的
+/// （name/credit/note）字段完全不兼容。结果是：
+///
+///   * `school.dart` 那份只有学校档案在用，界面一次都没读；
+///   * `credit_model.dart` 这份 `earned` 全写死 0，接进界面也永远是
+///     「未满足」。
+///
+/// 两份并存了两个月，学分页从来没展示过这 5 学分。现在合并成一份。
+class GeneralRequirementStatus {
+  const GeneralRequirementStatus({
+    required this.requirement,
     required this.earned,
-    this.note,
+    required this.matchedCourses,
   });
 
-  final String name;
-  final double required;
-  final double earned;
-  final String? note;
+  final GeneralRequirement requirement;
 
+  /// 已修学分（只统计有成绩的课程）。
+  final double earned;
+
+  /// 命中的课程名，用来在界面上说明「凭什么算这 1 分」。
+  final List<String> matchedCourses;
+
+  String get name => requirement.name;
+  double get required => requirement.credit;
+
+  /// 是否已满足。命中不到任何课程时也算未满足（earned 为 0）。
   bool get satisfied => earned >= required;
-  double get remaining => (required - earned).clamp(0.0, double.infinity);
+
+  double get remaining =>
+      (required - earned).clamp(0.0, double.infinity);
+
+  /// 从课程列表算出某一项要求的达成情况。
+  ///
+  /// 只统计**已修完**（有成绩）的课程——在修的课还没出分，
+  /// 算进去会让用户以为学分已经到手。
+  factory GeneralRequirementStatus.from(
+    GeneralRequirement requirement,
+    List<PlanCourse> courses,
+  ) {
+    final hits = <PlanCourse>[];
+    for (final c in courses) {
+      if (!c.completed) continue;
+      if (!requirement.matches(c.courseName, c.category)) continue;
+      hits.add(c);
+    }
+    return GeneralRequirementStatus(
+      requirement: requirement,
+      earned: hits.fold(0.0, (s, c) => s + (c.credit ?? c.planCredit ?? 0)),
+      matchedCourses: hits.map((c) => c.courseName).toList(growable: false),
+    );
+  }
 }
 
-/// 学校要求的通识选修 5 学分。
-///
-/// 这三项是硬性规定，不随专业变化：
-///   1 分 国家安全教育
-///   2 分 美育通识课
-///   2 分 其他任选通识课
-const List<GeneralRequirement> kGeneralRequirements = [
-  GeneralRequirement(
-    name: '国家安全教育',
-    required: 1,
-    earned: 0,
-    note: '通常由「国家安全教育」课程满足',
-  ),
-  GeneralRequirement(
-    name: '美育通识课',
-    required: 2,
-    earned: 0,
-    note: '艺术鉴赏、音乐、美术类',
-  ),
-  GeneralRequirement(
-    name: '其他任选通识课',
-    required: 2,
-    earned: 0,
-    note: '其余通识类任选课',
-  ),
-];
+/// 把学校档案里的通识要求逐项算出达成情况。
+List<GeneralRequirementStatus> evaluateGeneralRequirements(
+  List<GeneralRequirement> requirements,
+  List<PlanCourse> courses,
+) =>
+    requirements
+        .map((r) => GeneralRequirementStatus.from(r, courses))
+        .toList(growable: false);
 
 /// 按学期聚合的一组课程。
 class SemesterGroup {

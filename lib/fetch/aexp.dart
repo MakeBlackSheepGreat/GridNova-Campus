@@ -565,8 +565,8 @@ class AexpAdapter implements AcademicAdapter {
     final name = '$year-${year + 1}学年'
         '${idx == 1 ? '第一' : idx == 2 ? '第二' : '小学'}学期';
 
-    // 内置官方校历
-    final official = swustCalendar[id];
+    // 内置官方校历（经 campus_time 统一入口）
+    final official = builtinTermOf(id);
     if (official != null) {
       return Semester(
         id: id,
