@@ -29,6 +29,9 @@ class PlatformBridge(private val activity: MainActivity) : MethodChannel.MethodC
         // 权限请求的 requestCode，避免与其他插件冲突
         const val REQ_NOTIFICATIONS = 0x5B01
         const val REQ_CALENDAR = 0x5B02
+
+        /// 测试通知固定用一个 id：连点多次只替换这一条，不会堆一屏。
+        private const val TEST_NOTIFY_ID = 0x7E57
     }
 
     private val ctx: Context get() = activity
@@ -50,6 +53,25 @@ class PlatformBridge(private val activity: MainActivity) : MethodChannel.MethodC
                 "cancelReminders" -> {
                     ReminderScheduler.cancelAll(ctx)
                     result.success(true)
+                }
+
+                // 立刻发一条测试通知。
+                //
+                // 提醒是「等到某个时刻才发生」的功能，用户设完开关之后
+                // 没有办法确认它到底通不通——只能等明天上课。这条通道
+                // 让「通知权限 / 渠道 / 弹窗」这整条链路可以当场自证。
+                "fireTestReminder" -> {
+                    NotifyChannels.ensure(ctx)
+                    val n = NotifyBuilder.build(
+                        context = ctx,
+                        channel = NotifyChannels.CLASS,
+                        // 标题要短：通知栏第一行大约只放 8~10 个汉字，
+                        // 写「测试通知 · 提醒链路正常」会被截成「测试通知 · …」。
+                        title = "测试通知",
+                        body = "提醒链路正常。这条能出现，说明通知权限和渠道都没问题。",
+                        subText = "格新校园",
+                    )
+                    result.success(NotifyBuilder.show(ctx, TEST_NOTIFY_ID, n))
                 }
 
                 // ── 日历 ──────────────────────────────────

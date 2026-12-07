@@ -56,6 +56,38 @@ class _BodyState extends State<_Body> {
   PlatformPermissions _perm = PlatformPermissions.none;
   bool _loaded = false;
 
+  /// 正在发测试通知。
+  bool _testing = false;
+
+  /// 上一次测试的结果说明，直接显示在按钮副标题里。
+  String _testHint = '发一条立刻出现的通知，用来确认这条链路是通的';
+
+  /// 发一条测试通知。
+  ///
+  /// 提醒是「等到某个时刻才发生」的功能——用户设完开关之后，唯一
+  /// 的确认方式是等明天上课。这个按钮把验证提前到现在。
+  Future<void> _fireTest() async {
+    if (_testing) return;
+    setState(() => _testing = true);
+
+    final ok = await PlatformBridge.fireTestReminder();
+    if (!mounted) return;
+
+    if (ok) {
+      setState(() {
+        _testing = false;
+        _testHint = '已发出。没看到的话，检查系统「通知」里本应用是否被静默';
+      });
+      return;
+    }
+
+    // 失败通常只有一种原因：没给通知权限。
+    setState(() {
+      _testing = false;
+      _testHint = '没能发出，先点上面「通知权限 → 去授权」';
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -204,6 +236,14 @@ class _BodyState extends State<_Body> {
                 onEnd: (v) => upd(quietHoursEnd: v),
               ),
             ],
+            const _Divider(),
+            _Action(
+              icon: Icons.campaign_outlined,
+              title: '发送测试通知',
+              desc: _testHint,
+              busy: _testing,
+              onTap: _fireTest,
+            ),
           ],
         ]),
 
@@ -500,6 +540,72 @@ class _Switch extends StatelessWidget {
           const SizedBox(width: 8),
           Switch(value: value, onChanged: onChanged),
         ],
+      ),
+    );
+  }
+}
+
+/// 可点击的一行。用于「发送测试通知」这类一次性动作。
+class _Action extends StatelessWidget {
+  const _Action({
+    required this.icon,
+    required this.title,
+    required this.desc,
+    required this.busy,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String desc;
+  final bool busy;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: busy ? null : onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
+        child: Row(
+          children: [
+            Icon(icon, size: 19, color: AppTheme.accent),
+            const SizedBox(width: 13),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: AppTheme.body.copyWith(
+                      fontSize: 14,
+                      color: AppTheme.accent,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    desc,
+                    style: AppTheme.caption.copyWith(
+                      fontSize: 10.5,
+                      height: 1.5,
+                      color: AppTheme.textTertiary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (busy)
+              const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            else
+              Icon(Icons.chevron_right_rounded,
+                  size: 20, color: AppTheme.textTertiary),
+          ],
+        ),
       ),
     );
   }

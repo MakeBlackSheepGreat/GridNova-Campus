@@ -122,6 +122,21 @@ class PlatformBridge {
   }
 
   /// 申请通知权限（Android 13+ 弹系统窗）。
+  /// 立刻发一条测试通知。
+  ///
+  /// 提醒是「等到某个时刻才发生」的功能，设完开关没法当场确认通不通。
+  /// 这个入口用来验证「通知权限 → 渠道 → 弹窗」整条链路。
+  /// 返回 true 表示系统接受了这条通知（不代表用户一定看到了）。
+  static Future<bool> fireTestReminder() async {
+    if (!supported) return false;
+    try {
+      return await _channel.invokeMethod<bool>('fireTestReminder') ?? false;
+    } catch (e) {
+      debugPrint('[platform] fireTestReminder 失败: $e');
+      return false;
+    }
+  }
+
   static Future<bool> requestNotifications() async {
     if (!supported) return false;
     try {

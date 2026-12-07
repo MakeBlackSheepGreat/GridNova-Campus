@@ -45,7 +45,41 @@ class ReminderService {
       return 0;
     }
 
-    final now = DateTime.now();
+    final specs = buildSpecs(
+      repo: repo,
+      semester: semester,
+      now: DateTime.now(),
+      beforeMinutes: beforeMinutes,
+      examBeforeMinutes: examBeforeMinutes,
+      notifyOnExamDay: notifyOnExamDay,
+      quietHoursEnabled: quietHoursEnabled,
+      quietStart: quietStart,
+      quietEnd: quietEnd,
+    );
+
+    debugPrint('[reminders] 准备排入 ${specs.length} 条');
+    return PlatformBridge.scheduleReminders(specs);
+  }
+
+  /// 纯计算：把课表 / 考试换算成待排程的提醒列表。
+  ///
+  /// 从 [reschedule] 里抽出来是为了可测——原实现把「算」和「提交给
+  /// 平台层」揉在一个方法里，而非 Android 平台上 [PlatformBridge.supported]
+  /// 为 false 会直接 return 0，导致时间换算逻辑一行都测不到。
+  ///
+  /// 这里不碰任何平台接口，只依赖传入的数据和 [now]。
+  @visibleForTesting
+  static List<ReminderSpec> buildSpecs({
+    required Repository repo,
+    required Semester semester,
+    required DateTime now,
+    required int beforeMinutes,
+    required int examBeforeMinutes,
+    required bool notifyOnExamDay,
+    required bool quietHoursEnabled,
+    required int quietStart,
+    required int quietEnd,
+  }) {
     final until = now.add(const Duration(days: _horizonDays));
     final specs = <ReminderSpec>[];
 
@@ -111,8 +145,7 @@ class ReminderService {
       }
     }
 
-    debugPrint('[reminders] 准备排入 ${specs.length} 条');
-    return PlatformBridge.scheduleReminders(specs);
+    return specs;
   }
 
   /// 某节课在指定日期的开始时刻。
