@@ -1569,11 +1569,28 @@ bool _ensureDefaults() {
   }
 
   /// 导出**明文**备份。用户自己保管，可用于本机重装后恢复。
-  Future<bool> exportBackup(String path) async => (await _vault?.exportPlaintext(path)) ?? false;
+  /// 明文备份的 JSON 文本（未解锁时为 null）。
+  ///
+  /// 只给内容，不落盘——Android 上写应用私有目录用户拿不到，
+  /// 必须由 UI 层经 SAF 保存到用户选的位置。
+  String? exportBackupText() => _vault?.exportPlaintextText();
+
+  Future<bool> exportBackup(String path) async =>
+      (await _vault?.exportPlaintext(path)) ?? false;
+
+  /// 从 JSON 文本导入备份。
+  Future<bool> importBackupText(String text) =>
+      importBackup(null, text: text);
 
   /// 导入明文备份，并用本机设备密钥重新加密，数据从此绑定本机。
-  Future<bool> importBackup(String path) async {
-    final ok = (await _vault?.importPlaintext(path)) ?? false;
+  /// 从备份恢复。
+  ///
+  /// [path] 与 [text] 二选一：前者给有真实路径的平台用，
+  /// 后者给 SAF 返回 content:// URI 的 Android 用。
+  Future<bool> importBackup(String? path, {String? text}) async {
+    final ok = text != null
+        ? (await _vault?.importPlaintextText(text)) ?? false
+        : (await _vault?.importPlaintext(path!)) ?? false;
     if (ok) {
       final v = _vault;
       if (v != null && v.document != null) {
@@ -1598,9 +1615,6 @@ bool _ensureDefaults() {
     _statusMessage = null;
   }
 
-  void noteActivity() {
-    _vault?.noteActivity();
-  }
 
   @override
   void dispose() {

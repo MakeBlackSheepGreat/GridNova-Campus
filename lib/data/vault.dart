@@ -114,7 +114,6 @@ class AppSettings {
     // 结果同一份设置在不同路径下表现不同。
     // 周末本来就有课，默认显示更符合预期。
     this.showWeekend = true,
-    this.autoLockMinutes = 10,
     this.themeMode = 'light',
     this.schedule = Schedule.swust,
     this.density = 'standard',
@@ -200,9 +199,6 @@ class AppSettings {
 
   /// 课表是否显示周末两列。
   final bool showWeekend;
-
-  /// 无操作多少分钟后自动锁定。
-  final int autoLockMinutes;
 
   /// dark / light / system。
   final String themeMode;
@@ -431,7 +427,6 @@ class AppSettings {
     int? manualWeek,
     bool clearManualWeek = false,
     bool? showWeekend,
-    int? autoLockMinutes,
     String? themeMode,
     Schedule? schedule,
     String? density,
@@ -501,7 +496,6 @@ class AppSettings {
         activeSemesterId: activeSemesterId ?? this.activeSemesterId,
         manualWeek: clearManualWeek ? null : (manualWeek ?? this.manualWeek),
         showWeekend: showWeekend ?? this.showWeekend,
-        autoLockMinutes: autoLockMinutes ?? this.autoLockMinutes,
         themeMode: themeMode ?? this.themeMode,
         schedule: schedule ?? this.schedule,
         fontScale: fontScale ?? this.fontScale,
@@ -579,7 +573,6 @@ class AppSettings {
         'activeSemesterId': activeSemesterId,
         'manualWeek': manualWeek,
         'showWeekend': showWeekend,
-        'autoLockMinutes': autoLockMinutes,
         'themeMode': themeMode,
         'schedule': schedule.toJson(),
         'density': density,
@@ -647,7 +640,6 @@ class AppSettings {
         activeSemesterId: json['activeSemesterId'] as String? ?? '',
         manualWeek: (json['manualWeek'] as num?)?.toInt(),
         showWeekend: json['showWeekend'] as bool? ?? true,
-        autoLockMinutes: (json['autoLockMinutes'] as num?)?.toInt() ?? 10,
         themeMode: json['themeMode'] as String? ?? 'light',
         // accentColor 是 v2.0 之前的字段，现在颜色完全由 MD3 色板决定。
         // 老保险库里仍有这个 key，读到这里直接丢弃，不报错。
@@ -913,15 +905,12 @@ class Vault {
   MasterKey? _key;
   VaultDocument? _document;
   VaultState _state = VaultState.empty;
-  DateTime? _lastActivity;
-  Timer? _autoLockTimer;
   final StreamController<VaultState> _stateController = StreamController<VaultState>.broadcast();
 
   Stream<VaultState> get stateStream => _stateController.stream;
   VaultState get state => _state;
   VaultDocument? get document => _document;
   bool get isUnlocked => _state == VaultState.unlocked;
-  DateTime? get lastActivity => _lastActivity;
   CryptoService get crypto => _crypto;
 
   File get _file => File('${directory.path}${Platform.pathSeparator}$fileName');
@@ -979,7 +968,6 @@ class Vault {
     _document = doc;
     await _persist();
     _state = VaultState.unlocked;
-    _touch();
     _emit();
     return doc;
   }
@@ -1033,7 +1021,6 @@ class Vault {
       _key = key;
       _document = doc;
       _state = VaultState.unlocked;
-      _touch();
       _emit();
       return OpenResult.success(doc);
     } catch (e, st) {
@@ -1051,7 +1038,6 @@ class Vault {
       throw StateError('保险库未解锁');
     }
     await _persist();
-    _touch();
   }
 
   Future<void> _persist() async {
@@ -1100,14 +1086,21 @@ class Vault {
   /// 导出**明文**备份（便于用户自己保管，或在本机重装后恢复）。
   ///
   /// 注意：明文备份脱离本机也能读，是否导出由用户决定。
-  Future<bool> exportPlaintext(String targetPath) async {
+  /// 明文 JSON 文本（未解锁时为 null）。
+  ///
+  /// 只负责「生成内容」，落到哪个路径由调用方决定——Android 上写
+  /// 应用私有目录用户是拿不到的，必须走 SAF（见设置页）。
+  String? exportPlaintextText() {
     final doc = _document;
-    if (doc == null) return false;
+    if (doc == null) return null;
+    return const JsonEncoder.withIndent('  ').convert(doc.toJson());
+  }
+
+  Future<bool> exportPlaintext(String targetPath) async {
+    final text = exportPlaintextText();
+    if (text == null) return false;
     try {
-      await File(targetPath).writeAsString(
-        const JsonEncoder.withIndent('  ').convert(doc.toJson()),
-        flush: true,
-      );
+      await File(targetPath).writeAsString(text, flush: true);
       return true;
     } catch (_) {
       return false;
@@ -1119,7 +1112,18 @@ class Vault {
   /// 导入后会用**本机设备密钥**重新加密，因此这份数据从此绑定到本机。
   Future<bool> importPlaintext(String sourcePath) async {
     try {
-      final text = await File(sourcePath).readAsString();
+      return await importPlaintextText(await File(sourcePath).readAsString());
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 从明文 JSON 文本导入（覆盖当前数据）。
+  ///
+  /// 走这条路径的是「用户从系统文件选择器挑了一个备份」——Android 上
+  /// 那是个 content:// URI，拿不到真实路径，只能先读成字符串。
+  Future<bool> importPlaintextText(String text) async {
+    try {
       final json = jsonDecode(text) as Map<String, dynamic>;
       _document = VaultDocument.fromJson(json);
       if (_key == null) {
@@ -1128,7 +1132,6 @@ class Vault {
       }
       await _persist();
       _state = VaultState.unlocked;
-      _touch();
       _emit();
       return true;
     } catch (_) {
@@ -1162,31 +1165,14 @@ class Vault {
     _emit();
   }
 
-  /// 记录一次交互，重置自动锁计时。
-  void _touch() {
-    _lastActivity = DateTime.now();
-    _scheduleAutoLock();
-  }
-
-  void noteActivity() {
-    if (_state == VaultState.unlocked) _touch();
-  }
-
-  void _scheduleAutoLock() {
-    _autoLockTimer?.cancel();
-    final minutes = _document?.settings.autoLockMinutes ?? 10;
-    if (minutes <= 0) return;
-    _autoLockTimer = Timer(Duration(minutes: minutes), () {
-      lock();
-    });
-  }
-
-  /// 立即锁定并销毁内存中的密钥与明文。
+  /// 清掉内存中的密钥与明文。
   ///
-  /// 注意：设备绑定模式下，锁定只是清内存，重新进入应用会自动再解开。
+  /// **不用于「自动锁定」**（那个机制已删除，因为它锁了会立刻自动解开）。
+  /// 保留它是因为两条真实路径需要：
+  ///
+  ///   1. [destroy]：销毁数据前先抹掉内存
+  ///   2. [dispose]：进程退出时减少密钥在内存里的驻留时间
   void lock() {
-    _autoLockTimer?.cancel();
-    _autoLockTimer = null;
     _key?.wipe();
     _key = null;
     _document = null;
@@ -1201,7 +1187,6 @@ class Vault {
   }
 
   void dispose() {
-    _autoLockTimer?.cancel();
     _key?.wipe();
     _stateController.close();
   }

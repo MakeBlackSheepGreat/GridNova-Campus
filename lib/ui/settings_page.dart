@@ -1,8 +1,10 @@
 /// 设置页：学期锚点、显示偏好、安全与备份。
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -223,19 +225,15 @@ class SettingsPage extends StatelessWidget {
         const SectionLabel('安全'),
         _Card(
           children: [
-            _Tile(
-              icon: Icons.lock_clock_outlined,
-              title: '自动锁定',
-              subtitle: settings.autoLockMinutes <= 0
-                  ? '不自动锁定'
-                  : '无操作 ${settings.autoLockMinutes} 分钟后锁定',
-              onTap: () => _pickAutoLock(context, state, settings),
-            ),
-            _Divider(),
+            // 「自动锁定」已删除。
+            //
+            // 本应用没有主密码：密钥由系统密钥库托管，lock() 之后
+            // 会立刻自动 openVault() 解开。用户感知不到，却白做一次
+            // PBKDF2 + AES 解密。留着只会让人以为「有保护」。
             _Tile(
               icon: Icons.key_outlined,
               title: '数据密钥',
-              subtitle: '由系统密钥库托管，与这台设备绑定，无需输入密码',
+              subtitle: '由系统密钥库托管，与这台设备绑定，无法导出',
               onTap: null,
             ),
             _Divider(),
@@ -373,98 +371,62 @@ class SettingsPage extends StatelessWidget {
         _ => '滑动',
       };
 
-  Future<void> _pickAutoLock(BuildContext context, AppState state, AppSettings settings) async {
-    final value = await showModalBottomSheet<int>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) => Container(
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-        ),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final entry in const [(0, '不自动锁定'), (1, '1 分钟'), (5, '5 分钟'), (10, '10 分钟'), (30, '30 分钟')])
-              ListTile(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                selected: settings.autoLockMinutes == entry.$1,
-                title: Text(entry.$2, style: AppTheme.body.copyWith(fontSize: 14)),
-                trailing: settings.autoLockMinutes == entry.$1
-                    ? Icon(Icons.check_rounded, size: 18, color: AppTheme.accent)
-                    : null,
-                onTap: () => Navigator.of(sheetContext).pop(entry.$1),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (value == null) return;
-    await state.updateSettings(settings.copyWith(autoLockMinutes: value));
-  }
-
   Future<void> _exportBackup(BuildContext context, AppState state) async {
-    final dir = state.dataDir;
-    if (dir == null) return;
-    final stamp = DateTime.now().toIso8601String().substring(0, 19).replaceAll(':', '-');
-    final path = '${dir.path}${Platform.pathSeparator}gridnova-campus-backup-$stamp.json';
-    final ok = await state.exportBackup(path);
+    final text = state.exportBackupText();
+    if (text == null) {
+      if (context.mounted) _toast(context, '保险库未解锁，无法导出');
+      return;
+    }
+
+    final stamp = DateTime.now()
+        .toIso8601String()
+        .substring(0, 19)
+        .replaceAll(':', '-');
+    final name = 'gridnova-campus-backup-$stamp.json';
+
+    // 必须走 SAF。
+    //
+    // 之前是写进 state.dataDir —— Android 上是
+    // /data/data/cn.gridnova.campus/files/，用户既看不到也拷不出来，
+    // 「导出」等于没有导出。和 .ics 导出用的是同一套 FilePicker。
+    final saved = await FilePicker.saveFile(
+      fileName: name,
+      bytes: utf8.encode(text),
+      mimeType: 'application/json',
+      dialogTitle: '保存备份',
+    );
+    if (saved == null) return;
     if (context.mounted) {
-      _toast(context, ok ? '已导出到 $path' : '导出失败');
+      _toast(context, '已导出 $name');
     }
   }
 
   Future<void> _importBackup(BuildContext context, AppState state) async {
-    final dir = state.dataDir;
-    if (dir == null) return;
-    final files = dir
-        .listSync()
-        .whereType<File>()
-        .where((f) => f.path.endsWith('.json'))
-        .toList();
+    // 从系统文件选择器挑，而不是扫应用私有目录。
+    //
+    // 之前扫 dataDir 里的 .json，但导出也写在那里——两边都只在
+    // 应用自己的沙盒里打转，用户换个手机根本拿不到文件。
+    // 顺带那段提示文案写的是「没有找到 .sbk 备份文件」，
+    // 而代码筛的是 .json，文案与实现也对不上。
+    final picked = await FilePicker.pickFile(
+      dialogTitle: '选择备份文件',
+      type: FileType.any,
+    );
+    final path = picked?.path;
+    if (path == null) return;
 
-    if (files.isEmpty || !context.mounted) {
-      _toast(context, '该目录下没有找到 .sbk 备份文件');
+    String text;
+    try {
+      text = await File(path).readAsString();
+    } catch (e) {
+      if (context.mounted) _toast(context, '读不了这个文件：$e');
       return;
     }
 
-    final chosen = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) => Container(
-        constraints: const BoxConstraints(maxHeight: 380),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-        ),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(left: 4, bottom: 10),
-              child: Text('选择备份文件', style: AppTheme.title.copyWith(fontSize: 16)),
-            ),
-            ...files.map((f) => ListTile(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  leading: const Icon(Icons.description_outlined, size: 18),
-                  title: Text(
-                    f.uri.pathSegments.last,
-                    style: AppTheme.body.copyWith(fontSize: 12.5),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  onTap: () => Navigator.of(sheetContext).pop(f.path),
-                )),
-          ],
-        ),
-      ),
-    );
-
-    if (chosen == null || !context.mounted) return;
-    final done = await state.importBackup(chosen);
+    if (!context.mounted) return;
+    final ok = await state.importBackupText(text);
     if (context.mounted) {
-      _toast(context, done ? '已导入，请用对应主密码解锁' : '导入失败：文件不是有效保险库');
+      _toast(context, ok ? '已恢复，数据已用本机密钥重新加密' : '备份格式不对，未能恢复');
     }
   }
 
