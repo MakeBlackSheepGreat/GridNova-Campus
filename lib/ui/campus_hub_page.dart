@@ -8,12 +8,15 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'breakpoints.dart';
 import '../data/innovation_classes.dart';
+import '../school/school.dart';
 import 'calendar_page.dart';
 import 'innovation_classes_page.dart';
+import 'state/app_state.dart';
 import 'theme.dart';
 
 /// 学校官网上的常用链接。
@@ -77,6 +80,9 @@ class CampusHubPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 实用信息全部来自学校档案——换学校时这里一行都不用改，
+    // 只要新的 SchoolProfile 填了 contacts / shuttles / facilities。
+    final school = context.watch<AppState>().school;
     return ListView(
       // 底部要避开浮动底栏。
       padding: EdgeInsets.fromLTRB(Breakpoint.of(context).pagePadding, 8,
@@ -96,6 +102,15 @@ class CampusHubPage extends StatelessWidget {
         // 这里只留一个入口——之前在这儿又列一遍学期表，日期还不能点，
         // 用户看不出来能进详情。
         _CalendarEntry(),
+        const SizedBox(height: 20),
+        const _SectionLabel('校园班车'),
+        _ShuttleCard(lines: school.shuttles),
+        const SizedBox(height: 20),
+        const _SectionLabel('常用电话'),
+        _ContactCard(contacts: school.contacts),
+        const SizedBox(height: 20),
+        const _SectionLabel('生活服务'),
+        _FacilityCard(facilities: school.facilities),
         const SizedBox(height: 20),
         const _SectionLabel('常用入口'),
         _Card(
@@ -242,6 +257,302 @@ class _Note extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+/// 校园班车时刻。
+///
+/// 班次多（单程七八班），全部铺开会把综合页拉得很长，所以默认只显示
+/// 首末班，点开看全部。
+/// 一行的临时提示。几个卡片都要用，抽成顶层函数。
+void _say(BuildContext context, String msg) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(msg)));
+}
+
+class _ShuttleCard extends StatelessWidget {
+  const _ShuttleCard({required this.lines});
+
+  final List<ShuttleLine> lines;
+
+  @override
+  Widget build(BuildContext context) {
+    if (lines.isEmpty) return const SizedBox.shrink();
+    return _Card(
+      children: [
+        for (var i = 0; i < lines.length; i++) ...[
+          if (i > 0) const _Divider(),
+          _ShuttleRow(line: lines[i]),
+        ],
+      ],
+    );
+  }
+}
+
+class _ShuttleRow extends StatelessWidget {
+  const _ShuttleRow({required this.line});
+
+  final ShuttleLine line;
+
+  void _showAll(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (_) => Container(
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerLowest,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppTheme.outline,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text('${line.from} → ${line.to}',
+                style: AppTheme.title.copyWith(fontSize: 15)),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final t in line.times)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: AppTheme.accent.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(
+                          color: AppTheme.accent.withValues(alpha: 0.28)),
+                    ),
+                    child: Text(
+                      t,
+                      style: AppTheme.body.copyWith(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.accent,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            if (line.note.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Text(
+                line.note,
+                style: AppTheme.caption.copyWith(
+                  fontSize: 11,
+                  height: 1.6,
+                  color: AppTheme.textTertiary,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final first = line.times.isEmpty ? '' : line.times.first;
+    final last = line.times.isEmpty ? '' : line.times.last;
+    return InkWell(
+      onTap: () => _showAll(context),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 13, 14, 13),
+        child: Row(
+          children: [
+            Icon(Icons.directions_bus_outlined,
+                size: 19, color: AppTheme.textSecondary),
+            const SizedBox(width: 13),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${line.from} → ${line.to}',
+                    // 校区名较长（「西山校区（子云路）」），
+                    // 单行必然截断，给两行。
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.body.copyWith(fontSize: 13.5, height: 1.3),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '首班 $first · 末班 $last · 共 ${line.times.length} 班',
+                    style: AppTheme.caption.copyWith(
+                      fontSize: 10.5,
+                      color: AppTheme.textTertiary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.expand_more_rounded,
+                size: 18, color: AppTheme.textTertiary),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 常用电话。点了直接拨号。
+class _ContactCard extends StatelessWidget {
+  const _ContactCard({required this.contacts});
+
+  final List<CampusContact> contacts;
+
+  @override
+  Widget build(BuildContext context) {
+    if (contacts.isEmpty) return const SizedBox.shrink();
+    return _Card(
+      children: [
+        for (var i = 0; i < contacts.length; i++) ...[
+          if (i > 0) const _Divider(),
+          _ContactRow(contact: contacts[i]),
+        ],
+      ],
+    );
+  }
+}
+
+class _ContactRow extends StatelessWidget {
+  const _ContactRow({required this.contact});
+
+  final CampusContact contact;
+
+  Future<void> _dial(BuildContext context) async {
+    final uri = Uri.parse('tel:${contact.phone}');
+    try {
+      final ok = await launchUrl(uri);
+      if (!ok && context.mounted) {
+        _say(context, '拨号失败，号码：${contact.phone}');
+      }
+    } catch (_) {
+      if (context.mounted) _say(context, '号码：${contact.phone}');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = contact.emergency ? AppTheme.danger : AppTheme.accent;
+    return InkWell(
+      onTap: () => _dial(context),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 13, 14, 13),
+        child: Row(
+          children: [
+            Icon(
+              contact.emergency
+                  ? Icons.local_hospital_outlined
+                  : Icons.call_outlined,
+              size: 19,
+              color: contact.emergency ? AppTheme.danger : AppTheme.textSecondary,
+            ),
+            const SizedBox(width: 13),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(contact.name,
+                      style: AppTheme.body.copyWith(fontSize: 14)),
+                  if (contact.note.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      contact.note,
+                      style: AppTheme.caption.copyWith(
+                        fontSize: 10.5,
+                        color: AppTheme.textTertiary,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            Text(
+              contact.phone,
+              style: AppTheme.caption.copyWith(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: tint,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 生活服务：图书馆、食堂、场馆这类「知道就好」的信息。
+class _FacilityCard extends StatelessWidget {
+  const _FacilityCard({required this.facilities});
+
+  final List<CampusFacility> facilities;
+
+  @override
+  Widget build(BuildContext context) {
+    if (facilities.isEmpty) return const SizedBox.shrink();
+    return _Card(
+      children: [
+        for (var i = 0; i < facilities.length; i++) ...[
+          if (i > 0) const _Divider(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      facilities[i].name,
+                      style: AppTheme.body.copyWith(fontSize: 14),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        facilities[i].detail,
+                        maxLines: 2,
+                        style: AppTheme.caption.copyWith(
+                          fontSize: 11,
+                          color: AppTheme.accent,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (facilities[i].note.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    facilities[i].note,
+                    style: AppTheme.caption.copyWith(
+                      fontSize: 10.5,
+                      height: 1.5,
+                      color: AppTheme.textTertiary,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

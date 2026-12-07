@@ -122,6 +122,79 @@ class SwustSchool extends SchoolProfile {
           needsCampusNetwork: true,
         ),
       ];
+
+  // ── 实用信息 ────────────────────────────────────────────
+  //
+  // 全部来自学校后勤 / 校医院 / 图书馆 / 网络与信息化处的公开公告
+  //（2026-12 核对）。这些是会变的：改了记得同步，别让用户按着
+  // 过期的时刻表去等车。
+
+  @override
+  List<CampusContact> get contacts => const [
+        CampusContact(
+          name: '校医院急诊',
+          phone: '0816-2419120',
+          note: '校本部 24 小时',
+          emergency: true,
+        ),
+        CampusContact(
+          name: '西山校区医务室',
+          phone: '0816-6332173',
+          note: '24 小时应诊',
+          emergency: true,
+        ),
+        CampusContact(
+          name: '校园卡服务',
+          phone: '0816-6089286',
+          note: '运维 6089289',
+        ),
+        CampusContact(
+          name: '网络与信息化处',
+          phone: '0816-6089289',
+          note: '校园网 / 一卡通系统故障',
+        ),
+      ];
+
+  @override
+  List<ShuttleLine> get shuttles => const [
+        ShuttleLine(
+          from: '青义校区（油库）',
+          to: '西山校区（行政楼）',
+          times: ['7:20', '8:00', '9:20', '10:00', '12:00', '13:20', '16:00'],
+          note: '法定节假日停运；如遇校内交通管制按保卫处路线运行',
+        ),
+        ShuttleLine(
+          from: '西山校区（子云路）',
+          to: '青义校区（油库）',
+          times: ['7:20', '8:00', '9:20', '10:00', '12:00', '13:20', '17:50', '20:30'],
+          note: '7:20 / 8:00 / 13:20 三班从西山校区西门始发',
+        ),
+      ];
+
+  @override
+  List<CampusFacility> get facilities => const [
+        CampusFacility(
+          name: '图书馆',
+          detail: '7:30 – 22:00',
+          note: '每周五 17:30 关闭书库整理；本科生可借 5 册，借期 90 天',
+        ),
+        CampusFacility(
+          name: '学生食堂',
+          detail: '7 个',
+          note: '西区 清芬苑 / 龙山苑 / 梧桐苑 / 西苑，中区 五洲苑，'
+              '东区 科大苑 / 龙溪苑，西山 子云苑',
+        ),
+        CampusFacility(
+          name: '游泳池',
+          detail: '工作日 18:00 – 19:30 · 周末 17:00 – 18:30',
+          note: '6/1–7/5 西区，7/6–9/30 东区；「西南科大场馆中心」购票',
+        ),
+        CampusFacility(
+          name: '师生综合服务大厅',
+          detail: '一窗受理 · 集成服务',
+          note: '2025 年 3 月启用，线上 100+ 服务走一站式大厅',
+        ),
+      ];
 }
 
 /// 注册内置学校。启动时调一次。

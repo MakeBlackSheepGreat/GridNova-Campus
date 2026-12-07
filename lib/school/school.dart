@@ -86,6 +86,81 @@ abstract class SchoolProfile {
 
   /// 综合页的常用链接。为空表示不显示。
   List<CampusLink> get campusLinks;
+
+  // ── 实用信息 ────────────────────────────────────────────
+
+  /// 常用电话（校医院、一卡通、保卫处…）。为空表示不显示。
+  List<CampusContact> get contacts => const [];
+
+  /// 校区班车时刻。为空表示不显示。
+  List<ShuttleLine> get shuttles => const [];
+
+  /// 生活服务（图书馆、食堂、场馆…）。为空表示不显示。
+  List<CampusFacility> get facilities => const [];
+}
+
+/// 一个常用联系电话。
+///
+/// 放在学校档案里而不是 UI 里：这些号码是学校特有的，换学校要整套换掉。
+class CampusContact {
+  const CampusContact({
+    required this.name,
+    required this.phone,
+    this.note = '',
+    this.emergency = false,
+  });
+
+  /// 名称，如「校医院急诊」。
+  final String name;
+
+  /// 号码。保留原始格式（可能有短号，如 2419120）。
+  final String phone;
+
+  /// 补充说明，如「24 小时」。
+  final String note;
+
+  /// 是否是急诊类。UI 上用醒目的颜色标出来。
+  final bool emergency;
+}
+
+/// 一条班车线路。
+class ShuttleLine {
+  const ShuttleLine({
+    required this.from,
+    required this.to,
+    required this.times,
+    this.note = '',
+  });
+
+  /// 起点，如「青义校区（油库）」。
+  final String from;
+
+  /// 终点，如「西山校区（行政楼）」。
+  final String to;
+
+  /// 发车时刻，形如 `['7:20', '8:00']`。保持原始写法不排序，
+  /// 因为学校公告里就是按时间顺序列的。
+  final List<String> times;
+
+  /// 备注，如「法定节假日停运」。
+  final String note;
+}
+
+/// 一个生活服务场所/信息（图书馆、食堂、场馆…）。
+class CampusFacility {
+  const CampusFacility({
+    required this.name,
+    required this.detail,
+    this.note = '',
+  });
+
+  final String name;
+
+  /// 主要内容，如「7:30 – 22:00」。
+  final String detail;
+
+  /// 补充说明。
+  final String note;
 }
 
 /// 一个学期的开学日与周数。

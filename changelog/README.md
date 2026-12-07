@@ -8,6 +8,7 @@ CI 在打 tag 时按这个名字读取，作为 GitHub Release 的正文。
 
 | 版本 | 摘要 |
 |---|---|
+| [v4.6.0](RELEASE_NOTES_v4.6.0.md) | 综合页新增校园班车时刻、常用电话（可拨号）、生活服务，全部进 SchoolProfile。 |
 | [v4.5.1](RELEASE_NOTES_v4.5.1.md) | 鸣谢加上「玉」，顺手清掉一处删除残留。 |
 | [v4.5.0](RELEASE_NOTES_v4.5.0.md) | AI 能拆出地点了：CalendarEvent 新增 location，编辑器加地点框，日历/列表页显示。 |
 | [v4.4.0](RELEASE_NOTES_v4.4.0.md) | 删除自动锁定（净损失），备份导出/恢复改走 SAF，之前用户根本拿不到文件。 |
