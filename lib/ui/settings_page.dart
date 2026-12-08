@@ -40,9 +40,14 @@ class SettingsPage extends StatelessWidget {
     final settings = state.repository?.document.settings ?? const AppSettings();
 
     return ListView(
-      // 底部要避开浮动底栏。
-      padding: EdgeInsets.fromLTRB(Breakpoint.of(context).pagePadding, 8,
-          Breakpoint.of(context).pagePadding, bottomNavPadding(context)),
+      // 顶部要避开悬浮的玻璃顶栏（extendBodyBehindAppBar 让 body 从
+      // 屏幕最顶上开始），底部要避开浮动底栏。
+      padding: EdgeInsets.fromLTRB(
+        Breakpoint.of(context).pagePadding,
+        topBarInset(context) + 8,
+        Breakpoint.of(context).pagePadding,
+        bottomNavPadding(context),
+      ),
       children: [
         // 数据源入口放在最上面：它是配置类操作的第一步，
         // 外显姓名与上次同步时间，不用点进去就能确认状态。

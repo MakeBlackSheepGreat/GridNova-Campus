@@ -84,9 +84,14 @@ class CampusHubPage extends StatelessWidget {
     // 只要新的 SchoolProfile 填了 contacts / shuttles / facilities。
     final school = context.watch<AppState>().school;
     return ListView(
-      // 底部要避开浮动底栏。
-      padding: EdgeInsets.fromLTRB(Breakpoint.of(context).pagePadding, 8,
-          Breakpoint.of(context).pagePadding, bottomNavPadding(context)),
+      // 顶部要避开悬浮的玻璃顶栏（extendBodyBehindAppBar 让 body 从
+      // 屏幕最顶上开始），底部要避开浮动底栏。
+      padding: EdgeInsets.fromLTRB(
+        Breakpoint.of(context).pagePadding,
+        topBarInset(context) + 8,
+        Breakpoint.of(context).pagePadding,
+        bottomNavPadding(context),
+      ),
       children: [
         // 醒目提示：这些入口大多需要校园网或 aTrust。
         //

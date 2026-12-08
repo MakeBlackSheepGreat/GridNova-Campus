@@ -141,3 +141,19 @@ const double kBottomNavHeight = 128;
 ///
 /// 直接用在 `ListView(padding: EdgeInsets.only(bottom: ...))` 里。
 double bottomNavPadding(BuildContext context) => kBottomNavHeight + 8;
+
+/// 顶栏额外让出的高度（不含状态栏）。
+///
+/// 和 [kToolbarHeight] 不同：玻璃顶栏比标准工具栏高 20px，
+/// 多出来的是渐变淡出区。改这里要同步改 `_GlassTopBar._extraFadeHeight`。
+const double kTopBarExtraFade = 20;
+
+/// 内容需要从顶部让开的距离。
+///
+/// 顶栏开了 `extendBodyBehindAppBar`，body 从屏幕最顶上开始画——
+/// 好处是内容滚上去会被顶栏的模糊采到；代价是首项会压到标题上，
+/// 所以每个滚动列表要自己往下让这么多。
+double topBarInset(BuildContext context) {
+  final statusBar = MediaQuery.maybePaddingOf(context)?.top ?? 0;
+  return kToolbarHeight + kTopBarExtraFade + statusBar;
+}

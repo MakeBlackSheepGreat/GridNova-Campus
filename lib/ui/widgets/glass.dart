@@ -52,7 +52,7 @@ class GlassContainer extends StatelessWidget {
   final bool highlight;
 
   /// 桌面平台是否可用 BackdropFilter。
-  static bool get _blurSupported {
+  static bool get blurSupported {
     if (kIsWeb) return false;
     return Platform.isAndroid || Platform.isIOS || Platform.isMacOS;
   }
@@ -113,7 +113,7 @@ class GlassContainer extends StatelessWidget {
     final edge = border ?? Border.all(color: glassBorderColor(context));
 
     // 桌面端：只做半透明 + 高光，不做模糊
-    if (!_blurSupported) {
+    if (!blurSupported) {
       return DecoratedBox(
         decoration: BoxDecoration(
           color: tint,

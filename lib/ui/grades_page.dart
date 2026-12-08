@@ -179,8 +179,14 @@ class _GradesPageState extends State<GradesPage> {
               );
             },
             child: ListView(
-      // 底部要避开浮动底栏，否则最后一条成绩被盖住。
-      padding: EdgeInsets.fromLTRB(16, 8, 16, bottomNavPadding(context)),
+      // 底部要避开浮动底栏，否则最后一条成绩被盖住；
+      // 顶部要避开悬浮的玻璃顶栏。
+      padding: EdgeInsets.fromLTRB(
+        16,
+        topBarInset(context) + 8,
+        16,
+        bottomNavPadding(context),
+      ),
       children: [
         // 学期选择器放进统计卡片内部（见 _StatsCard 的 scopeSelector 参数），
         // 不再单独占一行——原来那一行加上下间距白吃了近 60px。

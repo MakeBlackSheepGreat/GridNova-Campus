@@ -1,6 +1,8 @@
 /// 主框架：底部导航 + 顶部栏 + 全局同步入口。
 library;
 
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -275,31 +277,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         // 格子高度骤减、课程名放不下，整片课表报 OVERFLOWED。
         // AI 面板自己用 viewInsets 避让键盘，不需要 Scaffold 帮忙。
         resizeToAvoidBottomInset: false,
-        appBar: _tab == 0
-            ? null
-            : PreferredSize(
-                preferredSize: const Size.fromHeight(kToolbarHeight),
-                child: GlassContainer(
-                  enabled: state.glassEffect,
-                  blur: state.glassBlur,
-                  opacity: state.glassOpacity,
-                  child: AppBar(
-                titleSpacing: 18,
-                elevation: 0,
-                scrolledUnderElevation: 0,
-                // 玻璃模式：AppBar 自身透明，外层包 GlassContainer，
-                // 让列表内容从下面透上来。
-                backgroundColor: state.glassEffect
-                    ? Colors.transparent
-                    : AppTheme.bg,
-                title: _HeaderTitle(tab: _tab, state: state),
-                // 同步入口统一收在「设置 → 数据源」，
-                // 各页标题栏不再放重复按钮——数据源页有轻量/全量两个
-                // 明确选项，比这里的单个图标更清楚。
-                actions: const [SizedBox(width: 8)],
-              ),
-                ),
-              ),
+        // 让 body 延伸到顶栏后面。
+        //
+        // 这是顶栏能做出「渐变模糊」的前提：BackdropFilter 模糊的是
+        // 它背后的东西，而顶栏背后原本什么也没有（body 从顶栏下方开始），
+        // 模糊出来就是一片灰黑——用户看到的「黑乎乎」正是这么来的。
+        // 背景铺到顶栏后面，模糊才有内容可采。
+        extendBodyBehindAppBar: true,
+        appBar: _tab == 0 ? null : _GlassTopBar(state: state, tab: _tab),
         body: AmbientBackground(
           child: Stack(
             children: [
@@ -332,6 +317,132 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 }
 
+/// 顶栏玻璃层。
+///
+/// ## 为什么不用 ShaderMask 做渐变遮罩
+///
+/// 第一版是 `ShaderMask(dstIn) + BackdropFilter` —— 模糊强度按竖直渐变
+/// 减弱，理论上是标准做法。真机上一测：**遮罩完全没生效**，列表滚上来
+/// 时卡片标题和「设置」叠在一起。
+///
+/// 设备用的是 Impeller（Vulkan）后端，这个组合在 Impeller 上不可靠。
+///
+/// 改用「模糊 + 渐变底色」：模糊是均匀的（顶栏只有 76px，均匀模糊看不出
+/// 边界），底色从顶部实色渐变到透明，负责做出「内容逐渐消失」的观感。
+/// 这也是 Material 自己的 AppBar 在滚动时的做法。
+class _ProgressiveGlass extends StatelessWidget {
+  const _ProgressiveGlass({required this.state});
+
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+
+    // 顶栏的底色比普通玻璃更实。
+    //
+    // 直接用 glassTint（0.32~0.46 不透明度）的后果是：列表滚上来时
+    // 卡片标题透过顶栏和「设置」两个字叠在一起，看着像渲染错位。
+    // 浮动卡片可以透，标题栏不行——它上面永远压着必须看清的文字。
+    final base = dark
+        ? Theme.of(context).colorScheme.surfaceContainer
+        : Theme.of(context).colorScheme.surface;
+    final tint = base.withValues(
+      // 用户把不透明度拉高时跟着变实，但底噪不低于 0.82。
+      alpha: (0.82 + state.glassOpacity * 0.14).clamp(0.0, 1.0),
+    );
+
+    // 渐变色层：顶部实、底部透。
+    final veil = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [tint, tint, tint.withValues(alpha: 0)],
+          // 上 62% 完全不透——这一段盖住状态栏和标题，内容滚到这里
+          // 必须被彻底遮住；之后 38% 淡出，底边不留硬边。
+          stops: const [0.0, 0.62, 1.0],
+        ),
+      ),
+    );
+
+    if (!GlassContainer.blurSupported) return veil;
+
+    final sigma = state.glassBlur.clamp(0.0, 40.0);
+    // ClipRect 不能省。
+    //
+    // BackdropFilter 会把模糊应用到「从自己往上直到最近的裁剪边界」
+    // 的所有已绘制内容。不裁剪的话，它会把整屏都糊掉——实测就是这样，
+    // 打开后整页变成一片模糊，内容全看不见。
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+        child: veil,
+      ),
+    );
+  }
+}
+
+/// 玻璃顶栏。
+///
+/// ## 为什么不用 GlassContainer 包 AppBar
+///
+/// [GlassContainer] 是给**浮动层**设计的：圆角、四边描边、均匀着色。
+/// 套在顶栏上有三个问题：
+///
+///   1. 四边描边在屏幕上只剩底边那条线——用户看到的就是「边界一条线」；
+///   2. 均匀模糊在顶栏底部是硬切，列表滚上来时内容突然被切开；
+///   3. 均匀色调让顶栏整块发灰。
+///
+/// 顶栏要的是另一种东西：**上浓下淡的渐进模糊**——顶部完全不透明保证
+/// 文字可读，越往下越透，直到和内容自然融合。这就是 iOS 导航栏的做法。
+class _GlassTopBar extends StatelessWidget implements PreferredSizeWidget {
+  const _GlassTopBar({required this.state, required this.tab});
+
+  final AppState state;
+  final int tab;
+
+  /// 比标准工具栏高 20px。
+  ///
+  /// 多出来的部分是给渐变用的：模糊和底色在最后 44px 里淡出，
+  /// 内容滚上来是「慢慢化掉」而不是「被一刀切」。高度就是
+  /// kToolbarHeight 的话过渡区只有 26px，肉眼几乎看不出渐变。
+  static const double _extraFadeHeight = 20;
+
+  @override
+  Size get preferredSize =>
+      const Size.fromHeight(kToolbarHeight + _extraFadeHeight);
+
+  @override
+  Widget build(BuildContext context) {
+    final appBar = AppBar(
+      titleSpacing: 18,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      // 玻璃模式下 AppBar 自己完全透明，底色和模糊由下面那层画。
+      backgroundColor: state.glassEffect ? Colors.transparent : AppTheme.bg,
+      surfaceTintColor: Colors.transparent,
+      title: _HeaderTitle(tab: tab, state: state),
+      // 同步入口统一收在「设置 → 数据源」，各页标题栏不再放重复按钮。
+      actions: const [SizedBox(width: 8)],
+    );
+
+    if (!state.glassEffect) return appBar;
+
+    return Stack(
+      children: [
+        Positioned.fill(child: _ProgressiveGlass(state: state)),
+        appBar,
+      ],
+    );
+  }
+}
+
+/// 上浓下淡的玻璃层。
+///
+/// 用 [ShaderMask] + `BlendMode.dstIn` 把模糊层按竖直渐变裁掉：
+/// 顶部 alpha 1（完整模糊 + 底色），底部 alpha 0（完全透）。
+/// 这样顶栏底边没有硬边界，列表滚上去是慢慢化掉的。
 class _HeaderTitle extends StatelessWidget {
   const _HeaderTitle({required this.tab, required this.state});
 
