@@ -1,118 +1,74 @@
-# 西南科技大学培养方案数据
+# 培养方案抓取
 
-目标是拿到**官方学位课名单**，替换应用里现在那条「必修即学位」的瞎猜。
+## 现在的数据
 
-## 为什么需要这份数据
-
-成绩页会给课程打「学位」标签。教务系统的培养方案接口
-（`xsxyqk_cxJxzxjhxfyqKcxx.html`）只返回这些字段：
-
-```
-KCMC 课程名  KCH 代码  XF 学分  JHXF 计划学分
-KCXZMC 课程性质（必修/限选/任选）  KCLBMC 课程类别
-XDZT 修读状态  CJ 成绩  SFJHKC 是否计划课程
-```
-
-**没有「学位课」字段。**
-
-原来的实现是：
-
-```dart
-return t.contains('必修') && !(remark ?? '').contains('公共');
-```
-
-`remark` 是备注，实际几乎总是空，所以整个条件退化成「是必修就算学位课」——
-用户看到的「学位」标签比真实学位课多得多。
-
-官方名单只存在于各学院发布的**培养方案文档**里。
-
-## 数据长什么样
-
-`colleges.json` 是学院索引：
-
-```json
-{
-  "id": "cs",
-  "name": "计算机科学与技术学院",
-  "host": "cs.swust.edu.cn",
-  "majors": ["计算机科学与技术", "软件工程", "信息安全"],
-  "planPage": null
-}
-```
-
-- `host` 为 null 表示域名尚未确认
-- `planPage` 为 null 表示方案页还没定位到
-
-## 培养方案在哪
-
-**不是集中发布的。** 教务处只发《2024 版本科人才培养方案指导意见》
-（`jwc.swust.edu.cn/12250/list.htm`），规定学分框架：
-
-| 学制 | 总学分 | 必修 | 选修 | 集中实践 |
-|---|---|---|---|---|
-| 四年制 经管文法教艺 | 165 | ≤80% | ≥20% | ≥25% |
-| 四年制 理工农 | 170 | ≤80% | ≥20% | ≥30% |
-| 五年制 工学 | 210 | ≤80% | ≥20% | ≥30% |
-
-各专业的培养方案由**学院自己发布在学院官网**，位置五花八门：
-
-| 学院 | 位置 |
+| 文件 | 内容 |
 |---|---|
-| 计算机 | `cs.swust.edu.cn/_upload/article/files/...` 下的 PDF |
-| 信息与控制 | `info.swust.edu.cn/uploads/` 与 `_upload/` 下的 PDF |
-| 应用技术 | `yyjs.swust.edu.cn/_t1292/1807/list2.htm` 列表页 |
-| 制造 | `smse.swust.edu.cn/jyjx/list.htm` 教育教学栏 |
-| 数理 | `smp.swust.edu.cn/9897/list.htm` 文件与资料下载 |
+| `majors.json` | **17 个本科学院、77 个本科专业**（含专业代码、设置年份、学位门类） |
+| `plans.json` | 各学院培养方案页面标题与日期 |
+| `innovation_classes.json` | 交叉培养创新实践班新增 10 个班的详情 |
+| `raw_html/` | 抓下来的原始页面文本，改解析逻辑时不用重抓 |
 
-方案文档里有一张课程表，列头形如：
+数据来源：
+
+- 学院与专业：`jwc.swust.edu.cn/12247/list.htm`、`www.swust.edu.cn/2024/0418/c2a193406/page.htm`（数据截止 2026-04）
+- 交叉班：`jwc.swust.edu.cn/bjjs/list.htm`（25 个，2 页）
+
+## 版本与年级的对应
 
 ```
-课程类别 | 课程性质 | 课程代码 | 课程名称 | 学分 | 总学时 | 理论学时 | 实践学时 | 学期 | 学位课 | ...
+2022、2023 级 → 2022 版
+2024、2025 级 → 2024 版
+2026 级      → 2026 版
 ```
 
-**「学位课」那一列就是我们要的。**
+很多学院同时挂着多版（材料与化学有 2026/2024修订/2024/2019 四代），
+取用时按学生入学年份选，不能一律取最新。
 
-## 抓取
+## 抓取通道的限制
 
-```powershell
-# 只下载 colleges.json 里标了 planPage 的
-python tools/swust_plans/fetch.py --index tools/swust_plans/colleges.json --out tools/swust_plans/raw
+这台机器**直连不了** `*.swust.edu.cn`：`requests`、`curl -k`、
+`Invoke-WebRequest -SkipCertificateCheck` 全部 SSL 握手失败。
+
+唯一能用的是 `web_fetch`（走 DSH 的抓取服务）。它有两个硬限制：
+
+1. **只返回正文文本，没有链接** —— 拿不到附件 PDF 的地址
+2. **抓不了 PDF** —— 请求文件会 404
+
+所以附件下载必须在能访问校园网的机器上做，见下面的 `fetch.py`。
+
+## 附件从哪来
+
+两条路：
+
+**一、学院网站**：`fetch.py`（需要校园网）
+
+```bash
+python tools/swust_plans/fetch.py --out tools/swust_plans/raw
 ```
 
-**当前状态：抓不到。** 本机到 `*.swust.edu.cn` 的 SSL 连接全部失败
-（`jwc` / `cs` / `info` / `clxy` / `www` 逐个试过），
-`web_fetch` 与 `read_page` 也不通。需要在校园网或能访问学校站点的环境下跑。
+**二、教务处合订本 PDF**：学校每年发一本，含全部专业的方案。
+2024 版分上下册，下册是 36-55 大类，563 页。
 
-## 解析
+## 合订本 PDF 的坑
 
-```powershell
-python tools/swust_plans/parse.py --raw tools/swust_plans/raw --out assets/plans/swust
+那本 PDF 的**文本层是坏的**：字体用了自定义 CID 且没有 ToUnicode 表，
+`pymupdf`、`pdfplumber`、`pdfminer` 三个库提取出来全是替换字符（`U+FFFD`），
+信息已经丢了，靠编码转换救不回来。
+
+只能 OCR。已验证可行：
+
+```bash
+python tools/swust_plans/ocr_plans.py --pdf <合订本.pdf> --pages 10-30
 ```
 
-产出按专业拆分的 JSON：
+用的 `rapidocr_onnxruntime`，中文置信度 0.97-1.00，一页约 5 秒。
+563 页全量约 45 分钟。
 
-```json
-{
-  "major": "软件工程",
-  "college": "计算机科学与技术学院",
-  "version": "2024",
-  "degreeCourses": [
-    { "code": "CS1101", "name": "高等数学A[1]", "credit": 5.0 }
-  ]
-}
-```
+## 还没做的
 
-## 内置
+- `plans.json` 只有标题和日期，**没有附件直链**（通道限制）
+- 30 个学院里只抓了 9 个（其余没有公开的培养方案栏目）
+- 材料与化学学院第 2 页是动态加载，`list2.htm` 拿不到内容
+- 「智能+」创新实践班的详情页没搜到
 
-产物放 `assets/plans/swust/`，`pubspec.yaml` 里声明 assets。
-应用侧读 `DegreeCourseCatalog`（`lib/school/degree_courses.dart`），
-按课程名匹配 —— 教务系统有时不给课程代码，只给名字。
-
-**没匹配上就不标「学位」。** 宁可少标，也不要把普通必修当学位课糊弄人。
-
-## 注意
-
-- 培养方案**按年级分版本**（2024 版、2022 版…）。同一个专业不同年级的学位课不同，
-  内置时要带上版本，并按学生入学年份选。
-- 专升本、转专业的方案另发，别混用。
-- 数据会更新。每次改版，`updatedAt` 要跟着改，方便判断是否过期。

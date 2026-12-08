@@ -1,0 +1,60 @@
+{
+  "schema": "swust-plans/plans/1",
+  "note": "页面标题与日期；附件直链需在能访问校园网的机器上下载",
+  "plans": [
+    {
+      "college": "法学院",
+      "title": "2024版法学大类本科人才培养方案.pdf",
+      "date": null,
+      "page": "https://law.swust.edu.cn/2024/1224/c7088a210690/page.htm"
+    },
+    {
+      "college": "法学院",
+      "title": "2024版应用心理学专业本科人才培养方案.pdf",
+      "date": null,
+      "page": "https://law.swust.edu.cn/2024/1224/c7088a210690/page.htm"
+    },
+    {
+      "college": "环境与资源学院",
+      "title": "2019版环资学院各专业培养方案方案",
+      "date": "2020-10-07",
+      "page": "https://hzxy.swust.edu.cn/1881/list.htm"
+    },
+    {
+      "college": "生命科学与农林学院",
+      "title": "食品科学与工程类教学质量国家标准（食品科学与工程）",
+      "date": "2024-07-12",
+      "page": "https://life.swust.edu.cn/2113/list.htm"
+    },
+    {
+      "college": "生命科学与农林学院",
+      "title": "生物工程类教学质量国家标准（生物工程）",
+      "date": "2024-07-12",
+      "page": "https://life.swust.edu.cn/2113/list.htm"
+    },
+    {
+      "college": "生命科学与农林学院",
+      "title": "植物生产类教学质量国家标准（园艺）",
+      "date": "2024-07-12",
+      "page": "https://life.swust.edu.cn/2113/list.htm"
+    },
+    {
+      "college": "生命科学与农林学院",
+      "title": "动物生产类教学质量国家标准（动物科学）",
+      "date": "2024-07-12",
+      "page": "https://life.swust.edu.cn/2113/list.htm"
+    },
+    {
+      "college": "生命科学与农林学院",
+      "title": "植物生产类教学质量国家标准（农学）",
+      "date": "2024-07-12",
+      "page": "https://life.swust.edu.cn/2113/list.htm"
+    },
+    {
+      "college": "生命科学与农林学院",
+      "title": "生物科学类教学质量国家标准（生物技术专业）",
+      "date": "2024-07-12",
+      "page": "https://life.swust.edu.cn/2113/list.htm"
+    }
+  ]
+}
