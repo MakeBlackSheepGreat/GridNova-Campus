@@ -355,7 +355,8 @@ CreditProgress computeProgress(
   var earned = 0.0;
   for (final c in plan.allCourses) {
     final code = c.code?.trim();
-    final done = (code != null && doneCodes.contains(code)) ||
+    final done =
+        (code != null && doneCodes.contains(code)) ||
         doneNames.contains(DegreeCourseCatalog._norm(c.name));
     if (done) {
       completed.add(c);
