@@ -1,0 +1,148 @@
+Resolving dependencies...
+Downloading packages...
+  clock 1.1.2 (1.1.3 available)
+  code_assets 1.2.1 (2.2.0 available)
+  cross_file 0.3.5+5 (0.4.0 available)
+  cupertino_icons 1.0.9 (2.0.0 available)
+  file_selector_macos 0.9.5+1 (0.9.5+2 available)
+  hooks 2.0.2 (2.2.0 available)
+  image_picker_android 0.8.13+17 (0.8.13+25 available)
+  image_picker_ios 0.8.13+10 (0.8.13+16 available)
+  matcher 0.12.19 (0.12.20 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  meta 1.17.0 (1.19.0 available)
+  objective_c 9.5.0 (9.6.4 available)
+  petitparser 7.0.2 (7.3.0 available)
+  platform 3.1.6 (3.2.0 available)
+  record_use 0.6.0 (1.1.1 available)
+  speech_to_text 7.4.0 (7.5.0 available)
+  stack_trace 1.12.1 (1.12.2 available)
+  test_api 0.7.10 (0.7.15 available)
+  url_launcher_android 6.3.30 (6.3.35 available)
+  url_launcher_windows 3.1.6 (3.1.7 available)
+  vector_math 2.2.0 (2.4.4 available)
+  web 1.1.1 (1.1.2 available)
+  xml 7.0.1 (7.2.0 available)
+Got dependencies!
+23 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading C:/Users/876762330/Desktop/projects/gridnova-campus/test/aexp_test.dart
+00:00 +0: C:/Users/876762330/Desktop/projects/gridnova-campus/test/aexp_test.dart: (setUpAll)
+00:00 +0: C:/Users/876762330/Desktop/projects/gridnova-campus/test/aexp_test.dart: 实验课表解析 能从真实表格里解析出全部 14 条实验安排
+00:00 +1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/aexp_test.dart: 实验课表解析 时间解析正确：3周星期三7-8节 → 周三第7-8节第3周
+00:00 +2: C:/Users/876762330/Desktop/projects/gridnova-campus/test/aexp_test.dart: 实验课表解析 地点与教师被正确带出
+00:00 +3: C:/Users/876762330/Desktop/projects/gridnova-campus/test/aexp_test.dart: 实验课表解析 所有 session 都指向存在的课程
+00:00 +4: C:/Users/876762330/Desktop/projects/gridnova-campus/test/aexp_test.dart: 实验课表解析 空页面不会崩，返回空结果
+00:00 +5: C:/Users/876762330/Desktop/projects/gridnova-campus/test/aexp_test.dart: (tearDownAll)
+00:00 +5: C:/Users/876762330/Desktop/projects/gridnova-campus/test/ai_command_test.dart: 用户原句：明天早上11点去东八抽签 能识别为新建日程
+00:00 +6: C:/Users/876762330/Desktop/projects/gridnova-campus/test/ai_command_test.dart: 用户原句：明天早上11点去东八抽签 时间 = 明天 11:00
+00:00 +7: C:/Users/876762330/Desktop/projects/gridnova-campus/test/ai_command_test.dart: 用户原句：明天早上11点去东八抽签 地点 = 东八
+00:00 +8: C:/Users/876762330/Desktop/projects/gridnova-campus/test/ai_event_flow_test.dart: 「明天早上11点去东八抽签」整条链路：时间/地点/标题都对
+00:00 +9: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 首次启动显示创建主密码界面
+00:00 +10: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 首次启动显示创建主密码界面
+00:01 +11: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 首次启动显示创建主密码界面
+00:01 +12: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 首次启动显示创建主密码界面
+00:01 +13: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 首次启动显示创建主密码界面
+00:01 +14: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 首次启动显示创建主密码界面
+00:01 +15: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 首次启动显示创建主密码界面
+00:01 +16: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 首次启动显示创建主密码界面
+00:01 +17: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 首次启动显示创建主密码界面
+00:01 +18: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 首次启动显示创建主密码界面
+00:01 +19: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 首次启动显示创建主密码界面
+00:01 +20: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 首次启动显示创建主密码界面
+00:01 +21: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 首次启动显示创建主密码界面
+00:01 +22: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 首次启动显示创建主密码界面
+00:01 +23: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 首次启动显示创建主密码界面
+00:01 +24: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:01 +24: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 首次启动显示创建主密码界面
+══╡ EXCEPTION CAUGHT BY FLUTTER TEST FRAMEWORK ╞════════════════════════════════════════════════════
+The following assertion was thrown running a test (but after the test had completed):
+Unable to load asset: "assets/plans/swust/信息与控制工程学院-2026.json".
+The asset does not exist or has empty data.
+
+When the exception was thrown, this was the stack:
+#0      PlatformAssetBundle.load (package:flutter/src/services/asset_bundle.dart:340:7)
+#1      AssetBundle.loadString (package:flutter/src/services/asset_bundle.dart:92:33)
+#2      CachingAssetBundle.loadString.<anonymous closure> (package:flutter/src/services/asset_bundle.dart:193:56)
+#3      _LinkedHashMapMixin.putIfAbsent (dart:_compact_hash:675:23)
+#4      CachingAssetBundle.loadString (package:flutter/src/services/asset_bundle.dart:193:27)
+#5      DegreeCourseCatalog.load (package:gridnova_campus/school/degree_courses.dart:200:39)
+<asynchronous suspension>
+#6      AppState.init (package:gridnova_campus/ui/state/app_state.dart:90:5)
+<asynchronous suspension>
+<asynchronous suspension>
+#8      main.<anonymous closure> (file:///C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart:70:5)
+<asynchronous suspension>
+#9      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#10     TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1682:5)
+<asynchronous suspension>
+<asynchronous suspension>
+(elided 2 frames from dart:async and package:stack_trace)
+════════════════════════════════════════════════════════════════════════════════════════════════════
+00:01 +23 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:01 +23 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 首次启动显示创建主密码界面 [E]
+  Test failed. See exception logs above.
+  The test description was: 首次启动显示创建主密码界面
+  
+  This test failed after it had already completed.
+  Make sure to use a matching library which informs the test runner
+  of pending async work.
+  
+00:01 +24 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:01 +25 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:01 +26 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:01 +27 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:01 +28 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:01 +29 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:01 +30 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:01 +31 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:01 +32 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:01 +33 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:01 +34 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:02 +35 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:02 +36 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:02 +37 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:02 +38 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:02 +39 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:02 +40 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:02 +41 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:02 +42 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:02 +43 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:02 +44 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:02 +45 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:02 +46 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:02 +47 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:02 +48 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:02 +49 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:02 +50 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:02 +51 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:02 +52 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:02 +53 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:02 +54 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:02 +55 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:02 +56 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:02 +57 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:03 +58 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:03 +59 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:03 +60 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:03 +61 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:03 +62 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:03 +63 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:03 +64 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:03 +65 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:03 +66 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:03 +67 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:03 +68 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:03 +69 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:03 +70 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:03 +71 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:03 +72 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:03 +73 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:03 +74 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:03 +75 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:03 +76 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:04 +77 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:04 +78 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:04 +79 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全
+00:04 +80 -1: C:/Users/876762330/Desktop/projects/gridnova-campus/test/app_test.dart: 创建保险库后进入课表主界面，底部导航齐全

@@ -68,6 +68,28 @@ def ver_of(v):
     return m.group(1) if m else None
 
 
+def sync_asset_manifest() -> None:
+    """把 assets 目录里实际存在的 json 写回 Dart 的 _assetFiles。"""
+    dart = "lib/school/degree_courses.dart"
+    if not os.path.exists(dart):
+        return
+    files = sorted(os.listdir(OUT))
+    paths = [f"{OUT}/{f}" for f in files if f.endswith(".json")]
+    if not paths:
+        return
+    src = open(dart, encoding="utf-8").read()
+    m = re.search(
+        r"  static const List<String> _assetFiles = \[\n[\s\S]*?\n  \];", src
+    )
+    if not m:
+        print("  警告：没找到 _assetFiles，跳过同步")
+        return
+    body = "\n".join(f"    '{p}'," for p in paths)
+    block = f"  static const List<String> _assetFiles = [\n{body}\n  ];"
+    open(dart, "w", encoding="utf-8").write(src[: m.start()] + block + src[m.end():])
+    print(f"  同步 _assetFiles：{len(paths)} 项")
+
+
 def main() -> int:
     load_college_map()
     os.makedirs(OUT, exist_ok=True)
@@ -143,6 +165,14 @@ def main() -> int:
         with open(os.path.join(OUT, name + ".json"), "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=1)
         written += 1
+
+    # 同步 lib/school/degree_courses.dart 里的 _assetFiles 清单。
+    #
+    # Flutter 不支持目录枚举，42 个路径必须显式列出。手工维护必然出错——
+    # v4.13.1 就翻过一次：重命名了某个文件、又重新导出了一遍，清单里还
+    # 留着旧名字，于是 rootBundle.loadString 抛「Unable to load asset」，
+    # 把整个测试套件卡死（异常发生在 await 之后，被当成 pending async）。
+    sync_asset_manifest()
 
     print(f"写出 {written} 份方案到 {OUT}/")
     for key, data in sorted(seen.items(), key=lambda kv: -(kv[1]["totalCredits"] or 0))[:20]:

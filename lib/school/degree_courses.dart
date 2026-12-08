@@ -139,7 +139,7 @@ class DegreeCourseCatalog {
   /// tools/swust_plans/README.md；拿到 JSON 后把路径填到这里即可。
   static const List<String> _assetFiles = [
     'assets/plans/swust/人工智能-v0.json',
-    'assets/plans/swust/信息与控制工程学院-2026.json',
+    'assets/plans/swust/信息与控制工程学院202-2026.json',
     'assets/plans/swust/信息安全-2019.json',
     'assets/plans/swust/信息安全-2024.json',
     'assets/plans/swust/信息安全-v0.json',
@@ -172,7 +172,7 @@ class DegreeCourseCatalog {
     'assets/plans/swust/生物医学工程-2026.json',
     'assets/plans/swust/电子信息工程-v0.json',
     'assets/plans/swust/电气工程及其自动化-v0.json',
-    'assets/plans/swust/管理科学与工程类-2021.json',
+    'assets/plans/swust/管理科学与工程大-2021.json',
     'assets/plans/swust/能源化学工程-2019.json',
     'assets/plans/swust/能源化学工程-2024.json',
     'assets/plans/swust/计算机科学与技术-2024.json',
