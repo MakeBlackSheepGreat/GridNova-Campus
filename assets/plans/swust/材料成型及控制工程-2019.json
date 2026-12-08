@@ -2,7 +2,7 @@
  "major": "材料成型及控制工程",
  "college": "制造科学与工程学院",
  "version": "2019",
- "totalCredits": 238.0,
+ "totalCredits": 195.5,
  "courses": [
   {
    "code": "XG160010",
@@ -300,7 +300,7 @@
   },
   {
    "code": "CL161730",
-   "name": "物理化学实验B",
+   "name": "物理化学实验 B",
    "credit": 1.0,
    "hours": 16,
    "semester": 3
@@ -309,15 +309,15 @@
    "code": "GC160040",
    "name": "工程训练D",
    "credit": 2.0,
-   "hours": 32,
-   "semester": 3
+   "hours": null,
+   "semester": null
   },
   {
    "code": "ZZ161100",
    "name": "机械设计基础C",
    "credit": 2.0,
    "hours": 32,
-   "semester": 3
+   "semester": null
   },
   {
    "code": "LX190092",
@@ -362,7 +362,7 @@
    "semester": 5
   },
   {
-   "code": "CL161080",
+   "code": "CL191310",
    "name": "计算机在材料学中的应用",
    "credit": 2.0,
    "hours": 32,
@@ -390,20 +390,6 @@
    "semester": 5
   },
   {
-   "code": "CL190880",
-   "name": "科技论文阅读与写作",
-   "credit": 0.5,
-   "hours": 8,
-   "semester": 6
-  },
-  {
-   "code": "CL191140",
-   "name": "新材料专题报告",
-   "credit": 0.5,
-   "hours": 8,
-   "semester": 7
-  },
-  {
    "code": "CL190250",
    "name": "创新创业实践",
    "credit": 1.0,
@@ -411,312 +397,74 @@
    "semester": 7
   },
   {
-   "code": "CL190860",
-   "name": "晶体学基础B",
+   "code": "CL191350",
+   "name": "晶体学基础A",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "CL191360",
+   "name": "晶体学基础A 实验",
    "credit": 1.0,
    "hours": 16,
    "semester": 3
   },
   {
-   "code": "CL190180",
-   "name": "材料科学与工程专业认识实习",
+   "code": "CL161270",
+   "name": "量子力学",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 4
+  },
+  {
+   "code": "CL160310",
+   "name": "材料物理专业认识实习",
    "credit": 1.0,
    "hours": 16,
    "semester": 4
   },
   {
-   "code": "CL160120",
-   "name": "材料工程基础A",
+   "code": "CL160830",
+   "name": "固体物理A",
    "credit": 4.0,
    "hours": 64,
    "semester": 5
   },
   {
-   "code": "CL160130",
-   "name": "材料工程基础A 实验",
-   "credit": 1.5,
-   "hours": 24,
+   "code": "CL190100",
+   "name": "材料工程基础B",
+   "credit": 2.5,
+   "hours": 40,
    "semester": 5
   },
   {
-   "code": "CL190170",
-   "name": "材料科学与工程专业毕业实习",
-   "credit": 2.0,
-   "hours": 32,
-   "semester": 8
-  },
-  {
-   "code": "CL190160",
-   "name": "材料科学与工程专业毕业设计（论文）",
-   "credit": 12.0,
-   "hours": 192,
-   "semester": 8
-  },
-  {
-   "code": "CL161640",
-   "name": "无机非金属材料物理性能",
-   "credit": 2.0,
-   "hours": 32,
+   "code": "CL190110",
+   "name": "材料工程基础B 实验",
+   "credit": 0.5,
+   "hours": 8,
    "semester": 5
   },
   {
-   "code": "CL190430",
-   "name": "粉体工程A",
+   "code": "CL160260",
+   "name": "材料物理性能",
    "credit": 3.0,
    "hours": 48,
    "semester": 5
   },
   {
-   "code": "CL161600",
-   "name": "无机非金属材料工艺学",
-   "credit": 4.0,
-   "hours": 64,
-   "semester": 6
+   "code": "CL190190",
+   "name": "材料物理性能实验",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 5
   },
   {
-   "code": "CL191040",
-   "name": "无机非金属材料工艺设备CL",
-   "credit": 3.0,
-   "hours": 48,
-   "semester": 6
-  },
-  {
-   "code": "CL162270",
-   "name": "无机非金属材料工艺设备课程设计",
-   "credit": 2.0,
-   "hours": 32,
-   "semester": 6
-  },
-  {
-   "code": "CL162190",
-   "name": "无机非金属材料工厂设计概论",
-   "credit": 1.5,
-   "hours": 24,
-   "semester": 6
-  },
-  {
-   "code": "CL162360",
-   "name": "水泥基材料",
+   "code": "CL190270",
+   "name": "磁性物理",
    "credit": 2.5,
    "hours": 40,
    "semester": 6
-  },
-  {
-   "code": "CL161910",
-   "name": "有机化学B",
-   "credit": 3.0,
-   "hours": 48,
-   "semester": 3
-  },
-  {
-   "code": "CL160600",
-   "name": "高分子化学",
-   "credit": 3.0,
-   "hours": 48,
-   "semester": 5
-  },
-  {
-   "code": "CL190500",
-   "name": "高分子物理",
-   "credit": 3.5,
-   "hours": 56,
-   "semester": 5
-  },
-  {
-   "code": "CL190460",
-   "name": "高分子材料工艺学CL",
-   "credit": 2.0,
-   "hours": 32,
-   "semester": 6
-  },
-  {
-   "code": "CL190450",
-   "name": "高分子材料工艺设备CL",
-   "credit": 3.0,
-   "hours": 48,
-   "semester": 6
-  },
-  {
-   "code": "CL162280",
-   "name": "高分子材料工艺设备课程设计",
-   "credit": 2.0,
-   "hours": 32,
-   "semester": 6
-  },
-  {
-   "code": "CL162290",
-   "name": "高分子材料综合实验",
-   "credit": 3.0,
-   "hours": 48,
-   "semester": 7
-  },
-  {
-   "code": "CL161170",
-   "name": "金属材料物理性能",
-   "credit": 2.0,
-   "hours": 32,
-   "semester": 5
-  },
-  {
-   "code": "CL161200",
-   "name": "金属学与热处理",
-   "credit": 3.0,
-   "hours": 48,
-   "semester": 5
-  },
-  {
-   "code": "CL190850",
-   "name": "金属工程材料",
-   "credit": 2.0,
-   "hours": 32,
-   "semester": 6
-  },
-  {
-   "code": "CL162410",
-   "name": "金属材料工艺学CL",
-   "credit": 4.0,
-   "hours": 64,
-   "semester": 6
-  },
-  {
-   "code": "CL190820",
-   "name": "金属材料工艺设备",
-   "credit": 3.5,
-   "hours": 56,
-   "semester": 6
-  },
-  {
-   "code": "CL162330",
-   "name": "金属材料工艺设备课程设计",
-   "credit": 2.0,
-   "hours": 32,
-   "semester": 6
-  },
-  {
-   "code": "CL162250",
-   "name": "金属材料工厂设计概论",
-   "credit": 1.5,
-   "hours": 24,
-   "semester": 6
-  },
-  {
-   "code": "CL190130",
-   "name": "材料进展（双语）",
-   "credit": 1.5,
-   "hours": 24,
-   "semester": 6
-  },
-  {
-   "code": "CL191060",
-   "name": "无机非金属材料专业英语",
-   "credit": 1.5,
-   "hours": 24,
-   "semester": 6
-  },
-  {
-   "code": "CL190470",
-   "name": "高分子材料专业英语",
-   "credit": 1.5,
-   "hours": 24,
-   "semester": 6
-  },
-  {
-   "code": "CL191280",
-   "name": "有机化学实验NH",
-   "credit": 1.5,
-   "hours": 24,
-   "semester": 3
-  },
-  {
-   "code": "CL190780",
-   "name": "化学综合设计实验",
-   "credit": 1.5,
-   "hours": 24,
-   "semester": 6
-  },
-  {
-   "code": "CL190120",
-   "name": "材料合成与制备技术实验A",
-   "credit": 1.5,
-   "hours": 24,
-   "semester": 6
-  },
-  {
-   "code": "CL162480",
-   "name": "高分子化学及物理实验",
-   "credit": 1.5,
-   "hours": 24,
-   "semester": 6
-  },
-  {
-   "code": "CL190830",
-   "name": "金属材料性能测试实验",
-   "credit": 1.5,
-   "hours": 24,
-   "semester": 6
-  },
-  {
-   "code": "CL160570",
-   "name": "复合材料原理",
-   "credit": 2.0,
-   "hours": 32,
-   "semester": 6
-  },
-  {
-   "code": "CL161770",
-   "name": "新型建筑材料",
-   "credit": 2.0,
-   "hours": 32,
-   "semester": 6
-  },
-  {
-   "code": "CL162450",
-   "name": "造型材料 CL",
-   "credit": 1.5,
-   "hours": 24,
-   "semester": 6
-  },
-  {
-   "code": "CL190420",
-   "name": "粉末冶金",
-   "credit": 2.0,
-   "hours": 32,
-   "semester": 7
-  },
-  {
-   "code": "CL160670",
-   "name": "高分子绝缘材料",
-   "credit": 1.5,
-   "hours": 24,
-   "semester": 7
-  },
-  {
-   "code": "CL160700",
-   "name": "高分子阻燃材料",
-   "credit": 1.5,
-   "hours": 24,
-   "semester": 7
-  },
-  {
-   "code": "CL161950",
-   "name": "铸造材料化学",
-   "credit": 2.0,
-   "hours": 32,
-   "semester": 7
-  },
-  {
-   "code": "CL161780",
-   "name": "新型有色金属",
-   "credit": 2.0,
-   "hours": 32,
-   "semester": 7
-  },
-  {
-   "code": "CL161500",
-   "name": "特种混凝土技术",
-   "credit": 2.0,
-   "hours": 32,
-   "semester": 7
   },
   {
    "code": "CL160160",
@@ -726,57 +474,106 @@
    "semester": 6
   },
   {
-   "code": "CL161050",
-   "name": "混凝土材料与工艺",
+   "code": "CL160180",
+   "name": "材料合成与制备技术实验",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 6
+  },
+  {
+   "code": "CL190210",
+   "name": "材料物理专业课程设计",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 7
+  },
+  {
+   "code": "CL160340",
+   "name": "材料物理专业综合实验",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 7
+  },
+  {
+   "code": "CL160280",
+   "name": "材料物理专业毕业实习",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 8
+  },
+  {
+   "code": "CL190200",
+   "name": "材料物理专业毕业设计（论文）",
+   "credit": 12.0,
+   "hours": 192,
+   "semester": 8
+  },
+  {
+   "code": "CL160200",
+   "name": "材料进展（双语）",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 6
+  },
+  {
+   "code": "CL161260",
+   "name": "矿物岩石学基础",
    "credit": 2.5,
    "hours": 40,
-   "semester": 6
+   "semester": 5
   },
   {
-   "code": "CL160560",
-   "name": "复合材料力学与结构",
+   "code": "CL161880",
+   "name": "应用矿物学B",
    "credit": 2.0,
    "hours": 32,
    "semester": 6
   },
   {
-   "code": "CL160090",
-   "name": "玻璃深加工技术",
+   "code": "CL160390",
+   "name": "低维物理",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "CL160740",
+   "name": "功能材料B",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "CL160020",
+   "name": "半导体物理",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 6
+  },
+  {
+   "code": "CL160100",
+   "name": "材料表面与界面物理",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "CL160350",
+   "name": "磁性材料A",
    "credit": 1.5,
    "hours": 24,
    "semester": 7
   },
   {
-   "code": "CL161090",
-   "name": "建材工业节能减排技术",
-   "credit": 1.5,
-   "hours": 24,
-   "semester": 7
-  },
-  {
-   "code": "CL160860",
-   "name": "硅酸盐工业热工测量",
+   "code": "CL161310",
+   "name": "纳米材料与纳米技术C",
    "credit": 2.0,
    "hours": 32,
    "semester": 7
   },
   {
-   "code": "CL161540",
-   "name": "添加剂原理与应用",
-   "credit": 2.0,
-   "hours": 32,
-   "semester": 7
-  },
-  {
-   "code": "CL161290",
-   "name": "模具设计与模具加工",
-   "credit": 2.0,
-   "hours": 32,
-   "semester": 7
-  },
-  {
-   "code": "CL160070",
-   "name": "表面工程技术",
+   "code": "CL161340",
+   "name": "纳米复合材料",
    "credit": 2.0,
    "hours": 32,
    "semester": 7
@@ -789,17 +586,24 @@
    "semester": 3
   },
   {
-   "code": "CL160740",
-   "name": "功能材料B",
-   "credit": 2.0,
-   "hours": 32,
-   "semester": 5
+   "code": "JK160200",
+   "name": "程序设计基础A（C 语言）",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 4
   },
   {
-   "code": "CL190600",
-   "name": "光电子材料及其应用",
-   "credit": 1.5,
-   "hours": 24,
+   "code": "CL161040",
+   "name": "化学综合设计实验B",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 6
+  },
+  {
+   "code": "CL160530",
+   "name": "粉体工程B",
+   "credit": 2.0,
+   "hours": 32,
    "semester": 6
   },
   {
@@ -810,11 +614,11 @@
    "semester": 6
   },
   {
-   "code": "CL161310",
-   "name": "纳米材料与纳米技术C",
+   "code": "CL190600",
+   "name": "光电子材料及其应用",
    "credit": 2.0,
    "hours": 32,
-   "semester": 6
+   "semester": 7
   },
   {
    "code": "CL190970",
@@ -822,6 +626,41 @@
    "credit": 2.0,
    "hours": 32,
    "semester": 7
+  },
+  {
+   "code": "CL161520",
+   "name": "特种陶瓷",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "CL161560",
+   "name": "微细加工技术",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "CL190880",
+   "name": "科技论文阅读与写作",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 6
+  },
+  {
+   "code": "CL191140",
+   "name": "新材料专题学术报告",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 7
+  },
+  {
+   "code": "CL160270",
+   "name": "材料物理专业毕业设计（论文）",
+   "credit": 12.0,
+   "hours": 192,
+   "semester": 8
   }
  ]
 }

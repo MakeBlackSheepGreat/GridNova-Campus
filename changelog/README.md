@@ -8,6 +8,7 @@ CI 在打 tag 时按这个名字读取，作为 GitHub Release 的正文。
 
 | 版本 | 摘要 |
 |---|---|
+| [v4.13.1](RELEASE_NOTES_v4.13.1.md) | 扫描件改用 Xiaomi-OCR-0 重做，信控五个专业的课程表修正。 |
 | [v4.13.0](RELEASE_NOTES_v4.13.0.md) | 内置 42 份官方培养方案，设置里可按学期看课程表。 |
 | [v4.12.0](RELEASE_NOTES_v4.12.0.md) | **换签名证书**：仓库不再存放任何 keystore；CI 拦死 unsinged 发版。需卸载重装。 |
 | [v4.11.2](RELEASE_NOTES_v4.11.2.md) | 修三页顶部的大空白：顶栏避让被算了两遍。 |

@@ -2,18 +2,25 @@
  "major": "人工智能",
  "college": "信息与控制工程学院",
  "version": null,
- "totalCredits": 178.0,
+ "totalCredits": 199.1,
  "courses": [
   {
+   "code": null,
+   "name": "课程名称",
+   "credit": 1.1,
+   "hours": 1,
+   "semester": null
+  },
+  {
    "code": "XG240010",
-   "name": "大学生心理健康教育Mental",
+   "name": "大学生心理健康教育",
    "credit": 2.0,
    "hours": 32,
    "semester": 1
   },
   {
    "code": "TY241001",
-   "name": "大学体育1—运动基础 Sports",
+   "name": "大学体育 1—运动基础",
    "credit": 1.0,
    "hours": 28,
    "semester": 1
@@ -23,39 +30,39 @@
    "name": "军事技能训练",
    "credit": 0.5,
    "hours": 112,
-   "semester": null
+   "semester": 1
   },
   {
    "code": "GF190010",
-   "name": "20授课+16（网",
+   "name": "军事理论",
    "credit": 0.5,
    "hours": 36,
-   "semester": null
+   "semester": 1
   },
   {
    "code": "XG160010",
    "name": "入学教育",
    "credit": 0.5,
    "hours": 8,
-   "semester": null
+   "semester": 1
   },
   {
    "code": "MY220010",
-   "name": "思想道德与法治Ideology",
+   "name": "思想道德与法治",
    "credit": 3.0,
    "hours": 48,
-   "semester": null
+   "semester": 1
   },
   {
    "code": "MY190011",
-   "name": "形势与政策1 (四年制)",
+   "name": "形势与政策 1(四年制)",
    "credit": 0.25,
    "hours": 8,
-   "semester": null
+   "semester": 1
   },
   {
    "code": "WY160371",
-   "name": "综合英语1Comprehensive",
+   "name": "综合英语 1",
    "credit": 3.0,
    "hours": 48,
    "semester": 1
@@ -65,60 +72,74 @@
    "name": "大学生职业生涯规划与就业指导",
    "credit": 1.0,
    "hours": 16,
-   "semester": null
+   "semester": 2
+  },
+  {
+   "code": null,
+   "name": "大学体育 2—体育选项",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": 2
   },
   {
    "code": "GC160040",
    "name": "工程训练 D",
    "credit": 2.0,
-   "hours": null,
-   "semester": null
+   "hours": 0,
+   "semester": 2
   },
   {
    "code": "MY190012",
-   "name": "形势与政策2(四年制)",
+   "name": "形势与政策 2(四年制)",
    "credit": 0.25,
    "hours": 8,
    "semester": 2
   },
   {
    "code": "MY160360",
-   "name": "中国近现代史纲要The",
+   "name": "中国近现代史纲要",
    "credit": 2.0,
    "hours": 32,
    "semester": 2
   },
   {
    "code": "WY160372",
-   "name": "综合英语2Comprehensive",
+   "name": "综合英语 2",
    "credit": 3.0,
    "hours": 48,
    "semester": 2
   },
   {
+   "code": null,
+   "name": "大学体育 3—体育选项",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": 3
+  },
+  {
    "code": "MY220040",
-   "name": "理论体系概论Introductionto",
+   "name": "毛泽东思想和中国特色社会主义理论体系概论",
    "credit": 2.0,
    "hours": 32,
    "semester": 3
   },
   {
    "code": "MY220030",
-   "name": "思想概论Introduction toXi",
+   "name": "习近平新时代中国特色社会主义思想概论",
    "credit": 3.0,
    "hours": 48,
    "semester": 3
   },
   {
    "code": "MY190013",
-   "name": "形势与政策3(四年制)Situation",
+   "name": "形势与政策 3(四年制)",
    "credit": 0.25,
-   "hours": null,
-   "semester": null
+   "hours": 8,
+   "semester": 3
   },
   {
    "code": "WY160203",
-   "name": "综合英语3",
+   "name": "综合英语 3",
    "credit": 2.0,
    "hours": 32,
    "semester": 3
@@ -128,6 +149,13 @@
    "name": "创新创业基础",
    "credit": 2.0,
    "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": null,
+   "name": "大学体育 4—体育选项",
+   "credit": 1.0,
+   "hours": 28,
    "semester": 4
   },
   {
@@ -146,17 +174,24 @@
   },
   {
    "code": "MY190014",
-   "name": "形势与政策4(四年制)Situation",
+   "name": "形势与政策 4(四年制)",
    "credit": 0.25,
    "hours": 8,
    "semester": 4
   },
   {
    "code": "WY160104",
-   "name": "综合英语4",
+   "name": "综合英语 4",
    "credit": 2.0,
    "hours": 32,
    "semester": 4
+  },
+  {
+   "code": null,
+   "name": "大学体育 5—俱乐部选项",
+   "credit": 0.5,
+   "hours": 16,
+   "semester": 5
   },
   {
    "code": "XX200010",
@@ -167,63 +202,70 @@
   },
   {
    "code": "MY190015",
-   "name": "形势与政策5(四年制)Situation",
+   "name": "形势与政策 5(四年制)",
    "credit": 0.25,
    "hours": 8,
    "semester": 5
   },
   {
+   "code": null,
+   "name": "大学体育 6—俱乐部选项",
+   "credit": 0.5,
+   "hours": 16,
+   "semester": 6
+  },
+  {
    "code": "MY190016",
-   "name": "形势与政策6(四年制)Situation",
+   "name": "形势与政策 6(四年制)",
    "credit": 0.25,
    "hours": 8,
    "semester": 6
   },
   {
    "code": "MY190017",
-   "name": "形势与政策7(四年制)Situation",
+   "name": "形势与政策 7(四年制)",
    "credit": 0.25,
    "hours": 8,
    "semester": 7
   },
   {
    "code": "MY190018",
-   "name": "形势与政策8(四年制)Situation",
+   "name": "形势与政策 8(四年制)",
    "credit": 0.25,
-   "hours": 32,
+   "hours": 8,
    "semester": 8
   },
   {
    "code": "LX240011",
-   "name": "高等数学A[1]",
+   "name": "高等数学 A[1]",
    "credit": 5.5,
    "hours": 88,
-   "semester": null
+   "semester": 1
   },
   {
    "code": "JK160210",
-   "name": "程序设计基础B(C语言)",
+   "name": "程序设计基础 B(C 语言)",
    "credit": 2.0,
    "hours": 32,
    "semester": 1
   },
   {
    "code": "JK160170",
-   "name": "程序设计基础B（C语言）实",
+   "name": "程序设计基础 B(C 语言) 实验",
    "credit": 1.0,
    "hours": 16,
-   "semester": null
+   "semester": 1
   },
   {
    "code": "LX240012",
-   "name": "高等数学A[2]",
+   "name": "高等数学 A[2]",
    "credit": 6.5,
    "hours": 104,
    "semester": 2
   },
   {
    "code": "LX240031",
-   "name": "大学物理B1",
+   "name": "大学物理 B1",
    "credit": 3.0,
    "hours": 48,
    "semester": 2
@@ -237,17 +279,17 @@
   },
   {
    "code": "LX240032",
-   "name": "大学物理B2",
+   "name": "大学物理 B2",
    "credit": 3.0,
    "hours": 48,
-   "semester": null
+   "semester": 3
   },
   {
    "code": "LX190101",
    "name": "大学物理实验 B1",
    "credit": 1.0,
    "hours": 16,
-   "semester": null
+   "semester": 3
   },
   {
    "code": "LX190020",
@@ -258,14 +300,21 @@
   },
   {
    "code": "LX190102",
-   "name": "大学物理实验B2",
+   "name": "大学物理实验 B2",
    "credit": 1.0,
    "hours": 16,
-   "semester": null
+   "semester": 4
+  },
+  {
+   "code": "XX260150",
+   "name": "人工智能专业导论与认识实习",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 1
   },
   {
    "code": "XX240910",
-   "name": "人工智能基础 (双语)",
+   "name": "人工智能基础(双语)",
    "credit": 2.0,
    "hours": 32,
    "semester": 2
@@ -275,7 +324,7 @@
    "name": "人工智能程序设计",
    "credit": 2.0,
    "hours": 32,
-   "semester": null
+   "semester": 2
   },
   {
    "code": "XX260170",
@@ -317,14 +366,14 @@
    "name": "机器学习",
    "credit": 2.5,
    "hours": 40,
-   "semester": null
+   "semester": 4
   },
   {
    "code": "XX200080",
    "name": "机器学习实验",
    "credit": 0.5,
    "hours": 8,
-   "semester": 8
+   "semester": 4
   },
   {
    "code": "XX200150",
@@ -338,7 +387,7 @@
    "name": "数字逻辑与处理器",
    "credit": 3.5,
    "hours": 56,
-   "semester": null
+   "semester": 4
   },
   {
    "code": "XX260190",
@@ -380,28 +429,28 @@
    "name": "机器学习项目设计",
    "credit": 2.0,
    "hours": 32,
-   "semester": null
+   "semester": 5
   },
   {
    "code": "XX260080",
-   "name": "机器人技术 (双语)",
+   "name": "机器人技术(双语)",
    "credit": 2.5,
    "hours": 40,
-   "semester": null
+   "semester": 6
   },
   {
    "code": "XX200120",
    "name": "机器人技术实验",
    "credit": 1.0,
    "hours": 16,
-   "semester": null
+   "semester": 6
   },
   {
    "code": "XX260260",
    "name": "自然语言处理",
    "credit": 2.0,
    "hours": 32,
-   "semester": null
+   "semester": 6
   },
   {
    "code": "XX260010",
@@ -412,10 +461,10 @@
   },
   {
    "code": "XX260240",
-   "name": "合创新设计与实践)",
+   "name": "现代电子系统设计(电子技术综合创新设计与实践)",
    "credit": 2.0,
    "hours": 32,
-   "semester": null
+   "semester": 6
   },
   {
    "code": "XX200180",
@@ -450,14 +499,14 @@
    "name": "数据库技术",
    "credit": 1.0,
    "hours": 16,
-   "semester": null
+   "semester": 4
   },
   {
    "code": "XX190600",
    "name": "数据库技术实践",
    "credit": 1.0,
    "hours": 16,
-   "semester": null
+   "semester": 4
   },
   {
    "code": "XX200220",
@@ -468,7 +517,7 @@
   },
   {
    "code": "XX161180",
-   "name": "信号与系统DSignals and",
+   "name": "信号与系统 D",
    "credit": 2.0,
    "hours": 32,
    "semester": 5
@@ -478,21 +527,21 @@
    "name": "人工智能前沿",
    "credit": 2.0,
    "hours": 32,
-   "semester": null
+   "semester": 5
   },
   {
    "code": "XX200210",
    "name": "数据工程",
    "credit": 3.0,
    "hours": 48,
-   "semester": 8
+   "semester": 5
   },
   {
    "code": "XX240740",
    "name": "计算机网络",
    "credit": 3.0,
    "hours": 48,
-   "semester": null
+   "semester": 5
   },
   {
    "code": "JK160490",
@@ -513,7 +562,7 @@
    "name": "传感器原理与应用",
    "credit": 2.5,
    "hours": 40,
-   "semester": null
+   "semester": 6
   },
   {
    "code": "XX190170",
@@ -527,7 +576,7 @@
    "name": "计算机视觉",
    "credit": 2.5,
    "hours": 40,
-   "semester": null
+   "semester": 6
   },
   {
    "code": "XX200100",
@@ -541,7 +590,7 @@
    "name": "数字信号处理",
    "credit": 2.5,
    "hours": 40,
-   "semester": null
+   "semester": 6
   },
   {
    "code": "XX190630",
@@ -555,18 +604,18 @@
    "name": "虚拟现实技术",
    "credit": 2.0,
    "hours": 32,
-   "semester": null
+   "semester": 6
   },
   {
    "code": "XX190490",
-   "name": "嵌入式系统设计B",
+   "name": "嵌入式系统设计 B",
    "credit": 1.5,
    "hours": 24,
-   "semester": null
+   "semester": 6
   },
   {
    "code": "XX190500",
-   "name": "嵌入式系统设计B实验",
+   "name": "嵌入式系统设计 B 实验",
    "credit": 1.5,
    "hours": 24,
    "semester": 6
@@ -597,21 +646,21 @@
    "name": "强化学习",
    "credit": 2.5,
    "hours": 40,
-   "semester": null
+   "semester": 7
   },
   {
    "code": "XX161270",
    "name": "智能控制",
    "credit": 2.0,
    "hours": 32,
-   "semester": null
+   "semester": 7
   },
   {
    "code": "XX200130",
    "name": "工业互联网技术",
    "credit": 2.0,
    "hours": 32,
-   "semester": null
+   "semester": 7
   },
   {
    "code": "XX200140",
@@ -619,6 +668,104 @@
    "credit": 1.0,
    "hours": 16,
    "semester": 7
+  },
+  {
+   "code": null,
+   "name": "国家安全教育公共基础",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": null,
+   "name": "美学和艺术史论类、艺术鉴赏和评论类课程至少1门",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": null,
+   "name": "美育实践环节（即艺术体验和实践类），1个素质发展微学分，可认定1学分",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": null,
+   "name": "其它课程",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null
+  },
+  {
+   "code": "TY241001",
+   "name": "大学体育1—运动基础",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": 1
+  },
+  {
+   "code": null,
+   "name": "大学体育2—体育选项",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": 2
+  },
+  {
+   "code": "GC160040",
+   "name": "工程训练",
+   "credit": 2.0,
+   "hours": 2,
+   "semester": 2
+  },
+  {
+   "code": null,
+   "name": "大学体育3—体育选项",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": 3
+  },
+  {
+   "code": null,
+   "name": "大学体育4—体育选项",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": 4
+  },
+  {
+   "code": null,
+   "name": "大学体育5—俱乐部选项",
+   "credit": 0.5,
+   "hours": 16,
+   "semester": 5
+  },
+  {
+   "code": null,
+   "name": "大学体育6—俱乐部选项",
+   "credit": 0.5,
+   "hours": 16,
+   "semester": 6
+  },
+  {
+   "code": "JK160170",
+   "name": "程序设计基础B(C语言)实验",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 1
+  },
+  {
+   "code": "LX190101",
+   "name": "大学物理实验B1",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 3
+  },
+  {
+   "code": "LX190102",
+   "name": "大学物理实验B2",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 4
   }
  ]
 }

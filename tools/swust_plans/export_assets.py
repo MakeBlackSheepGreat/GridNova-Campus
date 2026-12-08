@@ -73,7 +73,14 @@ def main() -> int:
     os.makedirs(OUT, exist_ok=True)
 
     srcs = []
-    for p in ("tools/swust_plans/courses.json", "tools/swust_plans/courses_ocr.json"):
+    # 三个来源，优先级从高到低：
+    #   courses.json       原生文本 PDF 解析（最准）
+    #   courses_ocr0.json  Xiaomi-OCR-0 的 OTSL 解析（扫描件用这个）
+    #   courses_ocr.json   rapidocr 的碎片行解析（兜底，学分常有偏差）
+    # 同专业同版本只留课程最多的那份，所以天然按上面的顺序取优。
+    for p in ("tools/swust_plans/courses.json",
+              "tools/swust_plans/courses_ocr0.json",
+              "tools/swust_plans/courses_ocr.json"):
         if os.path.exists(p):
             srcs.extend(json.load(open(p, encoding="utf-8"))["plans"])
 
@@ -94,8 +101,12 @@ def main() -> int:
             continue
         ver = ver_of(plan.get("version"))
         key = f"{major}-{ver or 'unknown'}"
-        # 同专业同版本有多份（重复抓取），留课程最多的那份
-        if key in seen and len(seen[key]["courses"]) >= len(plan["courses"]):
+        # 同专业同版本有多份时，**先出现的赢**——srcs 已按来源可信度排好序：
+        # 原生文本 > OCR-0 的 OTSL > rapidocr 的碎片行。
+        #
+        # 之前是按「课程数最多」取，结果 rapidocr 那份学分虚高（电气 229.8，
+        # 真实约 195）却因为拆得碎、行数反而多，把 OCR-0 的 178.5 挤掉了。
+        if key in seen:
             continue
 
         courses = []

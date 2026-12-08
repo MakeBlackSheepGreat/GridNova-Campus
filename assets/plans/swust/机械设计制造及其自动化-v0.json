@@ -2,63 +2,98 @@
  "major": "机械设计制造及其自动化",
  "college": "制造科学与工程学院",
  "version": null,
- "totalCredits": 227.0,
+ "totalCredits": 149.75,
  "courses": [
   {
    "code": "XG160010",
    "name": "入学教育",
    "credit": 0.5,
    "hours": 8,
-   "semester": null
+   "semester": 1
   },
   {
    "code": "XG240010",
    "name": "大学生心理健康教育",
    "credit": 2.0,
    "hours": 32,
-   "semester": 12
+   "semester": 1
   },
   {
    "code": "GF190010",
-   "name": "20(授课)+",
+   "name": "军事理论",
    "credit": 0.5,
    "hours": 36,
-   "semester": null
+   "semester": 1
   },
   {
    "code": "BW190010",
    "name": "军事技能训练",
    "credit": 0.5,
    "hours": 112,
-   "semester": null
+   "semester": 1
   },
   {
    "code": "TY241001",
    "name": "大学体育1-运动基础",
-   "credit": null,
-   "hours": 0,
-   "semester": null
+   "credit": 1.0,
+   "hours": 28,
+   "semester": 1
+  },
+  {
+   "code": null,
+   "name": "大学体育2-体育选项",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": 2
+  },
+  {
+   "code": null,
+   "name": "大学体育3-体育选项",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": 3
+  },
+  {
+   "code": null,
+   "name": "大学体育4-体育选项",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": 4
+  },
+  {
+   "code": null,
+   "name": "大学体育5-俱乐部选项",
+   "credit": 0.5,
+   "hours": 16,
+   "semester": 5
+  },
+  {
+   "code": null,
+   "name": "大学体育6-俱乐部选项",
+   "credit": 0.5,
+   "hours": 16,
+   "semester": 6
   },
   {
    "code": "MY220020",
    "name": "马克思主义基本原理",
    "credit": 3.0,
    "hours": 48,
-   "semester": null
+   "semester": 4
   },
   {
    "code": "MY220010",
    "name": "思想道德与法治",
    "credit": 3.0,
    "hours": 48,
-   "semester": null
+   "semester": 1
   },
   {
    "code": "MY160360",
-   "name": "中国近现代史纲要TheEssentialsofModern",
+   "name": "中国近现代史纲要",
    "credit": 2.0,
    "hours": 32,
-   "semester": null
+   "semester": 2
   },
   {
    "code": "MY220040",
@@ -79,32 +114,32 @@
    "name": "形势与政策1(四年制)",
    "credit": 0.25,
    "hours": 8,
-   "semester": null
+   "semester": 1
   },
   {
    "code": "MY190012",
-   "name": "形势与政策2（四年制)",
+   "name": "形势与政策2(四年制)",
    "credit": 0.25,
    "hours": 8,
    "semester": 2
   },
   {
    "code": "MY190013",
-   "name": "形势与政策3（四年制)",
+   "name": "形势与政策3(四年制)",
    "credit": 0.25,
    "hours": 8,
    "semester": 3
   },
   {
    "code": "MY190014",
-   "name": "形势与政策4（四年制)",
+   "name": "形势与政策4(四年制)",
    "credit": 0.25,
    "hours": 8,
-   "semester": null
+   "semester": 4
   },
   {
    "code": "MY190015",
-   "name": "形势与政策5（四年制)",
+   "name": "形势与政策5(四年制)",
    "credit": 0.25,
    "hours": 8,
    "semester": 5
@@ -125,17 +160,24 @@
   },
   {
    "code": "MY190018",
-   "name": "形势与政策8（四年制）",
+   "name": "形势与政策8(四年制)",
    "credit": 0.25,
    "hours": 8,
-   "semester": null
+   "semester": 8
+  },
+  {
+   "code": "MY160280",
+   "name": "思想政治理论课实践教学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
   },
   {
    "code": "WY160371",
    "name": "综合英语1",
    "credit": 3.0,
    "hours": 48,
-   "semester": null
+   "semester": 1
   },
   {
    "code": "WY160372",
@@ -149,35 +191,35 @@
    "name": "综合英语3",
    "credit": 2.0,
    "hours": 32,
-   "semester": null
+   "semester": 3
   },
   {
    "code": "WY160104",
    "name": "综合英语4",
-   "credit": null,
+   "credit": 2.0,
    "hours": 32,
-   "semester": null
+   "semester": 4
   },
   {
    "code": "JW190010",
    "name": "创新创业基础",
    "credit": 2.0,
    "hours": 32,
-   "semester": null
+   "semester": 4
   },
   {
    "code": "GC160040",
    "name": "工程训练D",
    "credit": 2.0,
-   "hours": null,
-   "semester": null
+   "hours": 0,
+   "semester": 2
   },
   {
    "code": "XX190360",
    "name": "工程伦理",
    "credit": 1.0,
    "hours": 16,
-   "semester": null
+   "semester": 2
   },
   {
    "code": "ZJ240010",
@@ -191,14 +233,14 @@
    "name": "高等数学A[1]",
    "credit": 5.5,
    "hours": 88,
-   "semester": null
+   "semester": 1
   },
   {
    "code": "LX240012",
    "name": "高等数学A[2]",
    "credit": 6.5,
    "hours": 104,
-   "semester": null
+   "semester": 2
   },
   {
    "code": "LX190020",
@@ -212,7 +254,7 @@
    "name": "线性代数",
    "credit": 3.0,
    "hours": 48,
-   "semester": null
+   "semester": 2
   },
   {
    "code": "LX190030",
@@ -238,37 +280,37 @@
   {
    "code": "LX190101",
    "name": "大学物理实验B1",
-   "credit": 16.0,
-   "hours": 0,
+   "credit": 1.0,
+   "hours": 16,
    "semester": 3
   },
   {
    "code": "LX190102",
    "name": "大学物理实验B2",
-   "credit": 16.0,
-   "hours": 0,
-   "semester": null
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 4
   },
   {
    "code": "JK160210",
-   "name": "程序设计基础B（C语言）",
-   "credit": null,
+   "name": "程序设计基础B(C语言)",
+   "credit": 2.0,
    "hours": 32,
-   "semester": null
+   "semester": 1
   },
   {
    "code": "JK160170",
-   "name": "程序设计基础B（C语言）实验",
+   "name": "程序设计基础B(C语言)实验",
    "credit": 1.0,
    "hours": 16,
-   "semester": null
+   "semester": 1
   },
   {
    "code": "XX240840",
    "name": "自动化专业导论",
    "credit": 1.0,
    "hours": 16,
-   "semester": null
+   "semester": 1
   },
   {
    "code": "XX260020",
@@ -296,7 +338,7 @@
    "name": "数字电子技术",
    "credit": 3.5,
    "hours": 56,
-   "semester": null
+   "semester": 4
   },
   {
    "code": "XX240290",
@@ -310,7 +352,7 @@
    "name": "数字电子技术实验",
    "credit": 0.5,
    "hours": 8,
-   "semester": 8
+   "semester": 4
   },
   {
    "code": "XX160610",
@@ -321,28 +363,28 @@
   },
   {
    "code": "XX190470",
-   "name": "嵌入式系统设计A",
+   "name": "嵌入式系统设计 A",
    "credit": 1.5,
    "hours": 24,
-   "semester": null
+   "semester": 4
   },
   {
    "code": "XX190480",
-   "name": "嵌入式系统设计A实验",
+   "name": "嵌入式系统设计 A 实验",
    "credit": 1.5,
    "hours": 24,
    "semester": 4
   },
   {
    "code": "XX240930",
-   "name": "自动控制理论A（双语）",
+   "name": "自动控制理论 A(双语)",
    "credit": 3.5,
    "hours": 56,
    "semester": 5
   },
   {
    "code": "XX161340",
-   "name": "自动控制理论A实验",
+   "name": "自动控制理论 A 实验",
    "credit": 0.5,
    "hours": 8,
    "semester": 5
@@ -350,7 +392,7 @@
   {
    "code": "XX260280",
    "name": "工业数据通信与控制网络",
-   "credit": null,
+   "credit": 2.0,
    "hours": 32,
    "semester": 6
   },
@@ -359,7 +401,7 @@
    "name": "电机与拖动",
    "credit": 2.5,
    "hours": 40,
-   "semester": null
+   "semester": 4
   },
   {
    "code": "XX260290",
@@ -370,7 +412,7 @@
   },
   {
    "code": "XX240690",
-   "name": "电力电子技术B",
+   "name": "电力电子技术 B",
    "credit": 2.0,
    "hours": 32,
    "semester": 5
@@ -384,30 +426,30 @@
   },
   {
    "code": "XX160630",
-   "name": "检测技术A",
+   "name": "检测技术 A",
    "credit": 2.0,
    "hours": 32,
    "semester": 5
   },
   {
    "code": "XX160640",
-   "name": "检测技术A实验",
+   "name": "检测技术 A 实验",
    "credit": 0.5,
    "hours": 8,
    "semester": 5
   },
   {
    "code": "XX190300",
-   "name": "电气控制与PLC",
+   "name": "电气控制与",
    "credit": 2.0,
    "hours": 32,
    "semester": 6
   },
   {
    "code": "XX190310",
-   "name": "电气控制与PLC实验",
-   "credit": 16.0,
-   "hours": 0,
+   "name": "电气控制与",
+   "credit": 1.0,
+   "hours": 16,
    "semester": 6
   },
   {
@@ -426,10 +468,52 @@
   },
   {
    "code": "XX240560",
-   "name": "运动控制（双语）",
+   "name": "运动控制(双语)",
    "credit": 1.5,
    "hours": 24,
    "semester": 6
+  },
+  {
+   "code": "XX240660",
+   "name": "储能技术与电源管理",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "XX190220",
+   "name": "电磁兼容导论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "XX160280",
+   "name": "电力系统自动化技术",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "XG240010",
+   "name": "大学生心理健康教育",
+   "credit": 0.75,
+   "hours": 12,
+   "semester": 1
+  },
+  {
+   "code": "GC160040",
+   "name": "工程训练",
+   "credit": 2.0,
+   "hours": 2,
+   "semester": 2
+  },
+  {
+   "code": "XX160890",
+   "name": "数字电子技术实验",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 3
   },
   {
    "code": "XX240570",
@@ -439,15 +523,29 @@
    "semester": 6
   },
   {
-   "code": "XX240720",
-   "name": "计算机控制系统",
-   "credit": 2.0,
-   "hours": 32,
-   "semester": null
-  },
-  {
    "code": "XX240730",
    "name": "计算机控制系统实验",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 6
+  },
+  {
+   "code": "XX190020",
+   "name": "C++语言程序设计及应用实践",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 6
+  },
+  {
+   "code": "XX190890",
+   "name": "系统仿真与建模",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 5
+  },
+  {
+   "code": "XX160460",
+   "name": "多旋翼飞行器入门",
    "credit": 0.5,
    "hours": 8,
    "semester": 6
@@ -474,6 +572,13 @@
    "semester": 6
   },
   {
+   "code": "XX260270",
+   "name": "自动化专业综合创新实践",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 7
+  },
+  {
    "code": "XX161290",
    "name": "自动化专业毕业实习",
    "credit": 3.0,
@@ -486,223 +591,6 @@
    "credit": 12.0,
    "hours": 192,
    "semester": 8
-  },
-  {
-   "code": "XX240400",
-   "name": "工程项目管理",
-   "credit": 2.0,
-   "hours": 32,
-   "semester": 7
-  },
-  {
-   "code": "XX260270",
-   "name": "新实践",
-   "credit": 3.0,
-   "hours": 48,
-   "semester": 7
-  },
-  {
-   "code": "XX190520",
-   "name": "人工智能基础",
-   "credit": 2.0,
-   "hours": 32,
-   "semester": 5
-  },
-  {
-   "code": "XX160720",
-   "name": "模式识别导论",
-   "credit": 2.0,
-   "hours": 32,
-   "semester": null
-  },
-  {
-   "code": "XX190010",
-   "name": "及应用",
-   "credit": 1.5,
-   "hours": 24,
-   "semester": null
-  },
-  {
-   "code": "XX190020",
-   "name": "及应用实践",
-   "credit": 1.5,
-   "hours": 24,
-   "semester": 4
-  },
-  {
-   "code": "XX190110",
-   "name": "Python程序设计",
-   "credit": 1.5,
-   "hours": 24,
-   "semester": 4
-  },
-  {
-   "code": "XX190120",
-   "name": "Python程序设计实",
-   "credit": 1.5,
-   "hours": 24,
-   "semester": 4
-  },
-  {
-   "code": "XX190050",
-   "name": "FPGA技术",
-   "credit": 1.5,
-   "hours": 24,
-   "semester": null
-  },
-  {
-   "code": "XX190060",
-   "name": "FPGA技术实验",
-   "credit": 1.5,
-   "hours": 24,
-   "semester": 4
-  },
-  {
-   "code": "XX240800",
-   "name": "DSP技术",
-   "credit": 1.5,
-   "hours": 24,
-   "semester": null
-  },
-  {
-   "code": "XX240810",
-   "name": "DSP技术实验",
-   "credit": 1.5,
-   "hours": 24,
-   "semester": 4
-  },
-  {
-   "code": "XX161180",
-   "name": "信号与系统D",
-   "credit": 2.0,
-   "hours": 32,
-   "semester": 4
-  },
-  {
-   "code": "XX161760",
-   "name": "数字信号处理A",
-   "credit": 3.0,
-   "hours": 48,
-   "semester": 6
-  },
-  {
-   "code": "ZZ240500",
-   "name": "机械设计基础B",
-   "credit": 3.0,
-   "hours": 48,
-   "semester": 6
-  },
-  {
-   "code": "ZZ160450",
-   "name": "工程制图",
-   "credit": 2.0,
-   "hours": 32,
-   "semester": 6
-  },
-  {
-   "code": "XX161110",
-   "name": "现代控制理论",
-   "credit": 2.0,
-   "hours": 32,
-   "semester": 6
-  },
-  {
-   "code": "XX240650",
-   "name": "机器人技术及应用",
-   "credit": 2.0,
-   "hours": 32,
-   "semester": 7
-  },
-  {
-   "code": "XX190890",
-   "name": "系统仿真与建模",
-   "credit": 2.0,
-   "hours": 32,
-   "semester": 5
-  },
-  {
-   "code": "XX240510",
-   "name": "电力工程基础",
-   "credit": 2.5,
-   "hours": 40,
-   "semester": 5
-  },
-  {
-   "code": "XX240520",
-   "name": "电力工程基础实验",
-   "credit": 0.5,
-   "hours": 0,
-   "semester": 5
-  },
-  {
-   "code": "XX160510",
-   "name": "工程电磁场",
-   "credit": 2.5,
-   "hours": 40,
-   "semester": 4
-  },
-  {
-   "code": "XX160460",
-   "name": "多旋翼飞行器入门",
-   "credit": 2.0,
-   "hours": 32,
-   "semester": 6
-  },
-  {
-   "code": "XX161270",
-   "name": "智能控制",
-   "credit": 2.0,
-   "hours": 32,
-   "semester": null
-  },
-  {
-   "code": "XX190620",
-   "name": "数据挖掘E",
-   "credit": 2.0,
-   "hours": 32,
-   "semester": null
-  },
-  {
-   "code": "XX240660",
-   "name": "储能技术与电源管理",
-   "credit": 2.0,
-   "hours": 32,
-   "semester": 7
-  },
-  {
-   "code": "XX190220",
-   "name": "电磁兼容导论",
-   "credit": 2.0,
-   "hours": 32,
-   "semester": 6
-  },
-  {
-   "code": "XX160280",
-   "name": "电力系统自动化技术",
-   "credit": 2.0,
-   "hours": 32,
-   "semester": null
-  },
-  {
-   "code": "TY160501",
-   "name": "大学体育1-运动基础",
-   "credit": 1.0,
-   "hours": 16,
-   "semester": 1
-  },
-  {
-   "code": "LX160042",
-   "name": "大学物理实验B2",
-   "credit": 1.0,
-   "hours": 16,
-   "semester": 4
-  },
-  {
-   "code": "MY160280",
-   "name": "思想政治理论课实践教学",
-   "credit": 2.0,
-   "hours": 32,
-   "semester": 3
   }
  ]
 }
