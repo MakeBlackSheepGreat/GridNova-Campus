@@ -1,90 +1,97 @@
-# 培养方案抓取
+# 培养方案抓取与解析
 
 ## 产出
 
-| 文件 | 内容 | 大小 |
-|---|---|---|
-| `majors.json` | **17 个本科学院、77 个本科专业**（专业代码/设置年份/学位门类） | 18 KB |
-| `plans_2024_lower.ocr.json` | 合订本下册 563 页全文 OCR，59243 行 | 1.8 MB |
-| `courses_2024_lower.json` | 提取出 **2837 门课程**（课程号/学分/学时/学期/页码） | 517 KB |
-| `innovation_classes.json` | 交叉班 25 个，全部七段详情 | 38 KB |
-| `plans.json` | 各学院方案页标题与日期 | 2 KB |
-| `raw_html/` | 抓下来的原始页面文本 | — |
+| 文件 | 内容 |
+|---|---|
+| `raw/` | 抓回来的原始材料：33 个方案 PDF（72.9 MB）+ 页面 HTML |
+| `courses.json` | **19 份培养方案的结构化课程表** |
+| `majors.json` | 17 个学院、77 个本科专业 |
+| `innovation_classes.json` | 交叉班 25 个（应用已内置） |
+| `plans_2024_lower.ocr.json` | 合订本下册 563 页 OCR 全文 |
 
-## 学院与专业
+## 抓取：代理是元凶
 
-数据来自教务处与学校主页（截止 2026-04）：**17 个本科学院、77 个本科专业**。
-
-## 版本与年级
+这台机器的环境变量里挂着全局代理：
 
 ```
-2022、2023 级 → 2022 版
-2024、2025 级 → 2024 版
-2026 级      → 2026 版
+HTTP_PROXY=http://127.0.0.1:7890
+NO_PROXY=localhost,127.0.0.1,...   ← 不含 swust.edu.cn
 ```
 
-很多学院同时挂着四代（材料与化学有 2026/2024修订/2024/2019），取用时按入学
-年份选，不能一律取最新。
+于是 `curl`、`requests` 全走代理，而代理连不回校园网，报 SSL 握手失败。
+**绕过代理之后同一个页面 0.07 秒就回来了**，一直是代理在坏事。
 
-## 抓取通道的限制
+```python
+s = requests.Session()
+s.trust_env = False   # 关键：不看 HTTP_PROXY / HTTPS_PROXY / ALL_PROXY
+```
 
-这台机器**直连不了** `*.swust.edu.cn`：`requests`、`curl -k`、
-`Invoke-WebRequest -SkipCertificateCheck` 全部 SSL 握手失败。
+## 附件在哪：两层 + 非 href
 
-唯一能用的是 `web_fetch`（走 DSH 的抓取服务）。它有两个硬限制：
+下载链路：**列表页 → 详情页 → 附件**，而且附件不一定在 `<a href>` 上。
 
-1. **只返回正文文本，没有链接** —— 拿不到附件 PDF 的地址
-2. **抓不了 PDF** —— 请求文件会 404
+这套博达 CMS 把 PDF 塞进页面内嵌的预览器里，走的是 `<img src>`：
 
-所以各学院网站的附件下载只能在校园网内的机器上做，见 `fetch.py`。
+```html
+<img src="/_upload/article/files/d1/22/.../xxx.pdf">
+```
 
-## 合订本 PDF 的坑
-
-学校发的培养方案合订本，**文本层是坏的**：字体用了自定义 CID 且没有
-ToUnicode 表。`pymupdf`、`pdfplumber`、`pdfminer` 三个库提取出来全是
-`U+FFFD` 替换字符，信息在提取那一刻就丢了，`latin-1 → gbk` 这种编码转换
-也救不回来。
-
-只能 OCR：
+只找 `href` 会一个都抓不到。要匹配 `href|src|data|data-src`。
 
 ```bash
-python tools/swust_plans/ocr_plans.py \
-  --pdf <合订本.pdf> --out out.ocr.json [--pages 10-30]
+python tools/swust_plans/fetch.py --out tools/swust_plans/raw
 ```
 
-用 `rapidocr_onnxruntime`，中英文混排识别准确（专业负责人、章节标题、
-认证信息都能认对）。563 页实测 **65 分钟**，每 10 页落一次盘。
+## 解析：学院自己发的 PDF 文本是好的
 
-## 课程提取
+合订本的文本层坏了（自定义 CID、无 ToUnicode），只能 OCR。
+但**学院网站上的单份 PDF 文本层正常**，33 个里 26 个可以直接提取。
+
+一门课在文本里是这样一坨：
+
+```
+2
+XG240010           ← 课程编号，当锚点
+大学生心理健康教育    ← 中文名（在编号后面）
+Psychological health education
+2                  ← 学分
+32                 ← 总学时
+20                 ← 理论
+12                 ← 实践
+1                  ← 学期
+```
 
 ```bash
-python tools/swust_plans/parse_plans.py \
-  --ocr out.ocr.json --out courses.json
+python tools/swust_plans/parse_pdfs.py \
+  --raw tools/swust_plans/raw --out tools/swust_plans/courses.json
 ```
 
-OCR 出来是碎片化的行（表格每个单元格一行，顺序还乱），没有坐标没法按列
-对齐。所以用**课程号当锚点**——`[A-Z]{2,4}\d{5,7}` 这种固定形状在一堆
-中英文里一眼能认出来，以它为中心往前找中文课程名、往后收数字行。
+## 字段可信度
 
-效果：2837 门课程，2828 门带学分，**学分中位数 2.0**——这个数能对上真实
-课表，说明学分/学时列抓准了。
+| 字段 | 可信度 |
+|---|---|
+| `code` 课程编号 | **高**（正则锚点，不会错） |
+| `name` 课程名 | **高**（编号下一行的中文） |
+| `credits` 学分 | **高**（数字列第一个） |
+| `hours` 总学时 | **高**（数字列第二个） |
+| `semester` 学期 | **中**（89/95 有值，个别错位） |
 
-## 已知问题：专业归属不准
+学分中位数、总学分（120-228）都和真实培养方案对得上。
 
-`courses_2024_lower.json` 里的 `profession` 字段**不可信**，会出现
-「会计学 749 门课」这种明显不对的数。
+学期偶有错位，原因是个别表格里「7 天」「14 天」这类值会被读成数字，
+挤占了位置。要用学期做统计的话，建议先按 `code` 抽查几门。
 
-原因：这本册子按「大类」编，每个大类内部的专业重新从 3.1 开始编号。
-现在的规则只认 `3.X XX专业`，于是两个锚点之间那一百多页会全归给前一个
-专业。加了大类锚点（`^\d{2}...类`）也没匹配上，OCR 出来的大类标题格式
-和预期不同，需要按实际文本再调。
+## 14 份没解析出来
 
-**课程本身是可用的**：`code / name / credits / hours / semester / page`
-六个字段都有，拿不准归属时可以按页号回溯原书。
+- 7 份「文本层坏了」：扫描件或 CID 字体，要走 OCR（`ocr_plans.py`）
+- 7 份「没解析出课程」：格式和模板不同（如国标文件、表格是图片）
 
-## 还没做
+## 其他脚本
 
-- 专业归属规则（见上）
-- 合订本**上册**（1-35 大类）没拿到
-- 30 个学院里只抓了 9 个有公开方案的
-- 材料与化学第 2 页是动态加载，`list2.htm` 拿不到内容
+| 脚本 | 用途 |
+|---|---|
+| `ocr_plans.py` | 坏文本层 PDF 的 OCR（合订本用这个） |
+| `parse_plans.py` | 合订本 OCR 结果的课程提取（课程号锚定） |
+| `fetch.py` | 学院页面与附件抓取 |
+| `parse_pdfs.py` | 正常 PDF 的课程表解析 |
