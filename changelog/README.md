@@ -8,6 +8,7 @@ CI 在打 tag 时按这个名字读取，作为 GitHub Release 的正文。
 
 | 版本 | 摘要 |
 |---|---|
+| [v4.12.0](RELEASE_NOTES_v4.12.0.md) | **换签名证书**：仓库不再存放任何 keystore；CI 拦死 unsinged 发版。需卸载重装。 |
 | [v4.11.2](RELEASE_NOTES_v4.11.2.md) | 修三页顶部的大空白：顶栏避让被算了两遍。 |
 | [v4.11.1](RELEASE_NOTES_v4.11.1.md) | iOS 出 ipa；移除源码里的签名口令明文。 |
 | [v4.11.0](RELEASE_NOTES_v4.11.0.md) | CI 测试改五条腿并行：分片单测、Android JVM 单测、记忆回放、运行时。 |
