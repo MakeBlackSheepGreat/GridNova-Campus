@@ -26,7 +26,7 @@ KeytoolException: Failed to read key gridnova-campus from store
 
 原因：我改了 keystore 的**文件名**，顺手把 gradle 里的**别名和口令**也改成了新名字。
 
-但 keystore 是个二进制文件，别名和口令是**创建时烧进去的**，改文件名不会改它们。文件里存的仍然是 `swust-black` / `swustblack2026`，gradle 拿着新口令去解旧文件，自然报错。
+但 keystore 是个二进制文件，别名和口令是**创建时烧进去的**，改文件名不会改它们。文件里存的仍然是 `swust-black` / `（口令，已移至 GitHub Secrets）`，gradle 拿着新口令去解旧文件，自然报错。
 
 **修复**：别名和口令还原成文件里的真实值，只保留文件名 `gridnova-release.keystore`。
 

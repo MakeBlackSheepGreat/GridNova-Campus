@@ -45,19 +45,35 @@ if (keystorePropertiesFile.exists()) {
 // file() 相对于「模块目录」，在某些 Gradle 配置阶段解析会失败；
 // rootProject.file() 是显式的、稳定的。
 val bundledKeystore = rootProject.file("app/gridnova-release.keystore")
-val hasReleaseKeystore = keystorePropertiesFile.exists() || bundledKeystore.exists()
+// 只有「keystore 存在」还不够——口令拿不到同样签不了。
+val hasReleaseKeystore = keystorePropertiesFile.exists() ||
+    (bundledKeystore.exists() &&
+        !bundledStorePassword.isNullOrEmpty() &&
+        !bundledKeyAlias.isNullOrEmpty())
 
 // 构建时打印一次，方便排查「为什么还是 debug 签名」
 println("[signing] key.properties=${keystorePropertiesFile.exists()} " +
         "bundled=${bundledKeystore.exists()} path=${bundledKeystore.absolutePath} " +
         "→ ${if (hasReleaseKeystore) "release" else "debug"}")
 
-// 内置 keystore 的参数（与 gridnova-release.keystore 一致）
-// keystore 的别名与口令是创建时烧进文件的，改文件名不影响它们。
-    // 这两个值必须和 android/app/gridnova-release.keystore 内部一致，
-    // 否则 CI 签名会报 "keystore password was incorrect"。
-    val bundledStorePassword = "swustblack2026"
-val bundledKeyAlias = "swust-black"
+// 内置 keystore 的口令与别名。
+//
+// ## 这里为什么不再写死
+//
+// 原来这两行是硬编码的字面量，而 keystore 文件本身也在仓库里。
+// 两者都在公开仓库 = 任何人都能签出**同证书**的 APK，用户分不清真假。
+//
+// 现在从环境变量读，读不到就退回 debug 签名——宁可出不了正式包，
+// 也不把签名能力公开在源码里。
+//
+//   CI：用 GRIDNOVA_STORE_PASSWORD / GRIDNOVA_KEY_ALIAS 两个 secret
+//   本地：export 同名环境变量，或写 android/key.properties（已 gitignore）
+val bundledStorePassword: String? =
+    System.getenv("GRIDNOVA_STORE_PASSWORD")
+        ?: (keystoreProperties["storePassword"] as String?)
+val bundledKeyAlias: String? =
+    System.getenv("GRIDNOVA_KEY_ALIAS")
+        ?: (keystoreProperties["keyAlias"] as String?)
 
 android {
     namespace = "cn.gridnova.campus"
@@ -97,8 +113,11 @@ android {
                 keyAlias = keystoreProperties["keyAlias"] as String
                 keyPassword = keystoreProperties["keyPassword"] as String
             }
-        } else if (bundledKeystore.exists()) {
-            // 默认：用仓库内置的固定 keystore，保证签名永久一致
+        } else if (bundledKeystore.exists() &&
+            !bundledStorePassword.isNullOrEmpty() &&
+            !bundledKeyAlias.isNullOrEmpty()
+        ) {
+            // 有 keystore 且有口令：用仓库内置的固定 keystore。
             create("release") {
                 storeFile = bundledKeystore
                 storePassword = bundledStorePassword
