@@ -1,11 +1,302 @@
 {
  "pages": {
   "page0": [
-   "https://jwc.swust.edu.cn/12250/list.htm"
+   "https://civil.swust.edu.cn/pyfa/list.htm"
   ],
   "page1": [
-   "https://tiyu.swust.edu.cn/1041/list.htm"
+   "https://info.swust.edu.cn/pyfa/list.htm"
+  ],
+  "page2": [
+   "https://marxism.swust.edu.cn/mpa/pyfa/list.htm"
   ]
  },
- "items": []
+ "items": [
+  {
+   "group": "page0",
+   "page": "https://civil.swust.edu.cn/pyfa/list.htm",
+   "pageTitle": "",
+   "title": "2016版培养方案",
+   "url": "https://civil.swust.edu.cn/_upload/article/files/7a/d2/c9a73d274c5680681aca82253dcc/823e6e5a-295b-4548-b574-d2422a0bce5e.xls",
+   "saved": "tools\\swust_plans\\raw\\2016版培养方案.xls",
+   "bytes": 165376
+  },
+  {
+   "group": "page0",
+   "page": "https://civil.swust.edu.cn/pyfa/list.htm",
+   "pageTitle": "",
+   "title": "2015版培养方案",
+   "url": "https://civil.swust.edu.cn/_upload/article/files/5a/1f/1d6aea3647c6b9059df435c4cffc/28d6c021-77d7-459c-aaf8-3baf98afe9d3.xls",
+   "saved": "tools\\swust_plans\\raw\\2015版培养方案.xls",
+   "bytes": 257024
+  },
+  {
+   "group": "page0",
+   "page": "https://civil.swust.edu.cn/pyfa/list.htm",
+   "pageTitle": "",
+   "title": "2014版培养方案",
+   "url": "https://civil.swust.edu.cn/_upload/article/files/0f/e4/69b7ee9040e79a54ab73472f807a/073b2644-0cc7-4f10-97b3-b35db22a8c12.xls",
+   "saved": "tools\\swust_plans\\raw\\2014版培养方案.xls",
+   "bytes": 254464
+  },
+  {
+   "group": "page0",
+   "page": "https://civil.swust.edu.cn/pyfa/list.htm",
+   "pageTitle": "",
+   "title": "2013版培养方案",
+   "url": "https://civil.swust.edu.cn/_upload/article/files/8c/1f/583570f448e382c5b2d0624841b6/8123168a-8261-407f-8ecc-6315a9e1822a.xls",
+   "saved": "tools\\swust_plans\\raw\\2013版培养方案.xls",
+   "bytes": 204800
+  },
+  {
+   "group": "page0",
+   "page": "https://civil.swust.edu.cn/pyfa/list.htm",
+   "pageTitle": "",
+   "title": "2012版培养方案",
+   "url": "https://civil.swust.edu.cn/_upload/article/files/d9/c8/073b1c614851b1c5d93252303f80/c0fd1b08-f0d5-4cac-96a8-a71635f631b0.xls",
+   "saved": "tools\\swust_plans\\raw\\2012版培养方案.xls",
+   "bytes": 171520
+  },
+  {
+   "group": "page0",
+   "page": "https://civil.swust.edu.cn/2025/1022/c9131a225656/page.htm",
+   "pageTitle": "土木类专业本科人才培养方案 （2024版）",
+   "title": "土木类专业本科人才培养方案 （2024版）",
+   "url": "https://civil.swust.edu.cn/_upload/article/files/70/8d/e3aab5a942ec86d3bff4c5de67ef/955e1df2-dfe9-4c66-b3f2-081d93c5a65a.pdf",
+   "saved": "tools\\swust_plans\\raw\\土木类专业本科人才培养方案 （2024版）.pdf",
+   "bytes": 840529
+  },
+  {
+   "group": "page0",
+   "page": "https://civil.swust.edu.cn/2025/1022/c9131a225656/page.htm",
+   "pageTitle": "土木类专业本科人才培养方案 （2024版）",
+   "title": "土木类专业本科人才培养方案 （2024版）",
+   "url": "https://civil.swust.edu.cn/_upload/article/files/70/8d/e3aab5a942ec86d3bff4c5de67ef/7058a7b2-edaa-43d8-97d7-3e2bde346b79.pdf",
+   "saved": "tools\\swust_plans\\raw\\土木类专业本科人才培养方案 （2024版）.pdf"
+  },
+  {
+   "group": "page0",
+   "page": "https://civil.swust.edu.cn/2025/1022/c9131a225656/page.htm",
+   "pageTitle": "土木类专业本科人才培养方案 （2024版）",
+   "title": "土木类专业本科人才培养方案 （2024版）",
+   "url": "https://civil.swust.edu.cn/_upload/article/files/70/8d/e3aab5a942ec86d3bff4c5de67ef/8673eb4f-a800-41a3-bfa2-886f845f00f4.pdf",
+   "saved": "tools\\swust_plans\\raw\\土木类专业本科人才培养方案 （2024版）.pdf"
+  },
+  {
+   "group": "page0",
+   "page": "https://civil.swust.edu.cn/2025/1022/c9131a225656/page.htm",
+   "pageTitle": "土木类专业本科人才培养方案 （2024版）",
+   "title": "土木类专业本科人才培养方案 （2024版）",
+   "url": "https://civil.swust.edu.cn/_upload/article/files/70/8d/e3aab5a942ec86d3bff4c5de67ef/653c637f-2124-42dc-8826-23c515818223.pdf",
+   "saved": "tools\\swust_plans\\raw\\土木类专业本科人才培养方案 （2024版）.pdf"
+  },
+  {
+   "group": "page0",
+   "page": "https://civil.swust.edu.cn/2025/1022/c9131a225656/page.htm",
+   "pageTitle": "土木类专业本科人才培养方案 （2024版）",
+   "title": "土木类专业本科人才培养方案 （2024版）",
+   "url": "https://civil.swust.edu.cn/_upload/article/files/70/8d/e3aab5a942ec86d3bff4c5de67ef/984a02bb-c9af-4d82-aa7a-64855fd308be.pdf",
+   "saved": "tools\\swust_plans\\raw\\土木类专业本科人才培养方案 （2024版）.pdf"
+  },
+  {
+   "group": "page0",
+   "page": "https://civil.swust.edu.cn/2025/1022/c9131a225656/page.htm",
+   "pageTitle": "土木类专业本科人才培养方案 （2024版）",
+   "title": "土木类专业本科人才培养方案 （2024版）",
+   "url": "https://civil.swust.edu.cn/_upload/article/files/70/8d/e3aab5a942ec86d3bff4c5de67ef/91b1504d-e3fd-4dd2-989e-f0c8970785a4.pdf",
+   "saved": "tools\\swust_plans\\raw\\土木类专业本科人才培养方案 （2024版）.pdf"
+  },
+  {
+   "group": "page0",
+   "page": "https://civil.swust.edu.cn/2025/1022/c9131a225656/page.htm",
+   "pageTitle": "土木类专业本科人才培养方案 （2024版）",
+   "title": "土木类专业本科人才培养方案 （2024版）",
+   "url": "https://civil.swust.edu.cn/_upload/article/files/70/8d/e3aab5a942ec86d3bff4c5de67ef/ca0719ed-6688-4d8a-a793-0b29bf1f0ccd.pdf",
+   "saved": "tools\\swust_plans\\raw\\土木类专业本科人才培养方案 （2024版）.pdf"
+  },
+  {
+   "group": "page0",
+   "page": "https://civil.swust.edu.cn/2022/0425/c9131a158127/page.htm",
+   "pageTitle": "2021版管理科学与工程大类本科人才培养方案",
+   "title": "2021版管理科学与工程大类本科人才培养方案",
+   "url": "https://civil.swust.edu.cn/_upload/article/files/dc/a2/3bdbe0464be287264e5c7608d10a/45690e18-7e98-4242-b138-6d7b8bd4c3b5.pdf",
+   "saved": "tools\\swust_plans\\raw\\2021版管理科学与工程大类本科人才培养方案.pdf",
+   "bytes": 775213
+  },
+  {
+   "group": "page0",
+   "page": "https://civil.swust.edu.cn/2022/0425/c9131a158124/page.htm",
+   "pageTitle": "2019版工程力学本科专业人才培养方案",
+   "title": "2019版工程力学本科专业人才培养方案",
+   "url": "https://civil.swust.edu.cn/_upload/article/files/8f/95/b2127f06449ca802e5518aecf529/479c8370-dde3-4747-8a6a-06e65dc1d947.pdf",
+   "saved": "tools\\swust_plans\\raw\\2019版工程力学本科专业人才培养方案.pdf",
+   "bytes": 467602
+  },
+  {
+   "group": "page0",
+   "page": "https://civil.swust.edu.cn/2022/0425/c9131a158123/page.htm",
+   "pageTitle": "2019版建筑大类本科专业人才培养方案",
+   "title": "2019版建筑大类本科专业人才培养方案",
+   "url": "https://civil.swust.edu.cn/_upload/article/files/99/04/0c78d5174bc0a7c1cc70fc6f4e4b/af0a6776-9752-4197-9579-a9601933e7fc.pdf",
+   "saved": "tools\\swust_plans\\raw\\2019版建筑大类本科专业人才培养方案.pdf",
+   "bytes": 1246142
+  },
+  {
+   "group": "page0",
+   "page": "https://civil.swust.edu.cn/2022/0425/c9131a158122/page.htm",
+   "pageTitle": "2019版土木大类培养本科人才培养方案",
+   "title": "2019版土木大类培养本科人才培养方案",
+   "url": "https://civil.swust.edu.cn/_upload/article/files/56/72/518eaa844ea3af2bd46e50778bbe/c01efad3-8b1c-45a0-879e-60840286bceb.pdf",
+   "saved": "tools\\swust_plans\\raw\\2019版土木大类培养本科人才培养方案.pdf",
+   "bytes": 589175
+  },
+  {
+   "group": "page1",
+   "page": "https://info.swust.edu.cn/2026/1202/c12635a248526/page.htm",
+   "pageTitle": "信息与控制工程学院2026版培养方案（2026级起适用）",
+   "title": "信息与控制工程学院2026版培养方案（2026级起适用）",
+   "url": "https://info.swust.edu.cn/_upload/article/files/05/76/088cc3f94136856e34237abc7fe2/599083fd-dd32-4455-b346-f42ad223e8a3.pdf",
+   "saved": "tools\\swust_plans\\raw\\信息与控制工程学院2026版培养方案（2026级起适用）.pdf",
+   "bytes": 16078342
+  },
+  {
+   "group": "page1",
+   "page": "https://info.swust.edu.cn/2026/1202/c12635a248526/page.htm",
+   "pageTitle": "信息与控制工程学院2026版培养方案（2026级起适用）",
+   "title": "信息与控制工程学院2026版培养方案（2026级起适用）",
+   "url": "https://info.swust.edu.cn/_upload/article/files/05/76/088cc3f94136856e34237abc7fe2/554e3cf5-70f6-408d-9cf5-0b5758c24e93.pdf",
+   "saved": "tools\\swust_plans\\raw\\信息与控制工程学院2026版培养方案（2026级起适用）.pdf"
+  },
+  {
+   "group": "page1",
+   "page": "https://info.swust.edu.cn/2026/1202/c12635a248526/page.htm",
+   "pageTitle": "信息与控制工程学院2026版培养方案（2026级起适用）",
+   "title": "信息与控制工程学院2026版培养方案（2026级起适用）",
+   "url": "https://info.swust.edu.cn/_upload/article/files/05/76/088cc3f94136856e34237abc7fe2/040ef2c7-a8d3-42ee-ba7f-9199d0388ef0.pdf",
+   "saved": "tools\\swust_plans\\raw\\信息与控制工程学院2026版培养方案（2026级起适用）.pdf"
+  },
+  {
+   "group": "page1",
+   "page": "https://info.swust.edu.cn/2026/1202/c12635a248526/page.htm",
+   "pageTitle": "信息与控制工程学院2026版培养方案（2026级起适用）",
+   "title": "信息与控制工程学院2026版培养方案（2026级起适用）",
+   "url": "https://info.swust.edu.cn/_upload/article/files/05/76/088cc3f94136856e34237abc7fe2/fa79bdaf-2b74-4538-be5f-9f256c157d42.pdf",
+   "saved": "tools\\swust_plans\\raw\\信息与控制工程学院2026版培养方案（2026级起适用）.pdf"
+  },
+  {
+   "group": "page1",
+   "page": "https://info.swust.edu.cn/2026/1202/c12635a248526/page.htm",
+   "pageTitle": "信息与控制工程学院2026版培养方案（2026级起适用）",
+   "title": "信息与控制工程学院2026版培养方案（2026级起适用）",
+   "url": "https://info.swust.edu.cn/_upload/article/files/05/76/088cc3f94136856e34237abc7fe2/1a4b63a4-4e2c-4461-a6ad-1c4b474ef9c6.pdf",
+   "saved": "tools\\swust_plans\\raw\\信息与控制工程学院2026版培养方案（2026级起适用）.pdf"
+  },
+  {
+   "group": "page1",
+   "page": "https://info.swust.edu.cn/2026/1202/c12635a248526/page.htm",
+   "pageTitle": "信息与控制工程学院2026版培养方案（2026级起适用）",
+   "title": "信息与控制工程学院2026版培养方案（2026级起适用）",
+   "url": "https://info.swust.edu.cn/_upload/article/files/05/76/088cc3f94136856e34237abc7fe2/e063a273-2de7-4007-b973-f25f2a230087.pdf",
+   "saved": "tools\\swust_plans\\raw\\信息与控制工程学院2026版培养方案（2026级起适用）.pdf"
+  },
+  {
+   "group": "page1",
+   "page": "https://info.swust.edu.cn/2026/1202/c12635a248526/page.htm",
+   "pageTitle": "信息与控制工程学院2026版培养方案（2026级起适用）",
+   "title": "信息与控制工程学院2026版培养方案（2026级起适用）",
+   "url": "https://info.swust.edu.cn/_upload/article/files/05/76/088cc3f94136856e34237abc7fe2/2810339b-fb9c-4f1d-b946-c5e75d48381f.pdf",
+   "saved": "tools\\swust_plans\\raw\\信息与控制工程学院2026版培养方案（2026级起适用）.pdf"
+  },
+  {
+   "group": "page1",
+   "page": "https://info.swust.edu.cn/2026/1202/c12635a248526/page.htm",
+   "pageTitle": "信息与控制工程学院2026版培养方案（2026级起适用）",
+   "title": "信息与控制工程学院2026版培养方案（2026级起适用）",
+   "url": "https://info.swust.edu.cn/_upload/article/files/05/76/088cc3f94136856e34237abc7fe2/bdaed6a0-f40b-421b-95be-1e254559aca9.pdf",
+   "saved": "tools\\swust_plans\\raw\\信息与控制工程学院2026版培养方案（2026级起适用）.pdf"
+  },
+  {
+   "group": "page1",
+   "page": "https://info.swust.edu.cn/2026/1202/c12635a248526/page.htm",
+   "pageTitle": "信息与控制工程学院2026版培养方案（2026级起适用）",
+   "title": "信息与控制工程学院2026版培养方案（2026级起适用）",
+   "url": "https://info.swust.edu.cn/_upload/article/files/05/76/088cc3f94136856e34237abc7fe2/04c6e932-9b53-4820-b840-1ca4e97b8a26.pdf",
+   "saved": "tools\\swust_plans\\raw\\信息与控制工程学院2026版培养方案（2026级起适用）.pdf"
+  },
+  {
+   "group": "page1",
+   "page": "https://info.swust.edu.cn/2026/1202/c12635a248526/page.htm",
+   "pageTitle": "信息与控制工程学院2026版培养方案（2026级起适用）",
+   "title": "信息与控制工程学院2026版培养方案（2026级起适用）",
+   "url": "https://info.swust.edu.cn/_upload/article/files/05/76/088cc3f94136856e34237abc7fe2/4be4c246-dc1d-465d-b2e1-a1389c2c87f1.pdf",
+   "saved": "tools\\swust_plans\\raw\\信息与控制工程学院2026版培养方案（2026级起适用）.pdf"
+  },
+  {
+   "group": "page1",
+   "page": "https://info.swust.edu.cn/2025/0902/c12635a221547/page.htm",
+   "pageTitle": "物联网专业培养方案（修订版）-2022、2023级物联网专业学生适用",
+   "title": "物联网专业培养方案（修订版）-2022、2023级物联网专业学生适用",
+   "url": "https://info.swust.edu.cn/_upload/article/files/28/7a/ef393a2d4e1a8f480d3a4b6194db/b2bf0c41-a9c9-432a-a6e4-0c71b7ecddf8.pdf",
+   "saved": "tools\\swust_plans\\raw\\物联网专业培养方案（修订版）-2022、2023级物联网专业学生适用.pdf",
+   "bytes": 966483
+  },
+  {
+   "group": "page1",
+   "page": "https://info.swust.edu.cn/2025/0902/c12635a221548/page.htm",
+   "pageTitle": "信息学院2024版培养方案（从2024级开始执行）",
+   "title": "信息学院2024版培养方案（从2024级开始执行）",
+   "url": "https://info.swust.edu.cn/_upload/article/files/46/a1/3ed0bb8f499fbaf7e01b554b19be/20a2e919-7304-4cc7-9939-8f08783cbece.pdf",
+   "saved": "tools\\swust_plans\\raw\\信息学院2024版培养方案（从2024级开始执行）.pdf",
+   "bytes": 4841250
+  },
+  {
+   "group": "page1",
+   "page": "https://info.swust.edu.cn/2025/0902/c12635a221549/page.htm",
+   "pageTitle": "信息学院本科培养方案",
+   "title": "信息学院本科培养方案",
+   "url": "https://info.swust.edu.cn/_upload/article/files/ff/12/a4fc6366488eaf6692a3691e7b4a/56cfc48b-008a-42e8-b57f-3bef371a0565.pdf",
+   "saved": "tools\\swust_plans\\raw\\信息学院本科培养方案.pdf",
+   "bytes": 10883286
+  },
+  {
+   "group": "page1",
+   "page": "https://info.swust.edu.cn/2025/0902/c12635a221549/page.htm",
+   "pageTitle": "信息学院本科培养方案",
+   "title": "信息学院本科培养方案",
+   "url": "https://info.swust.edu.cn/_upload/article/files/ff/12/a4fc6366488eaf6692a3691e7b4a/4bf6b39c-bc92-4d0f-aa9f-19b45bd2dcd8.pdf",
+   "saved": "tools\\swust_plans\\raw\\信息学院本科培养方案.pdf"
+  },
+  {
+   "group": "page1",
+   "page": "https://info.swust.edu.cn/2025/0902/c12635a221549/page.htm",
+   "pageTitle": "信息学院本科培养方案",
+   "title": "信息学院本科培养方案",
+   "url": "https://info.swust.edu.cn/_upload/article/files/ff/12/a4fc6366488eaf6692a3691e7b4a/2c4dc175-4ed4-4116-90f4-2127a9def320.pdf",
+   "saved": "tools\\swust_plans\\raw\\信息学院本科培养方案.pdf"
+  },
+  {
+   "group": "page1",
+   "page": "https://info.swust.edu.cn/2025/0902/c12635a221549/page.htm",
+   "pageTitle": "信息学院本科培养方案",
+   "title": "信息学院本科培养方案",
+   "url": "https://info.swust.edu.cn/_upload/article/files/ff/12/a4fc6366488eaf6692a3691e7b4a/668413ea-153c-4c5c-a18e-020deb3b5f14.pdf",
+   "saved": "tools\\swust_plans\\raw\\信息学院本科培养方案.pdf"
+  },
+  {
+   "group": "page1",
+   "page": "https://info.swust.edu.cn/2025/0902/c12635a221550/page.htm",
+   "pageTitle": "信息工程学院专升本人才培养方案",
+   "title": "信息工程学院专升本人才培养方案",
+   "url": "https://info.swust.edu.cn/_upload/article/files/45/0c/0d487fa14e8a9c39e6c8ff02dd55/c8a7202f-ed15-4706-8017-74904a5606fb.docx",
+   "saved": "tools\\swust_plans\\raw\\信息工程学院专升本人才培养方案.docx",
+   "bytes": 113463
+  },
+  {
+   "group": "page1",
+   "page": "https://info.swust.edu.cn/2025/0902/c12635a221550/page.htm",
+   "pageTitle": "信息工程学院专升本人才培养方案",
+   "title": "信息工程学院专升本人才培养方案",
+   "url": "https://info.swust.edu.cn/_upload/article/files/45/0c/0d487fa14e8a9c39e6c8ff02dd55/9aef6ed3-8398-4f6b-a3c6-2fad288eb9c4.docx",
+   "saved": "tools\\swust_plans\\raw\\信息工程学院专升本人才培养方案.docx"
+  }
+ ]
 }

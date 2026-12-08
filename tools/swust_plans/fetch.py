@@ -123,7 +123,29 @@ def main() -> int:
             with open(html_path, "w", encoding="utf-8") as f:
                 f.write(r.text)
 
-            # 第一层：列表页里的详情页链接
+            # 第一层（常被漏掉）：列表页自己就挂着附件。
+            #
+            # 计算机学院的 bkspy/list.htm 就是这样——PDF 直接列在页面上，
+            # 点开详情页反而是空的。一开始只在这里找 page.htm 详情链接、
+            # 附件全从详情页里捞，于是整页的 pdf 一个都没抓到。
+            for full in dict.fromkeys(urljoin(url, h) for h in ANYREF.findall(r.text)):
+                if any(m["url"] == full for m in manifest):
+                    continue
+                # 附件名优先用页面上的锚文本，没锚文本就用文件名
+                label = ""
+                for href, inner in LINK.findall(r.text):
+                    if href and urljoin(url, href) == full:
+                        label = text_of(inner)[:120]
+                        break
+                manifest.append({
+                    "group": group,
+                    "page": url,
+                    "pageTitle": "",
+                    "title": label or unquote(full.split("/")[-1]),
+                    "url": full,
+                })
+
+            # 第二层：列表页里的详情页链接
             details = []
             for href, inner in LINK.findall(r.text):
                 full = urljoin(url, href)
@@ -165,8 +187,10 @@ def main() -> int:
             if args.no_download:
                 continue
 
-            for item in [m for m in manifest if m["group"] == group and "saved" not in m]:
-                fn = safe(item["title"]) + os.path.splitext(item["url"].split("?")[0])[1]
+            for item in [m for m in manifest if m["group"] == group and "saved" not in m and "error" not in m]:
+                # 锚文本常常已经带后缀（「…方案.pdf」），直接拼会变成 .pdf.pdf
+                stem = re.sub(r"\.(pdf|docx?|xlsx?|zip|rar)$", "", safe(item["title"]), flags=re.I)
+                fn = stem + os.path.splitext(item["url"].split("?")[0])[1]
                 dest = os.path.join(args.out, fn)
                 if os.path.exists(dest) and os.path.getsize(dest) > 1024:
                     item["saved"] = dest

@@ -161,14 +161,34 @@ def main() -> int:
             skipped.append((base, "没解析出课程"))
             continue
 
-        # 专业名优先取正文首页的标题，文件名不可靠
-        # （「…2024版各专业培养方案.pdf」这种根本读不出专业）。
+        # 专业名：文件名优先，正文兜底。
+        #
+        # 计算机学院一页挂了 16 个 PDF，正文首页标题都写着「计算机类本科
+        # 人才培养方案」，只用正文会把软件工程、信息安全、大数据全归成
+        # 「计算机」；而这些 PDF 的**文件名**是准的（「2024版软件工程专业
+        # 培养方案.pdf」）。反过来，材料学院的「…2024版各专业培养方案.pdf」
+        # 文件名读不出专业，得靠正文。所以两个都取，按可信度挑。
+        mname = FILE_PAT.search(base)
+        fname_major = clean_name(mname.group(1)) if mname else None
+        if fname_major in ("本科", "版本科", "各", "类", "各专业", "培养"):
+            fname_major = None
+
         title_txt = " ".join(" ".join(p) for p in pages[:2])
         title_txt = re.sub(r"\s+", "", title_txt)[:400]
-        tmatch = re.search(r"([\u4e00-\u9fa5]{2,16}?)(?:大类)?(?:专业)?(?:本科)?(?:人才)?培养方案", title_txt)
-        major = clean_name(tmatch.group(1)) if tmatch else None
-        if major and len(major) < 2:
-            major = None
+        tmatch = re.search(
+            r"([\u4e00-\u9fa5]{2,16}?)(?:大类)?(?:专业)?(?:本科)?(?:人才)?培养方案",
+            title_txt,
+        )
+        bname_major = clean_name(tmatch.group(1)) if tmatch else None
+        if bname_major and (len(bname_major) < 3 or bname_major in ("本科", "培养方案")):
+            bname_major = None
+
+        major = fname_major or bname_major
+        # 「2024版软件工程」里的「版」、「2022级物联网」里的「级」会粘在专业名
+        # 前面（正则把 2024 当数字跳过了，「版」是中文就吃进去了）。
+        if major:
+            major = re.sub(r"^(?:版|级|年|届)+", "", major).strip()
+            major = re.sub(r"(?:大类|类)$", "", major).strip() or major
         mver = VER_PAT.search(title_txt) or VER_PAT.search(base)
         plans.append({
             "file": base,

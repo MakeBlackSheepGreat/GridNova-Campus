@@ -1,29 +1,71 @@
 {
- "clxy": [
-  "https://clxy.swust.edu.cn/gzzd_13220/list.htm",
-  "https://clxy.swust.edu.cn/13225/list.htm"
- ],
- "hzxy": [
-  "https://hzxy.swust.edu.cn/1881/list.htm"
- ],
- "info": [],
- "smse": [],
- "civil": [],
- "cs": [],
- "smp": [],
- "life": [],
- "flc": [],
- "nd": [
-  "https://nd.swust.edu.cn/1562/list.htm"
- ],
- "law": [],
- "tiyu": [
-  "https://tiyu.swust.edu.cn/1041/list.htm"
- ],
- "yyjs": [],
- "marxism": [],
- "em": [],
- "jwc": [
-  "https://jwc.swust.edu.cn/12250/list.htm"
- ]
+ "clxy": {
+  "college": "材料与化学学院",
+  "pages": [
+   "https://clxy.swust.edu.cn/gzzd_13220/list.htm",
+   "https://clxy.swust.edu.cn/13225/list.htm"
+  ]
+ },
+ "info": {
+  "college": "信息与控制工程学院",
+  "pages": []
+ },
+ "hzxy": {
+  "college": "环境与资源学院",
+  "pages": [
+   "https://hzxy.swust.edu.cn/1881/list.htm"
+  ]
+ },
+ "smse": {
+  "college": "制造科学与工程学院",
+  "pages": []
+ },
+ "civil": {
+  "college": "土木工程与建筑学院",
+  "pages": []
+ },
+ "life": {
+  "college": "生命科学与农林学院",
+  "pages": []
+ },
+ "cs": {
+  "college": "计算机科学与技术学院",
+  "pages": []
+ },
+ "nd": {
+  "college": "国防科技学院",
+  "pages": [
+   "https://nd.swust.edu.cn/1562/list.htm"
+  ]
+ },
+ "smp": {
+  "college": "数理学院",
+  "pages": []
+ },
+ "em": {
+  "college": "经济管理学院",
+  "pages": []
+ },
+ "law": {
+  "college": "法学院",
+  "pages": []
+ },
+ "art": {
+  "college": "文学与艺术学院",
+  "pages": []
+ },
+ "flc": {
+  "college": "外国语学院",
+  "pages": []
+ },
+ "marxism": {
+  "college": "马克思主义学院",
+  "pages": []
+ },
+ "tiyu": {
+  "college": "体育与健康学院",
+  "pages": [
+   "https://tiyu.swust.edu.cn/1041/list.htm"
+  ]
+ }
 }
