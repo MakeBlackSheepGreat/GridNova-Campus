@@ -132,6 +132,11 @@ jobs:
           cache: true
       - name: 安装依赖
         run: flutter pub get
+      # gradlew 是在 Windows 上提交的，没有可执行位，
+      # 直接 ./gradlew 会 exit 127（command not found）。
+      - name: 给 gradlew 加执行权限
+        working-directory: android
+        run: chmod +x gradlew
       - name: JVM 单测
         working-directory: android
         # -x compileFlutterBuildDebug：单测只需要 Kotlin 侧的类，
@@ -192,6 +197,13 @@ jobs:
           cache: true
       - name: 安装依赖
         run: flutter pub get
+      # runner 上的 /dev/kvm 默认不可写，模拟器会退化成软件模拟然后
+      # 报「A hardware CPU accelerator is required」。这里放开权限。
+      - name: 启用 KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
       # 单元测试跑在 Dart VM 上，永远碰不到真实渲染管线。
       # 「玻璃顶栏黑乎乎」「切深色崩了」这类问题只有真跑起来才暴露。
       - name: 在模拟器上跑运行时测试
