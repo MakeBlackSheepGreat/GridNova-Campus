@@ -17,6 +17,11 @@ GeneratedPluginRegistrant.java
 # Remember to never publicly share your keystore.
 # See https://flutter.dev/to/reference-keystore
 key.properties
+# 仓库里不放任何证书。
+#
+# 之前这里给 app/gridnova-release.keystore 开了例外，那张证书和它的口令
+# 就一起躺在公开仓库里——等于把签名能力公开了。证书已轮换，新证书只
+# 存在于本机备份和 GitHub Secrets。
 **/*.keystore
-!app/gridnova-release.keystore
+**/*.jks
 **/*.jks

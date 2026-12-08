@@ -310,8 +310,6 @@ jobs:
       #
       # 现在 keystore 直接放在仓库里（build.gradle.kts 里有详细说明），
       # 不配 secret 也能保证签名永久一致。
-      #
-      # 如果 fork 者想用自己的证书，配 ANDROID_KEYSTORE_BASE64 即可覆盖。
       - name: 准备签名
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -319,21 +317,25 @@ jobs:
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            # 自定义证书优先（fork 场景）
-            echo "$KEYSTORE_BASE64" | base64 -d > android/app/custom-release.keystore
-            cat > android/key.properties <<EOF
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            # 发版绝不能出 debug 签名的包：那会让所有人的安装互相冲突，
+            # 而且用户装上去以后再也覆盖不了正式版。宁可这一步就红。
+            if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+              echo "::error::发版必须配置 ANDROID_KEYSTORE_BASE64。没有证书只能出 debug 签名，那样的包不能发布。"
+              exit 1
+            fi
+            echo "::warning::没有签名证书，本次产物为 debug 签名，仅用于测试"
+            exit 0
+          fi
+
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/custom-release.keystore
+          cat > android/key.properties <<EOF
           storeFile=custom-release.keystore
           storePassword=$STORE_PASSWORD
           keyAlias=$KEY_ALIAS
           keyPassword=$KEY_PASSWORD
           EOF
-            echo "已配置自定义签名"
-          elif [ -f android/app/gridnova-release.keystore ]; then
-            echo "使用仓库内置的固定签名（签名指纹跨版本一致）"
-          else
-            echo "::warning::仓库里没有 gridnova-release.keystore，将退回 debug 签名——不同版本的包无法互相覆盖"
-          fi
+          echo "已写入签名配置"
 
       # 按 ABI 拆包，不要三合一。
       #

@@ -39,48 +39,20 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
-// 优先用 key.properties（本地覆盖 / 自定义），否则用仓库内置的固定 keystore
+// 签名材料只从**仓库外**拿：key.properties 或环境变量。
 //
-// 注意：这里用 rootProject.file() 而不是 file()。
-// file() 相对于「模块目录」，在某些 Gradle 配置阶段解析会失败；
-// rootProject.file() 是显式的、稳定的。
-val bundledKeystore = rootProject.file("app/gridnova-release.keystore")
-
-
-// 内置 keystore 的口令与别名。
+// ## 为什么仓库里不再放 keystore
 //
-// ## 这里为什么不再写死
+// v1 到 v4.11 一直把 gridnova-release.keystore 放在仓库里，口令写在
+// 这个文件里。两者都在公开仓库 = 任何人都能签出同证书的 APK，
+// 用户分不清真假，装上一个假冒包会直接覆盖正版、不报签名冲突。
 //
-// 原来这两行是硬编码的字面量，而 keystore 文件本身也在仓库里。
-// 两者都在公开仓库 = 任何人都能签出**同证书**的 APK，用户分不清真假。
-//
-// 现在从环境变量读，读不到就退回 debug 签名——宁可出不了正式包，
-// 也不把签名能力公开在源码里。
-//
-//   CI：用 GRIDNOVA_STORE_PASSWORD / GRIDNOVA_KEY_ALIAS 两个 secret
-//   本地：export 同名环境变量，或写 android/key.properties（已 gitignore）
-val bundledStorePassword: String? =
-    System.getenv("GRIDNOVA_STORE_PASSWORD")
-        ?: (keystoreProperties["storePassword"] as String?)
-val bundledKeyAlias: String? =
-    System.getenv("GRIDNOVA_KEY_ALIAS")
-        ?: (keystoreProperties["keyAlias"] as String?)
-
-// 只有「keystore 存在」还不够——口令拿不到同样签不了。
-//
-// 顺序要紧：Kotlin 脚本的顶层声明是按出现顺序求值的，
-// 这里引用上面的 bundledStorePassword，放到前面会报
-// 「must be initialized」。
-val hasReleaseKeystore = keystorePropertiesFile.exists() ||
-    (bundledKeystore.exists() &&
-        !bundledStorePassword.isNullOrEmpty() &&
-        !bundledKeyAlias.isNullOrEmpty())
+// 所以这里没有任何「内置证书」的分支：拿不到就一定是 debug 签名，
+// 不给任何回退到仓库里那份证书的机会——它已经作废了。
 
 // 构建时打印一次，方便排查「为什么还是 debug 签名」。
-// 放在最后：它要用上面三个值，提前会报 must be initialized。
 println("[signing] key.properties=${keystorePropertiesFile.exists()} " +
-        "bundled=${bundledKeystore.exists()} path=${bundledKeystore.absolutePath} " +
-        "→ ${if (hasReleaseKeystore) "release" else "debug"}")
+        "→ ${if (keystorePropertiesFile.exists()) "release" else "debug"}")
 
 android {
     namespace = "cn.gridnova.campus"
@@ -112,24 +84,16 @@ android {
     }
 
     signingConfigs {
+        // 只有一种来源：key.properties。
+        //
+        // CI 会在构建前把 secrets 里的证书解码出来、生成这个文件；
+        // 本地就自己写一份（已被 gitignore）。没有它就走 debug 签名。
         if (keystorePropertiesFile.exists()) {
-            // 本地覆盖：key.properties 里指定自己的证书
             create("release") {
                 storeFile = file(keystoreProperties["storeFile"] as String)
                 storePassword = keystoreProperties["storePassword"] as String
                 keyAlias = keystoreProperties["keyAlias"] as String
                 keyPassword = keystoreProperties["keyPassword"] as String
-            }
-        } else if (bundledKeystore.exists() &&
-            !bundledStorePassword.isNullOrEmpty() &&
-            !bundledKeyAlias.isNullOrEmpty()
-        ) {
-            // 有 keystore 且有口令：用仓库内置的固定 keystore。
-            create("release") {
-                storeFile = bundledKeystore
-                storePassword = bundledStorePassword
-                keyAlias = bundledKeyAlias
-                keyPassword = bundledStorePassword
             }
         }
     }
@@ -157,7 +121,7 @@ android {
         }
         release {
             // 有正式 keystore 就用它，否则退回 debug 签名（可直接安装，不能上架）。
-            signingConfig = if (hasReleaseKeystore) {
+            signingConfig = if (keystorePropertiesFile.exists()) {
                 signingConfigs.getByName("release")
             } else {
                 signingConfigs.getByName("debug")
