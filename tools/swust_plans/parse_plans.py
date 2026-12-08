@@ -35,8 +35,16 @@ CN = re.compile(r"[\u4e00-\u9fa5]")
 # 当成专业标题，于是后面的课全挂到假专业上。
 HEAD = re.compile(r"^\s*\d\.\d+\s*([\u4e00-\u9fa5（）()、]{2,18}专业)\s*$")
 
+# 大类锚点：「36（中册）计算机类」「37医学影像技术专业」。
+#
+# 这本册子是按「大类」编的，每个大类内部的专业又重新从 3.1 开始编号。
+# 只认 3.X 的话，两个专业锚点之间那些页会全归给前一个专业——
+# 于是出现「会计学 749 门课」这种明显不对的数。
+BIG = re.compile(r"^\s*(\d{2})\s*[（(]?\s*([\u4e00-\u9fa5（）()、]{4,24}(?:专业|类))\s*$")
+
 # 正文句子里的「专业」不算标题。
-HEAD_STOP = ("掌握", "能够", "具有", "具备", "了解", "熟悉", "运用", "培养")
+HEAD_STOP = ("掌握", "能够", "具有", "具备", "了解", "熟悉", "运用", "培养",
+             "毕业要求", "培养目标")
 
 # 这些行是表头或分组标题，不能当课程名
 NOISE = ("课程名称", "课程编号", "学时", "学分", "序号", "学位课", "开课", "学期",
@@ -106,15 +114,20 @@ def main() -> int:
     # 1) 先标出每个专业的起始页
     heads = []
     for pno in sorted(pages, key=int):
+        got = False
         for ln in pages[pno][:8]:
-            m = HEAD.match(ln)
-            if not m:
-                continue
-            name = m.group(1)
-            if any(s in name for s in HEAD_STOP):
-                continue
-            heads.append((int(pno), name))
-            break
+            for pat, grp in ((HEAD, 1), (BIG, 2)):
+                m = pat.match(ln)
+                if not m:
+                    continue
+                name = m.group(grp)
+                if any(s in name for s in HEAD_STOP):
+                    continue
+                heads.append((int(pno), name))
+                got = True
+                break
+            if got:
+                break
 
     # 2) 逐页解析课程，归属到最近的那个专业
     courses = []
