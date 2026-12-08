@@ -161,11 +161,18 @@ def main() -> int:
             skipped.append((base, "没解析出课程"))
             continue
 
-        mname = FILE_PAT.search(base)
-        mver = VER_PAT.search(base)
+        # 专业名优先取正文首页的标题，文件名不可靠
+        # （「…2024版各专业培养方案.pdf」这种根本读不出专业）。
+        title_txt = " ".join(" ".join(p) for p in pages[:2])
+        title_txt = re.sub(r"\s+", "", title_txt)[:400]
+        tmatch = re.search(r"([\u4e00-\u9fa5]{2,16}?)(?:大类)?(?:专业)?(?:本科)?(?:人才)?培养方案", title_txt)
+        major = clean_name(tmatch.group(1)) if tmatch else None
+        if major and len(major) < 2:
+            major = None
+        mver = VER_PAT.search(title_txt) or VER_PAT.search(base)
         plans.append({
             "file": base,
-            "major": clean_name(mname.group(1)) if mname else None,
+            "major": major or (FILE_PAT.search(base).group(1) if FILE_PAT.search(base) else None),
             "version": (mver.group(0) if mver else None),
             "pages": len(pages),
             "courses": courses,
