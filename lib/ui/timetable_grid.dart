@@ -70,7 +70,11 @@ class WeekdayBar extends StatelessWidget {
 
 class DayCell extends StatelessWidget {
   const DayCell({
-    super.key,required this.label, this.date, required this.today});
+    super.key,
+    required this.label,
+    this.date,
+    required this.today,
+  });
 
   final String label;
   final DateTime? date;
@@ -78,7 +82,8 @@ class DayCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isToday = date != null &&
+    final isToday =
+        date != null &&
         date!.year == today.year &&
         date!.month == today.month &&
         date!.day == today.day;
@@ -92,13 +97,13 @@ class DayCell extends StatelessWidget {
     final mainColor = isToday
         ? AppTheme.accent
         : holiday != null
-            ? AppTheme.danger
-            : AppTheme.textTertiary;
+        ? AppTheme.danger
+        : AppTheme.textTertiary;
     final subColor = isToday
         ? AppTheme.accent
         : holiday != null
-            ? AppTheme.danger
-            : AppTheme.textSecondary;
+        ? AppTheme.danger
+        : AppTheme.textSecondary;
 
     // 紧凑排列：星期与日期各一行，行高压到刚好不溢出（容器高 42）。
     return Column(
@@ -219,15 +224,15 @@ class SlotGutter extends StatelessWidget {
                       ),
                     ),
                   if (showTime)
-                  Text(
-                    schedule.slotAt(i).end,
-                    style: TextStyle(
-                      fontSize: 7.5,
-                      height: 1.1,
-                      color: AppTheme.textTertiary.withValues(alpha: 0.75),
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                    Text(
+                      schedule.slotAt(i).end,
+                      style: TextStyle(
+                        fontSize: 7.5,
+                        height: 1.1,
+                        color: AppTheme.textTertiary.withValues(alpha: 0.75),
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -360,142 +365,150 @@ class ExamBlock extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: ClipRRect(
-      borderRadius: BorderRadius.circular(9),
-      child: Container(
-      decoration: BoxDecoration(
-        color: opacity >= 1.0 ? colors.soft : colors.soft.withValues(alpha: opacity),
         borderRadius: BorderRadius.circular(9),
-        border: borderWidth > 0
-              ? Border.all(color: colors.border, width: borderWidth)
-              : null,
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: LayoutBuilder(
-        builder: (context, c) {
-          // 与 CourseBlock 完全相同的字号推导。
-          // CourseBlock 会按可用宽度把字号缩到 0.6~1.0 倍，
-          // 这里之前直接用原始值，所以考试格子的字明显大一圈。
-          // 与 CourseBlock 一致：扣掉左右 padding（4 + 2）再留 2px 余量
-          final usable = c.maxWidth - 8;
-          final fitChars = usable / nameFontSize;
-          final nameScale =
-              fitChars >= 3.5 ? 1.0 : (fitChars / 3.5).clamp(0.6, 1.0);
-          final nameSize = nameFontSize * nameScale;
+        child: Container(
+          decoration: BoxDecoration(
+            color: opacity >= 1.0
+                ? colors.soft
+                : colors.soft.withValues(alpha: opacity),
+            borderRadius: BorderRadius.circular(9),
+            border: borderWidth > 0
+                ? Border.all(color: colors.border, width: borderWidth)
+                : null,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: LayoutBuilder(
+            builder: (context, c) {
+              // 与 CourseBlock 完全相同的字号推导。
+              // CourseBlock 会按可用宽度把字号缩到 0.6~1.0 倍，
+              // 这里之前直接用原始值，所以考试格子的字明显大一圈。
+              // 与 CourseBlock 一致：扣掉左右 padding（4 + 2）再留 2px 余量
+              final usable = c.maxWidth - 8;
+              final fitChars = usable / nameFontSize;
+              final nameScale = fitChars >= 3.5
+                  ? 1.0
+                  : (fitChars / 3.5).clamp(0.6, 1.0);
+              final nameSize = nameFontSize * nameScale;
 
-          final hasLoc = exam.location != null && exam.location!.isNotEmpty;
-          final locText = hasLoc ? '@${exam.location!}' : '';
+              final hasLoc = exam.location != null && exam.location!.isNotEmpty;
+              final locText = hasLoc ? '@${exam.location!}' : '';
 
-          double fitLoc(double maxSize, double minSize) {
-            if (locText.isEmpty) return maxSize;
-            var units = 0.0;
-            for (final ch in locText.runes) {
-              units += ch < 128 ? 0.62 : 1.0;
-            }
-            if (units <= 0) return maxSize;
-            return (usable / units).clamp(minSize, maxSize);
-          }
+              double fitLoc(double maxSize, double minSize) {
+                if (locText.isEmpty) return maxSize;
+                var units = 0.0;
+                for (final ch in locText.runes) {
+                  units += ch < 128 ? 0.62 : 1.0;
+                }
+                if (units <= 0) return maxSize;
+                return (usable / units).clamp(minSize, maxSize);
+              }
 
-          final locSize =
-              hasLoc ? fitLoc(locationFontSize, 6.5) : locationFontSize;
+              final locSize = hasLoc
+                  ? fitLoc(locationFontSize, 6.5)
+                  : locationFontSize;
 
-          // 角标占的固定高度（含下方间距）。
-          const badgeH = 14.0;
-          // 格子太矮就不显示角标，否则它会把课程名挤出去。
-          // 单节课的格子高度约 40~50，两节约 90~100。
-          final showBadge = c.maxHeight >= 56;
+              // 角标占的固定高度（含下方间距）。
+              const badgeH = 14.0;
+              // 格子太矮就不显示角标，否则它会把课程名挤出去。
+              // 单节课的格子高度约 40~50，两节约 90~100。
+              final showBadge = c.maxHeight >= 56;
 
-          final rowH = nameSize * 1.25;
-          final reserved =
-              (hasLoc ? locSize * 1.25 + 2 : 0) + (showBadge ? badgeH : 0);
-          final nameRows =
-              ((c.maxHeight - 6 - reserved) / rowH).floor().clamp(1, 3);
+              final rowH = nameSize * 1.25;
+              final reserved =
+                  (hasLoc ? locSize * 1.25 + 2 : 0) + (showBadge ? badgeH : 0);
+              final nameRows = ((c.maxHeight - 6 - reserved) / rowH)
+                  .floor()
+                  .clamp(1, 3);
 
-          return Padding(
-            // 左右对称，与 CourseBlock 保持一致
-            padding: const EdgeInsets.fromLTRB(3, 2, 3, 2),
-            child: Column(
-              // 角标要贴着格子顶部，所以整列从顶部开始排，
-              // 不能用 Center——那样角标会跟着内容一起垂直居中。
-              mainAxisAlignment: MainAxisAlignment.start,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              mainAxisSize: MainAxisSize.max,
-              children: [
-                // 「考试」角标：左右居中、位于格子顶部。
-                if (showBadge) ...[
-                  Center(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 3, vertical: 1),
-                      decoration: BoxDecoration(
-                        color: colors.border,
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                      child: const Text(
-                        '考试',
-                        style: TextStyle(
-                          fontSize: 7,
-                          height: 1.1,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
+              return Padding(
+                // 左右对称，与 CourseBlock 保持一致
+                padding: const EdgeInsets.fromLTRB(3, 2, 3, 2),
+                child: Column(
+                  // 角标要贴着格子顶部，所以整列从顶部开始排，
+                  // 不能用 Center——那样角标会跟着内容一起垂直居中。
+                  mainAxisAlignment: MainAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.max,
+                  children: [
+                    // 「考试」角标：左右居中、位于格子顶部。
+                    if (showBadge) ...[
+                      Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 3,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.border,
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                          child: const Text(
+                            '考试',
+                            style: TextStyle(
+                              fontSize: 7,
+                              height: 1.1,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                ],
-                // 课程名可伸缩，避免它把地点挤掉。
-                Flexible(
-                  child: Text(
-                    exam.courseName,
-                    maxLines: nameRows,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: nameSize,
-                      height: 1.2,
-                      fontWeight: FontWeight.w600,
-                      color: colors.text,
-                    ),
-                  ),
-                ),
-                // 地点始终显示：考试最要紧的就是去哪考。
-                // 之前加了 roomy 条件，格子稍矮就不显示，
-                // 而课程名又占满行数，结果地点永远看不到。
-                if (hasLoc) ...[
-                  const SizedBox(height: 2),
-                  // 与课程卡片一样用 FittedBox 兜底：
-                  // 字号估算再准也可能和实际渲染有偏差，
-                  // 这里保证「无论如何都在一行里放全」，不截断不换行。
-                  SizedBox(
-                    width: double.infinity,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.center,
+                      const SizedBox(height: 2),
+                    ],
+                    // 课程名可伸缩，避免它把地点挤掉。
+                    Flexible(
                       child: Text(
-                        locText,
-                        maxLines: 1,
-                        softWrap: false,
+                        exam.courseName,
+                        maxLines: nameRows,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: locSize,
-                          height: 1.25,
-                          color: colors.text.withValues(alpha: 0.72),
+                          fontSize: nameSize,
+                          height: 1.2,
+                          fontWeight: FontWeight.w600,
+                          color: colors.text,
                         ),
                       ),
                     ),
-                  ),
-                ],
-              ],
-            ),
-          );
-        },
-      ),
-      ),
+                    // 地点始终显示：考试最要紧的就是去哪考。
+                    // 之前加了 roomy 条件，格子稍矮就不显示，
+                    // 而课程名又占满行数，结果地点永远看不到。
+                    if (hasLoc) ...[
+                      const SizedBox(height: 2),
+                      // 与课程卡片一样用 FittedBox 兜底：
+                      // 字号估算再准也可能和实际渲染有偏差，
+                      // 这里保证「无论如何都在一行里放全」，不截断不换行。
+                      SizedBox(
+                        width: double.infinity,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.center,
+                          child: Text(
+                            locText,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: TextStyle(
+                              fontSize: locSize,
+                              height: 1.25,
+                              color: colors.text.withValues(alpha: 0.72),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
       ),
     );
   }
-}/// 横向虚线（1px 高，按 3px 实 3px 空循环）。
+}
+
+/// 横向虚线（1px 高，按 3px 实 3px 空循环）。
 class DashLine extends StatelessWidget {
-  const DashLine({
-    super.key,required this.color});
+  const DashLine({super.key, required this.color});
   final Color color;
 
   @override
@@ -520,18 +533,14 @@ class DashLine extends StatelessWidget {
 
 /// 纵向虚线（1px 宽）。
 class VDashLine extends StatelessWidget {
-  const VDashLine({
-    super.key,required this.color});
+  const VDashLine({super.key, required this.color});
   final Color color;
 
   @override
   Widget build(BuildContext context) {
     // 用 CustomPaint 而不是拼 Column：
     // Column 在 Positioned(width: 1) 里高度受限，虚线会被裁掉大半。
-    return CustomPaint(
-      painter: VDashPainter(color),
-      size: Size.infinite,
-    );
+    return CustomPaint(painter: VDashPainter(color), size: Size.infinite);
   }
 }
 
@@ -560,6 +569,7 @@ class VDashPainter extends CustomPainter {
   @override
   bool shouldRepaint(VDashPainter old) => old.color != color;
 }
+
 /// 同一时间格出现多门课时使用的堆叠卡片。
 ///
 /// 参考成熟课程表 App：占满整格，内部纵向排列每一门课，

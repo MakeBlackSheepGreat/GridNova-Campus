@@ -50,47 +50,46 @@ class Repository {
   }
 
   Map<String, List<Course>> get _courseIndex => _coursesBySem ??= () {
-        final m = <String, List<Course>>{};
-        for (final c in _doc.courses) {
-          (m[c.semesterId] ??= []).add(c);
-        }
-        return m;
-      }();
+    final m = <String, List<Course>>{};
+    for (final c in _doc.courses) {
+      (m[c.semesterId] ??= []).add(c);
+    }
+    return m;
+  }();
 
   Map<String, List<CourseSession>> get _sessionIndex => _sessionsBySem ??= () {
-        final m = <String, List<CourseSession>>{};
-        for (final s in _doc.sessions) {
-          (m[s.semesterId] ??= []).add(s);
-        }
-        // 组内按 (星期, 起始节) 预排序，sessionsAt 就不用每次再排
-        for (final list in m.values) {
-          list.sort((a, b) {
-            final w = a.weekday.compareTo(b.weekday);
-            return w != 0 ? w : a.startSlot.compareTo(b.startSlot);
-          });
-        }
-        return m;
-      }();
+    final m = <String, List<CourseSession>>{};
+    for (final s in _doc.sessions) {
+      (m[s.semesterId] ??= []).add(s);
+    }
+    // 组内按 (星期, 起始节) 预排序，sessionsAt 就不用每次再排
+    for (final list in m.values) {
+      list.sort((a, b) {
+        final w = a.weekday.compareTo(b.weekday);
+        return w != 0 ? w : a.startSlot.compareTo(b.startSlot);
+      });
+    }
+    return m;
+  }();
 
   Map<String, List<GradeRecord>> get _gradeIndex => _gradesBySem ??= () {
-        final m = <String, List<GradeRecord>>{};
-        for (final g in _doc.grades) {
-          (m[g.semesterId] ??= []).add(g);
-        }
-        return m;
-      }();
+    final m = <String, List<GradeRecord>>{};
+    for (final g in _doc.grades) {
+      (m[g.semesterId] ??= []).add(g);
+    }
+    return m;
+  }();
 
   Map<String, List<ExamRecord>> get _examIndex => _examsBySem ??= () {
-        final m = <String, List<ExamRecord>>{};
-        for (final e in _doc.exams) {
-          (m[e.semesterId] ??= []).add(e);
-        }
-        return m;
-      }();
+    final m = <String, List<ExamRecord>>{};
+    for (final e in _doc.exams) {
+      (m[e.semesterId] ??= []).add(e);
+    }
+    return m;
+  }();
 
-  Map<String, Course> get _courseMap => _courseById ??= {
-        for (final c in _doc.courses) c.id: c,
-      };
+  Map<String, Course> get _courseMap =>
+      _courseById ??= {for (final c in _doc.courses) c.id: c};
 
   List<Semester> get semesters =>
       [..._doc.semesters]..sort((a, b) => b.startDate.compareTo(a.startDate));
@@ -149,30 +148,35 @@ class Repository {
     Set<int> weeks = const {},
   }) {
     final now = DateTime.now();
-    final courseId = 'custom-${stableId([semesterId, name, '${now.microsecondsSinceEpoch}'])}';
+    final courseId =
+        'custom-${stableId([semesterId, name, '${now.microsecondsSinceEpoch}'])}';
     final province = Provenance(sourceId: customSourceId, fetchedAt: now);
 
-    _doc.courses.add(Course(
-      id: courseId,
-      semesterId: semesterId,
-      name: name,
-      teacher: (teacher?.trim().isEmpty ?? true) ? null : teacher!.trim(),
-      provenance: province,
-    ));
+    _doc.courses.add(
+      Course(
+        id: courseId,
+        semesterId: semesterId,
+        name: name,
+        teacher: (teacher?.trim().isEmpty ?? true) ? null : teacher!.trim(),
+        provenance: province,
+      ),
+    );
 
-    _doc.sessions.add(CourseSession(
-      id: 'custom-s-${stableId([courseId, '$weekday', '$startSlot', '$endSlot'])}',
-      courseId: courseId,
-      semesterId: semesterId,
-      weekday: weekday,
-      startSlot: startSlot,
-      endSlot: endSlot,
-      // 空集合 = 每周都有
-      weeks: weeks,
-      location: (location?.trim().isEmpty ?? true) ? null : location!.trim(),
-      teacher: (teacher?.trim().isEmpty ?? true) ? null : teacher!.trim(),
-      provenance: province,
-    ));
+    _doc.sessions.add(
+      CourseSession(
+        id: 'custom-s-${stableId([courseId, '$weekday', '$startSlot', '$endSlot'])}',
+        courseId: courseId,
+        semesterId: semesterId,
+        weekday: weekday,
+        startSlot: startSlot,
+        endSlot: endSlot,
+        // 空集合 = 每周都有
+        weeks: weeks,
+        location: (location?.trim().isEmpty ?? true) ? null : location!.trim(),
+        teacher: (teacher?.trim().isEmpty ?? true) ? null : teacher!.trim(),
+        provenance: province,
+      ),
+    );
 
     invalidateIndex();
     return courseId;
@@ -194,9 +198,10 @@ class Repository {
   }
 
   /// 该学期的自定义课程。
-  List<Course> customCoursesOf(String semesterId) => coursesOf(semesterId)
-      .where((c) => c.provenance?.sourceId == customSourceId)
-      .toList();
+  List<Course> customCoursesOf(String semesterId) => coursesOf(
+    semesterId,
+  ).where((c) => c.provenance?.sourceId == customSourceId).toList();
+
   /// 合并一个抓取结果。
   ///
   /// 返回实际新增/更新的条目数量，便于给用户看到"这次同步拿到了什么"。
@@ -230,7 +235,8 @@ class Repository {
         final incomingCourseIds = bundle.courses.map((c) => c.id).toSet();
         _doc.courses.removeWhere(
           (c) =>
-              c.provenance?.sourceId == sourceId && !incomingCourseIds.contains(c.id),
+              c.provenance?.sourceId == sourceId &&
+              !incomingCourseIds.contains(c.id),
         );
       }
       if (bundle.grades.isNotEmpty) {
@@ -268,7 +274,8 @@ class Repository {
         // 之前写的是「新日期必须比旧日期晚一天以上」，方向是单向的：
         // 本地存了 9/1（旧版推算值），校历给出 8/31（更早），
         // 条件不成立，就永远改不过来。日期差异本身就是需要更新的信号。
-        final sameDay = s.startDate.year == existing.startDate.year &&
+        final sameDay =
+            s.startDate.year == existing.startDate.year &&
             s.startDate.month == existing.startDate.month &&
             s.startDate.day == existing.startDate.day;
         if (!sameDay || s.totalWeeks != existing.totalWeeks) {
@@ -347,7 +354,8 @@ class Repository {
         addedGrades++;
       } else {
         final old = _doc.grades[idx];
-        final oldAt = old.provenance?.fetchedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+        final oldAt =
+            old.provenance?.fetchedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
         final newAt = g.provenance?.fetchedAt ?? DateTime.now();
         if (!newAt.isBefore(oldAt)) {
           _doc.grades[idx] = g;
@@ -393,7 +401,8 @@ class Repository {
 
     // 首次同步时选定学期。
     if (_doc.settings.activeSemesterId.isEmpty && _doc.semesters.isNotEmpty) {
-      final sorted = [..._doc.semesters]..sort((a, b) => b.startDate.compareTo(a.startDate));
+      final sorted = [..._doc.semesters]
+        ..sort((a, b) => b.startDate.compareTo(a.startDate));
       _doc.settings = _doc.settings.copyWith(activeSemesterId: sorted.first.id);
     }
 
@@ -434,7 +443,10 @@ class Repository {
         .map((c) => c.id)
         .toSet();
     _doc.courses.removeWhere((c) => removedCourseIds.contains(c.id));
-    _doc.sessions.removeWhere((s) => removedCourseIds.contains(s.courseId) || s.provenance?.sourceId == id);
+    _doc.sessions.removeWhere(
+      (s) =>
+          removedCourseIds.contains(s.courseId) || s.provenance?.sourceId == id,
+    );
   }
 
   SourceAccount? sourceById(String id) {
@@ -474,7 +486,9 @@ class Repository {
     }
 
     final gpa = gradedCredit > 0 ? weightedPoints / gradedCredit : 0.0;
-    final avgScore = hundredScaleCredit > 0 ? hundredScaleSum / hundredScaleCredit : 0.0;
+    final avgScore = hundredScaleCredit > 0
+        ? hundredScaleSum / hundredScaleCredit
+        : 0.0;
 
     final req = _requiredStats(grades);
 
@@ -681,7 +695,11 @@ class AcademicStats {
 
 /// 课表冲突。
 class SessionConflict {
-  const SessionConflict({required this.a, required this.b, required this.weeks});
+  const SessionConflict({
+    required this.a,
+    required this.b,
+    required this.weeks,
+  });
 
   final CourseSession a;
   final CourseSession b;

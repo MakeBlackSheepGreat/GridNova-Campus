@@ -75,11 +75,16 @@ class SettingsPage extends StatelessWidget {
           const SectionLabel('学籍'),
           _Card(
             children: [
-              if (state.profile.name != null) InfoRow(label: '姓名', value: state.profile.name!),
-              if (state.profile.studentNo != null) InfoRow(label: '学号', value: state.profile.studentNo!),
-              if (state.profile.college != null) InfoRow(label: '学院', value: state.profile.college!),
-              if (state.profile.major != null) InfoRow(label: '专业', value: state.profile.major!),
-              if (state.profile.className != null) InfoRow(label: '班级', value: state.profile.className!),
+              if (state.profile.name != null)
+                InfoRow(label: '姓名', value: state.profile.name!),
+              if (state.profile.studentNo != null)
+                InfoRow(label: '学号', value: state.profile.studentNo!),
+              if (state.profile.college != null)
+                InfoRow(label: '学院', value: state.profile.college!),
+              if (state.profile.major != null)
+                InfoRow(label: '专业', value: state.profile.major!),
+              if (state.profile.className != null)
+                InfoRow(label: '班级', value: state.profile.className!),
             ],
           ),
         ],
@@ -118,7 +123,7 @@ class SettingsPage extends StatelessWidget {
               title: '玻璃质感',
               subtitle: state.glassEffect
                   ? '液态玻璃 · 模糊 ${state.glassBlur.toStringAsFixed(0)}'
-                      ' · 不透明 ${(state.glassOpacity * 100).toStringAsFixed(0)}%'
+                        ' · 不透明 ${(state.glassOpacity * 100).toStringAsFixed(0)}%'
                   : '已关闭 · 使用实色底',
               onTap: () => showGlassPage(context),
             ),
@@ -126,7 +131,8 @@ class SettingsPage extends StatelessWidget {
             _Tile(
               icon: Icons.animation_rounded,
               title: '动效',
-              subtitle: '${_transitionLabel(state.pageTransition)} · '
+              subtitle:
+                  '${_transitionLabel(state.pageTransition)} · '
                   '速度 ${(state.animationSpeed * 100).toStringAsFixed(0)}%',
               onTap: () => showMotionPage(context),
             ),
@@ -138,8 +144,11 @@ class SettingsPage extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.format_size_rounded,
-                          size: 19, color: AppTheme.textSecondary),
+                      Icon(
+                        Icons.format_size_rounded,
+                        size: 19,
+                        color: AppTheme.textSecondary,
+                      ),
                       const SizedBox(width: 14),
                       Text('全局字号', style: AppTheme.body.copyWith(fontSize: 14)),
                       const Spacer(),
@@ -156,18 +165,19 @@ class SettingsPage extends StatelessWidget {
                   SliderTheme(
                     data: SliderTheme.of(context).copyWith(
                       trackHeight: 3,
-                      thumbShape:
-                          const RoundSliderThumbShape(enabledThumbRadius: 7),
-                      overlayShape:
-                          const RoundSliderOverlayShape(overlayRadius: 14),
+                      thumbShape: const RoundSliderThumbShape(
+                        enabledThumbRadius: 7,
+                      ),
+                      overlayShape: const RoundSliderOverlayShape(
+                        overlayRadius: 14,
+                      ),
                     ),
                     child: Slider(
                       value: settings.fontScale.clamp(0.85, 1.30),
                       min: 0.85,
                       max: 1.30,
                       divisions: 9,
-                      onChanged: (v) =>
-                          state.updateAppearance(fontScale: v),
+                      onChanged: (v) => state.updateAppearance(fontScale: v),
                     ),
                   ),
                 ],
@@ -360,26 +370,27 @@ class SettingsPage extends StatelessWidget {
     final ago = diff.inMinutes < 1
         ? '刚刚'
         : diff.inHours < 1
-            ? '${diff.inMinutes} 分钟前'
-            : diff.inDays < 1
-                ? '${diff.inHours} 小时前'
-                : '${diff.inDays} 天前';
+        ? '${diff.inMinutes} 分钟前'
+        : diff.inDays < 1
+        ? '${diff.inHours} 小时前'
+        : '${diff.inDays} 天前';
     return '$masked · 上次同步 $ago';
   }
+
   /// 明暗模式的中文名。
   String _themeLabel(String mode) => switch (mode) {
-        'light' => '浅色',
-        'dark' => '深色',
-        _ => '跟随系统',
-      };
+    'light' => '浅色',
+    'dark' => '深色',
+    _ => '跟随系统',
+  };
 
   /// 页面转场的中文名，用于「动效」条目的副标题。
   String _transitionLabel(String key) => switch (key) {
-        'fade' => '淡入',
-        'scale' => '缩放',
-        'none' => '无转场',
-        _ => '滑动',
-      };
+    'fade' => '淡入',
+    'scale' => '缩放',
+    'none' => '无转场',
+    _ => '滑动',
+  };
 
   Future<void> _exportBackup(BuildContext context, AppState state) async {
     final text = state.exportBackupText();
@@ -440,7 +451,8 @@ class SettingsPage extends StatelessWidget {
     }
   }
 
-  static const String _repoUrl = 'https://github.com/MakeBlackSheepGreat/GridNova-Campus';
+  static const String _repoUrl =
+      'https://github.com/MakeBlackSheepGreat/GridNova-Campus';
 
   /// 打开 GitHub 仓库（求 Star）。
   Future<void> _openRepo(BuildContext context) async {
@@ -467,7 +479,10 @@ class SettingsPage extends StatelessWidget {
           style: TextStyle(fontSize: 13, height: 1.6),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('取消')),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: Text('确认销毁', style: TextStyle(color: AppTheme.danger)),
@@ -487,7 +502,9 @@ class SettingsPage extends StatelessWidget {
     HapticFeedback.lightImpact();
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message), duration: const Duration(seconds: 3)));
+      ..showSnackBar(
+        SnackBar(content: Text(message), duration: const Duration(seconds: 3)),
+      );
   }
 }
 
@@ -512,7 +529,12 @@ class _Card extends StatelessWidget {
 class _Divider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return Divider(height: 1, indent: 16, endIndent: 16, color: AppTheme.outline);
+    return Divider(
+      height: 1,
+      indent: 16,
+      endIndent: 16,
+      color: AppTheme.outline,
+    );
   }
 }
 
@@ -544,7 +566,11 @@ class _Tile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
         child: Row(
           children: [
-            Icon(icon, size: 18, color: danger ? AppTheme.danger : AppTheme.textSecondary),
+            Icon(
+              icon,
+              size: 18,
+              color: danger ? AppTheme.danger : AppTheme.textSecondary,
+            ),
             const SizedBox(width: 13),
             Expanded(
               child: Column(
@@ -560,7 +586,10 @@ class _Tile extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: AppTheme.caption.copyWith(fontSize: 10.5, color: AppTheme.textTertiary),
+                    style: AppTheme.caption.copyWith(
+                      fontSize: 10.5,
+                      color: AppTheme.textTertiary,
+                    ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -569,7 +598,11 @@ class _Tile extends StatelessWidget {
             ),
             ?trailing,
             if (onTap != null && trailing == null)
-              Icon(Icons.chevron_right_rounded, size: 18, color: AppTheme.textTertiary),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: AppTheme.textTertiary,
+              ),
           ],
         ),
       ),

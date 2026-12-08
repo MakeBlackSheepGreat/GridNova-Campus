@@ -25,9 +25,9 @@ import 'theme.dart';
 
 /// 打开动效设置页。
 Future<void> showMotionPage(BuildContext context) {
-  return Navigator.of(context).push(
-    MaterialPageRoute<void>(builder: (_) => const MotionPage()),
-  );
+  return Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => const MotionPage()));
 }
 
 class MotionPage extends StatelessWidget {
@@ -74,55 +74,61 @@ class _MotionBody extends StatelessWidget {
 
         // ── 节奏 ──
         const _Label('节奏'),
-        _Card(children: [
-          _Slider(
-            icon: Icons.timer_outlined,
-            title: '动画速度',
-            desc: '100% 为标准，调低更快',
-            value: s.animationSpeed,
-            min: 0.5,
-            max: 2.0,
-            divisions: 15,
-            display: '${(s.animationSpeed * 100).toStringAsFixed(0)}%',
-            onChanged: (v) => upd(animationSpeed: v),
-          ),
-          const _Divider(),
-          _Segmented(
-            icon: Icons.animation_rounded,
-            title: '页面转场',
-            value: s.pageTransition,
-            options: const [
-              (key: 'slide', label: '滑动'),
-              (key: 'fade', label: '淡入'),
-              (key: 'scale', label: '缩放'),
-              (key: 'none', label: '无'),
-            ],
-            onSelect: (v) => upd(pageTransition: v),
-          ),
-        ]),
+        _Card(
+          children: [
+            _Slider(
+              icon: Icons.timer_outlined,
+              title: '动画速度',
+              desc: '100% 为标准，调低更快',
+              value: s.animationSpeed,
+              min: 0.5,
+              max: 2.0,
+              divisions: 15,
+              display: '${(s.animationSpeed * 100).toStringAsFixed(0)}%',
+              onChanged: (v) => upd(animationSpeed: v),
+            ),
+            const _Divider(),
+            _Segmented(
+              icon: Icons.animation_rounded,
+              title: '页面转场',
+              value: s.pageTransition,
+              options: const [
+                (key: 'slide', label: '滑动'),
+                (key: 'fade', label: '淡入'),
+                (key: 'scale', label: '缩放'),
+                (key: 'none', label: '无'),
+              ],
+              onSelect: (v) => upd(pageTransition: v),
+            ),
+          ],
+        ),
 
         // ── 反馈 ──
         const SizedBox(height: 20),
         const _Label('反馈'),
-        _Card(children: [
-          _Switch(
-            icon: Icons.ads_click_rounded,
-            title: '边界回弹',
-            desc: '滑到头时轻微回弹，提示已经到底。'
-                '关掉后仍能正常滑动，只是没有回弹动画。',
-            value: s.bounceEffect,
-            onChanged: (v) => upd(bounceEffect: v),
-          ),
-          const _Divider(),
-          _Switch(
-            icon: Icons.swipe_right_alt_rounded,
-            title: '预测性返回',
-            desc: '返回时显示跟手的预览动画（Android 13+）。'
-                '关掉后返回照常可用；个别机型上与侧滑冲突时可以关掉。',
-            value: s.predictiveBack,
-            onChanged: (v) => s.setPredictiveBack(v),
-          ),
-        ]),
+        _Card(
+          children: [
+            _Switch(
+              icon: Icons.ads_click_rounded,
+              title: '边界回弹',
+              desc:
+                  '滑到头时轻微回弹，提示已经到底。'
+                  '关掉后仍能正常滑动，只是没有回弹动画。',
+              value: s.bounceEffect,
+              onChanged: (v) => upd(bounceEffect: v),
+            ),
+            const _Divider(),
+            _Switch(
+              icon: Icons.swipe_right_alt_rounded,
+              title: '预测性返回',
+              desc:
+                  '返回时显示跟手的预览动画（Android 13+）。'
+                  '关掉后返回照常可用；个别机型上与侧滑冲突时可以关掉。',
+              value: s.predictiveBack,
+              onChanged: (v) => s.setPredictiveBack(v),
+            ),
+          ],
+        ),
 
         const SizedBox(height: 20),
         Container(
@@ -135,8 +141,11 @@ class _MotionBody extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.info_outline_rounded,
-                  size: 15, color: AppTheme.textTertiary),
+              Icon(
+                Icons.info_outline_rounded,
+                size: 15,
+                color: AppTheme.textTertiary,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -372,7 +381,9 @@ class _Segmented extends StatelessWidget {
                     onTap: () => onSelect(o.key),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 9, vertical: 6),
+                        horizontal: 9,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         color: value == o.key
                             ? AppTheme.accent

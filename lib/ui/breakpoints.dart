@@ -57,33 +57,33 @@ enum Breakpoint {
   /// 大屏上正文不能无限拉宽——一行 200 个字符没人读得下去。
   /// 超过这个宽度就居中留白。
   double? get contentMaxWidth => switch (this) {
-        Breakpoint.compact => null,
-        Breakpoint.medium => 720,
-        Breakpoint.expanded => 960,
-        Breakpoint.large => 1100,
-        Breakpoint.extraLarge => 1280,
-      };
+    Breakpoint.compact => null,
+    Breakpoint.medium => 720,
+    Breakpoint.expanded => 960,
+    Breakpoint.large => 1100,
+    Breakpoint.extraLarge => 1280,
+  };
 
   /// 页面水平内边距。
   double get pagePadding => switch (this) {
-        Breakpoint.compact => 16,
-        Breakpoint.medium => 20,
-        Breakpoint.expanded => 24,
-        Breakpoint.large => 32,
-        Breakpoint.extraLarge => 40,
-      };
+    Breakpoint.compact => 16,
+    Breakpoint.medium => 20,
+    Breakpoint.expanded => 24,
+    Breakpoint.large => 32,
+    Breakpoint.extraLarge => 40,
+  };
 
   /// 课表是否显示周末（大屏空间够，默认显示）。
   bool get preferWeekend => this != Breakpoint.compact;
 
   /// 描述文字（给设置页展示）。
   String get label => switch (this) {
-        Breakpoint.compact => '手机',
-        Breakpoint.medium => '小平板 / 横屏',
-        Breakpoint.expanded => '平板',
-        Breakpoint.large => '桌面',
-        Breakpoint.extraLarge => '大屏桌面',
-      };
+    Breakpoint.compact => '手机',
+    Breakpoint.medium => '小平板 / 横屏',
+    Breakpoint.expanded => '平板',
+    Breakpoint.large => '桌面',
+    Breakpoint.extraLarge => '大屏桌面',
+  };
 }
 
 /// 把内容限制在最大宽度内并居中。
@@ -107,8 +107,7 @@ class ContentClamp extends StatelessWidget {
   Widget build(BuildContext context) {
     final bp = Breakpoint.of(context);
     final w = maxWidth ?? bp.contentMaxWidth;
-    final p = padding ??
-        EdgeInsets.symmetric(horizontal: bp.pagePadding);
+    final p = padding ?? EdgeInsets.symmetric(horizontal: bp.pagePadding);
 
     if (w == null) {
       return Padding(padding: p, child: child);

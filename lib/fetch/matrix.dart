@@ -30,14 +30,15 @@ class MatrixAdapter implements AcademicAdapter {
 
   @override
   Set<FetchCapability> get capabilities => {
-        // 课表只认新教务（正方 jwglxt）——它的接口返回结构化 JSON，字段齐全。
-        // 老教务的课表只能靠通用表格解析器猜，实测会把菜单和统计表误当成课程，
-        // 混进课表后同一格出现好几条重复，所以这里只取成绩与考试。
-        FetchCapability.grades,
-        FetchCapability.exams,
-      };
+    // 课表只认新教务（正方 jwglxt）——它的接口返回结构化 JSON，字段齐全。
+    // 老教务的课表只能靠通用表格解析器猜，实测会把菜单和统计表误当成课程，
+    // 混进课表后同一格出现好几条重复，所以这里只取成绩与考试。
+    FetchCapability.grades,
+    FetchCapability.exams,
+  };
 
-  static const String _portalPath = 'index.cfm?event=studentPortal:DEFAULT_EVENT';
+  static const String _portalPath =
+      'index.cfm?event=studentPortal:DEFAULT_EVENT';
 
   String _root(String baseUrl) => baseUrl.replaceAll(RegExp(r'/+$'), '');
 
@@ -47,9 +48,13 @@ class MatrixAdapter implements AcademicAdapter {
   Future<DetectResult> detect(AcademicSession session, Uri baseUrl) async {
     final evidence = <String>[];
     try {
-      final res = await session.get(_portal(baseUrl.toString()), followRedirects: true);
+      final res = await session.get(
+        _portal(baseUrl.toString()),
+        followRedirects: true,
+      );
       if (res.body.contains('acadmicManager')) evidence.add('acadmicManager');
-      if (res.body.contains('ColdFusion') || res.body.contains('Page Metadata Generated On')) {
+      if (res.body.contains('ColdFusion') ||
+          res.body.contains('Page Metadata Generated On')) {
         evidence.add('coldfusion');
       }
       if (res.body.contains('教务管理系统')) evidence.add('教务管理系统');
@@ -75,10 +80,14 @@ class MatrixAdapter implements AcademicAdapter {
   @override
   Future<bool> isSessionAlive(AcademicSession session, Uri baseUrl) async {
     try {
-      final res = await session.get(_portal(baseUrl.toString()), followRedirects: true);
+      final res = await session.get(
+        _portal(baseUrl.toString()),
+        followRedirects: true,
+      );
       if (res.url.host.contains('cas.')) return false;
       if (res.body.contains('name="password"')) return false;
-      return res.body.contains('studentPortal') || res.body.contains('acadmicManager');
+      return res.body.contains('studentPortal') ||
+          res.body.contains('acadmicManager');
     } catch (_) {
       return false;
     }
@@ -94,14 +103,22 @@ class MatrixAdapter implements AcademicAdapter {
   }) async {
     final bundle = FetchBundle();
     final baseUrl = _root(ctx.account.baseUrl);
-    final province = Provenance(sourceId: ctx.account.id, fetchedAt: DateTime.now());
+    final province = Provenance(
+      sourceId: ctx.account.id,
+      fetchedAt: DateTime.now(),
+    );
     final semId = semester?.id ?? _guessSemesterId();
 
     ctx.report(0.1, '打开学生门户');
-    final portal = await ctx.session.get(_portal(baseUrl), followRedirects: true);
+    final portal = await ctx.session.get(
+      _portal(baseUrl),
+      followRedirects: true,
+    );
     if (portal.url.host.contains('cas.')) {
-      throw FetchException('老教务系统会话已失效，请重新同步以触发登录',
-          kind: FetchErrorKind.forbidden);
+      throw FetchException(
+        '老教务系统会话已失效，请重新同步以触发登录',
+        kind: FetchErrorKind.forbidden,
+      );
     }
 
     final portalDoc = parseHtml(portal.body);
@@ -118,19 +135,28 @@ class MatrixAdapter implements AcademicAdapter {
     var processed = 0;
     for (final entry in wanted.take(8)) {
       processed++;
-      ctx.report(0.3 + 0.6 * processed / wanted.length.clamp(1, 8), '读取 ${entry.label}');
+      ctx.report(
+        0.3 + 0.6 * processed / wanted.length.clamp(1, 8),
+        '读取 ${entry.label}',
+      );
       try {
         final page = await ctx.session.get(entry.uri, followRedirects: true);
         if (!page.isOk) continue;
         if (page.url.host.contains('cas.')) continue;
-        final scan = GenericTableParser.scanPage(parseHtml(page.body), semId, province);
+        final scan = GenericTableParser.scanPage(
+          parseHtml(page.body),
+          semId,
+          province,
+        );
         _absorbScan(bundle, scan);
       } catch (e) {
         bundle.addWarning('${entry.label} 读取失败：$e');
       }
     }
 
-    if (bundle.sessions.isEmpty && bundle.grades.isEmpty && bundle.exams.isEmpty) {
+    if (bundle.sessions.isEmpty &&
+        bundle.grades.isEmpty &&
+        bundle.exams.isEmpty) {
       bundle.addWarning('未从老教务系统中识别出可解析的数据表，可能该账号下本学期暂无数据');
     }
 
@@ -158,7 +184,9 @@ class MatrixAdapter implements AcademicAdapter {
       if (text.isEmpty) continue;
       final uri = base.resolve(href);
       if (uri.scheme != 'http' && uri.scheme != 'https') continue;
-      if (uri.path.contains('logout') || href.startsWith('javascript')) continue;
+      if (uri.path.contains('logout') || href.startsWith('javascript')) {
+        continue;
+      }
       final key = uri.toString();
       if (!seen.add(key)) continue;
 

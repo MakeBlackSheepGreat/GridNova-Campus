@@ -260,7 +260,9 @@ void main() {
       expect(scan.sessions.isNotEmpty, isTrue);
 
       final math = scan.courses.firstWhere((c) => c.name == '高等数学A');
-      final mathSession = scan.sessions.firstWhere((s) => s.courseId == math.id);
+      final mathSession = scan.sessions.firstWhere(
+        (s) => s.courseId == math.id,
+      );
       expect(mathSession.weekday, 1);
       expect(mathSession.startSlot, 1);
       expect(mathSession.endSlot, 2);
@@ -281,8 +283,14 @@ void main() {
 
   group('图片类型嗅探', () {
     test('识别 JPEG 与 PNG', () {
-      expect(sniffImageType(Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0])), 'image/jpeg');
-      expect(sniffImageType(Uint8List.fromList([0x89, 0x50, 0x4E, 0x47])), 'image/png');
+      expect(
+        sniffImageType(Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0])),
+        'image/jpeg',
+      );
+      expect(
+        sniffImageType(Uint8List.fromList([0x89, 0x50, 0x4E, 0x47])),
+        'image/png',
+      );
       expect(sniffImageType(Uint8List.fromList([0x00, 0x01])), isNull);
     });
   });

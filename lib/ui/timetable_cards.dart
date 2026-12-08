@@ -95,8 +95,10 @@ class StackedBlock extends StatelessWidget {
                                 ? (nameFontSize * 0.85).clamp(7.5, nameFontSize)
                                 : nameFontSize,
                             locationFontSize: compact
-                                ? (locationFontSize * 0.85)
-                                    .clamp(6.5, locationFontSize)
+                                ? (locationFontSize * 0.85).clamp(
+                                    6.5,
+                                    locationFontSize,
+                                  )
                                 : locationFontSize,
                             // 格子实在太矮时不显示地点——宁可少一行，
                             // 也不能让黄黑条纹盖住课名。
@@ -186,6 +188,7 @@ class MiniBlock extends StatelessWidget {
     );
   }
 }
+
 class CourseBlock extends StatelessWidget {
   const CourseBlock({
     super.key,
@@ -237,7 +240,9 @@ class CourseBlock extends StatelessWidget {
         borderRadius: BorderRadius.circular(9),
         child: Ink(
           decoration: BoxDecoration(
-            color: opacity >= 1.0 ? colors.soft : colors.soft.withValues(alpha: opacity),
+            color: opacity >= 1.0
+                ? colors.soft
+                : colors.soft.withValues(alpha: opacity),
             borderRadius: BorderRadius.circular(9),
             border: borderWidth > 0
                 ? Border.all(color: colors.border, width: borderWidth)
@@ -260,7 +265,8 @@ class CourseBlock extends StatelessWidget {
                     // 文本可用宽度。扣掉左右 padding（4 + 2）再留 2px 余量。
                     final usable = constraints.maxWidth - 8;
 
-                    final hasLoc = showLocation &&
+                    final hasLoc =
+                        showLocation &&
                         session.location != null &&
                         session.location!.isNotEmpty;
                     final locText = hasLoc ? '@${session.location!}' : '';
@@ -271,7 +277,11 @@ class CourseBlock extends StatelessWidget {
                     //   中日韩字符 ≈ 1.0em
                     //   半角字符   ≈ 0.62em（数字在小字号下偏宽）
                     // 之前半角用 0.55，长地点会算窄，结果被截断。
-                    double fitFontSize(String text, double maxSize, double minSize) {
+                    double fitFontSize(
+                      String text,
+                      double maxSize,
+                      double minSize,
+                    ) {
                       if (text.isEmpty) return maxSize;
                       var units = 0.0;
                       for (final ch in text.runes) {
@@ -293,7 +303,10 @@ class CourseBlock extends StatelessWidget {
                         ? fitFontSize(
                             locText,
                             locationFontSize,
-                            (locationFontSize * 0.85).clamp(5.0, locationFontSize),
+                            (locationFontSize * 0.85).clamp(
+                              5.0,
+                              locationFontSize,
+                            ),
                           )
                         : locationFontSize;
                     // 字号上限按「一行至少放 3.5 个字」反算。
@@ -343,68 +356,72 @@ class CourseBlock extends StatelessWidget {
                     final content = Padding(
                       // 与内层一样左右对称
                       padding: EdgeInsets.fromLTRB(
-                          dense ? 2 : 3, 2, dense ? 2 : 3, 2),
+                        dense ? 2 : 3,
+                        2,
+                        dense ? 2 : 3,
+                        2,
+                      ),
                       child: Column(
-                          // 内容在格子内水平居中。
-                          //
-                          // 之前是 start（左对齐），加上两层 padding 的
-                          // 不对称，文字明显偏右；就算 padding 对称了，
-                          // 左对齐在窄格子里看起来仍是「贴着左边」，
-                          // 和居中的格子边框不成比例。
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
+                        // 内容在格子内水平居中。
+                        //
+                        // 之前是 start（左对齐），加上两层 padding 的
+                        // 不对称，文字明显偏右；就算 padding 对称了，
+                        // 左对齐在窄格子里看起来仍是「贴着左边」，
+                        // 和居中的格子边框不成比例。
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            course.name,
+                            maxLines: nameRows,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: nameSize,
+                              height: 1.25,
+                              fontWeight: FontWeight.w600,
+                              color: colors.text,
+                            ),
+                          ),
+                          if (showLoc && !locationOnOwnLine)
                             Text(
-                              course.name,
-                              maxLines: nameRows,
+                              ' $locText',
+                              maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
                               style: TextStyle(
-                                fontSize: nameSize,
+                                fontSize: nameSize * 0.85,
                                 height: 1.25,
-                                fontWeight: FontWeight.w600,
-                                color: colors.text,
+                                color: colors.text.withValues(alpha: 0.72),
                               ),
                             ),
-                            if (showLoc && !locationOnOwnLine)
-                              Text(
-                                ' $locText',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: nameSize * 0.85,
-                                  height: 1.25,
-                                  color: colors.text.withValues(alpha: 0.72),
-                                ),
-                              ),
-                            if (showLoc && locationOnOwnLine) ...[
-                              const SizedBox(height: 2),
-                              // 地点强制单行，用 FittedBox 兜底缩放。
-                              //
-                              // fitFontSize 只是估算，字体度量、字距、
-                              // 系统字体缩放都会让实际宽度和估算有偏差。
-                              // FittedBox 保证「无论如何都在一行里放全」，
-                              // 既不截断也不换行。
-                              SizedBox(
-                                width: double.infinity,
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  alignment: Alignment.center,
-                                  child: Text(
-                                    locText,
-                                    maxLines: 1,
-                                    softWrap: false,
-                                    style: TextStyle(
-                                      fontSize: locSize,
-                                      height: 1.25,
-                                      color: colors.text.withValues(alpha: 0.72),
-                                    ),
+                          if (showLoc && locationOnOwnLine) ...[
+                            const SizedBox(height: 2),
+                            // 地点强制单行，用 FittedBox 兜底缩放。
+                            //
+                            // fitFontSize 只是估算，字体度量、字距、
+                            // 系统字体缩放都会让实际宽度和估算有偏差。
+                            // FittedBox 保证「无论如何都在一行里放全」，
+                            // 既不截断也不换行。
+                            SizedBox(
+                              width: double.infinity,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.center,
+                                child: Text(
+                                  locText,
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: TextStyle(
+                                    fontSize: locSize,
+                                    height: 1.25,
+                                    color: colors.text.withValues(alpha: 0.72),
                                   ),
                                 ),
                               ),
-                            ],
+                            ),
                           ],
-                        ),
+                        ],
+                      ),
                     );
 
                     // 垂直居中由设置控制：关闭时顶对齐，

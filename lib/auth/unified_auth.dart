@@ -135,13 +135,12 @@ class UnifiedAuthResult {
     String message, {
     bool needCaptcha = false,
     bool offline = false,
-  }) =>
-      UnifiedAuthResult(
-        ok: false,
-        message: message,
-        needCaptcha: needCaptcha,
-        offline: offline,
-      );
+  }) => UnifiedAuthResult(
+    ok: false,
+    message: message,
+    needCaptcha: needCaptcha,
+    offline: offline,
+  );
 }
 
 /// 统一身份认证服务。
@@ -154,7 +153,8 @@ class UnifiedAuthService {
 
   final AcademicSession session;
 
-  static Uri get _loginUri => Uri.parse('${CasConfig.origin}${CasConfig.loginPath}');
+  static Uri get _loginUri =>
+      Uri.parse('${CasConfig.origin}${CasConfig.loginPath}');
 
   /// 构造带 service 的登录地址。
   static Uri loginUriFor(String service) =>
@@ -170,8 +170,10 @@ class UnifiedAuthService {
       userAgentOverride: CasConfig.mobileUserAgent,
     );
     if (!res.isOk) {
-      throw FetchException('统一身份认证不可达（HTTP ${res.statusCode}）',
-          kind: FetchErrorKind.network);
+      throw FetchException(
+        '统一身份认证不可达（HTTP ${res.statusCode}）',
+        kind: FetchErrorKind.network,
+      );
     }
     return _extractExecution(parseHtml(res.body), res.body);
   }
@@ -292,12 +294,17 @@ class UnifiedAuthService {
           return UnifiedAuthResult.failure('该账号需要图形验证码', needCaptcha: true);
         }
         final imgUrl = page.url.resolve(captchaSrc);
-        final img = await session.get(imgUrl, userAgentOverride: CasConfig.mobileUserAgent);
-        final answer = await onCaptcha(CaptchaChallenge(
-          imageBytes: img.bytes,
-          id: 'cas',
-          hint: '请输入统一身份认证的图形验证码',
-        ));
+        final img = await session.get(
+          imgUrl,
+          userAgentOverride: CasConfig.mobileUserAgent,
+        );
+        final answer = await onCaptcha(
+          CaptchaChallenge(
+            imageBytes: img.bytes,
+            id: 'cas',
+            hint: '请输入统一身份认证的图形验证码',
+          ),
+        );
         if (answer == null || answer.trim().isEmpty) {
           return UnifiedAuthResult.failure('已取消验证码输入');
         }
@@ -444,8 +451,10 @@ class UnifiedAuthService {
     if (_looksLikeLoginPage(body)) {
       final err = _errorText(body);
       final needCaptcha = err?.contains('验证码') ?? false;
-      return UnifiedAuthResult.failure(err ?? '登录未通过，请检查手机号与动态码',
-          needCaptcha: needCaptcha);
+      return UnifiedAuthResult.failure(
+        err ?? '登录未通过，请检查手机号与动态码',
+        needCaptcha: needCaptcha,
+      );
     }
 
     // 3) 已经落到业务系统页面 —— 成功。
@@ -490,7 +499,14 @@ class UnifiedAuthService {
       if (v != null && v.isNotEmpty && !v.contains(r'$')) return v;
     }
     // 2) 正则兜底（页面里的静态表单值）
-    final m = RegExp(r'name=["'']execution["''][^>]*value=["'']([^"'']+)["'']').firstMatch(html);
+    final m = RegExp(
+      r'name=["'
+      ']execution["'
+      '][^>]*value=["'
+      ']([^"'
+      ']+)["'
+      ']',
+    ).firstMatch(html);
     if (m != null && !m.group(1)!.contains(r'$')) return m.group(1)!;
     // 3) 该部署的短信表单固定是 e1s1（实测）
     return 'e1s1';
@@ -502,7 +518,11 @@ class UnifiedAuthService {
       if (src.isEmpty) continue;
       final id = (img.attributes['id'] ?? '').toLowerCase();
       final cls = (img.attributes['class'] ?? '').toLowerCase();
-      if (src.contains('captcha') || id.contains('code') || cls.contains('code')) return src;
+      if (src.contains('captcha') ||
+          id.contains('code') ||
+          cls.contains('code')) {
+        return src;
+      }
     }
     return null;
   }
@@ -510,16 +530,29 @@ class UnifiedAuthService {
   String? _errorText(String body) {
     if (body.isEmpty) return null;
     final doc = parseHtml(body);
-    for (final sel in ['#msg', '.alert-danger', '.error', '#errorDiv', '.authError',
-      '#errormsg', '#mobileError', '.auth_error', '.error-msg']) {
+    for (final sel in [
+      '#msg',
+      '.alert-danger',
+      '.error',
+      '#errorDiv',
+      '.authError',
+      '#errormsg',
+      '#mobileError',
+      '.auth_error',
+      '.error-msg',
+    ]) {
       final t = doc.querySelector(sel)?.text.trim();
       if (t != null && t.isNotEmpty) return t;
     }
     for (final el in doc.querySelectorAll('span,div,p,li')) {
       final t = normalizeText(el.text);
       if (t.length <= 40 &&
-          (t.contains('动态码') || t.contains('手机号') || t.contains('不存在') ||
-              t.contains('错误') || t.contains('失效') || t.contains('超过'))) {
+          (t.contains('动态码') ||
+              t.contains('手机号') ||
+              t.contains('不存在') ||
+              t.contains('错误') ||
+              t.contains('失效') ||
+              t.contains('超过'))) {
         return t;
       }
     }
@@ -550,7 +583,8 @@ class CasServices {
   static const String aexp = 'https://sjjx.dean.swust.edu.cn/swust/';
 
   /// 实验教务里真正的业务入口（换完票据后访问）。
-  static const String aexpHome = 'https://sjjx.dean.swust.edu.cn/aexp/stuIndex.jsp';
+  static const String aexpHome =
+      'https://sjjx.dean.swust.edu.cn/aexp/stuIndex.jsp';
 
   /// 一站式服务大厅。
   static const String soa = 'https://soa.swust.edu.cn/';

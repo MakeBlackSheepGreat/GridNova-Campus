@@ -45,18 +45,20 @@ abstract class KeyStore {
 /// 系统安全存储实现。
 class DeviceKeyStore implements KeyStore {
   DeviceKeyStore({FlutterSecureStorage? storage})
-      : _storage = storage ??
-            const FlutterSecureStorage(
-              aOptions: AndroidOptions(
-                // 密钥由 Android Keystore 包裹（RSA-OAEP 包 AES-GCM），不可导出。
-                // migrateWithBackup=false 是关键：密钥**不参与**系统备份，
-                // 因此把应用数据恢复到另一台设备上也解不开。
-                resetOnError: true,
-                migrateWithBackup: false,
-                keyCipherAlgorithm: KeyCipherAlgorithm.RSA_ECB_OAEPwithSHA_256andMGF1Padding,
-                storageCipherAlgorithm: StorageCipherAlgorithm.AES_GCM_NoPadding,
-              ),
-            );
+    : _storage =
+          storage ??
+          const FlutterSecureStorage(
+            aOptions: AndroidOptions(
+              // 密钥由 Android Keystore 包裹（RSA-OAEP 包 AES-GCM），不可导出。
+              // migrateWithBackup=false 是关键：密钥**不参与**系统备份，
+              // 因此把应用数据恢复到另一台设备上也解不开。
+              resetOnError: true,
+              migrateWithBackup: false,
+              keyCipherAlgorithm:
+                  KeyCipherAlgorithm.RSA_ECB_OAEPwithSHA_256andMGF1Padding,
+              storageCipherAlgorithm: StorageCipherAlgorithm.AES_GCM_NoPadding,
+            ),
+          );
 
   final FlutterSecureStorage _storage;
 
@@ -138,7 +140,8 @@ class InMemoryKeyStore implements KeyStore {
   Future<bool> exists() async => _key != null;
 
   @override
-  Future<Uint8List?> read() async => _key == null ? null : Uint8List.fromList(_key!);
+  Future<Uint8List?> read() async =>
+      _key == null ? null : Uint8List.fromList(_key!);
 
   @override
   Future<Uint8List> ensure() async {

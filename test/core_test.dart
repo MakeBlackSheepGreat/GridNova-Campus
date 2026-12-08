@@ -144,7 +144,13 @@ void main() {
   });
 
   group('课程时段冲突', () {
-    CourseSession make(int weekday, int start, int end, Set<int> weeks, {String course = 'c1'}) {
+    CourseSession make(
+      int weekday,
+      int start,
+      int end,
+      Set<int> weeks, {
+      String course = 'c1',
+    }) {
       return CourseSession(
         id: 's${course}_$weekday$start',
         courseId: course,
@@ -208,7 +214,10 @@ void main() {
 
   group('稳定 ID', () {
     test('相同输入产生相同 ID', () {
-      expect(stableId(['2026-2027-1', '高等数学', '张三']), stableId(['2026-2027-1', '高等数学', '张三']));
+      expect(
+        stableId(['2026-2027-1', '高等数学', '张三']),
+        stableId(['2026-2027-1', '高等数学', '张三']),
+      );
     });
 
     test('不同输入产生不同 ID', () {
@@ -224,8 +233,11 @@ void main() {
     test('内置校历的开学日都是周一', () {
       swustCalendar.forEach((id, v) {
         final d = DateTime(v.year, v.month, v.day);
-        expect(d.weekday, DateTime.monday,
-            reason: '$id 的开学日 ${v.year}-${v.month}-${v.day} 不是周一');
+        expect(
+          d.weekday,
+          DateTime.monday,
+          reason: '$id 的开学日 ${v.year}-${v.month}-${v.day} 不是周一',
+        );
       });
     });
 
@@ -250,8 +262,8 @@ void main() {
         totalWeeks: v.weeks,
       );
       expect(sem.weekOf(DateTime(2026, 8, 31)), 1);
-      expect(sem.weekOf(DateTime(2026, 9, 6)), 1);   // 同周周日
-      expect(sem.weekOf(DateTime(2026, 9, 7)), 2);   // 下一周周一
+      expect(sem.weekOf(DateTime(2026, 9, 6)), 1); // 同周周日
+      expect(sem.weekOf(DateTime(2026, 9, 7)), 2); // 下一周周一
       expect(sem.weekOf(DateTime(2026, 12, 4)), 14); // 第 14 周周五
     });
   });
@@ -315,28 +327,36 @@ void main() {
 
       // 校历给出真实值 8/31（更早）
       // 同时给一条 session，否则该学期会被「空学期清理」删掉
-      repo.merge(FetchBundle(sessions: [
-        CourseSession(
-          id: 's1',
-          courseId: 'c1',
-          semesterId: '2026-2027-1',
-          weekday: 1,
-          startSlot: 1,
-          endSlot: 2,
-          weeks: const {1},
+      repo.merge(
+        FetchBundle(
+          sessions: [
+            CourseSession(
+              id: 's1',
+              courseId: 'c1',
+              semesterId: '2026-2027-1',
+              weekday: 1,
+              startSlot: 1,
+              endSlot: 2,
+              weeks: const {1},
+            ),
+          ],
+          semesters: [
+            Semester(
+              id: '2026-2027-1',
+              name: '2026-2027学年第一学期',
+              startDate: DateTime(2026, 8, 31),
+              totalWeeks: 20,
+            ),
+          ],
         ),
-      ], semesters: [
-        Semester(
-          id: '2026-2027-1',
-          name: '2026-2027学年第一学期',
-          startDate: DateTime(2026, 8, 31),
-          totalWeeks: 20,
-        ),
-      ]));
+      );
 
       final updated = doc.semesters.firstWhere((s) => s.id == '2026-2027-1');
-      expect(updated.startDate, DateTime(2026, 8, 31),
-          reason: '开学日变早时也必须更新，否则校历永远覆盖不了旧推算值');
+      expect(
+        updated.startDate,
+        DateTime(2026, 8, 31),
+        reason: '开学日变早时也必须更新，否则校历永远覆盖不了旧推算值',
+      );
     });
 
     test('周数变化也要更新', () {
@@ -351,24 +371,29 @@ void main() {
         ],
       );
       final repo = Repository(doc);
-      repo.merge(FetchBundle(sessions: [
-        CourseSession(
-          id: 's2',
-          courseId: 'c2',
-          semesterId: '2025-2026-2',
-          weekday: 1,
-          startSlot: 1,
-          endSlot: 2,
-          weeks: const {1},
+      repo.merge(
+        FetchBundle(
+          sessions: [
+            CourseSession(
+              id: 's2',
+              courseId: 'c2',
+              semesterId: '2025-2026-2',
+              weekday: 1,
+              startSlot: 1,
+              endSlot: 2,
+              weeks: const {1},
+            ),
+          ],
+          semesters: [
+            Semester(
+              id: '2025-2026-2',
+              name: '2025-2026学年第二学期',
+              startDate: DateTime(2026, 3, 2),
+              totalWeeks: 19,
+            ),
+          ],
         ),
-      ], semesters: [
-        Semester(
-          id: '2025-2026-2',
-          name: '2025-2026学年第二学期',
-          startDate: DateTime(2026, 3, 2),
-          totalWeeks: 19,
-        ),
-      ]));
+      );
       expect(doc.semesters.first.totalWeeks, 19);
     });
   });
@@ -377,44 +402,65 @@ void main() {
     test('没有任何数据的学期会被删掉', () {
       final doc = VaultDocument(
         semesters: [
-          Semester(id: '2026-2027-1', name: '有课', startDate: DateTime(2026, 8, 31)),
-          Semester(id: '2023-2024-1', name: '入学前', startDate: DateTime(2023, 9, 1)),
+          Semester(
+            id: '2026-2027-1',
+            name: '有课',
+            startDate: DateTime(2026, 8, 31),
+          ),
+          Semester(
+            id: '2023-2024-1',
+            name: '入学前',
+            startDate: DateTime(2023, 9, 1),
+          ),
         ],
       );
       final repo = Repository(doc);
 
       // 只有 2026-2027-1 有 session
-      repo.merge(FetchBundle(sessions: [
-        CourseSession(
-          id: 's1',
-          courseId: 'c1',
-          semesterId: '2026-2027-1',
-          weekday: 1,
-          startSlot: 1,
-          endSlot: 2,
-          weeks: const {1},
+      repo.merge(
+        FetchBundle(
+          sessions: [
+            CourseSession(
+              id: 's1',
+              courseId: 'c1',
+              semesterId: '2026-2027-1',
+              weekday: 1,
+              startSlot: 1,
+              endSlot: 2,
+              weeks: const {1},
+            ),
+          ],
         ),
-      ]));
+      );
 
-      expect(doc.semesters.map((s) => s.id).toList(), ['2026-2027-1'],
-          reason: '入学前的空学期应当被清理');
+      expect(doc.semesters.map((s) => s.id).toList(), [
+        '2026-2027-1',
+      ], reason: '入学前的空学期应当被清理');
     });
 
     test('有成绩但没课表的学期要保留', () {
       final doc = VaultDocument(
         semesters: [
-          Semester(id: '2025-2026-2', name: '有成绩', startDate: DateTime(2026, 3, 2)),
-          Semester(id: '2023-2024-1', name: '入学前', startDate: DateTime(2023, 9, 1)),
+          Semester(
+            id: '2025-2026-2',
+            name: '有成绩',
+            startDate: DateTime(2026, 3, 2),
+          ),
+          Semester(
+            id: '2023-2024-1',
+            name: '入学前',
+            startDate: DateTime(2023, 9, 1),
+          ),
         ],
       );
       final repo = Repository(doc);
-      repo.merge(FetchBundle(grades: [
-        GradeRecord(
-          id: 'g1',
-          semesterId: '2025-2026-2',
-          courseName: '某课',
+      repo.merge(
+        FetchBundle(
+          grades: [
+            GradeRecord(id: 'g1', semesterId: '2025-2026-2', courseName: '某课'),
+          ],
         ),
-      ]));
+      );
 
       final ids = doc.semesters.map((s) => s.id).toList();
       expect(ids, contains('2025-2026-2'));

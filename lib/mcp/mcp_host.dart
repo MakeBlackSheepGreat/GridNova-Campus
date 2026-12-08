@@ -26,11 +26,7 @@ enum McpStatus { stopped, running, failed }
 
 /// 一次运行期间的连接信息。
 class McpSession {
-  const McpSession({
-    required this.uri,
-    required this.token,
-    required this.lan,
-  });
+  const McpSession({required this.uri, required this.token, required this.lan});
 
   /// 客户端要填的地址，形如 `http://127.0.0.1:8765/mcp`。
   final String uri;
@@ -60,11 +56,10 @@ class McpHost {
   /// 第二个客户端连上来会收到「Server already initialized」。
   /// 规范的做法就是一连接一会话。
   final Map<
-      String,
-      ({
-        CalendarMcpServer server,
-        StreamableHTTPServerTransport transport
-      })> _sessions = {};
+    String,
+    ({CalendarMcpServer server, StreamableHTTPServerTransport transport})
+  >
+  _sessions = {};
 
   /// 会话上限。每个会话占一点内存，不设上限会被反复连接撑爆。
   static const int _maxSessions = 8;
@@ -88,7 +83,9 @@ class McpHost {
     final token = lan ? _randomToken() : '';
 
     try {
-      final bindAddr = lan ? InternetAddress.anyIPv4 : InternetAddress.loopbackIPv4;
+      final bindAddr = lan
+          ? InternetAddress.anyIPv4
+          : InternetAddress.loopbackIPv4;
       final http = await HttpServer.bind(bindAddr, port);
       _http = http;
 

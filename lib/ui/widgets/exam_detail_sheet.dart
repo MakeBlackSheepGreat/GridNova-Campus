@@ -91,14 +91,16 @@ class ExamDetailSheet extends StatelessWidget {
             _Row(
               icon: Icons.event_rounded,
               label: '时间',
-              value: '${start.year} 年 ${start.month} 月 ${start.day} 日'
+              value:
+                  '${start.year} 年 ${start.month} 月 ${start.day} 日'
                   '${week != null ? ' · 第 $week 周' : ''}',
             ),
           if (exam.startTime != null)
             _Row(
               icon: Icons.schedule_rounded,
               label: '时段',
-              value: '${exam.startTime}'
+              value:
+                  '${exam.startTime}'
                   '${exam.endTime != null ? ' - ${exam.endTime}' : ''}',
             ),
           if (exam.location != null && exam.location!.isNotEmpty)
@@ -126,11 +128,7 @@ class ExamDetailSheet extends StatelessWidget {
               value: exam.examBatch!,
             ),
           if (exam.remark != null && exam.remark!.isNotEmpty)
-            _Row(
-              icon: Icons.notes_rounded,
-              label: '备注',
-              value: exam.remark!,
-            ),
+            _Row(icon: Icons.notes_rounded, label: '备注', value: exam.remark!),
 
           const SizedBox(height: 10),
           Container(
@@ -143,8 +141,11 @@ class ExamDetailSheet extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.info_outline_rounded,
-                    size: 15, color: AppTheme.textTertiary),
+                Icon(
+                  Icons.info_outline_rounded,
+                  size: 15,
+                  color: AppTheme.textTertiary,
+                ),
                 const SizedBox(width: 9),
                 Expanded(
                   child: Text(

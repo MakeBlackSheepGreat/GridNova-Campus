@@ -54,11 +54,13 @@ void main() {
     late Repository repo;
 
     setUp(() {
-      repo = Repository(VaultDocument(
-        semesters: [sem, spring],
-        // 故意把「过去的学期」设为 active，模拟用户正在看历史学期
-        settings: const AppSettings(activeSemesterId: '2026-2027-1'),
-      ));
+      repo = Repository(
+        VaultDocument(
+          semesters: [sem, spring],
+          // 故意把「过去的学期」设为 active，模拟用户正在看历史学期
+          settings: const AppSettings(activeSemesterId: '2026-2027-1'),
+        ),
+      );
     });
 
     test('日期落在第一学期内，返回第一学期', () {
@@ -89,10 +91,12 @@ void main() {
         startDate: DateTime(2026, 12, 1),
         totalWeeks: 20,
       );
-      final r = Repository(VaultDocument(
-        semesters: [sem, overlap],
-        settings: const AppSettings(activeSemesterId: '2026-2027-1'),
-      ));
+      final r = Repository(
+        VaultDocument(
+          semesters: [sem, overlap],
+          settings: const AppSettings(activeSemesterId: '2026-2027-1'),
+        ),
+      );
       // 2026-12-07 同时在 sem（第 15 周）和 overlap（第 2 周）里
       expect(r.semesterOf(DateTime(2026, 12, 7))?.id, 'x');
     });
@@ -124,14 +128,14 @@ void main() {
 
   group('CourseSession.inWeek', () {
     CourseSession make(Set<int> weeks) => CourseSession(
-          id: 's',
-          courseId: 'c',
-          semesterId: 'sem',
-          weekday: 1,
-          startSlot: 1,
-          endSlot: 2,
-          weeks: weeks,
-        );
+      id: 's',
+      courseId: 'c',
+      semesterId: 'sem',
+      weekday: 1,
+      startSlot: 1,
+      endSlot: 2,
+      weeks: weeks,
+    );
 
     test('空周次集合表示每周都有', () {
       // 自定义课程不选周次时就是这个语义。
@@ -200,8 +204,16 @@ void main() {
 
     test('跨带（3-4、4-5、7-8）与同带高度相同', () {
       final sameBand = slotHeightOf(1, 2, h, gap);
-      for (final pair in [[3, 4], [4, 5], [7, 8], [8, 9]]) {
-        expect(slotHeightOf(pair[0], pair[1], h, gap), closeTo(sameBand, 0.001));
+      for (final pair in [
+        [3, 4],
+        [4, 5],
+        [7, 8],
+        [8, 9],
+      ]) {
+        expect(
+          slotHeightOf(pair[0], pair[1], h, gap),
+          closeTo(sameBand, 0.001),
+        );
       }
     });
 
@@ -238,10 +250,9 @@ void main() {
     });
 
     test('已修的国家安全教育计入 1 学分', () {
-      final st = evaluateGeneralRequirements(
-        reqs,
-        [completed('国家安全教育', 1, '通识必修')],
-      );
+      final st = evaluateGeneralRequirements(reqs, [
+        completed('国家安全教育', 1, '通识必修'),
+      ]);
       final nat = st.firstWhere((e) => e.name == '国家安全教育');
       expect(nat.earned, 1);
       expect(nat.satisfied, isTrue);
@@ -249,20 +260,16 @@ void main() {
     });
 
     test('美育类课程名命中关键词', () {
-      final st = evaluateGeneralRequirements(
-        reqs,
-        [completed('音乐鉴赏', 2, '通识选修')],
-      );
+      final st = evaluateGeneralRequirements(reqs, [
+        completed('音乐鉴赏', 2, '通识选修'),
+      ]);
       final art = st.firstWhere((e) => e.name == '美育通识课');
       expect(art.earned, 2);
       expect(art.satisfied, isTrue);
     });
 
     test('在修课程不算已修学分', () {
-      final st = evaluateGeneralRequirements(
-        reqs,
-        [ongoing('国家安全教育', 1)],
-      );
+      final st = evaluateGeneralRequirements(reqs, [ongoing('国家安全教育', 1)]);
       final nat = st.firstWhere((e) => e.name == '国家安全教育');
       expect(nat.earned, 0);
       expect(nat.satisfied, isFalse);
@@ -279,22 +286,18 @@ void main() {
     });
 
     test('matchedCourses 记录命中的课程名，供界面显示依据', () {
-      final st = evaluateGeneralRequirements(
-        reqs,
-        [
-          completed('国家安全教育', 1, '通识必修'),
-          completed('大学美育', 1, '通识选修'),
-          completed('音乐鉴赏', 1, '通识选修'),
-        ],
-      );
-      expect(
-        st.firstWhere((e) => e.name == '国家安全教育').matchedCourses,
-        ['国家安全教育'],
-      );
-      expect(
-        st.firstWhere((e) => e.name == '美育通识课').matchedCourses,
-        ['大学美育', '音乐鉴赏'],
-      );
+      final st = evaluateGeneralRequirements(reqs, [
+        completed('国家安全教育', 1, '通识必修'),
+        completed('大学美育', 1, '通识选修'),
+        completed('音乐鉴赏', 1, '通识选修'),
+      ]);
+      expect(st.firstWhere((e) => e.name == '国家安全教育').matchedCourses, [
+        '国家安全教育',
+      ]);
+      expect(st.firstWhere((e) => e.name == '美育通识课').matchedCourses, [
+        '大学美育',
+        '音乐鉴赏',
+      ]);
     });
 
     test('matchers 为空的要求项永远不命中（不会误算）', () {

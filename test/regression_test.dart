@@ -72,8 +72,11 @@ void main() {
     test('内置校历的开学日都是周一', () {
       swustCalendar.forEach((id, v) {
         final d = DateTime(v.year, v.month, v.day);
-        expect(d.weekday, DateTime.monday,
-            reason: '$id 的开学日 ${v.year}-${v.month}-${v.day} 不是周一');
+        expect(
+          d.weekday,
+          DateTime.monday,
+          reason: '$id 的开学日 ${v.year}-${v.month}-${v.day} 不是周一',
+        );
       });
     });
   });
@@ -81,17 +84,19 @@ void main() {
   group('合并：不能丢数据', () {
     test('空 bundle 不会清空已有课表', () {
       // 一次网络抖动返回空数据，不能把上次的课表删掉
-      final doc = VaultDocument(sessions: [
-        CourseSession(
-          id: 's1',
-          courseId: 'c1',
-          semesterId: '2026-2027-1',
-          weekday: 1,
-          startSlot: 1,
-          endSlot: 2,
-          weeks: const {1},
-        ),
-      ]);
+      final doc = VaultDocument(
+        sessions: [
+          CourseSession(
+            id: 's1',
+            courseId: 'c1',
+            semesterId: '2026-2027-1',
+            weekday: 1,
+            startSlot: 1,
+            endSlot: 2,
+            weeks: const {1},
+          ),
+        ],
+      );
       final repo = Repository(doc);
 
       repo.merge(FetchBundle(), sourceId: 'src1');
@@ -118,9 +123,15 @@ void main() {
 
       // 老教务只给成绩
       repo.merge(
-        FetchBundle(grades: [
-          const GradeRecord(id: 'g1', semesterId: '2026-2027-1', courseName: 'A'),
-        ]),
+        FetchBundle(
+          grades: [
+            const GradeRecord(
+              id: 'g1',
+              semesterId: '2026-2027-1',
+              courseName: 'A',
+            ),
+          ],
+        ),
         sourceId: 'matrix',
       );
 
@@ -131,7 +142,9 @@ void main() {
       final doc = VaultDocument();
       final repo = Repository(doc);
       final bundle = FetchBundle(
-        courses: [const Course(id: 'c1', semesterId: '2026-2027-1', name: '高数')],
+        courses: [
+          const Course(id: 'c1', semesterId: '2026-2027-1', name: '高数'),
+        ],
         sessions: [
           CourseSession(
             id: 's1',
@@ -166,23 +179,28 @@ void main() {
         ],
       );
       final repo = Repository(doc);
-      repo.merge(FetchBundle(sessions: [
-        CourseSession(
-          id: 's1',
-          courseId: 'c1',
-          semesterId: '2026-2027-1',
-          weekday: 1,
-          startSlot: 1,
-          endSlot: 2,
-          weeks: const {1},
+      repo.merge(
+        FetchBundle(
+          sessions: [
+            CourseSession(
+              id: 's1',
+              courseId: 'c1',
+              semesterId: '2026-2027-1',
+              weekday: 1,
+              startSlot: 1,
+              endSlot: 2,
+              weeks: const {1},
+            ),
+          ],
+          semesters: [
+            Semester(
+              id: '2026-2027-1',
+              name: 'A',
+              startDate: DateTime(2026, 8, 31),
+            ),
+          ],
         ),
-      ], semesters: [
-        Semester(
-          id: '2026-2027-1',
-          name: 'A',
-          startDate: DateTime(2026, 8, 31),
-        ),
-      ]));
+      );
 
       expect(doc.semesters.first.startDate, DateTime(2026, 8, 31));
     });
@@ -190,22 +208,34 @@ void main() {
     test('入学前的空学期会被清理', () {
       final doc = VaultDocument(
         semesters: [
-          Semester(id: '2026-2027-1', name: '有课', startDate: DateTime(2026, 8, 31)),
-          Semester(id: '2023-2024-1', name: '入学前', startDate: DateTime(2023, 9, 1)),
+          Semester(
+            id: '2026-2027-1',
+            name: '有课',
+            startDate: DateTime(2026, 8, 31),
+          ),
+          Semester(
+            id: '2023-2024-1',
+            name: '入学前',
+            startDate: DateTime(2023, 9, 1),
+          ),
         ],
       );
       final repo = Repository(doc);
-      repo.merge(FetchBundle(sessions: [
-        CourseSession(
-          id: 's1',
-          courseId: 'c1',
-          semesterId: '2026-2027-1',
-          weekday: 1,
-          startSlot: 1,
-          endSlot: 2,
-          weeks: const {1},
+      repo.merge(
+        FetchBundle(
+          sessions: [
+            CourseSession(
+              id: 's1',
+              courseId: 'c1',
+              semesterId: '2026-2027-1',
+              weekday: 1,
+              startSlot: 1,
+              endSlot: 2,
+              weeks: const {1},
+            ),
+          ],
         ),
-      ]));
+      );
 
       expect(doc.semesters.map((s) => s.id), ['2026-2027-1']);
     });
@@ -245,11 +275,21 @@ void main() {
   group('成绩：通过判定', () {
     test('百分制 60 分及以上算通过', () {
       expect(
-        const GradeRecord(id: '1', semesterId: 'x', courseName: 'A', score: 60).passed,
+        const GradeRecord(
+          id: '1',
+          semesterId: 'x',
+          courseName: 'A',
+          score: 60,
+        ).passed,
         isTrue,
       );
       expect(
-        const GradeRecord(id: '2', semesterId: 'x', courseName: 'B', score: 59.9).passed,
+        const GradeRecord(
+          id: '2',
+          semesterId: 'x',
+          courseName: 'B',
+          score: 59.9,
+        ).passed,
         isFalse,
       );
     });
@@ -257,14 +297,24 @@ void main() {
     test('等级制成绩按文本判定', () {
       for (final t in ['优秀', '良好', '中等', '及格', '通过', '合格']) {
         expect(
-          GradeRecord(id: t, semesterId: 'x', courseName: 'A', scoreText: t).passed,
+          GradeRecord(
+            id: t,
+            semesterId: 'x',
+            courseName: 'A',
+            scoreText: t,
+          ).passed,
           isTrue,
           reason: '「$t」应判为通过',
         );
       }
       for (final t in ['不及格', '未通过', '不合格']) {
         expect(
-          GradeRecord(id: t, semesterId: 'x', courseName: 'A', scoreText: t).passed,
+          GradeRecord(
+            id: t,
+            semesterId: 'x',
+            courseName: 'A',
+            scoreText: t,
+          ).passed,
           isFalse,
           reason: '「$t」应判为未通过',
         );
@@ -292,7 +342,9 @@ void main() {
       expect(c!.name, '补课');
       expect(c.provenance?.sourceId, Repository.customSourceId);
 
-      final s = repo.sessionsOf('2026-2027-1').firstWhere((x) => x.courseId == id);
+      final s = repo
+          .sessionsOf('2026-2027-1')
+          .firstWhere((x) => x.courseId == id);
       expect(s.weekday, 3);
       expect(s.startSlot, 5);
       expect(s.endSlot, 6);
@@ -355,8 +407,11 @@ void main() {
         ],
       );
       final repo = Repository(doc);
-      expect(repo.removeCustomCourse('c1'), isFalse,
-          reason: '教务课程删了下次同步还会回来，不如不让删');
+      expect(
+        repo.removeCustomCourse('c1'),
+        isFalse,
+        reason: '教务课程删了下次同步还会回来，不如不让删',
+      );
     });
 
     test('customCoursesOf 只返回自定义的', () {
@@ -496,15 +551,21 @@ void main() {
 
     test('序列化不再写入 accentColor', () {
       final s = AppSettings.fromJson({'themeMode': 'light'});
-      expect(s.toJson().containsKey('accentColor'), isFalse,
-          reason: '废弃字段不应再写进保险库');
+      expect(
+        s.toJson().containsKey('accentColor'),
+        isFalse,
+        reason: '废弃字段不应再写进保险库',
+      );
     });
   });
 
   group('浏览器标识伪装', () {
     test('移动端 UA 池足够多样', () {
-      expect(SyncUserAgents.mobileCount, greaterThanOrEqualTo(10),
-          reason: '太少容易被识别成固定指纹');
+      expect(
+        SyncUserAgents.mobileCount,
+        greaterThanOrEqualTo(10),
+        reason: '太少容易被识别成固定指纹',
+      );
     });
 
     test('桌面端 UA 池足够多样', () {
@@ -525,17 +586,22 @@ void main() {
     test('移动端 UA 都带 Mobile 标识', () {
       for (var i = 0; i < 100; i++) {
         final ua = randomMobileUserAgent();
-        expect(ua.contains('Mobile') || ua.contains('iPhone'),
-            isTrue,
-            reason: '移动端 UA 必须能被 CAS 识别成手机，否则不出短信登录表单');
+        expect(
+          ua.contains('Mobile') || ua.contains('iPhone'),
+          isTrue,
+          reason: '移动端 UA 必须能被 CAS 识别成手机，否则不出短信登录表单',
+        );
       }
     });
 
     test('桌面端 UA 不带 Mobile 标识', () {
       for (var i = 0; i < 100; i++) {
         final ua = randomDesktopUserAgent();
-        expect(ua.contains('Mobile'), isFalse,
-            reason: '桌面端 UA 带了 Mobile 会让业务系统返回移动版页面');
+        expect(
+          ua.contains('Mobile'),
+          isFalse,
+          reason: '桌面端 UA 带了 Mobile 会让业务系统返回移动版页面',
+        );
       }
     });
 

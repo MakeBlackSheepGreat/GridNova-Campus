@@ -275,9 +275,9 @@ class CourseColors {
   /// 参考成熟课表 App：底色饱和度很低（接近中性），让**边框**承担
   /// 区分课程的职责。整片课表不会花，但每门课边界依然清楚。
   Color get soft => Color.alphaBlend(
-        base.withValues(alpha: AppTheme.isDark ? 0.13 : 0.10),
-        AppTheme.isDark ? const Color(0xFF14161C) : Colors.white,
-      );
+    base.withValues(alpha: AppTheme.isDark ? 0.13 : 0.10),
+    AppTheme.isDark ? const Color(0xFF14161C) : Colors.white,
+  );
 
   /// 边框：饱和度拉满，作为主要识别特征。
   Color get border => base.withValues(alpha: AppTheme.isDark ? 0.55 : 0.60);
@@ -290,14 +290,18 @@ class CourseColors {
     switch (cardTextMode) {
       case 'dark':
         return Color.alphaBlend(
-            base.withValues(alpha: 0.75), const Color(0xFF0E1014));
+          base.withValues(alpha: 0.75),
+          const Color(0xFF0E1014),
+        );
       case 'light':
         return Color.alphaBlend(base.withValues(alpha: 0.35), Colors.white);
       default:
         return AppTheme.isDark
             ? Color.alphaBlend(base.withValues(alpha: 0.62), Colors.white)
             : Color.alphaBlend(
-                base.withValues(alpha: 0.82), const Color(0xFF0E1014));
+                base.withValues(alpha: 0.82),
+                const Color(0xFF0E1014),
+              );
     }
   }
 }
@@ -335,6 +339,7 @@ class _LightPalette {
   Color get success => const Color(0xFF1F9D62);
   Color get warning => const Color(0xFFC77B00);
 }
+
 /// Material Design 3 主题色板。
 ///
 /// 按 MD3 规范，从一颗种子色（seed）推导出一整套角色色：
@@ -553,13 +558,17 @@ class AppTheme {
       return isDark
           ? [
               Color.alphaBlend(
-                  s.primaryContainer.withValues(alpha: 0.55), s.surface),
+                s.primaryContainer.withValues(alpha: 0.55),
+                s.surface,
+              ),
               s.surfaceContainer,
             ]
           : [
               s.primaryContainer,
               Color.alphaBlend(
-                  s.primaryContainer.withValues(alpha: 0.65), s.surface),
+                s.primaryContainer.withValues(alpha: 0.65),
+                s.surface,
+              ),
             ];
     }
     return isDark
@@ -580,7 +589,9 @@ class AppTheme {
     final s = _heroSeed;
     if (s != null) {
       return Color.alphaBlend(
-          s.onPrimaryContainer.withValues(alpha: 0.72), s.primaryContainer);
+        s.onPrimaryContainer.withValues(alpha: 0.72),
+        s.primaryContainer,
+      );
     }
     return isDark ? const Color(0xFFA9BEDC) : const Color(0xFF4A5568);
   }
@@ -589,7 +600,9 @@ class AppTheme {
     final s = _heroSeed;
     if (s != null) {
       return Color.alphaBlend(
-          s.onPrimaryContainer.withValues(alpha: 0.55), s.primaryContainer);
+        s.onPrimaryContainer.withValues(alpha: 0.55),
+        s.primaryContainer,
+      );
     }
     return isDark ? const Color(0xFF8FA8CE) : const Color(0xFF6B7A90);
   }
@@ -599,10 +612,13 @@ class AppTheme {
     final s = _heroSeed;
     if (s != null) {
       return Color.alphaBlend(
-          s.primary.withValues(alpha: 0.35), s.primaryContainer);
+        s.primary.withValues(alpha: 0.35),
+        s.primaryContainer,
+      );
     }
     return isDark ? const Color(0xFF2C3A56) : const Color(0xFFC8D6EA);
   }
+
   /// 当前是否暗色。
   static bool isDark = true;
 
@@ -637,7 +653,10 @@ class AppTheme {
     textSecondary = s.onSurfaceVariant;
     textTertiary = dark
         ? Color.alphaBlend(s.onSurfaceVariant.withValues(alpha: 0.7), s.surface)
-        : Color.alphaBlend(s.onSurfaceVariant.withValues(alpha: 0.75), s.surface);
+        : Color.alphaBlend(
+            s.onSurfaceVariant.withValues(alpha: 0.75),
+            s.surface,
+          );
     accent = s.primary;
 
     // 语义色不跟随种子色——红绿橙的含义必须稳定，
@@ -654,7 +673,6 @@ class AppTheme {
   /// 当前 MD3 色板（供强调卡片取 primaryContainer 等角色色）。
   static Md3Scheme? get scheme => _heroSeed;
 
-
   static ThemeData dark({bool predictiveBack = true}) {
     // 同 light：按 dark 独立推导，不读 _heroSeed。
     final s = Md3Scheme.fromSeed(
@@ -664,23 +682,24 @@ class AppTheme {
       primaryChromaScale: activeCustomTheme?.primaryChromaScale ?? 1.0,
       darkBias: activeCustomTheme?.darkBias ?? 0.0,
     );
-    final scheme = ColorScheme.fromSeed(
-      seedColor: s.seed,
-      brightness: Brightness.dark,
-    ).copyWith(
-      primary: s.primary,
-      onPrimary: s.onPrimary,
-      primaryContainer: s.primaryContainer,
-      onPrimaryContainer: s.onPrimaryContainer,
-      surface: s.surface,
-      onSurface: s.onSurface,
-      surfaceContainerHighest: s.surfaceVariant,
-      surfaceContainerHigh: s.surfaceContainerHigh,
-      surfaceContainer: s.surfaceContainer,
-      outline: s.outline,
-      onSurfaceVariant: s.onSurfaceVariant,
-      error: danger,
-    );
+    final scheme =
+        ColorScheme.fromSeed(
+          seedColor: s.seed,
+          brightness: Brightness.dark,
+        ).copyWith(
+          primary: s.primary,
+          onPrimary: s.onPrimary,
+          primaryContainer: s.primaryContainer,
+          onPrimaryContainer: s.onPrimaryContainer,
+          surface: s.surface,
+          onSurface: s.onSurface,
+          surfaceContainerHighest: s.surfaceVariant,
+          surfaceContainerHigh: s.surfaceContainerHigh,
+          surfaceContainer: s.surfaceContainer,
+          outline: s.outline,
+          onSurfaceVariant: s.onSurfaceVariant,
+          error: danger,
+        );
 
     return ThemeData(
       useMaterial3: true,
@@ -720,7 +739,10 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: surfaceHigh,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 16,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: outline),
@@ -741,7 +763,9 @@ class AppTheme {
           backgroundColor: s.primary,
           foregroundColor: Colors.white,
           minimumSize: const Size(0, 50),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
           textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
         ),
       ),
@@ -750,7 +774,9 @@ class AppTheme {
           foregroundColor: textPrimary,
           side: BorderSide(color: outline),
           minimumSize: const Size(0, 48),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
           textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
         ),
       ),
@@ -782,9 +808,7 @@ class AppTheme {
       scrollbarTheme: ScrollbarThemeData(
         thickness: WidgetStatePropertyAll(showScrollIndicator ? 4.0 : 0.0),
         radius: const Radius.circular(2),
-        thumbColor: WidgetStatePropertyAll(
-          outline.withValues(alpha: 0.6),
-        ),
+        thumbColor: WidgetStatePropertyAll(outline.withValues(alpha: 0.6)),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: surfaceHigh,
@@ -835,22 +859,23 @@ class AppTheme {
       primaryChromaScale: activeCustomTheme?.primaryChromaScale ?? 1.0,
       darkBias: activeCustomTheme?.darkBias ?? 0.0,
     );
-    final scheme = ColorScheme.fromSeed(
-      seedColor: s.seed,
-      brightness: Brightness.light,
-    ).copyWith(
-      primary: s.primary,
-      onPrimary: s.onPrimary,
-      primaryContainer: s.primaryContainer,
-      onPrimaryContainer: s.onPrimaryContainer,
-      surface: s.surface,
-      onSurface: s.onSurface,
-      surfaceContainerHighest: s.surfaceVariant,
-      surfaceContainerHigh: s.surfaceContainerHigh,
-      surfaceContainer: s.surfaceContainer,
-      outline: s.outline,
-      onSurfaceVariant: s.onSurfaceVariant,
-    );
+    final scheme =
+        ColorScheme.fromSeed(
+          seedColor: s.seed,
+          brightness: Brightness.light,
+        ).copyWith(
+          primary: s.primary,
+          onPrimary: s.onPrimary,
+          primaryContainer: s.primaryContainer,
+          onPrimaryContainer: s.onPrimaryContainer,
+          surface: s.surface,
+          onSurface: s.onSurface,
+          surfaceContainerHighest: s.surfaceVariant,
+          surfaceContainerHigh: s.surfaceContainerHigh,
+          surfaceContainer: s.surfaceContainer,
+          outline: s.outline,
+          onSurfaceVariant: s.onSurfaceVariant,
+        );
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
@@ -873,9 +898,7 @@ class AppTheme {
       scrollbarTheme: ScrollbarThemeData(
         thickness: WidgetStatePropertyAll(showScrollIndicator ? 4.0 : 0.0),
         radius: const Radius.circular(2),
-        thumbColor: WidgetStatePropertyAll(
-          s.outline.withValues(alpha: 0.6),
-        ),
+        thumbColor: WidgetStatePropertyAll(s.outline.withValues(alpha: 0.6)),
       ),
       // 底栏跟随 MD3 容器色，不再用 ColorScheme 的默认值
       navigationBarTheme: NavigationBarThemeData(
@@ -922,28 +945,39 @@ class AppTheme {
     //
     // 所以：开了预测性返回 → Android 用平台默认，其它平台仍用自定义。
     // 没开 → 全平台都用自定义。
-    return PageTransitionsTheme(builders: {
-      TargetPlatform.android: predictiveBack
-          ? const PredictiveBackPageTransitionsBuilder()
-          : builder,
-      TargetPlatform.iOS: builder,
-      TargetPlatform.windows: builder,
-      TargetPlatform.macOS: builder,
-      TargetPlatform.linux: builder,
-    });
+    return PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: predictiveBack
+            ? const PredictiveBackPageTransitionsBuilder()
+            : builder,
+        TargetPlatform.iOS: builder,
+        TargetPlatform.windows: builder,
+        TargetPlatform.macOS: builder,
+        TargetPlatform.linux: builder,
+      },
+    );
   }
 
   /// 通用文本样式。
   // 文字样式必须用 getter：静态字段只在类加载时求值一次，
   // 主题切换后仍然指向旧颜色（浅色主题下标题会白到看不见）。
   static TextStyle get titleLarge => TextStyle(
-      fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: textPrimary);
+    fontSize: 24,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.5,
+    color: textPrimary,
+  );
   static TextStyle get title =>
       TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: textPrimary);
-  static TextStyle get body => TextStyle(fontSize: 14, color: textPrimary, height: 1.4);
-  static TextStyle get caption => TextStyle(fontSize: 12, color: textSecondary, height: 1.3);
+  static TextStyle get body =>
+      TextStyle(fontSize: 14, color: textPrimary, height: 1.4);
+  static TextStyle get caption =>
+      TextStyle(fontSize: 12, color: textSecondary, height: 1.3);
   static TextStyle get mono => TextStyle(
-      fontSize: 13, fontFeatures: const [FontFeature.tabularFigures()], color: textPrimary);
+    fontSize: 13,
+    fontFeatures: const [FontFeature.tabularFigures()],
+    color: textPrimary,
+  );
 }
 
 // ── 自定义页面转场 ──────────────────────────────────────
@@ -1022,9 +1056,10 @@ class _ScaleFadeBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    final scale = Tween<double>(begin: 0.88, end: 1.0).animate(
-      CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
-    );
+    final scale = Tween<double>(
+      begin: 0.88,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic));
     final fade = CurvedAnimation(parent: animation, curve: Curves.easeOut);
 
     return FadeTransition(
@@ -1045,6 +1080,5 @@ class _NoTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
     Widget child,
-  ) =>
-      child;
+  ) => child;
 }

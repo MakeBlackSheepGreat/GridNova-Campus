@@ -100,12 +100,19 @@ class _AiParseProbeState extends State<_AiParseProbe> {
         children: [
           Row(
             children: [
-              Icon(Icons.psychology_outlined,
-                  size: 16, color: AppTheme.textSecondary),
+              Icon(
+                Icons.psychology_outlined,
+                size: 16,
+                color: AppTheme.textSecondary,
+              ),
               const SizedBox(width: 8),
-              Text('AI 解析自测',
-                  style: AppTheme.body.copyWith(
-                      fontSize: 13, fontWeight: FontWeight.w600)),
+              Text(
+                'AI 解析自测',
+                style: AppTheme.body.copyWith(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
               const Spacer(),
               TextButton(
                 onPressed: _running ? null : _run,
@@ -113,8 +120,10 @@ class _AiParseProbeState extends State<_AiParseProbe> {
                   minimumSize: const Size(0, 32),
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                 ),
-                child: Text(_running ? '解析中…' : '开始',
-                    style: const TextStyle(fontSize: 12.5)),
+                child: Text(
+                  _running ? '解析中…' : '开始',
+                  style: const TextStyle(fontSize: 12.5),
+                ),
               ),
             ],
           ),
@@ -150,6 +159,7 @@ class _AiParseProbeState extends State<_AiParseProbe> {
     );
   }
 }
+
 class DebugPage extends StatefulWidget {
   const DebugPage({super.key});
 
@@ -187,14 +197,16 @@ class _DebugPageState extends State<DebugPage> {
         'lastAuthAt': state.campus.lastAuthAt?.toIso8601String(),
         'authenticated': state.isAuthenticated,
         'sources': state.sources
-            .map((s) => {
-                  'id': s.id,
-                  'kind': s.kind.name,
-                  'enabled': s.enabled,
-                  'status': s.status.name,
-                  'lastSyncAt': s.lastSyncAt?.toIso8601String(),
-                  'lastError': s.lastError,
-                })
+            .map(
+              (s) => {
+                'id': s.id,
+                'kind': s.kind.name,
+                'enabled': s.enabled,
+                'status': s.status.name,
+                'lastSyncAt': s.lastSyncAt?.toIso8601String(),
+                'lastError': s.lastError,
+              },
+            )
             .toList(),
         'records': {
           'courses': state.repository?.document.courses.length ?? 0,
@@ -219,7 +231,10 @@ class _DebugPageState extends State<DebugPage> {
           style: TextStyle(fontSize: 13, height: 1.6),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('取消')),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: Text('清空', style: TextStyle(color: AppTheme.danger)),
@@ -252,7 +267,11 @@ class _DebugPageState extends State<DebugPage> {
           IconButton(
             tooltip: '刷新',
             onPressed: _refresh,
-            icon: Icon(Icons.refresh_rounded, size: 20, color: AppTheme.textSecondary),
+            icon: Icon(
+              Icons.refresh_rounded,
+              size: 20,
+              color: AppTheme.textSecondary,
+            ),
           ),
         ],
       ),
@@ -267,12 +286,18 @@ class _DebugPageState extends State<DebugPage> {
             decoration: BoxDecoration(
               color: AppTheme.warning.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(13),
-              border: Border.all(color: AppTheme.warning.withValues(alpha: 0.3)),
+              border: Border.all(
+                color: AppTheme.warning.withValues(alpha: 0.3),
+              ),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.bug_report_outlined, size: 16, color: AppTheme.warning),
+                Icon(
+                  Icons.bug_report_outlined,
+                  size: 16,
+                  color: AppTheme.warning,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -297,12 +322,19 @@ class _DebugPageState extends State<DebugPage> {
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
                 child: Row(
                   children: [
-                    Icon(Icons.folder_outlined, size: 15, color: AppTheme.textSecondary),
+                    Icon(
+                      Icons.folder_outlined,
+                      size: 15,
+                      color: AppTheme.textSecondary,
+                    ),
                     const SizedBox(width: 9),
                     Expanded(
                       child: Text(
                         dir,
-                        style: AppTheme.mono.copyWith(fontSize: 10.5, color: AppTheme.textSecondary),
+                        style: AppTheme.mono.copyWith(
+                          fontSize: 10.5,
+                          color: AppTheme.textSecondary,
+                        ),
                       ),
                     ),
                     IconButton(
@@ -311,20 +343,32 @@ class _DebugPageState extends State<DebugPage> {
                         Clipboard.setData(ClipboardData(text: dir));
                         _toast('路径已复制');
                       },
-                      icon: Icon(Icons.copy_rounded, size: 15, color: AppTheme.textTertiary),
+                      icon: Icon(
+                        Icons.copy_rounded,
+                        size: 15,
+                        color: AppTheme.textTertiary,
+                      ),
                       visualDensity: VisualDensity.compact,
                     ),
                   ],
                 ),
               ),
-              Divider(height: 1, indent: 14, endIndent: 14, color: AppTheme.outline),
+              Divider(
+                height: 1,
+                indent: 14,
+                endIndent: 14,
+                color: AppTheme.outline,
+              ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
                 child: Row(
                   children: [
                     _Metric(label: '记录', value: '${entries.length}'),
                     const SizedBox(width: 20),
-                    _Metric(label: '占用', value: '${_megabytes.toStringAsFixed(2)} MB'),
+                    _Metric(
+                      label: '占用',
+                      value: '${_megabytes.toStringAsFixed(2)} MB',
+                    ),
                   ],
                 ),
               ),
@@ -349,7 +393,9 @@ class _DebugPageState extends State<DebugPage> {
                   onPressed: _clear,
                   icon: const Icon(Icons.delete_outline_rounded, size: 17),
                   label: const Text('清空'),
-                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                  ),
                 ),
               ),
             ],
@@ -364,11 +410,19 @@ class _DebugPageState extends State<DebugPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('拉取到开发机', style: AppTheme.caption.copyWith(fontWeight: FontWeight.w600)),
+                    Text(
+                      '拉取到开发机',
+                      style: AppTheme.caption.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     SelectableText(
                       'adb pull $dir ./debug-dump',
-                      style: AppTheme.mono.copyWith(fontSize: 10.5, color: AppTheme.accent),
+                      style: AppTheme.mono.copyWith(
+                        fontSize: 10.5,
+                        color: AppTheme.accent,
+                      ),
                     ),
                   ],
                 ),
@@ -434,7 +488,13 @@ class _Metric extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
       children: [
-        Text(label, style: AppTheme.caption.copyWith(fontSize: 10.5, color: AppTheme.textTertiary)),
+        Text(
+          label,
+          style: AppTheme.caption.copyWith(
+            fontSize: 10.5,
+            color: AppTheme.textTertiary,
+          ),
+        ),
         const SizedBox(width: 6),
         Text(
           value,
@@ -471,7 +531,9 @@ class _EntryRow extends StatelessWidget {
             width: 34,
             padding: const EdgeInsets.symmetric(vertical: 2),
             decoration: BoxDecoration(
-              color: (ok ? AppTheme.success : AppTheme.danger).withValues(alpha: 0.12),
+              color: (ok ? AppTheme.success : AppTheme.danger).withValues(
+                alpha: 0.12,
+              ),
               borderRadius: BorderRadius.circular(4),
             ),
             child: Text(
@@ -491,13 +553,19 @@ class _EntryRow extends StatelessWidget {
               entry.shortUrl,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppTheme.mono.copyWith(fontSize: 10.5, color: AppTheme.textSecondary),
+              style: AppTheme.mono.copyWith(
+                fontSize: 10.5,
+                color: AppTheme.textSecondary,
+              ),
             ),
           ),
           const SizedBox(width: 8),
           Text(
             '${(entry.bytes / 1024).toStringAsFixed(0)}K',
-            style: AppTheme.caption.copyWith(fontSize: 9.5, color: AppTheme.textTertiary),
+            style: AppTheme.caption.copyWith(
+              fontSize: 9.5,
+              color: AppTheme.textTertiary,
+            ),
           ),
         ],
       ),

@@ -26,9 +26,9 @@ import 'theme.dart';
 import 'widgets/captcha_dialog.dart';
 
 Future<void> showCreditPage(BuildContext context) {
-  return Navigator.of(context).push(
-    MaterialPageRoute<void>(builder: (_) => const CreditPage()),
-  );
+  return Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => const CreditPage()));
 }
 
 /// 分类维度。
@@ -83,10 +83,7 @@ class _CreditPageState extends State<CreditPage> {
       ),
       body: !state.hasPlan
           ? _buildEmpty()
-          : ContentClamp(
-              maxWidth: 760,
-              child: _buildBody(state),
-            ),
+          : ContentClamp(maxWidth: 760, child: _buildBody(state)),
     );
   }
 
@@ -97,11 +94,9 @@ class _CreditPageState extends State<CreditPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.school_outlined,
-                size: 44, color: AppTheme.textTertiary),
+            Icon(Icons.school_outlined, size: 44, color: AppTheme.textTertiary),
             const SizedBox(height: 16),
-            Text('还没有培养方案数据',
-                style: AppTheme.title.copyWith(fontSize: 16)),
+            Text('还没有培养方案数据', style: AppTheme.title.copyWith(fontSize: 16)),
             const SizedBox(height: 8),
             Text(
               '在教务系统同步一次后，这里会显示培养方案的全部课程、\n'
@@ -161,13 +156,10 @@ class _CreditPageState extends State<CreditPage> {
 
         // 一级：分类维度
         _Segmented(
-          items: [
-            for (final g in CreditGroupBy.values) (g.name, g.label),
-          ],
+          items: [for (final g in CreditGroupBy.values) (g.name, g.label)],
           selected: _groupBy.name,
-          onSelect: (k) => _setGroupBy(
-            CreditGroupBy.values.firstWhere((g) => g.name == k),
-          ),
+          onSelect: (k) =>
+              _setGroupBy(CreditGroupBy.values.firstWhere((g) => g.name == k)),
         ),
 
         // 二级：具体筛选项
@@ -200,9 +192,7 @@ class _CreditPageState extends State<CreditPage> {
         if (shown.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 40),
-            child: Center(
-              child: Text('这个筛选下没有课程', style: AppTheme.caption),
-            ),
+            child: Center(child: Text('这个筛选下没有课程', style: AppTheme.caption)),
           ),
       ],
     );
@@ -255,13 +245,11 @@ class _CreditPageState extends State<CreditPage> {
   }
 
   /// 二级筛选项：当前维度下所有的组名。
-  List<(String?, String)> _filterOptions(
-      Map<String, List<PlanCourse>> groups) {
+  List<(String?, String)> _filterOptions(Map<String, List<PlanCourse>> groups) {
     if (groups.length <= 1) return const [];
     return [
       (null, '全部'),
-      for (final k in groups.keys)
-        (k, '$k · ${groups[k]!.length}'),
+      for (final k in groups.keys) (k, '$k · ${groups[k]!.length}'),
     ];
   }
 }
@@ -298,8 +286,8 @@ class _GeneralRequirementCard extends StatelessWidget {
     final hint = allSatisfied
         ? '通识选修学分已修满'
         : '距毕业还差 ${_fmtCredit(totalRequired - totalEarned)} 学分通识选修。'
-            '教务系统不返回通识课分类，这里按课程名关键词认定；'
-            '若与实际不符，把课程名反馈给开发者补规则。';
+              '教务系统不返回通识课分类，这里按课程名关键词认定；'
+              '若与实际不符，把课程名反馈给开发者补规则。';
 
     return Padding(
       padding: const EdgeInsets.only(top: 12),
@@ -509,11 +497,15 @@ class _OverviewCard extends StatelessWidget {
               child: Row(
                 children: [
                   _segment(reqEarned, AppTheme.accent),
-                  _segment(reqTotal - reqEarned,
-                      AppTheme.accent.withValues(alpha: 0.2)),
+                  _segment(
+                    reqTotal - reqEarned,
+                    AppTheme.accent.withValues(alpha: 0.2),
+                  ),
                   _segment(eleEarned, AppTheme.success),
-                  _segment(eleTotal - eleEarned,
-                      AppTheme.success.withValues(alpha: 0.2)),
+                  _segment(
+                    eleTotal - eleEarned,
+                    AppTheme.success.withValues(alpha: 0.2),
+                  ),
                 ],
               ),
             ),
@@ -568,9 +560,9 @@ class _OverviewCard extends StatelessWidget {
   }
 
   Widget _segment(double value, Color color) => Expanded(
-        flex: (value * 10).round().clamp(0, 100000),
-        child: Container(color: value > 0 ? color : Colors.transparent),
-      );
+    flex: (value * 10).round().clamp(0, 100000),
+    child: Container(color: value > 0 ? color : Colors.transparent),
+  );
 }
 
 /// 次要指标：小号「标签 + 值」。
@@ -739,8 +731,10 @@ class _ChipRow extends StatelessWidget {
             GestureDetector(
               onTap: () => onSelect(key),
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: selected == key
                       ? AppTheme.accent.withValues(alpha: 0.14)
@@ -754,8 +748,9 @@ class _ChipRow extends StatelessWidget {
                   label,
                   style: AppTheme.caption.copyWith(
                     fontSize: 11.5,
-                    fontWeight:
-                        selected == key ? FontWeight.w600 : FontWeight.w400,
+                    fontWeight: selected == key
+                        ? FontWeight.w600
+                        : FontWeight.w400,
                     color: selected == key
                         ? AppTheme.accent
                         : AppTheme.textSecondary,
@@ -794,8 +789,10 @@ class _GroupSectionState extends State<_GroupSection> {
 
   @override
   Widget build(BuildContext context) {
-    final credit = widget.courses
-        .fold(0.0, (s, c) => s + (c.credit ?? c.planCredit ?? 0));
+    final credit = widget.courses.fold(
+      0.0,
+      (s, c) => s + (c.credit ?? c.planCredit ?? 0),
+    );
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -805,8 +802,7 @@ class _GroupSectionState extends State<_GroupSection> {
             onTap: () => setState(() => _open = !_open),
             borderRadius: BorderRadius.circular(12),
             child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.surfaceContainer,
                 borderRadius: BorderRadius.circular(12),
@@ -1049,14 +1045,11 @@ class _StaleHintState extends State<_StaleHint> {
         decoration: BoxDecoration(
           color: AppTheme.warning.withValues(alpha: 0.09),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: AppTheme.warning.withValues(alpha: 0.35),
-          ),
+          border: Border.all(color: AppTheme.warning.withValues(alpha: 0.35)),
         ),
         child: Row(
           children: [
-            Icon(Icons.info_outline_rounded,
-                size: 16, color: AppTheme.warning),
+            Icon(Icons.info_outline_rounded, size: 16, color: AppTheme.warning),
             const SizedBox(width: 10),
             Expanded(
               child: Text(

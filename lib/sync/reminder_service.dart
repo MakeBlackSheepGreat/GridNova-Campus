@@ -89,7 +89,11 @@ class ReminderService {
       if (course == null) continue;
 
       for (var d = 0; d <= _horizonDays; d++) {
-        final day = DateTime(now.year, now.month, now.day).add(Duration(days: d));
+        final day = DateTime(
+          now.year,
+          now.month,
+          now.day,
+        ).add(Duration(days: d));
         final week = semester.weekOf(day);
         if (week <= 0 || week > semester.totalWeeks) continue;
         if (!session.inWeek(week)) continue;
@@ -104,18 +108,20 @@ class ReminderService {
           continue;
         }
 
-        specs.add(ReminderSpec(
-          id: '${session.id}|$d'.hashCode,
-          triggerAt: trigger,
-          channel: 'class',
-          title: '${course.name} · $beforeMinutes 分钟后上课',
-          body: [
-            if (session.location != null) session.location!,
-            if (course.teacher != null) course.teacher!,
-            _slotText(repo, session),
-          ].where((e) => e.isNotEmpty).join(' · '),
-          subText: '第 $week 周',
-        ));
+        specs.add(
+          ReminderSpec(
+            id: '${session.id}|$d'.hashCode,
+            triggerAt: trigger,
+            channel: 'class',
+            title: '${course.name} · $beforeMinutes 分钟后上课',
+            body: [
+              if (session.location != null) session.location!,
+              if (course.teacher != null) course.teacher!,
+              _slotText(repo, session),
+            ].where((e) => e.isNotEmpty).join(' · '),
+            subText: '第 $week 周',
+          ),
+        );
       }
     }
 
@@ -131,17 +137,19 @@ class ReminderService {
           continue;
         }
 
-        specs.add(ReminderSpec(
-          id: 'exam|${exam.id}'.hashCode,
-          triggerAt: trigger,
-          channel: 'exam',
-          title: '${exam.courseName} · $examBeforeMinutes 分钟后开考',
-          body: [
-            if (exam.location != null) exam.location!,
-            if (exam.seatNo != null) '座位 ${exam.seatNo}',
-          ].where((e) => e.isNotEmpty).join(' · '),
-          subText: '考试提醒',
-        ));
+        specs.add(
+          ReminderSpec(
+            id: 'exam|${exam.id}'.hashCode,
+            triggerAt: trigger,
+            channel: 'exam',
+            title: '${exam.courseName} · $examBeforeMinutes 分钟后开考',
+            body: [
+              if (exam.location != null) exam.location!,
+              if (exam.seatNo != null) '座位 ${exam.seatNo}',
+            ].where((e) => e.isNotEmpty).join(' · '),
+            subText: '考试提醒',
+          ),
+        );
       }
     }
 
@@ -160,18 +168,20 @@ class ReminderService {
       }
 
       final when = before <= 0 ? '现在开始' : '$before 分钟后开始';
-      specs.add(ReminderSpec(
-        id: 'event|${event.id}'.hashCode,
-        triggerAt: trigger,
-        channel: 'event',
-        title: '${event.title} · $when',
-        body: [
-          if (event.location != null && event.location!.isNotEmpty)
-            event.location!,
-          '${_two(event.startAt.hour)}:${_two(event.startAt.minute)}',
-        ].join(' · '),
-        subText: '日程提醒',
-      ));
+      specs.add(
+        ReminderSpec(
+          id: 'event|${event.id}'.hashCode,
+          triggerAt: trigger,
+          channel: 'event',
+          title: '${event.title} · $when',
+          body: [
+            if (event.location != null && event.location!.isNotEmpty)
+              event.location!,
+            '${_two(event.startAt.hour)}:${_two(event.startAt.minute)}',
+          ].join(' · '),
+          subText: '日程提醒',
+        ),
+      );
     }
 
     return specs;
@@ -205,12 +215,7 @@ class ReminderService {
   /// 是否落在免打扰时段。
   ///
   /// 支持跨零点（如 23:00 ~ 07:00）。
-  static bool _inQuietHours(
-    DateTime t,
-    bool enabled,
-    int start,
-    int end,
-  ) {
+  static bool _inQuietHours(DateTime t, bool enabled, int start, int end) {
     if (!enabled) return false;
     final h = t.hour;
     if (start == end) return false;

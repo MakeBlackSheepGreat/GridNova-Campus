@@ -156,3 +156,17 @@ android {
 flutter {
     source = "../.."
 }
+
+// Android 侧的 JVM 单测。
+//
+// 测的是纯逻辑：Flutter 传过来的 JSON 怎么解析、重复规则怎么生成。
+// 这些地方出错不会崩，而是**静默返回空列表**——导出成功但日历里没东西，
+// 用户以为导好了。正是最该钉死的那类代码。
+//
+// org.json 在 Android 上是系统自带的，JVM 单测里没有，所以显式补一个。
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
+    compileOnly("androidx.annotation:annotation:1.9.1")
+    testCompileOnly("androidx.annotation:annotation:1.9.1")
+}

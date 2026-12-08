@@ -91,9 +91,12 @@ class SyncOutcome {
   bool get offline =>
       results.isNotEmpty &&
       results.every((r) => !r.ok) &&
-      results.every((r) => (r.message ?? '').contains('校园网') ||
-          (r.message ?? '').contains('atrust') ||
-          (r.message ?? '').contains('连不上'));
+      results.every(
+        (r) =>
+            (r.message ?? '').contains('校园网') ||
+            (r.message ?? '').contains('atrust') ||
+            (r.message ?? '').contains('连不上'),
+      );
 
   String get summary {
     if (results.isEmpty) return '没有启用的数据源';
@@ -107,10 +110,8 @@ class SyncOutcome {
 }
 
 class SyncEngine {
-  SyncEngine({
-    required this.vault,
-    AdapterRegistry? registry,
-  }) : _registry = registry ?? AdapterRegistry.instance {
+  SyncEngine({required this.vault, AdapterRegistry? registry})
+    : _registry = registry ?? AdapterRegistry.instance {
     registerBuiltinAdapters(_registry);
   }
 
@@ -172,6 +173,7 @@ class SyncEngine {
       return false;
     }
   }
+
   /// 同步单个数据源。
   Future<SourceSyncResult> syncSource(
     SourceAccount account, {
@@ -185,14 +187,16 @@ class SyncEngine {
   }) async {
     final label = account.label;
     void report(double p, String msg) {
-      onProgress?.call(SyncProgress(
-        sourceId: account.id,
-        sourceLabel: label,
-        progress: p.clamp(0, 1),
-        message: msg,
-        index: index,
-        total: total,
-      ));
+      onProgress?.call(
+        SyncProgress(
+          sourceId: account.id,
+          sourceLabel: label,
+          progress: p.clamp(0, 1),
+          message: msg,
+          index: index,
+          total: total,
+        ),
+      );
     }
 
     final repository = repo;
@@ -243,7 +247,11 @@ class SyncEngine {
         onCaptcha: onCaptcha,
         onProgress: (p, m) => report(0.35 + p * 0.55, m),
       );
-      final bundle = await adapter.fetchAll(ctx, semester: semester, full: full);
+      final bundle = await adapter.fetchAll(
+        ctx,
+        semester: semester,
+        full: full,
+      );
 
       report(0.92, '合并数据');
 
@@ -253,13 +261,13 @@ class SyncEngine {
       // 等于把上次同步成功的数据整片删掉——一次网络抖动就会清空课表。
       // 这里宁可保留旧数据，只把状态标成"部分成功"。
       if (bundle.isEmpty) {
-        repository.upsertSource(account.copyWith(
-          status: SyncStatus.partial,
-          lastError: '本次未取到新数据，已保留上次结果',
-        ));
-        await _saveOrWarn(
-          [], context: '保存同步状态',
+        repository.upsertSource(
+          account.copyWith(
+            status: SyncStatus.partial,
+            lastError: '本次未取到新数据，已保留上次结果',
+          ),
         );
+        await _saveOrWarn([], context: '保存同步状态');
         report(1.0, '未取到新数据');
         return SourceSyncResult(
           sourceId: account.id,
@@ -271,11 +279,13 @@ class SyncEngine {
       }
 
       final mergeReport = repository.merge(bundle, sourceId: account.id);
-      repository.upsertSource(account.copyWith(
-        status: SyncStatus.success,
-        lastSyncAt: DateTime.now(),
-        clearError: true,
-      ));
+      repository.upsertSource(
+        account.copyWith(
+          status: SyncStatus.success,
+          lastSyncAt: DateTime.now(),
+          clearError: true,
+        ),
+      );
 
       // 回写会话（可能刷新了业务系统的 Cookie）。
       final doc = vault.document!;
@@ -295,13 +305,16 @@ class SyncEngine {
       );
     } catch (e) {
       final message = e is FetchException ? e.message : e.toString();
-      final needsLogin = e is FetchException &&
+      final needsLogin =
+          e is FetchException &&
           (e.kind == FetchErrorKind.forbidden || e.kind == FetchErrorKind.auth);
       if (vault.isUnlocked) {
-        repository.upsertSource(account.copyWith(
-          status: needsLogin ? SyncStatus.authRequired : SyncStatus.failed,
-          lastError: message,
-        ));
+        repository.upsertSource(
+          account.copyWith(
+            status: needsLogin ? SyncStatus.authRequired : SyncStatus.failed,
+            lastError: message,
+          ),
+        );
         await _saveOrWarn([], context: '保存失败状态');
       }
       return SourceSyncResult(
@@ -321,6 +334,7 @@ class SyncEngine {
     Semester? semester,
     CaptchaPrompt? onCaptcha,
     void Function(SyncProgress)? onProgress,
+
     /// true = 全量（遍历历史学期），false = 轻量（只抓当前学期）。
     bool full = true,
   }) async {
@@ -342,7 +356,9 @@ class SyncEngine {
       ]);
     }
 
-    final targets = repository.document.sources.where((s) => s.enabled).toList();
+    final targets = repository.document.sources
+        .where((s) => s.enabled)
+        .toList();
     if (targets.isEmpty) return SyncOutcome(const []);
 
     final session = sessionFrom(repository.document.campus);

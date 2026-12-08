@@ -65,7 +65,8 @@ class _WelcomePageState extends State<WelcomePage> {
     }
     final pos = _scroll.position;
     // maxScrollExtent 为 0 说明内容不足一屏，直接算读完
-    final atBottom = pos.maxScrollExtent <= 0 ||
+    final atBottom =
+        pos.maxScrollExtent <= 0 ||
         pos.pixels >= pos.maxScrollExtent - _kBottomTolerance;
     if (atBottom && !_readToBottom) {
       setState(() => _readToBottom = true);
@@ -130,7 +131,9 @@ class _WelcomePageState extends State<WelcomePage> {
                     // ── 顶部提示：说明这是必读的 ──
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 13, vertical: 11),
+                        horizontal: 13,
+                        vertical: 11,
+                      ),
                       decoration: BoxDecoration(
                         color: AppTheme.warning.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(11),
@@ -140,8 +143,11 @@ class _WelcomePageState extends State<WelcomePage> {
                       ),
                       child: Row(
                         children: [
-                          Icon(Icons.info_outline_rounded,
-                              size: 15, color: AppTheme.warning),
+                          Icon(
+                            Icons.info_outline_rounded,
+                            size: 15,
+                            color: AppTheme.warning,
+                          ),
                           const SizedBox(width: 9),
                           Expanded(
                             child: Text(
@@ -167,13 +173,15 @@ class _WelcomePageState extends State<WelcomePage> {
                     const _Point(
                       icon: Icons.block_rounded,
                       title: '拷走也解不开',
-                      body: '数据文件被复制到其他设备后无法解密——'
+                      body:
+                          '数据文件被复制到其他设备后无法解密——'
                           '密钥只存在于这台设备的系统密钥库里。',
                     ),
                     const _Point(
                       icon: Icons.warning_amber_rounded,
                       title: '请自己留一份备份',
-                      body: '换手机、恢复出厂或卸载重装后，本机密钥会消失，'
+                      body:
+                          '换手机、恢复出厂或卸载重装后，本机密钥会消失，'
                           '届时需要用它恢复。',
                     ),
 
@@ -184,34 +192,40 @@ class _WelcomePageState extends State<WelcomePage> {
                     // ── 详细说明（原弹窗内容）──
                     const _Section(
                       title: '这是什么',
-                      body: '面向西南科技大学的本地校园数据管理工具。以课表为中心，'
+                      body:
+                          '面向西南科技大学的本地校园数据管理工具。以课表为中心，'
                           '同时整理成绩、考试与实验安排。',
                     ),
                     const _Section(
                       title: '数据在哪',
-                      body: '全部存在你的手机里。不上传、不同步云端、不采集任何使用数据。'
+                      body:
+                          '全部存在你的手机里。不上传、不同步云端、不采集任何使用数据。'
                           '抓取时直连学校系统，不经过任何第三方服务器。',
                     ),
                     const _Section(
                       title: '密钥与备份',
-                      body: '数据用 AES-256-GCM 加密，密钥托管在系统密钥库。'
+                      body:
+                          '数据用 AES-256-GCM 加密，密钥托管在系统密钥库。'
                           '打开应用不需要密码，但把数据文件拷到别的设备也解不开。\n\n'
                           '代价是：换手机、恢复出厂、卸载重装后，数据就打不开了。'
                           '请定期用「导出备份」留一份。',
                     ),
                     const _Section(
                       title: '数据不是实时的',
-                      body: '内容来自你上次点同步时的抓取结果。教务系统改了之后，'
+                      body:
+                          '内容来自你上次点同步时的抓取结果。教务系统改了之后，'
                           '需要再同步一次才会更新。以教务系统原始页面为准。',
                     ),
                     const _Section(
                       title: '免费与开源',
-                      body: '完全免费，无广告、无内购、无会员。\n\n'
+                      body:
+                          '完全免费，无广告、无内购、无会员。\n\n'
                           '源码以 MIT 协议开源，欢迎查看、审计、改进。',
                     ),
                     const _Section(
                       title: '免责',
-                      body: '本项目与西南科技大学官方无关，未获授权，也不代表校方立场。'
+                      body:
+                          '本项目与西南科技大学官方无关，未获授权，也不代表校方立场。'
                           '抓取的是你自己账号本来就能看到的数据，不绕过任何权限控制。\n\n'
                           '使用前请自行确认是否符合学校的信息系统使用规定。',
                     ),
@@ -250,8 +264,11 @@ class _WelcomePageState extends State<WelcomePage> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.arrow_downward_rounded,
-                            size: 13, color: AppTheme.textTertiary),
+                        Icon(
+                          Icons.arrow_downward_rounded,
+                          size: 13,
+                          color: AppTheme.textTertiary,
+                        ),
                         const SizedBox(width: 6),
                         Text(
                           '请向下滑动读完说明',
@@ -265,8 +282,9 @@ class _WelcomePageState extends State<WelcomePage> {
                     const SizedBox(height: 10),
                   ],
                   FilledButton(
-                    onPressed:
-                        (_busy || !_readToBottom) ? null : () => _create(state),
+                    onPressed: (_busy || !_readToBottom)
+                        ? null
+                        : () => _create(state),
                     style: FilledButton.styleFrom(
                       minimumSize: const Size(0, 48),
                     ),
@@ -275,7 +293,9 @@ class _WelcomePageState extends State<WelcomePage> {
                             width: 18,
                             height: 18,
                             child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Colors.white),
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
                           )
                         : Text(
                             _readToBottom ? '我已读完，创建本地数据' : '请先读完说明',
@@ -311,21 +331,29 @@ class _WelcomePageState extends State<WelcomePage> {
                   color: AppTheme.warning.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(
-                      color: AppTheme.warning.withValues(alpha: 0.3)),
+                    color: AppTheme.warning.withValues(alpha: 0.3),
+                  ),
                 ),
-                child: Icon(Icons.lock_outline_rounded,
-                    size: 28, color: AppTheme.warning),
+                child: Icon(
+                  Icons.lock_outline_rounded,
+                  size: 28,
+                  color: AppTheme.warning,
+                ),
               ),
               const SizedBox(height: 22),
-              Text('打不开本地数据',
-                  textAlign: TextAlign.center,
-                  style: AppTheme.title.copyWith(fontSize: 19)),
+              Text(
+                '打不开本地数据',
+                textAlign: TextAlign.center,
+                style: AppTheme.title.copyWith(fontSize: 19),
+              ),
               const SizedBox(height: 12),
               Text(
                 message,
                 textAlign: TextAlign.center,
-                style: AppTheme.caption
-                    .copyWith(height: 1.7, color: AppTheme.warning),
+                style: AppTheme.caption.copyWith(
+                  height: 1.7,
+                  color: AppTheme.warning,
+                ),
               ),
               const SizedBox(height: 22),
               Text(
@@ -348,8 +376,10 @@ class _WelcomePageState extends State<WelcomePage> {
               const SizedBox(height: 12),
               TextButton(
                 onPressed: _busy ? null : () => _reset(state),
-                child: Text('清除本地数据，重新开始',
-                    style: TextStyle(color: AppTheme.danger, fontSize: 13)),
+                child: Text(
+                  '清除本地数据，重新开始',
+                  style: TextStyle(color: AppTheme.danger, fontSize: 13),
+                ),
               ),
             ],
           ),
@@ -399,8 +429,7 @@ class _WelcomePageState extends State<WelcomePage> {
       if (mounted) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
-          ..showSnackBar(
-              const SnackBar(content: Text('数据目录下没有找到 .json 备份文件')));
+          ..showSnackBar(const SnackBar(content: Text('数据目录下没有找到 .json 备份文件')));
       }
       return;
     }
@@ -419,21 +448,26 @@ class _WelcomePageState extends State<WelcomePage> {
           children: [
             Padding(
               padding: const EdgeInsets.only(left: 4, bottom: 10),
-              child: Text('选择备份文件',
-                  style: AppTheme.title.copyWith(fontSize: 16)),
+              child: Text(
+                '选择备份文件',
+                style: AppTheme.title.copyWith(fontSize: 16),
+              ),
             ),
-            ...files.map((f) => ListTile(
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                  leading: const Icon(Icons.description_outlined, size: 18),
-                  title: Text(
-                    f.uri.pathSegments.last,
-                    style: AppTheme.body.copyWith(fontSize: 12.5),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  onTap: () => Navigator.of(sheetContext).pop(f.path),
-                )),
+            ...files.map(
+              (f) => ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                leading: const Icon(Icons.description_outlined, size: 18),
+                title: Text(
+                  f.uri.pathSegments.last,
+                  style: AppTheme.body.copyWith(fontSize: 12.5),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                onTap: () => Navigator.of(sheetContext).pop(f.path),
+              ),
+            ),
           ],
         ),
       ),
@@ -462,8 +496,9 @@ class _WelcomePageState extends State<WelcomePage> {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('取消')),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: Text('清除', style: TextStyle(color: AppTheme.danger)),
@@ -505,8 +540,11 @@ class _Logo extends StatelessWidget {
               ),
             ],
           ),
-          child: const Icon(Icons.grid_view_rounded,
-              color: Colors.white, size: 30),
+          child: const Icon(
+            Icons.grid_view_rounded,
+            color: Colors.white,
+            size: 30,
+          ),
         ),
         const SizedBox(height: 16),
         Text(
@@ -558,13 +596,18 @@ class _Point extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title,
-                    style: AppTheme.body
-                        .copyWith(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                Text(
+                  title,
+                  style: AppTheme.body.copyWith(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 const SizedBox(height: 4),
-                Text(body,
-                    style: AppTheme.caption
-                        .copyWith(height: 1.6, fontSize: 11.5)),
+                Text(
+                  body,
+                  style: AppTheme.caption.copyWith(height: 1.6, fontSize: 11.5),
+                ),
               ],
             ),
           ),
@@ -627,9 +670,13 @@ class _ErrorBox extends StatelessWidget {
           Icon(Icons.error_outline_rounded, size: 16, color: AppTheme.danger),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(message,
-                style: AppTheme.caption
-                    .copyWith(color: AppTheme.danger, height: 1.4)),
+            child: Text(
+              message,
+              style: AppTheme.caption.copyWith(
+                color: AppTheme.danger,
+                height: 1.4,
+              ),
+            ),
           ),
         ],
       ),
@@ -651,16 +698,20 @@ class _CryptoNote extends StatelessWidget {
             const SizedBox(width: 6),
             Text(
               'AES-256-GCM · 密钥由系统密钥库托管',
-              style: AppTheme.caption
-                  .copyWith(color: AppTheme.textTertiary, fontSize: 11),
+              style: AppTheme.caption.copyWith(
+                color: AppTheme.textTertiary,
+                fontSize: 11,
+              ),
             ),
           ],
         ),
         const SizedBox(height: 6),
         Text(
           '无云端 · 无遥测 · 数据只在本机',
-          style: AppTheme.caption
-              .copyWith(color: AppTheme.textTertiary, fontSize: 11),
+          style: AppTheme.caption.copyWith(
+            color: AppTheme.textTertiary,
+            fontSize: 11,
+          ),
         ),
       ],
     );

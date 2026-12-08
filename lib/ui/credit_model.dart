@@ -79,8 +79,7 @@ class GeneralRequirementStatus {
   /// 是否已满足。命中不到任何课程时也算未满足（earned 为 0）。
   bool get satisfied => earned >= required;
 
-  double get remaining =>
-      (required - earned).clamp(0.0, double.infinity);
+  double get remaining => (required - earned).clamp(0.0, double.infinity);
 
   /// 从课程列表算出某一项要求的达成情况。
   ///
@@ -108,17 +107,13 @@ class GeneralRequirementStatus {
 List<GeneralRequirementStatus> evaluateGeneralRequirements(
   List<GeneralRequirement> requirements,
   List<PlanCourse> courses,
-) =>
-    requirements
-        .map((r) => GeneralRequirementStatus.from(r, courses))
-        .toList(growable: false);
+) => requirements
+    .map((r) => GeneralRequirementStatus.from(r, courses))
+    .toList(growable: false);
 
 /// 按学期聚合的一组课程。
 class SemesterGroup {
-  SemesterGroup({
-    required this.semester,
-    required this.courses,
-  });
+  SemesterGroup({required this.semester, required this.courses});
 
   final String semester;
   final List<PlanCourse> courses;
@@ -208,8 +203,9 @@ class CreditSummary {
     final completed = courses
         .where((c) => StudyStatus.of(c) == StudyStatus.completed)
         .toList();
-    final ongoing =
-        courses.where((c) => StudyStatus.of(c) == StudyStatus.ongoing).toList();
+    final ongoing = courses
+        .where((c) => StudyStatus.of(c) == StudyStatus.ongoing)
+        .toList();
     final pending = planOnly
         .where((c) => StudyStatus.of(c) == StudyStatus.pending)
         .toList();

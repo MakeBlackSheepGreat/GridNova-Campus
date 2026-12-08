@@ -125,15 +125,17 @@ class SyncUserAgents {
 
   /// 随机生成一组。
   factory SyncUserAgents.roll() => SyncUserAgents._(
-        mobile: randomMobileUserAgent(),
-        desktop: randomDesktopUserAgent(),
-      );
+    mobile: randomMobileUserAgent(),
+    desktop: randomDesktopUserAgent(),
+  );
 
   /// 固定组合，用于测试（保证断言稳定）。
   static const fixed = SyncUserAgents._(
-    mobile: 'Mozilla/5.0 (Linux; Android 13; NX302J) AppleWebKit/537.36 '
+    mobile:
+        'Mozilla/5.0 (Linux; Android 13; NX302J) AppleWebKit/537.36 '
         '(KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
-    desktop: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+    desktop:
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
         '(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
   );
 

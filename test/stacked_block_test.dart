@@ -12,26 +12,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gridnova_campus/data/models.dart';
 import 'package:gridnova_campus/ui/timetable_cards.dart';
 
-Course _course(String name) => Course(
-      id: 'c-$name',
-      semesterId: '2026-2027-1',
-      name: name,
-    );
+Course _course(String name) =>
+    Course(id: 'c-$name', semesterId: '2026-2027-1', name: name);
 
 CourseSession _session(String id, String loc) => CourseSession(
-      id: 's-$id',
-      courseId: 'c-$id',
-      semesterId: '2026-2027-1',
-      weekday: 5,
-      startSlot: 3,
-      endSlot: 4,
-      weeks: const {15},
-      location: loc,
-    );
+  id: 's-$id',
+  courseId: 'c-$id',
+  semesterId: '2026-2027-1',
+  weekday: 5,
+  startSlot: 3,
+  endSlot: 4,
+  weeks: const {15},
+  location: loc,
+);
 
 Widget _app(Widget child) => MaterialApp(
-      home: Scaffold(body: Center(child: child)),
-    );
+  home: Scaffold(body: Center(child: child)),
+);
 
 void main() {
   group('StackedBlock 在矮格子里不溢出', () {
@@ -45,18 +42,20 @@ void main() {
               (_course('课程$i'), _session('课程$i', '东9 3-25')),
           ];
 
-          await tester.pumpWidget(_app(
-            SizedBox(
-              width: 100,
-              height: height,
-              child: StackedBlock(
-                items: items,
-                onTap: (_) {},
-                nameFontSize: 11,
-                locationFontSize: 9.5,
+          await tester.pumpWidget(
+            _app(
+              SizedBox(
+                width: 100,
+                height: height,
+                child: StackedBlock(
+                  items: items,
+                  onTap: (_) {},
+                  nameFontSize: 11,
+                  locationFontSize: 9.5,
+                ),
               ),
             ),
-          ));
+          );
 
           expect(tester.takeException(), isNull);
         });
@@ -69,18 +68,20 @@ void main() {
           (_course('课$i'), _session('课$i', '东9 3-25')),
       ];
 
-      await tester.pumpWidget(_app(
-        SizedBox(
-          width: 100,
-          height: 60,
-          child: StackedBlock(
-            items: items,
-            onTap: (_) {},
-            nameFontSize: 11,
-            locationFontSize: 9.5,
+      await tester.pumpWidget(
+        _app(
+          SizedBox(
+            width: 100,
+            height: 60,
+            child: StackedBlock(
+              items: items,
+              onTap: (_) {},
+              nameFontSize: 11,
+              locationFontSize: 9.5,
+            ),
           ),
         ),
-      ));
+      );
 
       expect(tester.takeException(), isNull);
     });

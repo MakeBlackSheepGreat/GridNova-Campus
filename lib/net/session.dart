@@ -49,7 +49,9 @@ class SessionCookie {
       if (host != domain.toLowerCase()) return false;
     } else {
       final d = domain.startsWith('.') ? domain.substring(1) : domain;
-      if (host != d.toLowerCase() && !host.endsWith('.${d.toLowerCase()}')) return false;
+      if (host != d.toLowerCase() && !host.endsWith('.${d.toLowerCase()}')) {
+        return false;
+      }
     }
     final reqPath = url.path.isEmpty ? '/' : url.path;
     if (!reqPath.startsWith(path)) return false;
@@ -58,37 +60,37 @@ class SessionCookie {
   }
 
   SessionCookie clone() => SessionCookie(
-        name: name,
-        value: value,
-        domain: domain,
-        path: path,
-        expires: expires,
-        httpOnly: httpOnly,
-        secure: secure,
-        hostOnly: hostOnly,
-      );
+    name: name,
+    value: value,
+    domain: domain,
+    path: path,
+    expires: expires,
+    httpOnly: httpOnly,
+    secure: secure,
+    hostOnly: hostOnly,
+  );
 
   Map<String, dynamic> toJson() => {
-        'name': name,
-        'value': value,
-        'domain': domain,
-        'path': path,
-        'expires': expires?.toIso8601String(),
-        'httpOnly': httpOnly,
-        'secure': secure,
-        'hostOnly': hostOnly,
-      };
+    'name': name,
+    'value': value,
+    'domain': domain,
+    'path': path,
+    'expires': expires?.toIso8601String(),
+    'httpOnly': httpOnly,
+    'secure': secure,
+    'hostOnly': hostOnly,
+  };
 
   factory SessionCookie.fromJson(Map<String, dynamic> json) => SessionCookie(
-        name: json['name'] as String,
-        value: json['value'] as String,
-        domain: json['domain'] as String? ?? '',
-        path: json['path'] as String? ?? '/',
-        expires: DateTime.tryParse(json['expires'] as String? ?? ''),
-        httpOnly: json['httpOnly'] as bool? ?? false,
-        secure: json['secure'] as bool? ?? false,
-        hostOnly: json['hostOnly'] as bool? ?? false,
-      );
+    name: json['name'] as String,
+    value: json['value'] as String,
+    domain: json['domain'] as String? ?? '',
+    path: json['path'] as String? ?? '/',
+    expires: DateTime.tryParse(json['expires'] as String? ?? ''),
+    httpOnly: json['httpOnly'] as bool? ?? false,
+    secure: json['secure'] as bool? ?? false,
+    hostOnly: json['hostOnly'] as bool? ?? false,
+  );
 }
 
 /// Cookie 罐。按 (name, domain, path) 唯一。
@@ -133,7 +135,8 @@ class CookieJar {
     return null;
   }
 
-  List<Map<String, dynamic>> toJson() => _cookies.values.map((c) => c.toJson()).toList();
+  List<Map<String, dynamic>> toJson() =>
+      _cookies.values.map((c) => c.toJson()).toList();
 
   void loadJson(List<dynamic> json) {
     _cookies.clear();
@@ -186,7 +189,9 @@ class CookieJar {
           break;
         case 'max-age':
           final secs = int.tryParse(val);
-          if (secs != null) expires = DateTime.now().add(Duration(seconds: secs));
+          if (secs != null) {
+            expires = DateTime.now().add(Duration(seconds: secs));
+          }
           break;
         case 'httponly':
           httpOnly = true;
@@ -299,7 +304,13 @@ class AcademicSession {
   ///
   /// 仅用于 debug 版把真实响应落盘，便于在真机上复现解析问题。
   /// 正式版不会挂任何实现。
-  void Function(Uri url, int statusCode, String body, Map<String, String> headers)? onResponse;
+  void Function(
+    Uri url,
+    int statusCode,
+    String body,
+    Map<String, String> headers,
+  )?
+  onResponse;
 
   HttpClient? _client;
 
@@ -344,7 +355,10 @@ class AcademicSession {
     while (true) {
       final req = await _http.openUrl(method, current);
       req.followRedirects = false;
-      req.headers.set(HttpHeaders.acceptHeader, 'text/html,application/json,*/*');
+      req.headers.set(
+        HttpHeaders.acceptHeader,
+        'text/html,application/json,*/*',
+      );
       req.headers.set(HttpHeaders.acceptEncodingHeader, 'gzip, deflate');
       final ua = userAgentOverride ?? userAgent;
       if (ua.isNotEmpty) {
@@ -358,21 +372,29 @@ class AcademicSession {
 
       if (form != null) {
         final encoded = form.entries
-            .map((e) => '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value)}')
+            .map(
+              (e) =>
+                  '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value)}',
+            )
             .join('&');
         final bytes = utf8.encode(encoded);
-        req.headers.contentType = ContentType.parse(contentType ?? 'application/x-www-form-urlencoded');
+        req.headers.contentType = ContentType.parse(
+          contentType ?? 'application/x-www-form-urlencoded',
+        );
         req.headers.contentLength = bytes.length;
         req.add(bytes);
       } else if (bodyBytes != null) {
-        req.headers.contentType = ContentType.parse(contentType ?? 'application/json');
+        req.headers.contentType = ContentType.parse(
+          contentType ?? 'application/json',
+        );
         req.headers.contentLength = bodyBytes.length;
         req.add(bodyBytes);
       }
 
       final HttpClientResponse resp = await req.close().timeout(timeout);
       final raw = await _readAll(resp);
-      final setCookies = resp.headers[HttpHeaders.setCookieHeader] ?? const <String>[];
+      final setCookies =
+          resp.headers[HttpHeaders.setCookieHeader] ?? const <String>[];
       jar.absorb(current, setCookies);
 
       final result = HttpResult(
@@ -384,20 +406,30 @@ class AcademicSession {
       );
 
       try {
-        onResponse?.call(result.url, result.statusCode, result.body, result.headers);
+        onResponse?.call(
+          result.url,
+          result.statusCode,
+          result.body,
+          result.headers,
+        );
       } catch (_) {
         // 记录失败绝不影响真实请求。
       }
 
       final location = resp.headers.value(HttpHeaders.locationHeader);
-      final isRedirect = resp.statusCode == 301 ||
+      final isRedirect =
+          resp.statusCode == 301 ||
           resp.statusCode == 302 ||
           resp.statusCode == 303 ||
           resp.statusCode == 307 ||
           resp.statusCode == 308;
-      if (!followRedirects || !isRedirect || location == null || hops >= maxRedirects) {
+      if (!followRedirects ||
+          !isRedirect ||
+          location == null ||
+          hops >= maxRedirects) {
         return result;
-      }      hops++;
+      }
+      hops++;
       current = current.resolve(location);
       if (resp.statusCode == 303) {
         method = 'GET';
@@ -412,11 +444,13 @@ class AcademicSession {
     Map<String, String>? headers,
     bool followRedirects = false,
     String? userAgentOverride,
-  }) =>
-      send('GET', url,
-          headers: headers,
-          followRedirects: followRedirects,
-          userAgentOverride: userAgentOverride);
+  }) => send(
+    'GET',
+    url,
+    headers: headers,
+    followRedirects: followRedirects,
+    userAgentOverride: userAgentOverride,
+  );
 
   Future<HttpResult> postForm(
     Uri url,
@@ -424,12 +458,14 @@ class AcademicSession {
     Map<String, String>? headers,
     bool followRedirects = false,
     String? userAgentOverride,
-  }) =>
-      send('POST', url,
-          form: form,
-          headers: headers,
-          followRedirects: followRedirects,
-          userAgentOverride: userAgentOverride);
+  }) => send(
+    'POST',
+    url,
+    form: form,
+    headers: headers,
+    followRedirects: followRedirects,
+    userAgentOverride: userAgentOverride,
+  );
 
   Future<HttpResult> postJson(
     Uri url,
@@ -437,16 +473,15 @@ class AcademicSession {
     Map<String, String>? headers,
     bool followRedirects = false,
     String? userAgentOverride,
-  }) =>
-      send(
-        'POST',
-        url,
-        bodyBytes: utf8.encode(jsonEncode(json)),
-        contentType: 'application/json; charset=utf-8',
-        headers: headers,
-        followRedirects: followRedirects,
-        userAgentOverride: userAgentOverride,
-      );
+  }) => send(
+    'POST',
+    url,
+    bodyBytes: utf8.encode(jsonEncode(json)),
+    contentType: 'application/json; charset=utf-8',
+    headers: headers,
+    followRedirects: followRedirects,
+    userAgentOverride: userAgentOverride,
+  );
 
   static Future<Uint8List> _readAll(HttpClientResponse resp) async {
     final builder = BytesBuilder(copy: false);
@@ -469,8 +504,14 @@ class AcademicSession {
     String? charset = contentType?.charset;
     if (charset == null || charset.isEmpty) {
       // 只嗅探前 4KB。
-      final head = latin1.decode(bytes.sublist(0, bytes.length < 4096 ? bytes.length : 4096));
-      final m = RegExp(r'charset\s*=\s*["'']?([a-zA-Z0-9_-]+)', caseSensitive: false).firstMatch(head);
+      final head = latin1.decode(
+        bytes.sublist(0, bytes.length < 4096 ? bytes.length : 4096),
+      );
+      final m = RegExp(
+        r'charset\s*=\s*["'
+        ']?([a-zA-Z0-9_-]+)',
+        caseSensitive: false,
+      ).firstMatch(head);
       charset = m?.group(1);
     }
     return decodeWithCharset(bytes, charset);
@@ -480,7 +521,10 @@ class AcademicSession {
   static String decodeWithCharset(Uint8List bytes, String? charset) {
     final cs = (charset ?? 'utf-8').toLowerCase().trim();
     try {
-      if (cs.contains('gb') || cs.contains('gbk') || cs.contains('gb2312') || cs.contains('gb18030')) {
+      if (cs.contains('gb') ||
+          cs.contains('gbk') ||
+          cs.contains('gb2312') ||
+          cs.contains('gb18030')) {
         return GbkDecoder.decode(bytes);
       }
       if (cs.contains('big5')) {

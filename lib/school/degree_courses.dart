@@ -31,11 +31,7 @@ import '../data/models.dart';
 
 /// 一条学位课记录。
 class DegreeCourse {
-  const DegreeCourse({
-    this.code,
-    required this.name,
-    this.credit,
-  });
+  const DegreeCourse({this.code, required this.name, this.credit});
 
   /// 课程代码。教务系统有时不给，可能为 null。
   final String? code;
@@ -46,10 +42,10 @@ class DegreeCourse {
   final double? credit;
 
   factory DegreeCourse.fromJson(Map<String, dynamic> j) => DegreeCourse(
-        code: (j['code'] as String?)?.trim(),
-        name: (j['name'] as String? ?? '').trim(),
-        credit: (j['credit'] as num?)?.toDouble(),
-      );
+    code: (j['code'] as String?)?.trim(),
+    name: (j['name'] as String? ?? '').trim(),
+    credit: (j['credit'] as num?)?.toDouble(),
+  );
 }
 
 /// 某个专业的一份培养方案。
@@ -70,14 +66,14 @@ class DegreeCoursePlan {
   final List<DegreeCourse> courses;
 
   factory DegreeCoursePlan.fromJson(Map<String, dynamic> j) => DegreeCoursePlan(
-        major: (j['major'] as String? ?? '').trim(),
-        college: (j['college'] as String?)?.trim(),
-        version: (j['version'] as String?)?.trim(),
-        courses: [
-          for (final c in (j['degreeCourses'] as List? ?? const []))
-            if (c is Map<String, dynamic>) DegreeCourse.fromJson(c),
-        ],
-      );
+    major: (j['major'] as String? ?? '').trim(),
+    college: (j['college'] as String?)?.trim(),
+    version: (j['version'] as String?)?.trim(),
+    courses: [
+      for (final c in (j['degreeCourses'] as List? ?? const []))
+        if (c is Map<String, dynamic>) DegreeCourse.fromJson(c),
+    ],
+  );
 }
 
 /// 已内置的学位课名单。

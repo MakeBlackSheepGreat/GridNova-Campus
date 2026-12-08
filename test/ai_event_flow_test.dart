@@ -42,12 +42,18 @@ void main() {
 
   test('「明天早上11点去东八抽签」整条链路：时间/地点/标题都对', () async {
     final now = DateTime.now();
-    final tomorrow = DateTime(now.year, now.month, now.day)
-        .add(const Duration(days: 1));
+    final tomorrow = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).add(const Duration(days: 1));
 
     final cmd = AiCommand.parse('明天早上11点去东八抽签', now: now);
     expect(cmd.kind, AiKind.createEvent);
-    expect(cmd.startAt, DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 11));
+    expect(
+      cmd.startAt,
+      DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 11),
+    );
     expect(cmd.location, '东八');
     expect(cmd.eventTitle, '抽签');
 

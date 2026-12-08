@@ -34,31 +34,188 @@ env:
   FLUTTER_VERSION: '3.41.5'
 
 jobs:
-  # ── 先跑测试，挂了就不必浪费构建机时 ──────────────────────
-  test:
-    name: Analyze & Test
+  # ══════════════════════════════════════════════════════════
+  # 测试流水线
+  # ══════════════════════════════════════════════════════════
+  #
+  # 分五条腿并行跑，全部通过才允许构建：
+  #
+  #   analyze     静态分析 + 凭证扫描
+  #   flutter-test  Dart VM 单测，4 分片并行
+  #   dart-package 包健康：格式化、依赖树、pub 完整性
+  #   android-jvm  Gradle JVM 单测（Kotlin 侧纯逻辑）
+  #   replay       记忆回放：用真实抓取快照喂解析器
+  #   runtime      运行时：Android 模拟器上真跑一遍界面
+  #
+  # 最后用 test 聚合，下游 build 只需要 needs: test。
+
+  analyze:
+    name: Analyze
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
-
       - name: 安装依赖
         run: flutter pub get
-
       - name: 静态分析
         run: flutter analyze
-
-      - name: 单元测试
-        run: flutter test --reporter expanded
-
       # 提交前凭证扫描，防止把 Cookie / AppID 之类的东西带进仓库
       - name: 凭证扫描
         run: python tools/check_secrets.py --all
+
+  flutter-test:
+    name: Flutter Test (shard ${{ matrix.shard }}/${{ matrix.total }})
+    runs-on: ubuntu-latest
+    strategy:
+      # 某一分片挂了，其它分片继续跑完——一次看到全部失败点，
+      # 比修一个重跑一次快。
+      fail-fast: false
+      matrix:
+        total: [4]
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: 安装依赖
+        run: flutter pub get
+      - name: 单元测试
+        run: >
+          flutter test
+          --total-shards ${{ matrix.total }}
+          --shard-index ${{ matrix.shard }}
+          --reporter expanded
+
+  dart-package:
+    name: Dart Package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: 安装依赖
+        run: flutter pub get
+      # 格式化是门。dart format 只动空白和换行，不改语义——
+      # 但格式不统一时 diff 里全是噪声，真正的改动看不见。
+      - name: 格式检查
+        run: dart format --output=none --set-exit-if-changed lib test integration_test
+      - name: 依赖树
+        run: flutter pub deps --style=compact
+      # 依赖过期只提示不阻塞——升级是独立的事，不该卡住发版。
+      - name: 依赖新鲜度
+        continue-on-error: true
+        run: flutter pub outdated
+
+  android-jvm:
+    name: Android JVM Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: 安装依赖
+        run: flutter pub get
+      - name: JVM 单测
+        working-directory: android
+        # -x compileFlutterBuildDebug：单测只需要 Kotlin 侧的类，
+        # 不需要把 Flutter 那一坨（含 llama.cpp 的 native 构建）编一遍。
+        # 不跳过的话要白等十几分钟，还会抢 .dart_tool 里的构建锁。
+        run: >
+          ./gradlew :app:testDebugUnitTest
+          --console=plain
+          -x compileFlutterBuildDebug
+          -x compileFlutterBuildRelease
+      - name: 上传测试报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-jvm-report
+          path: android/app/build/reports/tests/
+          if-no-files-found: ignore
+
+  replay:
+    name: Memory Replay
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: 安装依赖
+        run: flutter pub get
+      # 记忆回放：把真实从教务系统抓下来的页面喂给解析器，
+      # 校验解析结果。教务系统改版时，这里最先红。
+      #
+      # 单独立一条腿，不只是为了并行——更是为了让「解析器坏了」
+      # 和「别的地方坏了」在 CI 上能一眼分开。
+      - name: 回放抓取快照
+        run: >
+          flutter test
+          test/aexp_test.dart
+          test/calendar_test.dart
+          test/parser_test.dart
+          --reporter expanded
+
+  runtime:
+    name: Runtime (Android emulator)
+    runs-on: ubuntu-latest
+    # 模拟器要 KVM，只有 ubuntu runner 有。
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: 安装依赖
+        run: flutter pub get
+      # 单元测试跑在 Dart VM 上，永远碰不到真实渲染管线。
+      # 「玻璃顶栏黑乎乎」「切深色崩了」这类问题只有真跑起来才暴露。
+      - name: 在模拟器上跑运行时测试
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          # 首次启动模拟器很慢，给足时间。
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: flutter test integration_test/app_runtime_test.dart -d emulator-5554
+
+  # ── 聚合门：下游只认这一个 ────────────────────────────────
+  #
+  # 五条腿任何一条挂了，这里就挂，构建不会开始。
+  test:
+    name: All Tests
+    needs: [analyze, flutter-test, dart-package, android-jvm, replay, runtime]
+    runs-on: ubuntu-latest
+    steps:
+      - name: 全部通过
+        run: echo '静态分析、分片单测、包健康、JVM 单测、记忆回放、运行时全部通过'
 
   android:
     name: Android APK

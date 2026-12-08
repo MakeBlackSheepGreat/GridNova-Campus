@@ -43,10 +43,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   /// 考试页并进了成绩页（用分段切换），腾出的位置给 AI 精灵球。
   /// 顺序：课表 / 成绩 / [AI] / 综合 / 设置，AI 插在中间。
   static const _tabs = [
-    (label: '课表', icon: Icons.calendar_view_week_outlined, active: Icons.calendar_view_week_rounded),
-    (label: '成绩', icon: Icons.insights_outlined, active: Icons.insights_rounded),
+    (
+      label: '课表',
+      icon: Icons.calendar_view_week_outlined,
+      active: Icons.calendar_view_week_rounded,
+    ),
+    (
+      label: '成绩',
+      icon: Icons.insights_outlined,
+      active: Icons.insights_rounded,
+    ),
     (label: '综合', icon: Icons.apps_outlined, active: Icons.apps_rounded),
-    (label: '设置', icon: Icons.settings_outlined, active: Icons.settings_rounded),
+    (
+      label: '设置',
+      icon: Icons.settings_outlined,
+      active: Icons.settings_rounded,
+    ),
   ];
 
   @override
@@ -66,7 +78,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // 切到后台时立即锁定，避免他人拿到手机直接看到课表与成绩。
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
       context.read<AppState>().lock();
     }
   }
@@ -117,7 +130,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
   }
 
-
   /// 侧边导航栏（平板横屏 / 桌面）。
   ///
   /// 展开模式显示图标 + 文字，紧凑模式只显示图标。
@@ -135,8 +147,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         labelType: bp.railExtended
             ? NavigationRailLabelType.none
             : NavigationRailLabelType.all,
-        backgroundColor:
-            state.glassEffect ? Colors.transparent : null,
+        backgroundColor: state.glassEffect ? Colors.transparent : null,
         leading: bp.railExtended
             ? Padding(
                 padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
@@ -291,24 +302,27 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               content,
               if (navBar != null)
                 // 沉浸模式下底栏向下滑出屏幕。
-            //
-            // AnimatedSlide 而不是直接移除：滑出有过渡，用户能看出
-            // 是「隐藏」而不是「消失」。
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: IgnorePointer(
-                  ignoring: state.immersive,
-                  child: AnimatedSlide(
-                    duration: scaleDuration(const Duration(milliseconds: 200)),
-                    curve: Curves.easeOutCubic,
-                    offset:
-                        state.immersive ? const Offset(0, 1.4) : Offset.zero,
-                    child: navBar,
+                //
+                // AnimatedSlide 而不是直接移除：滑出有过渡，用户能看出
+                // 是「隐藏」而不是「消失」。
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: IgnorePointer(
+                    ignoring: state.immersive,
+                    child: AnimatedSlide(
+                      duration: scaleDuration(
+                        const Duration(milliseconds: 200),
+                      ),
+                      curve: Curves.easeOutCubic,
+                      offset: state.immersive
+                          ? const Offset(0, 1.4)
+                          : Offset.zero,
+                      child: navBar,
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
         ),
@@ -460,12 +474,19 @@ class _HeaderTitle extends StatelessWidget {
             profile.name?.isNotEmpty == true ? profile.name! : '课程表',
             style: AppTheme.titleLarge.copyWith(fontSize: 21),
           ),
-          if (profile.className?.isNotEmpty == true || profile.major?.isNotEmpty == true)
+          if (profile.className?.isNotEmpty == true ||
+              profile.major?.isNotEmpty == true)
             Padding(
               padding: const EdgeInsets.only(top: 2),
               child: Text(
-                [profile.className, profile.major].where((e) => e != null && e.isNotEmpty).join(' · '),
-                style: AppTheme.caption.copyWith(fontSize: 11, color: AppTheme.textTertiary),
+                [
+                  profile.className,
+                  profile.major,
+                ].where((e) => e != null && e.isNotEmpty).join(' · '),
+                style: AppTheme.caption.copyWith(
+                  fontSize: 11,
+                  color: AppTheme.textTertiary,
+                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -491,8 +512,9 @@ class _SyncBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final progress =
-        context.select<AppState, SyncProgress?>((s) => s.syncProgress);
+    final progress = context.select<AppState, SyncProgress?>(
+      (s) => s.syncProgress,
+    );
     if (progress == null) return const SizedBox.shrink();
     return Positioned(
       left: 12,
@@ -517,19 +539,29 @@ class _SyncBar extends StatelessWidget {
                   SizedBox(
                     width: 13,
                     height: 13,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.accent),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppTheme.accent,
+                    ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      progress.sourceLabel.isEmpty ? '正在同步' : progress.sourceLabel,
-                      style: AppTheme.body.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+                      progress.sourceLabel.isEmpty
+                          ? '正在同步'
+                          : progress.sourceLabel,
+                      style: AppTheme.body.copyWith(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                   if (progress.total > 1)
                     Text(
                       '${progress.index + 1}/${progress.total}',
-                      style: AppTheme.caption.copyWith(color: AppTheme.textTertiary),
+                      style: AppTheme.caption.copyWith(
+                        color: AppTheme.textTertiary,
+                      ),
                     ),
                 ],
               ),

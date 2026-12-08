@@ -20,9 +20,9 @@ import 'widgets/glass.dart';
 
 /// 打开玻璃质感设置页。
 Future<void> showGlassPage(BuildContext context) {
-  return Navigator.of(context).push(
-    MaterialPageRoute<void>(builder: (_) => const GlassPage()),
-  );
+  return Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => const GlassPage()));
 }
 
 class GlassPage extends StatelessWidget {
@@ -73,41 +73,43 @@ class _GlassBody extends StatelessWidget {
           const SizedBox(height: 14),
         ],
 
-        _Card(children: [
-          _Switch(
-            icon: Icons.blur_on_rounded,
-            title: '液态玻璃',
-            desc: '底栏与弹窗使用毛玻璃背景',
-            value: state.glassEffect,
-            onChanged: (v) => state.updateInteraction(glassEffect: v),
-          ),
-          if (state.glassEffect) ...[
-            const _Divider(),
-            _Slider(
-              icon: Icons.blur_linear_rounded,
-              title: '模糊强度',
-              desc: '数值越大越朦胧',
-              value: state.glassBlur,
-              min: 4,
-              max: 40,
-              divisions: 18,
-              display: state.glassBlur.toStringAsFixed(0),
-              onChanged: (v) => state.updateInteraction(glassBlur: v),
+        _Card(
+          children: [
+            _Switch(
+              icon: Icons.blur_on_rounded,
+              title: '液态玻璃',
+              desc: '底栏与弹窗使用毛玻璃背景',
+              value: state.glassEffect,
+              onChanged: (v) => state.updateInteraction(glassEffect: v),
             ),
-            const _Divider(),
-            _Slider(
-              icon: Icons.opacity_rounded,
-              title: '不透明度',
-              desc: '越低越透，能看见更多背景',
-              value: state.glassOpacity,
-              min: 0.3,
-              max: 1.0,
-              divisions: 14,
-              display: '${(state.glassOpacity * 100).toStringAsFixed(0)}%',
-              onChanged: (v) => state.updateInteraction(glassOpacity: v),
-            ),
+            if (state.glassEffect) ...[
+              const _Divider(),
+              _Slider(
+                icon: Icons.blur_linear_rounded,
+                title: '模糊强度',
+                desc: '数值越大越朦胧',
+                value: state.glassBlur,
+                min: 4,
+                max: 40,
+                divisions: 18,
+                display: state.glassBlur.toStringAsFixed(0),
+                onChanged: (v) => state.updateInteraction(glassBlur: v),
+              ),
+              const _Divider(),
+              _Slider(
+                icon: Icons.opacity_rounded,
+                title: '不透明度',
+                desc: '越低越透，能看见更多背景',
+                value: state.glassOpacity,
+                min: 0.3,
+                max: 1.0,
+                divisions: 14,
+                display: '${(state.glassOpacity * 100).toStringAsFixed(0)}%',
+                onChanged: (v) => state.updateInteraction(glassOpacity: v),
+              ),
+            ],
           ],
-        ]),
+        ),
 
         const SizedBox(height: 20),
         Container(
@@ -120,8 +122,11 @@ class _GlassBody extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.info_outline_rounded,
-                  size: 15, color: AppTheme.textTertiary),
+              Icon(
+                Icons.info_outline_rounded,
+                size: 15,
+                color: AppTheme.textTertiary,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -230,10 +235,7 @@ class _PreviewBgPainter extends CustomPainter {
         r,
         Paint()
           ..shader = RadialGradient(
-            colors: [
-              c.withValues(alpha: 0.52),
-              c.withValues(alpha: 0.0),
-            ],
+            colors: [c.withValues(alpha: 0.52), c.withValues(alpha: 0.0)],
           ).createShader(Rect.fromCircle(center: center, radius: r)),
       );
     }

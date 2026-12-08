@@ -35,15 +35,21 @@ void main() {
       final file = File('test/fixtures/calendar.pdf');
       final terms = parseCalendarPdf(file.readAsBytesSync());
       for (final t in terms) {
-        expect(t.startDate.weekday, DateTime.monday,
-            reason: '${t.semesterId} 的开学日 ${t.startDate} 不是周一');
+        expect(
+          t.startDate.weekday,
+          DateTime.monday,
+          reason: '${t.semesterId} 的开学日 ${t.startDate} 不是周一',
+        );
       }
     });
 
     test('空字节不会抛异常', () {
-      expect(parseCalendarPdf(File('test/fixtures/calendar.pdf')
-          .readAsBytesSync()
-          .sublist(0, 100)), isEmpty);
+      expect(
+        parseCalendarPdf(
+          File('test/fixtures/calendar.pdf').readAsBytesSync().sublist(0, 100),
+        ),
+        isEmpty,
+      );
     });
   });
 

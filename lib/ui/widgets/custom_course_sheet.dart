@@ -211,9 +211,7 @@ class _CustomCourseSheetState extends State<_CustomCourseSheet> {
                         : {for (var w = 1; w <= totalWeeks; w++) w};
                   }),
                   child: Text(
-                    _weeks.length == totalWeeks
-                        ? '清空'
-                        : '全选',
+                    _weeks.length == totalWeeks ? '清空' : '全选',
                     style: AppTheme.caption.copyWith(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
@@ -282,6 +280,7 @@ class _CustomCourseSheetState extends State<_CustomCourseSheet> {
     }
     return '已选 ${sorted.length} 周（${sorted.first}~${sorted.last} 之间）';
   }
+
   /// 把选中的节次换算成时间范围，让用户确认没选错。
   String _rangeHint(Schedule schedule) {
     final a = schedule.slotAt(_startSlot);
@@ -420,6 +419,7 @@ class _WeekPicker extends StatelessWidget {
     );
   }
 }
+
 class _Label extends StatelessWidget {
   const _Label(this.text);
   final String text;
@@ -465,7 +465,10 @@ class _Field extends StatelessWidget {
         ),
         filled: true,
         fillColor: AppTheme.surface,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 13),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 13,
+          vertical: 13,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(11),
           borderSide: BorderSide(color: AppTheme.outline),
@@ -569,7 +572,9 @@ class _CustomCourseManager extends StatelessWidget {
               child: Center(
                 child: Text(
                   '这个学期还没有自定义课程',
-                  style: AppTheme.caption.copyWith(color: AppTheme.textTertiary),
+                  style: AppTheme.caption.copyWith(
+                    color: AppTheme.textTertiary,
+                  ),
                 ),
               ),
             )
@@ -608,9 +613,11 @@ class _CustomCourseManager extends StatelessWidget {
                         if (!context.mounted) return;
                         ScaffoldMessenger.of(context)
                           ..hideCurrentSnackBar()
-                          ..showSnackBar(SnackBar(
-                            content: Text(ok ? '已删除「${c.name}」' : '删除失败'),
-                          ));
+                          ..showSnackBar(
+                            SnackBar(
+                              content: Text(ok ? '已删除「${c.name}」' : '删除失败'),
+                            ),
+                          );
                       },
                     ),
                   );

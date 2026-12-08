@@ -15,7 +15,6 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
-
 import '../core/campus_time.dart';
 import '../school/school.dart';
 import '../school/swust_school.dart';
@@ -67,13 +66,13 @@ class CustomThemeStyle {
   final double darkBias;
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'seed': seed,
-        'neutralChroma': neutralChroma,
-        'primaryChromaScale': primaryChromaScale,
-        'darkBias': darkBias,
-      };
+    'id': id,
+    'name': name,
+    'seed': seed,
+    'neutralChroma': neutralChroma,
+    'primaryChromaScale': primaryChromaScale,
+    'darkBias': darkBias,
+  };
 
   factory CustomThemeStyle.fromJson(Map<String, dynamic> json) =>
       CustomThemeStyle(
@@ -92,15 +91,14 @@ class CustomThemeStyle {
     double? neutralChroma,
     double? primaryChromaScale,
     double? darkBias,
-  }) =>
-      CustomThemeStyle(
-        id: id,
-        name: name ?? this.name,
-        seed: seed ?? this.seed,
-        neutralChroma: neutralChroma ?? this.neutralChroma,
-        primaryChromaScale: primaryChromaScale ?? this.primaryChromaScale,
-        darkBias: darkBias ?? this.darkBias,
-      );
+  }) => CustomThemeStyle(
+    id: id,
+    name: name ?? this.name,
+    seed: seed ?? this.seed,
+    neutralChroma: neutralChroma ?? this.neutralChroma,
+    primaryChromaScale: primaryChromaScale ?? this.primaryChromaScale,
+    darkBias: darkBias ?? this.darkBias,
+  );
 }
 
 class AppSettings {
@@ -501,243 +499,244 @@ class AppSettings {
     bool? calendarExportEnabled,
     String? calendarId,
     String? lastAutoSyncWeek,
-  }) =>
-      AppSettings(
-        activeSemesterId: activeSemesterId ?? this.activeSemesterId,
-        manualWeek: clearManualWeek ? null : (manualWeek ?? this.manualWeek),
-        showWeekend: showWeekend ?? this.showWeekend,
-        themeMode: themeMode ?? this.themeMode,
-        schedule: schedule ?? this.schedule,
-        fontScale: fontScale ?? this.fontScale,
-        courseFontSize: courseFontSize ?? this.courseFontSize,
-        locationFontSize: locationFontSize ?? this.locationFontSize,
-        showLocation: showLocation ?? this.showLocation,
-        showDivider: showDivider ?? this.showDivider,
-        cardOpacity: cardOpacity ?? this.cardOpacity,
-        onboardingSeen: onboardingSeen ?? this.onboardingSeen,
-        density: density ?? this.density,
-        columnGap: columnGap ?? this.columnGap,
-        showTimeInGutter: showTimeInGutter ?? this.showTimeInGutter,
-        showDateInWeekRow: showDateInWeekRow ?? this.showDateInWeekRow,
-        centerCardContent: centerCardContent ?? this.centerCardContent,
-        locationOnOwnLine: locationOnOwnLine ?? this.locationOnOwnLine,
-        mergeAdjacentSessions:
-            mergeAdjacentSessions ?? this.mergeAdjacentSessions,
-        showExamInTimetable: showExamInTimetable ?? this.showExamInTimetable,
-        showConflictBadge: showConflictBadge ?? this.showConflictBadge,
-        cardBorderWidth: cardBorderWidth ?? this.cardBorderWidth,
-        longTableMode: longTableMode ?? this.longTableMode,
-        showCustomCoursesOnly:
-            showCustomCoursesOnly ?? this.showCustomCoursesOnly,
-        coursePalette: coursePalette ?? this.coursePalette,
-        cardTextMode: cardTextMode ?? this.cardTextMode,
-        backgroundImagePath: clearBackgroundImage
-            ? null
-            : (backgroundImagePath ?? this.backgroundImagePath),
-        backgroundImageOpacity:
-            backgroundImageOpacity ?? this.backgroundImageOpacity,
-        backgroundImageBlur: backgroundImageBlur ?? this.backgroundImageBlur,
-        md3Theme: md3Theme ?? this.md3Theme,
-        customSeedColor: clearCustomSeed
-            ? null
-            : (customSeedColor ?? this.customSeedColor),
-        predictiveBack: predictiveBack ?? this.predictiveBack,
-        weekendDefaultFixed:
-            weekendDefaultFixed ?? this.weekendDefaultFixed,
-        customThemes: customThemes ?? this.customThemes,
-        activeCustomThemeId: clearActiveCustomTheme
-            ? null
-            : (activeCustomThemeId ?? this.activeCustomThemeId),
-        hapticFeedback: hapticFeedback ?? this.hapticFeedback,
-        hapticIntensity: hapticIntensity ?? this.hapticIntensity,
-        animationSpeed: animationSpeed ?? this.animationSpeed,
-        pageTransition: pageTransition ?? this.pageTransition,
-        glassEffect: glassEffect ?? this.glassEffect,
-        glassBlur: glassBlur ?? this.glassBlur,
-        glassOpacity: glassOpacity ?? this.glassOpacity,
-        swipeThreshold: swipeThreshold ?? this.swipeThreshold,
-        bounceEffect: bounceEffect ?? this.bounceEffect,
-        longPressMenu: longPressMenu ?? this.longPressMenu,
-        pullToRefresh: pullToRefresh ?? this.pullToRefresh,
-        immersiveOnTap: immersiveOnTap ?? this.immersiveOnTap,
-        migrationVersion: migrationVersion ?? this.migrationVersion,
-        aiEngine: aiEngine ?? this.aiEngine,
-        mcpPort: mcpPort ?? this.mcpPort,
-        mcpAllowLan: mcpAllowLan ?? this.mcpAllowLan,        longPressVoice: longPressVoice ?? this.longPressVoice,
-        showScrollIndicator: showScrollIndicator ?? this.showScrollIndicator,
-        notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
-        notifyBeforeMinutes: notifyBeforeMinutes ?? this.notifyBeforeMinutes,
-        notifyOnExamDay: notifyOnExamDay ?? this.notifyOnExamDay,
-        notifyExamBeforeMinutes: notifyExamBeforeMinutes ?? this.notifyExamBeforeMinutes,
-        quietHoursEnabled: quietHoursEnabled ?? this.quietHoursEnabled,
-        quietHoursStart: quietHoursStart ?? this.quietHoursStart,
-        quietHoursEnd: quietHoursEnd ?? this.quietHoursEnd,
-        exactAlarmEnabled: exactAlarmEnabled ?? this.exactAlarmEnabled,
-        batteryOptimizationIgnored: batteryOptimizationIgnored ?? this.batteryOptimizationIgnored,
-        liveUpdatesEnabled: liveUpdatesEnabled ?? this.liveUpdatesEnabled,
-        calendarExportEnabled: calendarExportEnabled ?? this.calendarExportEnabled,
-        calendarId: calendarId ?? this.calendarId,
-        lastAutoSyncWeek: lastAutoSyncWeek ?? this.lastAutoSyncWeek,
-      );
+  }) => AppSettings(
+    activeSemesterId: activeSemesterId ?? this.activeSemesterId,
+    manualWeek: clearManualWeek ? null : (manualWeek ?? this.manualWeek),
+    showWeekend: showWeekend ?? this.showWeekend,
+    themeMode: themeMode ?? this.themeMode,
+    schedule: schedule ?? this.schedule,
+    fontScale: fontScale ?? this.fontScale,
+    courseFontSize: courseFontSize ?? this.courseFontSize,
+    locationFontSize: locationFontSize ?? this.locationFontSize,
+    showLocation: showLocation ?? this.showLocation,
+    showDivider: showDivider ?? this.showDivider,
+    cardOpacity: cardOpacity ?? this.cardOpacity,
+    onboardingSeen: onboardingSeen ?? this.onboardingSeen,
+    density: density ?? this.density,
+    columnGap: columnGap ?? this.columnGap,
+    showTimeInGutter: showTimeInGutter ?? this.showTimeInGutter,
+    showDateInWeekRow: showDateInWeekRow ?? this.showDateInWeekRow,
+    centerCardContent: centerCardContent ?? this.centerCardContent,
+    locationOnOwnLine: locationOnOwnLine ?? this.locationOnOwnLine,
+    mergeAdjacentSessions: mergeAdjacentSessions ?? this.mergeAdjacentSessions,
+    showExamInTimetable: showExamInTimetable ?? this.showExamInTimetable,
+    showConflictBadge: showConflictBadge ?? this.showConflictBadge,
+    cardBorderWidth: cardBorderWidth ?? this.cardBorderWidth,
+    longTableMode: longTableMode ?? this.longTableMode,
+    showCustomCoursesOnly: showCustomCoursesOnly ?? this.showCustomCoursesOnly,
+    coursePalette: coursePalette ?? this.coursePalette,
+    cardTextMode: cardTextMode ?? this.cardTextMode,
+    backgroundImagePath: clearBackgroundImage
+        ? null
+        : (backgroundImagePath ?? this.backgroundImagePath),
+    backgroundImageOpacity:
+        backgroundImageOpacity ?? this.backgroundImageOpacity,
+    backgroundImageBlur: backgroundImageBlur ?? this.backgroundImageBlur,
+    md3Theme: md3Theme ?? this.md3Theme,
+    customSeedColor: clearCustomSeed
+        ? null
+        : (customSeedColor ?? this.customSeedColor),
+    predictiveBack: predictiveBack ?? this.predictiveBack,
+    weekendDefaultFixed: weekendDefaultFixed ?? this.weekendDefaultFixed,
+    customThemes: customThemes ?? this.customThemes,
+    activeCustomThemeId: clearActiveCustomTheme
+        ? null
+        : (activeCustomThemeId ?? this.activeCustomThemeId),
+    hapticFeedback: hapticFeedback ?? this.hapticFeedback,
+    hapticIntensity: hapticIntensity ?? this.hapticIntensity,
+    animationSpeed: animationSpeed ?? this.animationSpeed,
+    pageTransition: pageTransition ?? this.pageTransition,
+    glassEffect: glassEffect ?? this.glassEffect,
+    glassBlur: glassBlur ?? this.glassBlur,
+    glassOpacity: glassOpacity ?? this.glassOpacity,
+    swipeThreshold: swipeThreshold ?? this.swipeThreshold,
+    bounceEffect: bounceEffect ?? this.bounceEffect,
+    longPressMenu: longPressMenu ?? this.longPressMenu,
+    pullToRefresh: pullToRefresh ?? this.pullToRefresh,
+    immersiveOnTap: immersiveOnTap ?? this.immersiveOnTap,
+    migrationVersion: migrationVersion ?? this.migrationVersion,
+    aiEngine: aiEngine ?? this.aiEngine,
+    mcpPort: mcpPort ?? this.mcpPort,
+    mcpAllowLan: mcpAllowLan ?? this.mcpAllowLan,
+    longPressVoice: longPressVoice ?? this.longPressVoice,
+    showScrollIndicator: showScrollIndicator ?? this.showScrollIndicator,
+    notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
+    notifyBeforeMinutes: notifyBeforeMinutes ?? this.notifyBeforeMinutes,
+    notifyOnExamDay: notifyOnExamDay ?? this.notifyOnExamDay,
+    notifyExamBeforeMinutes:
+        notifyExamBeforeMinutes ?? this.notifyExamBeforeMinutes,
+    quietHoursEnabled: quietHoursEnabled ?? this.quietHoursEnabled,
+    quietHoursStart: quietHoursStart ?? this.quietHoursStart,
+    quietHoursEnd: quietHoursEnd ?? this.quietHoursEnd,
+    exactAlarmEnabled: exactAlarmEnabled ?? this.exactAlarmEnabled,
+    batteryOptimizationIgnored:
+        batteryOptimizationIgnored ?? this.batteryOptimizationIgnored,
+    liveUpdatesEnabled: liveUpdatesEnabled ?? this.liveUpdatesEnabled,
+    calendarExportEnabled: calendarExportEnabled ?? this.calendarExportEnabled,
+    calendarId: calendarId ?? this.calendarId,
+    lastAutoSyncWeek: lastAutoSyncWeek ?? this.lastAutoSyncWeek,
+  );
 
   Map<String, dynamic> toJson() => {
-        'activeSemesterId': activeSemesterId,
-        'manualWeek': manualWeek,
-        'showWeekend': showWeekend,
-        'themeMode': themeMode,
-        'schedule': schedule.toJson(),
-        'density': density,
-        'fontScale': fontScale,
-        'courseFontSize': courseFontSize,
-        'locationFontSize': locationFontSize,
-        'showLocation': showLocation,
-        'showDivider': showDivider,
-        'cardOpacity': cardOpacity,
-        'onboardingSeen': onboardingSeen,
-        'columnGap': columnGap,
-        'showTimeInGutter': showTimeInGutter,
-        'showDateInWeekRow': showDateInWeekRow,
-        'centerCardContent': centerCardContent,
-        'locationOnOwnLine': locationOnOwnLine,
-        'mergeAdjacentSessions': mergeAdjacentSessions,
-        'showExamInTimetable': showExamInTimetable,
-        'showConflictBadge': showConflictBadge,
-        'cardBorderWidth': cardBorderWidth,
-        'longTableMode': longTableMode,
-        'showCustomCoursesOnly': showCustomCoursesOnly,
-        'coursePalette': coursePalette,
-        'cardTextMode': cardTextMode,
-        'backgroundImagePath': backgroundImagePath,
-        'backgroundImageOpacity': backgroundImageOpacity,
-        'backgroundImageBlur': backgroundImageBlur,
-        'md3Theme': md3Theme,
-        'customSeedColor': customSeedColor,
-        'predictiveBack': predictiveBack,
-        'weekendDefaultFixed': weekendDefaultFixed,
-        'customThemes': customThemes.map((e) => e.toJson()).toList(),
-        'activeCustomThemeId': activeCustomThemeId,
-        'hapticFeedback': hapticFeedback,
-        'hapticIntensity': hapticIntensity,
-        'animationSpeed': animationSpeed,
-        'pageTransition': pageTransition,
-        'glassEffect': glassEffect,
-        'glassBlur': glassBlur,
-        'glassOpacity': glassOpacity,
-        'swipeThreshold': swipeThreshold,
-        'bounceEffect': bounceEffect,
-        'longPressMenu': longPressMenu,
-        'pullToRefresh': pullToRefresh,
-        'immersiveOnTap': immersiveOnTap,
-        'migrationVersion': migrationVersion,
-        'aiEngine': aiEngine,
-        'mcpPort': mcpPort,
-        'mcpAllowLan': mcpAllowLan,
-        'longPressVoice': longPressVoice,
-        'showScrollIndicator': showScrollIndicator,
-        'notificationsEnabled': notificationsEnabled,
-        'notifyBeforeMinutes': notifyBeforeMinutes,
-        'notifyOnExamDay': notifyOnExamDay,
-        'notifyExamBeforeMinutes': notifyExamBeforeMinutes,
-        'quietHoursEnabled': quietHoursEnabled,
-        'quietHoursStart': quietHoursStart,
-        'quietHoursEnd': quietHoursEnd,
-        'exactAlarmEnabled': exactAlarmEnabled,
-        'batteryOptimizationIgnored': batteryOptimizationIgnored,
-        'liveUpdatesEnabled': liveUpdatesEnabled,
-        'calendarExportEnabled': calendarExportEnabled,
-        'calendarId': calendarId,
-        'lastAutoSyncWeek': lastAutoSyncWeek,
-      };
+    'activeSemesterId': activeSemesterId,
+    'manualWeek': manualWeek,
+    'showWeekend': showWeekend,
+    'themeMode': themeMode,
+    'schedule': schedule.toJson(),
+    'density': density,
+    'fontScale': fontScale,
+    'courseFontSize': courseFontSize,
+    'locationFontSize': locationFontSize,
+    'showLocation': showLocation,
+    'showDivider': showDivider,
+    'cardOpacity': cardOpacity,
+    'onboardingSeen': onboardingSeen,
+    'columnGap': columnGap,
+    'showTimeInGutter': showTimeInGutter,
+    'showDateInWeekRow': showDateInWeekRow,
+    'centerCardContent': centerCardContent,
+    'locationOnOwnLine': locationOnOwnLine,
+    'mergeAdjacentSessions': mergeAdjacentSessions,
+    'showExamInTimetable': showExamInTimetable,
+    'showConflictBadge': showConflictBadge,
+    'cardBorderWidth': cardBorderWidth,
+    'longTableMode': longTableMode,
+    'showCustomCoursesOnly': showCustomCoursesOnly,
+    'coursePalette': coursePalette,
+    'cardTextMode': cardTextMode,
+    'backgroundImagePath': backgroundImagePath,
+    'backgroundImageOpacity': backgroundImageOpacity,
+    'backgroundImageBlur': backgroundImageBlur,
+    'md3Theme': md3Theme,
+    'customSeedColor': customSeedColor,
+    'predictiveBack': predictiveBack,
+    'weekendDefaultFixed': weekendDefaultFixed,
+    'customThemes': customThemes.map((e) => e.toJson()).toList(),
+    'activeCustomThemeId': activeCustomThemeId,
+    'hapticFeedback': hapticFeedback,
+    'hapticIntensity': hapticIntensity,
+    'animationSpeed': animationSpeed,
+    'pageTransition': pageTransition,
+    'glassEffect': glassEffect,
+    'glassBlur': glassBlur,
+    'glassOpacity': glassOpacity,
+    'swipeThreshold': swipeThreshold,
+    'bounceEffect': bounceEffect,
+    'longPressMenu': longPressMenu,
+    'pullToRefresh': pullToRefresh,
+    'immersiveOnTap': immersiveOnTap,
+    'migrationVersion': migrationVersion,
+    'aiEngine': aiEngine,
+    'mcpPort': mcpPort,
+    'mcpAllowLan': mcpAllowLan,
+    'longPressVoice': longPressVoice,
+    'showScrollIndicator': showScrollIndicator,
+    'notificationsEnabled': notificationsEnabled,
+    'notifyBeforeMinutes': notifyBeforeMinutes,
+    'notifyOnExamDay': notifyOnExamDay,
+    'notifyExamBeforeMinutes': notifyExamBeforeMinutes,
+    'quietHoursEnabled': quietHoursEnabled,
+    'quietHoursStart': quietHoursStart,
+    'quietHoursEnd': quietHoursEnd,
+    'exactAlarmEnabled': exactAlarmEnabled,
+    'batteryOptimizationIgnored': batteryOptimizationIgnored,
+    'liveUpdatesEnabled': liveUpdatesEnabled,
+    'calendarExportEnabled': calendarExportEnabled,
+    'calendarId': calendarId,
+    'lastAutoSyncWeek': lastAutoSyncWeek,
+  };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
-        activeSemesterId: json['activeSemesterId'] as String? ?? '',
-        manualWeek: (json['manualWeek'] as num?)?.toInt(),
-        showWeekend: json['showWeekend'] as bool? ?? true,
-        themeMode: json['themeMode'] as String? ?? 'light',
-        // accentColor 是 v2.0 之前的字段，现在颜色完全由 MD3 色板决定。
-        // 老保险库里仍有这个 key，读到这里直接丢弃，不报错。
-        // 缺 schedule 字段时用学校档案里的默认作息。
-        //
-        // 这里是数据层，拿不到 AppState，所以直接问注册表要
-        // 当前学校（默认西科）的作息——比写死 Schedule.swust 好，
-        // 将来换学校时只有这一处需要跟着改档案即可。
-        //
-        // registerBuiltinSchools() 是幂等的，重复调用无副作用；
-        // 在反序列化前调一次，避免「读数据时注册表还是空的」。
-        schedule: json['schedule'] == null
-            ? _defaultSchedule()
-            : Schedule.fromJson((json['schedule'] as Map).cast<String, dynamic>()),
-        density: json['density'] as String? ?? 'standard',
-        fontScale: (json['fontScale'] as num?)?.toDouble() ?? 1.0,
-        courseFontSize: (json['courseFontSize'] as num?)?.toDouble() ?? 11.0,
-        locationFontSize: (json['locationFontSize'] as num?)?.toDouble() ?? 9.5,
-        showLocation: json['showLocation'] as bool? ?? true,
-        showDivider: json['showDivider'] as bool? ?? true,
-        cardOpacity: (json['cardOpacity'] as num?)?.toDouble() ?? 1.0,
-        onboardingSeen: json['onboardingSeen'] as bool? ?? false,
-        columnGap: (json['columnGap'] as num?)?.toDouble() ?? 2.0,
-        showTimeInGutter: json['showTimeInGutter'] as bool? ?? true,
-        showDateInWeekRow: json['showDateInWeekRow'] as bool? ?? true,
-        centerCardContent: json['centerCardContent'] as bool? ?? true,
-        locationOnOwnLine: json['locationOnOwnLine'] as bool? ?? true,
-        mergeAdjacentSessions:
-            json['mergeAdjacentSessions'] as bool? ?? false,
-        showExamInTimetable: json['showExamInTimetable'] as bool? ?? true,
-        showConflictBadge: json['showConflictBadge'] as bool? ?? true,
-        cardBorderWidth: (json['cardBorderWidth'] as num?)?.toDouble() ?? 1.3,
-        longTableMode: json['longTableMode'] as bool? ?? false,
-        showCustomCoursesOnly:
-            json['showCustomCoursesOnly'] as bool? ?? false,
-        coursePalette: json['coursePalette'] as String? ?? 'standard',
-        cardTextMode: json['cardTextMode'] as String? ?? 'auto',
-        backgroundImagePath: json['backgroundImagePath'] as String?,
-        backgroundImageOpacity:
-            (json['backgroundImageOpacity'] as num?)?.toDouble() ?? 0.18,
-        backgroundImageBlur:
-            (json['backgroundImageBlur'] as num?)?.toDouble() ?? 0.0,
-        md3Theme: json['md3Theme'] as String? ?? 'defaultBlue',
-        customSeedColor: (json['customSeedColor'] as num?)?.toInt(),
-        predictiveBack: json['predictiveBack'] as bool? ?? true,
-        weekendDefaultFixed:
-            json['weekendDefaultFixed'] as bool? ?? false,
-        customThemes: (json['customThemes'] as List?)
-                ?.map((e) =>
-                    CustomThemeStyle.fromJson((e as Map).cast<String, dynamic>()))
-                .toList() ??
-            const [],
-        activeCustomThemeId: json['activeCustomThemeId'] as String?,
-        hapticFeedback: json['hapticFeedback'] as bool? ?? true,
-        hapticIntensity: (json['hapticIntensity'] as num?)?.toDouble() ?? 0.5,
-        animationSpeed: (json['animationSpeed'] as num?)?.toDouble() ?? 1.0,
-        pageTransition: json['pageTransition'] as String? ?? 'slide',
-        glassEffect: json['glassEffect'] as bool? ?? true,
-        glassBlur: (json['glassBlur'] as num?)?.toDouble() ?? 20.0,
-        glassOpacity: (json['glassOpacity'] as num?)?.toDouble() ?? 0.78,
-        swipeThreshold: (json['swipeThreshold'] as num?)?.toDouble() ?? 200.0,
-        bounceEffect: json['bounceEffect'] as bool? ?? true,
-        longPressMenu: json['longPressMenu'] as bool? ?? true,
-        pullToRefresh: json['pullToRefresh'] as bool? ?? true,
-        immersiveOnTap: json['immersiveOnTap'] as bool? ?? false,
-        migrationVersion: json['migrationVersion'] as int? ?? 0,
-        aiEngine: json['aiEngine'] as String? ?? 'rules',
-        mcpPort: (json['mcpPort'] as num?)?.toInt() ?? 8765,
-        mcpAllowLan: json['mcpAllowLan'] as bool? ?? false,
-        longPressVoice: json['longPressVoice'] as bool? ?? true,
-        showScrollIndicator: json['showScrollIndicator'] as bool? ?? true,
-        notificationsEnabled: json['notificationsEnabled'] as bool? ?? false,
-        notifyBeforeMinutes: (json['notifyBeforeMinutes'] as num?)?.toInt() ?? 20,
-        notifyOnExamDay: json['notifyOnExamDay'] as bool? ?? true,
-        notifyExamBeforeMinutes: (json['notifyExamBeforeMinutes'] as num?)?.toInt() ?? 60,
-        quietHoursEnabled: json['quietHoursEnabled'] as bool? ?? false,
-        quietHoursStart: (json['quietHoursStart'] as num?)?.toInt() ?? 23,
-        quietHoursEnd: (json['quietHoursEnd'] as num?)?.toInt() ?? 7,
-        exactAlarmEnabled: json['exactAlarmEnabled'] as bool? ?? false,
-        batteryOptimizationIgnored: json['batteryOptimizationIgnored'] as bool? ?? false,
-        liveUpdatesEnabled: json['liveUpdatesEnabled'] as bool? ?? true,
-        calendarExportEnabled: json['calendarExportEnabled'] as bool? ?? false,
-        calendarId: json['calendarId'] as String?,
-        lastAutoSyncWeek: json['lastAutoSyncWeek'] as String?,
-      );
+    activeSemesterId: json['activeSemesterId'] as String? ?? '',
+    manualWeek: (json['manualWeek'] as num?)?.toInt(),
+    showWeekend: json['showWeekend'] as bool? ?? true,
+    themeMode: json['themeMode'] as String? ?? 'light',
+    // accentColor 是 v2.0 之前的字段，现在颜色完全由 MD3 色板决定。
+    // 老保险库里仍有这个 key，读到这里直接丢弃，不报错。
+    // 缺 schedule 字段时用学校档案里的默认作息。
+    //
+    // 这里是数据层，拿不到 AppState，所以直接问注册表要
+    // 当前学校（默认西科）的作息——比写死 Schedule.swust 好，
+    // 将来换学校时只有这一处需要跟着改档案即可。
+    //
+    // registerBuiltinSchools() 是幂等的，重复调用无副作用；
+    // 在反序列化前调一次，避免「读数据时注册表还是空的」。
+    schedule: json['schedule'] == null
+        ? _defaultSchedule()
+        : Schedule.fromJson((json['schedule'] as Map).cast<String, dynamic>()),
+    density: json['density'] as String? ?? 'standard',
+    fontScale: (json['fontScale'] as num?)?.toDouble() ?? 1.0,
+    courseFontSize: (json['courseFontSize'] as num?)?.toDouble() ?? 11.0,
+    locationFontSize: (json['locationFontSize'] as num?)?.toDouble() ?? 9.5,
+    showLocation: json['showLocation'] as bool? ?? true,
+    showDivider: json['showDivider'] as bool? ?? true,
+    cardOpacity: (json['cardOpacity'] as num?)?.toDouble() ?? 1.0,
+    onboardingSeen: json['onboardingSeen'] as bool? ?? false,
+    columnGap: (json['columnGap'] as num?)?.toDouble() ?? 2.0,
+    showTimeInGutter: json['showTimeInGutter'] as bool? ?? true,
+    showDateInWeekRow: json['showDateInWeekRow'] as bool? ?? true,
+    centerCardContent: json['centerCardContent'] as bool? ?? true,
+    locationOnOwnLine: json['locationOnOwnLine'] as bool? ?? true,
+    mergeAdjacentSessions: json['mergeAdjacentSessions'] as bool? ?? false,
+    showExamInTimetable: json['showExamInTimetable'] as bool? ?? true,
+    showConflictBadge: json['showConflictBadge'] as bool? ?? true,
+    cardBorderWidth: (json['cardBorderWidth'] as num?)?.toDouble() ?? 1.3,
+    longTableMode: json['longTableMode'] as bool? ?? false,
+    showCustomCoursesOnly: json['showCustomCoursesOnly'] as bool? ?? false,
+    coursePalette: json['coursePalette'] as String? ?? 'standard',
+    cardTextMode: json['cardTextMode'] as String? ?? 'auto',
+    backgroundImagePath: json['backgroundImagePath'] as String?,
+    backgroundImageOpacity:
+        (json['backgroundImageOpacity'] as num?)?.toDouble() ?? 0.18,
+    backgroundImageBlur:
+        (json['backgroundImageBlur'] as num?)?.toDouble() ?? 0.0,
+    md3Theme: json['md3Theme'] as String? ?? 'defaultBlue',
+    customSeedColor: (json['customSeedColor'] as num?)?.toInt(),
+    predictiveBack: json['predictiveBack'] as bool? ?? true,
+    weekendDefaultFixed: json['weekendDefaultFixed'] as bool? ?? false,
+    customThemes:
+        (json['customThemes'] as List?)
+            ?.map(
+              (e) =>
+                  CustomThemeStyle.fromJson((e as Map).cast<String, dynamic>()),
+            )
+            .toList() ??
+        const [],
+    activeCustomThemeId: json['activeCustomThemeId'] as String?,
+    hapticFeedback: json['hapticFeedback'] as bool? ?? true,
+    hapticIntensity: (json['hapticIntensity'] as num?)?.toDouble() ?? 0.5,
+    animationSpeed: (json['animationSpeed'] as num?)?.toDouble() ?? 1.0,
+    pageTransition: json['pageTransition'] as String? ?? 'slide',
+    glassEffect: json['glassEffect'] as bool? ?? true,
+    glassBlur: (json['glassBlur'] as num?)?.toDouble() ?? 20.0,
+    glassOpacity: (json['glassOpacity'] as num?)?.toDouble() ?? 0.78,
+    swipeThreshold: (json['swipeThreshold'] as num?)?.toDouble() ?? 200.0,
+    bounceEffect: json['bounceEffect'] as bool? ?? true,
+    longPressMenu: json['longPressMenu'] as bool? ?? true,
+    pullToRefresh: json['pullToRefresh'] as bool? ?? true,
+    immersiveOnTap: json['immersiveOnTap'] as bool? ?? false,
+    migrationVersion: json['migrationVersion'] as int? ?? 0,
+    aiEngine: json['aiEngine'] as String? ?? 'rules',
+    mcpPort: (json['mcpPort'] as num?)?.toInt() ?? 8765,
+    mcpAllowLan: json['mcpAllowLan'] as bool? ?? false,
+    longPressVoice: json['longPressVoice'] as bool? ?? true,
+    showScrollIndicator: json['showScrollIndicator'] as bool? ?? true,
+    notificationsEnabled: json['notificationsEnabled'] as bool? ?? false,
+    notifyBeforeMinutes: (json['notifyBeforeMinutes'] as num?)?.toInt() ?? 20,
+    notifyOnExamDay: json['notifyOnExamDay'] as bool? ?? true,
+    notifyExamBeforeMinutes:
+        (json['notifyExamBeforeMinutes'] as num?)?.toInt() ?? 60,
+    quietHoursEnabled: json['quietHoursEnabled'] as bool? ?? false,
+    quietHoursStart: (json['quietHoursStart'] as num?)?.toInt() ?? 23,
+    quietHoursEnd: (json['quietHoursEnd'] as num?)?.toInt() ?? 7,
+    exactAlarmEnabled: json['exactAlarmEnabled'] as bool? ?? false,
+    batteryOptimizationIgnored:
+        json['batteryOptimizationIgnored'] as bool? ?? false,
+    liveUpdatesEnabled: json['liveUpdatesEnabled'] as bool? ?? true,
+    calendarExportEnabled: json['calendarExportEnabled'] as bool? ?? false,
+    calendarId: json['calendarId'] as String?,
+    lastAutoSyncWeek: json['lastAutoSyncWeek'] as String?,
+  );
 }
 
 /// 保险库内的完整文档。
@@ -756,16 +755,16 @@ class VaultDocument {
     List<PlanRequirement>? planRequirements,
     List<CalendarEvent>? calendarEvents,
     AppSettings? settings,
-  })  : sources = sources ?? <SourceAccount>[],
-        semesters = semesters ?? <Semester>[],
-        courses = courses ?? <Course>[],
-        sessions = sessions ?? <CourseSession>[],
-        grades = grades ?? <GradeRecord>[],
-        exams = exams ?? <ExamRecord>[],
-        planCourses = planCourses ?? <PlanCourse>[],
-        planRequirements = planRequirements ?? <PlanRequirement>[],
-        calendarEvents = calendarEvents ?? <CalendarEvent>[],
-        settings = settings ?? const AppSettings();
+  }) : sources = sources ?? <SourceAccount>[],
+       semesters = semesters ?? <Semester>[],
+       courses = courses ?? <Course>[],
+       sessions = sessions ?? <CourseSession>[],
+       grades = grades ?? <GradeRecord>[],
+       exams = exams ?? <ExamRecord>[],
+       planCourses = planCourses ?? <PlanCourse>[],
+       planRequirements = planRequirements ?? <PlanRequirement>[],
+       calendarEvents = calendarEvents ?? <CalendarEvent>[],
+       settings = settings ?? const AppSettings();
 
   final int schemaVersion;
   StudentProfile profile;
@@ -794,7 +793,8 @@ class VaultDocument {
 
   AppSettings settings;
 
-  bool get isFirstRun => sources.isEmpty && courses.isEmpty && semesters.isEmpty;
+  bool get isFirstRun =>
+      sources.isEmpty && courses.isEmpty && semesters.isEmpty;
 
   /// 当期学期。
   Semester? get activeSemester {
@@ -804,52 +804,66 @@ class VaultDocument {
       if (s.id == id) return s;
     }
     // 没有指定则取最近开学的一个。
-    final sorted = [...semesters]..sort((a, b) => b.startDate.compareTo(a.startDate));
+    final sorted = [...semesters]
+      ..sort((a, b) => b.startDate.compareTo(a.startDate));
     return sorted.first;
   }
 
   Map<String, dynamic> toJson() => {
-        'schemaVersion': schemaVersion,
-        'profile': profile.toJson(),
-        'campus': campus.toJson(),
-        'sources': sources.map((e) => e.toJson()).toList(),
-        'semesters': semesters.map((e) => e.toJson()).toList(),
-        'courses': courses.map((e) => e.toJson()).toList(),
-        'sessions': sessions.map((e) => e.toJson()).toList(),
-        'grades': grades.map((e) => e.toJson()).toList(),
-        'exams': exams.map((e) => e.toJson()).toList(),
-        'planCourses': planCourses.map((e) => e.toJson()).toList(),
-        'planRequirements': planRequirements.map((e) => e.toJson()).toList(),
-        'calendarEvents': calendarEvents.map((e) => e.toJson()).toList(),
-        'settings': settings.toJson(),
-      };
+    'schemaVersion': schemaVersion,
+    'profile': profile.toJson(),
+    'campus': campus.toJson(),
+    'sources': sources.map((e) => e.toJson()).toList(),
+    'semesters': semesters.map((e) => e.toJson()).toList(),
+    'courses': courses.map((e) => e.toJson()).toList(),
+    'sessions': sessions.map((e) => e.toJson()).toList(),
+    'grades': grades.map((e) => e.toJson()).toList(),
+    'exams': exams.map((e) => e.toJson()).toList(),
+    'planCourses': planCourses.map((e) => e.toJson()).toList(),
+    'planRequirements': planRequirements.map((e) => e.toJson()).toList(),
+    'calendarEvents': calendarEvents.map((e) => e.toJson()).toList(),
+    'settings': settings.toJson(),
+  };
 
   factory VaultDocument.fromJson(Map<String, dynamic> json) => VaultDocument(
-        schemaVersion: (json['schemaVersion'] as num?)?.toInt() ?? 1,
-        profile: json['profile'] == null
-            ? const StudentProfile()
-            : StudentProfile.fromJson((json['profile'] as Map).cast<String, dynamic>()),
-        campus: json['campus'] == null
-            ? const CampusAccount()
-            : CampusAccount.fromJson((json['campus'] as Map).cast<String, dynamic>()),
-        sources: _list(json['sources']).map((e) => SourceAccount.fromJson(e)).toList(),
-        semesters: _list(json['semesters']).map((e) => Semester.fromJson(e)).toList(),
-        courses: _list(json['courses']).map((e) => Course.fromJson(e)).toList(),
-        sessions: _list(json['sessions']).map((e) => CourseSession.fromJson(e)).toList(),
-        grades: _list(json['grades']).map((e) => GradeRecord.fromJson(e)).toList(),
-        exams: _list(json['exams']).map((e) => ExamRecord.fromJson(e)).toList(),
-        planCourses:
-            _list(json['planCourses']).map((e) => PlanCourse.fromJson(e)).toList(),
-        planRequirements: _list(json['planRequirements'])
-            .map((e) => PlanRequirement.fromJson(e))
-            .toList(),
-        calendarEvents: _list(json['calendarEvents'])
-            .map((e) => CalendarEvent.fromJson(e))
-            .toList(),
-        settings: json['settings'] == null
-            ? const AppSettings()
-            : AppSettings.fromJson((json['settings'] as Map).cast<String, dynamic>()),
-      );
+    schemaVersion: (json['schemaVersion'] as num?)?.toInt() ?? 1,
+    profile: json['profile'] == null
+        ? const StudentProfile()
+        : StudentProfile.fromJson(
+            (json['profile'] as Map).cast<String, dynamic>(),
+          ),
+    campus: json['campus'] == null
+        ? const CampusAccount()
+        : CampusAccount.fromJson(
+            (json['campus'] as Map).cast<String, dynamic>(),
+          ),
+    sources: _list(
+      json['sources'],
+    ).map((e) => SourceAccount.fromJson(e)).toList(),
+    semesters: _list(
+      json['semesters'],
+    ).map((e) => Semester.fromJson(e)).toList(),
+    courses: _list(json['courses']).map((e) => Course.fromJson(e)).toList(),
+    sessions: _list(
+      json['sessions'],
+    ).map((e) => CourseSession.fromJson(e)).toList(),
+    grades: _list(json['grades']).map((e) => GradeRecord.fromJson(e)).toList(),
+    exams: _list(json['exams']).map((e) => ExamRecord.fromJson(e)).toList(),
+    planCourses: _list(
+      json['planCourses'],
+    ).map((e) => PlanCourse.fromJson(e)).toList(),
+    planRequirements: _list(
+      json['planRequirements'],
+    ).map((e) => PlanRequirement.fromJson(e)).toList(),
+    calendarEvents: _list(
+      json['calendarEvents'],
+    ).map((e) => CalendarEvent.fromJson(e)).toList(),
+    settings: json['settings'] == null
+        ? const AppSettings()
+        : AppSettings.fromJson(
+            (json['settings'] as Map).cast<String, dynamic>(),
+          ),
+  );
 
   static List<Map<String, dynamic>> _list(dynamic raw) {
     if (raw is! List) return const [];
@@ -858,8 +872,8 @@ class VaultDocument {
 
   /// 深拷贝（用于撤销/回滚）。
   VaultDocument clone() => VaultDocument.fromJson(
-        jsonDecode(jsonEncode(toJson())) as Map<String, dynamic>,
-      );
+    jsonDecode(jsonEncode(toJson())) as Map<String, dynamic>,
+  );
 }
 
 /// 保险库状态。
@@ -889,7 +903,8 @@ class OpenResult {
   final OpenFailure? failure;
   final VaultDocument? document;
 
-  static OpenResult success(VaultDocument doc) => OpenResult(ok: true, document: doc);
+  static OpenResult success(VaultDocument doc) =>
+      OpenResult(ok: true, document: doc);
   static OpenResult fail(OpenFailure f) => OpenResult(ok: false, failure: f);
 }
 
@@ -898,12 +913,9 @@ class OpenResult {
 /// 密钥来自 [DeviceKeyStore]（系统密钥库），因此**没有解锁密码**：
 /// 应用启动即可读出数据；文件被拷到别的设备则读不出来。
 class Vault {
-  Vault({
-    required this.directory,
-    KeyStore? keyStore,
-    CryptoService? crypto,
-  })  : keyStore = keyStore ?? DeviceKeyStore(),
-        _crypto = crypto ?? CryptoService();
+  Vault({required this.directory, KeyStore? keyStore, CryptoService? crypto})
+    : keyStore = keyStore ?? DeviceKeyStore(),
+      _crypto = crypto ?? CryptoService();
 
   /// 存放保险库的目录（由外部注入，便于测试与多平台适配）。
   final Directory directory;
@@ -920,7 +932,8 @@ class Vault {
   MasterKey? _key;
   VaultDocument? _document;
   VaultState _state = VaultState.empty;
-  final StreamController<VaultState> _stateController = StreamController<VaultState>.broadcast();
+  final StreamController<VaultState> _stateController =
+      StreamController<VaultState>.broadcast();
 
   Stream<VaultState> get stateStream => _stateController.stream;
   VaultState get state => _state;
@@ -929,7 +942,8 @@ class Vault {
   CryptoService get crypto => _crypto;
 
   File get _file => File('${directory.path}${Platform.pathSeparator}$fileName');
-  File get _backup => File('${directory.path}${Platform.pathSeparator}$backupName');
+  File get _backup =>
+      File('${directory.path}${Platform.pathSeparator}$backupName');
   File get _tmp => File('${directory.path}${Platform.pathSeparator}$tmpName');
 
   /// 磁盘上是否已有保险库文件。
@@ -1032,7 +1046,9 @@ class Vault {
       final json = jsonDecode(utf8.decode(clear)) as Map<String, dynamic>;
       debugPrint('[vault] 解密成功 明文=${clear.length}B 顶层键=${json.keys.join(",")}');
       final doc = VaultDocument.fromJson(json);
-      debugPrint('[vault] 反序列化 sources=${doc.sources.length} semesters=${doc.semesters.length} courses=${doc.courses.length} sessions=${doc.sessions.length} cookies=${doc.campus.cookies.length}');
+      debugPrint(
+        '[vault] 反序列化 sources=${doc.sources.length} semesters=${doc.semesters.length} courses=${doc.courses.length} sessions=${doc.sessions.length} cookies=${doc.campus.cookies.length}',
+      );
       _key = key;
       _document = doc;
       _state = VaultState.unlocked;

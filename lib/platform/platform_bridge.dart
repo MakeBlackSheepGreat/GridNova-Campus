@@ -73,13 +73,13 @@ class ReminderSpec {
   };
 
   Map<String, Object?> toMap() => {
-        'id': id,
-        'at': triggerAt.millisecondsSinceEpoch,
-        'channel': _channelIds[channel] ?? 'gridnova_class_reminder',
-        'title': title,
-        'body': body,
-        if (subText != null) 'subText': subText,
-      };
+    'id': id,
+    'at': triggerAt.millisecondsSinceEpoch,
+    'channel': _channelIds[channel] ?? 'gridnova_class_reminder',
+    'title': title,
+    'body': body,
+    if (subText != null) 'subText': subText,
+  };
 }
 
 /// 一条要写进日历的课程事件。
@@ -101,13 +101,13 @@ class CalendarEventSpec {
   final String? teacher;
 
   Map<String, Object?> toMap() => {
-        'name': name,
-        'start': start.millisecondsSinceEpoch,
-        'minutes': minutes,
-        'weeks': weeks,
-        if (location != null) 'location': location,
-        if (teacher != null) 'teacher': teacher,
-      };
+    'name': name,
+    'start': start.millisecondsSinceEpoch,
+    'minutes': minutes,
+    'weeks': weeks,
+    if (location != null) 'location': location,
+    if (teacher != null) 'teacher': teacher,
+  };
 }
 
 class PlatformBridge {
@@ -122,7 +122,9 @@ class PlatformBridge {
   static Future<PlatformPermissions> permissions() async {
     if (!supported) return PlatformPermissions.none;
     try {
-      final r = await _channel.invokeMethod<Map<Object?, Object?>>('permissionStatus');
+      final r = await _channel.invokeMethod<Map<Object?, Object?>>(
+        'permissionStatus',
+      );
       if (r == null) return PlatformPermissions.none;
       return PlatformPermissions.fromMap(r);
     } catch (e) {
@@ -255,11 +257,12 @@ class PlatformBridge {
     if (!supported) return false;
     try {
       return await _channel.invokeMethod<bool>('liveUpdateStart', {
-        'title': title,
-        'subtitle': subtitle,
-        'startedAt': startedAt.millisecondsSinceEpoch,
-        'endsAt': endsAt.millisecondsSinceEpoch,
-      }) ?? false;
+            'title': title,
+            'subtitle': subtitle,
+            'startedAt': startedAt.millisecondsSinceEpoch,
+            'endsAt': endsAt.millisecondsSinceEpoch,
+          }) ??
+          false;
     } catch (e) {
       debugPrint('[platform] liveUpdateStart 失败: $e');
       return false;

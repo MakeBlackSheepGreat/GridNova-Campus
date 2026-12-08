@@ -16,7 +16,6 @@
 /// 保证离线可用。
 library;
 
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:speech_to_text/speech_to_text.dart';
@@ -41,8 +40,7 @@ class AiOrb extends StatefulWidget {
   State<AiOrb> createState() => _AiOrbState();
 }
 
-class _AiOrbState extends State<AiOrb>
-    with SingleTickerProviderStateMixin {
+class _AiOrbState extends State<AiOrb> with SingleTickerProviderStateMixin {
   late final AnimationController _c;
 
   // ── 长按语音 ──
@@ -398,22 +396,24 @@ class _AiSheetState extends State<_AiSheet> {
     if (AiEngines.resolve(_engineName).kind != AiEngineKind.local) return;
 
     final token = ++_parseToken;
-    AiEngines.local.parse(text).then((cmd) {
-      if (!mounted || token != _parseToken) return;
-      if (cmd.kind == AiKind.unknown) return;
-      if (_controller.text.trim() != text.trim()) return;
-      setState(() => _result = cmd);
-    }).catchError((_) {
-      // 模型出错保持规则结果，不打扰用户。
-    });
+    AiEngines.local
+        .parse(text)
+        .then((cmd) {
+          if (!mounted || token != _parseToken) return;
+          if (cmd.kind == AiKind.unknown) return;
+          if (_controller.text.trim() != text.trim()) return;
+          setState(() => _result = cmd);
+        })
+        .catchError((_) {
+          // 模型出错保持规则结果，不打扰用户。
+        });
   }
 
   /// 丢弃过期模型结果的序号。
   int _parseToken = 0;
 
   /// 当前选中的引擎名。
-  String get _engineName =>
-        context.read<AppState>().aiEngine;
+  String get _engineName => context.read<AppState>().aiEngine;
 
   Future<void> _execute() async {
     final cmd = _result;
@@ -426,7 +426,9 @@ class _AiSheetState extends State<_AiSheet> {
     Navigator.of(context).pop();
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(ok ? cmd.successText : cmd.failText)));
+      ..showSnackBar(
+        SnackBar(content: Text(ok ? cmd.successText : cmd.failText)),
+      );
   }
 
   @override
@@ -460,11 +462,13 @@ class _AiSheetState extends State<_AiSheet> {
 
             Row(
               children: [
-                Icon(Icons.auto_awesome_rounded,
-                    size: 18, color: AppTheme.accent),
+                Icon(
+                  Icons.auto_awesome_rounded,
+                  size: 18,
+                  color: AppTheme.accent,
+                ),
                 const SizedBox(width: 8),
-                Text('小格子 AI',
-                    style: AppTheme.title.copyWith(fontSize: 15)),
+                Text('小格子 AI', style: AppTheme.title.copyWith(fontSize: 15)),
                 const Spacer(),
                 Text(
                   '本地运行 · 不上传',
@@ -492,8 +496,10 @@ class _AiSheetState extends State<_AiSheet> {
                 ),
                 filled: true,
                 fillColor: Theme.of(context).colorScheme.surfaceContainer,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 13,
+                ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(color: AppTheme.outline),
@@ -556,11 +562,13 @@ class _AiSheetState extends State<_AiSheet> {
               _ResultCard(cmd: _result!, onConfirm: _execute),
             ] else ...[
               const SizedBox(height: 12),
-              _Examples(onPick: (t) {
-                _controller.text = t;
-                _parse(t);
-                _focus.requestFocus();
-              }),
+              _Examples(
+                onPick: (t) {
+                  _controller.text = t;
+                  _parse(t);
+                  _focus.requestFocus();
+                },
+              ),
             ],
           ],
         ),
@@ -588,8 +596,7 @@ class _ResultCard extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(Icons.help_outline_rounded,
-                size: 16, color: AppTheme.warning),
+            Icon(Icons.help_outline_rounded, size: 16, color: AppTheme.warning),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -618,8 +625,11 @@ class _ResultCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.event_available_rounded,
-                  size: 16, color: AppTheme.accent),
+              Icon(
+                Icons.event_available_rounded,
+                size: 16,
+                color: AppTheme.accent,
+              ),
               const SizedBox(width: 8),
               Text(
                 cmd.title,
@@ -650,9 +660,7 @@ class _ResultCard extends StatelessWidget {
               const SizedBox(width: 6),
               FilledButton(
                 onPressed: onConfirm,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 38),
-                ),
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 38)),
                 child: const Text('确认'),
               ),
             ],
@@ -669,11 +677,7 @@ class _Examples extends StatelessWidget {
 
   final ValueChanged<String> onPick;
 
-  static const _items = [
-    '明天下午三点开班会',
-    '下周一上午十点交作业',
-    '下次考试是什么时候',
-  ];
+  static const _items = ['明天下午三点开班会', '下周一上午十点交作业', '下次考试是什么时候'];
 
   @override
   Widget build(BuildContext context) {
@@ -758,8 +762,9 @@ class _MicButtonState extends State<_MicButton>
         animation: _c,
         builder: (context, _) {
           final t = _c.value;
-          final color =
-              widget.listening ? AppTheme.danger : AppTheme.textSecondary;
+          final color = widget.listening
+              ? AppTheme.danger
+              : AppTheme.textSecondary;
           return Container(
             margin: const EdgeInsets.only(right: 6),
             padding: const EdgeInsets.all(7),

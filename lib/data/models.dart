@@ -18,7 +18,11 @@ enum SourceKind {
   jwglxt('新教务系统', '正方 jwglxt · 本研一体化管理平台', 'https://jwxt.swust.edu.cn'),
 
   /// 矩阵教务（ColdFusion）——西南科技大学「老教务系统（查询）」。
-  matrix('老教务系统', '矩阵教务 · ColdFusion', 'https://matrix.dean.swust.edu.cn/acadmicManager/'),
+  matrix(
+    '老教务系统',
+    '矩阵教务 · ColdFusion',
+    'https://matrix.dean.swust.edu.cn/acadmicManager/',
+  ),
 
   /// 正方实践教学综合管理系统（AEXP，中新天达）——「实验教务系统」。
   aexp('实验教务系统', '正方 AEXP · 实践教学综合管理', 'https://sjjx.dean.swust.edu.cn/swust/');
@@ -32,8 +36,10 @@ enum SourceKind {
   /// 该系统是否承载课表数据。
   bool get providesTimetable => this != SourceKind.aexp;
 
-  static SourceKind fromName(String name) =>
-      SourceKind.values.firstWhere((e) => e.name == name, orElse: () => SourceKind.jwglxt);
+  static SourceKind fromName(String name) => SourceKind.values.firstWhere(
+    (e) => e.name == name,
+    orElse: () => SourceKind.jwglxt,
+  );
 }
 
 /// 同步状态。
@@ -47,8 +53,10 @@ enum SyncStatus {
   const SyncStatus(this.label);
   final String label;
 
-  static SyncStatus fromName(String name) =>
-      SyncStatus.values.firstWhere((e) => e.name == name, orElse: () => SyncStatus.never);
+  static SyncStatus fromName(String name) => SyncStatus.values.firstWhere(
+    (e) => e.name == name,
+    orElse: () => SyncStatus.never,
+  );
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -73,16 +81,17 @@ class Provenance {
   final Map<String, dynamic> raw;
 
   Map<String, dynamic> toJson() => {
-        'sourceId': sourceId,
-        'fetchedAt': fetchedAt.toIso8601String(),
-        if (raw.isNotEmpty) 'raw': raw,
-      };
+    'sourceId': sourceId,
+    'fetchedAt': fetchedAt.toIso8601String(),
+    if (raw.isNotEmpty) 'raw': raw,
+  };
 
   factory Provenance.fromJson(Map<String, dynamic> json) => Provenance(
-        sourceId: json['sourceId'] as String? ?? '',
-        fetchedAt: DateTime.tryParse(json['fetchedAt'] as String? ?? '') ?? DateTime.now(),
-        raw: (json['raw'] as Map?)?.cast<String, dynamic>() ?? const {},
-      );
+    sourceId: json['sourceId'] as String? ?? '',
+    fetchedAt:
+        DateTime.tryParse(json['fetchedAt'] as String? ?? '') ?? DateTime.now(),
+    raw: (json['raw'] as Map?)?.cast<String, dynamic>() ?? const {},
+  );
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -142,26 +151,26 @@ class SourceAccount {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'kind': kind.name,
-        'label': label,
-        'baseUrl': baseUrl,
-        'enabled': enabled,
-        'status': status.name,
-        'lastSyncAt': lastSyncAt?.toIso8601String(),
-        'lastError': lastError,
-      };
+    'id': id,
+    'kind': kind.name,
+    'label': label,
+    'baseUrl': baseUrl,
+    'enabled': enabled,
+    'status': status.name,
+    'lastSyncAt': lastSyncAt?.toIso8601String(),
+    'lastError': lastError,
+  };
 
   factory SourceAccount.fromJson(Map<String, dynamic> json) => SourceAccount(
-        id: json['id'] as String,
-        kind: SourceKind.fromName(json['kind'] as String? ?? 'jwglxt'),
-        label: json['label'] as String? ?? '教务系统',
-        baseUrl: json['baseUrl'] as String? ?? '',
-        enabled: json['enabled'] as bool? ?? true,
-        status: SyncStatus.fromName(json['status'] as String? ?? 'never'),
-        lastSyncAt: DateTime.tryParse(json['lastSyncAt'] as String? ?? ''),
-        lastError: json['lastError'] as String?,
-      );
+    id: json['id'] as String,
+    kind: SourceKind.fromName(json['kind'] as String? ?? 'jwglxt'),
+    label: json['label'] as String? ?? '教务系统',
+    baseUrl: json['baseUrl'] as String? ?? '',
+    enabled: json['enabled'] as bool? ?? true,
+    status: SyncStatus.fromName(json['status'] as String? ?? 'never'),
+    lastSyncAt: DateTime.tryParse(json['lastSyncAt'] as String? ?? ''),
+    lastError: json['lastError'] as String?,
+  );
 }
 
 /// 校园统一身份。
@@ -217,40 +226,43 @@ class CampusAccount {
     bool? smsAvailable,
     Set<String>? rememberedServices,
     bool clearSession = false,
-  }) =>
-      CampusAccount(
-        phone: phone ?? this.phone,
-        studentNo: studentNo ?? this.studentNo,
-        displayName: displayName ?? this.displayName,
-        lastAuthAt: lastAuthAt ?? this.lastAuthAt,
-        cookies: clearSession ? const [] : (cookies ?? this.cookies),
-        smsAvailable: smsAvailable ?? this.smsAvailable,
-        rememberedServices: rememberedServices ?? this.rememberedServices,
-      );
+  }) => CampusAccount(
+    phone: phone ?? this.phone,
+    studentNo: studentNo ?? this.studentNo,
+    displayName: displayName ?? this.displayName,
+    lastAuthAt: lastAuthAt ?? this.lastAuthAt,
+    cookies: clearSession ? const [] : (cookies ?? this.cookies),
+    smsAvailable: smsAvailable ?? this.smsAvailable,
+    rememberedServices: rememberedServices ?? this.rememberedServices,
+  );
 
   Map<String, dynamic> toJson() => {
-        'phone': phone,
-        'studentNo': studentNo,
-        'displayName': displayName,
-        'lastAuthAt': lastAuthAt?.toIso8601String(),
-        'cookies': cookies,
-        'smsAvailable': smsAvailable,
-        'rememberedServices': rememberedServices.toList(),
-      };
+    'phone': phone,
+    'studentNo': studentNo,
+    'displayName': displayName,
+    'lastAuthAt': lastAuthAt?.toIso8601String(),
+    'cookies': cookies,
+    'smsAvailable': smsAvailable,
+    'rememberedServices': rememberedServices.toList(),
+  };
 
   factory CampusAccount.fromJson(Map<String, dynamic> json) => CampusAccount(
-        phone: json['phone'] as String? ?? '',
-        studentNo: json['studentNo'] as String?,
-        displayName: json['displayName'] as String?,
-        lastAuthAt: DateTime.tryParse(json['lastAuthAt'] as String? ?? ''),
-        cookies: (json['cookies'] as List?)
-                ?.map((e) => (e as Map).cast<String, dynamic>())
-                .toList() ??
-            const [],
-        smsAvailable: json['smsAvailable'] as bool? ?? true,
-        rememberedServices:
-            (json['rememberedServices'] as List?)?.map((e) => e.toString()).toSet() ?? const {},
-      );
+    phone: json['phone'] as String? ?? '',
+    studentNo: json['studentNo'] as String?,
+    displayName: json['displayName'] as String?,
+    lastAuthAt: DateTime.tryParse(json['lastAuthAt'] as String? ?? ''),
+    cookies:
+        (json['cookies'] as List?)
+            ?.map((e) => (e as Map).cast<String, dynamic>())
+            .toList() ??
+        const [],
+    smsAvailable: json['smsAvailable'] as bool? ?? true,
+    rememberedServices:
+        (json['rememberedServices'] as List?)
+            ?.map((e) => e.toString())
+            .toSet() ??
+        const {},
+  );
 }
 // ─────────────────────────────────────────────────────────────
 // 学期
@@ -287,13 +299,18 @@ class Semester {
   }
 
   /// 第 [week] 周的周一。
-  DateTime mondayOf(int week) =>
-      DateTime(startDate.year, startDate.month, startDate.day).add(Duration(days: (week - 1) * 7));
+  DateTime mondayOf(int week) => DateTime(
+    startDate.year,
+    startDate.month,
+    startDate.day,
+  ).add(Duration(days: (week - 1) * 7));
 
   /// 第 [week] 周第 [weekday] 天（weekday: 1=周一 .. 7=周日）的日期。
-  DateTime dateOf(int week, int weekday) => mondayOf(week).add(Duration(days: weekday - 1));
+  DateTime dateOf(int week, int weekday) =>
+      mondayOf(week).add(Duration(days: weekday - 1));
 
-  Semester copyWith({String? name, DateTime? startDate, int? totalWeeks}) => Semester(
+  Semester copyWith({String? name, DateTime? startDate, int? totalWeeks}) =>
+      Semester(
         id: id,
         name: name ?? this.name,
         startDate: startDate ?? this.startDate,
@@ -301,18 +318,19 @@ class Semester {
       );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'startDate': startDate.toIso8601String(),
-        'totalWeeks': totalWeeks,
-      };
+    'id': id,
+    'name': name,
+    'startDate': startDate.toIso8601String(),
+    'totalWeeks': totalWeeks,
+  };
 
   factory Semester.fromJson(Map<String, dynamic> json) => Semester(
-        id: json['id'] as String,
-        name: json['name'] as String,
-        startDate: DateTime.tryParse(json['startDate'] as String? ?? '') ?? DateTime.now(),
-        totalWeeks: json['totalWeeks'] as int? ?? 20,
-      );
+    id: json['id'] as String,
+    name: json['name'] as String,
+    startDate:
+        DateTime.tryParse(json['startDate'] as String? ?? '') ?? DateTime.now(),
+    totalWeeks: json['totalWeeks'] as int? ?? 20,
+  );
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -361,7 +379,8 @@ class Course {
   final Provenance? provenance;
 
   /// 稳定的配色种子（同名课程同色）。
-  int get colorSeed => name.codeUnits.fold<int>(0, (acc, c) => (acc * 31 + c) & 0x7fffffff);
+  int get colorSeed =>
+      name.codeUnits.fold<int>(0, (acc, c) => (acc * 31 + c) & 0x7fffffff);
 
   Course copyWith({
     String? name,
@@ -373,50 +392,51 @@ class Course {
     String? campus,
     String? remark,
     Provenance? provenance,
-  }) =>
-      Course(
-        id: id,
-        semesterId: semesterId,
-        name: name ?? this.name,
-        code: code ?? this.code,
-        teacher: teacher ?? this.teacher,
-        credit: credit ?? this.credit,
-        hours: hours ?? this.hours,
-        courseType: courseType ?? this.courseType,
-        campus: campus ?? this.campus,
-        remark: remark ?? this.remark,
-        provenance: provenance ?? this.provenance,
-      );
+  }) => Course(
+    id: id,
+    semesterId: semesterId,
+    name: name ?? this.name,
+    code: code ?? this.code,
+    teacher: teacher ?? this.teacher,
+    credit: credit ?? this.credit,
+    hours: hours ?? this.hours,
+    courseType: courseType ?? this.courseType,
+    campus: campus ?? this.campus,
+    remark: remark ?? this.remark,
+    provenance: provenance ?? this.provenance,
+  );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'semesterId': semesterId,
-        'name': name,
-        'code': code,
-        'teacher': teacher,
-        'credit': credit,
-        'hours': hours,
-        'courseType': courseType,
-        'campus': campus,
-        'remark': remark,
-        if (provenance != null) 'provenance': provenance!.toJson(),
-      };
+    'id': id,
+    'semesterId': semesterId,
+    'name': name,
+    'code': code,
+    'teacher': teacher,
+    'credit': credit,
+    'hours': hours,
+    'courseType': courseType,
+    'campus': campus,
+    'remark': remark,
+    if (provenance != null) 'provenance': provenance!.toJson(),
+  };
 
   factory Course.fromJson(Map<String, dynamic> json) => Course(
-        id: json['id'] as String,
-        semesterId: json['semesterId'] as String? ?? '',
-        name: json['name'] as String? ?? '',
-        code: json['code'] as String?,
-        teacher: json['teacher'] as String?,
-        credit: (json['credit'] as num?)?.toDouble(),
-        hours: (json['hours'] as num?)?.toInt(),
-        courseType: json['courseType'] as String?,
-        campus: json['campus'] as String?,
-        remark: json['remark'] as String?,
-        provenance: json['provenance'] == null
-            ? null
-            : Provenance.fromJson((json['provenance'] as Map).cast<String, dynamic>()),
-      );
+    id: json['id'] as String,
+    semesterId: json['semesterId'] as String? ?? '',
+    name: json['name'] as String? ?? '',
+    code: json['code'] as String?,
+    teacher: json['teacher'] as String?,
+    credit: (json['credit'] as num?)?.toDouble(),
+    hours: (json['hours'] as num?)?.toInt(),
+    courseType: json['courseType'] as String?,
+    campus: json['campus'] as String?,
+    remark: json['remark'] as String?,
+    provenance: json['provenance'] == null
+        ? null
+        : Provenance.fromJson(
+            (json['provenance'] as Map).cast<String, dynamic>(),
+          ),
+  );
 }
 
 /// 课表上的一个格子：某门课在某天的某几节、某些周上课。
@@ -493,50 +513,51 @@ class CourseSession {
     String? teacher,
     String? topic,
     Provenance? provenance,
-  }) =>
-      CourseSession(
-        id: id,
-        courseId: courseId,
-        semesterId: semesterId,
-        weekday: weekday ?? this.weekday,
-        startSlot: startSlot ?? this.startSlot,
-        endSlot: endSlot ?? this.endSlot,
-        weeks: weeks ?? this.weeks,
-        location: location ?? this.location,
-        teacher: teacher ?? this.teacher,
-        topic: topic ?? this.topic,
-        provenance: provenance ?? this.provenance,
-      );
+  }) => CourseSession(
+    id: id,
+    courseId: courseId,
+    semesterId: semesterId,
+    weekday: weekday ?? this.weekday,
+    startSlot: startSlot ?? this.startSlot,
+    endSlot: endSlot ?? this.endSlot,
+    weeks: weeks ?? this.weeks,
+    location: location ?? this.location,
+    teacher: teacher ?? this.teacher,
+    topic: topic ?? this.topic,
+    provenance: provenance ?? this.provenance,
+  );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'courseId': courseId,
-        'semesterId': semesterId,
-        'weekday': weekday,
-        'startSlot': startSlot,
-        'endSlot': endSlot,
-        'weeks': WeekCodec.encode(weeks),
-        'location': location,
-        'teacher': teacher,
-        'topic': topic,
-        if (provenance != null) 'provenance': provenance!.toJson(),
-      };
+    'id': id,
+    'courseId': courseId,
+    'semesterId': semesterId,
+    'weekday': weekday,
+    'startSlot': startSlot,
+    'endSlot': endSlot,
+    'weeks': WeekCodec.encode(weeks),
+    'location': location,
+    'teacher': teacher,
+    'topic': topic,
+    if (provenance != null) 'provenance': provenance!.toJson(),
+  };
 
   factory CourseSession.fromJson(Map<String, dynamic> json) => CourseSession(
-        id: json['id'] as String,
-        courseId: json['courseId'] as String? ?? '',
-        semesterId: json['semesterId'] as String? ?? '',
-        weekday: json['weekday'] as int? ?? 1,
-        startSlot: json['startSlot'] as int? ?? 1,
-        endSlot: json['endSlot'] as int? ?? 1,
-        weeks: WeekCodec.decode(json['weeks'] as String? ?? ''),
-        location: json['location'] as String?,
-        teacher: json['teacher'] as String?,
-        topic: json['topic'] as String?,
-        provenance: json['provenance'] == null
-            ? null
-            : Provenance.fromJson((json['provenance'] as Map).cast<String, dynamic>()),
-      );
+    id: json['id'] as String,
+    courseId: json['courseId'] as String? ?? '',
+    semesterId: json['semesterId'] as String? ?? '',
+    weekday: json['weekday'] as int? ?? 1,
+    startSlot: json['startSlot'] as int? ?? 1,
+    endSlot: json['endSlot'] as int? ?? 1,
+    weeks: WeekCodec.decode(json['weeks'] as String? ?? ''),
+    location: json['location'] as String?,
+    teacher: json['teacher'] as String?,
+    topic: json['topic'] as String?,
+    provenance: json['provenance'] == null
+        ? null
+        : Provenance.fromJson(
+            (json['provenance'] as Map).cast<String, dynamic>(),
+          ),
+  );
 }
 
 /// 周次集合的紧凑编码：`{1,2,3,5,7}` ⇄ `"1-3,5,7"`。
@@ -601,8 +622,10 @@ class WeekCodec {
         .replaceAll('、', ',')
         .replaceAll(' ', '');
 
-    final isOdd = RegExp(r'[（(]?\s*单\s*[)）]?\s*$').hasMatch(text) || raw.contains('单周');
-    final isEven = RegExp(r'[（(]?\s*双\s*[)）]?\s*$').hasMatch(text) || raw.contains('双周');
+    final isOdd =
+        RegExp(r'[（(]?\s*单\s*[)）]?\s*$').hasMatch(text) || raw.contains('单周');
+    final isEven =
+        RegExp(r'[（(]?\s*双\s*[)）]?\s*$').hasMatch(text) || raw.contains('双周');
     text = text.replaceAll(RegExp(r'[（(]?\s*(单|双)\s*[)）]?'), '');
 
     final base = decode(text);
@@ -677,7 +700,9 @@ class GradeRecord {
   bool get passed {
     if (score != null) return score! >= 60;
     final t = scoreText ?? '';
-    if (t.contains('不及格') || t.contains('未通过') || t.contains('不合格')) return false;
+    if (t.contains('不及格') || t.contains('未通过') || t.contains('不合格')) {
+      return false;
+    }
     if (t.contains('及格') || t.contains('通过') || t.contains('合格')) return true;
     const excellent = ['优秀', '良好', '中等', 'A', 'B', 'C'];
     return excellent.any(t.contains);
@@ -694,38 +719,40 @@ class GradeRecord {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'semesterId': semesterId,
-        'courseName': courseName,
-        'courseCode': courseCode,
-        'credit': credit,
-        'score': score,
-        'scoreText': scoreText,
-        'gradePoint': gradePoint,
-        'courseType': courseType,
-        'nature': nature,
-        'examType': examType,
-        'remark': remark,
-        if (provenance != null) 'provenance': provenance!.toJson(),
-      };
+    'id': id,
+    'semesterId': semesterId,
+    'courseName': courseName,
+    'courseCode': courseCode,
+    'credit': credit,
+    'score': score,
+    'scoreText': scoreText,
+    'gradePoint': gradePoint,
+    'courseType': courseType,
+    'nature': nature,
+    'examType': examType,
+    'remark': remark,
+    if (provenance != null) 'provenance': provenance!.toJson(),
+  };
 
   factory GradeRecord.fromJson(Map<String, dynamic> json) => GradeRecord(
-        id: json['id'] as String,
-        semesterId: json['semesterId'] as String? ?? '',
-        courseName: json['courseName'] as String? ?? '',
-        courseCode: json['courseCode'] as String?,
-        credit: (json['credit'] as num?)?.toDouble(),
-        score: (json['score'] as num?)?.toDouble(),
-        scoreText: json['scoreText'] as String?,
-        gradePoint: (json['gradePoint'] as num?)?.toDouble(),
-        courseType: json['courseType'] as String?,
-        nature: json['nature'] as String?,
-        examType: json['examType'] as String?,
-        remark: json['remark'] as String?,
-        provenance: json['provenance'] == null
-            ? null
-            : Provenance.fromJson((json['provenance'] as Map).cast<String, dynamic>()),
-      );
+    id: json['id'] as String,
+    semesterId: json['semesterId'] as String? ?? '',
+    courseName: json['courseName'] as String? ?? '',
+    courseCode: json['courseCode'] as String?,
+    credit: (json['credit'] as num?)?.toDouble(),
+    score: (json['score'] as num?)?.toDouble(),
+    scoreText: json['scoreText'] as String?,
+    gradePoint: (json['gradePoint'] as num?)?.toDouble(),
+    courseType: json['courseType'] as String?,
+    nature: json['nature'] as String?,
+    examType: json['examType'] as String?,
+    remark: json['remark'] as String?,
+    provenance: json['provenance'] == null
+        ? null
+        : Provenance.fromJson(
+            (json['provenance'] as Map).cast<String, dynamic>(),
+          ),
+  );
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -787,42 +814,50 @@ class ExamRecord {
     if (st == null || st.isEmpty) return DateTime(d.year, d.month, d.day);
     final p = st.split(':');
     if (p.length < 2) return DateTime(d.year, d.month, d.day);
-    return DateTime(d.year, d.month, d.day, int.tryParse(p[0]) ?? 0, int.tryParse(p[1]) ?? 0);
+    return DateTime(
+      d.year,
+      d.month,
+      d.day,
+      int.tryParse(p[0]) ?? 0,
+      int.tryParse(p[1]) ?? 0,
+    );
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'semesterId': semesterId,
-        'courseName': courseName,
-        'examDate': examDate?.toIso8601String(),
-        'startTime': startTime,
-        'endTime': endTime,
-        'location': location,
-        'seatNo': seatNo,
-        'examType': examType,
-        'examBatch': examBatch,
-        'remark': remark,
-        'isCustom': isCustom,
-        if (provenance != null) 'provenance': provenance!.toJson(),
-      };
+    'id': id,
+    'semesterId': semesterId,
+    'courseName': courseName,
+    'examDate': examDate?.toIso8601String(),
+    'startTime': startTime,
+    'endTime': endTime,
+    'location': location,
+    'seatNo': seatNo,
+    'examType': examType,
+    'examBatch': examBatch,
+    'remark': remark,
+    'isCustom': isCustom,
+    if (provenance != null) 'provenance': provenance!.toJson(),
+  };
 
   factory ExamRecord.fromJson(Map<String, dynamic> json) => ExamRecord(
-        id: json['id'] as String,
-        semesterId: json['semesterId'] as String? ?? '',
-        courseName: json['courseName'] as String? ?? '',
-        examDate: DateTime.tryParse(json['examDate'] as String? ?? ''),
-        startTime: json['startTime'] as String?,
-        endTime: json['endTime'] as String?,
-        location: json['location'] as String?,
-        seatNo: json['seatNo'] as String?,
-        examType: json['examType'] as String?,
-        examBatch: json['examBatch'] as String?,
-        remark: json['remark'] as String?,
-        provenance: json['provenance'] == null
-            ? null
-            : Provenance.fromJson((json['provenance'] as Map).cast<String, dynamic>()),
-        isCustom: json['isCustom'] as bool? ?? false,
-      );
+    id: json['id'] as String,
+    semesterId: json['semesterId'] as String? ?? '',
+    courseName: json['courseName'] as String? ?? '',
+    examDate: DateTime.tryParse(json['examDate'] as String? ?? ''),
+    startTime: json['startTime'] as String?,
+    endTime: json['endTime'] as String?,
+    location: json['location'] as String?,
+    seatNo: json['seatNo'] as String?,
+    examType: json['examType'] as String?,
+    examBatch: json['examBatch'] as String?,
+    remark: json['remark'] as String?,
+    provenance: json['provenance'] == null
+        ? null
+        : Provenance.fromJson(
+            (json['provenance'] as Map).cast<String, dynamic>(),
+          ),
+    isCustom: json['isCustom'] as bool? ?? false,
+  );
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -855,46 +890,54 @@ class StudentProfile {
   final DateTime? updatedAt;
   final String? sourceId;
 
-  bool get isEmpty => (studentNo == null || studentNo!.isEmpty) && (name == null || name!.isEmpty);
+  bool get isEmpty =>
+      (studentNo == null || studentNo!.isEmpty) &&
+      (name == null || name!.isEmpty);
 
   StudentProfile merge(StudentProfile other) => StudentProfile(
-        studentNo: other.studentNo?.isNotEmpty == true ? other.studentNo : studentNo,
-        name: other.name?.isNotEmpty == true ? other.name : name,
-        college: other.college?.isNotEmpty == true ? other.college : college,
-        major: other.major?.isNotEmpty == true ? other.major : major,
-        className: other.className?.isNotEmpty == true ? other.className : className,
-        grade: other.grade?.isNotEmpty == true ? other.grade : grade,
-        education: other.education?.isNotEmpty == true ? other.education : education,
-        enrollmentDate: other.enrollmentDate ?? enrollmentDate,
-        updatedAt: other.updatedAt ?? updatedAt,
-        sourceId: other.sourceId ?? sourceId,
-      );
+    studentNo: other.studentNo?.isNotEmpty == true
+        ? other.studentNo
+        : studentNo,
+    name: other.name?.isNotEmpty == true ? other.name : name,
+    college: other.college?.isNotEmpty == true ? other.college : college,
+    major: other.major?.isNotEmpty == true ? other.major : major,
+    className: other.className?.isNotEmpty == true
+        ? other.className
+        : className,
+    grade: other.grade?.isNotEmpty == true ? other.grade : grade,
+    education: other.education?.isNotEmpty == true
+        ? other.education
+        : education,
+    enrollmentDate: other.enrollmentDate ?? enrollmentDate,
+    updatedAt: other.updatedAt ?? updatedAt,
+    sourceId: other.sourceId ?? sourceId,
+  );
 
   Map<String, dynamic> toJson() => {
-        'studentNo': studentNo,
-        'name': name,
-        'college': college,
-        'major': major,
-        'className': className,
-        'grade': grade,
-        'education': education,
-        'enrollmentDate': enrollmentDate?.toIso8601String(),
-        'updatedAt': updatedAt?.toIso8601String(),
-        'sourceId': sourceId,
-      };
+    'studentNo': studentNo,
+    'name': name,
+    'college': college,
+    'major': major,
+    'className': className,
+    'grade': grade,
+    'education': education,
+    'enrollmentDate': enrollmentDate?.toIso8601String(),
+    'updatedAt': updatedAt?.toIso8601String(),
+    'sourceId': sourceId,
+  };
 
   factory StudentProfile.fromJson(Map<String, dynamic> json) => StudentProfile(
-        studentNo: json['studentNo'] as String?,
-        name: json['name'] as String?,
-        college: json['college'] as String?,
-        major: json['major'] as String?,
-        className: json['className'] as String?,
-        grade: json['grade'] as String?,
-        education: json['education'] as String?,
-        enrollmentDate: DateTime.tryParse(json['enrollmentDate'] as String? ?? ''),
-        updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? ''),
-        sourceId: json['sourceId'] as String?,
-      );
+    studentNo: json['studentNo'] as String?,
+    name: json['name'] as String?,
+    college: json['college'] as String?,
+    major: json['major'] as String?,
+    className: json['className'] as String?,
+    grade: json['grade'] as String?,
+    education: json['education'] as String?,
+    enrollmentDate: DateTime.tryParse(json['enrollmentDate'] as String? ?? ''),
+    updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? ''),
+    sourceId: json['sourceId'] as String?,
+  );
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -1000,34 +1043,34 @@ class PlanCourse {
   bool get completed => status == '4';
 
   Map<String, dynamic> toJson() => {
-        'courseName': courseName,
-        if (courseCode != null) 'courseCode': courseCode,
-        if (credit != null) 'credit': credit,
-        if (planCredit != null) 'planCredit': planCredit,
-        if (courseType != null) 'courseType': courseType,
-        if (category != null) 'category': category,
-        if (status != null) 'status': status,
-        if (score != null) 'score': score,
-        if (scoreText != null) 'scoreText': scoreText,
-        if (semesterName != null) 'semesterName': semesterName,
-        if (suggestedSemester != null) 'suggestedSemester': suggestedSemester,
-        'inPlan': inPlan,
-      };
+    'courseName': courseName,
+    if (courseCode != null) 'courseCode': courseCode,
+    if (credit != null) 'credit': credit,
+    if (planCredit != null) 'planCredit': planCredit,
+    if (courseType != null) 'courseType': courseType,
+    if (category != null) 'category': category,
+    if (status != null) 'status': status,
+    if (score != null) 'score': score,
+    if (scoreText != null) 'scoreText': scoreText,
+    if (semesterName != null) 'semesterName': semesterName,
+    if (suggestedSemester != null) 'suggestedSemester': suggestedSemester,
+    'inPlan': inPlan,
+  };
 
   factory PlanCourse.fromJson(Map<String, dynamic> j) => PlanCourse(
-        courseName: j['courseName'] as String? ?? '',
-        courseCode: j['courseCode'] as String?,
-        credit: (j['credit'] as num?)?.toDouble(),
-        planCredit: (j['planCredit'] as num?)?.toDouble(),
-        courseType: j['courseType'] as String?,
-        category: j['category'] as String?,
-        status: j['status'] as String?,
-        score: (j['score'] as num?)?.toDouble(),
-        scoreText: j['scoreText'] as String?,
-        semesterName: j['semesterName'] as String?,
-        suggestedSemester: j['suggestedSemester'] as String?,
-        inPlan: j['inPlan'] as bool? ?? true,
-      );
+    courseName: j['courseName'] as String? ?? '',
+    courseCode: j['courseCode'] as String?,
+    credit: (j['credit'] as num?)?.toDouble(),
+    planCredit: (j['planCredit'] as num?)?.toDouble(),
+    courseType: j['courseType'] as String?,
+    category: j['category'] as String?,
+    status: j['status'] as String?,
+    score: (j['score'] as num?)?.toDouble(),
+    scoreText: j['scoreText'] as String?,
+    semesterName: j['semesterName'] as String?,
+    suggestedSemester: j['suggestedSemester'] as String?,
+    inPlan: j['inPlan'] as bool? ?? true,
+  );
 }
 
 /// 一个学分要求节点（培养方案的分组）。
@@ -1056,20 +1099,20 @@ class PlanRequirement {
   final bool passed;
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        if (requiredCredit != null) 'requiredCredit': requiredCredit,
-        if (earnedCredit != null) 'earnedCredit': earnedCredit,
-        'passed': passed,
-      };
+    'id': id,
+    'name': name,
+    if (requiredCredit != null) 'requiredCredit': requiredCredit,
+    if (earnedCredit != null) 'earnedCredit': earnedCredit,
+    'passed': passed,
+  };
 
   factory PlanRequirement.fromJson(Map<String, dynamic> j) => PlanRequirement(
-        id: j['id'] as String? ?? '',
-        name: j['name'] as String? ?? '',
-        requiredCredit: (j['requiredCredit'] as num?)?.toDouble(),
-        earnedCredit: (j['earnedCredit'] as num?)?.toDouble(),
-        passed: j['passed'] as bool? ?? false,
-      );
+    id: j['id'] as String? ?? '',
+    name: j['name'] as String? ?? '',
+    requiredCredit: (j['requiredCredit'] as num?)?.toDouble(),
+    earnedCredit: (j['earnedCredit'] as num?)?.toDouble(),
+    passed: j['passed'] as bool? ?? false,
+  );
 }
 
 /// 用户自建的日历事件。
@@ -1106,25 +1149,22 @@ class CalendarEvent {
   final String? note;
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'title': title,
-        'startAt': startAt.toIso8601String(),
-        'endAt': endAt.toIso8601String(),
-        if (location != null) 'location': location,
-        if (remindBeforeMinutes != null)
-          'remindBeforeMinutes': remindBeforeMinutes,
-        if (note != null) 'note': note,
-      };
+    'id': id,
+    'title': title,
+    'startAt': startAt.toIso8601String(),
+    'endAt': endAt.toIso8601String(),
+    if (location != null) 'location': location,
+    if (remindBeforeMinutes != null) 'remindBeforeMinutes': remindBeforeMinutes,
+    if (note != null) 'note': note,
+  };
 
   factory CalendarEvent.fromJson(Map<String, dynamic> j) => CalendarEvent(
-        id: j['id'] as String? ?? '',
-        title: j['title'] as String? ?? '',
-        startAt: DateTime.tryParse(j['startAt'] as String? ?? '') ??
-            DateTime.now(),
-        endAt: DateTime.tryParse(j['endAt'] as String? ?? '') ??
-            DateTime.now(),
-        location: j['location'] as String?,
-        remindBeforeMinutes: (j['remindBeforeMinutes'] as num?)?.toInt(),
-        note: j['note'] as String?,
-      );
+    id: j['id'] as String? ?? '',
+    title: j['title'] as String? ?? '',
+    startAt: DateTime.tryParse(j['startAt'] as String? ?? '') ?? DateTime.now(),
+    endAt: DateTime.tryParse(j['endAt'] as String? ?? '') ?? DateTime.now(),
+    location: j['location'] as String?,
+    remindBeforeMinutes: (j['remindBeforeMinutes'] as num?)?.toInt(),
+    note: j['note'] as String?,
+  );
 }

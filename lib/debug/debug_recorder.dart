@@ -55,7 +55,9 @@ class DebugEntry {
   String get shortUrl {
     final u = Uri.tryParse(url);
     if (u == null) return url;
-    final q = u.query.isEmpty ? '' : '?${u.query.length > 40 ? '${u.query.substring(0, 40)}…' : u.query}';
+    final q = u.query.isEmpty
+        ? ''
+        : '?${u.query.length > 40 ? '${u.query.substring(0, 40)}…' : u.query}';
     return '${u.host}${u.path}$q';
   }
 }
@@ -108,7 +110,9 @@ class DebugRecorder {
     session.onResponse = (url, status, body, headers) {
       // 忽略二进制与超小响应，保留有价值的 HTML/JSON。
       final ct = headers['content-type'] ?? '';
-      if (ct.startsWith('image/') || ct.startsWith('audio/') || ct.startsWith('video/')) {
+      if (ct.startsWith('image/') ||
+          ct.startsWith('audio/') ||
+          ct.startsWith('video/')) {
         return;
       }
       recordHttp(url, status, body, headers);
@@ -131,7 +135,8 @@ class DebugRecorder {
           .replaceAll('/', '_')
           .replaceAll(RegExp(r'[^\w\-_.]'), '')
           .replaceAll(RegExp(r'_+'), '_');
-      final name = '${_pad(_seq)}_${statusCode}_$host${pathPart.isEmpty ? "_root" : pathPart}'
+      final name =
+          '${_pad(_seq)}_${statusCode}_$host${pathPart.isEmpty ? "_root" : pathPart}'
           '${url.query.isEmpty ? "" : "_q"}.log';
 
       final buffer = StringBuffer()
@@ -145,7 +150,9 @@ class DebugRecorder {
 
       final bodyBytes = utf8.encode(body);
       if (bodyBytes.length > maxBodyBytes) {
-        buffer.write(utf8.decode(bodyBytes.sublist(0, maxBodyBytes), allowMalformed: true));
+        buffer.write(
+          utf8.decode(bodyBytes.sublist(0, maxBodyBytes), allowMalformed: true),
+        );
         buffer.writeln('\n\n# [TRUNCATED] 原始长度 ${bodyBytes.length} 字节');
       } else {
         buffer.write(body);
@@ -184,8 +191,12 @@ class DebugRecorder {
         ..writeln()
         ..writeln('## Cookies (${jar.all.length})');
       for (final c in jar.all) {
-        final exp = c.expires == null ? 'session' : c.expires!.toIso8601String();
-        buffer.writeln('- ${c.domain}${c.path}  ${c.name} = ${c.value}   [expires=$exp]');
+        final exp = c.expires == null
+            ? 'session'
+            : c.expires!.toIso8601String();
+        buffer.writeln(
+          '- ${c.domain}${c.path}  ${c.name} = ${c.value}   [expires=$exp]',
+        );
       }
       if (extra != null) {
         buffer
@@ -193,8 +204,13 @@ class DebugRecorder {
           ..writeln('## Extra')
           ..writeln(const JsonEncoder.withIndent('  ').convert(extra));
       }
-      final stamp = DateTime.now().toIso8601String().replaceAll(':', '-').substring(0, 19);
-      final file = File('${_dir!.path}${Platform.pathSeparator}000_${stamp}_$tag.txt');
+      final stamp = DateTime.now()
+          .toIso8601String()
+          .replaceAll(':', '-')
+          .substring(0, 19);
+      final file = File(
+        '${_dir!.path}${Platform.pathSeparator}000_${stamp}_$tag.txt',
+      );
       await file.writeAsString(buffer.toString(), flush: true);
       return file;
     } catch (_) {
@@ -206,8 +222,13 @@ class DebugRecorder {
   static Future<void> recordJson(String tag, Object? value) async {
     if (!enabled || _dir == null) return;
     try {
-      final stamp = DateTime.now().toIso8601String().replaceAll(':', '-').substring(0, 19);
-      final file = File('${_dir!.path}${Platform.pathSeparator}000_${stamp}_$tag.json');
+      final stamp = DateTime.now()
+          .toIso8601String()
+          .replaceAll(':', '-')
+          .substring(0, 19);
+      final file = File(
+        '${_dir!.path}${Platform.pathSeparator}000_${stamp}_$tag.json',
+      );
       await file.writeAsString(
         const JsonEncoder.withIndent('  ').convert(value),
         flush: true,

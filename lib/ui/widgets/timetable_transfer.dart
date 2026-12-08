@@ -60,11 +60,10 @@ class _TransferSheetState extends State<_TransferSheet> {
     });
 
     try {
-      final courses = {
-        for (final c in state.courses) c.id: c,
-      };
-      final sessions =
-          state.sessions.where((s) => s.semesterId == sem.id).toList();
+      final courses = {for (final c in state.courses) c.id: c};
+      final sessions = state.sessions
+          .where((s) => s.semesterId == sem.id)
+          .toList();
 
       final events = expandTimetable(
         semester: sem,
@@ -160,8 +159,10 @@ class _TransferSheetState extends State<_TransferSheet> {
         if (done) added++;
       }
 
-      _say('已导入 $added 门课'
-          '${result.skipped.isNotEmpty ? '，跳过 ${result.skipped.length} 条' : ''}');
+      _say(
+        '已导入 $added 门课'
+        '${result.skipped.isNotEmpty ? '，跳过 ${result.skipped.length} 条' : ''}',
+      );
     } catch (e) {
       _say('导入失败：$e');
     } finally {
@@ -191,8 +192,7 @@ class _TransferSheetState extends State<_TransferSheet> {
                     ),
                   ),
                 if (courses.length > 30)
-                  Text('…还有 ${courses.length - 30} 门',
-                      style: AppTheme.caption),
+                  Text('…还有 ${courses.length - 30} 门', style: AppTheme.caption),
                 if (skipped > 0)
                   Padding(
                     padding: const EdgeInsets.only(top: 10),
@@ -380,8 +380,11 @@ class _Action extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(Icons.chevron_right_rounded,
-                size: 18, color: AppTheme.textTertiary),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: AppTheme.textTertiary,
+            ),
           ],
         ),
       ),

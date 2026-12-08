@@ -58,7 +58,11 @@ class FetchContext {
 
 /// 登录结果。
 class LoginResult {
-  const LoginResult({required this.ok, this.message, this.needsCaptcha = false});
+  const LoginResult({
+    required this.ok,
+    this.message,
+    this.needsCaptcha = false,
+  });
 
   final bool ok;
   final String? message;
@@ -86,7 +90,8 @@ class DetectResult {
   /// 命中的特征词，便于排查。
   final List<String> evidence;
 
-  static DetectResult none(SourceKind kind) => DetectResult(matched: false, kind: kind, evidence: const []);
+  static DetectResult none(SourceKind kind) =>
+      DetectResult(matched: false, kind: kind, evidence: const []);
 }
 
 /// 一次抓取的全部产出。
@@ -101,14 +106,14 @@ class FetchBundle {
     List<PlanRequirement>? planRequirements,
     this.profile,
     List<String>? warnings,
-  })  : semesters = semesters ?? [],
-        courses = courses ?? [],
-        sessions = sessions ?? [],
-        grades = grades ?? [],
-        exams = exams ?? [],
-        planCourses = planCourses ?? [],
-        planRequirements = planRequirements ?? [],
-        warnings = warnings ?? [];
+  }) : semesters = semesters ?? [],
+       courses = courses ?? [],
+       sessions = sessions ?? [],
+       grades = grades ?? [],
+       exams = exams ?? [],
+       planCourses = planCourses ?? [],
+       planRequirements = planRequirements ?? [],
+       warnings = warnings ?? [];
 
   final List<Semester> semesters;
   final List<Course> courses;
@@ -127,9 +132,14 @@ class FetchBundle {
   final List<String> warnings;
 
   bool get isEmpty =>
-      courses.isEmpty && sessions.isEmpty && grades.isEmpty && exams.isEmpty && (profile?.isEmpty ?? true);
+      courses.isEmpty &&
+      sessions.isEmpty &&
+      grades.isEmpty &&
+      exams.isEmpty &&
+      (profile?.isEmpty ?? true);
 
-  int get totalRecords => courses.length + sessions.length + grades.length + exams.length;
+  int get totalRecords =>
+      courses.length + sessions.length + grades.length + exams.length;
 
   void addWarning(String message) {
     if (!warnings.contains(message)) warnings.add(message);
@@ -151,7 +161,11 @@ class FetchBundle {
 
 /// 抓取过程中的可归类错误。
 class FetchException implements Exception {
-  FetchException(this.message, {this.kind = FetchErrorKind.unknown, this.cause});
+  FetchException(
+    this.message, {
+    this.kind = FetchErrorKind.unknown,
+    this.cause,
+  });
 
   final String message;
   final FetchErrorKind kind;

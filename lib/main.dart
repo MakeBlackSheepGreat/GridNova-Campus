@@ -22,12 +22,14 @@ void main() async {
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,
   ]);
-  SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
-    statusBarIconBrightness: Brightness.light,
-    systemNavigationBarColor: AppTheme.surface,
-    systemNavigationBarIconBrightness: Brightness.light,
-  ));
+  SystemChrome.setSystemUIOverlayStyle(
+    SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.light,
+      systemNavigationBarColor: AppTheme.surface,
+      systemNavigationBarIconBrightness: Brightness.light,
+    ),
+  );
 
   // 仅 debug 版：初始化真机调试记录目录。
   // 版本号：从 pubspec.yaml 读，全项目唯一来源
@@ -142,7 +144,10 @@ class _RootState extends State<_Root> {
           child: SizedBox(
             width: 28,
             height: 28,
-            child: CircularProgressIndicator(strokeWidth: 2.4, color: AppTheme.accent),
+            child: CircularProgressIndicator(
+              strokeWidth: 2.4,
+              color: AppTheme.accent,
+            ),
           ),
         ),
       );
@@ -158,7 +163,9 @@ class _RootState extends State<_Root> {
 
     // 设备绑定模式下没有密码：锁定只是清掉内存，
     // 从后台切回来应该自动重新打开，而不是让用户看到"打不开"。
-    if (state.vaultState == VaultState.locked && !_autoReopenTried && !state.busy) {
+    if (state.vaultState == VaultState.locked &&
+        !_autoReopenTried &&
+        !state.busy) {
       _autoReopenTried = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) state.openVault();
@@ -169,7 +176,10 @@ class _RootState extends State<_Root> {
           child: SizedBox(
             width: 28,
             height: 28,
-            child: CircularProgressIndicator(strokeWidth: 2.4, color: AppTheme.accent),
+            child: CircularProgressIndicator(
+              strokeWidth: 2.4,
+              color: AppTheme.accent,
+            ),
           ),
         ),
       );

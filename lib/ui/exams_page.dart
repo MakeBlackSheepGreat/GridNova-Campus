@@ -41,6 +41,7 @@ class ExamsBody extends StatefulWidget {
 
 class _ExamsBodyState extends State<ExamsBody> {
   double get bottomPad => widget.bottomPad ?? bottomNavPadding(context);
+
   /// 找到某场考试所属的学期（用于算「第几周」）。
   Semester? _semOf(AppState state, ExamRecord e) {
     for (final s in state.semesters) {
@@ -48,6 +49,7 @@ class _ExamsBodyState extends State<ExamsBody> {
     }
     return null;
   }
+
   /// null = 全部考试；否则是选中的学期 id。
   String? _scope;
 
@@ -79,15 +81,15 @@ class _ExamsBodyState extends State<ExamsBody> {
     }
 
     final exams = state.examsFor(scope);
-    final scopeLabel =
-        scopes.firstWhere((s) => s.id == scope, orElse: () => scopes.first).label;
+    final scopeLabel = scopes
+        .firstWhere((s) => s.id == scope, orElse: () => scopes.first)
+        .label;
 
     final now = DateTime.now();
     final upcoming = exams.where((e) {
       final t = e.startsAt;
       return t != null && t.isAfter(now.subtract(const Duration(hours: 3)));
-    }).toList()
-      ..sort((a, b) => a.startsAt!.compareTo(b.startsAt!));
+    }).toList()..sort((a, b) => a.startsAt!.compareTo(b.startsAt!));
     final past = exams.where((e) {
       final t = e.startsAt;
       return t == null || !t.isAfter(now.subtract(const Duration(hours: 3)));
@@ -103,35 +105,39 @@ class _ExamsBodyState extends State<ExamsBody> {
         );
       },
       child: ListView(
-      // 底部避让由宿主页面决定（嵌在成绩页时下面没有底栏）
-      padding: EdgeInsets.fromLTRB(Breakpoint.of(context).pagePadding, 8,
-          Breakpoint.of(context).pagePadding, bottomPad),
-      children: [
-        _ScopeSelector(
-          label: scopeLabel,
-          scopes: scopes,
-          selected: scope,
-          onSelect: (id) => setState(() => _scope = id),
+        // 底部避让由宿主页面决定（嵌在成绩页时下面没有底栏）
+        padding: EdgeInsets.fromLTRB(
+          Breakpoint.of(context).pagePadding,
+          8,
+          Breakpoint.of(context).pagePadding,
+          bottomPad,
         ),
-        const SizedBox(height: 8),
-        if (upcoming.isNotEmpty) ...[
-          SectionLabel('即将开始 · ${upcoming.length}'),
-          ...upcoming.map((e) => _ExamCard(
-              exam: e,
-              now: now,
-              semester: _semOf(state, e),
-            )),
+        children: [
+          _ScopeSelector(
+            label: scopeLabel,
+            scopes: scopes,
+            selected: scope,
+            onSelect: (id) => setState(() => _scope = id),
+          ),
+          const SizedBox(height: 8),
+          if (upcoming.isNotEmpty) ...[
+            SectionLabel('即将开始 · ${upcoming.length}'),
+            ...upcoming.map(
+              (e) => _ExamCard(exam: e, now: now, semester: _semOf(state, e)),
+            ),
+          ],
+          if (past.isNotEmpty) ...[
+            SectionLabel('已结束 / 无日期 · ${past.length}'),
+            ...past.map(
+              (e) => _ExamCard(
+                exam: e,
+                now: now,
+                semester: _semOf(state, e),
+                muted: true,
+              ),
+            ),
+          ],
         ],
-        if (past.isNotEmpty) ...[
-          SectionLabel('已结束 / 无日期 · ${past.length}'),
-          ...past.map((e) => _ExamCard(
-              exam: e,
-              now: now,
-              semester: _semOf(state, e),
-              muted: true,
-            )),
-        ],
-      ],
       ),
     );
   }
@@ -180,17 +186,25 @@ class _ScopeSelector extends StatelessWidget {
               child: Row(
                 children: [
                   Icon(
-                    s.id == selected ? Icons.check_rounded : Icons.circle_outlined,
+                    s.id == selected
+                        ? Icons.check_rounded
+                        : Icons.circle_outlined,
                     size: 15,
-                    color: s.id == selected ? AppTheme.accent : AppTheme.textTertiary,
+                    color: s.id == selected
+                        ? AppTheme.accent
+                        : AppTheme.textTertiary,
                   ),
                   const SizedBox(width: 10),
                   Text(
                     s.label,
                     style: AppTheme.body.copyWith(
                       fontSize: 13,
-                      fontWeight: s.id == selected ? FontWeight.w600 : FontWeight.w400,
-                      color: s.id == selected ? AppTheme.accent : AppTheme.textPrimary,
+                      fontWeight: s.id == selected
+                          ? FontWeight.w600
+                          : FontWeight.w400,
+                      color: s.id == selected
+                          ? AppTheme.accent
+                          : AppTheme.textPrimary,
                     ),
                   ),
                 ],
@@ -207,14 +221,25 @@ class _ScopeSelector extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.calendar_month_rounded, size: 15, color: AppTheme.textSecondary),
+              Icon(
+                Icons.calendar_month_rounded,
+                size: 15,
+                color: AppTheme.textSecondary,
+              ),
               const SizedBox(width: 8),
               Text(
                 label,
-                style: AppTheme.body.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+                style: AppTheme.body.copyWith(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               const SizedBox(width: 5),
-              Icon(Icons.expand_more_rounded, size: 17, color: AppTheme.textTertiary),
+              Icon(
+                Icons.expand_more_rounded,
+                size: 17,
+                color: AppTheme.textTertiary,
+              ),
             ],
           ),
         ),
@@ -275,122 +300,144 @@ class _ExamCard extends StatelessWidget {
               : AppTheme.outline,
         ),
         child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 日期块
-          Container(
-            width: 46,
-            padding: const EdgeInsets.symmetric(vertical: 7),
-            decoration: BoxDecoration(
-              color: muted ? AppTheme.surfaceHigh : AppTheme.accent.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Column(
-              children: [
-                Text(
-                  '${start.month}/${start.day}',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: muted ? AppTheme.textTertiary : AppTheme.accent,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  _weekdayName(start.weekday),
-                  style: AppTheme.caption.copyWith(fontSize: 9.5, color: AppTheme.textTertiary),
-                ),
-                // 第几周：直接给出周次，比换算日期直观。
-                if (semester != null) ...[
-                  const SizedBox(height: 3),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 日期块
+            Container(
+              width: 46,
+              padding: const EdgeInsets.symmetric(vertical: 7),
+              decoration: BoxDecoration(
+                color: muted
+                    ? AppTheme.surfaceHigh
+                    : AppTheme.accent.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Column(
+                children: [
                   Text(
-                    '第${semester!.weekOf(start)}周',
+                    '${start.month}/${start.day}',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: muted ? AppTheme.textTertiary : AppTheme.accent,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _weekdayName(start.weekday),
                     style: AppTheme.caption.copyWith(
-                      fontSize: 8.5,
+                      fontSize: 9.5,
+                      color: AppTheme.textTertiary,
+                    ),
+                  ),
+                  // 第几周：直接给出周次，比换算日期直观。
+                  if (semester != null) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      '第${semester!.weekOf(start)}周',
+                      style: AppTheme.caption.copyWith(
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w600,
+                        color: muted
+                            ? AppTheme.textTertiary
+                            : AppTheme.accent.withValues(alpha: 0.85),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 13),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    exam.courseName,
+                    style: AppTheme.body.copyWith(
+                      fontSize: 14.5,
                       fontWeight: FontWeight.w600,
                       color: muted
-                          ? AppTheme.textTertiary
-                          : AppTheme.accent.withValues(alpha: 0.85),
+                          ? AppTheme.textSecondary
+                          : AppTheme.textPrimary,
                     ),
                   ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  exam.courseName,
-                  style: AppTheme.body.copyWith(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w600,
-                    color: muted ? AppTheme.textSecondary : AppTheme.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Icon(Icons.schedule_rounded, size: 12, color: AppTheme.textTertiary),
-                    const SizedBox(width: 4),
-                    Text(
-                      exam.startTime != null
-                          ? '${exam.startTime}${exam.endTime != null ? " - ${exam.endTime}" : ""}'
-                          : '时间待定',
-                      style: AppTheme.caption.copyWith(fontSize: 11),
-                    ),
-                    if (exam.examBatch != null && exam.examBatch!.isNotEmpty) ...[
-                      const SizedBox(width: 8),
-                      Text(
-                        exam.examBatch!,
-                        style: AppTheme.caption.copyWith(fontSize: 10.5, color: AppTheme.textTertiary),
-                      ),
-                    ],
-                  ],
-                ),
-                if (exam.location != null && exam.location!.isNotEmpty) ...[
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 6),
                   Row(
                     children: [
-                      Icon(Icons.place_outlined, size: 12, color: AppTheme.textTertiary),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          [
-                            exam.location!,
-                            if (exam.seatNo != null && exam.seatNo!.isNotEmpty) '座位 ${exam.seatNo}',
-                          ].join(' · '),
-                          style: AppTheme.caption.copyWith(fontSize: 11),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                      Icon(
+                        Icons.schedule_rounded,
+                        size: 12,
+                        color: AppTheme.textTertiary,
                       ),
+                      const SizedBox(width: 4),
+                      Text(
+                        exam.startTime != null
+                            ? '${exam.startTime}${exam.endTime != null ? " - ${exam.endTime}" : ""}'
+                            : '时间待定',
+                        style: AppTheme.caption.copyWith(fontSize: 11),
+                      ),
+                      if (exam.examBatch != null &&
+                          exam.examBatch!.isNotEmpty) ...[
+                        const SizedBox(width: 8),
+                        Text(
+                          exam.examBatch!,
+                          style: AppTheme.caption.copyWith(
+                            fontSize: 10.5,
+                            color: AppTheme.textTertiary,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
+                  if (exam.location != null && exam.location!.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.place_outlined,
+                          size: 12,
+                          color: AppTheme.textTertiary,
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            [
+                              exam.location!,
+                              if (exam.seatNo != null &&
+                                  exam.seatNo!.isNotEmpty)
+                                '座位 ${exam.seatNo}',
+                            ].join(' · '),
+                            style: AppTheme.caption.copyWith(fontSize: 11),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
-              ],
-            ),
-          ),
-          if (!muted && days != null && days >= 0)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: (isSoon ? AppTheme.warning : AppTheme.textTertiary).withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(6),
               ),
-              child: Text(
-                days == 0 ? '今天' : '$days 天后',
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  color: isSoon ? AppTheme.warning : AppTheme.textSecondary,
+            ),
+            if (!muted && days != null && days >= 0)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: (isSoon ? AppTheme.warning : AppTheme.textTertiary)
+                      .withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  days == 0 ? '今天' : '$days 天后',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: isSoon ? AppTheme.warning : AppTheme.textSecondary,
+                  ),
                 ),
               ),
-            ),
-        ],
+          ],
         ),
       ),
     );
@@ -406,8 +453,11 @@ class _ExamCard extends StatelessWidget {
         border: Border.all(color: AppTheme.outline.withValues(alpha: 0.7)),
         child: Row(
           children: [
-            Icon(Icons.schedule_rounded,
-                size: 14, color: AppTheme.textTertiary),
+            Icon(
+              Icons.schedule_rounded,
+              size: 14,
+              color: AppTheme.textTertiary,
+            ),
             const SizedBox(width: 8),
             Expanded(
               child: Text(

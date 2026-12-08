@@ -57,7 +57,6 @@ class WeekHeader extends StatefulWidget {
   /// 日程管理（列表页）。
   final VoidCallback? onEventList;
 
-
   @override
   State<WeekHeader> createState() => _WeekHeaderState();
 }
@@ -181,63 +180,76 @@ class _WeekHeaderState extends State<WeekHeader> {
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.only(right: 10),
                   itemCount: widget.totalWeeks,
-            itemBuilder: (context, index) {
-              final w = index + 1;
-              final selected = w == widget.week;
-              final current = w == widget.currentWeek;
-              return GestureDetector(
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  widget.onWeekSelected(w);
-                },
-                child: Container(
-                  width: 34,
-                  margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? AppTheme.accent
-                        : (current
-                            ? AppTheme.accent.withValues(alpha: 0.1)
-                            : Colors.transparent),
-                    borderRadius: BorderRadius.circular(7),
-                    border: current && !selected
-                        ? Border.all(color: AppTheme.accent.withValues(alpha: 0.4))
-                        : null,
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        '$w',
-                        style: TextStyle(
-                          fontSize: 11,
-                          height: 1.05,
-                          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  itemBuilder: (context, index) {
+                    final w = index + 1;
+                    final selected = w == widget.week;
+                    final current = w == widget.currentWeek;
+                    return GestureDetector(
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        widget.onWeekSelected(w);
+                      },
+                      child: Container(
+                        width: 34,
+                        margin: const EdgeInsets.symmetric(
+                          horizontal: 2,
+                          vertical: 4,
+                        ),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
                           color: selected
-                              ? Colors.white
-                              : (current ? AppTheme.accent : AppTheme.textTertiary),
-                          fontFeatures: const [FontFeature.tabularFigures()],
+                              ? AppTheme.accent
+                              : (current
+                                    ? AppTheme.accent.withValues(alpha: 0.1)
+                                    : Colors.transparent),
+                          borderRadius: BorderRadius.circular(7),
+                          border: current && !selected
+                              ? Border.all(
+                                  color: AppTheme.accent.withValues(alpha: 0.4),
+                                )
+                              : null,
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '$w',
+                              style: TextStyle(
+                                fontSize: 11,
+                                height: 1.05,
+                                fontWeight: selected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: selected
+                                    ? Colors.white
+                                    : (current
+                                          ? AppTheme.accent
+                                          : AppTheme.textTertiary),
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                            // 当前周加个小圆点，没选中也能一眼找到
+                            if (current)
+                              Container(
+                                width: 3,
+                                height: 3,
+                                margin: const EdgeInsets.only(top: 1),
+                                decoration: BoxDecoration(
+                                  color: selected
+                                      ? Colors.white
+                                      : AppTheme.accent,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
-                      // 当前周加个小圆点，没选中也能一眼找到
-                      if (current)
-                        Container(
-                          width: 3,
-                          height: 3,
-                          margin: const EdgeInsets.only(top: 1),
-                          decoration: BoxDecoration(
-                            color: selected ? Colors.white : AppTheme.accent,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                    ],
-                  ),
+                    );
+                  },
                 ),
-              );
-            },
-          ),
               ),
             ],
           ),
@@ -270,7 +282,10 @@ class _SemesterPicker extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         textAlign: TextAlign.right,
-        style: AppTheme.caption.copyWith(fontSize: 10.5, color: AppTheme.textTertiary),
+        style: AppTheme.caption.copyWith(
+          fontSize: 10.5,
+          color: AppTheme.textTertiary,
+        ),
       );
     }
 
@@ -300,9 +315,13 @@ class _SemesterPicker extends StatelessWidget {
             child: Row(
               children: [
                 Icon(
-                  s.id == current.id ? Icons.check_rounded : Icons.circle_outlined,
+                  s.id == current.id
+                      ? Icons.check_rounded
+                      : Icons.circle_outlined,
                   size: 14,
-                  color: s.id == current.id ? AppTheme.accent : AppTheme.textTertiary,
+                  color: s.id == current.id
+                      ? AppTheme.accent
+                      : AppTheme.textTertiary,
                 ),
                 const SizedBox(width: 9),
                 Expanded(
@@ -312,8 +331,12 @@ class _SemesterPicker extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: AppTheme.body.copyWith(
                       fontSize: 12.5,
-                      fontWeight: s.id == current.id ? FontWeight.w600 : FontWeight.w400,
-                      color: s.id == current.id ? AppTheme.accent : AppTheme.textPrimary,
+                      fontWeight: s.id == current.id
+                          ? FontWeight.w600
+                          : FontWeight.w400,
+                      color: s.id == current.id
+                          ? AppTheme.accent
+                          : AppTheme.textPrimary,
                     ),
                   ),
                 ),
@@ -329,8 +352,11 @@ class _SemesterPicker extends StatelessWidget {
             height: 42,
             child: Row(
               children: [
-                Icon(Icons.swap_vert_rounded,
-                    size: 14, color: AppTheme.textTertiary),
+                Icon(
+                  Icons.swap_vert_rounded,
+                  size: 14,
+                  color: AppTheme.textTertiary,
+                ),
                 const SizedBox(width: 9),
                 Text(
                   '导入 / 导出课表…',
@@ -357,7 +383,11 @@ class _SemesterPicker extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 2),
-          Icon(Icons.expand_more_rounded, size: 14, color: AppTheme.textTertiary),
+          Icon(
+            Icons.expand_more_rounded,
+            size: 14,
+            color: AppTheme.textTertiary,
+          ),
         ],
       ),
     );
@@ -370,7 +400,6 @@ class _HeaderIconButton extends StatelessWidget {
 
   final IconData icon;
   final VoidCallback? onTap;
-
 
   @override
   Widget build(BuildContext context) {

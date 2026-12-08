@@ -11,9 +11,9 @@ import 'state/app_state.dart';
 import 'theme.dart';
 
 Future<void> showAiSettingsPage(BuildContext context) {
-  return Navigator.of(context).push(
-    MaterialPageRoute<void>(builder: (_) => const AiSettingsPage()),
-  );
+  return Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => const AiSettingsPage()));
 }
 
 class AiSettingsPage extends StatefulWidget {
@@ -68,9 +68,11 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
             _EngineCard(modelReady: _modelReady),
             const SizedBox(height: 16),
             const _SectionLabel('本地模型'),
-            LocalModelCard(onChanged: (ready) {
-              if (mounted) setState(() => _modelReady = ready);
-            }),
+            LocalModelCard(
+              onChanged: (ready) {
+                if (mounted) setState(() => _modelReady = ready);
+              },
+            ),
             const SizedBox(height: 16),
             const _SectionLabel('能力'),
             const _CapabilityCard(),
@@ -200,16 +202,18 @@ class _LocalModelCardState extends State<LocalModelCard> {
     const spec = kDefaultLocalModel;
 
     if (_checking) {
-      return _Shell(children: const [
-        Padding(
-          padding: EdgeInsets.all(16),
-          child: SizedBox(
-            height: 18,
-            width: 18,
-            child: CircularProgressIndicator(strokeWidth: 2),
+      return _Shell(
+        children: const [
+          Padding(
+            padding: EdgeInsets.all(16),
+            child: SizedBox(
+              height: 18,
+              width: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
           ),
-        ),
-      ]);
+        ],
+      );
     }
 
     return _Shell(
@@ -221,8 +225,11 @@ class _LocalModelCardState extends State<LocalModelCard> {
             children: [
               Row(
                 children: [
-                  Icon(Icons.memory_rounded,
-                      size: 19, color: AppTheme.textSecondary),
+                  Icon(
+                    Icons.memory_rounded,
+                    size: 19,
+                    color: AppTheme.textSecondary,
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -240,10 +247,15 @@ class _LocalModelCardState extends State<LocalModelCard> {
                             const SizedBox(width: 7),
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 5, vertical: 1),
+                                horizontal: 5,
+                                vertical: 1,
+                              ),
                               decoration: BoxDecoration(
-                                color: (_ready ? AppTheme.accent : AppTheme.textTertiary)
-                                    .withValues(alpha: 0.13),
+                                color:
+                                    (_ready
+                                            ? AppTheme.accent
+                                            : AppTheme.textTertiary)
+                                        .withValues(alpha: 0.13),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
@@ -302,8 +314,7 @@ class _LocalModelCardState extends State<LocalModelCard> {
                         minimumSize: const Size(0, 30),
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                       ),
-                      child: const Text('取消',
-                          style: TextStyle(fontSize: 12)),
+                      child: const Text('取消', style: TextStyle(fontSize: 12)),
                     ),
                   ],
                 ),
@@ -330,16 +341,22 @@ class _LocalModelCardState extends State<LocalModelCard> {
                           minimumSize: const Size(0, 34),
                           padding: const EdgeInsets.symmetric(horizontal: 16),
                         ),
-                        child: Text('下载模型 (${spec.sizeText})',
-                            style: const TextStyle(fontSize: 12.5)),
+                        child: Text(
+                          '下载模型 (${spec.sizeText})',
+                          style: const TextStyle(fontSize: 12.5),
+                        ),
                       )
                     else
                       TextButton.icon(
                         onPressed: _delete,
-                        icon: const Icon(Icons.delete_outline_rounded,
-                            size: 16),
-                        label: Text('删除 (${_mb(_bytes)})',
-                            style: const TextStyle(fontSize: 12.5)),
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          size: 16,
+                        ),
+                        label: Text(
+                          '删除 (${_mb(_bytes)})',
+                          style: const TextStyle(fontSize: 12.5),
+                        ),
                         style: TextButton.styleFrom(
                           foregroundColor: AppTheme.danger,
                           minimumSize: const Size(0, 34),
@@ -366,6 +383,7 @@ class _LocalModelCardState extends State<LocalModelCard> {
     );
   }
 }
+
 class _SectionLabel extends StatelessWidget {
   const _SectionLabel(this.text);
   final String text;
@@ -407,20 +425,20 @@ class _Shell extends StatelessWidget {
 class _Divider extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Divider(
-        height: 1,
-        thickness: 0.5,
-        indent: 14,
-        endIndent: 14,
-        color: AppTheme.outline,
-      );
+    height: 1,
+    thickness: 0.5,
+    indent: 14,
+    endIndent: 14,
+    color: AppTheme.outline,
+  );
 }
 
 /// 引擎选择。
 class _EngineCard extends StatelessWidget {
   const _EngineCard({required this.modelReady});
 
-    /// 由页面传下来。模型卡片下载完后会更新它，
-    /// 这样「本地模型」这一行才会从灰变亮。
+  /// 由页面传下来。模型卡片下载完后会更新它，
+  /// 这样「本地模型」这一行才会从灰变亮。
   final bool modelReady;
 
   /// 模型行用页面传下来的状态，其余用引擎自己的。
@@ -447,9 +465,9 @@ class _EngineCard extends StatelessWidget {
               if (!usable) {
                 ScaffoldMessenger.of(context)
                   ..hideCurrentSnackBar()
-                  ..showSnackBar(SnackBar(
-                    content: Text(target.unavailableReason),
-                  ));
+                  ..showSnackBar(
+                    SnackBar(content: Text(target.unavailableReason)),
+                  );
                 return;
               }
               state.updateInteraction(aiEngine: kind.name);
@@ -517,7 +535,9 @@ class _EngineRow extends StatelessWidget {
                         const SizedBox(width: 7),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 5, vertical: 1),
+                            horizontal: 5,
+                            vertical: 1,
+                          ),
                           decoration: BoxDecoration(
                             color: AppTheme.warning.withValues(alpha: 0.13),
                             borderRadius: BorderRadius.circular(4),
@@ -548,11 +568,9 @@ class _EngineRow extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             if (selected)
-              Icon(Icons.check_circle_rounded,
-                  size: 19, color: AppTheme.accent)
+              Icon(Icons.check_circle_rounded, size: 19, color: AppTheme.accent)
             else if (!disabled)
-              Icon(Icons.circle_outlined,
-                  size: 19, color: AppTheme.outline),
+              Icon(Icons.circle_outlined, size: 19, color: AppTheme.outline),
           ],
         ),
       ),
@@ -622,15 +640,17 @@ class _VoiceCard extends StatelessWidget {
     return _Shell(
       children: [
         InkWell(
-          onTap: () => state.updateInteraction(
-            longPressVoice: !state.longPressVoice,
-          ),
+          onTap: () =>
+              state.updateInteraction(longPressVoice: !state.longPressVoice),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
             child: Row(
               children: [
-                Icon(Icons.mic_none_rounded,
-                    size: 19, color: AppTheme.textSecondary),
+                Icon(
+                  Icons.mic_none_rounded,
+                  size: 19,
+                  color: AppTheme.textSecondary,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -657,8 +677,7 @@ class _VoiceCard extends StatelessWidget {
                 ),
                 Switch(
                   value: state.longPressVoice,
-                  onChanged: (v) =>
-                      state.updateInteraction(longPressVoice: v),
+                  onChanged: (v) => state.updateInteraction(longPressVoice: v),
                 ),
               ],
             ),

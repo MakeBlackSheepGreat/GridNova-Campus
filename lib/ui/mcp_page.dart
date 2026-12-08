@@ -13,9 +13,9 @@ import 'state/app_state.dart';
 import 'theme.dart';
 
 Future<void> showMcpPage(BuildContext context) {
-  return Navigator.of(context).push(
-    MaterialPageRoute<void>(builder: (_) => const McpPage()),
-  );
+  return Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => const McpPage()));
 }
 
 class McpPage extends StatefulWidget {
@@ -32,10 +32,7 @@ class _McpPageState extends State<McpPage> {
     setState(() => _busy = true);
     if (on) {
       final s = state.settings;
-      final session = await state.startMcp(
-        port: s.mcpPort,
-        lan: s.mcpAllowLan,
-      );
+      final session = await state.startMcp(port: s.mcpPort, lan: s.mcpAllowLan);
       if (session == null && mounted) {
         _toast(context, McpHost.instance.error ?? '启动失败');
       }
@@ -50,10 +47,7 @@ class _McpPageState extends State<McpPage> {
     await state.updateInteraction(mcpAllowLan: value);
     if (wasRunning) {
       await state.stopMcp();
-      await state.startMcp(
-        port: state.settings.mcpPort,
-        lan: value,
-      );
+      await state.startMcp(port: state.settings.mcpPort, lan: value);
     }
     if (mounted) setState(() {});
   }
@@ -106,9 +100,13 @@ class _McpPageState extends State<McpPage> {
               child: SwitchListTile(
                 value: running,
                 onChanged: _busy ? null : (v) => _toggle(state, v),
-                title: Text('开启 MCP 服务',
-                    style: AppTheme.body.copyWith(
-                        fontSize: 14, fontWeight: FontWeight.w600)),
+                title: Text(
+                  '开启 MCP 服务',
+                  style: AppTheme.body.copyWith(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 subtitle: Text(
                   running
                       ? '正在运行，外部 AI 可以连了'
@@ -162,8 +160,10 @@ class _McpPageState extends State<McpPage> {
               child: SwitchListTile(
                 value: settings.mcpAllowLan,
                 onChanged: _busy ? null : (v) => _setLan(state, v),
-                title: Text('允许局域网访问',
-                    style: AppTheme.body.copyWith(fontSize: 13.5)),
+                title: Text(
+                  '允许局域网访问',
+                  style: AppTheme.body.copyWith(fontSize: 13.5),
+                ),
                 subtitle: Text(
                   settings.mcpAllowLan
                       ? '同一 Wi-Fi 下的设备可以连，需要令牌'
@@ -199,16 +199,16 @@ class _SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(left: 4, bottom: 10),
-        child: Text(
-          text,
-          style: AppTheme.caption.copyWith(
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.4,
-            color: AppTheme.textTertiary,
-          ),
-        ),
-      );
+    padding: const EdgeInsets.only(left: 4, bottom: 10),
+    child: Text(
+      text,
+      style: AppTheme.caption.copyWith(
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.4,
+        color: AppTheme.textTertiary,
+      ),
+    ),
+  );
 }
 
 class _Card extends StatelessWidget {
@@ -217,18 +217,18 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainer,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppTheme.outline),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: children,
-        ),
-      );
+    width: double.infinity,
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.surfaceContainer,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: AppTheme.outline),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: children,
+    ),
+  );
 }
 
 class _ErrorBox extends StatelessWidget {
@@ -237,21 +237,21 @@ class _ErrorBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: AppTheme.danger.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppTheme.danger.withValues(alpha: 0.3)),
-        ),
-        child: Text(
-          message,
-          style: AppTheme.caption.copyWith(
-            fontSize: 11.5,
-            height: 1.5,
-            color: AppTheme.danger,
-          ),
-        ),
-      );
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: AppTheme.danger.withValues(alpha: 0.08),
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: AppTheme.danger.withValues(alpha: 0.3)),
+    ),
+    child: Text(
+      message,
+      style: AppTheme.caption.copyWith(
+        fontSize: 11.5,
+        height: 1.5,
+        color: AppTheme.danger,
+      ),
+    ),
+  );
 }
 
 class _ConnectionCard extends StatelessWidget {
@@ -306,24 +306,30 @@ class _Field extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(label,
-                style: AppTheme.caption.copyWith(
-                    fontSize: 10.5, color: AppTheme.textTertiary)),
+            Text(
+              label,
+              style: AppTheme.caption.copyWith(
+                fontSize: 10.5,
+                color: AppTheme.textTertiary,
+              ),
+            ),
             const Spacer(),
             InkWell(
               onTap: onCopy,
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.copy_rounded,
-                        size: 12, color: AppTheme.accent),
+                    Icon(Icons.copy_rounded, size: 12, color: AppTheme.accent),
                     const SizedBox(width: 4),
-                    Text('复制',
-                        style: AppTheme.caption.copyWith(
-                            fontSize: 10.5, color: AppTheme.accent)),
+                    Text(
+                      '复制',
+                      style: AppTheme.caption.copyWith(
+                        fontSize: 10.5,
+                        color: AppTheme.accent,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -365,7 +371,6 @@ class _ConfigCard extends StatelessWidget {
         ? ''
         : ',\n      "headers": {"Authorization": "Bearer ${session.token}"}';
     return '{\n  "mcpServers": {\n    "gridnova": {\n'
-
         '      "url": "${session.uri}"$headers\n    }\n  }\n}';
   }
 
@@ -433,8 +438,7 @@ class _ToolCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
                   color: AppTheme.accent.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(5),
@@ -453,8 +457,10 @@ class _ToolCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(_tools[i].$2,
-                        style: AppTheme.body.copyWith(fontSize: 12.5)),
+                    Text(
+                      _tools[i].$2,
+                      style: AppTheme.body.copyWith(fontSize: 12.5),
+                    ),
                     const SizedBox(height: 1),
                     Text(
                       _tools[i].$3,
@@ -481,8 +487,11 @@ class _SafetyNote extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(Icons.lock_outline_rounded,
-            size: 14, color: AppTheme.textTertiary),
+        Icon(
+          Icons.lock_outline_rounded,
+          size: 14,
+          color: AppTheme.textTertiary,
+        ),
         const SizedBox(width: 8),
         Expanded(
           child: Text(

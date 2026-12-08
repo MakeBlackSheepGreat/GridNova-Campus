@@ -15,9 +15,9 @@ import 'theme.dart';
 
 /// 打开主题设置页。
 Future<void> showThemePage(BuildContext context) {
-  return Navigator.of(context).push(
-    MaterialPageRoute<void>(builder: (_) => const ThemePage()),
-  );
+  return Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => const ThemePage()));
 }
 
 class ThemePage extends StatelessWidget {
@@ -67,7 +67,8 @@ class _ThemeBodyState extends State<_ThemeBody> {
   @override
   void initState() {
     super.initState();
-    final seed = context.read<AppState>().customSeedColorValue ??
+    final seed =
+        context.read<AppState>().customSeedColorValue ??
         context.read<AppState>().md3Theme.seed;
     final hsl = HSLColor.fromColor(seed);
     _hue = hsl.hue;
@@ -99,7 +100,8 @@ class _ThemeBodyState extends State<_ThemeBody> {
 
   /// 保存成一套样式。
   Future<void> _save() async {
-    final name = _editingName ?? '自定义 ${DateTime.now().month}/${DateTime.now().day}';
+    final name =
+        _editingName ?? '自定义 ${DateTime.now().month}/${DateTime.now().day}';
     final style = CustomThemeStyle(
       id: _editingId ?? 'ct-${DateTime.now().microsecondsSinceEpoch}',
       name: name,
@@ -129,7 +131,11 @@ class _ThemeBodyState extends State<_ThemeBody> {
             for (final m in const [
               (key: 'light', label: '浅色', icon: Icons.light_mode_outlined),
               (key: 'dark', label: '深色', icon: Icons.dark_mode_outlined),
-              (key: 'system', label: '跟随系统', icon: Icons.brightness_auto_outlined),
+              (
+                key: 'system',
+                label: '跟随系统',
+                icon: Icons.brightness_auto_outlined,
+              ),
             ])
               _ModeTile(
                 label: m.label,
@@ -195,17 +201,18 @@ class _ThemeBodyState extends State<_ThemeBody> {
           _Card(
             children: [
               for (var i = 0; i < state.customThemes.length; i++) ...[
-                if (i > 0) Divider(
-                  height: 1,
-                  thickness: 0.5,
-                  indent: 15,
-                  endIndent: 15,
-                  color: AppTheme.outline,
-                ),
+                if (i > 0)
+                  Divider(
+                    height: 1,
+                    thickness: 0.5,
+                    indent: 15,
+                    endIndent: 15,
+                    color: AppTheme.outline,
+                  ),
                 _SavedThemeRow(
                   style: state.customThemes[i],
-                  selected: state.currentCustomTheme?.id ==
-                      state.customThemes[i].id,
+                  selected:
+                      state.currentCustomTheme?.id == state.customThemes[i].id,
                   onTap: () => state.selectCustomTheme(state.customThemes[i]),
                   onDelete: () =>
                       state.deleteCustomTheme(state.customThemes[i].id),
@@ -246,7 +253,10 @@ class _ThemeBodyState extends State<_ThemeBody> {
                       ),
                       TextButton(
                         onPressed: _save,
-                        child: const Text('保存', style: TextStyle(fontSize: 12.5)),
+                        child: const Text(
+                          '保存',
+                          style: TextStyle(fontSize: 12.5),
+                        ),
                       ),
                     ],
                   ),
@@ -496,8 +506,7 @@ class _ThemeSwatch extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 10,
                       height: 1.2,
-                      fontWeight:
-                          selected ? FontWeight.w700 : FontWeight.w500,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                       color: s.onSurface,
                     ),
                   ),
@@ -513,10 +522,10 @@ class _ThemeSwatch extends StatelessWidget {
   }
 
   Widget _dot(Color c) => Container(
-        width: 13,
-        height: 13,
-        decoration: BoxDecoration(color: c, shape: BoxShape.circle),
-      );
+    width: 13,
+    height: 13,
+    decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+  );
 }
 
 /// 带渐变底条的滑杆，直观显示当前调的是哪一段。
@@ -649,8 +658,11 @@ class _SavedThemeRow extends StatelessWidget {
             if (selected)
               Icon(Icons.check_rounded, size: 17, color: AppTheme.accent),
             IconButton(
-              icon: Icon(Icons.close_rounded,
-                  size: 16, color: AppTheme.textTertiary),
+              icon: Icon(
+                Icons.close_rounded,
+                size: 16,
+                color: AppTheme.textTertiary,
+              ),
               onPressed: onDelete,
             ),
           ],
@@ -660,8 +672,8 @@ class _SavedThemeRow extends StatelessWidget {
   }
 
   Widget _dot(Color c) => Container(
-        width: 11,
-        height: 11,
-        decoration: BoxDecoration(color: c, shape: BoxShape.circle),
-      );
+    width: 11,
+    height: 11,
+    decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+  );
 }

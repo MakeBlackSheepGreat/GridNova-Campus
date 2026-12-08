@@ -101,7 +101,11 @@ class RsaPublicKeySpec {
   }
 
   static String _normalizeBase64(String input) {
-    var s = input.trim().replaceAll('\n', '').replaceAll('\r', '').replaceAll(' ', '');
+    var s = input
+        .trim()
+        .replaceAll('\n', '')
+        .replaceAll('\r', '')
+        .replaceAll(' ', '');
     // Base64url → Base64
     s = s.replaceAll('-', '+').replaceAll('_', '/');
     while (s.length % 4 != 0) {
@@ -150,9 +154,14 @@ class CasPasswordCipher {
   const CasPasswordCipher._();
 
   /// 生成与浏览器一致的随机前缀 + 密码明文结构。
-  static String buildPlain(String password, {int prefixLength = 64, Random? random}) {
+  static String buildPlain(
+    String password, {
+    int prefixLength = 64,
+    Random? random,
+  }) {
     final rnd = random ?? Random.secure();
-    const charset = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    const charset =
+        'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
     final sb = StringBuffer();
     for (var i = 0; i < prefixLength; i++) {
       sb.write(charset[rnd.nextInt(charset.length)]);

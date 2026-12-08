@@ -18,9 +18,9 @@ import 'state/app_state.dart';
 import 'theme.dart';
 
 Future<void> showNotificationPage(BuildContext context) {
-  return Navigator.of(context).push(
-    MaterialPageRoute<void>(builder: (_) => const NotificationPage()),
-  );
+  return Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => const NotificationPage()));
 }
 
 class NotificationPage extends StatelessWidget {
@@ -135,131 +135,138 @@ class _BodyState extends State<_Body> {
             ),
           ),
         ),
-        _Card(children: [
-          _Permission(
-            icon: Icons.notifications_active_outlined,
-            title: '通知权限',
-            desc: '允许应用发送提醒',
-            granted: _perm.notifications,
-            onTap: () async {
-              await PlatformBridge.requestNotifications();
-              await _refreshPermissions();
-            },
-          ),
-          _Divider(),
-          _Permission(
-            icon: Icons.alarm_rounded,
-            title: '精确闹钟',
-            desc: 'Android 12+ 需要单独授权，否则提醒可能延迟几分钟',
-            granted: _perm.exactAlarm,
-            onTap: () async {
-              await PlatformBridge.requestExactAlarm();
-              // 跳设置页回来后稍等一下再查状态
-              await Future<void>.delayed(const Duration(seconds: 1));
-              await _refreshPermissions();
-            },
-          ),
-          _Divider(),
-          _Permission(
-            icon: Icons.battery_saver_rounded,
-            title: '忽略电池优化',
-            desc: '不加白名单的话，系统会在后台杀掉提醒任务',
-            granted: _perm.batteryOptimization,
-            onTap: () async {
-              await PlatformBridge.requestIgnoreBattery();
-              await Future<void>.delayed(const Duration(seconds: 1));
-              await _refreshPermissions();
-            },
-          ),
-        ]),
+        _Card(
+          children: [
+            _Permission(
+              icon: Icons.notifications_active_outlined,
+              title: '通知权限',
+              desc: '允许应用发送提醒',
+              granted: _perm.notifications,
+              onTap: () async {
+                await PlatformBridge.requestNotifications();
+                await _refreshPermissions();
+              },
+            ),
+            _Divider(),
+            _Permission(
+              icon: Icons.alarm_rounded,
+              title: '精确闹钟',
+              desc: 'Android 12+ 需要单独授权，否则提醒可能延迟几分钟',
+              granted: _perm.exactAlarm,
+              onTap: () async {
+                await PlatformBridge.requestExactAlarm();
+                // 跳设置页回来后稍等一下再查状态
+                await Future<void>.delayed(const Duration(seconds: 1));
+                await _refreshPermissions();
+              },
+            ),
+            _Divider(),
+            _Permission(
+              icon: Icons.battery_saver_rounded,
+              title: '忽略电池优化',
+              desc: '不加白名单的话，系统会在后台杀掉提醒任务',
+              granted: _perm.batteryOptimization,
+              onTap: () async {
+                await PlatformBridge.requestIgnoreBattery();
+                await Future<void>.delayed(const Duration(seconds: 1));
+                await _refreshPermissions();
+              },
+            ),
+          ],
+        ),
 
         // ── 提醒 ──
         const SizedBox(height: 20),
         const _Label('上课提醒'),
-        _Card(children: [
-          _Switch(
-            icon: Icons.school_outlined,
-            title: '开启上课提醒',
-            desc: '每节课前推送通知，含课程名与教室',
-            value: s.notificationsEnabled,
-            onChanged: (v) => upd(notificationsEnabled: v),
-          ),
-          if (s.notificationsEnabled) ...[
-            _Divider(),
-            _Slider(
-              icon: Icons.schedule_rounded,
-              title: '提前提醒',
-              desc: '上课前多久推送',
-              value: s.notifyBeforeMinutes.toDouble(),
-              min: 5,
-              max: 60,
-              divisions: 11,
-              display: '${s.notifyBeforeMinutes} 分钟',
-              onChanged: (v) => upd(notifyBeforeMinutes: v.round()),
-            ),
-            _Divider(),
+        _Card(
+          children: [
             _Switch(
-              icon: Icons.assignment_outlined,
-              title: '考试提醒',
-              desc: '考试当天额外推送一次',
-              value: s.notifyOnExamDay,
-              onChanged: (v) => upd(notifyOnExamDay: v),
+              icon: Icons.school_outlined,
+              title: '开启上课提醒',
+              desc: '每节课前推送通知，含课程名与教室',
+              value: s.notificationsEnabled,
+              onChanged: (v) => upd(notificationsEnabled: v),
             ),
-            if (s.notifyOnExamDay) ...[
+            if (s.notificationsEnabled) ...[
               _Divider(),
               _Slider(
-                icon: Icons.timer_outlined,
-                title: '考试提前量',
-                desc: '考试前多久推送',
-                value: s.notifyExamBeforeMinutes.toDouble(),
-                min: 15,
-                max: 180,
+                icon: Icons.schedule_rounded,
+                title: '提前提醒',
+                desc: '上课前多久推送',
+                value: s.notifyBeforeMinutes.toDouble(),
+                min: 5,
+                max: 60,
                 divisions: 11,
-                display: '${s.notifyExamBeforeMinutes} 分钟',
-                onChanged: (v) => upd(notifyExamBeforeMinutes: v.round()),
+                display: '${s.notifyBeforeMinutes} 分钟',
+                onChanged: (v) => upd(notifyBeforeMinutes: v.round()),
               ),
-            ],
-            _Divider(),
-            _Switch(
-              icon: Icons.bedtime_outlined,
-              title: '免打扰时段',
-              desc: '这段时间内不推送',
-              value: s.quietHoursEnabled,
-              onChanged: (v) => upd(quietHoursEnabled: v),
-            ),
-            if (s.quietHoursEnabled) ...[
               _Divider(),
-              _HourRange(
-                start: s.quietHoursStart,
-                end: s.quietHoursEnd,
-                onStart: (v) => upd(quietHoursStart: v),
-                onEnd: (v) => upd(quietHoursEnd: v),
+              _Switch(
+                icon: Icons.assignment_outlined,
+                title: '考试提醒',
+                desc: '考试当天额外推送一次',
+                value: s.notifyOnExamDay,
+                onChanged: (v) => upd(notifyOnExamDay: v),
+              ),
+              if (s.notifyOnExamDay) ...[
+                _Divider(),
+                _Slider(
+                  icon: Icons.timer_outlined,
+                  title: '考试提前量',
+                  desc: '考试前多久推送',
+                  value: s.notifyExamBeforeMinutes.toDouble(),
+                  min: 15,
+                  max: 180,
+                  divisions: 11,
+                  display: '${s.notifyExamBeforeMinutes} 分钟',
+                  onChanged: (v) => upd(notifyExamBeforeMinutes: v.round()),
+                ),
+              ],
+              _Divider(),
+              _Switch(
+                icon: Icons.bedtime_outlined,
+                title: '免打扰时段',
+                desc: '这段时间内不推送',
+                value: s.quietHoursEnabled,
+                onChanged: (v) => upd(quietHoursEnabled: v),
+              ),
+              if (s.quietHoursEnabled) ...[
+                _Divider(),
+                _HourRange(
+                  start: s.quietHoursStart,
+                  end: s.quietHoursEnd,
+                  onStart: (v) => upd(quietHoursStart: v),
+                  onEnd: (v) => upd(quietHoursEnd: v),
+                ),
+              ],
+              const _Divider(),
+              _Action(
+                icon: Icons.campaign_outlined,
+                title: '发送测试通知',
+                desc: _testHint,
+                busy: _testing,
+                onTap: _fireTest,
               ),
             ],
-            const _Divider(),
-            _Action(
-              icon: Icons.campaign_outlined,
-              title: '发送测试通知',
-              desc: _testHint,
-              busy: _testing,
-              onTap: _fireTest,
-            ),
           ],
-        ]),
+        ),
 
         // ── 实时活动 ──
         const SizedBox(height: 20),
         const _Label('实时活动'),
-        _Card(children: [
-          _Switch(
-            icon: Icons.dynamic_feed_outlined,
-            title: '显示实时活动',
-            desc: '上课进行中时，在状态栏胶囊和锁屏上显示剩余时间；'
-                '支持的手机会放进灵动岛',
-            value: s.liveUpdatesEnabled,
-            onChanged: (v) => upd(liveUpdatesEnabled: v),
-          ),
-        ]),
+        _Card(
+          children: [
+            _Switch(
+              icon: Icons.dynamic_feed_outlined,
+              title: '显示实时活动',
+              desc:
+                  '上课进行中时，在状态栏胶囊和锁屏上显示剩余时间；'
+                  '支持的手机会放进灵动岛',
+              value: s.liveUpdatesEnabled,
+              onChanged: (v) => upd(liveUpdatesEnabled: v),
+            ),
+          ],
+        ),
         const SizedBox(height: 10),
         Container(
           padding: const EdgeInsets.all(14),
@@ -273,8 +280,11 @@ class _BodyState extends State<_Body> {
             children: [
               Row(
                 children: [
-                  Icon(Icons.info_outline_rounded,
-                      size: 15, color: AppTheme.warning),
+                  Icon(
+                    Icons.info_outline_rounded,
+                    size: 15,
+                    color: AppTheme.warning,
+                  ),
                   const SizedBox(width: 8),
                   Text(
                     'Android 16 实时活动（Live Updates）',
@@ -309,15 +319,17 @@ class _BodyState extends State<_Body> {
         // ── 日历 ──
         const SizedBox(height: 20),
         const _Label('日历'),
-        _Card(children: [
-          _Switch(
-            icon: Icons.calendar_month_outlined,
-            title: '导出课程到日历',
-            desc: '把本学期课表写进系统日历，在其他日历应用里也能看到',
-            value: s.calendarExportEnabled,
-            onChanged: (v) => _exportCalendar(context, v),
-          ),
-        ]),
+        _Card(
+          children: [
+            _Switch(
+              icon: Icons.calendar_month_outlined,
+              title: '导出课程到日历',
+              desc: '把本学期课表写进系统日历，在其他日历应用里也能看到',
+              value: s.calendarExportEnabled,
+              onChanged: (v) => _exportCalendar(context, v),
+            ),
+          ],
+        ),
         const SizedBox(height: 10),
         Container(
           padding: const EdgeInsets.all(14),
@@ -329,8 +341,11 @@ class _BodyState extends State<_Body> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.info_outline_rounded,
-                  size: 15, color: AppTheme.textTertiary),
+              Icon(
+                Icons.info_outline_rounded,
+                size: 15,
+                color: AppTheme.textTertiary,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -403,16 +418,18 @@ class _BodyState extends State<_Body> {
       final start = DateTime(day.year, day.month, day.day, h, m);
 
       final minutes = _minutesBetween(slot.start, endSlot.end);
-      events.add(CalendarEventSpec(
-        name: course.name,
-        start: start,
-        minutes: minutes,
-        weeks: session.weeks.isEmpty
-            ? List.generate(sem.totalWeeks, (i) => i + 1)
-            : session.weeks.toList(),
-        location: session.location,
-        teacher: course.teacher,
-      ));
+      events.add(
+        CalendarEventSpec(
+          name: course.name,
+          start: start,
+          minutes: minutes,
+          weeks: session.weeks.isEmpty
+              ? List.generate(sem.totalWeeks, (i) => i + 1)
+              : session.weeks.toList(),
+          location: session.location,
+          teacher: course.teacher,
+        ),
+      );
     }
 
     final n = await PlatformBridge.exportCalendar(events);
@@ -602,8 +619,11 @@ class _Action extends StatelessWidget {
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
             else
-              Icon(Icons.chevron_right_rounded,
-                  size: 20, color: AppTheme.textTertiary),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: AppTheme.textTertiary,
+              ),
           ],
         ),
       ),
@@ -771,8 +791,7 @@ class _HourRange extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
       child: Row(
         children: [
-          Icon(Icons.bedtime_outlined,
-              size: 19, color: AppTheme.textSecondary),
+          Icon(Icons.bedtime_outlined, size: 19, color: AppTheme.textSecondary),
           const SizedBox(width: 13),
           Text('从', style: AppTheme.caption.copyWith(fontSize: 12)),
           const SizedBox(width: 6),

@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.CalendarContract
 import android.util.Log
+import androidx.annotation.VisibleForTesting
 import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import java.util.TimeZone
@@ -151,7 +152,8 @@ object CalendarExporter {
      *
      * 所以这里对不连续的情况返回 null，由调用方改成逐周写入。
      */
-    private fun buildRRule(weeks: List<Int>): String? {
+    @VisibleForTesting
+    internal fun buildRRule(weeks: List<Int>): String? {
         if (weeks.isEmpty()) return null
         val sorted = weeks.sorted()
         val isConsecutive = sorted.indices.all {

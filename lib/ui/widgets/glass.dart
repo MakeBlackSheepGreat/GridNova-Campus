@@ -341,8 +341,8 @@ class GlassCard extends StatelessWidget {
       blur: (state.glassBlur * 0.6).clamp(8.0, 20.0),
       opacity: state.glassOpacity,
       borderRadius: BorderRadius.circular(radius),
-      border: border ??
-          Border.all(color: AppTheme.outline.withValues(alpha: 0.5)),
+      border:
+          border ?? Border.all(color: AppTheme.outline.withValues(alpha: 0.5)),
       child: Padding(padding: padding, child: child),
     );
   }

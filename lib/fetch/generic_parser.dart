@@ -18,11 +18,16 @@ class GenericTableParser {
 
   /// 判断表格类型。依据表头出现的特征词计数。
   static TableKind classify(HtmlTable table) {
-    final text = table.rows.take(3).expand((r) => r.whereType<String>()).join(' ');
+    final text = table.rows
+        .take(3)
+        .expand((r) => r.whereType<String>())
+        .join(' ');
 
     var timetableScore = 0;
     if (text.contains('星期一') || text.contains('周一')) timetableScore += 3;
-    if (text.contains('星期日') || text.contains('周七') || text.contains('周日')) timetableScore += 3;
+    if (text.contains('星期日') || text.contains('周七') || text.contains('周日')) {
+      timetableScore += 3;
+    }
     if (text.contains('节次')) timetableScore += 2;
     if (text.contains('星期')) timetableScore += 1;
 
@@ -70,7 +75,9 @@ class GenericTableParser {
       final wd = _weekday(head[c] ?? '');
       if (wd != null) weekdayOfCol[c] = wd;
     }
-    if (weekdayOfCol.isEmpty) return (const <Course>[], const <CourseSession>[]);
+    if (weekdayOfCol.isEmpty) {
+      return (const <Course>[], const <CourseSession>[]);
+    }
 
     for (var r = headRow + 1; r < table.rowCount; r++) {
       final row = table.rows[r];
@@ -84,7 +91,8 @@ class GenericTableParser {
         final cell = _parseCellText(text);
         if (cell == null) continue;
 
-        final courseId = 'mx-${stableId([semesterId, cell.name, cell.teacher ?? ''])}';
+        final courseId =
+            'mx-${stableId([semesterId, cell.name, cell.teacher ?? ''])}';
         courses.putIfAbsent(
           courseId,
           () => Course(
@@ -95,18 +103,20 @@ class GenericTableParser {
             provenance: province,
           ),
         );
-        sessions.add(CourseSession(
-          id: 'mxs-${stableId([courseId, '${entry.value}', '${slotRange?.$1 ?? 1}', '${slotRange?.$2 ?? 1}', WeekCodec.encode(cell.weeks)])}',
-          courseId: courseId,
-          semesterId: semesterId,
-          weekday: entry.value,
-          startSlot: slotRange?.$1 ?? 1,
-          endSlot: slotRange?.$2 ?? 1,
-          weeks: cell.weeks.isEmpty ? {1} : cell.weeks,
-          location: cell.location,
-          teacher: cell.teacher,
-          provenance: province,
-        ));
+        sessions.add(
+          CourseSession(
+            id: 'mxs-${stableId([courseId, '${entry.value}', '${slotRange?.$1 ?? 1}', '${slotRange?.$2 ?? 1}', WeekCodec.encode(cell.weeks)])}',
+            courseId: courseId,
+            semesterId: semesterId,
+            weekday: entry.value,
+            startSlot: slotRange?.$1 ?? 1,
+            endSlot: slotRange?.$2 ?? 1,
+            weeks: cell.weeks.isEmpty ? {1} : cell.weeks,
+            location: cell.location,
+            teacher: cell.teacher,
+            provenance: province,
+          ),
+        );
       }
     }
 
@@ -114,7 +124,11 @@ class GenericTableParser {
   }
 
   /// 解析成绩表。
-  static List<GradeRecord> parseGrades(HtmlTable table, String semesterId, Provenance province) {
+  static List<GradeRecord> parseGrades(
+    HtmlTable table,
+    String semesterId,
+    Provenance province,
+  ) {
     final out = <GradeRecord>[];
     final headIdx = _headerRowIndexOf(table, ['课程', '成绩']);
     if (headIdx < 0) return out;
@@ -145,25 +159,31 @@ class GenericTableParser {
       final scoreText = normalizeText(cell(cScore) ?? '');
       if (scoreText.isEmpty) continue;
 
-      out.add(GradeRecord(
-        id: 'mxg-${stableId([semesterId, name])}',
-        semesterId: semesterId,
-        courseName: name,
-        courseCode: cell(cCode),
-        credit: parseDouble(cell(cCredit)),
-        score: parseDouble(scoreText),
-        scoreText: scoreText,
-        gradePoint: parseDouble(cell(cPoint)),
-        courseType: cell(cType),
-        examType: cell(cExam),
-        provenance: province,
-      ));
+      out.add(
+        GradeRecord(
+          id: 'mxg-${stableId([semesterId, name])}',
+          semesterId: semesterId,
+          courseName: name,
+          courseCode: cell(cCode),
+          credit: parseDouble(cell(cCredit)),
+          score: parseDouble(scoreText),
+          scoreText: scoreText,
+          gradePoint: parseDouble(cell(cPoint)),
+          courseType: cell(cType),
+          examType: cell(cExam),
+          provenance: province,
+        ),
+      );
     }
     return out;
   }
 
   /// 解析考试安排表。
-  static List<ExamRecord> parseExams(HtmlTable table, String semesterId, Provenance province) {
+  static List<ExamRecord> parseExams(
+    HtmlTable table,
+    String semesterId,
+    Provenance province,
+  ) {
     final out = <ExamRecord>[];
     final headIdx = _headerRowIndexOf(table, ['课程']);
     if (headIdx < 0) return out;
@@ -190,17 +210,19 @@ class GenericTableParser {
       if (name.isEmpty || name.contains('课程')) continue;
       final timeText = normalizeText(cell(cTime) ?? '');
       final parsed = _splitExamTime(timeText);
-      out.add(ExamRecord(
-        id: 'mxe-${stableId([semesterId, name])}',
-        semesterId: semesterId,
-        courseName: name,
-        examDate: parsed.$1,
-        startTime: parsed.$2,
-        endTime: parsed.$3,
-        location: cell(cLoc),
-        seatNo: cell(cSeat),
-        provenance: province,
-      ));
+      out.add(
+        ExamRecord(
+          id: 'mxe-${stableId([semesterId, name])}',
+          semesterId: semesterId,
+          courseName: name,
+          examDate: parsed.$1,
+          startTime: parsed.$2,
+          endTime: parsed.$3,
+          location: cell(cLoc),
+          seatNo: cell(cSeat),
+          provenance: province,
+        ),
+      );
     }
     return out;
   }
@@ -257,7 +279,16 @@ class GenericTableParser {
 
   static int? _weekday(String text) {
     final t = text.replaceAll(' ', '');
-    const map = {'一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '日': 7, '天': 7};
+    const map = {
+      '一': 1,
+      '二': 2,
+      '三': 3,
+      '四': 4,
+      '五': 5,
+      '六': 6,
+      '日': 7,
+      '天': 7,
+    };
     for (final e in map.entries) {
       if (t.contains('星期${e.key}') || t.contains('周${e.key}')) return e.value;
     }
@@ -284,7 +315,8 @@ class GenericTableParser {
         weeks = parseWeeks(line);
         continue;
       }
-      if (RegExp(r'楼|室|馆|场|中心').hasMatch(line) || RegExp(r'[A-Za-z]?\d+-\d+').hasMatch(line)) {
+      if (RegExp(r'楼|室|馆|场|中心').hasMatch(line) ||
+          RegExp(r'[A-Za-z]?\d+-\d+').hasMatch(line)) {
         location ??= line;
         continue;
       }
@@ -293,24 +325,43 @@ class GenericTableParser {
 
     if (teacher != null && teacher.contains('周')) teacher = null;
 
-    return _CellInfo(name: name, teacher: teacher, location: location, weeks: weeks);
+    return _CellInfo(
+      name: name,
+      teacher: teacher,
+      location: location,
+      weeks: weeks,
+    );
   }
 
   static (DateTime?, String?, String?) _splitExamTime(String text) {
     if (text.isEmpty) return (null, null, null);
-    final t = text.replaceAll('年', '-').replaceAll('月', '-').replaceAll('日', ' ');
+    final t = text
+        .replaceAll('年', '-')
+        .replaceAll('月', '-')
+        .replaceAll('日', ' ');
     final m = RegExp(r'(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})').firstMatch(t);
     DateTime? date;
     if (m != null) {
-      date = DateTime(int.parse(m.group(1)!), int.parse(m.group(2)!), int.parse(m.group(3)!));
+      date = DateTime(
+        int.parse(m.group(1)!),
+        int.parse(m.group(2)!),
+        int.parse(m.group(3)!),
+      );
     }
-    final tm = RegExp(r'(\d{1,2}:\d{2})\s*[-~至到]\s*(\d{1,2}:\d{2})').firstMatch(t);
+    final tm = RegExp(
+      r'(\d{1,2}:\d{2})\s*[-~至到]\s*(\d{1,2}:\d{2})',
+    ).firstMatch(t);
     return (date, tm?.group(1), tm?.group(2));
   }
 }
 
 class _CellInfo {
-  _CellInfo({required this.name, this.teacher, this.location, this.weeks = const {}});
+  _CellInfo({
+    required this.name,
+    this.teacher,
+    this.location,
+    this.weeks = const {},
+  });
   final String name;
   final String? teacher;
   final String? location;

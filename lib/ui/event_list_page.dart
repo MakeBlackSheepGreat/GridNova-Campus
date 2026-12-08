@@ -17,9 +17,9 @@ import 'theme.dart';
 import 'widgets/event_editor.dart';
 
 Future<void> showEventListPage(BuildContext context) {
-  return Navigator.of(context).push(
-    MaterialPageRoute<void>(builder: (_) => const EventListPage()),
-  );
+  return Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => const EventListPage()));
 }
 
 class EventListPage extends StatelessWidget {
@@ -65,8 +65,11 @@ class _EventListBody extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.event_note_outlined,
-                  size: 44, color: AppTheme.textTertiary),
+              Icon(
+                Icons.event_note_outlined,
+                size: 44,
+                color: AppTheme.textTertiary,
+              ),
               const SizedBox(height: 14),
               Text('还没有日程', style: AppTheme.title.copyWith(fontSize: 15)),
               const SizedBox(height: 6),
@@ -189,14 +192,20 @@ class _EventRow extends StatelessWidget {
             color: AppTheme.danger.withValues(alpha: 0.14),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Icon(Icons.delete_outline_rounded,
-              size: 20, color: AppTheme.danger),
+          child: Icon(
+            Icons.delete_outline_rounded,
+            size: 20,
+            color: AppTheme.danger,
+          ),
         ),
         confirmDismiss: (_) async {
           return await showDialog<bool>(
                 context: context,
                 builder: (ctx) => AlertDialog(
-                  title: Text('删除日程', style: AppTheme.title.copyWith(fontSize: 16)),
+                  title: Text(
+                    '删除日程',
+                    style: AppTheme.title.copyWith(fontSize: 16),
+                  ),
                   content: Text(
                     '「${event.title}」会被删掉，不可恢复。',
                     style: AppTheme.body.copyWith(fontSize: 13),
@@ -272,8 +281,11 @@ class _EventRow extends StatelessWidget {
                       ],
                     ),
                   ),
-                  Icon(Icons.chevron_right_rounded,
-                      size: 17, color: AppTheme.textTertiary),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 17,
+                    color: AppTheme.textTertiary,
+                  ),
                 ],
               ),
             ),

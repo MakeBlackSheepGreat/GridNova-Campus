@@ -106,7 +106,8 @@ class AiCommand {
       return AiCommand(
         kind: AiKind.createEvent,
         title: '新建日程',
-        detail: '${_fmtDate(dt)} ${_fmtTime(dt)} – ${_fmtTime(end)}$where$bell\n$title',
+        detail:
+            '${_fmtDate(dt)} ${_fmtTime(dt)} – ${_fmtTime(end)}$where$bell\n$title',
         eventTitle: title,
         location: place,
         remindBeforeMinutes: remind,
@@ -119,16 +120,18 @@ class AiCommand {
   }
 
   static AiCommand _unknown() => const AiCommand(
-        kind: AiKind.unknown,
-        hint: '没听懂。试试「明天下午三点开班会」或「下次考试是什么时候」。\n'
-            '目前只支持新建日程和查考试。',
-      );
+    kind: AiKind.unknown,
+    hint:
+        '没听懂。试试「明天下午三点开班会」或「下次考试是什么时候」。\n'
+        '目前只支持新建日程和查考试。',
+  );
 
   // ── 意图识别 ──────────────────────────────────────────────
 
   static bool _looksLikeExamQuery(String t) {
     final hasExam = t.contains('考试') || t.contains('考') && t.contains('时间');
-    final hasQuery = t.contains('什么时候') ||
+    final hasQuery =
+        t.contains('什么时候') ||
         t.contains('几号') ||
         t.contains('哪天') ||
         t.contains('下次') ||
@@ -184,7 +187,14 @@ class AiCommand {
       final wm = RegExp(r'(下)?(?:周|星期|礼拜)([一二三四五六日天])').firstMatch(t);
       if (wm != null) {
         const map = {
-          '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '日': 7, '天': 7
+          '一': 1,
+          '二': 2,
+          '三': 3,
+          '四': 4,
+          '五': 5,
+          '六': 6,
+          '日': 7,
+          '天': 7,
         };
         final target = map[wm.group(2)]!;
         final isNext = wm.group(1) != null;
@@ -243,7 +253,8 @@ class AiCommand {
     }
 
     // 上午/下午/晚上
-    final isPm = t.contains('下午') ||
+    final isPm =
+        t.contains('下午') ||
         t.contains('晚上') ||
         t.contains('傍晚') ||
         t.contains('夜');
@@ -264,15 +275,12 @@ class AiCommand {
   /// 这里不替用户假设，因为「不用提醒」也是常见选择。
   static int? _parseRemind(String t) {
     // 明确说不要提醒
-    if (RegExp(r'不(用|要|需)?提醒').hasMatch(t) ||
-        t.contains('别提醒')) {
+    if (RegExp(r'不(用|要|需)?提醒').hasMatch(t) || t.contains('别提醒')) {
       return null;
     }
 
     // 提前 N 分钟 / N 小时 / N 天
-    final m = RegExp(
-      r'提前\s*(\d{1,3}|半)\s*(分钟|分|小时|钟头|天)',
-    ).firstMatch(t);
+    final m = RegExp(r'提前\s*(\d{1,3}|半)\s*(分钟|分|小时|钟头|天)').firstMatch(t);
     if (m != null) {
       final raw = m.group(1)!;
       final unit = m.group(2)!;
@@ -281,8 +289,8 @@ class AiCommand {
       final minutes = unit == '天'
           ? (n * 1440).round()
           : (unit == '小时' || unit == '钟头')
-              ? (n * 60).round()
-              : n.round();
+          ? (n * 60).round()
+          : n.round();
       return minutes > 0 && minutes <= 7 * 1440 ? minutes : null;
     }
 
@@ -328,9 +336,12 @@ class AiCommand {
 
     // 3. 已知地点后缀。
     //    前面最多 4 个修饰字，覆盖「一食堂」「老图书馆」「第三教学楼」。
-    const suffix = '图书馆|体育馆|教学楼|实验楼|食堂|操场|体育场|活动中心|'
+    const suffix =
+        '图书馆|体育馆|教学楼|实验楼|食堂|操场|体育场|活动中心|'
         '宿舍|公寓|医务室|办公楼|行政楼|大门|广场|中心|楼|馆|场|厅|室|院|苑';
-    final place = RegExp('([\\\\u4e00-\\\\u9fa5]{0,4}(?:$suffix))').firstMatch(t);
+    final place = RegExp(
+      '([\\\\u4e00-\\\\u9fa5]{0,4}(?:$suffix))',
+    ).firstMatch(t);
     if (place != null) {
       var v = place.group(1)!;
       // 去掉粘上来的动词/介词前缀

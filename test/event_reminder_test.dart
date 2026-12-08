@@ -61,33 +61,37 @@ void main() {
     );
 
     setUp(() {
-      repo = Repository(VaultDocument(
-        semesters: [semester],
-        settings: const AppSettings(activeSemesterId: '2026-2027-1'),
-      ));
+      repo = Repository(
+        VaultDocument(
+          semesters: [semester],
+          settings: const AppSettings(activeSemesterId: '2026-2027-1'),
+        ),
+      );
     });
 
     List<ReminderSpec> build() => ReminderService.buildSpecs(
-          repo: repo,
-          semester: semester,
-          now: now,
-          beforeMinutes: 20,
-          examBeforeMinutes: 30,
-          notifyOnExamDay: true,
-          quietHoursEnabled: false,
-          quietStart: 23,
-          quietEnd: 7,
-        );
+      repo: repo,
+      semester: semester,
+      now: now,
+      beforeMinutes: 20,
+      examBeforeMinutes: 30,
+      notifyOnExamDay: true,
+      quietHoursEnabled: false,
+      quietStart: 23,
+      quietEnd: 7,
+    );
 
     test('带提醒的日程会进排程', () {
-      repo.document.calendarEvents.add(CalendarEvent(
-        id: 'e1',
-        title: '抽签',
-        startAt: DateTime(2026, 12, 9, 11),
-        endAt: DateTime(2026, 12, 9, 12),
-        location: '东八',
-        remindBeforeMinutes: 30,
-      ));
+      repo.document.calendarEvents.add(
+        CalendarEvent(
+          id: 'e1',
+          title: '抽签',
+          startAt: DateTime(2026, 12, 9, 11),
+          endAt: DateTime(2026, 12, 9, 12),
+          location: '东八',
+          remindBeforeMinutes: 30,
+        ),
+      );
 
       final specs = build();
       final ev = specs.where((s) => s.channel == 'event').toList();
@@ -99,34 +103,40 @@ void main() {
     });
 
     test('不带提醒的日程不进排程', () {
-      repo.document.calendarEvents.add(CalendarEvent(
-        id: 'e2',
-        title: '随便记一下',
-        startAt: DateTime(2026, 12, 9, 11),
-        endAt: DateTime(2026, 12, 9, 12),
-      ));
+      repo.document.calendarEvents.add(
+        CalendarEvent(
+          id: 'e2',
+          title: '随便记一下',
+          startAt: DateTime(2026, 12, 9, 11),
+          endAt: DateTime(2026, 12, 9, 12),
+        ),
+      );
       expect(build().where((s) => s.channel == 'event'), isEmpty);
     });
 
     test('已过去的日程不再排程', () {
-      repo.document.calendarEvents.add(CalendarEvent(
-        id: 'e3',
-        title: '昨天的事',
-        startAt: DateTime(2026, 12, 7, 11),
-        endAt: DateTime(2026, 12, 7, 12),
-        remindBeforeMinutes: 15,
-      ));
+      repo.document.calendarEvents.add(
+        CalendarEvent(
+          id: 'e3',
+          title: '昨天的事',
+          startAt: DateTime(2026, 12, 7, 11),
+          endAt: DateTime(2026, 12, 7, 12),
+          remindBeforeMinutes: 15,
+        ),
+      );
       expect(build().where((s) => s.channel == 'event'), isEmpty);
     });
 
     test('免打扰时段内不排程', () {
-      repo.document.calendarEvents.add(CalendarEvent(
-        id: 'e4',
-        title: '深夜的事',
-        startAt: DateTime(2026, 12, 9, 2),
-        endAt: DateTime(2026, 12, 9, 3),
-        remindBeforeMinutes: 15,
-      ));
+      repo.document.calendarEvents.add(
+        CalendarEvent(
+          id: 'e4',
+          title: '深夜的事',
+          startAt: DateTime(2026, 12, 9, 2),
+          endAt: DateTime(2026, 12, 9, 3),
+          remindBeforeMinutes: 15,
+        ),
+      );
       final specs = ReminderService.buildSpecs(
         repo: repo,
         semester: semester,

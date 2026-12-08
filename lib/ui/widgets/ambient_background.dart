@@ -19,7 +19,6 @@
 /// 关闭玻璃时返回纯色底——那是给低性能设备用的省电路径。
 library;
 
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -238,7 +237,6 @@ Decoration getGlassSheen(BuildContext context) {
   );
 }
 
-
 /// 玻璃边框色：`outlineVariant` 45% 透明。
 Color glassBorderColor(BuildContext context) {
   final scheme = Theme.of(context).colorScheme;
@@ -252,8 +250,7 @@ Color glassBorderColor(BuildContext context) {
 /// 这里要的是「能看见一圈线」，所以取前景色降透明度。
 Color nonGlassBorderColor(BuildContext context) {
   final dark = Theme.of(context).brightness == Brightness.dark;
-  return Theme.of(context)
-      .colorScheme
-      .onSurface
-      .withValues(alpha: dark ? 0.22 : 0.16);
+  return Theme.of(
+    context,
+  ).colorScheme.onSurface.withValues(alpha: dark ? 0.22 : 0.16);
 }

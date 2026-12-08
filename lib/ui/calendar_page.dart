@@ -26,9 +26,9 @@ import 'theme.dart';
 
 /// 打开校历页。
 Future<void> showCalendarPage(BuildContext context) {
-  return Navigator.of(context).push(
-    MaterialPageRoute<void>(builder: (_) => const CalendarPage()),
-  );
+  return Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => const CalendarPage()));
 }
 
 class CalendarPage extends StatefulWidget {
@@ -77,9 +77,8 @@ class _CalendarPageState extends State<CalendarPage> {
               active: state.semester,
               calendar: state.school.calendar,
               // 点学期 → 月历跳到那个学期的开学月
-              onSelect: (start) => setState(
-                () => _month = DateTime(start.year, start.month),
-              ),
+              onSelect: (start) =>
+                  setState(() => _month = DateTime(start.year, start.month)),
             ),
             const SizedBox(height: 20),
             _MonthCalendar(
@@ -136,24 +135,28 @@ class _SemesterList extends StatelessWidget {
     final seen = <String>{};
     for (final s in semesters) {
       seen.add(s.id);
-      entries.add(_TermEntry(
-        id: s.id,
-        name: s.name,
-        start: s.startDate,
-        weeks: s.totalWeeks,
-        synced: true,
-      ));
+      entries.add(
+        _TermEntry(
+          id: s.id,
+          name: s.name,
+          start: s.startDate,
+          weeks: s.totalWeeks,
+          synced: true,
+        ),
+      );
     }
     // 2) 内置校历里还没同步的，补在后面
     calendar.forEach((id, info) {
       if (seen.contains(id)) return;
-      entries.add(_TermEntry(
-        id: id,
-        name: _semesterNameOf(id),
-        start: DateTime(info.year, info.month, info.day),
-        weeks: info.weeks,
-        synced: false,
-      ));
+      entries.add(
+        _TermEntry(
+          id: id,
+          name: _semesterNameOf(id),
+          start: DateTime(info.year, info.month, info.day),
+          weeks: info.weeks,
+          synced: false,
+        ),
+      );
     });
 
     if (entries.isEmpty) return const SizedBox.shrink();
@@ -271,7 +274,6 @@ class _SemesterTile extends StatelessWidget {
                             const SizedBox(width: 7),
                             _Tag(text: '进行中', color: AppTheme.success),
                           ],
-
                         ],
                       ),
                       const SizedBox(height: 3),
@@ -293,8 +295,11 @@ class _SemesterTile extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 6),
-                Icon(Icons.chevron_right_rounded,
-                    size: 17, color: AppTheme.textTertiary),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 17,
+                  color: AppTheme.textTertiary,
+                ),
               ],
             ),
           ),
@@ -455,8 +460,8 @@ class _DayCell extends StatelessWidget {
               color: isToday
                   ? AppTheme.accent
                   : holiday != null
-                      ? AppTheme.danger.withValues(alpha: 0.13)
-                      : Colors.transparent,
+                  ? AppTheme.danger.withValues(alpha: 0.13)
+                  : Colors.transparent,
               shape: BoxShape.circle,
             ),
             child: Text(
@@ -470,8 +475,8 @@ class _DayCell extends StatelessWidget {
                 color: isToday
                     ? Colors.white
                     : holiday != null
-                        ? AppTheme.danger
-                        : AppTheme.textSecondary,
+                    ? AppTheme.danger
+                    : AppTheme.textSecondary,
               ),
             ),
           ),
@@ -505,10 +510,16 @@ class _HolidayList extends StatelessWidget {
   Widget build(BuildContext context) {
     final now = DateTime.now();
     // 只显示今天之后（含）的
-    final upcoming = context.watch<AppState>().school.holidays
-        .where((h) => !h.end.isBefore(DateTime(now.year, now.month, now.day)))
-        .toList()
-      ..sort((a, b) => a.start.compareTo(b.start));
+    final upcoming =
+        context
+            .watch<AppState>()
+            .school
+            .holidays
+            .where(
+              (h) => !h.end.isBefore(DateTime(now.year, now.month, now.day)),
+            )
+            .toList()
+          ..sort((a, b) => a.start.compareTo(b.start));
 
     if (upcoming.isEmpty) return const SizedBox.shrink();
 
@@ -647,12 +658,16 @@ class _MyEvents extends StatelessWidget {
                 color: Theme.of(context).colorScheme.surfaceContainer,
                 borderRadius: BorderRadius.circular(11),
                 border: Border.all(
-                    color: AppTheme.accent.withValues(alpha: 0.3)),
+                  color: AppTheme.accent.withValues(alpha: 0.3),
+                ),
               ),
               child: Row(
                 children: [
-                  Icon(Icons.event_available_rounded,
-                      size: 15, color: AppTheme.accent),
+                  Icon(
+                    Icons.event_available_rounded,
+                    size: 15,
+                    color: AppTheme.accent,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -668,9 +683,11 @@ class _MyEvents extends StatelessWidget {
                           Row(
                             children: [
                               if (e.remindBeforeMinutes != null) ...[
-                                Icon(Icons.notifications_active_outlined,
-                                    size: 10,
-                                    color: AppTheme.textTertiary),
+                                Icon(
+                                  Icons.notifications_active_outlined,
+                                  size: 10,
+                                  color: AppTheme.textTertiary,
+                                ),
                                 const SizedBox(width: 3),
                               ],
                               Expanded(

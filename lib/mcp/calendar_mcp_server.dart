@@ -63,7 +63,8 @@ class CalendarMcpServer {
     final s = McpServer(
       const Implementation(name: 'gridnova-campus', version: '1.0.0'),
       options: McpServerOptions(
-        instructions: '格新校园的日程管理。可以创建、查询、修改、删除日程，'
+        instructions:
+            '格新校园的日程管理。可以创建、查询、修改、删除日程，'
             '也可以查某天有哪些空闲时段（已扣除课程）。',
       ),
     );
@@ -85,29 +86,30 @@ class CalendarMcpServer {
       description: '按时间范围列出日程。不传范围就返回最近 30 天。',
       inputSchema: ToolInputSchema(
         properties: {
-          'from': JsonSchema.string(
-            description: '起始日期，YYYY-MM-DD。可选。',
-          ),
-          'to': JsonSchema.string(
-            description: '结束日期，YYYY-MM-DD。可选。',
-          ),
+          'from': JsonSchema.string(description: '起始日期，YYYY-MM-DD。可选。'),
+          'to': JsonSchema.string(description: '结束日期，YYYY-MM-DD。可选。'),
         },
       ),
       callback: (args, extra) async {
         final now = DateTime.now();
-        final from = _parseDay(args['from'] as String?) ??
+        final from =
+            _parseDay(args['from'] as String?) ??
             DateTime(now.year, now.month, now.day);
-        final to = _parseDay(args['to'] as String?) ??
+        final to =
+            _parseDay(args['to'] as String?) ??
             from.add(const Duration(days: 30));
 
-        final items = repository()
-            .document
-            .calendarEvents
-            .where((e) =>
-                !e.endAt.isBefore(from) &&
-                !e.startAt.isAfter(DateTime(to.year, to.month, to.day, 23, 59)))
-            .toList()
-          ..sort((a, b) => a.startAt.compareTo(b.startAt));
+        final items =
+            repository().document.calendarEvents
+                .where(
+                  (e) =>
+                      !e.endAt.isBefore(from) &&
+                      !e.startAt.isAfter(
+                        DateTime(to.year, to.month, to.day, 23, 59),
+                      ),
+                )
+                .toList()
+              ..sort((a, b) => a.startAt.compareTo(b.startAt));
 
         return _ok({
           'count': items.length,
@@ -143,7 +145,8 @@ class CalendarMcpServer {
         final start = _parseDateTime(args['start'] as String?);
         if (start == null) return _err('start 格式不对，应为 YYYY-MM-DDTHH:mm');
 
-        final end = _parseDateTime(args['end'] as String?) ??
+        final end =
+            _parseDateTime(args['end'] as String?) ??
             start.add(const Duration(hours: 1));
 
         final repo = repository();
@@ -221,9 +224,7 @@ class CalendarMcpServer {
       title: '删除日程',
       description: '按 id 删除日程。',
       inputSchema: ToolInputSchema(
-        properties: {
-          'id': JsonSchema.string(description: '日程 id'),
-        },
+        properties: {'id': JsonSchema.string(description: '日程 id')},
         required: ['id'],
       ),
       callback: (args, extra) async {
@@ -251,17 +252,14 @@ class CalendarMcpServer {
       description: '查某一天有哪些空闲时段。会把课程和已有日程都算成「忙」。',
       inputSchema: ToolInputSchema(
         properties: {
-          'date': JsonSchema.string(
-            description: '查哪天，YYYY-MM-DD。不传就是今天。',
-          ),
-          'minMinutes': JsonSchema.integer(
-            description: '最短空闲时长（分钟），默认 30。',
-          ),
+          'date': JsonSchema.string(description: '查哪天，YYYY-MM-DD。不传就是今天。'),
+          'minMinutes': JsonSchema.integer(description: '最短空闲时长（分钟），默认 30。'),
         },
       ),
       callback: (args, extra) async {
         final now = DateTime.now();
-        final day = _parseDay(args['date'] as String?) ??
+        final day =
+            _parseDay(args['date'] as String?) ??
             DateTime(now.year, now.month, now.day);
         final minMin = (args['minMinutes'] as num?)?.toInt() ?? 30;
 
@@ -282,11 +280,7 @@ class CalendarMcpServer {
               final from = _at(day, a.start);
               final to = _at(day, b.end);
               if (from == null || to == null) continue;
-              busy.add((
-                from: from,
-                to: to,
-                label: course?.name ?? '课程',
-              ));
+              busy.add((from: from, to: to, label: course?.name ?? '课程'));
             }
           }
         }
@@ -296,7 +290,9 @@ class CalendarMcpServer {
           if (e.endAt.isBefore(DateTime(day.year, day.month, day.day, 0, 0))) {
             continue;
           }
-          if (e.startAt.isAfter(DateTime(day.year, day.month, day.day, 23, 59))) {
+          if (e.startAt.isAfter(
+            DateTime(day.year, day.month, day.day, 23, 59),
+          )) {
             continue;
           }
           busy.add((from: e.startAt, to: e.endAt, label: e.title));
@@ -324,11 +320,7 @@ class CalendarMcpServer {
           'date': _isoDay(day),
           'busy': [
             for (final b in busy)
-              {
-                'title': b.label,
-                'from': _iso(b.from),
-                'to': _iso(b.to),
-              },
+              {'title': b.label, 'from': _iso(b.from), 'to': _iso(b.to)},
           ],
           'free': free,
         });
@@ -353,14 +345,14 @@ class CalendarMcpServer {
   // ── 序列化 ────────────────────────────────────────────────
 
   static Map<String, Object?> _eventJson(CalendarEvent e) => {
-        'id': e.id,
-        'title': e.title,
-        'start': _iso(e.startAt),
-        'end': _iso(e.endAt),
-        if (e.location != null) 'location': e.location,
-        if (e.remindBeforeMinutes != null)
-          'remindBeforeMinutes': e.remindBeforeMinutes,
-      };
+    'id': e.id,
+    'title': e.title,
+    'start': _iso(e.startAt),
+    'end': _iso(e.endAt),
+    if (e.location != null) 'location': e.location,
+    if (e.remindBeforeMinutes != null)
+      'remindBeforeMinutes': e.remindBeforeMinutes,
+  };
 
   static String _iso(DateTime d) =>
       '${_isoDay(d)}T${d.hour.toString().padLeft(2, '0')}:'
@@ -389,8 +381,13 @@ class CalendarMcpServer {
     final tm = RegExp(r'[T\s](\d{1,2}):(\d{2})').firstMatch(s);
     final h = tm == null ? 9 : int.tryParse(tm.group(1)!) ?? 9;
     final mi = tm == null ? 0 : int.tryParse(tm.group(2)!) ?? 0;
-    return DateTime(day.year, day.month, day.day, h.clamp(0, 23),
-        mi.clamp(0, 59));
+    return DateTime(
+      day.year,
+      day.month,
+      day.day,
+      h.clamp(0, 23),
+      mi.clamp(0, 59),
+    );
   }
 
   /// 把作息里的 "08:00" 套到某一天上。
@@ -409,15 +406,11 @@ class CalendarMcpServer {
   }
 
   static CallToolResult _ok(Object data) => CallToolResult(
-        content: [
-          TextContent(
-            text: const JsonEncoder.withIndent('  ').convert(data),
-          ),
-        ],
-      );
+    content: [
+      TextContent(text: const JsonEncoder.withIndent('  ').convert(data)),
+    ],
+  );
 
-  static CallToolResult _err(String message) => CallToolResult(
-        content: [TextContent(text: message)],
-        isError: true,
-      );
+  static CallToolResult _err(String message) =>
+      CallToolResult(content: [TextContent(text: message)], isError: true);
 }

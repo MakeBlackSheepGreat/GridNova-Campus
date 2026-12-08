@@ -25,8 +25,7 @@ void main() {
   test('模型文件已就绪', () async {
     final ready = await LocalModelStore.instance.isReady();
     final bytes = await LocalModelStore.instance.downloadedBytes();
-    expect(ready, isTrue,
-        reason: '模型没下载，先在设置里下载（${bytes ~/ 1024 ~/ 1024} MB）');
+    expect(ready, isTrue, reason: '模型没下载，先在设置里下载（${bytes ~/ 1024 ~/ 1024} MB）');
   });
 
   test('加载模型', () async {
@@ -60,8 +59,7 @@ void main() {
         print('[llm]   loc=${cmd.location}');
         print('[llm]   备注：${entry.value}');
 
-        expect(cmd.kind, AiKind.createEvent,
-            reason: '这句应该能解析成日程');
+        expect(cmd.kind, AiKind.createEvent, reason: '这句应该能解析成日程');
         expect(cmd.eventTitle, isNotEmpty);
         expect(cmd.startAt, isNotNull);
       }, timeout: const Timeout(Duration(minutes: 3)));

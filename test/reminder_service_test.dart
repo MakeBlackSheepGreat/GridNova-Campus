@@ -28,13 +28,15 @@ void main() {
     List<Course> courses = const [],
     List<ExamRecord> exams = const [],
   }) {
-    return Repository(VaultDocument(
-      semesters: [semester],
-      settings: const AppSettings(activeSemesterId: '2026-2027-1'),
-      courses: courses,
-      sessions: sessions,
-      exams: exams,
-    ));
+    return Repository(
+      VaultDocument(
+        semesters: [semester],
+        settings: const AppSettings(activeSemesterId: '2026-2027-1'),
+        courses: courses,
+        sessions: sessions,
+        exams: exams,
+      ),
+    );
   }
 
   CourseSession session({
@@ -44,17 +46,16 @@ void main() {
     Set<int>? weeks,
     String? location,
     String courseId = 'c1',
-  }) =>
-      CourseSession(
-        id: 's-$weekday-$startSlot',
-        courseId: courseId,
-        semesterId: '2026-2027-1',
-        weekday: weekday,
-        startSlot: startSlot,
-        endSlot: endSlot,
-        weeks: weeks ?? const {},
-        location: location,
-      );
+  }) => CourseSession(
+    id: 's-$weekday-$startSlot',
+    courseId: courseId,
+    semesterId: '2026-2027-1',
+    weekday: weekday,
+    startSlot: startSlot,
+    endSlot: endSlot,
+    weeks: weeks ?? const {},
+    location: location,
+  );
 
   List<ReminderSpec> specsFor(
     Repository repo, {
@@ -65,18 +66,17 @@ void main() {
     int quietEnd = 7,
     bool notifyOnExamDay = false,
     int examBeforeMinutes = 60,
-  }) =>
-      ReminderService.buildSpecs(
-        repo: repo,
-        semester: semester,
-        now: now,
-        beforeMinutes: beforeMinutes,
-        examBeforeMinutes: examBeforeMinutes,
-        notifyOnExamDay: notifyOnExamDay,
-        quietHoursEnabled: quietHoursEnabled,
-        quietStart: quietStart,
-        quietEnd: quietEnd,
-      );
+  }) => ReminderService.buildSpecs(
+    repo: repo,
+    semester: semester,
+    now: now,
+    beforeMinutes: beforeMinutes,
+    examBeforeMinutes: examBeforeMinutes,
+    notifyOnExamDay: notifyOnExamDay,
+    quietHoursEnabled: quietHoursEnabled,
+    quietStart: quietStart,
+    quietEnd: quietEnd,
+  );
 
   // 第 2 周周一 08:00 有课；now 设在第 1 周周五
   final week1Friday = DateTime(2026, 9, 4, 12, 0);
@@ -84,8 +84,12 @@ void main() {
   group('上课提醒时间换算', () {
     test('触发时刻 = 上课时刻 - 提前量', () {
       final repo = buildRepo(
-        courses: [const Course(id: 'c1', semesterId: '2026-2027-1', name: '高等数学')],
-        sessions: [session(weekday: 1, startSlot: 1, endSlot: 2, weeks: {2})],
+        courses: [
+          const Course(id: 'c1', semesterId: '2026-2027-1', name: '高等数学'),
+        ],
+        sessions: [
+          session(weekday: 1, startSlot: 1, endSlot: 2, weeks: {2}),
+        ],
       );
 
       final specs = specsFor(repo, now: week1Friday, beforeMinutes: 20);
@@ -97,8 +101,12 @@ void main() {
 
     test('提前量改变，触发时刻跟着变', () {
       final repo = buildRepo(
-        courses: [const Course(id: 'c1', semesterId: '2026-2027-1', name: '高等数学')],
-        sessions: [session(weekday: 1, startSlot: 1, endSlot: 2, weeks: {2})],
+        courses: [
+          const Course(id: 'c1', semesterId: '2026-2027-1', name: '高等数学'),
+        ],
+        sessions: [
+          session(weekday: 1, startSlot: 1, endSlot: 2, weeks: {2}),
+        ],
       );
 
       expect(
@@ -113,8 +121,12 @@ void main() {
 
     test('不在该周的课不排', () {
       final repo = buildRepo(
-        courses: [const Course(id: 'c1', semesterId: '2026-2027-1', name: '只在前三周')],
-        sessions: [session(weekday: 1, startSlot: 1, endSlot: 2, weeks: {1, 2, 3})],
+        courses: [
+          const Course(id: 'c1', semesterId: '2026-2027-1', name: '只在前三周'),
+        ],
+        sessions: [
+          session(weekday: 1, startSlot: 1, endSlot: 2, weeks: {1, 2, 3}),
+        ],
       );
       // now 在第 1 周周五，往后 7 天只覆盖第 1~2 周，应命中第 2 周周一
       final specs = specsFor(repo, now: week1Friday);
@@ -124,7 +136,9 @@ void main() {
 
     test('已经过去的课不排', () {
       final repo = buildRepo(
-        courses: [const Course(id: 'c1', semesterId: '2026-2027-1', name: '高等数学')],
+        courses: [
+          const Course(id: 'c1', semesterId: '2026-2027-1', name: '高等数学'),
+        ],
         sessions: [session(weekday: 1, startSlot: 1, endSlot: 2)],
       );
       // now 是第 2 周周一 09:00，当天 07:40 的提醒已经过去
@@ -134,15 +148,21 @@ void main() {
 
     test('超出 7 天窗口的课不排', () {
       final repo = buildRepo(
-        courses: [const Course(id: 'c1', semesterId: '2026-2027-1', name: '很远的课')],
-        sessions: [session(weekday: 1, startSlot: 1, endSlot: 2, weeks: {10})],
+        courses: [
+          const Course(id: 'c1', semesterId: '2026-2027-1', name: '很远的课'),
+        ],
+        sessions: [
+          session(weekday: 1, startSlot: 1, endSlot: 2, weeks: {10}),
+        ],
       );
       expect(specsFor(repo, now: week1Friday), isEmpty);
     });
 
     test('空周次集合表示每周都有课', () {
       final repo = buildRepo(
-        courses: [const Course(id: 'c1', semesterId: '2026-2027-1', name: '每周都有')],
+        courses: [
+          const Course(id: 'c1', semesterId: '2026-2027-1', name: '每周都有'),
+        ],
         sessions: [session(weekday: 1, startSlot: 1, endSlot: 2)],
       );
       final specs = specsFor(repo, now: week1Friday);
@@ -153,8 +173,12 @@ void main() {
   group('免打扰时段', () {
     test('落在同一天区间内的提醒被跳过', () {
       final repo = buildRepo(
-        courses: [const Course(id: 'c1', semesterId: '2026-2027-1', name: '早八')],
-        sessions: [session(weekday: 1, startSlot: 1, endSlot: 2, weeks: {2})],
+        courses: [
+          const Course(id: 'c1', semesterId: '2026-2027-1', name: '早八'),
+        ],
+        sessions: [
+          session(weekday: 1, startSlot: 1, endSlot: 2, weeks: {2}),
+        ],
       );
       // 07:40 落在 [07:00, 08:00) 内 → 跳过
       final specs = specsFor(
@@ -169,8 +193,12 @@ void main() {
 
     test('跨零点区间：07:40 落在 23~09 内被跳过', () {
       final repo = buildRepo(
-        courses: [const Course(id: 'c1', semesterId: '2026-2027-1', name: '早八')],
-        sessions: [session(weekday: 1, startSlot: 1, endSlot: 2, weeks: {2})],
+        courses: [
+          const Course(id: 'c1', semesterId: '2026-2027-1', name: '早八'),
+        ],
+        sessions: [
+          session(weekday: 1, startSlot: 1, endSlot: 2, weeks: {2}),
+        ],
       );
       final specs = specsFor(
         repo,
@@ -186,23 +214,31 @@ void main() {
       final repo = buildRepo(
         courses: [const Course(id: 'c1', semesterId: '2026-2027-1', name: 'x')],
         // 第 1 节 08:00，提前 60 分钟 → 07:00（左边界，应被跳过）
-        sessions: [session(weekday: 1, startSlot: 1, endSlot: 2, weeks: {2})],
+        sessions: [
+          session(weekday: 1, startSlot: 1, endSlot: 2, weeks: {2}),
+        ],
       );
       expect(
-        specsFor(repo,
-            now: week1Friday,
-            beforeMinutes: 60,
-            quietHoursEnabled: true,
-            quietStart: 7,
-            quietEnd: 8),
+        specsFor(
+          repo,
+          now: week1Friday,
+          beforeMinutes: 60,
+          quietHoursEnabled: true,
+          quietStart: 7,
+          quietEnd: 8,
+        ),
         isEmpty,
       );
     });
 
     test('区间外的提醒保留', () {
       final repo = buildRepo(
-        courses: [const Course(id: 'c1', semesterId: '2026-2027-1', name: '下午课')],
-        sessions: [session(weekday: 1, startSlot: 5, endSlot: 6, weeks: {2})],
+        courses: [
+          const Course(id: 'c1', semesterId: '2026-2027-1', name: '下午课'),
+        ],
+        sessions: [
+          session(weekday: 1, startSlot: 5, endSlot: 6, weeks: {2}),
+        ],
       );
       // 14:00 上课 → 13:40 提醒，不在 23~7 区间
       final specs = specsFor(
@@ -218,8 +254,12 @@ void main() {
 
     test('免打扰关闭时不过滤', () {
       final repo = buildRepo(
-        courses: [const Course(id: 'c1', semesterId: '2026-2027-1', name: '早八')],
-        sessions: [session(weekday: 1, startSlot: 1, endSlot: 2, weeks: {2})],
+        courses: [
+          const Course(id: 'c1', semesterId: '2026-2027-1', name: '早八'),
+        ],
+        sessions: [
+          session(weekday: 1, startSlot: 1, endSlot: 2, weeks: {2}),
+        ],
       );
       final specs = specsFor(repo, now: week1Friday, quietHoursEnabled: false);
       expect(specs.length, 1);
@@ -258,7 +298,9 @@ void main() {
 
     test('同一条课在不同日期算出不同的 id（否则会互相覆盖）', () {
       final repo = buildRepo(
-        courses: [const Course(id: 'c1', semesterId: '2026-2027-1', name: '每天都有')],
+        courses: [
+          const Course(id: 'c1', semesterId: '2026-2027-1', name: '每天都有'),
+        ],
         sessions: [
           session(weekday: 1, startSlot: 1, endSlot: 2),
           session(weekday: 2, startSlot: 1, endSlot: 2),
@@ -308,8 +350,10 @@ void main() {
           ),
         ],
       );
-      expect(specsFor(repo, now: week1Friday).where((s) => s.channel == 'exam'),
-          isEmpty);
+      expect(
+        specsFor(repo, now: week1Friday).where((s) => s.channel == 'exam'),
+        isEmpty,
+      );
     });
   });
 }

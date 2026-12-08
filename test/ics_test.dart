@@ -98,7 +98,8 @@ void main() {
 
     test('折行（RFC 5545 续行）能拼回去', () {
       // 长标题在 75 字节处被折成两行，续行以空格开头。
-      const text = 'BEGIN:VCALENDAR\r\n'
+      const text =
+          'BEGIN:VCALENDAR\r\n'
           'BEGIN:VEVENT\r\n'
           'UID:u1\r\n'
           'SUMMARY:这是一个非常非常长的课程名称会被折行处理\r\n'
@@ -114,7 +115,8 @@ void main() {
     });
 
     test('Z 结尾的 UTC 时间转成本地', () {
-      const text = 'BEGIN:VCALENDAR\r\n'
+      const text =
+          'BEGIN:VCALENDAR\r\n'
           'BEGIN:VEVENT\r\n'
           'SUMMARY:x\r\n'
           'DTSTART:20260907T000000Z\r\n'
@@ -128,7 +130,8 @@ void main() {
     });
 
     test('缺 DTEND 时默认一小时', () {
-      const text = 'BEGIN:VCALENDAR\r\n'
+      const text =
+          'BEGIN:VCALENDAR\r\n'
           'BEGIN:VEVENT\r\n'
           'SUMMARY:x\r\n'
           'DTSTART:20260907T080000\r\n'
@@ -143,7 +146,8 @@ void main() {
     });
 
     test('没有 SUMMARY 的事件被丢弃', () {
-      const text = 'BEGIN:VCALENDAR\r\n'
+      const text =
+          'BEGIN:VCALENDAR\r\n'
           'BEGIN:VEVENT\r\n'
           'DTSTART:20260907T080000\r\n'
           'END:VEVENT\r\n'

@@ -42,7 +42,9 @@ class CourseDetailSheet extends StatelessWidget {
     // 本次课的具体内容：优先用 session 上的（实验项目），
     // 其次回退到课程级备注。
     final topicText = session.topic ?? course.remark;
-    final topic = (topicText == null || topicText.trim().isEmpty) ? null : topicText.trim();
+    final topic = (topicText == null || topicText.trim().isEmpty)
+        ? null
+        : topicText.trim();
 
     // 本周之后最近一次上课的周次。
     final futureWeeks = session.weeks.where((w) => w > week).toList()..sort();
@@ -88,20 +90,33 @@ class CourseDetailSheet extends StatelessWidget {
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: colors.border),
                     ),
-                    child: Icon(Icons.menu_book_rounded, size: 20, color: colors.text),
+                    child: Icon(
+                      Icons.menu_book_rounded,
+                      size: 20,
+                      color: colors.text,
+                    ),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(course.name, style: AppTheme.title.copyWith(fontSize: 19, height: 1.3)),
+                        Text(
+                          course.name,
+                          style: AppTheme.title.copyWith(
+                            fontSize: 19,
+                            height: 1.3,
+                          ),
+                        ),
                         // 实验课：课程名下面单独一行显示本次的实验项目。
                         // 同一个「大学物理实验A1」每周做不同实验，只看课程名分不清。
                         if (topic != null) ...[
                           const SizedBox(height: 7),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 6,
+                            ),
                             decoration: BoxDecoration(
                               color: colors.soft,
                               borderRadius: BorderRadius.circular(8),
@@ -110,7 +125,11 @@ class CourseDetailSheet extends StatelessWidget {
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Icon(Icons.science_outlined, size: 13, color: colors.text),
+                                Icon(
+                                  Icons.science_outlined,
+                                  size: 13,
+                                  color: colors.text,
+                                ),
                                 const SizedBox(width: 7),
                                 Expanded(
                                   child: Text(
@@ -130,11 +149,15 @@ class CourseDetailSheet extends StatelessWidget {
                         const SizedBox(height: 5),
                         Row(
                           children: [
-                            if (course.courseType != null && course.courseType!.isNotEmpty)
+                            if (course.courseType != null &&
+                                course.courseType!.isNotEmpty)
                               _Tag(text: course.courseType!, color: base),
                             if (course.credit != null) ...[
                               const SizedBox(width: 6),
-                              _Tag(text: '${_fmt(course.credit!)} 学分', color: AppTheme.textSecondary),
+                              _Tag(
+                                text: '${_fmt(course.credit!)} 学分',
+                                color: AppTheme.textSecondary,
+                              ),
                             ],
                             if (!activeThisWeek) ...[
                               const SizedBox(width: 6),
@@ -187,19 +210,24 @@ class CourseDetailSheet extends StatelessWidget {
 
               if (otherSessions.isNotEmpty) ...[
                 const SectionLabel('这门课的其他时段'),
-                ...otherSessions.map((s) => _OtherSessionRow(
-                      session: s,
-                      schedule: schedule,
-                      color: base,
-                      active: s.inWeek(week),
-                    )),
+                ...otherSessions.map(
+                  (s) => _OtherSessionRow(
+                    session: s,
+                    schedule: schedule,
+                    color: base,
+                    active: s.inWeek(week),
+                  ),
+                ),
               ],
 
               const SizedBox(height: 12),
               Text(
                 '数据来自本地同步，可能与教务系统存在时间差',
                 textAlign: TextAlign.center,
-                style: AppTheme.caption.copyWith(color: AppTheme.textTertiary, fontSize: 10.5),
+                style: AppTheme.caption.copyWith(
+                  color: AppTheme.textTertiary,
+                  fontSize: 10.5,
+                ),
               ),
             ],
           ),
@@ -208,7 +236,8 @@ class CourseDetailSheet extends StatelessWidget {
     );
   }
 
-  static String _fmt(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(1);
+  static String _fmt(double v) =>
+      v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(1);
 
   /// 把周次集合描述成人类可读的规律（含单双周识别）。
   static String describeWeeks(Set<int> weeks) {
@@ -235,7 +264,9 @@ class CourseDetailSheet extends StatelessWidget {
     // 单双周识别。
     final isAllOdd = sorted.every((w) => w.isOdd);
     final isAllEven = sorted.every((w) => w.isEven);
-    final suffix = isAllOdd && sorted.length > 2 ? '（单周）' : (isAllEven && sorted.length > 2 ? '（双周）' : '');
+    final suffix = isAllOdd && sorted.length > 2
+        ? '（单周）'
+        : (isAllEven && sorted.length > 2 ? '（双周）' : '');
     return '第 ${ranges.join('、')} 周$suffix';
   }
 }
@@ -256,7 +287,11 @@ class _Tag extends StatelessWidget {
       ),
       child: Text(
         text,
-        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: color),
+        style: TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w600,
+          color: color,
+        ),
       ),
     );
   }
@@ -278,12 +313,9 @@ class _DetailBlock extends StatelessWidget {
       ),
       child: Column(
         children: rows
-            .map((r) => InfoRow(
-                  icon: r.$1,
-                  label: r.$2,
-                  value: r.$3,
-                  dense: true,
-                ))
+            .map(
+              (r) => InfoRow(icon: r.$1, label: r.$2, value: r.$3, dense: true),
+            )
             .toList(),
       ),
     );
@@ -315,7 +347,8 @@ class _DateHint extends StatelessWidget {
       return _Banner(
         icon: Icons.info_outline_rounded,
         color: AppTheme.warning,
-        text: '本周（第 $week 周）没有这节课，下次上课在第 $nextWeek 周 ${date.month}月${date.day}日',
+        text:
+            '本周（第 $week 周）没有这节课，下次上课在第 $nextWeek 周 ${date.month}月${date.day}日',
         action: '跳到第 $nextWeek 周',
         onAction: () => onJump(nextWeek!),
       );
@@ -325,7 +358,10 @@ class _DateHint extends StatelessWidget {
       padding: const EdgeInsets.only(top: 10),
       child: Text(
         '本节课日期：${date.year}年${date.month}月${date.day}日',
-        style: AppTheme.caption.copyWith(color: AppTheme.textTertiary, fontSize: 11),
+        style: AppTheme.caption.copyWith(
+          color: AppTheme.textTertiary,
+          fontSize: 11,
+        ),
       ),
     );
   }
@@ -361,7 +397,10 @@ class _Banner extends StatelessWidget {
           Icon(icon, size: 15, color: color),
           const SizedBox(width: 9),
           Expanded(
-            child: Text(text, style: AppTheme.caption.copyWith(color: color, height: 1.5)),
+            child: Text(
+              text,
+              style: AppTheme.caption.copyWith(color: color, height: 1.5),
+            ),
           ),
           if (action != null)
             TextButton(
@@ -371,7 +410,10 @@ class _Banner extends StatelessWidget {
                 minimumSize: Size.zero,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
-              child: Text(action!, style: TextStyle(fontSize: 11, color: color)),
+              child: Text(
+                action!,
+                style: TextStyle(fontSize: 11, color: color),
+              ),
             ),
         ],
       ),
@@ -428,8 +470,11 @@ class _OtherSessionRow extends StatelessWidget {
                 Text(
                   [
                     schedule.rangeOf(session.startSlot, session.endSlot),
-                    if (session.location != null && session.location!.isNotEmpty) session.location!,
-                    if (session.teacher != null && session.teacher!.isNotEmpty) session.teacher!,
+                    if (session.location != null &&
+                        session.location!.isNotEmpty)
+                      session.location!,
+                    if (session.teacher != null && session.teacher!.isNotEmpty)
+                      session.teacher!,
                   ].join(' · '),
                   style: AppTheme.caption.copyWith(fontSize: 11),
                 ),
@@ -443,7 +488,14 @@ class _OtherSessionRow extends StatelessWidget {
                 color: color.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(4),
               ),
-              child: Text('本周', style: TextStyle(fontSize: 9.5, color: color, fontWeight: FontWeight.w700)),
+              child: Text(
+                '本周',
+                style: TextStyle(
+                  fontSize: 9.5,
+                  color: color,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
         ],
       ),

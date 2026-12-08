@@ -19,9 +19,9 @@ import 'custom_course_sheet.dart';
 
 /// 打开课程列表页。
 Future<void> showCourseListPage(BuildContext context) {
-  return Navigator.of(context).push(
-    MaterialPageRoute<void>(builder: (_) => const CourseListPage()),
-  );
+  return Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => const CourseListPage()));
 }
 
 class CourseListPage extends StatelessWidget {
@@ -69,8 +69,9 @@ class _CourseListBody extends StatelessWidget {
         return a.name.compareTo(b.name);
       });
 
-    final customCount =
-        courses.where((c) => c.provenance?.sourceId == 'custom').length;
+    final customCount = courses
+        .where((c) => c.provenance?.sourceId == 'custom')
+        .length;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
@@ -143,8 +144,11 @@ class _AddTile extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(Icons.add_circle_outline_rounded,
-                size: 19, color: AppTheme.accent),
+            Icon(
+              Icons.add_circle_outline_rounded,
+              size: 19,
+              color: AppTheme.accent,
+            ),
             const SizedBox(width: 11),
             Expanded(
               child: Column(
@@ -188,7 +192,8 @@ class _CourseRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.read<AppState>();
     // 该课程的上课时段
-    final sessions = state.repository
+    final sessions =
+        state.repository
             ?.sessionsOf(semester.id)
             .where((s) => s.courseId == course.id)
             .toList() ??
@@ -231,7 +236,9 @@ class _CourseRow extends StatelessWidget {
                         const SizedBox(width: 6),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 5, vertical: 1),
+                            horizontal: 5,
+                            vertical: 1,
+                          ),
                           decoration: BoxDecoration(
                             color: AppTheme.accent.withValues(alpha: 0.14),
                             borderRadius: BorderRadius.circular(4),
@@ -264,13 +271,19 @@ class _CourseRow extends StatelessWidget {
             // 只有自定义课程能删
             if (_isCustom)
               IconButton(
-                icon: Icon(Icons.delete_outline_rounded,
-                    size: 18, color: AppTheme.danger),
+                icon: Icon(
+                  Icons.delete_outline_rounded,
+                  size: 18,
+                  color: AppTheme.danger,
+                ),
                 onPressed: () => _confirmDelete(context, state),
               )
             else
-              Icon(Icons.lock_outline_rounded,
-                  size: 15, color: AppTheme.textTertiary.withValues(alpha: 0.5)),
+              Icon(
+                Icons.lock_outline_rounded,
+                size: 15,
+                color: AppTheme.textTertiary.withValues(alpha: 0.5),
+              ),
           ],
         ),
       ),
@@ -289,7 +302,8 @@ class _CourseRow extends StatelessWidget {
       final first = sessions.first;
       const names = ['一', '二', '三', '四', '五', '六', '日'];
       parts.add(
-          '周${names[first.weekday - 1]} 第${first.startSlot}-${first.endSlot}节');
+        '周${names[first.weekday - 1]} 第${first.startSlot}-${first.endSlot}节',
+      );
       if (sessions.length > 1) parts.add('等 ${sessions.length} 个时段');
     }
     return parts.join(' · ');
@@ -326,9 +340,9 @@ class _CourseRow extends StatelessWidget {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text(removed ? '已删除「${course.name}」' : '删除失败'),
-      ));
+      ..showSnackBar(
+        SnackBar(content: Text(removed ? '已删除「${course.name}」' : '删除失败')),
+      );
   }
 }
 
@@ -380,7 +394,11 @@ class _CourseDetail extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           if (course.teacher != null && course.teacher!.isNotEmpty)
-            _Row(icon: Icons.person_outline_rounded, label: '教师', value: course.teacher!),
+            _Row(
+              icon: Icons.person_outline_rounded,
+              label: '教师',
+              value: course.teacher!,
+            ),
           if (course.credit != null)
             _Row(
               icon: Icons.workspace_premium_outlined,
@@ -411,9 +429,7 @@ class _CourseDetail extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Icon(
-                  isCustom
-                      ? Icons.edit_outlined
-                      : Icons.lock_outline_rounded,
+                  isCustom ? Icons.edit_outlined : Icons.lock_outline_rounded,
                   size: 15,
                   color: AppTheme.textTertiary,
                 ),
@@ -423,7 +439,7 @@ class _CourseDetail extends StatelessWidget {
                     isCustom
                         ? '这是自定义课程，可以在列表中删除。'
                         : '这门课来自教务系统同步，只能查看不能修改。'
-                            '如需更正，请在教务系统修改后重新同步。',
+                              '如需更正，请在教务系统修改后重新同步。',
                     style: AppTheme.caption.copyWith(
                       fontSize: 11,
                       height: 1.6,
@@ -442,9 +458,11 @@ class _CourseDetail extends StatelessWidget {
   String _sessionsText() {
     const names = ['一', '二', '三', '四', '五', '六', '日'];
     return sessions
-        .map((s) =>
-            '周${names[s.weekday - 1]} 第${s.startSlot}-${s.endSlot}节'
-            '${s.location != null ? ' @${s.location}' : ''}')
+        .map(
+          (s) =>
+              '周${names[s.weekday - 1]} 第${s.startSlot}-${s.endSlot}节'
+              '${s.location != null ? ' @${s.location}' : ''}',
+        )
         .join('\n');
   }
 }

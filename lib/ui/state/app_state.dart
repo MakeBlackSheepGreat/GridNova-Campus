@@ -54,7 +54,8 @@ class AppState extends ChangeNotifier {
   List<Course> get courses => _repository?.document.courses ?? const [];
 
   /// 全部时段。
-  List<CourseSession> get sessions => _repository?.document.sessions ?? const [];
+  List<CourseSession> get sessions =>
+      _repository?.document.sessions ?? const [];
 
   bool _busy = false;
   bool get busy => _busy;
@@ -63,7 +64,6 @@ class AppState extends ChangeNotifier {
 
   /// 最近一次操作的状态文案，供界面提示。
   String? get statusMessage => _statusMessage;
-
 
   int _selectedWeek = 1;
   int get selectedWeek => _selectedWeek;
@@ -178,8 +178,9 @@ class AppState extends ChangeNotifier {
 
     // 先记录标记再同步：即使同步失败，也不要在这一周反复重试，
     // 否则每次启动都打一轮请求，反而增加服务器压力。
-    repo.document.settings =
-        repo.document.settings.copyWith(lastAutoSyncWeek: marker);
+    repo.document.settings = repo.document.settings.copyWith(
+      lastAutoSyncWeek: marker,
+    );
     await _vault?.save();
 
     try {
@@ -197,7 +198,9 @@ class AppState extends ChangeNotifier {
       // 极端情况下（桌面容器权限异常）退回当前目录，保证不崩。
       base = Directory.current;
     }
-    final dir = Directory('${base.path}${Platform.pathSeparator}gridnova_campus');
+    final dir = Directory(
+      '${base.path}${Platform.pathSeparator}gridnova_campus',
+    );
     if (!await dir.exists()) {
       await dir.create(recursive: true);
     }
@@ -217,8 +220,9 @@ class AppState extends ChangeNotifier {
       await v.create();
       _repository = Repository(v.document!);
       // 启动时把配色方案同步到全局，colorForSeed 才能立刻生效。
-      activePalette =
-          CoursePalette.fromName(v.document!.settings.coursePalette);
+      activePalette = CoursePalette.fromName(
+        v.document!.settings.coursePalette,
+      );
       cardTextMode = v.document!.settings.cardTextMode;
       globalAnimationSpeed = v.document!.settings.animationSpeed;
       globalHapticIntensity = v.document!.settings.hapticIntensity;
@@ -269,6 +273,7 @@ class AppState extends ChangeNotifier {
       _setBusy(false);
     }
   }
+
   void lock() {
     _vault?.lock();
     _vaultState = VaultState.locked;
@@ -293,7 +298,9 @@ class AppState extends ChangeNotifier {
       totalWeeks: 20,
     );
     repo.document.semesters.add(sem);
-    repo.document.settings = repo.document.settings.copyWith(activeSemesterId: sem.id);
+    repo.document.settings = repo.document.settings.copyWith(
+      activeSemesterId: sem.id,
+    );
     repo.invalidateIndex();
 
     for (final kind in SourceKind.values) {
@@ -305,13 +312,13 @@ class AppState extends ChangeNotifier {
   }
 
   /// 当前数据结构版本。
-///
-/// 每加一条启动期迁移就 +1。已经跑到这个版本的库直接跳过 [_ensureDefaults]，
-/// 不再每次冷启动都全量扫 sources / sessions / courses——数据量大了以后
-/// 这个扫描是启动耗时里最不值得的一段。
-static const int _migrationVersion = 1;
+  ///
+  /// 每加一条启动期迁移就 +1。已经跑到这个版本的库直接跳过 [_ensureDefaults]，
+  /// 不再每次冷启动都全量扫 sources / sessions / courses——数据量大了以后
+  /// 这个扫描是启动耗时里最不值得的一段。
+  static const int _migrationVersion = 1;
 
-bool _ensureDefaults() {
+  bool _ensureDefaults() {
     final repo = _repository;
     if (repo == null) return false;
     if (repo.document.settings.migrationVersion >= _migrationVersion) {
@@ -347,20 +354,25 @@ bool _ensureDefaults() {
         .map((s) => s.id)
         .toSet();
     if (staleSourceIds.isNotEmpty) {
-      final removedSessions =
-          repo.document.sessions.where((s) => staleSourceIds.contains(s.provenance?.sourceId)).length;
+      final removedSessions = repo.document.sessions
+          .where((s) => staleSourceIds.contains(s.provenance?.sourceId))
+          .length;
       if (removedSessions > 0) {
-        repo.document.sessions
-            .removeWhere((s) => staleSourceIds.contains(s.provenance?.sourceId));
-        repo.document.courses.removeWhere((c) => staleSourceIds.contains(c.provenance?.sourceId));
+        repo.document.sessions.removeWhere(
+          (s) => staleSourceIds.contains(s.provenance?.sourceId),
+        );
+        repo.document.courses.removeWhere(
+          (c) => staleSourceIds.contains(c.provenance?.sourceId),
+        );
         repo.invalidateIndex();
         return true;
       }
     }
     // 标记迁移完成，下次启动直接跳过。
     if (!migrated) {
-      repo.document.settings =
-          repo.document.settings.copyWith(migrationVersion: _migrationVersion);
+      repo.document.settings = repo.document.settings.copyWith(
+        migrationVersion: _migrationVersion,
+      );
       return true;
     }
     return migrated;
@@ -400,10 +412,12 @@ bool _ensureDefaults() {
   double get fontScale => _repository?.document.settings.fontScale ?? 1.0;
 
   /// 课表课程名字号。
-  double get courseFontSize => _repository?.document.settings.courseFontSize ?? 11.0;
+  double get courseFontSize =>
+      _repository?.document.settings.courseFontSize ?? 11.0;
 
   /// 课表地点字号。
-  double get locationFontSize => _repository?.document.settings.locationFontSize ?? 9.5;
+  double get locationFontSize =>
+      _repository?.document.settings.locationFontSize ?? 9.5;
 
   /// 是否在格子里显示地点。
   bool get showLocation => _repository?.document.settings.showLocation ?? true;
@@ -569,8 +583,7 @@ bool _ensureDefaults() {
   }
 
   /// AI 解析引擎名字（`rules` / `needle`）。
-  String get aiEngine =>
-      _repository?.document.settings.aiEngine ?? 'rules';
+  String get aiEngine => _repository?.document.settings.aiEngine ?? 'rules';
 
   /// 长按 AI 球是否直接开始语音输入。
   bool get longPressVoice =>
@@ -670,7 +683,8 @@ bool _ensureDefaults() {
 
     // 通知相关设置变了就重排提醒：
     // 开关、提前量、免打扰都会影响排程结果
-    final touchedNotification = notificationsEnabled != null ||
+    final touchedNotification =
+        notificationsEnabled != null ||
         notifyBeforeMinutes != null ||
         notifyOnExamDay != null ||
         notifyExamBeforeMinutes != null ||
@@ -736,8 +750,9 @@ bool _ensureDefaults() {
   Future<void> selectCustomTheme(CustomThemeStyle style) async {
     final repo = _repository;
     if (repo == null) return;
-    repo.document.settings =
-        repo.document.settings.copyWith(activeCustomThemeId: style.id);
+    repo.document.settings = repo.document.settings.copyWith(
+      activeCustomThemeId: style.id,
+    );
     activeCustomTheme = style;
     notifyListeners();
     await _vault?.save();
@@ -747,8 +762,9 @@ bool _ensureDefaults() {
   Future<void> deleteCustomTheme(String id) async {
     final repo = _repository;
     if (repo == null) return;
-    final list =
-        repo.document.settings.customThemes.where((s) => s.id != id).toList();
+    final list = repo.document.settings.customThemes
+        .where((s) => s.id != id)
+        .toList();
     final wasActive = repo.document.settings.activeCustomThemeId == id;
     repo.document.settings = repo.document.settings.copyWith(
       customThemes: list,
@@ -791,8 +807,9 @@ bool _ensureDefaults() {
   Future<void> setPredictiveBack(bool on) async {
     final repo = _repository;
     if (repo == null) return;
-    repo.document.settings =
-        repo.document.settings.copyWith(predictiveBack: on);
+    repo.document.settings = repo.document.settings.copyWith(
+      predictiveBack: on,
+    );
     notifyListeners();
     await _vault?.save();
   }
@@ -842,17 +859,15 @@ bool _ensureDefaults() {
   Future<void> clearBackgroundImage() async {
     final repo = _repository;
     if (repo == null) return;
-    repo.document.settings =
-        repo.document.settings.copyWith(clearBackgroundImage: true);
+    repo.document.settings = repo.document.settings.copyWith(
+      clearBackgroundImage: true,
+    );
     notifyListeners();
     await _vault?.save();
   }
 
   /// 调整背景图不透明度 / 模糊。
-  Future<void> updateBackgroundImage({
-    double? opacity,
-    double? blur,
-  }) async {
+  Future<void> updateBackgroundImage({double? opacity, double? blur}) async {
     final repo = _repository;
     if (repo == null) return;
     repo.document.settings = repo.document.settings.copyWith(
@@ -871,8 +886,9 @@ bool _ensureDefaults() {
   Future<void> setCardTextMode(String mode) async {
     final repo = _repository;
     if (repo == null) return;
-    repo.document.settings =
-        repo.document.settings.copyWith(cardTextMode: mode);
+    repo.document.settings = repo.document.settings.copyWith(
+      cardTextMode: mode,
+    );
     cardTextMode = mode;
     notifyListeners();
     await _vault?.save();
@@ -882,22 +898,23 @@ bool _ensureDefaults() {
   Future<void> setCoursePalette(CoursePalette p) async {
     final repo = _repository;
     if (repo == null) return;
-    repo.document.settings =
-        repo.document.settings.copyWith(coursePalette: p.name);
+    repo.document.settings = repo.document.settings.copyWith(
+      coursePalette: p.name,
+    );
     // 全局变量同步，colorForSeed 立刻用新色板。
     activePalette = p;
     notifyListeners();
     await _vault?.save();
   }
 
-
   /// 切换当前查看的学期。
   /// 切换当前查看的学期。
   Future<void> selectSemester(String semesterId) async {
     final repo = _repository;
     if (repo == null) return;
-    repo.document.settings =
-        repo.document.settings.copyWith(activeSemesterId: semesterId);
+    repo.document.settings = repo.document.settings.copyWith(
+      activeSemesterId: semesterId,
+    );
     _selectedWeek = currentWeek;
     // 诊断：确认选中学期与数据是否对得上
     final sessions = repo.sessionsOf(semesterId);
@@ -905,6 +922,7 @@ bool _ensureDefaults() {
     notifyListeners();
     await _vault?.save();
   }
+
   /// 新增自定义课程并立即保存。
   Future<bool> addCustomCourse({
     required String name,
@@ -954,11 +972,13 @@ bool _ensureDefaults() {
     if (repo == null || sem == null) return const [];
     return repo.customCoursesOf(sem.id);
   }
+
   /// 保存设置到保险库。
   Future<void> persistSettings() async {
     notifyListeners();
     await _vault?.save();
   }
+
   /// 更新外观设置。
   Future<void> updateAppearance({
     String? themeMode,
@@ -1035,16 +1055,18 @@ bool _ensureDefaults() {
   }) async {
     final repo = _repository;
     if (repo == null) return false;
-    repo.document.calendarEvents.add(CalendarEvent(
-      id: 'ce-${DateTime.now().microsecondsSinceEpoch}',
-      title: title,
-      startAt: startAt,
-      endAt: endAt,
-      location: (location == null || location.trim().isEmpty)
-          ? null
-          : location.trim(),
-      remindBeforeMinutes: remindBeforeMinutes,
-    ));
+    repo.document.calendarEvents.add(
+      CalendarEvent(
+        id: 'ce-${DateTime.now().microsecondsSinceEpoch}',
+        title: title,
+        startAt: startAt,
+        endAt: endAt,
+        location: (location == null || location.trim().isEmpty)
+            ? null
+            : location.trim(),
+        remindBeforeMinutes: remindBeforeMinutes,
+      ),
+    );
     notifyListeners();
     await _vault?.save();
     // 日程也可能带提醒。之前这里不重排，导致「建了日程但不响」——
@@ -1077,8 +1099,7 @@ bool _ensureDefaults() {
   /// 教务系统里 `SFJHKC` 标记是否属于培养方案。计划外的课程是
   /// 跨专业选修、通识任选之类，不计入毕业学分要求，
   /// 所以「需修学分」只算计划内。
-  List<PlanCourse> get _planOnly =>
-      planCourses.where((c) => c.inPlan).toList();
+  List<PlanCourse> get _planOnly => planCourses.where((c) => c.inPlan).toList();
 
   /// 已修学分。
   ///
@@ -1106,10 +1127,12 @@ bool _ensureDefaults() {
 
   /// 选修已修学分（含限选 / 任选）。
   double get earnedElectiveCredit => planCourses
-      .where((c) =>
-          c.completed &&
-          !(c.courseType ?? '').contains('必修') &&
-          (c.courseType ?? '').isNotEmpty)
+      .where(
+        (c) =>
+            c.completed &&
+            !(c.courseType ?? '').contains('必修') &&
+            (c.courseType ?? '').isNotEmpty,
+      )
       .fold(0.0, (sum, c) => sum + (c.credit ?? 0));
 
   /// 必修总学分。
@@ -1119,9 +1142,11 @@ bool _ensureDefaults() {
 
   /// 选修总学分。
   double get planElectiveCredit => _planOnly
-      .where((c) =>
-          !(c.courseType ?? '').contains('必修') &&
-          (c.courseType ?? '').isNotEmpty)
+      .where(
+        (c) =>
+            !(c.courseType ?? '').contains('必修') &&
+            (c.courseType ?? '').isNotEmpty,
+      )
       .fold(0.0, (sum, c) => sum + (c.planCredit ?? c.credit ?? 0));
 
   /// 未修学分。
@@ -1134,11 +1159,13 @@ bool _ensureDefaults() {
   ///（那个字段在 v2.0 之后已废弃并删除）。
   Color get accentColor => AppTheme.accent;
 
-  StudentProfile get profile => _repository?.document.profile ?? const StudentProfile();
+  StudentProfile get profile =>
+      _repository?.document.profile ?? const StudentProfile();
 
   List<SourceAccount> get sources => _repository?.document.sources ?? const [];
 
-  bool get hasTimetable => (_repository?.sessionsOf(semester?.id ?? '').isNotEmpty) ?? false;
+  bool get hasTimetable =>
+      (_repository?.sessionsOf(semester?.id ?? '').isNotEmpty) ?? false;
 
   /// 某周某天的课程，已按节次排序。
   /// 指定周次的某天课程。
@@ -1149,6 +1176,7 @@ bool _ensureDefaults() {
     if (sem == null) return const [];
     return _repository?.sessionsAt(sem.id, week, weekday) ?? const [];
   }
+
   List<CourseSession> sessionsAt(int weekday) {
     final sem = semester;
     if (sem == null) return const [];
@@ -1162,29 +1190,57 @@ bool _ensureDefaults() {
     return sessionsAt(now.weekday);
   }
 
-  Course? courseOf(CourseSession session) => _repository?.courseById(session.courseId);
+  Course? courseOf(CourseSession session) =>
+      _repository?.courseById(session.courseId);
 
   List<Semester> get semesters => _repository?.semesters ?? const [];
 
   AcademicStats get currentStats {
     final sem = semester;
     if (sem == null) {
-      return const AcademicStats(courseCount: 0, totalCredit: 0, earnedCredit: 0, gpa: 0, weightedAverage: 0, failedCount: 0);
+      return const AcademicStats(
+        courseCount: 0,
+        totalCredit: 0,
+        earnedCredit: 0,
+        gpa: 0,
+        weightedAverage: 0,
+        failedCount: 0,
+      );
     }
     return _repository?.statsOf(sem.id) ??
-        const AcademicStats(courseCount: 0, totalCredit: 0, earnedCredit: 0, gpa: 0, weightedAverage: 0, failedCount: 0);
+        const AcademicStats(
+          courseCount: 0,
+          totalCredit: 0,
+          earnedCredit: 0,
+          gpa: 0,
+          weightedAverage: 0,
+          failedCount: 0,
+        );
   }
 
   AcademicStats get cumulativeStats =>
       _repository?.cumulativeStats() ??
-      const AcademicStats(courseCount: 0, totalCredit: 0, earnedCredit: 0, gpa: 0, weightedAverage: 0, failedCount: 0);
+      const AcademicStats(
+        courseCount: 0,
+        totalCredit: 0,
+        earnedCredit: 0,
+        gpa: 0,
+        weightedAverage: 0,
+        failedCount: 0,
+      );
 
   /// 按学期取统计。[semesterId] 为 null 表示全部修读记录。
   AcademicStats statsFor(String? semesterId) {
     final repo = _repository;
     if (repo == null) {
       return const AcademicStats(
-          courseCount: 0, totalCredit: 0, earnedCredit: 0, gpa: 0, weightedAverage: 0, failedCount: 0);
+        courseCount: 0,
+        totalCredit: 0,
+        earnedCredit: 0,
+        gpa: 0,
+        weightedAverage: 0,
+        failedCount: 0,
+      );
     }
     if (semesterId == null) return repo.cumulativeStats();
     return repo.statsOf(semesterId);
@@ -1203,7 +1259,9 @@ bool _ensureDefaults() {
     final repo = _repository;
     if (repo == null) return const [];
     final ids = repo.document.grades.map((g) => g.semesterId).toSet();
-    final list = repo.document.semesters.where((s) => ids.contains(s.id)).toList();
+    final list = repo.document.semesters
+        .where((s) => ids.contains(s.id))
+        .toList();
     list.sort((a, b) => b.startDate.compareTo(a.startDate));
     return list;
   }
@@ -1213,7 +1271,9 @@ bool _ensureDefaults() {
     final repo = _repository;
     if (repo == null) return const [];
     if (semesterId == null) return repo.document.exams;
-    return repo.document.exams.where((e) => e.semesterId == semesterId).toList();
+    return repo.document.exams
+        .where((e) => e.semesterId == semesterId)
+        .toList();
   }
 
   /// 所有**真的有考试**的学期，按时间倒序。
@@ -1221,10 +1281,13 @@ bool _ensureDefaults() {
     final repo = _repository;
     if (repo == null) return const [];
     final ids = repo.document.exams.map((e) => e.semesterId).toSet();
-    final list = repo.document.semesters.where((s) => ids.contains(s.id)).toList();
+    final list = repo.document.semesters
+        .where((s) => ids.contains(s.id))
+        .toList();
     list.sort((a, b) => b.startDate.compareTo(a.startDate));
     return list;
   }
+
   List<GradeRecord> get grades {
     final sem = semester;
     if (sem == null) return const [];
@@ -1236,13 +1299,13 @@ bool _ensureDefaults() {
     if (sem == null) return const [];
     final list = _repository?.examsOf(sem.id) ?? const <ExamRecord>[];
     return [...list]..sort((a, b) {
-        final ad = a.startsAt;
-        final bd = b.startsAt;
-        if (ad == null && bd == null) return 0;
-        if (ad == null) return 1;
-        if (bd == null) return -1;
-        return ad.compareTo(bd);
-      });
+      final ad = a.startsAt;
+      final bd = b.startsAt;
+      if (ad == null && bd == null) return 0;
+      if (ad == null) return 1;
+      if (bd == null) return -1;
+      return ad.compareTo(bd);
+    });
   }
 
   /// 即将到来的考试（下周内）。
@@ -1252,7 +1315,8 @@ bool _ensureDefaults() {
     return exams.where((e) {
       final t = e.startsAt;
       if (t == null) return false;
-      return t.isAfter(now.subtract(const Duration(hours: 2))) && t.isBefore(limit);
+      return t.isAfter(now.subtract(const Duration(hours: 2))) &&
+          t.isBefore(limit);
     }).toList();
   }
 
@@ -1369,15 +1433,15 @@ bool _ensureDefaults() {
   // ── 统一身份认证 ────────────────────────────────────────
 
   /// 校园统一身份（手机号 + 会话）。
-  CampusAccount get campus => _repository?.document.campus ?? const CampusAccount();
+  CampusAccount get campus =>
+      _repository?.document.campus ?? const CampusAccount();
 
   /// 是否持有可用的会话 Cookie。
   /// 是否已经成功同步过至少一次。
   ///
   /// 用来决定默认同步范围：首次必须全量（否则历史学期是空的），
   /// 之后默认轻量（只刷当前学期，快得多）。
-  bool get hasSyncedBefore =>
-      sources.any((s) => s.lastSyncAt != null);
+  bool get hasSyncedBefore => sources.any((s) => s.lastSyncAt != null);
 
   /// 推荐使用的同步范围。
   bool get recommendedFull => !hasSyncedBefore;
@@ -1452,10 +1516,15 @@ bool _ensureDefaults() {
           cookies: session.jar.toJson(),
           lastAuthAt: DateTime.now(),
           smsAvailable: true,
-          rememberedServices: {...repo.document.campus.rememberedServices, 'jwglxt'},
+          rememberedServices: {
+            ...repo.document.campus.rememberedServices,
+            'jwglxt',
+          },
         );
         // 登录成功后默认启用新教务系统，用户立刻能看到课表。
-        final jwxt = repo.document.sources.where((s) => s.kind == SourceKind.jwglxt).firstOrNull;
+        final jwxt = repo.document.sources
+            .where((s) => s.kind == SourceKind.jwglxt)
+            .firstOrNull;
         if (jwxt != null && !jwxt.enabled) {
           repo.upsertSource(jwxt.copyWith(enabled: true, clearError: true));
         }
@@ -1482,7 +1551,9 @@ bool _ensureDefaults() {
       final auth = UnifiedAuthService(session: session);
       final ok = await auth.isSessionAlive(CasServices.jwglxt);
       if (ok) {
-        repo.document.campus = repo.document.campus.copyWith(cookies: session.jar.toJson());
+        repo.document.campus = repo.document.campus.copyWith(
+          cookies: session.jar.toJson(),
+        );
         await _vault?.save();
       }
       return ok;
@@ -1592,7 +1663,10 @@ bool _ensureDefaults() {
   }
 
   /// 同步单个数据源。
-  Future<SourceSyncResult?> syncOne(String sourceId, {CaptchaPrompt? onCaptcha}) async {
+  Future<SourceSyncResult?> syncOne(
+    String sourceId, {
+    CaptchaPrompt? onCaptcha,
+  }) async {
     final v = _vault;
     final repo = _repository;
     if (v == null || repo == null || !v.isUnlocked) return null;
@@ -1619,7 +1693,9 @@ bool _ensureDefaults() {
         },
       );
       _repository = Repository(v.document!);
-      _statusMessage = result.ok ? '${result.sourceLabel}：${result.message ?? "完成"}' : '${result.sourceLabel}：${result.message}';
+      _statusMessage = result.ok
+          ? '${result.sourceLabel}：${result.message ?? "完成"}'
+          : '${result.sourceLabel}：${result.message}';
       return result;
     } catch (e) {
       _statusMessage = '同步失败：$e';
@@ -1641,8 +1717,7 @@ bool _ensureDefaults() {
       (await _vault?.exportPlaintext(path)) ?? false;
 
   /// 从 JSON 文本导入备份。
-  Future<bool> importBackupText(String text) =>
-      importBackup(null, text: text);
+  Future<bool> importBackupText(String text) => importBackup(null, text: text);
 
   /// 导入明文备份，并用本机设备密钥重新加密，数据从此绑定本机。
   /// 从备份恢复。
@@ -1676,7 +1751,6 @@ bool _ensureDefaults() {
   void clearStatus() {
     _statusMessage = null;
   }
-
 
   @override
   void dispose() {

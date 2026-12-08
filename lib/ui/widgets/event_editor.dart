@@ -168,20 +168,28 @@ class _EventEditorSheetState extends State<_EventEditorSheet> {
             children: [
               Padding(
                 padding: const EdgeInsets.only(left: 4, bottom: 8),
-                child: Text('提醒时间',
-                    style: AppTheme.title.copyWith(fontSize: 15)),
+                child: Text(
+                  '提醒时间',
+                  style: AppTheme.title.copyWith(fontSize: 15),
+                ),
               ),
               for (final o in options)
                 ListTile(
                   dense: true,
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   selected: current == o.$1,
-                  title: Text(o.$2,
-                      style: AppTheme.body.copyWith(fontSize: 14)),
+                  title: Text(
+                    o.$2,
+                    style: AppTheme.body.copyWith(fontSize: 14),
+                  ),
                   trailing: current == o.$1
-                      ? Icon(Icons.check_rounded,
-                          size: 18, color: AppTheme.accent)
+                      ? Icon(
+                          Icons.check_rounded,
+                          size: 18,
+                          color: AppTheme.accent,
+                        )
                       : null,
                   onTap: () => Navigator.of(sheetContext).pop(o.$1),
                 ),
@@ -279,8 +287,11 @@ class _EventEditorSheetState extends State<_EventEditorSheet> {
 
             Row(
               children: [
-                Icon(Icons.event_available_rounded,
-                    size: 18, color: AppTheme.accent),
+                Icon(
+                  Icons.event_available_rounded,
+                  size: 18,
+                  color: AppTheme.accent,
+                ),
                 const SizedBox(width: 8),
                 Text(
                   _isEdit ? '编辑日程' : '新建日程',
@@ -313,8 +324,10 @@ class _EventEditorSheetState extends State<_EventEditorSheet> {
                 ),
                 filled: true,
                 fillColor: cs.surfaceContainer,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 13,
+                ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(color: AppTheme.outline),
@@ -339,10 +352,15 @@ class _EventEditorSheetState extends State<_EventEditorSheet> {
               controller: _location,
               style: AppTheme.body.copyWith(fontSize: 14),
               decoration: InputDecoration(
-                prefixIcon: Icon(Icons.place_outlined,
-                    size: 18, color: AppTheme.textTertiary),
-                prefixIconConstraints:
-                    const BoxConstraints(minWidth: 42, minHeight: 0),
+                prefixIcon: Icon(
+                  Icons.place_outlined,
+                  size: 18,
+                  color: AppTheme.textTertiary,
+                ),
+                prefixIconConstraints: const BoxConstraints(
+                  minWidth: 42,
+                  minHeight: 0,
+                ),
                 hintText: '在哪？比如「东八」「图书馆」，可不填',
                 hintStyle: AppTheme.caption.copyWith(
                   fontSize: 13,
@@ -350,8 +368,10 @@ class _EventEditorSheetState extends State<_EventEditorSheet> {
                 ),
                 filled: true,
                 fillColor: cs.surfaceContainer,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 13,
+                ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(color: AppTheme.outline),
@@ -417,7 +437,9 @@ class _EventEditorSheetState extends State<_EventEditorSheet> {
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(0, 46),
                   textStyle: const TextStyle(
-                      fontSize: 14, fontWeight: FontWeight.w600),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 child: Text(_isEdit ? '保存' : '添加到课表'),
               ),

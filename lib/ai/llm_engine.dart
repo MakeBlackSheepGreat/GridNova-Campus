@@ -117,10 +117,7 @@ class LlmEngine {
 
     final dateNow = base;
 
-    final session = ChatSession(
-      engine,
-      systemPrompt: _systemPrompt(dateNow),
-    );
+    final session = ChatSession(engine, systemPrompt: _systemPrompt(dateNow));
 
     Map<String, dynamic>? parsed;
     try {
@@ -254,16 +251,21 @@ class LlmEngine {
     //   规则 → 日期、钟点
     //   模型 → 标题、地点（这两件规则做不好，正是上模型的理由）
     final ruleWhen = AiCommand.resolveWhen(source, now: now);
-    final startAt = ruleWhen ??
-        DateTime(now.year, now.month, now.day, 9);
+    final startAt = ruleWhen ?? DateTime(now.year, now.month, now.day, 9);
 
     // 结束时间也用规则：模型给的常常是「09:00–09:00」这种无效区间。
     var endAt = startAt.add(const Duration(hours: 1));
     final modelEnd = _parseTime(p['endTime'] as String?);
-    if (modelEnd != null && modelEnd.hour * 60 + modelEnd.minute >
-        startAt.hour * 60 + startAt.minute) {
-      endAt = DateTime(startAt.year, startAt.month, startAt.day,
-          modelEnd.hour, modelEnd.minute);
+    if (modelEnd != null &&
+        modelEnd.hour * 60 + modelEnd.minute >
+            startAt.hour * 60 + startAt.minute) {
+      endAt = DateTime(
+        startAt.year,
+        startAt.month,
+        startAt.day,
+        modelEnd.hour,
+        modelEnd.minute,
+      );
     }
 
     final loc = (p['location'] as String? ?? '').trim();
@@ -272,7 +274,8 @@ class LlmEngine {
     return AiCommand(
       kind: AiKind.createEvent,
       title: '新建日程',
-      detail: '${startAt.month}/${startAt.day} '
+      detail:
+          '${startAt.month}/${startAt.day} '
           '${_two(startAt.hour)}:${_two(startAt.minute)}'
           ' – ${_two(endAt.hour)}:${_two(endAt.minute)}'
           '${loc.isEmpty ? '' : ' @$loc'}\n$title',

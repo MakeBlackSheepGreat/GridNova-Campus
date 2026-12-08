@@ -103,7 +103,10 @@ class SourcesBody extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: 1.5,
+                ),
                 decoration: BoxDecoration(
                   color: AppTheme.warning.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(4),
@@ -137,8 +140,9 @@ class SourcesBody extends StatelessWidget {
           ),
           _SourceCard(
             kind: SourceKind.matrix,
-            account:
-                sources.where((s) => s.kind == SourceKind.matrix).firstOrNull,
+            account: sources
+                .where((s) => s.kind == SourceKind.matrix)
+                .firstOrNull,
           ),
         ],
         const SizedBox(height: 16),
@@ -156,9 +160,18 @@ class SourcesBody extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(Icons.info_outline_rounded, size: 14, color: AppTheme.textTertiary),
+                  Icon(
+                    Icons.info_outline_rounded,
+                    size: 14,
+                    color: AppTheme.textTertiary,
+                  ),
                   const SizedBox(width: 8),
-                  Text('关于登录', style: AppTheme.caption.copyWith(fontWeight: FontWeight.w600)),
+                  Text(
+                    '关于登录',
+                    style: AppTheme.caption.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 8),
@@ -218,7 +231,10 @@ class _SyncActions extends StatelessWidget {
                 label: const Text('轻量同步'),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(0, 46),
-                  textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                  textStyle: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),
@@ -240,9 +256,7 @@ class _SyncActions extends StatelessWidget {
         ),
         const SizedBox(height: 7),
         Text(
-          recommendFull
-              ? '首次使用请点「全量」：会抓取全部历史学期的课表'
-              : '轻量只刷新当前学期的课表、成绩、考试、实验',
+          recommendFull ? '首次使用请点「全量」：会抓取全部历史学期的课表' : '轻量只刷新当前学期的课表、成绩、考试、实验',
           style: AppTheme.caption.copyWith(
             fontSize: 10.5,
             color: recommendFull ? AppTheme.accent : AppTheme.textTertiary,
@@ -264,6 +278,7 @@ class _SyncActions extends StatelessWidget {
       ..showSnackBar(SnackBar(content: Text(msg)));
   }
 }
+
 class _CampusNetworkNotice extends StatelessWidget {
   const _CampusNetworkNotice();
 
@@ -313,6 +328,7 @@ class _CampusNetworkNotice extends StatelessWidget {
     );
   }
 }
+
 class _IdentityCard extends StatelessWidget {
   const _IdentityCard({required this.account, required this.state});
 
@@ -361,7 +377,9 @@ class _IdentityCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(11),
                 ),
                 child: Icon(
-                  _loggedIn ? Icons.verified_user_rounded : Icons.person_off_outlined,
+                  _loggedIn
+                      ? Icons.verified_user_rounded
+                      : Icons.person_off_outlined,
                   size: 20,
                   color: _loggedIn ? AppTheme.success : AppTheme.textTertiary,
                 ),
@@ -382,7 +400,9 @@ class _IdentityCard extends StatelessWidget {
                           : '验证手机号后可同步全部教务系统',
                       style: AppTheme.caption.copyWith(
                         fontSize: 11,
-                        color: _loggedIn ? AppTheme.onHeroSecondary : AppTheme.textTertiary,
+                        color: _loggedIn
+                            ? AppTheme.onHeroSecondary
+                            : AppTheme.textTertiary,
                       ),
                     ),
                   ],
@@ -390,7 +410,10 @@ class _IdentityCard extends StatelessWidget {
               ),
               if (_loggedIn)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: AppTheme.success.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(6),
@@ -412,7 +435,10 @@ class _IdentityCard extends StatelessWidget {
               Expanded(
                 child: FilledButton.icon(
                   onPressed: () => _openLogin(context),
-                  icon: Icon(_loggedIn ? Icons.refresh_rounded : Icons.sms_outlined, size: 17),
+                  icon: Icon(
+                    _loggedIn ? Icons.refresh_rounded : Icons.sms_outlined,
+                    size: 17,
+                  ),
                   label: Text(_loggedIn ? '重新验证' : '手机号登录'),
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
                 ),
@@ -421,7 +447,9 @@ class _IdentityCard extends StatelessWidget {
                 const SizedBox(width: 10),
                 OutlinedButton(
                   onPressed: () => _confirmSignOut(context),
-                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                  ),
                   child: const Text('退出'),
                 ),
               ],
@@ -465,7 +493,10 @@ class _IdentityCard extends StatelessWidget {
           style: TextStyle(fontSize: 13, height: 1.6),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('取消')),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: Text('退出', style: TextStyle(color: AppTheme.danger)),
@@ -513,7 +544,9 @@ class _SourceCard extends StatelessWidget {
         color: Theme.of(context).colorScheme.surfaceContainer,
         borderRadius: BorderRadius.circular(15),
         border: Border.all(
-          color: enabled ? AppTheme.accent.withValues(alpha: 0.26) : AppTheme.outline,
+          color: enabled
+              ? AppTheme.accent.withValues(alpha: 0.26)
+              : AppTheme.outline,
         ),
       ),
       child: Padding(
@@ -531,7 +564,10 @@ class _SourceCard extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          Text(kind.label, style: AppTheme.title.copyWith(fontSize: 14.5)),
+                          Text(
+                            kind.label,
+                            style: AppTheme.title.copyWith(fontSize: 14.5),
+                          ),
                           const SizedBox(width: 7),
                           _StatusDot(
                             color: statusColor,
@@ -544,7 +580,10 @@ class _SourceCard extends StatelessWidget {
                         kind.description,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTheme.caption.copyWith(fontSize: 10.5, color: AppTheme.textTertiary),
+                        style: AppTheme.caption.copyWith(
+                          fontSize: 10.5,
+                          color: AppTheme.textTertiary,
+                        ),
                       ),
                     ],
                   ),
@@ -583,7 +622,10 @@ class _SourceCard extends StatelessWidget {
               const SizedBox(height: 5),
               Text(
                 state.syncProgress?.message ?? '',
-                style: AppTheme.caption.copyWith(fontSize: 10.5, color: AppTheme.textTertiary),
+                style: AppTheme.caption.copyWith(
+                  fontSize: 10.5,
+                  color: AppTheme.textTertiary,
+                ),
               ),
             ] else if (a?.lastError != null && a!.lastError!.isNotEmpty) ...[
               const SizedBox(height: 9),
@@ -591,17 +633,27 @@ class _SourceCard extends StatelessWidget {
                 a.lastError!,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: AppTheme.caption.copyWith(fontSize: 10.5, color: AppTheme.danger),
+                style: AppTheme.caption.copyWith(
+                  fontSize: 10.5,
+                  color: AppTheme.danger,
+                ),
               ),
             ] else if (a?.lastSyncAt != null) ...[
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Icon(Icons.check_circle_outline_rounded, size: 11, color: AppTheme.textTertiary),
+                  Icon(
+                    Icons.check_circle_outline_rounded,
+                    size: 11,
+                    color: AppTheme.textTertiary,
+                  ),
                   const SizedBox(width: 5),
                   Text(
                     '上次同步 ${_ago(a!.lastSyncAt!)}',
-                    style: AppTheme.caption.copyWith(fontSize: 10.5, color: AppTheme.textTertiary),
+                    style: AppTheme.caption.copyWith(
+                      fontSize: 10.5,
+                      color: AppTheme.textTertiary,
+                    ),
                   ),
                 ],
               ),
@@ -745,7 +797,10 @@ class _LoginSheetState extends State<_LoginSheet> {
               child: Container(
                 width: 36,
                 height: 4,
-                decoration: BoxDecoration(color: AppTheme.outline, borderRadius: BorderRadius.circular(2)),
+                decoration: BoxDecoration(
+                  color: AppTheme.outline,
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
             ),
             const SizedBox(height: 20),
@@ -757,7 +812,14 @@ class _LoginSheetState extends State<_LoginSheet> {
             ),
             const SizedBox(height: 22),
 
-            Text('手机号', style: AppTheme.caption.copyWith(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.textTertiary)),
+            Text(
+              '手机号',
+              style: AppTheme.caption.copyWith(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.textTertiary,
+              ),
+            ),
             const SizedBox(height: 7),
             TextField(
               controller: _phone,
@@ -768,12 +830,23 @@ class _LoginSheetState extends State<_LoginSheet> {
               decoration: InputDecoration(
                 hintText: '请输入绑定的手机号',
                 counterText: '',
-                prefixIcon: Icon(Icons.phone_android_rounded, size: 18, color: AppTheme.textTertiary),
+                prefixIcon: Icon(
+                  Icons.phone_android_rounded,
+                  size: 18,
+                  color: AppTheme.textTertiary,
+                ),
               ),
             ),
             const SizedBox(height: 16),
 
-            Text('短信动态码', style: AppTheme.caption.copyWith(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.textTertiary)),
+            Text(
+              '短信动态码',
+              style: AppTheme.caption.copyWith(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.textTertiary,
+              ),
+            ),
             const SizedBox(height: 7),
             Row(
               children: [
@@ -783,11 +856,18 @@ class _LoginSheetState extends State<_LoginSheet> {
                     keyboardType: TextInputType.number,
                     maxLength: 8,
                     enabled: !_submitting,
-                    style: AppTheme.body.copyWith(fontSize: 16, letterSpacing: 3),
+                    style: AppTheme.body.copyWith(
+                      fontSize: 16,
+                      letterSpacing: 3,
+                    ),
                     decoration: InputDecoration(
                       hintText: '6 位动态码',
                       counterText: '',
-                      prefixIcon: Icon(Icons.password_rounded, size: 18, color: AppTheme.textTertiary),
+                      prefixIcon: Icon(
+                        Icons.password_rounded,
+                        size: 18,
+                        color: AppTheme.textTertiary,
+                      ),
                     ),
                   ),
                 ),
@@ -796,7 +876,9 @@ class _LoginSheetState extends State<_LoginSheet> {
                   width: 116,
                   height: 52,
                   child: OutlinedButton(
-                    onPressed: (_sending || _countdown > 0 || _submitting) ? null : _sendCode,
+                    onPressed: (_sending || _countdown > 0 || _submitting)
+                        ? null
+                        : _sendCode,
                     style: OutlinedButton.styleFrom(padding: EdgeInsets.zero),
                     child: _sending
                         ? const SizedBox(
@@ -817,10 +899,20 @@ class _LoginSheetState extends State<_LoginSheet> {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  Icon(Icons.check_circle_outline_rounded, size: 14, color: AppTheme.success),
+                  Icon(
+                    Icons.check_circle_outline_rounded,
+                    size: 14,
+                    color: AppTheme.success,
+                  ),
                   const SizedBox(width: 7),
                   Expanded(
-                    child: Text(_info!, style: AppTheme.caption.copyWith(color: AppTheme.success, fontSize: 11.5)),
+                    child: Text(
+                      _info!,
+                      style: AppTheme.caption.copyWith(
+                        color: AppTheme.success,
+                        fontSize: 11.5,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -828,31 +920,49 @@ class _LoginSheetState extends State<_LoginSheet> {
             if (_error != null) ...[
               const SizedBox(height: 12),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: AppTheme.danger.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppTheme.danger.withValues(alpha: 0.26)),
+                  border: Border.all(
+                    color: AppTheme.danger.withValues(alpha: 0.26),
+                  ),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.error_outline_rounded, size: 14, color: AppTheme.danger),
+                    Icon(
+                      Icons.error_outline_rounded,
+                      size: 14,
+                      color: AppTheme.danger,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text(_error!, style: AppTheme.caption.copyWith(color: AppTheme.danger, height: 1.5)),
+                      child: Text(
+                        _error!,
+                        style: AppTheme.caption.copyWith(
+                          color: AppTheme.danger,
+                          height: 1.5,
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ),
             ],
 
-            if (state.syncProgress != null && state.syncProgress!.sourceId == 'auth') ...[
+            if (state.syncProgress != null &&
+                state.syncProgress!.sourceId == 'auth') ...[
               const SizedBox(height: 14),
               ClipRRect(
                 borderRadius: BorderRadius.circular(3),
                 child: LinearProgressIndicator(
-                  value: state.syncProgress!.progress > 0 ? state.syncProgress!.progress : null,
+                  value: state.syncProgress!.progress > 0
+                      ? state.syncProgress!.progress
+                      : null,
                   minHeight: 3,
                   backgroundColor: AppTheme.surface,
                   color: AppTheme.accent,
@@ -861,7 +971,10 @@ class _LoginSheetState extends State<_LoginSheet> {
               const SizedBox(height: 6),
               Text(
                 state.syncProgress!.message,
-                style: AppTheme.caption.copyWith(fontSize: 10.5, color: AppTheme.textTertiary),
+                style: AppTheme.caption.copyWith(
+                  fontSize: 10.5,
+                  color: AppTheme.textTertiary,
+                ),
               ),
             ],
 
@@ -872,7 +985,10 @@ class _LoginSheetState extends State<_LoginSheet> {
                   ? const SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
                     )
                   : const Text('登录'),
             ),
@@ -880,7 +996,11 @@ class _LoginSheetState extends State<_LoginSheet> {
             Text(
               '短信由学校统一身份认证平台下发。动态码有效期通常为 5 分钟。',
               textAlign: TextAlign.center,
-              style: AppTheme.caption.copyWith(fontSize: 10.5, color: AppTheme.textTertiary, height: 1.5),
+              style: AppTheme.caption.copyWith(
+                fontSize: 10.5,
+                color: AppTheme.textTertiary,
+                height: 1.5,
+              ),
             ),
           ],
         ),
@@ -914,9 +1034,15 @@ class _KindIcon extends StatelessWidget {
       decoration: BoxDecoration(
         color: color.withValues(alpha: active ? 0.16 : 0.07),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withValues(alpha: active ? 0.34 : 0.14)),
+        border: Border.all(
+          color: color.withValues(alpha: active ? 0.34 : 0.14),
+        ),
       ),
-      child: Icon(icon, size: 18, color: color.withValues(alpha: active ? 1 : 0.5)),
+      child: Icon(
+        icon,
+        size: 18,
+        color: color.withValues(alpha: active ? 1 : 0.5),
+      ),
     );
   }
 }
@@ -935,7 +1061,14 @@ class _StatusDot extends StatelessWidget {
         color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(4),
       ),
-      child: Text(text, style: TextStyle(fontSize: 9.5, color: color, fontWeight: FontWeight.w600)),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 9.5,
+          color: color,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
 }

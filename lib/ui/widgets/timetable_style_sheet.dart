@@ -102,8 +102,7 @@ class _TimetableStyleSheet extends StatelessWidget {
                   max: 0.5,
                   divisions: 45,
                   display: state.backgroundImageOpacity.toStringAsFixed(2),
-                  onChanged: (v) =>
-                      state.updateBackgroundImage(opacity: v),
+                  onChanged: (v) => state.updateBackgroundImage(opacity: v),
                 ),
                 _SliderRow(
                   icon: Icons.blur_on_rounded,
@@ -245,7 +244,6 @@ class _TimetableStyleSheet extends StatelessWidget {
                 onChanged: (v) =>
                     state.updateAppearance(showCustomCoursesOnly: v),
               ),
-
             ],
           ),
         );
@@ -286,8 +284,7 @@ class _BackgroundImageRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('课表背景图',
-                      style: AppTheme.body.copyWith(fontSize: 13.5)),
+                  Text('课表背景图', style: AppTheme.body.copyWith(fontSize: 13.5)),
                   const SizedBox(height: 2),
                   Text(
                     has ? '已设置，点击移除' : '从相册选一张图铺在课表底层',
@@ -300,7 +297,9 @@ class _BackgroundImageRow extends StatelessWidget {
               ),
             ),
             Icon(
-              has ? Icons.delete_outline_rounded : Icons.add_photo_alternate_outlined,
+              has
+                  ? Icons.delete_outline_rounded
+                  : Icons.add_photo_alternate_outlined,
               size: 19,
               color: has ? AppTheme.danger : AppTheme.textTertiary,
             ),
@@ -310,6 +309,7 @@ class _BackgroundImageRow extends StatelessWidget {
     );
   }
 }
+
 /// 卡片文字颜色模式选择。
 class _TextModeRow extends StatelessWidget {
   const _TextModeRow({required this.current, required this.onSelect});
@@ -329,15 +329,17 @@ class _TextModeRow extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 12, 16, 12),
       child: Row(
         children: [
-          Icon(Icons.text_fields_rounded,
-              size: 18, color: AppTheme.textSecondary),
+          Icon(
+            Icons.text_fields_rounded,
+            size: 18,
+            color: AppTheme.textSecondary,
+          ),
           const SizedBox(width: 11),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('卡片文字颜色',
-                    style: AppTheme.body.copyWith(fontSize: 13.5)),
+                Text('卡片文字颜色', style: AppTheme.body.copyWith(fontSize: 13.5)),
                 const SizedBox(height: 2),
                 Text(
                   '个别配色对比度不够时可以手动指定',
@@ -364,7 +366,9 @@ class _TextModeRow extends StatelessWidget {
                     onTap: () => onSelect(m.key),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6),
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         color: current == m.key
                             ? AppTheme.accent
@@ -393,6 +397,7 @@ class _TextModeRow extends StatelessWidget {
     );
   }
 }
+
 /// 配色方案选择：一行显示当前方案的色板，点击弹出全部方案。
 class _PaletteRow extends StatelessWidget {
   const _PaletteRow({required this.current, required this.onSelect});
@@ -408,7 +413,11 @@ class _PaletteRow extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 12, 16, 12),
         child: Row(
           children: [
-            Icon(Icons.palette_outlined, size: 18, color: AppTheme.textSecondary),
+            Icon(
+              Icons.palette_outlined,
+              size: 18,
+              color: AppTheme.textSecondary,
+            ),
             const SizedBox(width: 11),
             Expanded(
               child: Column(
@@ -442,10 +451,7 @@ class _PaletteRow extends StatelessWidget {
               ],
             ),
             const SizedBox(width: 6),
-            Text(
-              current.label,
-              style: AppTheme.caption.copyWith(fontSize: 11),
-            ),
+            Text(current.label, style: AppTheme.caption.copyWith(fontSize: 11)),
           ],
         ),
       ),
@@ -472,8 +478,7 @@ class _PaletteRow extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            Text('选择配色方案',
-                style: AppTheme.title.copyWith(fontSize: 18)),
+            Text('选择配色方案', style: AppTheme.title.copyWith(fontSize: 18)),
             const SizedBox(height: 12),
             for (final p in CoursePalette.values)
               InkWell(
@@ -500,8 +505,11 @@ class _PaletteRow extends StatelessWidget {
                         ),
                       ),
                       if (p == current)
-                        Icon(Icons.check_rounded,
-                            size: 19, color: AppTheme.accent),
+                        Icon(
+                          Icons.check_rounded,
+                          size: 19,
+                          color: AppTheme.accent,
+                        ),
                     ],
                   ),
                 ),
@@ -513,6 +521,7 @@ class _PaletteRow extends StatelessWidget {
     if (picked != null) onSelect(picked);
   }
 }
+
 class _GroupLabel extends StatelessWidget {
   const _GroupLabel(this.text);
   final String text;
@@ -802,8 +811,9 @@ class _PreviewCard extends StatelessWidget {
         : colors.soft.withValues(alpha: opacity);
 
     final content = Column(
-      crossAxisAlignment:
-          center ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+      crossAxisAlignment: center
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         // 角标始终左右居中，与真实课表一致

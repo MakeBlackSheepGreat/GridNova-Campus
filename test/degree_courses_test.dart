@@ -9,12 +9,12 @@ import 'package:gridnova_campus/data/models.dart';
 import 'package:gridnova_campus/school/degree_courses.dart';
 
 GradeRecord g(String name, {String? code, String? type}) => GradeRecord(
-      id: 'g-$name',
-      semesterId: '2026-2027-1',
-      courseName: name,
-      courseCode: code,
-      courseType: type ?? '必修',
-    );
+  id: 'g-$name',
+  semesterId: '2026-2027-1',
+  courseName: name,
+  courseCode: code,
+  courseType: type ?? '必修',
+);
 
 void main() {
   group('没有名单时一律不标', () {

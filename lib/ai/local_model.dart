@@ -71,17 +71,13 @@ const LocalModelSpec kDefaultLocalModel = LocalModelSpec(
 
 /// 下载进度。
 class ModelDownloadProgress {
-  const ModelDownloadProgress({
-    required this.received,
-    required this.total,
-  });
+  const ModelDownloadProgress({required this.received, required this.total});
 
   final int received;
   final int total;
 
   /// 0~1。总长度未知时返回 null（服务器没给 Content-Length）。
-  double? get fraction =>
-      total > 0 ? (received / total).clamp(0.0, 1.0) : null;
+  double? get fraction => total > 0 ? (received / total).clamp(0.0, 1.0) : null;
 }
 
 /// 模型文件管理。
@@ -130,7 +126,9 @@ class LocalModelStore {
   }
 
   /// 当前已下载的大小（字节）。没下载时为 0。
-  Future<int> downloadedBytes([LocalModelSpec spec = kDefaultLocalModel]) async {
+  Future<int> downloadedBytes([
+    LocalModelSpec spec = kDefaultLocalModel,
+  ]) async {
     final f = await file(spec);
     if (!await f.exists()) return 0;
     return f.length();
@@ -187,9 +185,7 @@ class LocalModelStore {
       final req = http.Request('GET', Uri.parse(url));
       final resp = await client.send(req);
       if (resp.statusCode != 200) {
-        throw HttpException(
-            'HTTP ${resp.statusCode}',
-            uri: Uri.parse(url));
+        throw HttpException('HTTP ${resp.statusCode}', uri: Uri.parse(url));
       }
 
       final total = resp.contentLength ?? 0;
@@ -216,9 +212,7 @@ class LocalModelStore {
       } finally {
         await sink.close();
       }
-      onProgress?.call(
-        ModelDownloadProgress(received: received, total: total),
-      );
+      onProgress?.call(ModelDownloadProgress(received: received, total: total));
     } finally {
       client.close();
     }

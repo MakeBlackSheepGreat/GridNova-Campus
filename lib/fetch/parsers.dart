@@ -46,7 +46,8 @@ class HtmlTable {
   }
 
   /// 表头行（通常是第一行）。
-  List<String> get header => (rows.isEmpty ? <String>[] : rows.first.whereType<String>().toList());
+  List<String> get header =>
+      (rows.isEmpty ? <String>[] : rows.first.whereType<String>().toList());
 
   static HtmlTable? fromElement(dom.Element table) {
     final grid = <List<String?>>[];
@@ -205,7 +206,9 @@ ParsedCell? parseCourseCell(dom.Element element) {
       teacher ??= text;
     } else if (title.contains('周次') || title.contains('节次')) {
       weeks ??= text;
-    } else if (title.contains('地点') || title.contains('教室') || title.contains('场地')) {
+    } else if (title.contains('地点') ||
+        title.contains('教室') ||
+        title.contains('场地')) {
       location ??= text;
     } else {
       fontTexts.add(text);
@@ -245,7 +248,9 @@ ParsedCell? parseCourseCell(dom.Element element) {
   // 有些格子课程名和教师挤在同一行。
   if (remaining.length > 1) {
     final second = remaining[1];
-    if (teacher == null && !_looksLikeWeeks(second) && !_looksLikeLocation(second)) {
+    if (teacher == null &&
+        !_looksLikeWeeks(second) &&
+        !_looksLikeLocation(second)) {
       teacher = second;
     }
   }
@@ -284,7 +289,9 @@ ParsedCell? parseCourseCell(dom.Element element) {
 
 bool _looksLikeWeeks(String text) {
   if (text.contains('周') && RegExp(r'\d').hasMatch(text)) return true;
-  return RegExp(r'^第?\d+(-\d+)?(,\d+(-\d+)?)*(周|\(周\)|（周）)?$').hasMatch(text.replaceAll(' ', ''));
+  return RegExp(
+    r'^第?\d+(-\d+)?(,\d+(-\d+)?)*(周|\(周\)|（周）)?$',
+  ).hasMatch(text.replaceAll(' ', ''));
 }
 
 bool _looksLikeLocation(String text) {
@@ -357,7 +364,20 @@ Set<int> parseWeeks(String raw) {
   if (text.isEmpty) return null;
 
   // 中文数字。
-  const cn = {'一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9, '十': 10, '十一': 11, '十二': 12};
+  const cn = {
+    '一': 1,
+    '二': 2,
+    '三': 3,
+    '四': 4,
+    '五': 5,
+    '六': 6,
+    '七': 7,
+    '八': 8,
+    '九': 9,
+    '十': 10,
+    '十一': 11,
+    '十二': 12,
+  };
   String convert(String s) {
     var out = s;
     for (final e in cn.entries) {
@@ -390,9 +410,20 @@ abstract class HttpResultLike {
 String? sniffImageType(Uint8List bytes) {
   if (bytes.length < 4) return null;
   if (bytes[0] == 0xFF && bytes[1] == 0xD8) return 'image/jpeg';
-  if (bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47) return 'image/png';
-  if (bytes[0] == 0x47 && bytes[1] == 0x49 && bytes[2] == 0x46) return 'image/gif';
-  if (bytes.length > 12 && bytes[8] == 0x57 && bytes[9] == 0x45 && bytes[10] == 0x42 && bytes[11] == 0x50) {
+  if (bytes[0] == 0x89 &&
+      bytes[1] == 0x50 &&
+      bytes[2] == 0x4E &&
+      bytes[3] == 0x47) {
+    return 'image/png';
+  }
+  if (bytes[0] == 0x47 && bytes[1] == 0x49 && bytes[2] == 0x46) {
+    return 'image/gif';
+  }
+  if (bytes.length > 12 &&
+      bytes[8] == 0x57 &&
+      bytes[9] == 0x45 &&
+      bytes[10] == 0x42 &&
+      bytes[11] == 0x50) {
     return 'image/webp';
   }
   return null;

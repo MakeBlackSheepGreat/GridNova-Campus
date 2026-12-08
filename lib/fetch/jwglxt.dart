@@ -35,11 +35,11 @@ class JwglxtAdapter implements AcademicAdapter {
 
   @override
   Set<FetchCapability> get capabilities => {
-        FetchCapability.timetable,
-        FetchCapability.grades,
-        FetchCapability.exams,
-        FetchCapability.profile,
-      };
+    FetchCapability.timetable,
+    FetchCapability.grades,
+    FetchCapability.exams,
+    FetchCapability.profile,
+  };
 
   // 功能模块代码
   static const String _modTimetable = 'N2151';
@@ -65,7 +65,9 @@ class JwglxtAdapter implements AcademicAdapter {
       if (html.contains('zftal-ui')) evidence.add('zftal-ui');
       if (html.contains('login_slogin')) evidence.add('login_slogin');
       if (html.contains('ZFSOFT')) evidence.add('ZFSOFT');
-      if (res.header('server').toLowerCase().contains('zfsoft')) evidence.add('server:ZFSOFT');
+      if (res.header('server').toLowerCase().contains('zfsoft')) {
+        evidence.add('server:ZFSOFT');
+      }
 
       return DetectResult(
         matched: evidence.isNotEmpty,
@@ -101,7 +103,9 @@ class JwglxtAdapter implements AcademicAdapter {
       final body = res.body;
       // 未登录会被重定向回登录页。
       if (body.contains('login_slogin') || body.contains('用户登录')) return false;
-      return body.contains('主控菜单') || body.contains('gnmkdm') || body.contains('xtgl');
+      return body.contains('主控菜单') ||
+          body.contains('gnmkdm') ||
+          body.contains('xtgl');
     } catch (_) {
       return false;
     }
@@ -232,9 +236,10 @@ class JwglxtAdapter implements AcademicAdapter {
     final courses = <PlanCourse>[];
 
     // ── 1. 主页面：拿学分要求树 ──
-    final indexUri =
-        Uri.parse('$base/xsxy/xsxyqk_cxXsxyqkIndex.html'
-            '?echarts=1&gnmkdm=$mod&layout=default');
+    final indexUri = Uri.parse(
+      '$base/xsxy/xsxyqk_cxXsxyqkIndex.html'
+      '?echarts=1&gnmkdm=$mod&layout=default',
+    );
     final indexRes = await ctx.session.get(indexUri);
     final html = indexRes.body;
 
@@ -250,13 +255,15 @@ class JwglxtAdapter implements AcademicAdapter {
       final id = m.group(1)!;
       if (nodeIds.contains(id)) continue;
       nodeIds.add(id);
-      reqs.add(PlanRequirement(
-        id: id,
-        name: _planNodeName(html, id),
-        earnedCredit: double.tryParse(m.group(2) ?? ''),
-        requiredCredit: double.tryParse(m.group(3) ?? ''),
-        passed: m.group(4) == '1',
-      ));
+      reqs.add(
+        PlanRequirement(
+          id: id,
+          name: _planNodeName(html, id),
+          earnedCredit: double.tryParse(m.group(2) ?? ''),
+          requiredCredit: double.tryParse(m.group(3) ?? ''),
+          passed: m.group(4) == '1',
+        ),
+      );
     }
 
     debugPrint('[plan] 找到 ${reqs.length} 个学分要求节点');
@@ -270,8 +277,10 @@ class JwglxtAdapter implements AcademicAdapter {
     if (xh.isEmpty) {
       try {
         final me = await ctx.session.get(
-          Uri.parse('$base/xbsy/xbsy_cxGrxx.html'
-              '?_t=${DateTime.now().millisecondsSinceEpoch}'),
+          Uri.parse(
+            '$base/xbsy/xbsy_cxGrxx.html'
+            '?_t=${DateTime.now().millisecondsSinceEpoch}',
+          ),
         );
         if (me.statusCode == 200) {
           final m = RegExp(r'"yhlybid"\s*:\s*"([^"]+)"').firstMatch(me.body);
@@ -284,35 +293,32 @@ class JwglxtAdapter implements AcademicAdapter {
     if (xh.isEmpty) {
       debugPrint('[plan] 没有学号，跳过课程明细');
       // 诊断：建议学期覆盖率。
-    //
-    // 这个数字应该接近「计划内课程数」——教务系统给每门计划内课
-    // 都排了建议修读学期（任选课除外）。如果明显偏低，说明字段
-    // 没取到，学分页会把大批课程堆进「未安排」。
-    final withSuggested = courses.where((e) => e.suggestedSemester != null).length;
-    debugPrint('[plan] 建议学期覆盖 $withSuggested / ${courses.length} 门');
-    if (withSuggested < courses.length ~/ 2) {
-      debugPrint('[plan] ⚠ 覆盖率过低，检查 JYXDXNMC 字段或学号是否正确');
-    }
+      //
+      // 这个数字应该接近「计划内课程数」——教务系统给每门计划内课
+      // 都排了建议修读学期（任选课除外）。如果明显偏低，说明字段
+      // 没取到，学分页会把大批课程堆进「未安排」。
+      final withSuggested = courses
+          .where((e) => e.suggestedSemester != null)
+          .length;
+      debugPrint('[plan] 建议学期覆盖 $withSuggested / ${courses.length} 门');
+      if (withSuggested < courses.length ~/ 2) {
+        debugPrint('[plan] ⚠ 覆盖率过低，检查 JYXDXNMC 字段或学号是否正确');
+      }
 
-    return (reqs, courses);
+      return (reqs, courses);
     }
     debugPrint('[plan] 学号 = $xh');
 
     // 只抓叶节点（带 wfx 后缀或特殊节点），父节点没有课程
-    final leaves = nodeIds.where((id) =>
-        id.endsWith('wfx') ||
-        id == 'qtkcxfyq' ||
-        id == 'cxcyqkxfyq');
+    final leaves = nodeIds.where(
+      (id) => id.endsWith('wfx') || id == 'qtkcxfyq' || id == 'cxcyqkxfyq',
+    );
 
     for (final id in leaves) {
       try {
         final res = await ctx.session.postForm(
           Uri.parse('$base/xsxy/xsxyqk_cxJxzxjhxfyqKcxx.html?gnmkdm=$mod'),
-          {
-            'fromXh_id': '',
-            'xfyqjd_id': id,
-            'xh_id': xh,
-          },
+          {'fromXh_id': '', 'xfyqjd_id': id, 'xh_id': xh},
           headers: {
             'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
             'X-Requested-With': 'XMLHttpRequest',
@@ -412,15 +418,16 @@ class JwglxtAdapter implements AcademicAdapter {
     //   3. JYXDXNM 推出的学年 + JYXDXQMC（"2025" → "2025-2026"）
     //   4. XNMC + JYXDXQMC（实际学年，作为最后兜底）
     final jxq = str('JYXDXQMC') ?? str('JYXDXQM');
-    final jxn = str('JYXDXNMC') ??
+    final jxn =
+        str('JYXDXNMC') ??
         str('CJXNMC') ??
         _expandAcademicYear(str('JYXDXNM')) ??
         str('XNMC');
     // 只有「学年-学期」两段都齐了才算数。
     final suggested =
         (jxn != null && jxq != null && _looksLikeSemesterSuffix(jxq))
-            ? '$jxn-$jxq'
-            : null;
+        ? '$jxn-$jxq'
+        : null;
 
     return PlanCourse(
       courseName: str('KCMC') ?? '',
@@ -439,7 +446,11 @@ class JwglxtAdapter implements AcademicAdapter {
   }
 
   /// 解析 (xnm, xqm)。
-  Future<(String, String)> _resolveTerm(FetchContext ctx, String base, Semester? semester) async {
+  Future<(String, String)> _resolveTerm(
+    FetchContext ctx,
+    String base,
+    Semester? semester,
+  ) async {
     if (semester != null) {
       final m = RegExp(r'(\d{4})-(\d{4})-(\d)').firstMatch(semester.id);
       if (m != null) {
@@ -501,6 +512,7 @@ class JwglxtAdapter implements AcademicAdapter {
     }
     return out;
   }
+
   /// 读取页面上所有可选的学年学期组合。
   ///
   /// 正方课表页的 `xnm`（学年）与 `xqm`（学期）是两个 select，
@@ -522,7 +534,9 @@ class JwglxtAdapter implements AcademicAdapter {
   }
 
   String? _selectedOption(dom.Document doc, String selectId) {
-    final select = doc.querySelector('select#$selectId') ?? doc.querySelector('select[name="$selectId"]');
+    final select =
+        doc.querySelector('select#$selectId') ??
+        doc.querySelector('select[name="$selectId"]');
     if (select == null) return null;
     for (final opt in select.querySelectorAll('option')) {
       if (opt.attributes.containsKey('selected')) {
@@ -547,7 +561,11 @@ class JwglxtAdapter implements AcademicAdapter {
     return 16;
   }
 
-  Future<StudentProfile?> _fetchProfile(FetchContext ctx, String base, DateTime now) async {
+  Future<StudentProfile?> _fetchProfile(
+    FetchContext ctx,
+    String base,
+    DateTime now,
+  ) async {
     final res = await ctx.session.get(
       Uri.parse('$base/xsxxxggl/xsgrxxwh_cxXsgrxx.html?gnmkdm=$_modProfile'),
     );
@@ -556,7 +574,8 @@ class JwglxtAdapter implements AcademicAdapter {
 
     String? pick(List<String> names) {
       for (final n in names) {
-        final el = doc.querySelector('#$n') ?? doc.querySelector('input[name="$n"]');
+        final el =
+            doc.querySelector('#$n') ?? doc.querySelector('input[name="$n"]');
         if (el != null) {
           final v = el.attributes['value'] ?? el.text.trim();
           if (v.isNotEmpty && v != 'null') return normalizeText(v);
@@ -586,7 +605,9 @@ class JwglxtAdapter implements AcademicAdapter {
     DateTime now,
     Semester? semester,
   ) async {
-    final uri = Uri.parse('$base/kbcx/xskbcx_cxXsKb.html?gnmkdm=$_modTimetable');
+    final uri = Uri.parse(
+      '$base/kbcx/xskbcx_cxXsKb.html?gnmkdm=$_modTimetable',
+    );
     final res = await ctx.session.postForm(
       uri,
       {'xnm': term.$1, 'xqm': term.$2, 'kzlx': 'ck'},
@@ -594,16 +615,26 @@ class JwglxtAdapter implements AcademicAdapter {
     );
 
     if (!res.isOk) {
-      throw FetchException('课表接口返回 HTTP ${res.statusCode}', kind: FetchErrorKind.server);
+      throw FetchException(
+        '课表接口返回 HTTP ${res.statusCode}',
+        kind: FetchErrorKind.server,
+      );
     }
 
-    final semId = semester?.id ?? '${term.$1}-${int.parse(term.$1) + 1}-${_xqmToSemesterIndex(int.parse(term.$2))}';
+    final semId =
+        semester?.id ??
+        '${term.$1}-${int.parse(term.$1) + 1}-${_xqmToSemesterIndex(int.parse(term.$2))}';
     final province = Provenance(sourceId: ctx.account.id, fetchedAt: now);
 
     // 优先按 JSON 解析（部分部署返回结构化数据）。
     final json = res.json;
     if (json is Map && json['kbList'] is List) {
-      return _timetableFromJson(Map<String, dynamic>.from(json), semId, province, now);
+      return _timetableFromJson(
+        Map<String, dynamic>.from(json),
+        semId,
+        province,
+        now,
+      );
     }
     return _timetableFromHtml(res.body, semId, province);
   }
@@ -624,14 +655,20 @@ class JwglxtAdapter implements AcademicAdapter {
       if (name.isEmpty) continue;
       final teacher = normalizeText((item['xm'] ?? '').toString());
       // cdmc 才是场地名称（如「东2406」）；xqjmc 是「星期一」这种星期名，容易取错。
-      final location = normalizeText((item['cdmc'] ?? item['cdmc_id'] ?? '').toString());
+      final location = normalizeText(
+        (item['cdmc'] ?? item['cdmc_id'] ?? '').toString(),
+      );
       final slotText = (item['jc'] ?? item['jcs'] ?? '').toString();
       final weekText = (item['zcd'] ?? '').toString();
       final weekdayRaw = (item['xqj'] ?? '').toString();
 
-      final weekday = int.tryParse(weekdayRaw.replaceAll(RegExp(r'[^0-9]'), ''));
+      final weekday = int.tryParse(
+        weekdayRaw.replaceAll(RegExp(r'[^0-9]'), ''),
+      );
       final slots = parseSlots(slotText);
-      if (weekday == null || weekday < 1 || weekday > 7 || slots == null) continue;
+      if (weekday == null || weekday < 1 || weekday > 7 || slots == null) {
+        continue;
+      }
 
       final weeks = parseWeeks(weekText);
       final courseId = 'jw-${stableId([semesterId, name, teacher])}';
@@ -642,22 +679,26 @@ class JwglxtAdapter implements AcademicAdapter {
         teacher: teacher.isEmpty ? null : teacher,
         credit: parseDouble(item['xf']),
         hours: parseInt(item['zhxs']),
-        courseType: (item['kcxzmc'] ?? '').toString().isEmpty ? null : item['kcxzmc'].toString(),
+        courseType: (item['kcxzmc'] ?? '').toString().isEmpty
+            ? null
+            : item['kcxzmc'].toString(),
         provenance: province,
       );
 
-      sessions.add(CourseSession(
-        id: 'jws-${stableId([courseId, '$weekday', '${slots.$1}', '${slots.$2}', WeekCodec.encode(weeks)])}',
-        courseId: courseId,
-        semesterId: semesterId,
-        weekday: weekday,
-        startSlot: slots.$1,
-        endSlot: slots.$2,
-        weeks: weeks.isEmpty ? {1} : weeks,
-        location: location.isEmpty ? null : location,
-        teacher: teacher.isEmpty ? null : teacher,
-        provenance: province,
-      ));
+      sessions.add(
+        CourseSession(
+          id: 'jws-${stableId([courseId, '$weekday', '${slots.$1}', '${slots.$2}', WeekCodec.encode(weeks)])}',
+          courseId: courseId,
+          semesterId: semesterId,
+          weekday: weekday,
+          startSlot: slots.$1,
+          endSlot: slots.$2,
+          weeks: weeks.isEmpty ? {1} : weeks,
+          location: location.isEmpty ? null : location,
+          teacher: teacher.isEmpty ? null : teacher,
+          provenance: province,
+        ),
+      );
     }
 
     if (sessions.isEmpty) {
@@ -699,9 +740,14 @@ class JwglxtAdapter implements AcademicAdapter {
   }
 
   /// 从 `#kbtable` 网格解析。
-  FetchBundle _timetableFromHtml(String html, String semesterId, Provenance province) {
+  FetchBundle _timetableFromHtml(
+    String html,
+    String semesterId,
+    Provenance province,
+  ) {
     final doc = parseHtml(html);
-    final kbtable = doc.querySelector('#kbtable') ??
+    final kbtable =
+        doc.querySelector('#kbtable') ??
         doc.querySelector('.Nsb_r_list') ??
         doc.querySelector('table#kbtable');
 
@@ -711,8 +757,10 @@ class JwglxtAdapter implements AcademicAdapter {
       if (list != null) {
         return _timetableFromList(doc, semesterId, province);
       }
-      throw FetchException('未找到课表表格（#kbtable），页面结构可能已变化',
-          kind: FetchErrorKind.layout);
+      throw FetchException(
+        '未找到课表表格（#kbtable），页面结构可能已变化',
+        kind: FetchErrorKind.layout,
+      );
     }
 
     final courses = <String, Course>{};
@@ -726,7 +774,9 @@ class JwglxtAdapter implements AcademicAdapter {
 
     for (var r = 0; r < rows.length; r++) {
       final tr = rows[r];
-      final cells = tr.children.where((e) => e.localName == 'td' || e.localName == 'th').toList();
+      final cells = tr.children
+          .where((e) => e.localName == 'td' || e.localName == 'th')
+          .toList();
       if (cells.isEmpty) continue;
 
       // 表头行：识别"星期一"等。
@@ -793,7 +843,17 @@ class JwglxtAdapter implements AcademicAdapter {
 
         final weekday = weekdayColumns[col];
         if (weekday != null && text.isNotEmpty) {
-          _harvestCell(cell, text, weekday, startSlot, endSlot, semesterId, province, courses, sessions);
+          _harvestCell(
+            cell,
+            text,
+            weekday,
+            startSlot,
+            endSlot,
+            semesterId,
+            province,
+            courses,
+            sessions,
+          );
         }
 
         for (var i = 0; i < colspan; i++) {
@@ -826,7 +886,9 @@ class JwglxtAdapter implements AcademicAdapter {
 
   int? _rowStartSlot(List<dom.Element> rows, int index) {
     if (index < 0 || index >= rows.length) return null;
-    final cells = rows[index].children.where((e) => e.localName == 'td' || e.localName == 'th').toList();
+    final cells = rows[index].children
+        .where((e) => e.localName == 'td' || e.localName == 'th')
+        .toList();
     if (cells.isEmpty) return null;
     return parseSlots(normalizeText(cells.first.text))?.$1;
   }
@@ -850,9 +912,12 @@ class JwglxtAdapter implements AcademicAdapter {
       final parsed = parseCourseCell(block);
       if (parsed == null) continue;
       // 跳过明显是容器的父节点重复内容。
-      if (block != cell && parsed.courseName == normalizeText(cell.text)) continue;
+      if (block != cell && parsed.courseName == normalizeText(cell.text)) {
+        continue;
+      }
 
-      final courseId = 'jw-${stableId([semesterId, parsed.courseName, parsed.teacher ?? ''])}';
+      final courseId =
+          'jw-${stableId([semesterId, parsed.courseName, parsed.teacher ?? ''])}';
       courses.putIfAbsent(
         courseId,
         () => Course(
@@ -865,22 +930,28 @@ class JwglxtAdapter implements AcademicAdapter {
       );
 
       final weeks = parsed.weeks ?? <int>{};
-      sessions.add(CourseSession(
-        id: 'jws-${stableId([courseId, '$weekday', '$startSlot', '$endSlot', WeekCodec.encode(weeks)])}',
-        courseId: courseId,
-        semesterId: semesterId,
-        weekday: weekday,
-        startSlot: startSlot,
-        endSlot: endSlot,
-        weeks: weeks.isEmpty ? {1} : weeks,
-        location: parsed.location,
-        teacher: parsed.teacher,
-        provenance: province,
-      ));
+      sessions.add(
+        CourseSession(
+          id: 'jws-${stableId([courseId, '$weekday', '$startSlot', '$endSlot', WeekCodec.encode(weeks)])}',
+          courseId: courseId,
+          semesterId: semesterId,
+          weekday: weekday,
+          startSlot: startSlot,
+          endSlot: endSlot,
+          weeks: weeks.isEmpty ? {1} : weeks,
+          location: parsed.location,
+          teacher: parsed.teacher,
+          provenance: province,
+        ),
+      );
     }
   }
 
-  FetchBundle _timetableFromList(dom.Document doc, String semesterId, Provenance province) {
+  FetchBundle _timetableFromList(
+    dom.Document doc,
+    String semesterId,
+    Provenance province,
+  ) {
     final courses = <String, Course>{};
     final sessions = <CourseSession>[];
 
@@ -922,30 +993,45 @@ class JwglxtAdapter implements AcademicAdapter {
           ),
         );
         final weeks = parseWeeks(cell(cWeek) ?? '');
-        sessions.add(CourseSession(
-          id: 'jws-${stableId([courseId, '$weekday', '${slots.$1}', '${slots.$2}', WeekCodec.encode(weeks)])}',
-          courseId: courseId,
-          semesterId: semesterId,
-          weekday: weekday,
-          startSlot: slots.$1,
-          endSlot: slots.$2,
-          weeks: weeks.isEmpty ? {1} : weeks,
-          location: cell(cLoc),
-          teacher: teacher,
-          provenance: province,
-        ));
+        sessions.add(
+          CourseSession(
+            id: 'jws-${stableId([courseId, '$weekday', '${slots.$1}', '${slots.$2}', WeekCodec.encode(weeks)])}',
+            courseId: courseId,
+            semesterId: semesterId,
+            weekday: weekday,
+            startSlot: slots.$1,
+            endSlot: slots.$2,
+            weeks: weeks.isEmpty ? {1} : weeks,
+            location: cell(cLoc),
+            teacher: teacher,
+            provenance: province,
+          ),
+        );
       }
     }
 
     if (sessions.isEmpty) {
       throw FetchException('课表列表为空', kind: FetchErrorKind.layout);
     }
-    return FetchBundle(semesters: [_guessSemester(semesterId, DateTime.now())], courses: courses.values.toList(), sessions: sessions);
+    return FetchBundle(
+      semesters: [_guessSemester(semesterId, DateTime.now())],
+      courses: courses.values.toList(),
+      sessions: sessions,
+    );
   }
 
   int? _weekdayFromText(String text) {
     final t = text.replaceAll(' ', '');
-    const map = {'一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '日': 7, '天': 7};
+    const map = {
+      '一': 1,
+      '二': 2,
+      '三': 3,
+      '四': 4,
+      '五': 5,
+      '六': 6,
+      '日': 7,
+      '天': 7,
+    };
     for (final e in map.entries) {
       if (t.contains('星期${e.key}') || t.contains('周${e.key}')) return e.value;
     }
@@ -971,11 +1057,14 @@ class JwglxtAdapter implements AcademicAdapter {
     DateTime now,
     Semester? semester,
   ) async {
-    final fallbackSemId = semester?.id ??
+    final fallbackSemId =
+        semester?.id ??
         '${term.$1}-${int.parse(term.$1) + 1}-${_xqmToSemesterIndex(int.parse(term.$2))}';
     final province = Provenance(sourceId: ctx.account.id, fetchedAt: now);
 
-    final uri = Uri.parse('$base/cjcx/cjcx_cxXsgrcj.html?doType=query&gnmkdm=N305005');
+    final uri = Uri.parse(
+      '$base/cjcx/cjcx_cxXsgrcj.html?doType=query&gnmkdm=N305005',
+    );
     final res = await ctx.session.postForm(
       uri,
       {
@@ -1027,7 +1116,9 @@ class JwglxtAdapter implements AcademicAdapter {
       }
     } else {
       rawCount['note'] = '返回不是预期 JSON';
-      rawCount['head'] = res.body.length > 400 ? res.body.substring(0, 400) : res.body;
+      rawCount['head'] = res.body.length > 400
+          ? res.body.substring(0, 400)
+          : res.body;
     }
 
     // 兜底：老版 HTML 表格。
@@ -1058,21 +1149,35 @@ class JwglxtAdapter implements AcademicAdapter {
           final row = table.rows[r];
           final name = normalizeText((row[cName] ?? '').toString());
           if (name.isEmpty || name.contains('合计')) continue;
-          final scoreText = normalizeText((cScore >= 0 ? row[cScore] : '') ?? '');
-          final termText = cTerm >= 0 ? normalizeText((row[cTerm] ?? '').toString()) : '';
+          final scoreText = normalizeText(
+            (cScore >= 0 ? row[cScore] : '') ?? '',
+          );
+          final termText = cTerm >= 0
+              ? normalizeText((row[cTerm] ?? '').toString())
+              : '';
           final semId = _semesterIdFromText(termText) ?? fallbackSemId;
-          grades.add(GradeRecord(
-            id: 'jg-${stableId([semId, name])}',
-            semesterId: semId,
-            courseName: name,
-            courseCode: cCode >= 0 ? normalizeText((row[cCode] ?? '').toString()) : '',
-            credit: cCredit >= 0 ? parseDouble(normalizeText((row[cCredit] ?? '').toString())) : null,
-            score: parseDouble(scoreText),
-            scoreText: scoreText,
-            gradePoint: cPoint >= 0 ? parseDouble(normalizeText((row[cPoint] ?? '').toString())) : null,
-            courseType: cType >= 0 ? normalizeText((row[cType] ?? '').toString()) : '',
-            provenance: province,
-          ));
+          grades.add(
+            GradeRecord(
+              id: 'jg-${stableId([semId, name])}',
+              semesterId: semId,
+              courseName: name,
+              courseCode: cCode >= 0
+                  ? normalizeText((row[cCode] ?? '').toString())
+                  : '',
+              credit: cCredit >= 0
+                  ? parseDouble(normalizeText((row[cCredit] ?? '').toString()))
+                  : null,
+              score: parseDouble(scoreText),
+              scoreText: scoreText,
+              gradePoint: cPoint >= 0
+                  ? parseDouble(normalizeText((row[cPoint] ?? '').toString()))
+                  : null,
+              courseType: cType >= 0
+                  ? normalizeText((row[cType] ?? '').toString())
+                  : '',
+              provenance: province,
+            ),
+          );
         }
       }
     }
@@ -1111,10 +1216,17 @@ class JwglxtAdapter implements AcademicAdapter {
     final m = RegExp(r'(20\d{2})').firstMatch(text);
     if (m == null) return null;
     final year = int.parse(m.group(1)!);
-    final idx = text.contains('第一') || text.contains('秋') ? 1 : (text.contains('第二') || text.contains('春') ? 2 : 1);
+    final idx = text.contains('第一') || text.contains('秋')
+        ? 1
+        : (text.contains('第二') || text.contains('春') ? 2 : 1);
     return '$year-${year + 1}-$idx';
   }
-  GradeRecord? _gradeFromMap(Map<String, dynamic> m, String semId, Provenance province) {
+
+  GradeRecord? _gradeFromMap(
+    Map<String, dynamic> m,
+    String semId,
+    Provenance province,
+  ) {
     final name = normalizeText((m['kcmc'] ?? m['courseName'] ?? '').toString());
     if (name.isEmpty) return null;
     final scoreText = normalizeText((m['cj'] ?? m['score'] ?? '').toString());
@@ -1145,7 +1257,8 @@ class JwglxtAdapter implements AcademicAdapter {
     DateTime now,
     Semester? semester,
   ) async {
-    final fallbackSemId = semester?.id ??
+    final fallbackSemId =
+        semester?.id ??
         '${term.$1}-${int.parse(term.$1) + 1}-${_xqmToSemesterIndex(int.parse(term.$2))}';
     final province = Provenance(sourceId: ctx.account.id, fetchedAt: now);
 
@@ -1163,7 +1276,8 @@ class JwglxtAdapter implements AcademicAdapter {
     final tried = <String>[];
     for (final mod in mods) {
       final uri = Uri.parse(
-          '$base/kwgl/kscx_cxXsksxxIndex.html?doType=query&gnmkdm=$mod');
+        '$base/kwgl/kscx_cxXsksxxIndex.html?doType=query&gnmkdm=$mod',
+      );
       for (final t in attempts) {
         final r = await ctx.session.postForm(
           uri,
@@ -1192,7 +1306,8 @@ class JwglxtAdapter implements AcademicAdapter {
       if (res != null) break;
     }
     final uri = Uri.parse(
-        '$base/kwgl/kscx_cxXsksxxIndex.html?doctype=query&gnmkdm=$_modExams');
+      '$base/kwgl/kscx_cxXsksxxIndex.html?doctype=query&gnmkdm=$_modExams',
+    );
 
     if (res == null) {
       final last = tried.isEmpty ? '' : tried.last;
@@ -1201,10 +1316,7 @@ class JwglxtAdapter implements AcademicAdapter {
         'attempts': tried,
         'note': '全部学期组合都失败（901 通常表示参数不被接受或需重新认证）',
       });
-      throw FetchException(
-        '考试查询失败（$last）',
-        kind: FetchErrorKind.server,
-      );
+      throw FetchException('考试查询失败（$last）', kind: FetchErrorKind.server);
     }
     if (!res.isOk) {
       final expired = res.statusCode == 302;
@@ -1231,7 +1343,9 @@ class JwglxtAdapter implements AcademicAdapter {
       for (final item in json['items'] as List) {
         if (item is! Map) continue;
         final m = Map<String, dynamic>.from(item);
-        final name = normalizeText((m['kcmc'] ?? m['courseName'] ?? '').toString());
+        final name = normalizeText(
+          (m['kcmc'] ?? m['courseName'] ?? '').toString(),
+        );
         if (name.isEmpty) continue;
 
         final itemSem = _semesterIdFromGrade(m) ?? fallbackSemId;
@@ -1241,18 +1355,20 @@ class JwglxtAdapter implements AcademicAdapter {
         final combined = dateText;
         final parsed = _splitExamTime(combined);
 
-        exams.add(ExamRecord(
-          id: 'je-${stableId([itemSem, name, combined])}',
-          semesterId: itemSem,
-          courseName: name,
-          examDate: parsed.$1,
-          startTime: parsed.$2,
-          endTime: parsed.$3,
-          location: _pickText(m, ['cdmc', 'ksdd', 'kscd', 'examPlace']),
-          seatNo: _pickText(m, ['zwh', 'seatNo', 'seat']),
-          examType: _pickText(m, ['ksfsmc', 'ksfs', 'examType', 'khfsmc']),
-          provenance: province,
-        ));
+        exams.add(
+          ExamRecord(
+            id: 'je-${stableId([itemSem, name, combined])}',
+            semesterId: itemSem,
+            courseName: name,
+            examDate: parsed.$1,
+            startTime: parsed.$2,
+            endTime: parsed.$3,
+            location: _pickText(m, ['cdmc', 'ksdd', 'kscd', 'examPlace']),
+            seatNo: _pickText(m, ['zwh', 'seatNo', 'seat']),
+            examType: _pickText(m, ['ksfsmc', 'ksfs', 'examType', 'khfsmc']),
+            provenance: province,
+          ),
+        );
       }
     }
 
@@ -1288,19 +1404,22 @@ class JwglxtAdapter implements AcademicAdapter {
           final timeText = normalizeText(cell(cTime) ?? '');
           final parsed = _splitExamTime(timeText);
           final semId =
-              _semesterIdFromText(normalizeText(cell(cTerm) ?? '')) ?? fallbackSemId;
-          exams.add(ExamRecord(
-            id: 'je-${stableId([semId, name, timeText])}',
-            semesterId: semId,
-            courseName: name,
-            examDate: parsed.$1,
-            startTime: parsed.$2,
-            endTime: parsed.$3,
-            location: cell(cLoc),
-            seatNo: cell(cSeat),
-            examType: cell(cType),
-            provenance: province,
-          ));
+              _semesterIdFromText(normalizeText(cell(cTerm) ?? '')) ??
+              fallbackSemId;
+          exams.add(
+            ExamRecord(
+              id: 'je-${stableId([semId, name, timeText])}',
+              semesterId: semId,
+              courseName: name,
+              examDate: parsed.$1,
+              startTime: parsed.$2,
+              endTime: parsed.$3,
+              location: cell(cLoc),
+              seatNo: cell(cSeat),
+              examType: cell(cType),
+              provenance: province,
+            ),
+          );
         }
         if (exams.isNotEmpty) break;
       }
@@ -1308,7 +1427,9 @@ class JwglxtAdapter implements AcademicAdapter {
 
     report['parsed'] = exams.length;
     if (exams.isEmpty) {
-      report['head'] = res.body.length > 400 ? res.body.substring(0, 400) : res.body;
+      report['head'] = res.body.length > 400
+          ? res.body.substring(0, 400)
+          : res.body;
     }
     await DebugRecorder.recordJson('exam-probe', {
       'url': uri.toString(),
@@ -1348,16 +1469,27 @@ class JwglxtAdapter implements AcademicAdapter {
     }
     return null;
   }
+
   /// 解析 "2026-01-12 08:00~09:40" / "2026/1/12 14:00-15:40"。
   (DateTime?, String?, String?) _splitExamTime(String text) {
     if (text.isEmpty) return (null, null, null);
-    final t = text.replaceAll('年', '-').replaceAll('月', '-').replaceAll('日', ' ').trim();
+    final t = text
+        .replaceAll('年', '-')
+        .replaceAll('月', '-')
+        .replaceAll('日', ' ')
+        .trim();
     final m = RegExp(r'(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})').firstMatch(t);
     DateTime? date;
     if (m != null) {
-      date = DateTime(int.parse(m.group(1)!), int.parse(m.group(2)!), int.parse(m.group(3)!));
+      date = DateTime(
+        int.parse(m.group(1)!),
+        int.parse(m.group(2)!),
+        int.parse(m.group(3)!),
+      );
     }
-    final tm = RegExp(r'(\d{1,2}:\d{2})\s*[-~至到]\s*(\d{1,2}:\d{2})').firstMatch(t);
+    final tm = RegExp(
+      r'(\d{1,2}:\d{2})\s*[-~至到]\s*(\d{1,2}:\d{2})',
+    ).firstMatch(t);
     return (date, tm?.group(1), tm?.group(2));
   }
 
@@ -1407,8 +1539,12 @@ class JwglxtAdapter implements AcademicAdapter {
           if (item is! Map) continue;
           final xnm = (item['xnm'] ?? '').toString();
           final xqm = (item['xqm'] ?? '').toString();
-          final startText = (item['xqkssj'] ?? item['qsrq'] ?? item['startDate'] ?? '').toString();
-          final endText = (item['xqjssj'] ?? item['jsrq'] ?? item['endDate'] ?? '').toString();
+          final startText =
+              (item['xqkssj'] ?? item['qsrq'] ?? item['startDate'] ?? '')
+                  .toString();
+          final endText =
+              (item['xqjssj'] ?? item['jsrq'] ?? item['endDate'] ?? '')
+                  .toString();
           if (xnm.isEmpty || xqm.isEmpty) continue;
 
           final start = _parseDate(startText);
@@ -1424,8 +1560,13 @@ class JwglxtAdapter implements AcademicAdapter {
 
           out[id] = Semester(
             id: id,
-            name: '$xnm-${int.parse(xnm) + 1}学年'
-                '${idx == 1 ? '第一' : idx == 2 ? '第二' : '第三'}学期',
+            name:
+                '$xnm-${int.parse(xnm) + 1}学年'
+                '${idx == 1
+                    ? '第一'
+                    : idx == 2
+                    ? '第二'
+                    : '第三'}学期',
             startDate: DateTime(start.year, start.month, start.day),
             totalWeeks: weeks,
           );
@@ -1441,7 +1582,9 @@ class JwglxtAdapter implements AcademicAdapter {
   /// 解析 `2026-09-07` / `2026/9/7` / `2026年9月7日` 这几种日期格式。
   DateTime? _parseDate(String text) {
     if (text.trim().isEmpty) return null;
-    final m = RegExp(r'(\d{4})\D{1,2}(\d{1,2})\D{1,2}(\d{1,2})').firstMatch(text);
+    final m = RegExp(
+      r'(\d{4})\D{1,2}(\d{1,2})\D{1,2}(\d{1,2})',
+    ).firstMatch(text);
     if (m == null) return null;
     final y = int.tryParse(m.group(1)!);
     final mo = int.tryParse(m.group(2)!);
@@ -1450,6 +1593,7 @@ class JwglxtAdapter implements AcademicAdapter {
     if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
     return DateTime(y, mo, d);
   }
+
   /// 从教务读到的校历（semesterId → 学期元数据）。
   Map<String, Semester> _calendar = const {};
 
@@ -1474,8 +1618,13 @@ class JwglxtAdapter implements AcademicAdapter {
     final m = RegExp(r'(\d{4})-(\d{4})-(\d)').firstMatch(semesterId);
     final year = m != null ? int.parse(m.group(1)!) : now.year;
     final idx = m != null ? int.parse(m.group(3)!) : (now.month >= 8 ? 1 : 2);
-    final name = '$year-${year + 1}学年'
-        '${idx == 1 ? '第一' : idx == 2 ? '第二' : '第三'}学期';
+    final name =
+        '$year-${year + 1}学年'
+        '${idx == 1
+            ? '第一'
+            : idx == 2
+            ? '第二'
+            : '第三'}学期';
 
     // 内置校历：官方公布的开学日与周数（经 campus_time 统一入口）
     final official = builtinTermOf(semesterId);

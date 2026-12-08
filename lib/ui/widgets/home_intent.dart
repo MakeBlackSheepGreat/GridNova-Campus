@@ -18,5 +18,6 @@ class HomePageIntent extends InheritedWidget {
   }
 
   @override
-  bool updateShouldNotify(HomePageIntent oldWidget) => goToTab != oldWidget.goToTab;
+  bool updateShouldNotify(HomePageIntent oldWidget) =>
+      goToTab != oldWidget.goToTab;
 }

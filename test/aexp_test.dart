@@ -76,8 +76,11 @@ void main() {
 
       final ids = courses.map((c) => c.id).toSet();
       for (final s in sessions) {
-        expect(ids.contains(s.courseId), isTrue,
-            reason: '${s.courseId} 找不到对应课程');
+        expect(
+          ids.contains(s.courseId),
+          isTrue,
+          reason: '${s.courseId} 找不到对应课程',
+        );
       }
     });
 
@@ -104,7 +107,6 @@ void main() {
     });
   });
 
-
   group('分页', () {
     test('从「第 1 页 / 共 2 页」读出总页数', () {
       final adapter = AexpAdapter();
@@ -115,7 +117,11 @@ void main() {
     test('没有分页文本时从「末页」链接推断', () {
       final adapter = AexpAdapter();
       const html = '<a href="/x?page.pageNum=2&y=1">末页</a>';
-      expect(adapter.readTotalPagesForTest(html), 3, reason: 'pageNum 是 0 基，2 表示共 3 页');
+      expect(
+        adapter.readTotalPagesForTest(html),
+        3,
+        reason: 'pageNum 是 0 基，2 表示共 3 页',
+      );
     });
 
     test('两者都没有时按 1 页处理', () {
@@ -127,7 +133,8 @@ void main() {
       final adapter = AexpAdapter();
       final f = File('test/fixtures/aexp_timetable.html');
       // 夹具只截了表格，不含分页块；补一段真实分页 HTML 验证。
-      const pager = '<div id="myPage"><p>第 1 页 / 共 2 页</p>'
+      const pager =
+          '<div id="myPage"><p>第 1 页 / 共 2 页</p>'
           '<a href="/teachn/teachnAction/index.action?page.pageNum=2&amp;x=1">末页</a></div>';
       final html = '${f.readAsStringSync()}$pager';
       expect(adapter.readTotalPagesForTest(html), 2);
@@ -151,8 +158,11 @@ void main() {
 
       // 关键：14 条 session 的 id 必须两两不同。
       final ids = sessions.map((s) => s.id).toSet();
-      expect(ids.length, sessions.length,
-          reason: '14 条实验应该有 14 个不同的 id，实际 ${ids.length} 个');
+      expect(
+        ids.length,
+        sessions.length,
+        reason: '14 条实验应该有 14 个不同的 id，实际 ${ids.length} 个',
+      );
       expect(sessions.length, 14);
       expect(weeks.length, greaterThan(5), reason: '涉及多个不同周次');
     });
@@ -168,7 +178,10 @@ void main() {
       );
 
       // 每条都应该有 topic，且是具体实验而非空。
-      expect(sessions.every((s) => s.topic != null && s.topic!.isNotEmpty), isTrue);
+      expect(
+        sessions.every((s) => s.topic != null && s.topic!.isNotEmpty),
+        isTrue,
+      );
 
       final topics = sessions.map((s) => s.topic!).toList();
       expect(topics, contains('三棱镜折射率的测定'));
@@ -185,10 +198,17 @@ void main() {
         Provenance(sourceId: 'aexp', fetchedAt: DateTime(2026, 12, 4)),
       );
 
-      final physics = sessions.where((s) => s.topic != null && s.weeks.isNotEmpty).toList();
+      final physics = sessions
+          .where((s) => s.topic != null && s.weeks.isNotEmpty)
+          .toList();
       final physicsTopics = physics
-          .where((s) => s.topic!.contains('棱镜') || s.topic!.contains('电桥') ||
-              s.topic!.contains('示波器') || s.topic!.contains('杨氏模量'))
+          .where(
+            (s) =>
+                s.topic!.contains('棱镜') ||
+                s.topic!.contains('电桥') ||
+                s.topic!.contains('示波器') ||
+                s.topic!.contains('杨氏模量'),
+          )
           .map((s) => s.topic!)
           .toSet();
       expect(physicsTopics.length, 4, reason: '大学物理实验A1 有 4 个不同项目');
@@ -222,16 +242,27 @@ void main() {
   group('课表分页 URL', () {
     test('第 1 页也必须带 currYearterm', () {
       final a = AexpAdapter();
-      final u0 = a.timetableUrlForTest('https://sjjx.dean.swust.edu.cn', 0, '2025-2026-1');
-      expect(u0, contains('currYearterm=2025-2026-1'),
-          reason: '第 1 页不带学期参数会导致各学期都返回当前学期的数据（串学期）');
+      final u0 = a.timetableUrlForTest(
+        'https://sjjx.dean.swust.edu.cn',
+        0,
+        '2025-2026-1',
+      );
+      expect(
+        u0,
+        contains('currYearterm=2025-2026-1'),
+        reason: '第 1 页不带学期参数会导致各学期都返回当前学期的数据（串学期）',
+      );
       // 第 1 页不能带 pageNum（pageNum=1 是无效值）
       expect(u0, isNot(contains('page.pageNum')));
     });
 
     test('第 2 页起带 pageNum 且 pageNum 从 2 开始', () {
       final a = AexpAdapter();
-      final u1 = a.timetableUrlForTest('https://sjjx.dean.swust.edu.cn', 1, '2025-2026-1');
+      final u1 = a.timetableUrlForTest(
+        'https://sjjx.dean.swust.edu.cn',
+        1,
+        '2025-2026-1',
+      );
       expect(u1, contains('page.pageNum=2'));
       expect(u1, contains('currYearterm=2025-2026-1'));
     });

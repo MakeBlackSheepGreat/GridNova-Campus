@@ -24,13 +24,10 @@ import 'theme.dart';
 /// [intranet] 表示必须连校园网或开 aTrust 才能访问——
 /// 这类页面在校外打不开，界面上要明确标出来，
 /// 否则用户会以为是应用的问题。
-const List<({
-  String title,
-  String subtitle,
-  IconData icon,
-  String url,
-  bool intranet,
-})> _campusLinks = [
+const List<
+  ({String title, String subtitle, IconData icon, String url, bool intranet})
+>
+_campusLinks = [
   (
     title: '校历',
     subtitle: '每学期的开学日与教学周安排',
@@ -162,7 +159,8 @@ class _LinkTile extends StatelessWidget {
     IconData icon,
     String url,
     bool intranet,
-  }) link;
+  })
+  link;
 
   Future<void> _open(BuildContext context) async {
     final uri = Uri.parse(link.url);
@@ -234,6 +232,7 @@ class _LinkTile extends StatelessWidget {
     );
   }
 }
+
 class _Note extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -247,7 +246,11 @@ class _Note extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.info_outline_rounded, size: 16, color: AppTheme.textTertiary),
+          Icon(
+            Icons.info_outline_rounded,
+            size: 16,
+            color: AppTheme.textTertiary,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -265,6 +268,7 @@ class _Note extends StatelessWidget {
     );
   }
 }
+
 /// 校园班车时刻。
 ///
 /// 班次多（单程七八班），全部铺开会把综合页拉得很长，所以默认只显示
@@ -325,8 +329,10 @@ class _ShuttleRow extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            Text('${line.from} → ${line.to}',
-                style: AppTheme.title.copyWith(fontSize: 15)),
+            Text(
+              '${line.from} → ${line.to}',
+              style: AppTheme.title.copyWith(fontSize: 15),
+            ),
             const SizedBox(height: 14),
             Wrap(
               spacing: 8,
@@ -335,12 +341,15 @@ class _ShuttleRow extends StatelessWidget {
                 for (final t in line.times)
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 7),
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
                     decoration: BoxDecoration(
                       color: AppTheme.accent.withValues(alpha: 0.10),
                       borderRadius: BorderRadius.circular(9),
                       border: Border.all(
-                          color: AppTheme.accent.withValues(alpha: 0.28)),
+                        color: AppTheme.accent.withValues(alpha: 0.28),
+                      ),
                     ),
                     child: Text(
                       t,
@@ -381,8 +390,11 @@ class _ShuttleRow extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 13, 14, 13),
         child: Row(
           children: [
-            Icon(Icons.directions_bus_outlined,
-                size: 19, color: AppTheme.textSecondary),
+            Icon(
+              Icons.directions_bus_outlined,
+              size: 19,
+              color: AppTheme.textSecondary,
+            ),
             const SizedBox(width: 13),
             Expanded(
               child: Column(
@@ -407,8 +419,11 @@ class _ShuttleRow extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(Icons.expand_more_rounded,
-                size: 18, color: AppTheme.textTertiary),
+            Icon(
+              Icons.expand_more_rounded,
+              size: 18,
+              color: AppTheme.textTertiary,
+            ),
           ],
         ),
       ),
@@ -467,15 +482,19 @@ class _ContactRow extends StatelessWidget {
                   ? Icons.local_hospital_outlined
                   : Icons.call_outlined,
               size: 19,
-              color: contact.emergency ? AppTheme.danger : AppTheme.textSecondary,
+              color: contact.emergency
+                  ? AppTheme.danger
+                  : AppTheme.textSecondary,
             ),
             const SizedBox(width: 13),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(contact.name,
-                      style: AppTheme.body.copyWith(fontSize: 14)),
+                  Text(
+                    contact.name,
+                    style: AppTheme.body.copyWith(fontSize: 14),
+                  ),
                   if (contact.note.isNotEmpty) ...[
                     const SizedBox(height: 3),
                     Text(
@@ -561,6 +580,7 @@ class _FacilityCard extends StatelessWidget {
     );
   }
 }
+
 class _Card extends StatelessWidget {
   const _Card({required this.children});
   final List<Widget> children;
@@ -577,6 +597,7 @@ class _Card extends StatelessWidget {
     );
   }
 }
+
 class _Divider extends StatelessWidget {
   const _Divider();
 
@@ -591,6 +612,7 @@ class _Divider extends StatelessWidget {
     );
   }
 }
+
 /// 「需校园网 / aTrust」标签。
 ///
 /// 教务、实验、一站式大厅都部署在内网，校外打不开。
@@ -620,6 +642,7 @@ class _IntranetTag extends StatelessWidget {
     );
   }
 }
+
 /// 顶部提示条：说明这些入口需要校园网或 aTrust。
 class _AtrustBanner extends StatelessWidget {
   const _AtrustBanner();
@@ -668,6 +691,7 @@ class _AtrustBanner extends StatelessWidget {
     );
   }
 }
+
 /// 创新实践班入口（综合页）。
 class _InnovationEntry extends StatelessWidget {
   const _InnovationEntry();
@@ -710,8 +734,11 @@ class _InnovationEntry extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(Icons.chevron_right_rounded,
-                size: 20, color: AppTheme.textTertiary),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 20,
+              color: AppTheme.textTertiary,
+            ),
           ],
         ),
       ),
@@ -761,8 +788,11 @@ class _CalendarEntry extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(Icons.chevron_right_rounded,
-                size: 18, color: AppTheme.textTertiary),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: AppTheme.textTertiary,
+            ),
           ],
         ),
       ),

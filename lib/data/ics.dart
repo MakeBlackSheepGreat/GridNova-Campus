@@ -61,10 +61,11 @@ List<IcsEvent> expandTimetable({
     if (course == null) continue;
 
     // 空周次集合 = 每周都有（自定义课程的语义）。
-    final weeks = s.weeks.isEmpty
-        ? List<int>.generate(semester.totalWeeks, (i) => i + 1)
-        : s.weeks.toList()
-      ..sort();
+    final weeks =
+        s.weeks.isEmpty
+              ? List<int>.generate(semester.totalWeeks, (i) => i + 1)
+              : s.weeks.toList()
+          ..sort();
 
     for (final w in weeks) {
       if (w < 1 || w > semester.totalWeeks) continue;
@@ -96,18 +97,20 @@ List<IcsEvent> expandTimetable({
           '${day.day.toString().padLeft(2, '0')}@swust.black';
       if (!seen.add(uid)) continue;
 
-      out.add(IcsEvent(
-        uid: uid,
-        summary: course.name,
-        start: start,
-        end: end,
-        location: s.location,
-        description: [
-          if (course.teacher != null) '教师：${course.teacher}',
-          if (s.location != null) '地点：${s.location}',
-          '第 $w 周 · 第 ${s.startSlot}-${s.endSlot} 节',
-        ].join('\n'),
-      ));
+      out.add(
+        IcsEvent(
+          uid: uid,
+          summary: course.name,
+          start: start,
+          end: end,
+          location: s.location,
+          description: [
+            if (course.teacher != null) '教师：${course.teacher}',
+            if (s.location != null) '地点：${s.location}',
+            '第 $w 周 · 第 ${s.startSlot}-${s.endSlot} 节',
+          ].join('\n'),
+        ),
+      );
     }
   }
 
@@ -161,7 +164,9 @@ List<IcsEvent> parseIcs(String text) {
   // 展开折行：RFC 5545 规定长行在 75 字节处折行，续行以空格或 tab 开头。
   final lines = <String>[];
   for (final raw in text.split(RegExp(r'\r?\n'))) {
-    if (raw.isNotEmpty && (raw[0] == ' ' || raw[0] == '\t') && lines.isNotEmpty) {
+    if (raw.isNotEmpty &&
+        (raw[0] == ' ' || raw[0] == '\t') &&
+        lines.isNotEmpty) {
       lines[lines.length - 1] += raw.substring(1);
     } else {
       lines.add(raw);
@@ -194,14 +199,18 @@ List<IcsEvent> parseIcs(String text) {
     }
     if (s == 'END:VEVENT') {
       if (inEvent && summary.isNotEmpty && start != null) {
-        events.add(IcsEvent(
-          uid: uid.isEmpty ? '${summary.hashCode}-${start!.millisecondsSinceEpoch}' : uid,
-          summary: summary,
-          start: start!,
-          end: end ?? start!.add(const Duration(hours: 1)),
-          location: location,
-          description: description,
-        ));
+        events.add(
+          IcsEvent(
+            uid: uid.isEmpty
+                ? '${summary.hashCode}-${start!.millisecondsSinceEpoch}'
+                : uid,
+            summary: summary,
+            start: start!,
+            end: end ?? start!.add(const Duration(hours: 1)),
+            location: location,
+            description: description,
+          ),
+        );
       }
       inEvent = false;
       continue;
@@ -254,8 +263,9 @@ String _local(DateTime d) =>
 DateTime? _parseIcsDate(String raw) {
   final s = raw.trim();
   // 形如 20261207T080000 或 20261207T080000Z
-  final m = RegExp(r'^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$')
-      .firstMatch(s);
+  final m = RegExp(
+    r'^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$',
+  ).firstMatch(s);
   if (m == null) {
     // 只有日期：20261207
     final d = RegExp(r'^(\d{4})(\d{2})(\d{2})$').firstMatch(s);

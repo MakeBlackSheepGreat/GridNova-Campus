@@ -29,7 +29,10 @@ void main() {
       final keyA = service.keyFromRaw(DeviceKeyStore.generateKey());
       final sealed = await service.sealString('secret', keyA);
 
-      final keyB = service.keyFromRaw(DeviceKeyStore.generateKey(), salt: sealed.salt);
+      final keyB = service.keyFromRaw(
+        DeviceKeyStore.generateKey(),
+        salt: sealed.salt,
+      );
       expect(() => service.unsealString(sealed, keyB), throwsA(anything));
     });
 
@@ -98,7 +101,13 @@ void main() {
     });
 
     test('magic 不匹配会被拒绝', () {
-      final bogus = Uint8List.fromList([0x41, 0x42, 0x43, 0x44, ...List.filled(60, 0)]);
+      final bogus = Uint8List.fromList([
+        0x41,
+        0x42,
+        0x43,
+        0x44,
+        ...List.filled(60, 0),
+      ]);
       expect(VaultFormat.looksLikeVault(bogus), isFalse);
       expect(() => VaultFormat.decode(bogus), throwsFormatException);
     });
@@ -154,12 +163,14 @@ void main() {
       await v1.init();
       final doc = await v1.create();
       doc.campus = const CampusAccount(phone: '13800138000');
-      doc.sources.add(const SourceAccount(
-        id: 'jwglxt',
-        kind: SourceKind.jwglxt,
-        label: '新教务系统',
-        baseUrl: 'http://jwxt.swust.edu.cn',
-      ));
+      doc.sources.add(
+        const SourceAccount(
+          id: 'jwglxt',
+          kind: SourceKind.jwglxt,
+          label: '新教务系统',
+          baseUrl: 'http://jwxt.swust.edu.cn',
+        ),
+      );
       await v1.save();
       v1.lock();
 
@@ -303,6 +314,8 @@ void main() {
 /// 测试辅助：往文档里塞一条课程，验证持久化。
 extension on VaultDocument {
   void courseSeededForTest() {
-    courses.add(const Course(id: 'c1', semesterId: '2026-2027-1', name: '高等数学'));
+    courses.add(
+      const Course(id: 'c1', semesterId: '2026-2027-1', name: '高等数学'),
+    );
   }
 }

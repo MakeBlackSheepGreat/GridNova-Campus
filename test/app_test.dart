@@ -40,13 +40,13 @@ void main() {
   });
 
   AppState buildState() => AppState(
-        vault: Vault(
-          directory: tempDir,
-          // 测试环境没有系统密钥库，用内存实现代替。
-          keyStore: InMemoryKeyStore(),
-          crypto: CryptoService(),
-        ),
-      );
+    vault: Vault(
+      directory: tempDir,
+      // 测试环境没有系统密钥库，用内存实现代替。
+      keyStore: InMemoryKeyStore(),
+      crypto: CryptoService(),
+    ),
+  );
 
   void sizePhone(WidgetTester tester) {
     tester.view.physicalSize = const Size(1080, 2400);
@@ -77,7 +77,6 @@ void main() {
     expect(find.text('不需要密码'), findsOneWidget);
     expect(find.text('这是什么'), findsOneWidget);
   });
-
 
   testWidgets('创建保险库后进入课表主界面，底部导航齐全', (tester) async {
     sizePhone(tester);
@@ -110,21 +109,30 @@ void main() {
     final dir = tempDir;
 
     // 第一次：创建保险库并写入一份会话
-    final vaultA = Vault(directory: dir, keyStore: store, crypto: CryptoService());
+    final vaultA = Vault(
+      directory: dir,
+      keyStore: store,
+      crypto: CryptoService(),
+    );
     final first = AppState(vault: vaultA);
     await tester.runAsync(() async {
       await first.init();
       await first.createVault();
-      first.repository!.document.settings =
-          first.repository!.document.settings.copyWith(onboardingSeen: true);
+      first.repository!.document.settings = first.repository!.document.settings
+          .copyWith(onboardingSeen: true);
       // 测试里跳过首次启动的强制阅读弹窗
-      first.repository!.document.settings =
-          first.repository!.document.settings.copyWith(onboardingSeen: true);
+      first.repository!.document.settings = first.repository!.document.settings
+          .copyWith(onboardingSeen: true);
       await first.vault?.save();
       vaultA.document!.campus = CampusAccount(
         phone: '13800138000',
         cookies: const [
-          {'name': 'CASTGC', 'value': 'x', 'domain': 'cas.swust.edu.cn', 'path': '/'},
+          {
+            'name': 'CASTGC',
+            'value': 'x',
+            'domain': 'cas.swust.edu.cn',
+            'path': '/',
+          },
         ],
       );
       await vaultA.save();
@@ -149,8 +157,8 @@ void main() {
     await tester.runAsync(() async {
       await state.init();
       await state.createVault();
-      state.repository!.document.settings =
-          state.repository!.document.settings.copyWith(onboardingSeen: true);
+      state.repository!.document.settings = state.repository!.document.settings
+          .copyWith(onboardingSeen: true);
     });
 
     await mount(tester, state);
@@ -173,21 +181,23 @@ void main() {
     await tester.runAsync(() async {
       await state.init();
       await state.createVault();
-      state.repository!.document.settings =
-          state.repository!.document.settings.copyWith(onboardingSeen: true);
+      state.repository!.document.settings = state.repository!.document.settings
+          .copyWith(onboardingSeen: true);
     });
 
     await mount(tester, state);
 
     // 数据源已移到设置页的二级页面。直接渲染内容组件，
     // 避免依赖导航层级（那是 UI 细节，不是这条测试要验的）。
-    await tester.pumpWidget(MaterialApp(
-      theme: AppTheme.light(),
-      home: ChangeNotifierProvider<AppState>.value(
-        value: state,
-        child: const Scaffold(body: SourcesBody()),
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: ChangeNotifierProvider<AppState>.value(
+          value: state,
+          child: const Scaffold(body: SourcesBody()),
+        ),
       ),
-    ));
+    );
     await settle(tester);
 
     expect(find.text('新教务系统'), findsWidgets);

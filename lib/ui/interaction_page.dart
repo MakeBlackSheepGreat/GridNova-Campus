@@ -24,9 +24,9 @@ import 'state/app_state.dart';
 import 'theme.dart';
 
 Future<void> showInteractionPage(BuildContext context) {
-  return Navigator.of(context).push(
-    MaterialPageRoute<void>(builder: (_) => const InteractionPage()),
-  );
+  return Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => const InteractionPage()));
 }
 
 class InteractionPage extends StatelessWidget {
@@ -63,86 +63,91 @@ class _Body extends StatelessWidget {
       children: [
         // ── 手势 ──
         const _Label('手势'),
-        _Card(children: [
-          _Switch(
-            icon: Icons.touch_app_rounded,
-            title: '长按快捷菜单',
-            desc: '长按课程格直接弹出操作菜单，省一次点击',
-            value: s.longPressMenu,
-            onChanged: (v) => upd(longPressMenu: v),
-          ),
-          _Divider(),
-          _Switch(
-            icon: Icons.refresh_rounded,
-            title: '下拉刷新',
-            desc: '在页面顶部下拉触发同步',
-            value: s.pullToRefresh,
-            onChanged: (v) => upd(pullToRefresh: v),
-          ),
-          _Divider(),
-          _Switch(
-            icon: Icons.fullscreen_rounded,
-            title: '点空白处沉浸',
-            desc: '在课表空白处点一下，隐藏状态栏、顶栏和底栏，'
-                '课表占满整屏；再点一下恢复。',
-            value: s.immersiveOnTap,
-            onChanged: (v) => upd(immersiveOnTap: v),
-          ),
-          _Divider(),
-          _Slider(
-            icon: Icons.speed_rounded,
-            title: '横滑切换阈值',
-            desc: '滑动多快才翻页，调高更不容易误触',
-            value: s.swipeThreshold,
-            min: 80,
-            max: 600,
-            divisions: 26,
-            display: s.swipeThreshold.toStringAsFixed(0),
-            onChanged: (v) => upd(swipeThreshold: v),
-          ),
-        ]),
+        _Card(
+          children: [
+            _Switch(
+              icon: Icons.touch_app_rounded,
+              title: '长按快捷菜单',
+              desc: '长按课程格直接弹出操作菜单，省一次点击',
+              value: s.longPressMenu,
+              onChanged: (v) => upd(longPressMenu: v),
+            ),
+            _Divider(),
+            _Switch(
+              icon: Icons.refresh_rounded,
+              title: '下拉刷新',
+              desc: '在页面顶部下拉触发同步',
+              value: s.pullToRefresh,
+              onChanged: (v) => upd(pullToRefresh: v),
+            ),
+            _Divider(),
+            _Switch(
+              icon: Icons.fullscreen_rounded,
+              title: '点空白处沉浸',
+              desc:
+                  '在课表空白处点一下，隐藏状态栏、顶栏和底栏，'
+                  '课表占满整屏；再点一下恢复。',
+              value: s.immersiveOnTap,
+              onChanged: (v) => upd(immersiveOnTap: v),
+            ),
+            _Divider(),
+            _Slider(
+              icon: Icons.speed_rounded,
+              title: '横滑切换阈值',
+              desc: '滑动多快才翻页，调高更不容易误触',
+              value: s.swipeThreshold,
+              min: 80,
+              max: 600,
+              divisions: 26,
+              display: s.swipeThreshold.toStringAsFixed(0),
+              onChanged: (v) => upd(swipeThreshold: v),
+            ),
+          ],
+        ),
 
         // ── 触感 ──
         const SizedBox(height: 20),
         const _Label('触感'),
-        _Card(children: [
-          _Switch(
-            icon: Icons.vibration_rounded,
-            title: '震动反馈',
-            desc: '操作时给轻微触感，关掉更省电',
-            value: s.hapticFeedback,
-            onChanged: (v) => upd(hapticFeedback: v),
-          ),
-          if (s.hapticFeedback) ...[
-            _Divider(),
-            _Slider(
-              icon: Icons.graphic_eq_rounded,
-              title: '震动强度',
-              desc: '无级调节，0% 最轻、100% 最强',
-              value: s.hapticIntensity,
-              min: 0,
-              max: 1,
-              divisions: 20,
-              display: '${(s.hapticIntensity * 100).toStringAsFixed(0)}%',
-              onChanged: (v) => upd(hapticIntensity: v),
+        _Card(
+          children: [
+            _Switch(
+              icon: Icons.vibration_rounded,
+              title: '震动反馈',
+              desc: '操作时给轻微触感，关掉更省电',
+              value: s.hapticFeedback,
+              onChanged: (v) => upd(hapticFeedback: v),
             ),
+            if (s.hapticFeedback) ...[
+              _Divider(),
+              _Slider(
+                icon: Icons.graphic_eq_rounded,
+                title: '震动强度',
+                desc: '无级调节，0% 最轻、100% 最强',
+                value: s.hapticIntensity,
+                min: 0,
+                max: 1,
+                divisions: 20,
+                display: '${(s.hapticIntensity * 100).toStringAsFixed(0)}%',
+                onChanged: (v) => upd(hapticIntensity: v),
+              ),
+            ],
           ],
-        ]),
-
-
+        ),
 
         // ── 其他 ──
         const SizedBox(height: 20),
         const _Label('其他'),
-        _Card(children: [
-          _Switch(
-            icon: Icons.linear_scale_rounded,
-            title: '显示滚动条',
-            desc: '长列表右侧显示位置指示',
-            value: s.showScrollIndicator,
-            onChanged: (v) => upd(showScrollIndicator: v),
-          ),
-        ]),
+        _Card(
+          children: [
+            _Switch(
+              icon: Icons.linear_scale_rounded,
+              title: '显示滚动条',
+              desc: '长列表右侧显示位置指示',
+              value: s.showScrollIndicator,
+              onChanged: (v) => upd(showScrollIndicator: v),
+            ),
+          ],
+        ),
 
         const SizedBox(height: 20),
         Container(
@@ -155,8 +160,11 @@ class _Body extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.info_outline_rounded,
-                  size: 15, color: AppTheme.textTertiary),
+              Icon(
+                Icons.info_outline_rounded,
+                size: 15,
+                color: AppTheme.textTertiary,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -352,5 +360,3 @@ class _Slider extends StatelessWidget {
     );
   }
 }
-
-

@@ -33,8 +33,9 @@ class AppVersion {
   static String get display => _version.isEmpty ? 'v—' : 'v$_version';
 
   /// 形如 `v2.2.0 (10)`。
-  static String get full =>
-      _version.isEmpty ? 'v—' : 'v$_version${_build.isEmpty ? '' : ' ($_build)'}';
+  static String get full => _version.isEmpty
+      ? 'v—'
+      : 'v$_version${_build.isEmpty ? '' : ' ($_build)'}';
 
   /// 启动时调一次。
   ///

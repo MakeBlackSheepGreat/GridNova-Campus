@@ -29,8 +29,10 @@ enum KdfAlgorithm {
   final int id;
   final String label;
 
-  static KdfAlgorithm fromId(int id) =>
-      KdfAlgorithm.values.firstWhere((e) => e.id == id, orElse: () => KdfAlgorithm.pbkdf2Sha256);
+  static KdfAlgorithm fromId(int id) => KdfAlgorithm.values.firstWhere(
+    (e) => e.id == id,
+    orElse: () => KdfAlgorithm.pbkdf2Sha256,
+  );
 }
 
 /// 加密参数。参数随密文一起写入文件头，升级迭代次数不会导致旧文件读不出。
@@ -56,8 +58,11 @@ class CryptoParams {
     iterations: 120000,
   );
 
-  CryptoParams copyWith({int? iterations}) =>
-      CryptoParams(kdf: kdf, iterations: iterations ?? this.iterations, saltLength: saltLength);
+  CryptoParams copyWith({int? iterations}) => CryptoParams(
+    kdf: kdf,
+    iterations: iterations ?? this.iterations,
+    saltLength: saltLength,
+  );
 }
 
 /// 一次加密的完整产物：密文 + 全部解密所需参数。
@@ -111,7 +116,8 @@ class MasterKey {
 
 /// 加密服务。
 class CryptoService {
-  CryptoService({CryptoParams? params}) : _params = params ?? CryptoParams.current;
+  CryptoService({CryptoParams? params})
+    : _params = params ?? CryptoParams.current;
 
   final CryptoParams _params;
   final Random _random = Random.secure();
@@ -175,7 +181,11 @@ class CryptoService {
   Future<SealedPayload> seal(Uint8List plainText, MasterKey key) async {
     final aes = AesGcm.with256bits();
     final nonce = randomBytes(12);
-    final box = await aes.encrypt(plainText, secretKey: key.secretKey, nonce: nonce);
+    final box = await aes.encrypt(
+      plainText,
+      secretKey: key.secretKey,
+      nonce: nonce,
+    );
     return SealedPayload(
       cipherText: Uint8List.fromList(box.cipherText),
       nonce: Uint8List.fromList(box.nonce),
@@ -294,14 +304,22 @@ class VaultFormat {
       nonce: nonce,
       mac: mac,
       salt: salt,
-      params: CryptoParams(kdf: kdf, iterations: iterations, saltLength: saltLen),
+      params: CryptoParams(
+        kdf: kdf,
+        iterations: iterations,
+        saltLength: saltLen,
+      ),
     );
   }
 }
 
 /// 口令强度提示（仅本地计算，不外发）。
 class PasswordStrength {
-  const PasswordStrength({required this.score, required this.label, required this.hint});
+  const PasswordStrength({
+    required this.score,
+    required this.label,
+    required this.hint,
+  });
 
   final int score; // 0..4
   final String label;
@@ -309,12 +327,19 @@ class PasswordStrength {
 
   static PasswordStrength evaluate(String password) {
     if (password.isEmpty) {
-      return const PasswordStrength(score: 0, label: '未设置', hint: '请设置至少 8 位主密码');
+      return const PasswordStrength(
+        score: 0,
+        label: '未设置',
+        hint: '请设置至少 8 位主密码',
+      );
     }
     var score = 0;
     if (password.length >= 8) score++;
     if (password.length >= 12) score++;
-    if (RegExp(r'[a-z]').hasMatch(password) && RegExp(r'[A-Z]').hasMatch(password)) score++;
+    if (RegExp(r'[a-z]').hasMatch(password) &&
+        RegExp(r'[A-Z]').hasMatch(password)) {
+      score++;
+    }
     if (RegExp(r'\d').hasMatch(password)) score++;
     if (RegExp(r'[^A-Za-z0-9]').hasMatch(password)) score++;
 
@@ -322,7 +347,11 @@ class PasswordStrength {
       return const PasswordStrength(score: 1, label: '偏弱', hint: '主密码建议至少 8 位');
     }
     if (score <= 2) {
-      return const PasswordStrength(score: 2, label: '一般', hint: '混合大小写、数字与符号更安全');
+      return const PasswordStrength(
+        score: 2,
+        label: '一般',
+        hint: '混合大小写、数字与符号更安全',
+      );
     }
     if (score <= 4) {
       return const PasswordStrength(score: 3, label: '较强', hint: '长度与复杂度良好');

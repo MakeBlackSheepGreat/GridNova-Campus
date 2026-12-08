@@ -57,42 +57,54 @@ class ClassSlot {
   }
 
   Map<String, dynamic> toJson() => {
-        'index': index,
-        'period': period,
-        'session': session,
-        'start': start,
-        'end': end,
-      };
+    'index': index,
+    'period': period,
+    'session': session,
+    'start': start,
+    'end': end,
+  };
 
   factory ClassSlot.fromJson(Map<String, dynamic> json) => ClassSlot(
-        index: json['index'] as int,
-        period: json['period'] as String,
-        session: json['session'] as int,
-        start: json['start'] as String,
-        end: json['end'] as String,
-      );
+    index: json['index'] as int,
+    period: json['period'] as String,
+    session: json['session'] as int,
+    start: json['start'] as String,
+    end: json['end'] as String,
+  );
 }
 
 /// 考试场次。
 class ExamSlot {
-  const ExamSlot({required this.index, required this.label, required this.range});
+  const ExamSlot({
+    required this.index,
+    required this.label,
+    required this.range,
+  });
 
   final int index;
   final String label;
   final String range;
 
-  Map<String, dynamic> toJson() => {'index': index, 'label': label, 'range': range};
+  Map<String, dynamic> toJson() => {
+    'index': index,
+    'label': label,
+    'range': range,
+  };
 
   factory ExamSlot.fromJson(Map<String, dynamic> json) => ExamSlot(
-        index: json['index'] as int,
-        label: json['label'] as String,
-        range: json['range'] as String,
-      );
+    index: json['index'] as int,
+    label: json['label'] as String,
+    range: json['range'] as String,
+  );
 }
 
 /// 作息时间表。可被用户自定义覆盖（不同校区/调整周可能变化）。
 class Schedule {
-  const Schedule({required this.slots, required this.examSlots, this.nightStudy});
+  const Schedule({
+    required this.slots,
+    required this.examSlots,
+    this.nightStudy,
+  });
 
   final List<ClassSlot> slots;
   final List<ExamSlot> examSlots;
@@ -121,11 +133,11 @@ class Schedule {
   }
 
   Map<String, dynamic> toJson() => {
-        'version': currentVersion,
-        'slots': slots.map((e) => e.toJson()).toList(),
-        'examSlots': examSlots.map((e) => e.toJson()).toList(),
-        'nightStudy': nightStudy,
-      };
+    'version': currentVersion,
+    'slots': slots.map((e) => e.toJson()).toList(),
+    'examSlots': examSlots.map((e) => e.toJson()).toList(),
+    'nightStudy': nightStudy,
+  };
 
   /// 反序列化。
   ///
@@ -157,21 +169,93 @@ class Schedule {
   static const int currentVersion = 2;
   static const Schedule swust = Schedule(
     slots: [
-      ClassSlot(index: 1, period: '第一讲', session: 1, start: '08:00', end: '08:45'),
-      ClassSlot(index: 2, period: '第一讲', session: 2, start: '08:55', end: '09:40'),
-      ClassSlot(index: 3, period: '第二讲', session: 1, start: '10:00', end: '10:45'),
-      ClassSlot(index: 4, period: '第二讲', session: 2, start: '10:55', end: '11:40'),
-      ClassSlot(index: 5, period: '第三讲', session: 1, start: '14:00', end: '14:45'),
-      ClassSlot(index: 6, period: '第三讲', session: 2, start: '14:55', end: '15:40'),
-      ClassSlot(index: 7, period: '第四讲', session: 1, start: '16:00', end: '16:45'),
-      ClassSlot(index: 8, period: '第四讲', session: 2, start: '16:55', end: '17:40'),
-      ClassSlot(index: 9, period: '第五讲', session: 1, start: '19:00', end: '19:45'),
-      ClassSlot(index: 10, period: '第五讲', session: 2, start: '19:55', end: '20:40'),
+      ClassSlot(
+        index: 1,
+        period: '第一讲',
+        session: 1,
+        start: '08:00',
+        end: '08:45',
+      ),
+      ClassSlot(
+        index: 2,
+        period: '第一讲',
+        session: 2,
+        start: '08:55',
+        end: '09:40',
+      ),
+      ClassSlot(
+        index: 3,
+        period: '第二讲',
+        session: 1,
+        start: '10:00',
+        end: '10:45',
+      ),
+      ClassSlot(
+        index: 4,
+        period: '第二讲',
+        session: 2,
+        start: '10:55',
+        end: '11:40',
+      ),
+      ClassSlot(
+        index: 5,
+        period: '第三讲',
+        session: 1,
+        start: '14:00',
+        end: '14:45',
+      ),
+      ClassSlot(
+        index: 6,
+        period: '第三讲',
+        session: 2,
+        start: '14:55',
+        end: '15:40',
+      ),
+      ClassSlot(
+        index: 7,
+        period: '第四讲',
+        session: 1,
+        start: '16:00',
+        end: '16:45',
+      ),
+      ClassSlot(
+        index: 8,
+        period: '第四讲',
+        session: 2,
+        start: '16:55',
+        end: '17:40',
+      ),
+      ClassSlot(
+        index: 9,
+        period: '第五讲',
+        session: 1,
+        start: '19:00',
+        end: '19:45',
+      ),
+      ClassSlot(
+        index: 10,
+        period: '第五讲',
+        session: 2,
+        start: '19:55',
+        end: '20:40',
+      ),
       // 部分专业（含实验、重修、辅修）会排到第六讲，即 21:00 之后两节。
       // 教务处公开作息只列到第五讲，但实际排课存在，缺了这两节
       // 那些课会被解析器丢掉。
-      ClassSlot(index: 11, period: '第六讲', session: 1, start: '20:50', end: '21:35'),
-      ClassSlot(index: 12, period: '第六讲', session: 2, start: '21:45', end: '22:30'),
+      ClassSlot(
+        index: 11,
+        period: '第六讲',
+        session: 1,
+        start: '20:50',
+        end: '21:35',
+      ),
+      ClassSlot(
+        index: 12,
+        period: '第六讲',
+        session: 2,
+        start: '21:45',
+        end: '22:30',
+      ),
     ],
     examSlots: [
       ExamSlot(index: 1, label: '第一场', range: '08:00-09:40'),
@@ -186,7 +270,11 @@ class Schedule {
 
 /// 讲次分组（用于课表网格的上午/下午/晚上分带）。
 class PeriodBand {
-  const PeriodBand({required this.label, required this.startSlot, required this.endSlot});
+  const PeriodBand({
+    required this.label,
+    required this.startSlot,
+    required this.endSlot,
+  });
 
   final String label;
   final int startSlot;
@@ -198,8 +286,6 @@ const List<PeriodBand> swustBands = [
   PeriodBand(label: '下午', startSlot: 5, endSlot: 8),
   PeriodBand(label: '晚上', startSlot: 9, endSlot: 12),
 ];
-
-
 
 /// 西南科技大学校历（各学期第 1 周周一与总周数）。
 ///

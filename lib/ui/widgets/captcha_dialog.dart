@@ -11,7 +11,10 @@ import '../../fetch/adapter.dart';
 import '../theme.dart';
 
 /// 弹出验证码输入框，返回用户输入的字符；取消返回 null。
-Future<String?> showCaptchaDialog(BuildContext context, CaptchaChallenge challenge) {
+Future<String?> showCaptchaDialog(
+  BuildContext context,
+  CaptchaChallenge challenge,
+) {
   return showDialog<String>(
     context: context,
     barrierDismissible: false,
@@ -63,7 +66,11 @@ class _CaptchaDialogState extends State<_CaptchaDialog> {
           children: [
             Row(
               children: [
-                Icon(Icons.verified_user_outlined, size: 18, color: AppTheme.textSecondary),
+                Icon(
+                  Icons.verified_user_outlined,
+                  size: 18,
+                  color: AppTheme.textSecondary,
+                ),
                 const SizedBox(width: 10),
                 Text('需要验证码', style: AppTheme.title.copyWith(fontSize: 16)),
               ],
@@ -84,14 +91,20 @@ class _CaptchaDialogState extends State<_CaptchaDialog> {
               clipBehavior: Clip.antiAlias,
               child: widget.challenge.imageBytes.isEmpty
                   ? const Center(
-                      child: Text('验证码图片获取失败', style: TextStyle(color: Colors.black54, fontSize: 12)),
+                      child: Text(
+                        '验证码图片获取失败',
+                        style: TextStyle(color: Colors.black54, fontSize: 12),
+                      ),
                     )
                   : Image.memory(
                       widget.challenge.imageBytes,
                       fit: BoxFit.contain,
                       gaplessPlayback: true,
                       errorBuilder: (_, _, _) => const Center(
-                        child: Text('图片无法显示', style: TextStyle(color: Colors.black54, fontSize: 12)),
+                        child: Text(
+                          '图片无法显示',
+                          style: TextStyle(color: Colors.black54, fontSize: 12),
+                        ),
                       ),
                     ),
             ),
@@ -101,7 +114,9 @@ class _CaptchaDialogState extends State<_CaptchaDialog> {
               focusNode: _focus,
               keyboardType: TextInputType.text,
               textCapitalization: TextCapitalization.characters,
-              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9]'))],
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9]')),
+              ],
               maxLength: 8,
               onSubmitted: (_) => _submit(),
               style: TextStyle(
@@ -114,7 +129,11 @@ class _CaptchaDialogState extends State<_CaptchaDialog> {
               decoration: InputDecoration(
                 hintText: '输入图中字符',
                 counterText: '',
-                hintStyle: TextStyle(letterSpacing: 0, fontSize: 14, color: AppTheme.textTertiary),
+                hintStyle: TextStyle(
+                  letterSpacing: 0,
+                  fontSize: 14,
+                  color: AppTheme.textTertiary,
+                ),
               ),
             ),
             const SizedBox(height: 18),

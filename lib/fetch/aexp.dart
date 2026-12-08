@@ -40,9 +40,9 @@ class AexpAdapter implements AcademicAdapter {
 
   @override
   Set<FetchCapability> get capabilities => {
-        // 实验课只在这套系统里，新教务不返回实验安排。
-        FetchCapability.timetable,
-      };
+    // 实验课只在这套系统里，新教务不返回实验安排。
+    FetchCapability.timetable,
+  };
 
   /// 学生课表页（需带 `currYearterm`）。
   static const String _timetablePath = '/teachn/teachnAction/index.action';
@@ -82,7 +82,10 @@ class AexpAdapter implements AcademicAdapter {
   }
 
   @override
-  Future<String?> currentTermLabel(AcademicSession session, Uri baseUrl) async => null;
+  Future<String?> currentTermLabel(
+    AcademicSession session,
+    Uri baseUrl,
+  ) async => null;
 
   @override
   Future<bool> isSessionAlive(AcademicSession session, Uri baseUrl) async {
@@ -91,7 +94,9 @@ class AexpAdapter implements AcademicAdapter {
         Uri.parse('${_origin(baseUrl)}$_shellPath'),
         followRedirects: true,
       );
-      if (res.body.contains('login.jsp') || res.body.contains('请输入用户名')) return false;
+      if (res.body.contains('login.jsp') || res.body.contains('请输入用户名')) {
+        return false;
+      }
       return res.isOk;
     } catch (_) {
       return false;
@@ -99,7 +104,7 @@ class AexpAdapter implements AcademicAdapter {
   }
 
   @override
-    @override
+  @override
   Future<FetchBundle> fetchAll(
     FetchContext ctx, {
     Semester? semester,
@@ -107,7 +112,10 @@ class AexpAdapter implements AcademicAdapter {
   }) async {
     final bundle = FetchBundle();
     final origin = _origin(ctx.account.baseUrl);
-    final province = Provenance(sourceId: ctx.account.id, fetchedAt: DateTime.now());
+    final province = Provenance(
+      sourceId: ctx.account.id,
+      fetchedAt: DateTime.now(),
+    );
     final baseSemId = semester?.id ?? _guessSemesterId();
     // 轻量同步只抓当前学期。
     final terms = full ? _enumerateTerms(baseSemId) : [baseSemId];
@@ -121,7 +129,11 @@ class AexpAdapter implements AcademicAdapter {
     // 只做第 1 步是不够的：票据换了，但 session 里没有学生身份，
     // 业务接口仍然判定为越权。
     ctx.report(0.05, '建立实验教务会话');
-    for (final path in const ['/swust/', '/aexp/stuIndex.jsp', '/aexp/stuLeft.jsp']) {
+    for (final path in const [
+      '/swust/',
+      '/aexp/stuIndex.jsp',
+      '/aexp/stuLeft.jsp',
+    ]) {
       try {
         await ctx.session.get(
           Uri.parse('$origin$path'),
@@ -163,31 +175,33 @@ class AexpAdapter implements AcademicAdapter {
     // pageNum 仍从 2 开始（pageNum=1 是无效值，会返回第 1 页内容）。
     String urlFor(int pageIndex, String term) => pageIndex == 0
         ? '$origin$_timetablePath'
-            '?currTeachCourseCode=%25&currWeek=%25&currYearterm=$term'
+              '?currTeachCourseCode=%25&currWeek=%25&currYearterm=$term'
         : '$origin$_timetablePath'
-            '?page.pageNum=${pageIndex + 1}&currTeachCourseCode=%25&currWeek=%25&currYearterm=$term';
+              '?page.pageNum=${pageIndex + 1}&currTeachCourseCode=%25&currWeek=%25&currYearterm=$term';
 
     for (final term in terms) {
       var totalPages = 1;
       const maxPages = 20;
-  
+
       for (var page = 0; page < totalPages && page < maxPages; page++) {
         ctx.report(0.15 + 0.75 * (page / maxPages), '读取实验课表 第${page + 1}页');
         final uri = Uri.parse(urlFor(page, term));
-  
+
         HttpResult res;
         try {
           res = await ctx.session.get(
             uri,
             followRedirects: true,
             headers: {
-              'Referer': page == 0 ? '$origin/aexp/stuLeft.jsp' : urlFor(page - 1, term),
+              'Referer': page == 0
+                  ? '$origin/aexp/stuLeft.jsp'
+                  : urlFor(page - 1, term),
             },
           );
         } catch (e) {
           throw FetchException('读取实验课表失败：$e', kind: FetchErrorKind.network);
         }
-  
+
         final body = res.body;
         if (body.contains('登录超时')) {
           throw FetchException('实验教务会话已失效（登录超时）', kind: FetchErrorKind.auth);
@@ -212,11 +226,11 @@ class AexpAdapter implements AcademicAdapter {
           });
           break;
         }
-  
+
         if (page == 0) {
           totalPages = _readTotalPages(body);
         }
-  
+
         final parsed = _parseTimetable(body, term, province);
         var added = 0;
         for (final co in parsed.$1) {
@@ -225,7 +239,7 @@ class AexpAdapter implements AcademicAdapter {
         for (final s in parsed.$2) {
           if (seen.add(s.id)) sessions.add(s);
         }
-  
+
         pages.add({
           'page': page,
           'url': uri.toString(),
@@ -235,10 +249,10 @@ class AexpAdapter implements AcademicAdapter {
           'pageSessions': parsed.$2.length,
           'totalSessions': sessions.length,
         });
-  
+
         // 这一页没有新条目说明到底了。
         if (added == 0 && page > 0) break;
-    }
+      }
     }
     bundle.courses.addAll(courses.values);
     bundle.sessions.addAll(sessions);
@@ -296,6 +310,7 @@ class AexpAdapter implements AcademicAdapter {
     }
     return out;
   }
+
   /// 从「第 1 页 / 共 2 页」里读出总页数。读不到时按 1 页处理。
   int _readTotalPages(String html) {
     final m = RegExp(r'共\s*(\d+)\s*页').firstMatch(html);
@@ -311,6 +326,7 @@ class AexpAdapter implements AcademicAdapter {
     }
     return 1;
   }
+
   /// 解析 `class="tablelist"` 的课表。
   ///
   /// 用 DOM 而不是正则：这个表格里 `<td>` 内部有嵌套标签和大量空白，
@@ -332,7 +348,8 @@ class AexpAdapter implements AcademicAdapter {
       var headIdx = -1;
       for (var i = 0; i < rows.length; i++) {
         final cells = rows[i].querySelectorAll('th');
-        if (cells.length >= 5 && normalizeText(cells.first.text).contains('课程')) {
+        if (cells.length >= 5 &&
+            normalizeText(cells.first.text).contains('课程')) {
           headIdx = i;
           break;
         }
@@ -388,22 +405,24 @@ class AexpAdapter implements AcademicAdapter {
           ),
         );
 
-        sessions.add(CourseSession(
-          // 必须把周次也放进 id：同一门课每周的实验项目不同，
-          // 少了周次就会被去重成一条（14 条实验只剩 7 条）。
-          id: 'aes-${stableId([courseId, '${slot.$4}', '${slot.$1}', '${slot.$2}', '${slot.$3}', place])}',
-          courseId: courseId,
-          semesterId: semesterId,
-          weekday: slot.$1,
-          startSlot: slot.$2,
-          endSlot: slot.$3,
-          weeks: {slot.$4},
-          location: _cleanLabPlace(place),
-          teacher: teacher.isEmpty ? null : teacher,
-          // 实验项目名就是这次课的具体内容，弹窗里要单独显示。
-          topic: project.isEmpty ? null : project,
-          provenance: province,
-        ));
+        sessions.add(
+          CourseSession(
+            // 必须把周次也放进 id：同一门课每周的实验项目不同，
+            // 少了周次就会被去重成一条（14 条实验只剩 7 条）。
+            id: 'aes-${stableId([courseId, '${slot.$4}', '${slot.$1}', '${slot.$2}', '${slot.$3}', place])}',
+            courseId: courseId,
+            semesterId: semesterId,
+            weekday: slot.$1,
+            startSlot: slot.$2,
+            endSlot: slot.$3,
+            weeks: {slot.$4},
+            location: _cleanLabPlace(place),
+            teacher: teacher.isEmpty ? null : teacher,
+            // 实验项目名就是这次课的具体内容，弹窗里要单独显示。
+            topic: project.isEmpty ? null : project,
+            provenance: province,
+          ),
+        );
       }
       if (sessions.isNotEmpty) break;
     }
@@ -457,24 +476,33 @@ class AexpAdapter implements AcademicAdapter {
     // 中文方位词只在后面紧跟数字时才算楼栋，不硬编码具体字。
     // 楼栋：中文方位词 + 1~2 位数字 + 可选字母后缀。
     // 「东11C227」里 C 必须保留——东11C 和东11 是两栋不同的楼。
-    final buildingCjk =
-        RegExp(r'([\u4e00-\u9fa5])(\d{1,2})([A-Za-z])?').firstMatch(t);
-    final buildingLatin = RegExp(r'\b([A-Za-z])(\d{1,2})([A-Za-z])?\b').firstMatch(t);
+    final buildingCjk = RegExp(
+      r'([\u4e00-\u9fa5])(\d{1,2})([A-Za-z])?',
+    ).firstMatch(t);
+    final buildingLatin = RegExp(
+      r'\b([A-Za-z])(\d{1,2})([A-Za-z])?\b',
+    ).firstMatch(t);
 
     String? buildingText;
     if (buildingLatin != null) {
-      buildingText = '${buildingLatin.group(1)!.toUpperCase()}'
+      buildingText =
+          '${buildingLatin.group(1)!.toUpperCase()}'
           '${buildingLatin.group(2)}${buildingLatin.group(3) ?? ''}';
     } else if (buildingCjk != null) {
-      buildingText = '${buildingCjk.group(1)}'
+      buildingText =
+          '${buildingCjk.group(1)}'
           '${buildingCjk.group(2)}${buildingCjk.group(3) ?? ''}';
     }
 
     // 房间号从楼栋之后开始找，避免把楼栋里的数字当房间号
-    final roomStart =
-        (buildingCjk?.end ?? buildingLatin?.end ?? 0).clamp(0, t.length);
+    final roomStart = (buildingCjk?.end ?? buildingLatin?.end ?? 0).clamp(
+      0,
+      t.length,
+    );
     final rest = t.substring(roomStart);
-    final room = RegExp(r'(\d{1,2}-\d{1,3}|\d{3,4})(?=[^\d]|$)').firstMatch(rest);
+    final room = RegExp(
+      r'(\d{1,2}-\d{1,3}|\d{3,4})(?=[^\d]|$)',
+    ).firstMatch(rest);
 
     final parts = <String>[];
     if (buildingText != null) parts.add(buildingText);
@@ -493,6 +521,7 @@ class AexpAdapter implements AcademicAdapter {
     // 也不要硬拼一个可能错误的短名。
     return t.length <= 12 ? t : '${t.substring(0, 12)}…';
   }
+
   /// 解析 `3周星期三7-8节` → (星期, 起始节, 结束节, 周次)。
   ///
   /// 注意这里是**单周单次**：`3周` 表示只在第 3 周上课，不是 1-3 周。
@@ -505,7 +534,16 @@ class AexpAdapter implements AcademicAdapter {
     final slots = RegExp(r'(\d+)-(\d+)节').firstMatch(t);
     if (week == null || day == null || slots == null) return null;
 
-    const dayMap = {'一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '日': 7, '天': 7};
+    const dayMap = {
+      '一': 1,
+      '二': 2,
+      '三': 3,
+      '四': 4,
+      '五': 5,
+      '六': 6,
+      '日': 7,
+      '天': 7,
+    };
     final weekday = dayMap[day.group(1)!];
     if (weekday == null) return null;
 
@@ -526,8 +564,7 @@ class AexpAdapter implements AcademicAdapter {
     String html,
     String semesterId,
     Provenance province,
-  ) =>
-      _parseTimetable(html, semesterId, province);
+  ) => _parseTimetable(html, semesterId, province);
 
   /// 暴露给单元测试：读取总页数。
   /// 构造课表分页请求地址。
@@ -537,12 +574,13 @@ class AexpAdapter implements AcademicAdapter {
   /// 当前学期的实验课被复制进了每个历史学期——就是「串学期」。
   String timetableUrlForTest(String origin, int pageIndex, String term) =>
       pageIndex == 0
-          ? '$origin$_timetablePath'
-              '?currTeachCourseCode=%25&currWeek=%25&currYearterm=$term'
-          : '$origin$_timetablePath'
-              '?page.pageNum=${pageIndex + 1}'
-              '&currTeachCourseCode=%25&currWeek=%25&currYearterm=$term';
+      ? '$origin$_timetablePath'
+            '?currTeachCourseCode=%25&currWeek=%25&currYearterm=$term'
+      : '$origin$_timetablePath'
+            '?page.pageNum=${pageIndex + 1}'
+            '&currTeachCourseCode=%25&currWeek=%25&currYearterm=$term';
   int readTotalPagesForTest(String html) => _readTotalPages(html);
+
   /// 暴露给单元测试：解析单条时间文本。
   (int, int, int, int)? parseLabTimeForTest(String text) => _parseLabTime(text);
   String _guessSemesterId() {
@@ -562,8 +600,13 @@ class AexpAdapter implements AcademicAdapter {
     final m = RegExp(r'(\d{4})-(\d{4})-(\d)').firstMatch(id);
     final year = m != null ? int.parse(m.group(1)!) : DateTime.now().year;
     final idx = m != null ? int.parse(m.group(3)!) : 1;
-    final name = '$year-${year + 1}学年'
-        '${idx == 1 ? '第一' : idx == 2 ? '第二' : '小学'}学期';
+    final name =
+        '$year-${year + 1}学年'
+        '${idx == 1
+            ? '第一'
+            : idx == 2
+            ? '第二'
+            : '小学'}学期';
 
     // 内置官方校历（经 campus_time 统一入口）
     final official = builtinTermOf(id);

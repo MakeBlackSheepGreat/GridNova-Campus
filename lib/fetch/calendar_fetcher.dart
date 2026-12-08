@@ -44,10 +44,10 @@ class CalendarTerm {
   final int weeks;
 
   Map<String, dynamic> toJson() => {
-        'id': semesterId,
-        'start': startDate.toIso8601String().substring(0, 10),
-        'weeks': weeks,
-      };
+    'id': semesterId,
+    'start': startDate.toIso8601String().substring(0, 10),
+    'weeks': weeks,
+  };
 
   static CalendarTerm? fromJson(Map<String, dynamic> json) {
     final id = json['id'] as String?;
@@ -117,8 +117,9 @@ class CalendarFetcher {
       if (res.statusCode != 200) return null;
       final html = utf8.decode(res.bodyBytes, allowMalformed: true);
       // 页面里附件形如 /_upload/article/files/xx/xx/xxx/xxx.pdf
-      final m = RegExp(r'''/_upload/article/files/[^"']+\.pdf''')
-          .firstMatch(html);
+      final m = RegExp(
+        r'''/_upload/article/files/[^"']+\.pdf''',
+      ).firstMatch(html);
       if (m == null) return null;
       final path = m.group(0)!;
       return Uri.parse(kCalendarPageUrl).resolve(path).toString();
@@ -149,7 +150,8 @@ class CalendarFetcher {
       // HEAD 不支持就退回 GET，下面会整体下载
     }
 
-    final unchanged = etag != null &&
+    final unchanged =
+        etag != null &&
         cachedEtag != null &&
         etag == cachedEtag &&
         (lastModified == null ||
@@ -267,11 +269,13 @@ List<CalendarTerm> parseCalendarPdf(Uint8List bytes) {
     //   秋季（calendarYear 是学年起始年）→ 2026-2027-1
     //   春季（calendarYear 是学年结束年）→ 2025-2026-2
     final idYear = idx == 1 ? calendarYear : calendarYear - 1;
-    out.add(CalendarTerm(
-      semesterId: '$idYear-${idYear + 1}-$idx',
-      startDate: start,
-      weeks: maxWeek,
-    ));
+    out.add(
+      CalendarTerm(
+        semesterId: '$idYear-${idYear + 1}-$idx',
+        startDate: start,
+        weeks: maxWeek,
+      ),
+    );
   }
 
   return out;
@@ -288,10 +292,7 @@ List<String> _contentStreams(Uint8List bytes) {
     final raw = bytes.sublist(start, end);
     String decoded;
     try {
-      decoded = latin1.decode(
-        ZLibDecoder().convert(raw),
-        allowInvalid: true,
-      );
+      decoded = latin1.decode(ZLibDecoder().convert(raw), allowInvalid: true);
     } catch (_) {
       continue;
     }
@@ -345,6 +346,7 @@ int? _maxYear(List<({double x, double y, String text})> items) {
   }
   return best == 0 ? null : best;
 }
+
 /// 把某一行（±10）内 x 相邻的块拼成一个数字。
 String _joinAdjacent(
   List<({double x, double y, String text})> items,
@@ -352,10 +354,11 @@ String _joinAdjacent(
   double xLo,
   double xHi,
 ) {
-  final seg = items
-      .where((e) => (e.y - y).abs() < 10 && e.x > xLo && e.x < xHi)
-      .toList()
-    ..sort((a, b) => a.x.compareTo(b.x));
+  final seg =
+      items
+          .where((e) => (e.y - y).abs() < 10 && e.x > xLo && e.x < xHi)
+          .toList()
+        ..sort((a, b) => a.x.compareTo(b.x));
   if (seg.isEmpty) return '';
 
   final buf = StringBuffer(seg.first.text);

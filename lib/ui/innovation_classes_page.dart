@@ -33,10 +33,14 @@ class _InnovationClassesPageState extends State<InnovationClassesPage> {
     final list = _query.trim().isEmpty
         ? kInnovationClasses
         : kInnovationClasses
-            .where((c) =>
-                c.name.toLowerCase().contains(_query.trim().toLowerCase()) ||
-                c.body.toLowerCase().contains(_query.trim().toLowerCase()))
-            .toList();
+              .where(
+                (c) =>
+                    c.name.toLowerCase().contains(
+                      _query.trim().toLowerCase(),
+                    ) ||
+                    c.body.toLowerCase().contains(_query.trim().toLowerCase()),
+              )
+              .toList();
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -66,22 +70,32 @@ class _InnovationClassesPageState extends State<InnovationClassesPage> {
                 decoration: InputDecoration(
                   isDense: true,
                   hintText: '搜索班级名称或内容',
-                  hintStyle: AppTheme.caption
-                      .copyWith(fontSize: 12, color: AppTheme.textTertiary),
-                  prefixIcon: Icon(Icons.search_rounded,
-                      size: 17, color: AppTheme.textTertiary),
+                  hintStyle: AppTheme.caption.copyWith(
+                    fontSize: 12,
+                    color: AppTheme.textTertiary,
+                  ),
+                  prefixIcon: Icon(
+                    Icons.search_rounded,
+                    size: 17,
+                    color: AppTheme.textTertiary,
+                  ),
                   prefixIconConstraints: const BoxConstraints(minWidth: 34),
                   suffixIcon: _query.isEmpty
                       ? null
                       : GestureDetector(
                           onTap: () => setState(() => _query = ''),
-                          child: Icon(Icons.close_rounded,
-                              size: 16, color: AppTheme.textTertiary),
+                          child: Icon(
+                            Icons.close_rounded,
+                            size: 16,
+                            color: AppTheme.textTertiary,
+                          ),
                         ),
                   filled: true,
                   fillColor: Theme.of(context).colorScheme.surfaceContainer,
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                     borderSide: BorderSide(color: AppTheme.outline),
@@ -121,10 +135,7 @@ class _InnovationClassesPageState extends State<InnovationClassesPage> {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 40),
                 child: Center(
-                  child: Text(
-                    '没有匹配「$_query」的班级',
-                    style: AppTheme.caption,
-                  ),
+                  child: Text('没有匹配「$_query」的班级', style: AppTheme.caption),
                 ),
               ),
           ],
@@ -180,8 +191,11 @@ class _AdmissionTile extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(Icons.open_in_new_rounded,
-                size: 16, color: AppTheme.accent.withValues(alpha: 0.7)),
+            Icon(
+              Icons.open_in_new_rounded,
+              size: 16,
+              color: AppTheme.accent.withValues(alpha: 0.7),
+            ),
           ],
         ),
       ),
@@ -245,8 +259,11 @@ class _ClassTile extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Icon(Icons.chevron_right_rounded,
-                  size: 18, color: AppTheme.textTertiary),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: AppTheme.textTertiary,
+              ),
             ],
           ),
         ),
@@ -281,9 +298,7 @@ class InnovationClassDetailPage extends StatelessWidget {
             Breakpoint.of(context).pagePadding,
             40,
           ),
-          children: [
-            for (final p in item.paragraphs) _Paragraph(text: p),
-          ],
+          children: [for (final p in item.paragraphs) _Paragraph(text: p)],
         ),
       ),
     );
@@ -316,10 +331,25 @@ class _Paragraph extends StatelessWidget {
   /// 「臧红彬」是正文的人名，按字数切会把它算进标题。
   /// 这七个小节是教务处页面的固定结构，直接列出来。
   static const _titles = [
-    '负责人介绍', '负责人简介', '班级简介', '班级概况', '师资团队',
-    '师资队伍', '专业融合', '学科交叉', '招生方式', '招生对象',
-    '选拔方式', '培养模式', '培养方案', '特色活动及成效',
-    '特色活动', '建设成效', '取得成效', '联系方式', '其他',
+    '负责人介绍',
+    '负责人简介',
+    '班级简介',
+    '班级概况',
+    '师资团队',
+    '师资队伍',
+    '专业融合',
+    '学科交叉',
+    '招生方式',
+    '招生对象',
+    '选拔方式',
+    '培养模式',
+    '培养方案',
+    '特色活动及成效',
+    '特色活动',
+    '建设成效',
+    '取得成效',
+    '联系方式',
+    '其他',
   ];
 
   /// 标题部分（「一、负责人介绍」），标题与正文粘连时只取前面。

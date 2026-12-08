@@ -7,7 +7,6 @@
 ///     符合 SWUST「五讲次、每讲次两节」的实际节奏。
 library;
 
-
 import 'dart:io';
 import 'dart:ui' show ImageFilter;
 
@@ -42,6 +41,7 @@ import 'widgets/week_header.dart';
 /// 周日那一列之前紧贴屏幕边缘，看起来挤。留 2px 让整块课表「透口气」，
 /// 同时保证格子不会因为浮点误差被裁掉最后一条边。
 const double kTimetableRightInset = 2.0;
+
 class TimetablePage extends StatefulWidget {
   const TimetablePage({super.key});
 
@@ -196,7 +196,8 @@ class _TimetablePageState extends State<TimetablePage>
     // 周次标签却显示第 14 周」——必须手动滑一下才对。
     //
     // 用 postFrameCallback 是因为 build 期间不能改 controller 位置。
-    final needsSync = state.hasTimetable &&
+    final needsSync =
+        state.hasTimetable &&
         (state.selectedWeek != _lastSyncedWeek ||
             semester?.id != _lastSyncedSemesterId);
     if (needsSync) {
@@ -215,24 +216,29 @@ class _TimetablePageState extends State<TimetablePage>
       if (authenticated && hasEnabledSource) {
         // 区分「首次使用」和「切到历史学期但那个学期没数据」。
         // 后者不需要重新登录，同步也只会取当前学期。
-        final hasOtherData = state.repository?.document.sessions.isNotEmpty ?? false;
+        final hasOtherData =
+            state.repository?.document.sessions.isNotEmpty ?? false;
         final historical = hasOtherData && state.semesters.length > 1;
 
         return EmptyState(
-          icon: historical ? Icons.event_busy_outlined : Icons.cloud_download_outlined,
+          icon: historical
+              ? Icons.event_busy_outlined
+              : Icons.cloud_download_outlined,
           title: historical ? '这个学期没有课表' : '还没有课表数据',
           message: historical
               ? '「${semester?.name ?? '该学期'}」没有抓取到课程。\n\n'
-                  '同步只取当前学期，历史学期需要在那个学期同步过才有数据。'
+                    '同步只取当前学期，历史学期需要在那个学期同步过才有数据。'
               : '已通过统一身份认证。点下面的按钮抓取一次，'
-                  '课表、成绩、考试会一起取回来。\n\n'
-                  '数据保存在本机，之后打开应用不需要联网。',
+                    '课表、成绩、考试会一起取回来。\n\n'
+                    '数据保存在本机，之后打开应用不需要联网。',
           actionLabel: state.busy ? '正在同步…' : '立即同步',
           onAction: state.busy ? null : () => _syncNow(context, state),
           secondaryLabel: historical ? '换个学期看看' : '管理数据源',
           onSecondary: historical
               ? () {
-                  final other = state.semesters.where((s) => s.id != semester?.id);
+                  final other = state.semesters.where(
+                    (s) => s.id != semester?.id,
+                  );
                   if (other.isNotEmpty) state.selectSemester(other.first.id);
                 }
               : () => _goToSources(context),
@@ -243,7 +249,8 @@ class _TimetablePageState extends State<TimetablePage>
         return EmptyState(
           icon: Icons.toggle_on_outlined,
           title: '还没有启用数据源',
-          message: '已登录统一身份认证，但没有任何教务系统被打开。\n\n'
+          message:
+              '已登录统一身份认证，但没有任何教务系统被打开。\n\n'
               '到「数据源」页把新教务系统（或老教务系统）的开关打开。',
           actionLabel: '去启用数据源',
           onAction: () => _goToSources(context),
@@ -253,7 +260,8 @@ class _TimetablePageState extends State<TimetablePage>
       return EmptyState(
         icon: Icons.person_outline_rounded,
         title: '还没有登录',
-        message: '学校所有教务系统共用同一套统一身份认证。\n\n'
+        message:
+            '学校所有教务系统共用同一套统一身份认证。\n\n'
             '用手机号验证一次，之后课表、成绩、考试都能一起同步。',
         actionLabel: '手机号登录',
         onAction: () => _goToSources(context),
@@ -334,28 +342,29 @@ class _TimetablePageState extends State<TimetablePage>
                 child: AnimatedSlide(
                   duration: scaleDuration(const Duration(milliseconds: 200)),
                   curve: Curves.easeOutCubic,
-                  offset: state.immersive ? const Offset(0, -1.05) : Offset.zero,
+                  offset: state.immersive
+                      ? const Offset(0, -1.05)
+                      : Offset.zero,
                   child: WeekHeader(
-                        semester: semester,
-                        week: week,
-                        currentWeek: state.currentWeek,
-                        totalWeeks: state.totalWeeks,
-                        onWeekSelected: (w) => _jumpTo(w, state),
-                        onPrev: () => _jumpTo(week - 1, state),
-                        onNext: () => _jumpTo(week + 1, state),
-                        onToday: () => _goToToday(state),
-                        semesters: state.semesters,
-                        onSemesterSelected: state.selectSemester,
-                        onOpenStyle: () =>
-                            showTimetableSettingsPage(context),
-                        onCreateEvent: () => showEventEditor(
-                          context,
-                          date: semester?.dateOf(week, 1) ?? DateTime.now(),
-                        ),
-                        onTransfer: () => showTimetableTransfer(context),
-                      ),
-                      ),
+                    semester: semester,
+                    week: week,
+                    currentWeek: state.currentWeek,
+                    totalWeeks: state.totalWeeks,
+                    onWeekSelected: (w) => _jumpTo(w, state),
+                    onPrev: () => _jumpTo(week - 1, state),
+                    onNext: () => _jumpTo(week + 1, state),
+                    onToday: () => _goToToday(state),
+                    semesters: state.semesters,
+                    onSemesterSelected: state.selectSemester,
+                    onOpenStyle: () => showTimetableSettingsPage(context),
+                    onCreateEvent: () => showEventEditor(
+                      context,
+                      date: semester?.dateOf(week, 1) ?? DateTime.now(),
                     ),
+                    onTransfer: () => showTimetableTransfer(context),
+                  ),
+                ),
+              ),
               SizedBox(
                 height: 34,
                 child: Row(
@@ -368,7 +377,10 @@ class _TimetablePageState extends State<TimetablePage>
                     SizedBox(
                       width: gutterWidth,
                       child: _TodayChip(
-                        show: week != (state.realWeekInActiveSemester ?? state.currentWeek),
+                        show:
+                            week !=
+                            (state.realWeekInActiveSemester ??
+                                state.currentWeek),
                         onTap: () => _goToToday(state),
                       ),
                     ),
@@ -475,7 +487,7 @@ class _TimetablePageState extends State<TimetablePage>
                     bgBlur: state.backgroundImageBlur,
                     showWeekend: showWeekend,
                     todayColumn: _todayColumn(showWeekend),
-  onToday: () => _goToToday(state),
+                    onToday: () => _goToToday(state),
                     buildBlocks: (w, sh, wd) => _buildBlocks(
                       state: state,
                       schedule: schedule,
@@ -489,8 +501,8 @@ class _TimetablePageState extends State<TimetablePage>
                 },
               ),
             ),
-            ),
           ),
+        ),
       ],
     );
   }
@@ -579,46 +591,59 @@ class _TimetablePageState extends State<TimetablePage>
         final left = (day - 1) * colWidth + gap;
         final width = colWidth - gap * 2;
 
-        blocks.add(Positioned(
-          left: left,
-          top: top,
-          width: width,
-          height: height,
-          // RepaintBoundary 把每个课程块隔成独立图层：
-          // 横向翻页时只有新滑入的那一列重绘，已渲染的格子
-          // 直接复用缓存的图层。一周 20+ 个块，省下来的重绘很可观。
-          child: RepaintBoundary(
-            child: Padding(
-              padding: const EdgeInsets.all(1.5),
-            child: items.length > 1
-              ? StackedBlock(
-                  items: items,
-                  onTap: (i) => _openDetail(context, state, items[i].$1, items[i].$2),
-                  // 字号跟随设置：之前这里不传，重课堆叠用了写死的 9.5/8，
-                  // 于是同一屏里有的格子字号跟手，有的不跟。
-                  nameFontSize: state.courseFontSize,
-                  locationFontSize: state.locationFontSize,
-                )
-              : CourseBlock(
-                  session: first,
-                  course: items.first.$1,
-                  dense: height < 52,
-                  nameFontSize: state.courseFontSize,
-                  locationFontSize: state.locationFontSize,
-                  showLocation: state.showLocation,
-                  opacity: state.cardOpacity,
-                  centerContent: state.centerCardContent,
-                  locationOnOwnLine: state.locationOnOwnLine,
-                  borderWidth: state.cardBorderWidth,
-                  // 长按快捷菜单：由「交互 → 长按快捷菜单」控制
-                  onLongPress: state.longPressMenu
-                      ? () => _showQuickMenu(
-                            context, state, items.first.$1, first)
-                      : null,
-                  onTap: () => _openDetail(context, state, items.first.$1, first),
-                ),
+        blocks.add(
+          Positioned(
+            left: left,
+            top: top,
+            width: width,
+            height: height,
+            // RepaintBoundary 把每个课程块隔成独立图层：
+            // 横向翻页时只有新滑入的那一列重绘，已渲染的格子
+            // 直接复用缓存的图层。一周 20+ 个块，省下来的重绘很可观。
+            child: RepaintBoundary(
+              child: Padding(
+                padding: const EdgeInsets.all(1.5),
+                child: items.length > 1
+                    ? StackedBlock(
+                        items: items,
+                        onTap: (i) => _openDetail(
+                          context,
+                          state,
+                          items[i].$1,
+                          items[i].$2,
+                        ),
+                        // 字号跟随设置：之前这里不传，重课堆叠用了写死的 9.5/8，
+                        // 于是同一屏里有的格子字号跟手，有的不跟。
+                        nameFontSize: state.courseFontSize,
+                        locationFontSize: state.locationFontSize,
+                      )
+                    : CourseBlock(
+                        session: first,
+                        course: items.first.$1,
+                        dense: height < 52,
+                        nameFontSize: state.courseFontSize,
+                        locationFontSize: state.locationFontSize,
+                        showLocation: state.showLocation,
+                        opacity: state.cardOpacity,
+                        centerContent: state.centerCardContent,
+                        locationOnOwnLine: state.locationOnOwnLine,
+                        borderWidth: state.cardBorderWidth,
+                        // 长按快捷菜单：由「交互 → 长按快捷菜单」控制
+                        onLongPress: state.longPressMenu
+                            ? () => _showQuickMenu(
+                                context,
+                                state,
+                                items.first.$1,
+                                first,
+                              )
+                            : null,
+                        onTap: () =>
+                            _openDetail(context, state, items.first.$1, first),
+                      ),
+              ),
+            ),
           ),
-        )));
+        );
       }
     }
 
@@ -627,18 +652,20 @@ class _TimetablePageState extends State<TimetablePage>
     // 考试只在特定某一天，不像课程按周重复。这里把「第 N 周、周几」
     // 匹配上的考试画成一个小卡片，位置落在它开考的那一节。
     if (state.showExamInTimetable) {
-      blocks.addAll(_buildExamBlocks(
-      state: state,
-      schedule: schedule,
-      week: week,
-      days: days,
-      slotHeight: slotHeight,
-      bandGap: bandGap,
-        colWidth: colWidth,
-      ));
+      blocks.addAll(
+        _buildExamBlocks(
+          state: state,
+          schedule: schedule,
+          week: week,
+          days: days,
+          slotHeight: slotHeight,
+          bandGap: bandGap,
+          colWidth: colWidth,
+        ),
+      );
     }
 
-        // ── 自建日程 ──
+    // ── 自建日程 ──
     //
     // 日程按「具体时间」存（14:30-15:20），课表按「节次」排，
     // 这里把时间换算成覆盖到的节次范围。
@@ -675,24 +702,26 @@ class _TimetablePageState extends State<TimetablePage>
           final top = slotOffset(firstSlot, slotHeight, bandGap);
           final bottom = slotOffset(lastSlot + 1, slotHeight, bandGap);
           final gap = state.columnGap;
-          blocks.add(Positioned(
-            left: (day - 1) * colWidth + gap,
-            top: top,
-            width: colWidth - gap * 2,
-            height: bottom - top,
-            child: Padding(
-              padding: const EdgeInsets.all(1.5),
-              child: _EventBlock(
-                event: ev,
-                onTap: () => showEventEditor(context, existing: ev),
+          blocks.add(
+            Positioned(
+              left: (day - 1) * colWidth + gap,
+              top: top,
+              width: colWidth - gap * 2,
+              height: bottom - top,
+              child: Padding(
+                padding: const EdgeInsets.all(1.5),
+                child: _EventBlock(
+                  event: ev,
+                  onTap: () => showEventEditor(context, existing: ev),
+                ),
               ),
             ),
-          ));
+          );
         }
       }
     }
 
-return blocks;
+    return blocks;
   }
 
   /// 把当周的考试画成课表格子里的卡片。
@@ -736,27 +765,29 @@ return blocks;
       final top = slotOffset(slot, slotHeight, bandGap);
       final bottom = slotOffset(slot + span, slotHeight, bandGap);
       final gap = state.columnGap;
-      out.add(Positioned(
-        left: (day - 1) * colWidth + gap,
-        top: top,
-        width: colWidth - gap * 2,
-        height: bottom - top,
-        // 与课程块一致：间隙靠 Padding 制造，不影响 Positioned 边界
-        child: Padding(
-          padding: const EdgeInsets.all(1.5),
-          child: ExamBlock(
-            exam: e,
-            onTap: () => _openExamDetail(context, e),
-            // 与课程格子用完全相同的参数，只多一个「考试」角标。
-            nameFontSize: state.courseFontSize,
-            locationFontSize: state.locationFontSize,
-            opacity: state.cardOpacity,
-            borderWidth: state.cardBorderWidth,
-            centerContent: state.centerCardContent,
-            colorSeed: e.courseName.hashCode,
+      out.add(
+        Positioned(
+          left: (day - 1) * colWidth + gap,
+          top: top,
+          width: colWidth - gap * 2,
+          height: bottom - top,
+          // 与课程块一致：间隙靠 Padding 制造，不影响 Positioned 边界
+          child: Padding(
+            padding: const EdgeInsets.all(1.5),
+            child: ExamBlock(
+              exam: e,
+              onTap: () => _openExamDetail(context, e),
+              // 与课程格子用完全相同的参数，只多一个「考试」角标。
+              nameFontSize: state.courseFontSize,
+              locationFontSize: state.locationFontSize,
+              opacity: state.cardOpacity,
+              borderWidth: state.cardBorderWidth,
+              centerContent: state.centerCardContent,
+              colorSeed: e.courseName.hashCode,
+            ),
           ),
         ),
-      ));
+      );
     }
     return out;
   }
@@ -877,11 +908,17 @@ return blocks;
     );
   }
 
-  void _openDetail(BuildContext context, AppState state, Course course, CourseSession session) {
+  void _openDetail(
+    BuildContext context,
+    AppState state,
+    Course course,
+    CourseSession session,
+  ) {
     HapticFeedback.selectionClick();
     final week = state.selectedWeek;
     // 找出同一门课的其他时段，方便学生看清"这门课这周还有哪几节"。
-    final siblings = state.sessionsAt(session.weekday)
+    final siblings = state
+        .sessionsAt(session.weekday)
         .where((s) => s.courseId == course.id && s.id != session.id)
         .toList();
     final sameCourseOtherDays = <CourseSession>[];
@@ -920,7 +957,8 @@ return blocks;
     }
     final groups = <_SlotGroup>[];
     for (final entry in map.entries) {
-      final list = entry.value..sort((a, b) => a.startSlot.compareTo(b.startSlot));
+      final list = entry.value
+        ..sort((a, b) => a.startSlot.compareTo(b.startSlot));
       groups.add(_SlotGroup(list));
     }
     groups.sort((a, b) => a.startSlot.compareTo(b.startSlot));
@@ -975,7 +1013,6 @@ class _WeekPage extends StatelessWidget {
   /// PageView 的实时横向位移，用于把时间栏反向平移固定住。
   final ValueListenable<double> shift;
 
-
   /// 节次总数。用于在 LayoutBuilder 里按真实可用高度重算每节高度。
   final int slotCount;
 
@@ -991,7 +1028,7 @@ class _WeekPage extends StatelessWidget {
   final double bgBlur;
   final bool showWeekend;
   final List<Widget> Function(int week, double slotHeight, double width)
-      buildBlocks;
+  buildBlocks;
   final int? todayColumn;
 
   /// 点时间栏顶部「本周」时回到当前周。
@@ -1054,38 +1091,36 @@ class _WeekPage extends StatelessWidget {
         // 注意要减掉 kTimetableRightInset：外层 Padding(right: inset)
         // 会让 Row 的可用宽度变成 maxWidth - inset，
         // 所以 realWidth 必须用同一个值，否则又会对不齐。
-        final realWidth =
-            (box.maxWidth - gutterWidth - kTimetableRightInset).clamp(0.0, 1e6);
+        final realWidth = (box.maxWidth - gutterWidth - kTimetableRightInset)
+            .clamp(0.0, 1e6);
 
         return Padding(
           // 右侧留白：给整块课表留出 2px，周日列不贴屏幕边缘。
           // 放在 Row 外面，这样内部宽度计算不受影响。
           padding: const EdgeInsets.only(right: kTimetableRightInset),
           child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 时间栏固定：用 Transform 反向平移抵消 PageView 的滑动。
-            SizedBox(
-              width: gutterWidth,
-              height: total,
-              child: ValueListenableBuilder<double>(
-                valueListenable: shift,
-                builder: (context, dx, child) => Transform.translate(
-                  offset: Offset(dx, 0),
-                  child: child,
-                ),
-                child: SlotGutter(
-                  schedule: schedule,
-                  slotHeight: h,
-                  bandGap: bandGap,
-                  showTime: showTimeInGutter,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 时间栏固定：用 Transform 反向平移抵消 PageView 的滑动。
+              SizedBox(
+                width: gutterWidth,
+                height: total,
+                child: ValueListenableBuilder<double>(
+                  valueListenable: shift,
+                  builder: (context, dx, child) =>
+                      Transform.translate(offset: Offset(dx, 0), child: child),
+                  child: SlotGutter(
+                    schedule: schedule,
+                    slotHeight: h,
+                    bandGap: bandGap,
+                    showTime: showTimeInGutter,
+                  ),
                 ),
               ),
-            ),
-            Expanded(
-              child: SizedBox(
-                height: total,
+              Expanded(
                 child: SizedBox(
+                  height: total,
+                  child: SizedBox(
                     width: realWidth,
                     height: total,
                     child: Stack(
@@ -1164,10 +1199,7 @@ class _TimetableBackground extends StatelessWidget {
     }
 
     return IgnorePointer(
-      child: Opacity(
-        opacity: opacity.clamp(0.0, 1.0),
-        child: img,
-      ),
+      child: Opacity(opacity: opacity.clamp(0.0, 1.0), child: img),
     );
   }
 }
@@ -1295,10 +1327,7 @@ class _EventBlock extends StatelessWidget {
         decoration: BoxDecoration(
           color: accent.withValues(alpha: 0.10),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: accent.withValues(alpha: 0.55),
-            width: 1.2,
-          ),
+          border: Border.all(color: accent.withValues(alpha: 0.55), width: 1.2),
         ),
         padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),
         child: Column(
