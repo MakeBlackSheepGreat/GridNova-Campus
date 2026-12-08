@@ -69,8 +69,19 @@ def main() -> int:
     idxs = parse_range(args.pages, doc.page_count)
     ocr = RapidOCR()
     pages = {}
+    out = args.out or (os.path.splitext(args.pdf)[0] + ".ocr.json")
 
-    print(f"共 {doc.page_count} 页，本次处理 {len(idxs)} 页")
+    def flush():
+        # 边跑边落盘：563 页要 45 分钟，中途崩了或被杀，前面白做。
+        with open(out, "w", encoding="utf-8") as f:
+            json.dump(
+                {"pdf": os.path.basename(args.pdf), "pages": pages},
+                f,
+                ensure_ascii=False,
+                indent=1,
+            )
+
+    print(f"共 {doc.page_count} 页，本次处理 {len(idxs)} 页", flush=True)
     t0 = time.time()
     for n, i in enumerate(idxs, 1):
         pix = doc[i].get_pixmap(matrix=pymupdf.Matrix(args.zoom, args.zoom))
@@ -82,14 +93,14 @@ def main() -> int:
         res, _ = ocr(img)
         pages[str(i + 1)] = [t for _, t, _ in (res or [])]
         if n % 10 == 0 or n == len(idxs):
+            flush()
             el = time.time() - t0
-            print(f"  {n}/{len(idxs)}  已用 {el:.0f}s  预计剩余 {el / n * (len(idxs) - n):.0f}s")
+            print(
+                f"  {n}/{len(idxs)}  已用 {el:.0f}s  预计剩余 {el / n * (len(idxs) - n):.0f}s",
+                flush=True,
+            )
     doc.close()
-
-    out = args.out or (os.path.splitext(args.pdf)[0] + ".ocr.json")
-    with open(out, "w", encoding="utf-8") as f:
-        json.dump({"pdf": os.path.basename(args.pdf), "pages": pages}, f,
-                  ensure_ascii=False, indent=1)
+    flush()
     print("写入", out)
     return 0
 
