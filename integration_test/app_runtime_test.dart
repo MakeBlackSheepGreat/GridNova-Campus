@@ -160,7 +160,17 @@ void main() {
     await tester.tap(entry);
     await settle(tester);
 
-    // 五个工具名应该都列出来。
+    // 工具清单在页面中部。真机上 4 条一口气都看得见，但 CI 的模拟器是
+    // 另一套屏幕尺寸——那边直接断言会 0 命中，所以先滚几屏。
+    final toolList = find.byType(ListView);
+    if (toolList.evaluate().isNotEmpty) {
+      for (var i = 0; i < 6; i++) {
+        if (find.text('calendar_free_slots').evaluate().isNotEmpty) break;
+        await tester.drag(toolList.first, const Offset(0, -260));
+        await settle(tester);
+      }
+    }
+
     for (final tool in ['calendar_create', 'calendar_free_slots']) {
       expect(find.text(tool), findsWidgets, reason: 'MCP 页缺 $tool');
     }
