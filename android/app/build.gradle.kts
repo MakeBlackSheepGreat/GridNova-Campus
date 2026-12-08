@@ -45,16 +45,7 @@ if (keystorePropertiesFile.exists()) {
 // file() 相对于「模块目录」，在某些 Gradle 配置阶段解析会失败；
 // rootProject.file() 是显式的、稳定的。
 val bundledKeystore = rootProject.file("app/gridnova-release.keystore")
-// 只有「keystore 存在」还不够——口令拿不到同样签不了。
-val hasReleaseKeystore = keystorePropertiesFile.exists() ||
-    (bundledKeystore.exists() &&
-        !bundledStorePassword.isNullOrEmpty() &&
-        !bundledKeyAlias.isNullOrEmpty())
 
-// 构建时打印一次，方便排查「为什么还是 debug 签名」
-println("[signing] key.properties=${keystorePropertiesFile.exists()} " +
-        "bundled=${bundledKeystore.exists()} path=${bundledKeystore.absolutePath} " +
-        "→ ${if (hasReleaseKeystore) "release" else "debug"}")
 
 // 内置 keystore 的口令与别名。
 //
@@ -74,6 +65,22 @@ val bundledStorePassword: String? =
 val bundledKeyAlias: String? =
     System.getenv("GRIDNOVA_KEY_ALIAS")
         ?: (keystoreProperties["keyAlias"] as String?)
+
+// 只有「keystore 存在」还不够——口令拿不到同样签不了。
+//
+// 顺序要紧：Kotlin 脚本的顶层声明是按出现顺序求值的，
+// 这里引用上面的 bundledStorePassword，放到前面会报
+// 「must be initialized」。
+val hasReleaseKeystore = keystorePropertiesFile.exists() ||
+    (bundledKeystore.exists() &&
+        !bundledStorePassword.isNullOrEmpty() &&
+        !bundledKeyAlias.isNullOrEmpty())
+
+// 构建时打印一次，方便排查「为什么还是 debug 签名」。
+// 放在最后：它要用上面三个值，提前会报 must be initialized。
+println("[signing] key.properties=${keystorePropertiesFile.exists()} " +
+        "bundled=${bundledKeystore.exists()} path=${bundledKeystore.absolutePath} " +
+        "→ ${if (hasReleaseKeystore) "release" else "debug"}")
 
 android {
     namespace = "cn.gridnova.campus"
