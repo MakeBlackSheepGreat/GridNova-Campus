@@ -112,22 +112,43 @@ def main() -> int:
     pages = data["pages"]
 
     # 1) 先标出每个专业的起始页
+    # 两种页首：
+    #   大类页  p7   「计算机类本科人才培养方案」
+    #   专业页  p10  「计算机类本科人才培养方案」/「3.1软件工程专业」
+    #
+    # 只有一个专业的大类直接就是大类页（p68「医学影像技术专业本科人才培养
+    # 方案」），所以两种都要当锚点，否则从会计学到环境设计那一百多页全归
+    # 给会计学。
     heads = []
     for pno in sorted(pages, key=int):
+        head_lines = pages[pno][:3]
         got = False
-        for ln in pages[pno][:8]:
-            for pat, grp in ((HEAD, 1), (BIG, 2)):
-                m = pat.match(ln)
-                if not m:
-                    continue
-                name = m.group(grp)
-                if any(s in name for s in HEAD_STOP):
-                    continue
-                heads.append((int(pno), name))
-                got = True
-                break
-            if got:
-                break
+
+        # 先看有没有「X.X XX专业」这种专业级标题
+        for ln in head_lines:
+            m = HEAD.match(ln)
+            if not m:
+                continue
+            name = m.group(1)
+            if any(s in name for s in HEAD_STOP):
+                continue
+            heads.append((int(pno), name))
+            got = True
+            break
+        if got:
+            continue
+
+        # 再看大类页：「XX类本科人才培养方案」「医学影像技术专业本科人才培养方案」
+        for ln in head_lines:
+            if "本科人才培养方案" not in ln:
+                continue
+            name = ln.split("本科人才培养方案")[0].strip()
+            if not name or len(name) < 2 or len(name) > 20:
+                continue
+            if any(s in name for s in HEAD_STOP):
+                continue
+            heads.append((int(pno), name))
+            break
 
     # 2) 逐页解析课程，归属到最近的那个专业
     courses = []
