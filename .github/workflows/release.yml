@@ -224,15 +224,37 @@ jobs:
       - name: 在模拟器上跑运行时测试
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 33
+          # 配置往「轻」了调。
+          #
+          # 之前用 api 33 + pixel_6，跑测试中途模拟器会自己断掉，报
+          # `could not connect to TCP port 5554: Connection refused`——
+          # 六分钟里挂两次，十次里成两次。换成更小的镜像和机型，
+          # 并且显式给足内存。
+          api-level: 31
           target: google_apis
           arch: x86_64
-          profile: pixel_6
+          profile: pixel_5
           disable-animations: true
           # 冷启动 + 装包 + 跑测试，给足时间。
           emulator-boot-timeout: 1200
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          emulator-options: >-
+            -no-snapshot-save -no-window -gpu swiftshader_indirect
+            -noaudio -no-boot-anim -memory 4096 -no-metrics
           script: flutter test integration_test/app_runtime_test.dart -d emulator-5554
+      # 失败时把 logcat 和界面留下，下次不用猜是模拟器挂了还是代码挂了。
+      - name: 收集诊断
+        if: failure()
+        run: |
+          mkdir -p diag
+          adb logcat -d > diag/logcat.txt 2>&1 || true
+          adb exec-out screencap -p > diag/screen.png 2>&1 || true
+          adb devices -l > diag/devices.txt 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: runtime-diagnostics
+          path: diag/
+          if-no-files-found: ignore
 
   # ── 聚合门：下游只认这一个 ────────────────────────────────
   #
