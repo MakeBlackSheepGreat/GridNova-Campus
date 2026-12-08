@@ -19495,6 +19495,955 @@
    "credits": 184.0
   },
   {
+   "file": "医学影像技术专业本科人才培养方案（2024版）.pdf",
+   "major": "医学影像技术",
+   "version": "2024版",
+   "pages": 17,
+   "courses": [
+    {
+     "code": "XG160010",
+     "name": "入学教育",
+     "credits": 0.5,
+     "hours": 8,
+     "semester": 2
+    },
+    {
+     "code": "XG240010",
+     "name": "大学生心理健康教育",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 3
+    },
+    {
+     "code": "GF190010",
+     "name": "军事理论",
+     "credits": 0.5,
+     "hours": 36,
+     "semester": null
+    },
+    {
+     "code": "BW190010",
+     "name": "军事技能训练",
+     "credits": 0.5,
+     "hours": 112,
+     "semester": null
+    },
+    {
+     "code": "MY160360",
+     "name": "中国近现代史纲要",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 6
+    },
+    {
+     "code": "MY220010",
+     "name": "思想道德与法治",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 7
+    },
+    {
+     "code": "MY220020",
+     "name": "马克思主义基本原理",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 8
+    },
+    {
+     "code": "MY160280",
+     "name": "思想政治理论课实践教学",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 9
+    },
+    {
+     "code": "MY220040",
+     "name": "毛泽东思想和中国特色社会主义理",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 10
+    },
+    {
+     "code": "MY220030",
+     "name": "习近平新时代中国特色社会主义思",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 11
+    },
+    {
+     "code": "MY190011",
+     "name": "形势与政策1",
+     "credits": 0.25,
+     "hours": 8,
+     "semester": 12
+    },
+    {
+     "code": "MY190012",
+     "name": "形势与政策2",
+     "credits": 0.25,
+     "hours": 8,
+     "semester": 2
+    },
+    {
+     "code": "MY190013",
+     "name": "形势与政策3",
+     "credits": 0.25,
+     "hours": 8,
+     "semester": 3
+    },
+    {
+     "code": "MY190014",
+     "name": "形势与政策4",
+     "credits": 0.25,
+     "hours": 8,
+     "semester": 4
+    },
+    {
+     "code": "MY190015",
+     "name": "形势与政策5",
+     "credits": 0.25,
+     "hours": 8,
+     "semester": 1
+    },
+    {
+     "code": "MY190016",
+     "name": "形势与政策6",
+     "credits": 0.25,
+     "hours": 8,
+     "semester": 6
+    },
+    {
+     "code": "MY190017",
+     "name": "形势与政策7",
+     "credits": 0.25,
+     "hours": 8,
+     "semester": 7
+    },
+    {
+     "code": "MY190018",
+     "name": "形势与政策8",
+     "credits": 0.25,
+     "hours": 8,
+     "semester": 8
+    },
+    {
+     "code": "TY241001",
+     "name": "大学体育1—运动基础",
+     "credits": 1.0,
+     "hours": 28,
+     "semester": 1
+    },
+    {
+     "code": "WY160372",
+     "name": "综合英语2",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 2
+    },
+    {
+     "code": "WY160203",
+     "name": "综合英语3",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 3
+    },
+    {
+     "code": "WY160104",
+     "name": "综合英语4",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 4
+    },
+    {
+     "code": "JK240661",
+     "name": "计算素养1",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 1
+    },
+    {
+     "code": "JW190010",
+     "name": "创新创业基础",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 4
+    },
+    {
+     "code": "LX240020",
+     "name": "工程数学",
+     "credits": 5.0,
+     "hours": 80,
+     "semester": 2
+    },
+    {
+     "code": "LX240031",
+     "name": "大学物理B1（偏电磁学）",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 3
+    },
+    {
+     "code": "LX190101",
+     "name": "大学物理实验B1",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 4
+    },
+    {
+     "code": "JK160880",
+     "name": "系统解剖学",
+     "credits": 5.0,
+     "hours": 80,
+     "semester": 2
+    },
+    {
+     "code": "JK190910",
+     "name": "生理学",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 2
+    },
+    {
+     "code": "SM192440",
+     "name": "生物化学与分子生物学",
+     "credits": 4.0,
+     "hours": 64,
+     "semester": 2
+    },
+    {
+     "code": "JK240610",
+     "name": "Python 程序设计",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 8
+    },
+    {
+     "code": "JK190260",
+     "name": "病理学",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 3
+    },
+    {
+     "code": "JK240730",
+     "name": "临床医学概论",
+     "credits": 4.5,
+     "hours": 72,
+     "semester": 10
+    },
+    {
+     "code": "ZJ240010",
+     "name": "大学生职业生涯规划与就业指导",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 11
+    },
+    {
+     "code": "XG230010",
+     "name": null,
+     "credits": 3.0,
+     "hours": null,
+     "semester": null
+    },
+    {
+     "code": "JK161050",
+     "name": "医学影像技术专业导论",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 2
+    },
+    {
+     "code": "JK161310",
+     "name": "医学影像技术专业认知实习",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 3
+    },
+    {
+     "code": "JK160590",
+     "name": "人体断面与影像解剖学",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 3
+    },
+    {
+     "code": "JK240740",
+     "name": "医疗数据分析原理与实践",
+     "credits": 4.0,
+     "hours": 64,
+     "semester": 5
+    },
+    {
+     "code": "JK161010",
+     "name": "医学图像处理",
+     "credits": 4.0,
+     "hours": 64,
+     "semester": 6
+    },
+    {
+     "code": "JK161030",
+     "name": "医学影像成像理论",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 5
+    },
+    {
+     "code": "JK160300",
+     "name": "放射剂量与防护",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 9
+    },
+    {
+     "code": "JK240750",
+     "name": "医学影像三维重建技术基础与实践",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 10
+    },
+    {
+     "code": "JK240760",
+     "name": "CT 普放影像检查技术",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 6
+    },
+    {
+     "code": "JK240770",
+     "name": "MR 影像检查技术",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 6
+    },
+    {
+     "code": "JK161120",
+     "name": "医学影像诊断学",
+     "credits": 4.0,
+     "hours": 64,
+     "semester": 6
+    },
+    {
+     "code": "JK240850",
+     "name": "核医学",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 6
+    },
+    {
+     "code": "JK190220",
+     "name": "医学影像技术专业毕业实习",
+     "credits": 35.0,
+     "hours": 1936,
+     "semester": null
+    },
+    {
+     "code": "JK190210",
+     "name": "医学影像技术专业毕业考核",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 8
+    },
+    {
+     "code": "JK161260",
+     "name": "诊断学",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 2
+    },
+    {
+     "code": "JK191440",
+     "name": "智能医学概论",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 3
+    },
+    {
+     "code": "JK190620",
+     "name": "流行病学",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 4
+    },
+    {
+     "code": "JK240800",
+     "name": "医学统计学",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 5
+    },
+    {
+     "code": "JK161210",
+     "name": "超声诊断学",
+     "credits": 4.0,
+     "hours": 64,
+     "semester": 5
+    },
+    {
+     "code": "JK191340",
+     "name": "医学影像技术专业英语",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 7
+    },
+    {
+     "code": "JK191320",
+     "name": "医患沟通技巧",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 8
+    },
+    {
+     "code": "JK161000",
+     "name": "医学伦理学",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 9
+    },
+    {
+     "code": "JK240810",
+     "name": "放射治疗技术学",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 10
+    },
+    {
+     "code": "GF190870",
+     "name": "环境辐射监测与评价",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 11
+    },
+    {
+     "code": "JK240070",
+     "name": "算法分析与设计",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 3
+    },
+    {
+     "code": "JK240050",
+     "name": "数据结构",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 2
+    },
+    {
+     "code": "JK240080",
+     "name": "计算机网络",
+     "credits": 3.5,
+     "hours": 56,
+     "semester": 5
+    },
+    {
+     "code": "JK240100",
+     "name": "计算机组成原理",
+     "credits": 4.0,
+     "hours": 64,
+     "semester": 3
+    },
+    {
+     "code": "JK240060",
+     "name": "计算机操作系统原理",
+     "credits": 4.0,
+     "hours": 64,
+     "semester": 4
+    },
+    {
+     "code": "JK240090",
+     "name": "数据库原理及应用",
+     "credits": 4.0,
+     "hours": 64,
+     "semester": 5
+    },
+    {
+     "code": "GC160050",
+     "name": "工程训练E",
+     "credits": 1.0,
+     "hours": null,
+     "semester": null
+    }
+   ],
+   "credits": 178.5
+  },
+  {
+   "file": "医学影像技术专业本科人才培养方案（2026版）.pdf",
+   "major": "医学影像技术",
+   "version": "2026版",
+   "pages": 18,
+   "courses": [
+    {
+     "code": "XG160010",
+     "name": "入学教育",
+     "credits": 0.5,
+     "hours": 8,
+     "semester": 2
+    },
+    {
+     "code": "XG240010",
+     "name": "大学生心理健康教育",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 3
+    },
+    {
+     "code": "GF190010",
+     "name": "军事理论",
+     "credits": 0.5,
+     "hours": 36,
+     "semester": null
+    },
+    {
+     "code": "BW190010",
+     "name": "军事技能训练",
+     "credits": 0.5,
+     "hours": 112,
+     "semester": null
+    },
+    {
+     "code": "MY160360",
+     "name": "中国近现代史纲要",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 6
+    },
+    {
+     "code": "MY220010",
+     "name": "思想道德与法治",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 7
+    },
+    {
+     "code": "MY220020",
+     "name": "马克思主义基本原理",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 8
+    },
+    {
+     "code": "MY160280",
+     "name": "思想政治理论课实践教学",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 9
+    },
+    {
+     "code": "MY220040",
+     "name": "毛泽东思想和中国特色社会主义理论体",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 10
+    },
+    {
+     "code": "MY220030",
+     "name": "习近平新时代中国特色社会主义思想概",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 11
+    },
+    {
+     "code": "MY190011",
+     "name": "形势与政策1",
+     "credits": 0.25,
+     "hours": 8,
+     "semester": 12
+    },
+    {
+     "code": "MY190012",
+     "name": "形势与政策2",
+     "credits": 0.25,
+     "hours": 8,
+     "semester": 2
+    },
+    {
+     "code": "MY190013",
+     "name": "形势与政策3",
+     "credits": 0.25,
+     "hours": 8,
+     "semester": 3
+    },
+    {
+     "code": "MY190014",
+     "name": "形势与政策4",
+     "credits": 0.25,
+     "hours": 8,
+     "semester": 4
+    },
+    {
+     "code": "MY190015",
+     "name": "形势与政策5",
+     "credits": 0.25,
+     "hours": 8,
+     "semester": 5
+    },
+    {
+     "code": "MY190016",
+     "name": "形势与政策6",
+     "credits": 0.25,
+     "hours": 8,
+     "semester": 6
+    },
+    {
+     "code": "MY190017",
+     "name": "形势与政策7",
+     "credits": 0.25,
+     "hours": 8,
+     "semester": 7
+    },
+    {
+     "code": "MY190018",
+     "name": "形势与政策8",
+     "credits": 0.25,
+     "hours": 8,
+     "semester": 8
+    },
+    {
+     "code": "TY241001",
+     "name": "大学体育1—运动基础",
+     "credits": 1.0,
+     "hours": 28,
+     "semester": 1
+    },
+    {
+     "code": "WY160372",
+     "name": "综合英语2",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 2
+    },
+    {
+     "code": "WY160203",
+     "name": "综合英语3",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 3
+    },
+    {
+     "code": "WY160104",
+     "name": "综合英语4",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 4
+    },
+    {
+     "code": "JK250030",
+     "name": "人工智能基础与应用",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 3
+    },
+    {
+     "code": "JW190010",
+     "name": "创新创业基础",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 4
+    },
+    {
+     "code": "LX240020",
+     "name": "工程数学",
+     "credits": 5.0,
+     "hours": 80,
+     "semester": 2
+    },
+    {
+     "code": "LX240031",
+     "name": "大学物理B1（偏电磁学）",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 3
+    },
+    {
+     "code": "LX190101",
+     "name": "大学物理实验B1",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 4
+    },
+    {
+     "code": "JK160880",
+     "name": "系统解剖学",
+     "credits": 5.0,
+     "hours": 80,
+     "semester": 5
+    },
+    {
+     "code": "JK190910",
+     "name": "生理学",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 2
+    },
+    {
+     "code": "SM192440",
+     "name": "生物化学与分子生物学",
+     "credits": 4.0,
+     "hours": 64,
+     "semester": 7
+    },
+    {
+     "code": "JK240610",
+     "name": "Python 程序设计",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 8
+    },
+    {
+     "code": "JK190260",
+     "name": "病理学",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 9
+    },
+    {
+     "code": "JK240730",
+     "name": "临床医学概论",
+     "credits": 4.5,
+     "hours": 72,
+     "semester": 10
+    },
+    {
+     "code": "ZJ240010",
+     "name": "大学生职业生涯规划与就业指导",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 11
+    },
+    {
+     "code": "XG230010",
+     "name": null,
+     "credits": 3.0,
+     "hours": 48,
+     "semester": null
+    },
+    {
+     "code": "JK161050",
+     "name": "医学影像技术专业导论",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 2
+    },
+    {
+     "code": "JK161310",
+     "name": "医学影像技术专业认知实习",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 3
+    },
+    {
+     "code": "JK160590",
+     "name": "人体断面与影像解剖学",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 4
+    },
+    {
+     "code": "JK240740",
+     "name": "医疗数据分析原理与实践",
+     "credits": 4.0,
+     "hours": 64,
+     "semester": 5
+    },
+    {
+     "code": "JK161010",
+     "name": "医学图像处理",
+     "credits": 4.0,
+     "hours": 64,
+     "semester": 6
+    },
+    {
+     "code": "JK161030",
+     "name": "医学影像成像理论",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 7
+    },
+    {
+     "code": "JK161100",
+     "name": "医学影像设备学",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 8
+    },
+    {
+     "code": "JK160300",
+     "name": "放射剂量与防护",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 9
+    },
+    {
+     "code": "JK240750",
+     "name": "医学影像三维重建技术基础与实践",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 10
+    },
+    {
+     "code": "JK240760",
+     "name": "CT 普放影像检查技术",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 6
+    },
+    {
+     "code": "JK240770",
+     "name": "MR 影像检查技术",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 12
+    },
+    {
+     "code": "JK161120",
+     "name": "医学影像诊断学",
+     "credits": 4.0,
+     "hours": 64,
+     "semester": 6
+    },
+    {
+     "code": "JK240850",
+     "name": "核医学",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 6
+    },
+    {
+     "code": "JK190220",
+     "name": "医学影像技术专业毕业实习Graduation",
+     "credits": 35.0,
+     "hours": 1936,
+     "semester": null
+    },
+    {
+     "code": "JK190210",
+     "name": "医学影像技术专业毕业考核Graduation",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 8
+    },
+    {
+     "code": "JK161260",
+     "name": "诊断学",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 2
+    },
+    {
+     "code": "JK191440",
+     "name": "智能医学概论",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 3
+    },
+    {
+     "code": "JK190620",
+     "name": "流行病学",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 4
+    },
+    {
+     "code": "JK240800",
+     "name": "医学统计学",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 5
+    },
+    {
+     "code": "JK161210",
+     "name": "超声诊断学",
+     "credits": 4.0,
+     "hours": 64,
+     "semester": 6
+    },
+    {
+     "code": "JK191340",
+     "name": "医学影像技术专业英语",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 7
+    },
+    {
+     "code": "JK191320",
+     "name": "医患沟通技巧",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 8
+    },
+    {
+     "code": "JK161000",
+     "name": "医学伦理学",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 9
+    },
+    {
+     "code": "JK240810",
+     "name": "放射治疗技术学",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 10
+    },
+    {
+     "code": "GF190870",
+     "name": "环境辐射监测与评价",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 11
+    },
+    {
+     "code": "XX240220",
+     "name": "脑与认知科学概论",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 12
+    },
+    {
+     "code": "YX260110",
+     "name": "生物信息学基础",
+     "credits": 2.5,
+     "hours": 40,
+     "semester": 6
+    },
+    {
+     "code": "YX260170",
+     "name": "放射医学概论",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 3
+    },
+    {
+     "code": "XX240110",
+     "name": "纳米生物医学",
+     "credits": 1.5,
+     "hours": 24,
+     "semester": 6
+    },
+    {
+     "code": "GC160050",
+     "name": "工程训练E",
+     "credits": 1.0,
+     "hours": null,
+     "semester": null
+    },
+    {
+     "code": "GFT24010",
+     "name": "国家安全教育",
+     "credits": 1.0,
+     "hours": 8,
+     "semester": 1
+    },
+    {
+     "code": "YX260220",
+     "name": "医学通识教育",
+     "credits": 2.0,
+     "hours": 36,
+     "semester": 3
+    }
+   ],
+   "credits": 170.0
+  },
+  {
    "file": "土木类专业本科人才培养方案 （2024版）.pdf",
    "major": "土木",
    "version": "2024版",
@@ -23227,6 +24176,899 @@
     }
    ],
    "credits": 191.0
+  },
+  {
+   "file": "应用心理学专业本科人才培养方案(2026版).pdf",
+   "major": "应用心理学",
+   "version": "2026版",
+   "pages": 21,
+   "courses": [
+    {
+     "code": "XG160010",
+     "name": "入学教育",
+     "credits": 0.5,
+     "hours": 8,
+     "semester": 2
+    },
+    {
+     "code": "XG240010",
+     "name": "大学生心理健康教育",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 3
+    },
+    {
+     "code": "MY160360",
+     "name": "中国近现代史纲要",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 4
+    },
+    {
+     "code": "MY220010",
+     "name": "思想道德与法治",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 5
+    },
+    {
+     "code": "MY160280",
+     "name": "思想政治理论课实践教学",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 6
+    },
+    {
+     "code": "MY220020",
+     "name": "马克思主义基本原理",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 7
+    },
+    {
+     "code": "MY220040",
+     "name": "毛泽东思想和中国特色社会主义理论体系概论",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 8
+    },
+    {
+     "code": "MY220030",
+     "name": "习近平新时代中国特色社会主义思想概论",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 9
+    },
+    {
+     "code": "MY190011",
+     "name": "形势与政策1",
+     "credits": 0.25,
+     "hours": 8,
+     "semester": 10
+    },
+    {
+     "code": "MY190012",
+     "name": "形势与政策2",
+     "credits": 0.25,
+     "hours": 8,
+     "semester": 11
+    },
+    {
+     "code": "MY190013",
+     "name": "形势与政策3",
+     "credits": 0.25,
+     "hours": 8,
+     "semester": 12
+    },
+    {
+     "code": "MY190014",
+     "name": "形势与政策4",
+     "credits": 0.25,
+     "hours": 8,
+     "semester": 4
+    },
+    {
+     "code": "MY190015",
+     "name": "形势与政策5",
+     "credits": 0.25,
+     "hours": 8,
+     "semester": 5
+    },
+    {
+     "code": "MY190016",
+     "name": "形势与政策6",
+     "credits": 0.25,
+     "hours": 8,
+     "semester": 6
+    },
+    {
+     "code": "MY190017",
+     "name": "形势与政策7",
+     "credits": 0.25,
+     "hours": 8,
+     "semester": 7
+    },
+    {
+     "code": "MY190018",
+     "name": "形势与政策8",
+     "credits": 0.25,
+     "hours": 8,
+     "semester": 8
+    },
+    {
+     "code": "GF190010",
+     "name": "军事理论",
+     "credits": 0.5,
+     "hours": 36,
+     "semester": null
+    },
+    {
+     "code": "BW190010",
+     "name": "军事技能训练",
+     "credits": 0.5,
+     "hours": 112,
+     "semester": null
+    },
+    {
+     "code": "TY160501",
+     "name": "大学体育1—运动基础",
+     "credits": 1.0,
+     "hours": 28,
+     "semester": 1
+    },
+    {
+     "code": "WY160371",
+     "name": "综合英语1",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 1
+    },
+    {
+     "code": "WY160372",
+     "name": "综合英语2",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 2
+    },
+    {
+     "code": "WY160203",
+     "name": "综合英语3",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 3
+    },
+    {
+     "code": "WY160104",
+     "name": "综合英语4",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 4
+    },
+    {
+     "code": "JK250030",
+     "name": "人工智能基础与应用",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 2
+    },
+    {
+     "code": "JW190010",
+     "name": "创新创业基础",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 4
+    },
+    {
+     "code": "ZJ240010",
+     "name": "大学生职业生涯规划与就业指导",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 2
+    },
+    {
+     "code": "GC160050",
+     "name": "工程训练E",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 4
+    },
+    {
+     "code": "LX190010",
+     "name": "线性代数",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 2
+    },
+    {
+     "code": "LX190020",
+     "name": "概率论与数理统计",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 3
+    },
+    {
+     "code": "LX190041",
+     "name": "高等数学C1",
+     "credits": 5.0,
+     "hours": 80,
+     "semester": 4
+    },
+    {
+     "code": "LX190042",
+     "name": "高等数学C2",
+     "credits": 5.0,
+     "hours": 80,
+     "semester": 2
+    },
+    {
+     "code": "YX260020",
+     "name": "AI+积极心理学",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 2
+    },
+    {
+     "code": "FX240180",
+     "name": "教育心理学",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 3
+    },
+    {
+     "code": "FX240190",
+     "name": "婚姻家庭治疗理论与实务",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 4
+    },
+    {
+     "code": "FX240200",
+     "name": "心理健康课程训练",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 5
+    },
+    {
+     "code": "FX240380",
+     "name": "教育学",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 5
+    },
+    {
+     "code": "FX240150",
+     "name": "危机干预与心理援助",
+     "credits": 4.0,
+     "hours": 64,
+     "semester": 2
+    },
+    {
+     "code": "FX240160",
+     "name": "社区心理学",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 3
+    },
+    {
+     "code": "FX240230",
+     "name": "犯罪心理学",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 4
+    },
+    {
+     "code": "FX240260",
+     "name": "职业健康心理学",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 5
+    },
+    {
+     "code": "YX260230",
+     "name": "医学心理学",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 6
+    },
+    {
+     "code": "FX240280",
+     "name": "人力资源选拔与评估",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 6
+    },
+    {
+     "code": "FX160810",
+     "name": "心理学研究方法",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 2
+    },
+    {
+     "code": "FX240310",
+     "name": "科研论文写作",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 3
+    },
+    {
+     "code": "FX240320",
+     "name": "心理技能训练",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 4
+    },
+    {
+     "code": "YX260010",
+     "name": "心理学交叉前沿进展",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 5
+    },
+    {
+     "code": "YX260220",
+     "name": "医学通识教育",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 3
+    },
+    {
+     "code": "FX160021",
+     "name": "普通心理学A1",
+     "credits": 0.5,
+     "hours": 8,
+     "semester": 1
+    },
+    {
+     "code": "FX160022",
+     "name": "普通心理学A2",
+     "credits": 0.5,
+     "hours": 8,
+     "semester": 2
+    },
+    {
+     "code": "FX190280",
+     "name": "生理心理学实验",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 2
+    },
+    {
+     "code": "FX240070",
+     "name": "发展心理学",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 2
+    },
+    {
+     "code": "FX090400",
+     "name": "心理学统计软件应用",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 3
+    },
+    {
+     "code": "FX190370",
+     "name": "心理实验与操作",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 3
+    },
+    {
+     "code": "FX240080",
+     "name": "心理测量学",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 4
+    },
+    {
+     "code": "FX240220",
+     "name": "变态心理学",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 4
+    },
+    {
+     "code": "FX240100",
+     "name": "社会心理学",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 4
+    },
+    {
+     "code": "YX260030",
+     "name": "AI+心理咨询实务",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 5
+    },
+    {
+     "code": "FX240090",
+     "name": "认知心理学",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 5
+    },
+    {
+     "code": "FX240130",
+     "name": "团体心理学",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 5
+    },
+    {
+     "code": "FX240360",
+     "name": "应用心理学专业应用实习",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 6
+    },
+    {
+     "code": "FX190430",
+     "name": "应用心理学专业毕业实习",
+     "credits": 5.0,
+     "hours": 80,
+     "semester": 7
+    },
+    {
+     "code": "FX240110",
+     "name": "应用心理学专业毕业论文",
+     "credits": 9.0,
+     "hours": 144,
+     "semester": 8
+    }
+   ],
+   "credits": 132.5
+  },
+  {
+   "file": "应用心理学专业本科人才培养方案（2024版）.pdf",
+   "major": "应用心理学",
+   "version": "2024版",
+   "pages": 20,
+   "courses": [
+    {
+     "code": "XG160010",
+     "name": "入学教育",
+     "credits": 0.5,
+     "hours": 8,
+     "semester": 1
+    },
+    {
+     "code": "XG240010",
+     "name": "大学生心理健康教育",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 1
+    },
+    {
+     "code": "MY160360",
+     "name": "中国近现代史纲要",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 1
+    },
+    {
+     "code": "MY220010",
+     "name": "思想道德与法治",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 2
+    },
+    {
+     "code": "MY160280",
+     "name": "思想政治理论课实践教学",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 3
+    },
+    {
+     "code": "MY220020",
+     "name": "马克思主义基本原理",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 3
+    },
+    {
+     "code": "MY220040",
+     "name": "毛泽东思想和中国特色社会主义理论体系概",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 4
+    },
+    {
+     "code": "MY220030",
+     "name": "习近平新时代中国特色社会主义思想概论",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 4
+    },
+    {
+     "code": "MY190011",
+     "name": "形势与政策1",
+     "credits": 0.25,
+     "hours": 32,
+     "semester": 1
+    },
+    {
+     "code": "MY190012",
+     "name": "形势与政策2",
+     "credits": 0.25,
+     "hours": 32,
+     "semester": 2
+    },
+    {
+     "code": "MY190013",
+     "name": "形势与政策3",
+     "credits": 0.25,
+     "hours": 32,
+     "semester": 3
+    },
+    {
+     "code": "MY190014",
+     "name": "形势与政策4",
+     "credits": 0.25,
+     "hours": 32,
+     "semester": 4
+    },
+    {
+     "code": "MY190015",
+     "name": "形势与政策5",
+     "credits": 0.25,
+     "hours": 32,
+     "semester": 5
+    },
+    {
+     "code": "MY190016",
+     "name": "形势与政策6",
+     "credits": 0.25,
+     "hours": 32,
+     "semester": 6
+    },
+    {
+     "code": "MY190017",
+     "name": "形势与政策7",
+     "credits": 0.25,
+     "hours": 32,
+     "semester": 7
+    },
+    {
+     "code": "MY190018",
+     "name": "形势与政策8",
+     "credits": 0.25,
+     "hours": 32,
+     "semester": 8
+    },
+    {
+     "code": "GF190010",
+     "name": "军事理论",
+     "credits": 0.5,
+     "hours": 36,
+     "semester": 1
+    },
+    {
+     "code": "BW190010",
+     "name": "军事技能训练",
+     "credits": 0.5,
+     "hours": 112,
+     "semester": null
+    },
+    {
+     "code": "TY241001",
+     "name": "大学体育1—运动基础",
+     "credits": 1.0,
+     "hours": 28,
+     "semester": 1
+    },
+    {
+     "code": "WY160371",
+     "name": "综合英语 1",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 1
+    },
+    {
+     "code": "WY160372",
+     "name": "综合英语 2",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 2
+    },
+    {
+     "code": "WY160203",
+     "name": "综合英语 3",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 3
+    },
+    {
+     "code": "WY160104",
+     "name": "综合英语 4",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 4
+    },
+    {
+     "code": "JK240662",
+     "name": "计算素养2",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 2
+    },
+    {
+     "code": "JW190010",
+     "name": "创新创业基础",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 4
+    },
+    {
+     "code": "ZJ240010",
+     "name": "大学生职业生涯规划与就业指导",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 2
+    },
+    {
+     "code": "GC160050",
+     "name": "工程训练 E",
+     "credits": 1.0,
+     "hours": null,
+     "semester": null
+    },
+    {
+     "code": "LX190010",
+     "name": "线性代数",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 2
+    },
+    {
+     "code": "LX190020",
+     "name": "概率论与数理统计",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 3
+    },
+    {
+     "code": "LX190041",
+     "name": "高等数学C1",
+     "credits": 5.0,
+     "hours": 80,
+     "semester": 1
+    },
+    {
+     "code": "LX190042",
+     "name": "高等数学C2",
+     "credits": 5.0,
+     "hours": 80,
+     "semester": 2
+    },
+    {
+     "code": "FX240110",
+     "name": "应用心理学专业毕业论文",
+     "credits": 9.0,
+     "hours": 144,
+     "semester": 8
+    },
+    {
+     "code": "XG230010",
+     "name": null,
+     "credits": 3.0,
+     "hours": 48,
+     "semester": null
+    },
+    {
+     "code": "FX240150",
+     "name": "危机干预与心理援助",
+     "credits": 4.0,
+     "hours": 64,
+     "semester": 6
+    },
+    {
+     "code": "FX240160",
+     "name": "社区心理学",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 6
+    },
+    {
+     "code": "FX240170",
+     "name": "积极心理学理论与技术",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 5
+    },
+    {
+     "code": "FX240180",
+     "name": "教育心理学",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 5
+    },
+    {
+     "code": "FX240190",
+     "name": "婚姻家庭治疗理论与实务",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 6
+    },
+    {
+     "code": "FX240200",
+     "name": "心理健康课程训练",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 7
+    },
+    {
+     "code": "FX240380",
+     "name": "教育学",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 5
+    },
+    {
+     "code": "FX240210",
+     "name": "司法心理学",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 5
+    },
+    {
+     "code": "FX240220",
+     "name": "变态心理学",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 5
+    },
+    {
+     "code": "FX240230",
+     "name": "犯罪心理学",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 6
+    },
+    {
+     "code": "FX240240",
+     "name": "社区心理矫治",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 7
+    },
+    {
+     "code": "FX190420",
+     "name": "刑法学总论",
+     "credits": 4.0,
+     "hours": 64,
+     "semester": 6
+    },
+    {
+     "code": "FX160850",
+     "name": "刑事诉讼法学",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 5
+    },
+    {
+     "code": "FX240250",
+     "name": "管理心理学",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 6
+    },
+    {
+     "code": "FX240260",
+     "name": "职业健康心理学",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 5
+    },
+    {
+     "code": "FX240270",
+     "name": "环境心理学",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 6
+    },
+    {
+     "code": "FX240280",
+     "name": "人力资源选拔与评估",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 5
+    },
+    {
+     "code": "FX240290",
+     "name": "广告与消费心理学",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 6
+    },
+    {
+     "code": "FX240300",
+     "name": "人际关系与沟通技巧",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 7
+    },
+    {
+     "code": "FX240310",
+     "name": "科研论文写作",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 5
+    },
+    {
+     "code": "FX240320",
+     "name": "心理技能训练",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 6
+    },
+    {
+     "code": "FX240330",
+     "name": "心理学前沿进展",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 6
+    },
+    {
+     "code": "FX240340",
+     "name": "研究性学习A：心理学专题研究1",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 6
+    },
+    {
+     "code": "FX240350",
+     "name": "研究性学习B：心理学专题研究2",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 7
+    },
+    {
+     "code": "FX190280",
+     "name": "生理心理学实验",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 2
+    },
+    {
+     "code": "FX190400",
+     "name": "心理学统计软件应用",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 3
+    },
+    {
+     "code": "FX190370",
+     "name": "心理实验与操作",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 3
+    },
+    {
+     "code": "FX190410",
+     "name": "心理咨询实务",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 5
+    },
+    {
+     "code": "FX240360",
+     "name": "应用心理学专业应用实习",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 6
+    },
+    {
+     "code": "FX190430",
+     "name": "应用心理学专业毕业实习",
+     "credits": 5.0,
+     "hours": 80,
+     "semester": 7
+    }
+   ],
+   "credits": 150.5
   },
   {
    "file": "材料科学与工程专业本科人才培养方案（2024修订版).pdf",
@@ -31364,6 +33206,1004 @@
     }
    ],
    "credits": 198.0
+  },
+  {
+   "file": "生物医学工程专业本科人才培养方案（2024版）.pdf",
+   "major": "生物医学工程",
+   "version": "2024版",
+   "pages": 21,
+   "courses": [
+    {
+     "code": "XG240010",
+     "name": "大学生心理健康教育",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 1
+    },
+    {
+     "code": "MY160360",
+     "name": "中国近现代史纲要",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 2
+    },
+    {
+     "code": "ZJ240010",
+     "name": "大学生职业生涯规划与就业指导 Ca-",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 2
+    },
+    {
+     "code": "MY220040",
+     "name": "毛泽东思想和中国特色社会主义理论",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 3
+    },
+    {
+     "code": "MY220030",
+     "name": "习近平新时代中国特色社会主义思想",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 3
+    },
+    {
+     "code": "MY160280",
+     "name": "思想政治理论课实践教学",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 4
+    },
+    {
+     "code": "JW190010",
+     "name": "创新创业基础",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 4
+    },
+    {
+     "code": "JK160210",
+     "name": "程序设计基础B（C 语言）",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 1
+    },
+    {
+     "code": "JK160170",
+     "name": "程序设计基础B（C 语言）实验",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 1
+    },
+    {
+     "code": "LX190030",
+     "name": "复变函数与积分变换",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 3
+    },
+    {
+     "code": "XX160810",
+     "name": "生物医学工程专业认识实习",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 2
+    },
+    {
+     "code": "XX240290",
+     "name": "模拟电子技术实验",
+     "credits": 0.5,
+     "hours": 8,
+     "semester": 3
+    },
+    {
+     "code": "XX160890",
+     "name": "数字电子技术实验",
+     "credits": 0.5,
+     "hours": 8,
+     "semester": 4
+    },
+    {
+     "code": "SM191100",
+     "name": "人体解剖与生理学实验",
+     "credits": 0.5,
+     "hours": 8,
+     "semester": 4
+    },
+    {
+     "code": "XX160820",
+     "name": "生物医学工程专业生产实习",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 4
+    },
+    {
+     "code": "XX190960",
+     "name": "医学传感与检测技术",
+     "credits": 2.5,
+     "hours": 40,
+     "semester": 5
+    },
+    {
+     "code": "XX190970",
+     "name": "医学传感与检测技术实验",
+     "credits": 0.5,
+     "hours": 8,
+     "semester": 5
+    },
+    {
+     "code": "XX191010",
+     "name": "医学信号处理实验",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 5
+    },
+    {
+     "code": "XX160840",
+     "name": "生物医学信号采集与处理课程设计",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 5
+    },
+    {
+     "code": "XX190950",
+     "name": "医学成像技术实验",
+     "credits": 0.5,
+     "hours": 8,
+     "semester": 6
+    },
+    {
+     "code": "XX240130",
+     "name": "医学图像处理实验",
+     "credits": 0.5,
+     "hours": 8,
+     "semester": 6
+    },
+    {
+     "code": "XX240140",
+     "name": "医学成像与图像处理课程设计",
+     "credits": 1.5,
+     "hours": 24,
+     "semester": 6
+    },
+    {
+     "code": "XX160830",
+     "name": "生物医学工程专业综合设计",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 7
+    },
+    {
+     "code": "XX160800",
+     "name": "生物医学工程专业毕业实习",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 8
+    },
+    {
+     "code": "XX160790",
+     "name": "生物医学工程专业毕业设计",
+     "credits": 12.0,
+     "hours": 192,
+     "semester": 8
+    },
+    {
+     "code": "XG230010",
+     "name": null,
+     "credits": 3.0,
+     "hours": 48,
+     "semester": null
+    },
+    {
+     "code": "XX190320",
+     "name": "医学",
+     "credits": 1.5,
+     "hours": 24,
+     "semester": 2
+    },
+    {
+     "code": "XX190330",
+     "name": "电子工程技术基础实验",
+     "credits": 1.5,
+     "hours": 24,
+     "semester": 2
+    },
+    {
+     "code": "XX160400",
+     "name": "电子技术课程设计",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 4
+    },
+    {
+     "code": "XX190490",
+     "name": "嵌入式系统设计B",
+     "credits": 1.5,
+     "hours": 24,
+     "semester": 4
+    },
+    {
+     "code": "XX190500",
+     "name": "嵌入式系统设计B 实验",
+     "credits": 1.5,
+     "hours": 24,
+     "semester": 4
+    },
+    {
+     "code": "XX240150",
+     "name": "FPGA 数字系统设计",
+     "credits": 1.5,
+     "hours": 24,
+     "semester": 6
+    },
+    {
+     "code": "XX240160",
+     "name": "FPGA 数字系统设计实验",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 6
+    },
+    {
+     "code": "XX240170",
+     "name": "智能",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 4
+    },
+    {
+     "code": "XX240180",
+     "name": "医学统计学实验",
+     "credits": 0.5,
+     "hours": 8,
+     "semester": 4
+    },
+    {
+     "code": "XX240270",
+     "name": "C++程序设计及应用",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 4
+    },
+    {
+     "code": "XX190020",
+     "name": "C++语言程序设计及应用实践",
+     "credits": 1.5,
+     "hours": 24,
+     "semester": 4
+    },
+    {
+     "code": "XX190110",
+     "name": "Python 程序设计",
+     "credits": 1.5,
+     "hours": 24,
+     "semester": 6
+    },
+    {
+     "code": "XX190120",
+     "name": "Python 程序设计实践",
+     "credits": 1.5,
+     "hours": 24,
+     "semester": 6
+    },
+    {
+     "code": "XX190450",
+     "name": "模式识别与人工 智能基础",
+     "credits": 1.5,
+     "hours": 24,
+     "semester": 7
+    },
+    {
+     "code": "XX240190",
+     "name": "模式识别与人工智能课程设计",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 7
+    },
+    {
+     "code": "XX200040",
+     "name": "数据结构与算法实验",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 2
+    },
+    {
+     "code": "XX240220",
+     "name": "脑与认知科学概论",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 3
+    },
+    {
+     "code": "XX160620",
+     "name": "计算机原理及应用实验",
+     "credits": 0.5,
+     "hours": 8,
+     "semester": 5
+    },
+    {
+     "code": "GC160040",
+     "name": "工程训练 D",
+     "credits": 2.0,
+     "hours": null,
+     "semester": null
+    },
+    {
+     "code": "XX240030",
+     "name": "电路分析基础(课内实验）",
+     "credits": 0.25,
+     "hours": 4,
+     "semester": 2
+    },
+    {
+     "code": "LX190101",
+     "name": "大学物理实验B1",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 3
+    },
+    {
+     "code": "LX160042",
+     "name": "大学物理实验B2",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 4
+    },
+    {
+     "code": "XX240100",
+     "name": "生物医学光子学实验",
+     "credits": 0.5,
+     "hours": 8,
+     "semester": 5
+    },
+    {
+     "code": "XX240120",
+     "name": "医学仪器实验（课内）",
+     "credits": 0.5,
+     "hours": 8,
+     "semester": 6
+    }
+   ],
+   "credits": 85.75
+  },
+  {
+   "file": "生物医学工程专业本科人才培养方案（2026版）.pdf",
+   "major": "生物医学工程",
+   "version": "2026版",
+   "pages": 21,
+   "courses": [
+    {
+     "code": "XG160010",
+     "name": "入学教育",
+     "credits": 0.5,
+     "hours": 8,
+     "semester": 8
+    },
+    {
+     "code": "XG240010",
+     "name": "大学生心理健康教育",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 3
+    },
+    {
+     "code": "GF190010",
+     "name": "军事理论",
+     "credits": 0.5,
+     "hours": 36,
+     "semester": null
+    },
+    {
+     "code": "BW190010",
+     "name": "军事技能训练",
+     "credits": 0.5,
+     "hours": 112,
+     "semester": null
+    },
+    {
+     "code": "TY241001",
+     "name": "大学体育1—运动基础",
+     "credits": 1.0,
+     "hours": 28,
+     "semester": 6
+    },
+    {
+     "code": "MY220010",
+     "name": "思想道德与法治",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 7
+    },
+    {
+     "code": "WY160371",
+     "name": "综合英语1",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 8
+    },
+    {
+     "code": "MY190011",
+     "name": "形势与政策1（四年制）",
+     "credits": 0.25,
+     "hours": 8,
+     "semester": 9
+    },
+    {
+     "code": "MY160360",
+     "name": "中国近现代史纲要",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 11
+    },
+    {
+     "code": "WY160372",
+     "name": "综合英语2",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 12
+    },
+    {
+     "code": "MY190012",
+     "name": "形势与政策2（四年制）",
+     "credits": 0.25,
+     "hours": 8,
+     "semester": 2
+    },
+    {
+     "code": "ZJ240010",
+     "name": "大学生职业生涯规划与就业指导",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 2
+    },
+    {
+     "code": "GC160040",
+     "name": "工程训练D",
+     "credits": 2.0,
+     "hours": null,
+     "semester": null
+    },
+    {
+     "code": "MY220040",
+     "name": "毛泽东思想和中国特色社会主义理论体系概论",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 3
+    },
+    {
+     "code": "MY220030",
+     "name": "习近平新时代中国特色社会主义思想概论",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 3
+    },
+    {
+     "code": "WY160203",
+     "name": "综合英语3",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 3
+    },
+    {
+     "code": "MY190013",
+     "name": "形势与政策3（四年制）",
+     "credits": 0.25,
+     "hours": 8,
+     "semester": 3
+    },
+    {
+     "code": "MY220020",
+     "name": "马克思主义基本原理",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 4
+    },
+    {
+     "code": "MY160280",
+     "name": "思想政治理论课实践教学",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 4
+    },
+    {
+     "code": "WY160104",
+     "name": "综合英语4",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 4
+    },
+    {
+     "code": "JW190010",
+     "name": "创新创业基础",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 4
+    },
+    {
+     "code": "MY190014",
+     "name": "形势与政策4（四年制）",
+     "credits": 0.25,
+     "hours": 8,
+     "semester": 4
+    },
+    {
+     "code": "MY190015",
+     "name": "形势与政策5（四年制）",
+     "credits": 0.25,
+     "hours": 8,
+     "semester": 5
+    },
+    {
+     "code": "MY190016",
+     "name": "形势与政策6（四年制）",
+     "credits": 0.25,
+     "hours": 8,
+     "semester": 6
+    },
+    {
+     "code": "MY190017",
+     "name": "形势与政策7（四年制）",
+     "credits": 0.25,
+     "hours": 8,
+     "semester": 7
+    },
+    {
+     "code": "MY190018",
+     "name": "形势与政策8（四年制）",
+     "credits": 0.25,
+     "hours": 8,
+     "semester": 8
+    },
+    {
+     "code": "JK160210",
+     "name": "程序设计基础B（C 语言）",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 2
+    },
+    {
+     "code": "JK160170",
+     "name": "程序设计基础B（C 语言）实验",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 3
+    },
+    {
+     "code": "LX240011",
+     "name": "高等数学A[1]",
+     "credits": 5.5,
+     "hours": 88,
+     "semester": 4
+    },
+    {
+     "code": "LX240012",
+     "name": "高等数学A[2]",
+     "credits": 6.5,
+     "hours": 104,
+     "semester": 5
+    },
+    {
+     "code": "LX190010",
+     "name": "线性代数",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 6
+    },
+    {
+     "code": "LX240031",
+     "name": "大学物理B1",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 7
+    },
+    {
+     "code": "LX190030",
+     "name": "复变函数与积分变换",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 8
+    },
+    {
+     "code": "LX190020",
+     "name": "概率论与数理统计",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 9
+    },
+    {
+     "code": "LX240032",
+     "name": "大学物理B2",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 10
+    },
+    {
+     "code": "LX190101",
+     "name": "大学物理实验B1",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 11
+    },
+    {
+     "code": "LX160042",
+     "name": "大学物理实验B2",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 4
+    },
+    {
+     "code": "XX240070",
+     "name": "生物医学工程导论",
+     "credits": 1.5,
+     "hours": 24,
+     "semester": 2
+    },
+    {
+     "code": "YX260050",
+     "name": "电路分析基础",
+     "credits": 1.5,
+     "hours": 24,
+     "semester": 3
+    },
+    {
+     "code": "XX160810",
+     "name": "生物医学工程专业认识实习",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 4
+    },
+    {
+     "code": "XX160700",
+     "name": "模拟电子技术",
+     "credits": 3.5,
+     "hours": 56,
+     "semester": 5
+    },
+    {
+     "code": "XX240290",
+     "name": "模拟电子技术实验",
+     "credits": 0.5,
+     "hours": 8,
+     "semester": 6
+    },
+    {
+     "code": "XX160880",
+     "name": "数字电子技术",
+     "credits": 3.5,
+     "hours": 56,
+     "semester": 7
+    },
+    {
+     "code": "XX160890",
+     "name": "数字电子技术实验",
+     "credits": 0.5,
+     "hours": 8,
+     "semester": 8
+    },
+    {
+     "code": "XX240920",
+     "name": "信号与系统B(双语）",
+     "credits": 4.0,
+     "hours": 64,
+     "semester": 4
+    },
+    {
+     "code": "YX260060",
+     "name": "人体解剖学",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 10
+    },
+    {
+     "code": "YX260070",
+     "name": "生理学",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 11
+    },
+    {
+     "code": "SM191100",
+     "name": "人体解剖与生理学实验",
+     "credits": 0.5,
+     "hours": 8,
+     "semester": 12
+    },
+    {
+     "code": "XX160820",
+     "name": "生物医学工程专业生产实习",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 4
+    },
+    {
+     "code": "XX240220",
+     "name": "脑与认知科学概论",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 5
+    },
+    {
+     "code": "YX260180",
+     "name": "医学传感与检测技术",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 5
+    },
+    {
+     "code": "XX190970",
+     "name": "医学传感与检测技术实验",
+     "credits": 0.5,
+     "hours": 8,
+     "semester": 5
+    },
+    {
+     "code": "XX191000",
+     "name": "医学信号处理",
+     "credits": 2.5,
+     "hours": 40,
+     "semester": 5
+    },
+    {
+     "code": "YX260080",
+     "name": "医学信号处理实验",
+     "credits": 0.5,
+     "hours": 8,
+     "semester": 5
+    },
+    {
+     "code": "YX260090",
+     "name": "模式识别与人工智能基础",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 5
+    },
+    {
+     "code": "YX260100",
+     "name": "模式识别与人工智能实验",
+     "credits": 0.5,
+     "hours": 8,
+     "semester": 5
+    },
+    {
+     "code": "XX160840",
+     "name": "生物医学信号采集与处理课程设计",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 5
+    },
+    {
+     "code": "YX260190",
+     "name": "医学仪器",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 6
+    },
+    {
+     "code": "XX190940",
+     "name": "医学成像技术",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 6
+    },
+    {
+     "code": "XX190950",
+     "name": "医学成像技术实验",
+     "credits": 0.5,
+     "hours": 8,
+     "semester": 6
+    },
+    {
+     "code": "XX240880",
+     "name": "医学图像处理（双语）",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 6
+    },
+    {
+     "code": "XX190990",
+     "name": "医学图像处理实验",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 6
+    },
+    {
+     "code": "YX260110",
+     "name": "生物信息学基础",
+     "credits": 2.5,
+     "hours": 40,
+     "semester": 6
+    },
+    {
+     "code": "XX160830",
+     "name": "生物医学工程专业综合设计",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 7
+    },
+    {
+     "code": "XX160800",
+     "name": "生物医学工程专业毕业实习",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 8
+    },
+    {
+     "code": "XX160790",
+     "name": "生物医学工程专业毕业设计",
+     "credits": 12.0,
+     "hours": 192,
+     "semester": 8
+    },
+    {
+     "code": "XG230010",
+     "name": null,
+     "credits": 3.0,
+     "hours": 48,
+     "semester": null
+    },
+    {
+     "code": "XX190330",
+     "name": "医学电",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 4
+    },
+    {
+     "code": "XX190490",
+     "name": "嵌入式系统设计B",
+     "credits": 1.5,
+     "hours": 24,
+     "semester": 5
+    },
+    {
+     "code": "XX190500",
+     "name": "嵌入式系统设计B 实验Experiments of",
+     "credits": 1.5,
+     "hours": 24,
+     "semester": 4
+    },
+    {
+     "code": "YX260130",
+     "name": "脑机接口导论",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 7
+    },
+    {
+     "code": "YX260200",
+     "name": "脑机接口课程设计",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 8
+    },
+    {
+     "code": "XX240150",
+     "name": "FPGA 数字系统设计",
+     "credits": 1.5,
+     "hours": 24,
+     "semester": 9
+    },
+    {
+     "code": "XX240160",
+     "name": "FPGA 数字系统设计实验",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 10
+    },
+    {
+     "code": "XX190030",
+     "name": "DSP 技术",
+     "credits": 2.5,
+     "hours": 40,
+     "semester": 7
+    },
+    {
+     "code": "XX190110",
+     "name": "智能医",
+     "credits": 1.5,
+     "hours": 24,
+     "semester": 12
+    },
+    {
+     "code": "XX190120",
+     "name": "Python 程序设计实践",
+     "credits": 1.5,
+     "hours": 24,
+     "semester": 2
+    },
+    {
+     "code": "XX200030",
+     "name": "数据结构与算法",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 4
+    },
+    {
+     "code": "XX200040",
+     "name": "数据结构与算法实验",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 4
+    },
+    {
+     "code": "XX240170",
+     "name": "医学统计学",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 4
+    },
+    {
+     "code": "YX260210",
+     "name": "医学统计学实践",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 4
+    },
+    {
+     "code": "YX260140",
+     "name": "智能医学信号与图像处理课程设计",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 6
+    },
+    {
+     "code": "XX190360",
+     "name": "工程伦理",
+     "credits": 1.0,
+     "hours": 16,
+     "semester": 2
+    },
+    {
+     "code": "XX160610",
+     "name": "计算机原理及应用",
+     "credits": 3.0,
+     "hours": 48,
+     "semester": 3
+    },
+    {
+     "code": "XX160620",
+     "name": "计算机原理及应用实验",
+     "credits": 0.5,
+     "hours": 8,
+     "semester": 3
+    },
+    {
+     "code": "YX260160",
+     "name": "核技术医学应用",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 5
+    },
+    {
+     "code": "YX260150",
+     "name": "认知心理学",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 6
+    },
+    {
+     "code": "XX240110",
+     "name": "纳米生物医学",
+     "credits": 1.5,
+     "hours": 24,
+     "semester": 6
+    },
+    {
+     "code": "YX260220",
+     "name": "医学通识教育",
+     "credits": 2.0,
+     "hours": 32,
+     "semester": 3
+    },
+    {
+     "code": "GFT24010",
+     "name": "国家安全教育",
+     "credits": 1.0,
+     "hours": 8,
+     "semester": 1
+    }
+   ],
+   "credits": 177.0
   },
   {
    "file": "能源化学工程专业2019版本科人才培养方案.pdf",
