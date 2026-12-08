@@ -9,9 +9,33 @@
 | `dart-package` | 格式、依赖树、新鲜度 | 包本身的健康，和代码对不对无关 |
 | `android-jvm` | `gradlew testDebugUnitTest` | Kotlin 侧纯逻辑，Dart 测不到 |
 | `replay` | 拿真实抓取快照喂解析器 | 教务系统改版时这里最先红 |
-| `runtime` | Android 模拟器上真跑界面 | 渲染问题只有真跑才暴露 |
+| `runtime` | Android 模拟器上真跑界面（**按需触发**） | 渲染问题只有真跑才暴露 |
 
 最后 `test` 聚合，下游六个平台构建只要 `needs: test`。
+
+## 运行时那条腿为什么按需跑
+
+```yaml
+if: github.event_name == 'workflow_dispatch'
+```
+
+试过三轮：api 33 + pixel_6、放开 KVM 权限、预构建 + api 31 + pixel_5 +
+4G 内存。结果都一样——模拟器在跑测试中途自己断掉：
+
+```
+could not connect to TCP port 5554: Connection refused
+```
+
+十次里成两三次。这是 GitHub runner 的嵌套虚拟化问题，配置解决不了；
+同样的测试在真机上稳定全过。
+
+所以它不进 `All Tests` 的 `needs`，失败也不拦发版。需要验证渲染时手动跑：
+
+```bash
+gh workflow run release.yml --ref main
+```
+
+它确实抓到过东西——v4.11.1 那次的屏幕尺寸差异就是它先发现的。
 
 ## 分片
 
