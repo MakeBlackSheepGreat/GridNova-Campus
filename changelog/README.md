@@ -8,6 +8,7 @@ CI 在打 tag 时按这个名字读取，作为 GitHub Release 的正文。
 
 | 版本 | 摘要 |
 |---|---|
+| [v4.11.1](RELEASE_NOTES_v4.11.1.md) | iOS 出 ipa；移除源码里的签名口令明文。 |
 | [v4.11.0](RELEASE_NOTES_v4.11.0.md) | CI 测试改五条腿并行：分片单测、Android JVM 单测、记忆回放、运行时。 |
 | [v4.10.1](RELEASE_NOTES_v4.10.1.md) | 修玻璃顶栏：黑块、边界线、底边渐变模糊。 |
 | [v4.10.0](RELEASE_NOTES_v4.10.0.md) | 日程能力外接给应用外 AI：内置 MCP 服务，五个工具，含空闲时段查询。 |

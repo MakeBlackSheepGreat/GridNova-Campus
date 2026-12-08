@@ -354,7 +354,7 @@ jobs:
           if-no-files-found: error
 
   ios:
-    name: iOS App (unsigned)
+    name: iOS (unsigned ipa)
     needs: test
     runs-on: macos-latest
     steps:
@@ -373,17 +373,26 @@ jobs:
         run: |
           flutter build ios --release --no-codesign
 
-      - name: 打包成 zip
+      # 打成 .ipa，而不是裸 .app 的 zip。
+      #
+      # .ipa 就是一个 zip，但结构有硬性要求：根目录下必须有 Payload/，
+      # 里面放 .app。少了这层目录，所有侧载工具（AltStore、Sideloadly、
+      # 企业签名平台）都认不出来。
+      #
+      # 这里出的是**未签名** ipa——CI 上没有开发者证书。想装到设备上
+      # 得自己用证书重签，这是 iOS 的硬性要求，不是配置问题。
+      - name: 打包成 ipa
         run: |
-          mkdir -p out
-          cd build/ios/iphoneos
-          zip -qry "$GITHUB_WORKSPACE/out/gridnova-campus-${GITHUB_REF_NAME}-ios-unsigned.zip" \
-            Runner.app
+          mkdir -p out Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry "out/gridnova-campus-${GITHUB_REF_NAME}-ios-unsigned.ipa" Payload
+          # 顺手校验结构，装不上时能一眼看出是包的问题还是签名的问题
+          unzip -l "out/gridnova-campus-${GITHUB_REF_NAME}-ios-unsigned.ipa" | head -5
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ios-app
-          path: out/*.zip
+          name: ios-ipa
+          path: out/*.ipa
           if-no-files-found: error
 
   # Windows 只出 x64。
