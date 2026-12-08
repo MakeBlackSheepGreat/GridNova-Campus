@@ -1,0 +1,197 @@
+{
+ "major": "信息安全",
+ "college": "计算机科学与技术学院",
+ "version": "2019",
+ "totalCredits": 99.5,
+ "courses": [
+  {
+   "code": "JK190270",
+   "name": "程序设计基础",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null
+  },
+  {
+   "code": "JK190280",
+   "name": "程序设计基础实验",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "JK190520",
+   "name": "计算机学科导论",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "JK191050",
+   "name": "数理逻辑",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null
+  },
+  {
+   "code": "JK190970",
+   "name": "数据结构",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 12
+  },
+  {
+   "code": "LX190101",
+   "name": "大学物理实验B1",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 2
+  },
+  {
+   "code": "LX190020",
+   "name": "概率论与数理统计",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 3
+  },
+  {
+   "code": "JK190380",
+   "name": "计算机操作系统及安",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 4
+  },
+  {
+   "code": "JK190400",
+   "name": "计算机操作系统综合",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 4
+  },
+  {
+   "code": "JK190470",
+   "name": "计算机网络",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 5
+  },
+  {
+   "code": "JK190480",
+   "name": "计算机网络综合设计",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 5
+  },
+  {
+   "code": "JK191000",
+   "name": "数据库系统及安全",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 5
+  },
+  {
+   "code": "JK191010",
+   "name": "数据库应用系统综合",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 5
+  },
+  {
+   "code": "JK190320",
+   "name": "工程经济学",
+   "credit": 40.0,
+   "hours": 40,
+   "semester": 10
+  },
+  {
+   "code": "GC160010",
+   "name": "工程训练（ERP）",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 6
+  },
+  {
+   "code": "JK190550",
+   "name": "竞赛与实践",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 3
+  },
+  {
+   "code": "JK190630",
+   "name": "密码学基础实践",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 3
+  },
+  {
+   "code": "JK190830",
+   "name": "软件逆向工程",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "JK191090",
+   "name": "算法分析与设计实践",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 4
+  },
+  {
+   "code": "JK190130",
+   "name": "Linux 系统安全管理",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 5
+  },
+  {
+   "code": "JK190860",
+   "name": "软件项目开发与实践",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "JK190200",
+   "name": "安全程序设计与实践",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "JK191170",
+   "name": "网络攻防对抗技术",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "JK191260",
+   "name": "信息安全综合实践",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 6
+  },
+  {
+   "code": "JK191070",
+   "name": "数字取证技术实验",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 6
+  },
+  {
+   "code": "JK191250",
+   "name": "信息安全专业毕业实",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "JK191240",
+   "name": "信息安全专业毕业设",
+   "credit": 14.0,
+   "hours": 224,
+   "semester": 8
+  }
+ ]
+}

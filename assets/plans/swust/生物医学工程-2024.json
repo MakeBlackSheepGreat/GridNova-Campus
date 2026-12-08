@@ -1,0 +1,351 @@
+{
+ "major": "生物医学工程",
+ "college": "医学院",
+ "version": "2024",
+ "totalCredits": 82.75,
+ "courses": [
+  {
+   "code": "XG240010",
+   "name": "大学生心理健康教育",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 1
+  },
+  {
+   "code": "MY160360",
+   "name": "中国近现代史纲要",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 2
+  },
+  {
+   "code": "ZJ240010",
+   "name": "大学生职业生涯规划与就业指导 Ca-",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 2
+  },
+  {
+   "code": "MY220040",
+   "name": "毛泽东思想和中国特色社会主义理论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "MY220030",
+   "name": "习近平新时代中国特色社会主义思想",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 3
+  },
+  {
+   "code": "MY160280",
+   "name": "思想政治理论课实践教学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "JW190010",
+   "name": "创新创业基础",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "JK160210",
+   "name": "程序设计基础B（C 语言）",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 1
+  },
+  {
+   "code": "JK160170",
+   "name": "程序设计基础B（C 语言）实验",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 1
+  },
+  {
+   "code": "LX190030",
+   "name": "复变函数与积分变换",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 3
+  },
+  {
+   "code": "XX160810",
+   "name": "生物医学工程专业认识实习",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 2
+  },
+  {
+   "code": "XX240290",
+   "name": "模拟电子技术实验",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 3
+  },
+  {
+   "code": "XX160890",
+   "name": "数字电子技术实验",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 4
+  },
+  {
+   "code": "SM191100",
+   "name": "人体解剖与生理学实验",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 4
+  },
+  {
+   "code": "XX160820",
+   "name": "生物医学工程专业生产实习",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "XX190960",
+   "name": "医学传感与检测技术",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 5
+  },
+  {
+   "code": "XX190970",
+   "name": "医学传感与检测技术实验",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 5
+  },
+  {
+   "code": "XX191010",
+   "name": "医学信号处理实验",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 5
+  },
+  {
+   "code": "XX160840",
+   "name": "生物医学信号采集与处理课程设计",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "XX190950",
+   "name": "医学成像技术实验",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 6
+  },
+  {
+   "code": "XX240130",
+   "name": "医学图像处理实验",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 6
+  },
+  {
+   "code": "XX240140",
+   "name": "医学成像与图像处理课程设计",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 6
+  },
+  {
+   "code": "XX160830",
+   "name": "生物医学工程专业综合设计",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 7
+  },
+  {
+   "code": "XX160800",
+   "name": "生物医学工程专业毕业实习",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 8
+  },
+  {
+   "code": "XX160790",
+   "name": "生物医学工程专业毕业设计",
+   "credit": 12.0,
+   "hours": 192,
+   "semester": 8
+  },
+  {
+   "code": "XX190320",
+   "name": "医学",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 2
+  },
+  {
+   "code": "XX190330",
+   "name": "电子工程技术基础实验",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 2
+  },
+  {
+   "code": "XX160400",
+   "name": "电子技术课程设计",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "XX190490",
+   "name": "嵌入式系统设计B",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 4
+  },
+  {
+   "code": "XX190500",
+   "name": "嵌入式系统设计B 实验",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 4
+  },
+  {
+   "code": "XX240150",
+   "name": "FPGA 数字系统设计",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 6
+  },
+  {
+   "code": "XX240160",
+   "name": "FPGA 数字系统设计实验",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "XX240170",
+   "name": "智能",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "XX240180",
+   "name": "医学统计学实验",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 4
+  },
+  {
+   "code": "XX240270",
+   "name": "C++程序设计及应用",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 4
+  },
+  {
+   "code": "XX190020",
+   "name": "C++语言程序设计及应用实践",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 4
+  },
+  {
+   "code": "XX190110",
+   "name": "Python 程序设计",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 6
+  },
+  {
+   "code": "XX190120",
+   "name": "Python 程序设计实践",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 6
+  },
+  {
+   "code": "XX190450",
+   "name": "模式识别与人工 智能基础",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 7
+  },
+  {
+   "code": "XX240190",
+   "name": "模式识别与人工智能课程设计",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "XX200040",
+   "name": "数据结构与算法实验",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 2
+  },
+  {
+   "code": "XX240220",
+   "name": "脑与认知科学概论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "XX160620",
+   "name": "计算机原理及应用实验",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 5
+  },
+  {
+   "code": "GC160040",
+   "name": "工程训练 D",
+   "credit": 2.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "XX240030",
+   "name": "电路分析基础(课内实验）",
+   "credit": 0.25,
+   "hours": 4,
+   "semester": 2
+  },
+  {
+   "code": "LX190101",
+   "name": "大学物理实验B1",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 3
+  },
+  {
+   "code": "LX160042",
+   "name": "大学物理实验B2",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 4
+  },
+  {
+   "code": "XX240100",
+   "name": "生物医学光子学实验",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 5
+  },
+  {
+   "code": "XX240120",
+   "name": "医学仪器实验（课内）",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 6
+  }
+ ]
+}

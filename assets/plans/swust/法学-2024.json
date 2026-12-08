@@ -1,0 +1,631 @@
+{
+ "major": "法学",
+ "college": "法学院",
+ "version": "2024",
+ "totalCredits": 198.0,
+ "courses": [
+  {
+   "code": "XG240010",
+   "name": "大学生心理健康教育",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 1
+  },
+  {
+   "code": "GF190010",
+   "name": "军事理论",
+   "credit": 0.5,
+   "hours": 36,
+   "semester": 1
+  },
+  {
+   "code": "TY241001",
+   "name": "大学体育1-运动基础",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": 1
+  },
+  {
+   "code": "MY220010",
+   "name": "思想道德与法治",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 2
+  },
+  {
+   "code": "MY160360",
+   "name": "中国近现代史纲要",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 1
+  },
+  {
+   "code": "JK240662",
+   "name": "计算素养2",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 2
+  },
+  {
+   "code": "ZJ240010",
+   "name": "大学生职业生涯规划与",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 2
+  },
+  {
+   "code": "FX160130",
+   "name": "法学导论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 1
+  },
+  {
+   "code": "FX190060",
+   "name": "法律逻辑",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 1
+  },
+  {
+   "code": "FX160750",
+   "name": "宪法学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 2
+  },
+  {
+   "code": "FX160870",
+   "name": "应用写作",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 2
+  },
+  {
+   "code": "FX190580",
+   "name": "中国法律史",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 2
+  },
+  {
+   "code": "FX190210",
+   "name": "民法学总论",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": 2
+  },
+  {
+   "code": "FX190420",
+   "name": "刑法学总论",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": 2
+  },
+  {
+   "code": "FX160060",
+   "name": "法律口才训练",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 2
+  },
+  {
+   "code": "MY220040",
+   "name": "毛泽东思想和中国特色社",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "MY220030",
+   "name": "习近平新时代中国特色社",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 4
+  },
+  {
+   "code": "MY160280",
+   "name": "思想政治理论课实践教学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "JW190010",
+   "name": "创新创业基础",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "MY160150",
+   "name": "社会调查原理与方法",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "FX160740",
+   "name": "物权法学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "FX160930",
+   "name": "债法学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "FX160850",
+   "name": "刑事诉讼法学",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 3
+  },
+  {
+   "code": "FX160011",
+   "name": "模拟审判1",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 3
+  },
+  {
+   "code": "FX160500",
+   "name": "民事诉讼法学",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 4
+  },
+  {
+   "code": "FX160012",
+   "name": "模拟审判2",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 4
+  },
+  {
+   "code": "FX190600",
+   "name": "习近平法治思想概论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "FX160320",
+   "name": "行政法与行政诉讼法学",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": 5
+  },
+  {
+   "code": "FX160040",
+   "name": "法理学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "FX160460",
+   "name": "劳动与社会保障法学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "FX190150",
+   "name": "国际经济法学（双语）",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 5
+  },
+  {
+   "code": "FX160720",
+   "name": "外国法制史",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "GC160060",
+   "name": "科学技术概论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "FX161040",
+   "name": "中国传统法律文化",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "FX160120",
+   "name": "法社会学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "FX240010",
+   "name": "国际法模拟法庭（双语）",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "FX160180",
+   "name": "法学专业英语",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "FX160080",
+   "name": "法律谈判",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "FX240420",
+   "name": "公务员法与公务员考试",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "FX160330",
+   "name": "合同法学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "FX160350",
+   "name": "婚姻家庭继承法学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "FX160520",
+   "name": "侵权责任法学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "FX190172",
+   "name": "人格权法学",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 4
+  },
+  {
+   "code": "FX190170",
+   "name": "会计法学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "FX160240",
+   "name": "公司与企业法学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "FX190030",
+   "name": "财税法学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "FX240370",
+   "name": "数字法学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "FX190160",
+   "name": "环境资源法学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "FX160420",
+   "name": "金融法学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "FX160210",
+   "name": "犯罪学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "FX160940",
+   "name": "证据法学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "FX160450",
+   "name": "经济刑法学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "FX160190",
+   "name": "法医学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "FX160480",
+   "name": "律师与公证制度",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "FX160690",
+   "name": "司法鉴定学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "XG160010",
+   "name": "入学教育",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 1
+  },
+  {
+   "code": "BW190010",
+   "name": "军事技能训练",
+   "credit": 0.5,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "GC240010",
+   "name": "工程训练与劳动教育",
+   "credit": 1.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "FX240410",
+   "name": "法律文书写作",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 4
+  },
+  {
+   "code": "FX190090",
+   "name": "法学社会实践",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": 4
+  },
+  {
+   "code": "FX160110",
+   "name": "法律诊所",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 6
+  },
+  {
+   "code": "FX190120",
+   "name": "法学专业实习",
+   "credit": 8.0,
+   "hours": 128,
+   "semester": 7
+  },
+  {
+   "code": "FX190110",
+   "name": "法学专业毕业论文",
+   "credit": 11.0,
+   "hours": 176,
+   "semester": 8
+  },
+  {
+   "code": "MY220020",
+   "name": "马克思主义基本原理",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 3
+  },
+  {
+   "code": "MY190013",
+   "name": "形势与政策3",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 3
+  },
+  {
+   "code": "MY190014",
+   "name": "形势与政策4",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 4
+  },
+  {
+   "code": "MY190015",
+   "name": "形势与政策5",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 5
+  },
+  {
+   "code": "MY190016",
+   "name": "形势与政策6",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 6
+  },
+  {
+   "code": "MY190017",
+   "name": "形势与政策7",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 7
+  },
+  {
+   "code": "MY190018",
+   "name": "形势与政策8",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 8
+  },
+  {
+   "code": "WY160203",
+   "name": "综合英语3",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "WY160104",
+   "name": "综合英语4",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "FX161030",
+   "name": "知识产权总论",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 3
+  },
+  {
+   "code": "FX190500",
+   "name": "知识产权社会实践",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": 4
+  },
+  {
+   "code": "FX240020",
+   "name": "知识产权文献检索与应用",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "FX240030",
+   "name": "管理学原理",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "FX190510",
+   "name": "知识产权实务",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "FX240360",
+   "name": "知识产权管理",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "FX190520",
+   "name": "知识产权文书写作训练",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "FX190550",
+   "name": "知识产权专业实习",
+   "credit": 8.0,
+   "hours": 128,
+   "semester": 7
+  },
+  {
+   "code": "FX240040",
+   "name": "知识产权专业毕业论文",
+   "credit": 10.0,
+   "hours": 160,
+   "semester": 8
+  },
+  {
+   "code": "FX190080",
+   "name": "法学方法",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "FX190070",
+   "name": "法律职业伦理",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 6
+  },
+  {
+   "code": "FX190010",
+   "name": "比较知识产权法",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "FX190490",
+   "name": "知识产权流程实践",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "FX190560",
+   "name": "知识产权专业英语",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "FX160300",
+   "name": "国际知识产权法",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "FX190470",
+   "name": "知识产权案例分析",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "FX190100",
+   "name": "文献阅读与学术报告",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 6
+  }
+ ]
+}

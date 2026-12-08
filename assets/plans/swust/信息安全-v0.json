@@ -1,0 +1,204 @@
+{
+ "major": "信息安全",
+ "college": "计算机科学与技术学院",
+ "version": null,
+ "totalCredits": 86.0,
+ "courses": [
+  {
+   "code": "TY160031",
+   "name": "体能训练及体质达标测试1",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 8
+  },
+  {
+   "code": "TY160032",
+   "name": "体能训练及体质达标测试2",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 8
+  },
+  {
+   "code": "LX160081",
+   "name": "高等数学B1",
+   "credit": 5.0,
+   "hours": 80,
+   "semester": null
+  },
+  {
+   "code": "LX160082",
+   "name": "高等数学B2",
+   "credit": 5.0,
+   "hours": 80,
+   "semester": null
+  },
+  {
+   "code": "LX160230",
+   "name": "概率论与数理统计B",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null
+  },
+  {
+   "code": "LX160840",
+   "name": "线性代数A",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null
+  },
+  {
+   "code": "LX160140",
+   "name": "大学物理C",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": null
+  },
+  {
+   "code": "LX160051",
+   "name": "大学物理实验C1",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "LX160052",
+   "name": "大学物理实验C2",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "XX160880",
+   "name": "数字电子技术",
+   "credit": 3.5,
+   "hours": 56,
+   "semester": null
+  },
+  {
+   "code": "XX160890",
+   "name": "数字电子技术实验",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 8
+  },
+  {
+   "code": "JK160520",
+   "name": "离散数学",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": null
+  },
+  {
+   "code": "JK160500",
+   "name": "计算机组成原理",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": null
+  },
+  {
+   "code": "JK160350",
+   "name": "计算机操作系统原理",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null
+  },
+  {
+   "code": "JK160450",
+   "name": "计算机网络B",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null
+  },
+  {
+   "code": "JK160740",
+   "name": "数据库原理及应用A",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": null
+  },
+  {
+   "code": "JK160070",
+   "name": "Linux 系统安全管理及开发",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null
+  },
+  {
+   "code": "JK160011",
+   "name": "密码学基础及应用1",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null
+  },
+  {
+   "code": "JK160012",
+   "name": "密码学基础及应用2",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null
+  },
+  {
+   "code": "JK160830",
+   "name": "网络程序设计",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": null
+  },
+  {
+   "code": "JK160031",
+   "name": "网络攻防对抗技术1",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null
+  },
+  {
+   "code": "JK160032",
+   "name": "网络攻防对抗技术2",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null
+  },
+  {
+   "code": "JK160930",
+   "name": "信息安全综合实验",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null
+  },
+  {
+   "code": "JK160940",
+   "name": "信息系统安全及测评技术",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null
+  },
+  {
+   "code": "JK160021",
+   "name": "软件项目开发与实践I",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null
+  },
+  {
+   "code": "GC160010",
+   "name": "工程训练（ERP 训练）",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "JK160920",
+   "name": "信息安全专业毕业实习",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null
+  },
+  {
+   "code": "JK160910",
+   "name": "信息安全专业毕业设计",
+   "credit": 14.0,
+   "hours": 224,
+   "semester": null
+  }
+ ]
+}

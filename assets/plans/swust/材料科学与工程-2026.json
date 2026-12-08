@@ -1,0 +1,659 @@
+{
+ "major": "材料科学与工程",
+ "college": "材料与化学学院",
+ "version": "2026",
+ "totalCredits": 183.75,
+ "courses": [
+  {
+   "code": "GF190010",
+   "name": "军事理论",
+   "credit": 0.5,
+   "hours": 36,
+   "semester": 4
+  },
+  {
+   "code": "JK250030",
+   "name": "人工智能基础与应用",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "TY241001",
+   "name": "大学体育1—运动基础",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": 9
+  },
+  {
+   "code": "ZJ240010",
+   "name": "大学生职业生涯规划与就业指导",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 2
+  },
+  {
+   "code": "GC160040",
+   "name": "工程训练D",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 2
+  },
+  {
+   "code": "JW190010",
+   "name": "创新创业基础",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "CL161690",
+   "name": "无机及分析化学实验",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 4
+  },
+  {
+   "code": "CL191340",
+   "name": "经济管理概论",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 12
+  },
+  {
+   "code": "CL240020",
+   "name": "项目管理",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 2
+  },
+  {
+   "code": "LX190020",
+   "name": "概率论与数理统计",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 2
+  },
+  {
+   "code": "LX240032",
+   "name": "大学物理B2",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 3
+  },
+  {
+   "code": "LX190091",
+   "name": "大学物理实验A1",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 4
+  },
+  {
+   "code": "CL162160",
+   "name": "物理化学CL",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": 5
+  },
+  {
+   "code": "CL161730",
+   "name": "物理化学实验B",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 6
+  },
+  {
+   "code": "ZZ161100",
+   "name": "机械设计基础C",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "CL190860",
+   "name": "晶体学基础B",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 8
+  },
+  {
+   "code": "CL240031",
+   "name": "有机化学C1",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 9
+  },
+  {
+   "code": "LX190092",
+   "name": "大学物理实验A2",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 10
+  },
+  {
+   "code": "ZZ161090",
+   "name": "机械设计基础B 课程设计",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 12
+  },
+  {
+   "code": "CL190140",
+   "name": "材料科学基础",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": 4
+  },
+  {
+   "code": "CL190150",
+   "name": "材料科学基础实验",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 4
+  },
+  {
+   "code": "CL190180",
+   "name": "材料科学与工程专业认识实习",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 4
+  },
+  {
+   "code": "CL260050",
+   "name": "材料清洁生产与工程伦理",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 6
+  },
+  {
+   "code": "CL260010",
+   "name": "人工智能与计算材料学",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 5
+  },
+  {
+   "code": "CL260020",
+   "name": "人工智能与计算材料学实验",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 5
+  },
+  {
+   "code": "CL161750",
+   "name": "现代分析测试技术",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 5
+  },
+  {
+   "code": "CL162420",
+   "name": "现代分析测试技术实验CL",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 5
+  },
+  {
+   "code": "CL240060",
+   "name": "材料工程基础A",
+   "credit": 3.5,
+   "hours": 56,
+   "semester": 5
+  },
+  {
+   "code": "CL160130",
+   "name": "材料工程基础A 实验",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 5
+  },
+  {
+   "code": "JK260080",
+   "name": "Python 与人工智能实践",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 3
+  },
+  {
+   "code": "CL190170",
+   "name": "材料科学与工程专业毕业实习",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 8
+  },
+  {
+   "code": "CL190160",
+   "name": "材料科学与工程专业毕业设计（论文）",
+   "credit": 12.0,
+   "hours": 192,
+   "semester": 8
+  },
+  {
+   "code": "CL240090",
+   "name": "无机材料物理性能",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 2
+  },
+  {
+   "code": "CL240100",
+   "name": "无机材料合成与制备",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "CL240950",
+   "name": "先进建筑材料基础（双语）",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 4
+  },
+  {
+   "code": "CL240110",
+   "name": "无机材料工艺学",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": 5
+  },
+  {
+   "code": "CL240120",
+   "name": "无机材料工艺设备",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 6
+  },
+  {
+   "code": "CL240140",
+   "name": "无机材料综合实验",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 1
+  },
+  {
+   "code": "CL240032",
+   "name": "有机化学C2",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 2
+  },
+  {
+   "code": "CL160600",
+   "name": "高分子化学",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 3
+  },
+  {
+   "code": "CL190500",
+   "name": "高分子物理",
+   "credit": 3.5,
+   "hours": 56,
+   "semester": 4
+  },
+  {
+   "code": "CL190460",
+   "name": "高分子材料工艺学CL（双语）",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "CL240160",
+   "name": "高分子材料工艺设备",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 6
+  },
+  {
+   "code": "CL162290",
+   "name": "高分子材料综合实验",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 1
+  },
+  {
+   "code": "CL260130",
+   "name": "功能材料基础B (双语)",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "CL191460",
+   "name": "功能材料合成与制备",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "CL260140",
+   "name": "微电子制造工艺与设备",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 6
+  },
+  {
+   "code": "CL260150",
+   "name": "电子陶瓷与元器件",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 6
+  },
+  {
+   "code": "CL260160",
+   "name": "电子材料综合实验",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 7
+  },
+  {
+   "code": "CL260070",
+   "name": "材料专业英语与论文写作（双",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 1
+  },
+  {
+   "code": "CL190780",
+   "name": "化学综合设计实验",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 3
+  },
+  {
+   "code": "CL240200",
+   "name": "无机材料合成与制备实验",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 4
+  },
+  {
+   "code": "CL260170",
+   "name": "功能材料合成与制备实验A",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 5
+  },
+  {
+   "code": "CL260180",
+   "name": "功能材料基础实验B",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 6
+  },
+  {
+   "code": "CL260190",
+   "name": "微电子制造工艺实验",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 6
+  },
+  {
+   "code": "CL162480",
+   "name": "高分子化学及物理实验",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 8
+  },
+  {
+   "code": "CL240210",
+   "name": "无机材料性能测试实验",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 9
+  },
+  {
+   "code": "CL240220",
+   "name": "材料创意实践",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 4
+  },
+  {
+   "code": "CL161520",
+   "name": "特种陶瓷",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "CL260100",
+   "name": "玻璃深加工技术",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "CL260110",
+   "name": "混凝土外加剂",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "CL160530",
+   "name": "粉体工程",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 1
+  },
+  {
+   "code": "CL260270",
+   "name": "高分",
+   "credit": 2.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "CL260280",
+   "name": "聚合物共混改性原理",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "CL260290",
+   "name": "高分子绝缘材料A",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "CL260300",
+   "name": "高分子阻燃材料A",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "CL260310",
+   "name": "涂料与粘合剂Coatings and",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "CL241010",
+   "name": "电子",
+   "credit": 2.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "CL260230",
+   "name": "电路分析基础D",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "CL260240",
+   "name": "电子材料与器件原理B",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "CL260250",
+   "name": "微电子封装材料与工艺",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "CL260260",
+   "name": "印制电路原理与工艺",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 1
+  },
+  {
+   "code": "CL162450",
+   "name": "造型材料CL",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 3
+  },
+  {
+   "code": "CL240290",
+   "name": "材料循环与再生",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 4
+  },
+  {
+   "code": "CL240310",
+   "name": "材料合成与制备技术B",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 5
+  },
+  {
+   "code": "CL240320",
+   "name": "先进建材与智慧建造",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 6
+  },
+  {
+   "code": "CL260080",
+   "name": "材料腐蚀与防护",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 7
+  },
+  {
+   "code": "CL190420",
+   "name": "粉末冶金",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 8
+  },
+  {
+   "code": "CL240330",
+   "name": "增材制造技术与应用",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 9
+  },
+  {
+   "code": "CL240940",
+   "name": "添加剂原理与应用",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 7
+  },
+  {
+   "code": "CL260350",
+   "name": "高分子化学与物理基础",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "CL260360",
+   "name": "材料固体物理基础",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "CL260370",
+   "name": "应用电化学基础",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "CL260690",
+   "name": "电子材料化学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "CL260400",
+   "name": "PCB 制造工艺与材料基础",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "CL260380",
+   "name": "磁性材料与器件",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 9
+  },
+  {
+   "code": "CL240890",
+   "name": "光电子材料及其应用",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "XG160010",
+   "name": "入学教育",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 2
+  },
+  {
+   "code": "BW190010",
+   "name": "军事技能训练",
+   "credit": 0.5,
+   "hours": 112,
+   "semester": 3
+  },
+  {
+   "code": "XG240010",
+   "name": "大学生心理健康教育",
+   "credit": 0.75,
+   "hours": 12,
+   "semester": 11
+  },
+  {
+   "code": "XX160170",
+   "name": "电工电子技术D",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 12
+  },
+  {
+   "code": "MY160280",
+   "name": "思想政治理论课实践教学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "CL260030",
+   "name": "材料专业课程设计",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 6
+  }
+ ]
+}

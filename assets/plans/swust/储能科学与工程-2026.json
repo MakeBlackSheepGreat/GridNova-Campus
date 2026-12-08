@@ -1,0 +1,652 @@
+{
+ "major": "储能科学与工程",
+ "college": "材料与化学学院",
+ "version": "2026",
+ "totalCredits": 180.0,
+ "courses": [
+  {
+   "code": "XG160010",
+   "name": "入学教育",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 2
+  },
+  {
+   "code": "XG240010",
+   "name": "大学生心理健康教育",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "GF190010",
+   "name": "军事理论",
+   "credit": 0.5,
+   "hours": 36,
+   "semester": 4
+  },
+  {
+   "code": "BW190010",
+   "name": "军事技能训练",
+   "credit": 0.5,
+   "hours": 112,
+   "semester": 5
+  },
+  {
+   "code": "JK250030",
+   "name": "人工智能基础与应用",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "MY220010",
+   "name": "思想道德与法治",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 7
+  },
+  {
+   "code": "MY190011",
+   "name": "形势与政策1(四年制）",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 8
+  },
+  {
+   "code": "TY241001",
+   "name": "大学体育1—运动基础",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": 9
+  },
+  {
+   "code": "WY160371",
+   "name": "综合英语1",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 10
+  },
+  {
+   "code": "MY190012",
+   "name": "形势与政策2(四年制）",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 12
+  },
+  {
+   "code": "MY160360",
+   "name": "中国近现代史纲要",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 2
+  },
+  {
+   "code": "WY160372",
+   "name": "综合英语2",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 2
+  },
+  {
+   "code": "ZJ240010",
+   "name": "大学生职业生涯规划与就业指",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 2
+  },
+  {
+   "code": "MY220040",
+   "name": "毛泽东思想和中国特色社会主",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "MY220030",
+   "name": "习近平新时代中国特色社会主",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 3
+  },
+  {
+   "code": "WY160203",
+   "name": "综合英语3",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "MY190013",
+   "name": "形势与政策3(四年制）",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 3
+  },
+  {
+   "code": "WY160104",
+   "name": "综合英语4",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "MY160280",
+   "name": "思想政治理论课实践教学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "MY190014",
+   "name": "形势与政策4(四年制）",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 4
+  },
+  {
+   "code": "MY220020",
+   "name": "马克思主义基本原理",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 4
+  },
+  {
+   "code": "JW190010",
+   "name": "创新创业基础",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "MY190015",
+   "name": "形势与政策5(四年制）",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 5
+  },
+  {
+   "code": "MY190016",
+   "name": "形势与政策6(四年制）",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 6
+  },
+  {
+   "code": "MY190017",
+   "name": "形势与政策7(四年制）",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 7
+  },
+  {
+   "code": "MY190018",
+   "name": "形势与政策8(四年制）",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 8
+  },
+  {
+   "code": "LX160081",
+   "name": "高等数学B1",
+   "credit": 5.0,
+   "hours": 80,
+   "semester": 2
+  },
+  {
+   "code": "CL161680",
+   "name": "无机及分析化学",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 3
+  },
+  {
+   "code": "CL161690",
+   "name": "无机及分析化学实验",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 4
+  },
+  {
+   "code": "CL260410",
+   "name": "储能科学与工程专业导论",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 5
+  },
+  {
+   "code": "LX160082",
+   "name": "高等数学B2",
+   "credit": 5.0,
+   "hours": 80,
+   "semester": 6
+  },
+  {
+   "code": "LX190010",
+   "name": "线性代数",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 7
+  },
+  {
+   "code": "LX240031",
+   "name": "大学物理B1",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 8
+  },
+  {
+   "code": "CL190520",
+   "name": "工程制图与AUTO CAD",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 9
+  },
+  {
+   "code": "TM160860",
+   "name": "工程力学TB",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 10
+  },
+  {
+   "code": "LX190020",
+   "name": "概率论与数理统计",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 11
+  },
+  {
+   "code": "LX240032",
+   "name": "大学物理B2",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 12
+  },
+  {
+   "code": "LX160011",
+   "name": "大学物理实验A1",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 3
+  },
+  {
+   "code": "CL190010",
+   "name": "物理化学CL",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": 3
+  },
+  {
+   "code": "CL161730",
+   "name": "物理化学实验B",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 3
+  },
+  {
+   "code": "GC160040",
+   "name": "工程训练D",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null
+  },
+  {
+   "code": "ZZ161090",
+   "name": "机械设计基础C",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "LX160012",
+   "name": "大学物理实验A2",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 4
+  },
+  {
+   "code": "XX160170",
+   "name": "电工电子技术D",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 4
+  },
+  {
+   "code": "CL190140",
+   "name": "材料科学基础",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": 4
+  },
+  {
+   "code": "CL190150",
+   "name": "材料科学基础实验",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 4
+  },
+  {
+   "code": "CL161460",
+   "name": "清洁生产与循环经济",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 5
+  },
+  {
+   "code": "CL260010",
+   "name": "人工智能与计算材料学",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 5
+  },
+  {
+   "code": "CL260020",
+   "name": "人工智能与计算材料学实验",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 5
+  },
+  {
+   "code": "CL161750",
+   "name": "现代分析测试技术",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 5
+  },
+  {
+   "code": "CL162420",
+   "name": "现代分析测试技术实验CL",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 5
+  },
+  {
+   "code": "CL240380",
+   "name": "工程伦理",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 6
+  },
+  {
+   "code": "CL260440",
+   "name": "科技论文阅读与写作",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 6
+  },
+  {
+   "code": "CL230050",
+   "name": "储能科学与工程专业认识实习",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "CL230080",
+   "name": "工程热力学与传热学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "CL230120",
+   "name": "能源电化学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "CL230130",
+   "name": "能源电化学实验",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 5
+  },
+  {
+   "code": "XX161930",
+   "name": "自动控制理论",
+   "credit": 3.0,
+   "hours": 64,
+   "semester": 6
+  },
+  {
+   "code": "CL240820",
+   "name": "锂离子电池原理与应用",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "XX161150",
+   "name": "新能源技术与电源管理",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 8
+  },
+  {
+   "code": "XX190300",
+   "name": "电气控制与PLC",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 9
+  },
+  {
+   "code": "CL240830",
+   "name": "电气控制与PLC 实验",
+   "credit": 1.0,
+   "hours": 0,
+   "semester": 10
+  },
+  {
+   "code": "CL230190",
+   "name": "储能原理及技术",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "CL230200",
+   "name": "储能科学与工程专业综合实验",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 12
+  },
+  {
+   "code": "CL230210",
+   "name": "储能科学与工程专业课程设计",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "CL240840",
+   "name": "化学电源工艺学",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 7
+  },
+  {
+   "code": "XX230020",
+   "name": "能源动力测试技术",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 7
+  },
+  {
+   "code": "CL240850",
+   "name": "新能源产业发展动态",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 7
+  },
+  {
+   "code": "CL230230",
+   "name": "储能科学与工程专业毕业实习",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null
+  },
+  {
+   "code": "CL230240",
+   "name": "储能科学与工程专业毕业设计（论",
+   "credit": 12.0,
+   "hours": 192,
+   "semester": null
+  },
+  {
+   "code": "CL191340",
+   "name": "经济管理概论",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 3
+  },
+  {
+   "code": "CL240020",
+   "name": "项目管理",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 1
+  },
+  {
+   "code": "CL240880",
+   "name": "新能源材料与器件（双",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 1
+  },
+  {
+   "code": "CL260510",
+   "name": "能源催化化学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "CL230310",
+   "name": "光电转化与太阳能电池",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "CL260450",
+   "name": "物理储能技术与材料",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "CL240640",
+   "name": "氢能技术与燃料电池",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 9
+  },
+  {
+   "code": "CL230320",
+   "name": "储能科学与技术进展",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 1
+  },
+  {
+   "code": "CL240860",
+   "name": "钠离子电池",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "CL230250",
+   "name": "电化学储能器件与应用",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "CL230270",
+   "name": "新型二次电池",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 1
+  },
+  {
+   "code": "XX230060",
+   "name": "新能源发电系统并网及",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "XX230070",
+   "name": "物理电源基础与应用",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 1
+  },
+  {
+   "code": "CL240350",
+   "name": "工业碳中和技术",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "CL161310",
+   "name": "纳米材料与纳米技术C",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "CL190610",
+   "name": "航空航天工程材料",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "CL260390",
+   "name": "核能利用关键材料",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "CL161550",
+   "name": "微电子概论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "CL260380",
+   "name": "磁性材料与器件",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 8
+  },
+  {
+   "code": "CL240890",
+   "name": "光电子材料及其应用",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "CL230150",
+   "name": "现代分析测试技术实验",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 5
+  },
+  {
+   "code": "CL230220",
+   "name": "科技论文阅读与写作",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 7
+  }
+ ]
+}

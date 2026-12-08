@@ -1,0 +1,659 @@
+{
+ "major": "应用化学",
+ "college": "材料与化学学院",
+ "version": "2026",
+ "totalCredits": 186.0,
+ "courses": [
+  {
+   "code": "XG160010",
+   "name": "入学教育",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 8
+  },
+  {
+   "code": "XG240010",
+   "name": "大学生心理健康教育",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "GF190010",
+   "name": "军事理论",
+   "credit": 0.5,
+   "hours": 36,
+   "semester": null
+  },
+  {
+   "code": "BW190010",
+   "name": "军事技能训练",
+   "credit": 0.5,
+   "hours": 112,
+   "semester": null
+  },
+  {
+   "code": "MY220010",
+   "name": "思想道德与法治",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 12
+  },
+  {
+   "code": "MY160360",
+   "name": "中国近现代史纲要",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 2
+  },
+  {
+   "code": "MY220020",
+   "name": "马克思主义基本原理",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 4
+  },
+  {
+   "code": "MY220040",
+   "name": "毛泽东思想和中国特色社会主义",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "MY220030",
+   "name": "习近平新时代中国特色社会主义",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 3
+  },
+  {
+   "code": "MY160280",
+   "name": "思想政治理论课实践教学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "MY190011",
+   "name": "形势与政策1",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 1
+  },
+  {
+   "code": "MY190012",
+   "name": "形势与政策2",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 2
+  },
+  {
+   "code": "MY190013",
+   "name": "形势与政策3",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 3
+  },
+  {
+   "code": "MY190014",
+   "name": "形势与政策4",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 4
+  },
+  {
+   "code": "MY190015",
+   "name": "形势与政策5",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 5
+  },
+  {
+   "code": "MY190016",
+   "name": "形势与政策6",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 6
+  },
+  {
+   "code": "MY190017",
+   "name": "形势与政策7",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 7
+  },
+  {
+   "code": "MY190018",
+   "name": "形势与政策8",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 8
+  },
+  {
+   "code": "WY160371",
+   "name": "综合英语1",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 1
+  },
+  {
+   "code": "WY160372",
+   "name": "综合英语2",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 2
+  },
+  {
+   "code": "WY160203",
+   "name": "综合英语3",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "WY160104",
+   "name": "综合英语4",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "JK250030",
+   "name": "人工智能基础与应用",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 1
+  },
+  {
+   "code": "ZJ240010",
+   "name": "大学生职业生涯规划与就业指导",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 2
+  },
+  {
+   "code": "JW190010",
+   "name": "创新创业基础",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "GC160040",
+   "name": "工程训练D",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 2
+  },
+  {
+   "code": "LX160081",
+   "name": "高等数学B1",
+   "credit": 5.0,
+   "hours": 80,
+   "semester": 2
+  },
+  {
+   "code": "LX160082",
+   "name": "高等数学B2",
+   "credit": 5.0,
+   "hours": 80,
+   "semester": 3
+  },
+  {
+   "code": "LX190020",
+   "name": "概率论与数理统计",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 4
+  },
+  {
+   "code": "LX190010",
+   "name": "线性代数",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 5
+  },
+  {
+   "code": "LX240031",
+   "name": "大学物理B1",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 6
+  },
+  {
+   "code": "LX240032",
+   "name": "大学物理B2",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 7
+  },
+  {
+   "code": "LX190101",
+   "name": "大学物理实验B1",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 8
+  },
+  {
+   "code": "LX190102",
+   "name": "大学物理实验B2",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 9
+  },
+  {
+   "code": "XX160170",
+   "name": "电工电子技术D",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 10
+  },
+  {
+   "code": "CL191071",
+   "name": "无机化学A1",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 11
+  },
+  {
+   "code": "CL191091",
+   "name": "无机化学实验A1",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 12
+  },
+  {
+   "code": "CL191072",
+   "name": "无机化学A2",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 2
+  },
+  {
+   "code": "CL191092",
+   "name": "无机化学实验A2",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 2
+  },
+  {
+   "code": "CL190380",
+   "name": "分析化学",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 2
+  },
+  {
+   "code": "CL190400",
+   "name": "分析化学实验",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": 2
+  },
+  {
+   "code": "CL191241",
+   "name": "有机化学A1",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 3
+  },
+  {
+   "code": "CL191271",
+   "name": "有机化学实验A1",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 3
+  },
+  {
+   "code": "CL191242",
+   "name": "有机化学A2",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 4
+  },
+  {
+   "code": "CL191272",
+   "name": "有机化学实验A2",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 4
+  },
+  {
+   "code": "CL191111",
+   "name": "物理化学A1",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 4
+  },
+  {
+   "code": "CL191112",
+   "name": "物理化学A2",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 5
+  },
+  {
+   "code": "CL161720",
+   "name": "物理化学实验A",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 5
+  },
+  {
+   "code": "CL161860",
+   "name": "应用化学专业导论",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 2
+  },
+  {
+   "code": "CL160980",
+   "name": "化工制图与CAD",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 3
+  },
+  {
+   "code": "CL190710",
+   "name": "化工原理",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": 4
+  },
+  {
+   "code": "CL190740",
+   "name": "化工原理实验",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 5
+  },
+  {
+   "code": "CL260520",
+   "name": "计算化学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "CL260530",
+   "name": "计算化学实验",
+   "credit": 0.5,
+   "hours": 0,
+   "semester": 7
+  },
+  {
+   "code": "CL190760",
+   "name": "化学反应工程",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 8
+  },
+  {
+   "code": "CL160900",
+   "name": "化工工艺与设备",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 9
+  },
+  {
+   "code": "CL191220",
+   "name": "应用化学专业学术论文阅读与",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 10
+  },
+  {
+   "code": "CL260670",
+   "name": "化学综合设计实验A（双语）",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 11
+  },
+  {
+   "code": "CL161870",
+   "name": "应用化学专业认识实习",
+   "credit": 1.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "CL260680",
+   "name": "应用化学专业毕业实习",
+   "credit": 2.5,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "CL191210",
+   "name": "应用化学专业毕业设计（论",
+   "credit": 10.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "CL191190",
+   "name": "仪器分析YH﹡",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 4
+  },
+  {
+   "code": "CL191200",
+   "name": "仪器分析实验YH﹡",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 5
+  },
+  {
+   "code": "CL190620",
+   "name": "化工安全与环保﹡",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 6
+  },
+  {
+   "code": "CL160970",
+   "name": "化工原理课程设计﹡",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 7
+  },
+  {
+   "code": "CL190960",
+   "name": "清洁生产与循环经济YH﹡",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 8
+  },
+  {
+   "code": "JK160180",
+   "name": "程序设计基础（Python）﹡",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 9
+  },
+  {
+   "code": "CL190650",
+   "name": "化工技术经济YH﹡",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 10
+  },
+  {
+   "code": "CL190510",
+   "name": "工程伦理学A﹡",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 11
+  },
+  {
+   "code": "CL260540",
+   "name": "化工项目工程管理﹡",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 12
+  },
+  {
+   "code": "CL240690",
+   "name": "化学工业智能制造",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "CL160930",
+   "name": "化工仪表及自动化",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "CL160920",
+   "name": "化工热力学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "CL161100",
+   "name": "结构化学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "CL190480",
+   "name": "高分子化学与物理CH",
+   "credit": 2.0,
+   "hours": 36,
+   "semester": 6
+  },
+  {
+   "code": "CL190490",
+   "name": "高分子化学与物理实验",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 6
+  },
+  {
+   "code": "CL160080",
+   "name": "波谱分析",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "CL240700",
+   "name": "企业管理概论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "CL240710",
+   "name": "科学研究方法",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 7
+  },
+  {
+   "code": "CL240720",
+   "name": "应用化学专业英语",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 6
+  },
+  {
+   "code": "CL240730",
+   "name": "腐蚀与防腐",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "LX190092",
+   "name": "大学物理实验B2",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 6
+  },
+  {
+   "code": "CL260550",
+   "name": "新能源材料基础",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "CL260560",
+   "name": "电化学原理与测试技术",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 6
+  },
+  {
+   "code": "CL260570",
+   "name": "化学电源设计",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "CL260580",
+   "name": "学科交叉综合实验一",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "CL260590",
+   "name": "化学测量学原理与仪器",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "CL260610",
+   "name": "中级分析化学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "CL260620",
+   "name": "学科交叉综合实验二",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 7
+  },
+  {
+   "code": "CL260630",
+   "name": "绿色化学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "CL260640",
+   "name": "绿色催化有机合成",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "CL260650",
+   "name": "绿色含能材料",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "CL260660",
+   "name": "学科交叉综合实验三",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 7
+  }
+ ]
+}

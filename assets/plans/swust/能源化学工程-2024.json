@@ -1,0 +1,274 @@
+{
+ "major": "能源化学工程",
+ "college": "材料与化学学院",
+ "version": "2024",
+ "totalCredits": 76.0,
+ "courses": [
+  {
+   "code": "XG160010",
+   "name": "入学教育",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 8
+  },
+  {
+   "code": "XG240010",
+   "name": "大学生心理健康教育",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 1
+  },
+  {
+   "code": "GF190010",
+   "name": "军事理论",
+   "credit": 0.5,
+   "hours": 36,
+   "semester": null
+  },
+  {
+   "code": "JK240661",
+   "name": "计算素养1",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 1
+  },
+  {
+   "code": "GC160040",
+   "name": "工程训练 D",
+   "credit": 2.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "LX160081",
+   "name": "高等数学B1",
+   "credit": 5.0,
+   "hours": 80,
+   "semester": null
+  },
+  {
+   "code": "CL190930",
+   "name": "能源化学工程",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "LX190010",
+   "name": "线性代数",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null
+  },
+  {
+   "code": "LX160082",
+   "name": "高等数学B2",
+   "credit": 5.0,
+   "hours": 80,
+   "semester": null
+  },
+  {
+   "code": "LX240031",
+   "name": "大学物理B1",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null
+  },
+  {
+   "code": "LX190091",
+   "name": "大学物理实验A1",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": null
+  },
+  {
+   "code": "JK160180",
+   "name": "程序设计基础（Python）",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 2
+  },
+  {
+   "code": "LX240032",
+   "name": "大学物理B2",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null
+  },
+  {
+   "code": "LX190092",
+   "name": "大学物理实验A2",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": null
+  },
+  {
+   "code": "CL191100",
+   "name": "无机化学实验NH",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": null
+  },
+  {
+   "code": "CL190410",
+   "name": "分析化学实验NH",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null
+  },
+  {
+   "code": "CL241020",
+   "name": "化工制图与AUTO CAD",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null
+  },
+  {
+   "code": "CL161390",
+   "name": "能源化学工程专业认识实习",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "CL241030",
+   "name": "工程伦理学（必选）",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "CL241050",
+   "name": "能源化学工程专业英语",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "CL190870",
+   "name": "科技论文写作",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "CL241040",
+   "name": "科学研究方法概论",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "CL190360",
+   "name": "分离工程（必选）",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null
+  },
+  {
+   "code": "BW190010",
+   "name": "军事技能训练",
+   "credit": 0.5,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "MY160280",
+   "name": "思想政治理论课实践教学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "XX160170",
+   "name": "电工电子技术D",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 5
+  },
+  {
+   "code": "CL1941390",
+   "name": "能源化学工程专业认识实习",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 2
+  },
+  {
+   "code": "CL191130",
+   "name": "物理化学实验NH",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 3
+  },
+  {
+   "code": "CL191280",
+   "name": "有机化学实验NH",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 3
+  },
+  {
+   "code": "CL240590",
+   "name": "现代分析测试技术实验(含波谱分析)",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 5
+  },
+  {
+   "code": "CL190320",
+   "name": "电化学原理实验",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 5
+  },
+  {
+   "code": "CL240620",
+   "name": "电化学测试技术实验",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 6
+  },
+  {
+   "code": "CL240630",
+   "name": "化学电源课程设计",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "CL190720",
+   "name": "化工原理实验",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 4
+  },
+  {
+   "code": "CL240970",
+   "name": "化学综合设计实验（双语）",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 4
+  },
+  {
+   "code": "CL240560",
+   "name": "能源化学工程综合设计实验",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "CL190920",
+   "name": "能源化学工程专业毕业实习",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 8
+  },
+  {
+   "code": "CL240570",
+   "name": "能源化学工程专业毕业设计（论文）",
+   "credit": 10.5,
+   "hours": null,
+   "semester": null
+  }
+ ]
+}

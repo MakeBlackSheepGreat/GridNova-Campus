@@ -1,0 +1,1086 @@
+{
+ "major": "土木工程",
+ "college": "土木工程与建筑学院",
+ "version": "2024",
+ "totalCredits": 329.5,
+ "courses": [
+  {
+   "code": "XG160010",
+   "name": "入学教育",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 8
+  },
+  {
+   "code": "XG240010",
+   "name": "大学生心理健康教育",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 1
+  },
+  {
+   "code": "GF190010",
+   "name": "军事理论",
+   "credit": 0.5,
+   "hours": 36,
+   "semester": null
+  },
+  {
+   "code": "BW190010",
+   "name": "军事技能训练",
+   "credit": 0.5,
+   "hours": 112,
+   "semester": null
+  },
+  {
+   "code": "TY241001",
+   "name": "大学体育1-运动基础",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": 1
+  },
+  {
+   "code": "MY160360",
+   "name": "中国近现代史纲要",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 1
+  },
+  {
+   "code": "MY220010",
+   "name": "思想道德与法治",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 2
+  },
+  {
+   "code": "MY190011",
+   "name": "形势与政策1(四年制）",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 10
+  },
+  {
+   "code": "MY190012",
+   "name": "形势与政策2(四年制）",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 11
+  },
+  {
+   "code": "WY160371",
+   "name": "综合英语1",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 1
+  },
+  {
+   "code": "WY160372",
+   "name": "综合英语2",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 2
+  },
+  {
+   "code": "JK240661",
+   "name": "计算素养1",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 1
+  },
+  {
+   "code": "ZJ240010",
+   "name": "大学生职业生涯规划与就",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 2
+  },
+  {
+   "code": "LX160081",
+   "name": "高等数学B1",
+   "credit": 5.0,
+   "hours": 80,
+   "semester": 1
+  },
+  {
+   "code": "LX160082",
+   "name": "高等数学B2",
+   "credit": 5.0,
+   "hours": 80,
+   "semester": 2
+  },
+  {
+   "code": "LX190010",
+   "name": "线性代数",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 2
+  },
+  {
+   "code": "LX240031",
+   "name": "大学物理B1",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 2
+  },
+  {
+   "code": "CL161430",
+   "name": "普通化学B",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 2
+  },
+  {
+   "code": "CL161450",
+   "name": "普通化学实验B",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 2
+  },
+  {
+   "code": "TM191640",
+   "name": "土木类专业导论",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 1
+  },
+  {
+   "code": "TM241000",
+   "name": "土木类专业认识实习",
+   "credit": 1.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "TM190690",
+   "name": "画法几何与工程制图",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 1
+  },
+  {
+   "code": "TM161840",
+   "name": "理论力学B",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": 2
+  },
+  {
+   "code": "XG230010",
+   "name": "学术报告/科研项目/创新创业项目/科技竞赛等，1-8",
+   "credit": 2.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "MY220020",
+   "name": "马克思主义基本原理",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 3
+  },
+  {
+   "code": "MY220040",
+   "name": "毛泽东思想和中国特色社会主义理论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "MY220030",
+   "name": "习近平新时代中国特色社会主义思想",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 4
+  },
+  {
+   "code": "MY190013",
+   "name": "形势与政策3（四年制）",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 3
+  },
+  {
+   "code": "MY190014",
+   "name": "形势与政策4（四年制）",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 4
+  },
+  {
+   "code": "MY190015",
+   "name": "形势与政策5（四年制）",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 5
+  },
+  {
+   "code": "MY190016",
+   "name": "形势与政策6（四年制）",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 6
+  },
+  {
+   "code": "MY190017",
+   "name": "形势与政策7（四年制）",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 7
+  },
+  {
+   "code": "MY190018",
+   "name": "形势与政策8（四年制）",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 8
+  },
+  {
+   "code": "WY160203",
+   "name": "综合英语3",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "WY160104",
+   "name": "综合英语4",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "MY160280",
+   "name": "思想政治理论课实践教学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "JW190010",
+   "name": "创新创业基础",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "LX190020",
+   "name": "概率论与数理统计",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 3
+  },
+  {
+   "code": "LX240032",
+   "name": "大学物理B2",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 3
+  },
+  {
+   "code": "LX190101",
+   "name": "大学物理实验B1",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 3
+  },
+  {
+   "code": "TM240030",
+   "name": "Python 程序设计",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 3
+  },
+  {
+   "code": "LX190102",
+   "name": "大学物理实验B2",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 4
+  },
+  {
+   "code": "GC160050",
+   "name": "工程训练E",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "TM240040",
+   "name": "土木工程制图及CAD",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 3
+  },
+  {
+   "code": "TM160110",
+   "name": "材料力学B",
+   "credit": 4.5,
+   "hours": 72,
+   "semester": 3
+  },
+  {
+   "code": "TM162350",
+   "name": "土木工程材料",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "TM191570",
+   "name": "土木工程地质",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "HZ160610",
+   "name": "测量学D",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "TM240051",
+   "name": "结构力学Ⅰ",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": 4
+  },
+  {
+   "code": "TM240052",
+   "name": "结构力学Ⅱ",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "TM240060",
+   "name": "工程流体力学",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 4
+  },
+  {
+   "code": "TM240070",
+   "name": "荷载与结构设计原理",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 4
+  },
+  {
+   "code": "TM240080",
+   "name": "土力学（双语）",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "TM240090",
+   "name": "钢筋混凝土结构设计原理（双语）",
+   "credit": 3.5,
+   "hours": 56,
+   "semester": 5
+  },
+  {
+   "code": "TM162360",
+   "name": "土木工程法规",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 5
+  },
+  {
+   "code": "TM190740",
+   "name": "基础工程",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 6
+  },
+  {
+   "code": "TM240100",
+   "name": "土木工程施工技术",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 6
+  },
+  {
+   "code": "TM160810",
+   "name": "工程结构抗震设计方法",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "TM191580",
+   "name": "土木工程概预算",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "TM240110",
+   "name": "土木工程施工组织",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 7
+  },
+  {
+   "code": "TM240120",
+   "name": "环境保护概论",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 7
+  },
+  {
+   "code": "TM240130",
+   "name": "工程伦理",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 7
+  },
+  {
+   "code": "HZ160560",
+   "name": "测量实习A",
+   "credit": 2.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "TM162310",
+   "name": "土力学实验",
+   "credit": 1.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "TM162460",
+   "name": "土木工程试验",
+   "credit": 1.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "TM162520",
+   "name": "土木工程专业生产实习",
+   "credit": 2.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "TM162490",
+   "name": "土木工程专业毕业实习",
+   "credit": 2.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "TM191630",
+   "name": "土木工程专业毕业设计(论文)",
+   "credit": 9.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "TM240140",
+   "name": "智能建造概论",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 3
+  },
+  {
+   "code": "TM240150",
+   "name": "工程经济与项目管理",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 5
+  },
+  {
+   "code": "TM240160",
+   "name": "钢结构",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "TM240170",
+   "name": "人工智能及大数据分析技术",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "TM191540",
+   "name": "土木工程BIM 技术",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "TM240180",
+   "name": "计算机辅助与创新设计",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 7
+  },
+  {
+   "code": "TM240190",
+   "name": "装配式建筑",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "JK240720",
+   "name": "计算机视觉与图像处理",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 6
+  },
+  {
+   "code": "TM240200",
+   "name": "结构创新设计",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "TM190400",
+   "name": "房屋建筑学E",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "TM191290",
+   "name": "砌体结构",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 5
+  },
+  {
+   "code": "TM190461",
+   "name": "钢筋混凝土结构设计1（建工）",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 6
+  },
+  {
+   "code": "TM190430",
+   "name": "钢结构设计",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 6
+  },
+  {
+   "code": "TM160660",
+   "name": "高层建筑结构设计",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "TM191770",
+   "name": "组合结构",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "TM162570",
+   "name": "岩体力学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "TM162600",
+   "name": "岩土工程勘察",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "TM190060",
+   "name": "边坡工程",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": 6
+  },
+  {
+   "code": "TM190320",
+   "name": "地基处理",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "TM240210",
+   "name": "基坑工程",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "TM190462",
+   "name": "钢筋混凝土结构设计2（道桥）",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "TM240220",
+   "name": "隧道与地下工程",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "TM162230",
+   "name": "水文学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "TM240230",
+   "name": "道路勘测设计",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 5
+  },
+  {
+   "code": "TM240240",
+   "name": "路基路面工程",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": 6
+  },
+  {
+   "code": "TM191300",
+   "name": "桥梁工程",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": 6
+  },
+  {
+   "code": "TM190470",
+   "name": "钢桥",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "TM190330",
+   "name": "电工学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "TM160410",
+   "name": "弹性力学B",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "TM162530",
+   "name": "土木工程专业外语",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "TM191050",
+   "name": "交通工程概论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "TM191780",
+   "name": "工程结构检测与加固",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "TM161580",
+   "name": "建筑设备工程",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "TM162580",
+   "name": "岩土工程测试技术B",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 6
+  },
+  {
+   "code": "TM191110",
+   "name": "结构有限元分析",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "TM240250",
+   "name": "智慧施工与组织",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "TM240260",
+   "name": "建筑数字运维",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "TM240270",
+   "name": "3D 打印技术",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "GC160040",
+   "name": "工程训练D",
+   "credit": 2.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "TM190020",
+   "name": "C 语言程序设计",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "TM190070",
+   "name": "材料力学D",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 2
+  },
+  {
+   "code": "TM190860",
+   "name": "建筑概论",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 3
+  },
+  {
+   "code": "TM191211",
+   "name": "流体力学A1",
+   "credit": 3.5,
+   "hours": 56,
+   "semester": 3
+  },
+  {
+   "code": "TM190570",
+   "name": "工程热力学",
+   "credit": 3.5,
+   "hours": 56,
+   "semester": 3
+  },
+  {
+   "code": "TM190951",
+   "name": "建筑环境与能源应用工程专业实验1（含流体",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 6
+  },
+  {
+   "code": "TM190280",
+   "name": "传热学",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 4
+  },
+  {
+   "code": "TM191220",
+   "name": "流体输配管网",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 4
+  },
+  {
+   "code": "TM190952",
+   "name": "建筑环境与能源应用工程专业实验2（含传热",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 9
+  },
+  {
+   "code": "TM190840",
+   "name": "建筑电工技术",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 10
+  },
+  {
+   "code": "TM190920",
+   "name": "建筑环境学",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 5
+  },
+  {
+   "code": "TM241080",
+   "name": "热质交换原理与设备（双语）",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 12
+  },
+  {
+   "code": "TM190953",
+   "name": "建筑环境与能源应用工程专业实验3（含建筑",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 5
+  },
+  {
+   "code": "TM191270",
+   "name": "暖通空调",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": 6
+  },
+  {
+   "code": "TM191140",
+   "name": "冷热源工程",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 6
+  },
+  {
+   "code": "TM190120",
+   "name": "城市建筑能源系统",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "TM190954",
+   "name": "建筑环境与能源应用工程专业实验4（含冷热",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 6
+  },
+  {
+   "code": "TM191280",
+   "name": "暖通空调课程设计（含空调和冷热源设计）",
+   "credit": 4.5,
+   "hours": 72,
+   "semester": 6
+  },
+  {
+   "code": "TM190940",
+   "name": "建筑环境与能源应用工程生产实习",
+   "credit": 3.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "TM190900",
+   "name": "建筑环境测试技术",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "TM161470",
+   "name": "建筑环境与能源应用工程专业毕业实习",
+   "credit": 2.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "TM161460",
+   "name": "建筑环境与能源应用工程专业毕业设计（论",
+   "credit": 13.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "TM162080",
+   "name": "燃料与燃烧",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 2
+  },
+  {
+   "code": "TM240280",
+   "name": "可再生能源与节能低碳技术",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "TM240290",
+   "name": "建筑给水排水工程",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 4
+  },
+  {
+   "code": "TM162710",
+   "name": "自动控制原理",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "ZZ161100",
+   "name": "机械设计基础C",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "TM161230",
+   "name": "建筑电子技术",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "TM161320",
+   "name": "建筑供配电技术",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 8
+  },
+  {
+   "code": "XX190180",
+   "name": "单片机基础与实践",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 9
+  },
+  {
+   "code": "XX190190",
+   "name": "单片机基础与实践课程实验",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 10
+  },
+  {
+   "code": "TM161600",
+   "name": "建筑设备自动化",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 11
+  },
+  {
+   "code": "TM161490",
+   "name": "建筑环境与能源应用工程专业英语",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 12
+  },
+  {
+   "code": "TM160690",
+   "name": "给排水管网工程",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "TM161660",
+   "name": "建筑消防工程",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "TM240300",
+   "name": "建筑给水排水工程课程设计",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 6
+  },
+  {
+   "code": "XX190010",
+   "name": "C++语言程序设计及应用",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 6
+  },
+  {
+   "code": "XX190020",
+   "name": "C++语言程序设计及应用实践",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 6
+  },
+  {
+   "code": "XX190070",
+   "name": "JAVA 程序设计及应用",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 6
+  },
+  {
+   "code": "XX190080",
+   "name": "JAVA 程序设计及应用实践",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 6
+  },
+  {
+   "code": "TM160710",
+   "name": "工程管理与经济",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "TM162090",
+   "name": "燃气工程",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "TM161690",
+   "name": "洁净空调技术",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "TM161590",
+   "name": "建筑设备施工技术",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "TM190930",
+   "name": "建筑环境与能源应用工程计算机辅助设计",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "TM191470",
+   "name": "数值计算及模拟",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "TM190850",
+   "name": "建筑电气课程设计",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  }
+ ]
+}

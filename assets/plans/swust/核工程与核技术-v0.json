@@ -1,0 +1,974 @@
+{
+ "major": "核工程与核技术",
+ "college": "国防科技学院/核科学技术学院",
+ "version": null,
+ "totalCredits": 340.75,
+ "courses": [
+  {
+   "code": "XG160010",
+   "name": "入学教育",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 8
+  },
+  {
+   "code": "FX160020",
+   "name": "大学生心理健康教育",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 1
+  },
+  {
+   "code": "GF190010",
+   "name": "军事理论",
+   "credit": 0.5,
+   "hours": 36,
+   "semester": null
+  },
+  {
+   "code": "BW190010",
+   "name": "军事技能训练",
+   "credit": 0.5,
+   "hours": 112,
+   "semester": null
+  },
+  {
+   "code": "TY190010",
+   "name": "运动基础",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": 1
+  },
+  {
+   "code": "MY160360",
+   "name": "中国近现代史纲要",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 1
+  },
+  {
+   "code": "WY160371",
+   "name": "综合英语1",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 1
+  },
+  {
+   "code": "JK190010",
+   "name": "大学计算机A",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 1
+  },
+  {
+   "code": "JK190020",
+   "name": "计算机基本技能训练A",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "JW190010",
+   "name": "创新创业基础",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "TY190020",
+   "name": "游泳",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": 6
+  },
+  {
+   "code": "TY190030",
+   "name": "团体操",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": 7
+  },
+  {
+   "code": "LX160081",
+   "name": "高等数学B1",
+   "credit": 5.0,
+   "hours": 80,
+   "semester": 1
+  },
+  {
+   "code": "LX160082",
+   "name": "高等数学B2",
+   "credit": 5.0,
+   "hours": 80,
+   "semester": 2
+  },
+  {
+   "code": "LX190010",
+   "name": "线性代数",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 2
+  },
+  {
+   "code": "LX190061",
+   "name": "大学物理B1",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 2
+  },
+  {
+   "code": "CL161680",
+   "name": "无机及分析化学",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 2
+  },
+  {
+   "code": "CL161690",
+   "name": "无机及分析化学实验",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": null
+  },
+  {
+   "code": "LX190020",
+   "name": "概率论与数理统计",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 3
+  },
+  {
+   "code": "LX190062",
+   "name": "大学物理B2",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 3
+  },
+  {
+   "code": "GC160040",
+   "name": "工程训练D",
+   "credit": 2.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "GF190780",
+   "name": "专业程序设计基础",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 1
+  },
+  {
+   "code": "GF190460",
+   "name": "核科学与技术专业导论",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "ZZ160450",
+   "name": "工程制图C",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null
+  },
+  {
+   "code": "GF161240",
+   "name": "原子核物理",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "GF190160",
+   "name": "辐射探测学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "GF190240",
+   "name": "核安全概论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "GF190140",
+   "name": "辐射剂量与防护A",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "GF190450",
+   "name": "核技术应用",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "LX190091",
+   "name": "大学物理实验A1",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": null
+  },
+  {
+   "code": "LX190092",
+   "name": "大学物理实验A2",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": null
+  },
+  {
+   "code": "GF160290",
+   "name": "复变函数与数理方程",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": 3
+  },
+  {
+   "code": "GF190790",
+   "name": "专业基础实验",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null
+  },
+  {
+   "code": "GF190691",
+   "name": "项目训练(C/CDIO)",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "GF160310",
+   "name": "工程流体力学概论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "GF190760",
+   "name": "原子物理与量子力学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "GF160560",
+   "name": "核工程与核技术专业认识实习",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null
+  },
+  {
+   "code": "GF190440",
+   "name": "核技术实验",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 5
+  },
+  {
+   "code": "GF190692",
+   "name": "项目训练(D/CDIO)",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "GF160060",
+   "name": "传热学基础",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "GF190370",
+   "name": "核工程与核技术专业通用软件",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "GF160320",
+   "name": "工程热力学导论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "GF160470",
+   "name": "核反应堆控制",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "GF190350",
+   "name": "核工程实验",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 6
+  },
+  {
+   "code": "GF190693",
+   "name": "项目训练(I/CDIO)",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "GF160570",
+   "name": "核工程与核技术专业生产实习",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null
+  },
+  {
+   "code": "GF160550",
+   "name": "核工程与核技术专业课程设计",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null
+  },
+  {
+   "code": "GF160480",
+   "name": "核反应堆物理分析",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 6
+  },
+  {
+   "code": "GF190280",
+   "name": "核电子学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "GF190490",
+   "name": "核数据获取与处理",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null
+  },
+  {
+   "code": "GF160120",
+   "name": "反应堆热工水力学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "GF160450",
+   "name": "核反应堆安全分析",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "GF190810",
+   "name": "专业综合实验",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "GF190694",
+   "name": "项目训练(O/CDIO)",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 7
+  },
+  {
+   "code": "GF160530",
+   "name": "核工程与核技术专业毕业实习",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null
+  },
+  {
+   "code": "GF160520",
+   "name": "核工程与核技术专业毕业设计(论文)",
+   "credit": 13.0,
+   "hours": 208,
+   "semester": null
+  },
+  {
+   "code": "GF190880",
+   "name": "项目管理概论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 2
+  },
+  {
+   "code": "GF160340",
+   "name": "国防文化教育",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 3
+  },
+  {
+   "code": "GF160100",
+   "name": "电动力学",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 4
+  },
+  {
+   "code": "GF160390",
+   "name": "核材料概论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "GF190570",
+   "name": "蒙特卡洛方法与数值模拟",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 5
+  },
+  {
+   "code": "GF190390",
+   "name": "核化工仪表",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "GF190150",
+   "name": "辐射生物效应",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "GF160910",
+   "name": "加速器原理",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "GF160260",
+   "name": "辐射加工技术及应用",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "GF160600",
+   "name": "核工程与核技术专业外语",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "GF160410",
+   "name": "核电厂系统及设备",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "GF190600",
+   "name": "热力学与统计",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "GF160420",
+   "name": "核电厂运行",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "GF190500",
+   "name": "核医学仪器与方法",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "GF160810",
+   "name": "核仪器概论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "GF161120",
+   "name": "同位素技术及应用",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "GF160780",
+   "name": "核设施退役技术",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "MY160280",
+   "name": "思想政治理论课实践教学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "XX160170",
+   "name": "电工电子技术D",
+   "credit": 8.0,
+   "hours": 5,
+   "semester": 5
+  },
+  {
+   "code": "MY160210",
+   "name": "思想道德修养与法律基础",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 1
+  },
+  {
+   "code": "GF190860",
+   "name": "环境工程原理",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 4
+  },
+  {
+   "code": "GF190070",
+   "name": "电工电子技术D",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 4
+  },
+  {
+   "code": "GF190100",
+   "name": "放射性废物处理与处置",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 5
+  },
+  {
+   "code": "GF160840",
+   "name": "环境辐射监测与评价",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 6
+  },
+  {
+   "code": "GF190470",
+   "name": "核燃料化学工艺学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "GF160210",
+   "name": "辐射防护与核安全专业外语",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "GF190121",
+   "name": "辐射防护与核安全专业实验",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 5
+  },
+  {
+   "code": "GF190122",
+   "name": "辐射防护与核安全专业实验",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "GF190123",
+   "name": "辐射防护与核安全专业实验",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 5
+  },
+  {
+   "code": "GF190124",
+   "name": "辐射防护与核安全专业实验",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 6
+  },
+  {
+   "code": "GF190125",
+   "name": "辐射防护与核安全专业实验",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 6
+  },
+  {
+   "code": "GF190090",
+   "name": "电子设计基础",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "GF190180",
+   "name": "辐射探测与防护课程设计",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "GF190480",
+   "name": "核燃料化学工艺学课程设计",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "GF190290",
+   "name": "核电子学与核仪器课程设计",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "GF160190",
+   "name": "辐射防护与核安全专业认识",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "GF160200",
+   "name": "辐射防护与核安全专业生产",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 6
+  },
+  {
+   "code": "GF160170",
+   "name": "辐射防护与核安全专业毕业",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 8
+  },
+  {
+   "code": "GF160160",
+   "name": "辐射防护与核安全专业毕业",
+   "credit": 13.0,
+   "hours": 208,
+   "semester": 8
+  },
+  {
+   "code": "GF190510",
+   "name": "化工机械",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "GF160090",
+   "name": "电磁辐射监测",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "GF190250",
+   "name": "核材料概论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "GF160140",
+   "name": "放射性地质概论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "GF190380",
+   "name": "核化工设计与制图",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": null
+  },
+  {
+   "code": "GF190130",
+   "name": "辐射化工",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 6
+  },
+  {
+   "code": "GF190270",
+   "name": "核电厂系统及设备",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "MY220040",
+   "name": "毛泽东思想与中国特色社会",
+   "credit": null,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "MY160080",
+   "name": "马克思主义基本原理概论",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 3
+  },
+  {
+   "code": "MY190012",
+   "name": "形势与政策",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 2
+  },
+  {
+   "code": "MY190013",
+   "name": "形势与政策",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 3
+  },
+  {
+   "code": "MY190014",
+   "name": "形势与政策",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 4
+  },
+  {
+   "code": "MY190015",
+   "name": "形势与政策",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 5
+  },
+  {
+   "code": "MY190016",
+   "name": "形势与政策",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 6
+  },
+  {
+   "code": "MY190017",
+   "name": "形势与政策",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 7
+  },
+  {
+   "code": "MY190018",
+   "name": "形势与政策",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 8
+  },
+  {
+   "code": "WY160372",
+   "name": "综合英语2",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 2
+  },
+  {
+   "code": "WY160203",
+   "name": "综合英语3",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "WY160104",
+   "name": "综合英语4",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "MY220030",
+   "name": "习近平新时代中国特色社会",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null
+  },
+  {
+   "code": "LX190101",
+   "name": "大学物理实验B1",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 3
+  },
+  {
+   "code": "CL190010",
+   "name": "物理化学C",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 3
+  },
+  {
+   "code": "CL161730",
+   "name": "物理化学实验 B",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 3
+  },
+  {
+   "code": "CL161910",
+   "name": "有机化学B",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 3
+  },
+  {
+   "code": "CL161930",
+   "name": "有机化学实验 B",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 3
+  },
+  {
+   "code": "LX190102",
+   "name": "大学物理实验B2",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 4
+  },
+  {
+   "code": "CL190020",
+   "name": "化工原理",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": 5
+  },
+  {
+   "code": "CL190030",
+   "name": "化工原理实验",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 5
+  },
+  {
+   "code": "GF160640",
+   "name": "核化工与核燃料工程专业",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "GF160770",
+   "name": "核燃料循环概论",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 4
+  },
+  {
+   "code": "GF190420",
+   "name": "核化学与放射化学课程实",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 5
+  },
+  {
+   "code": "GF190340",
+   "name": "放射性废物处理与处置课",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 5
+  },
+  {
+   "code": "GF190820",
+   "name": "辐射探测学课程实验",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 6
+  },
+  {
+   "code": "GF190830",
+   "name": "辐射剂量与防护课程实验",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 6
+  },
+  {
+   "code": "GF190840",
+   "name": "核燃料化学工艺学课程实",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 6
+  },
+  {
+   "code": "GF160650",
+   "name": "核化工与核燃料工程专业",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 6
+  },
+  {
+   "code": "GF160660",
+   "name": "核化工与核燃料工程专业",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 7
+  },
+  {
+   "code": "GF160670",
+   "name": "核化工与核燃料工程专业",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "GF160620",
+   "name": "核化工与核燃料工程毕业",
+   "credit": 13.0,
+   "hours": 208,
+   "semester": 8
+  },
+  {
+   "code": "GF190430",
+   "name": "核环境学基础",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 4
+  },
+  {
+   "code": "GF190310",
+   "name": "核反应堆工程",
+   "credit": 32.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "GF190400",
+   "name": "核化工与核燃料工程专业",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "GF190260",
+   "name": "核材料科学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  }
+ ]
+}

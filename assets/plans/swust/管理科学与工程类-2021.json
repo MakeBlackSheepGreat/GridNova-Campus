@@ -1,0 +1,652 @@
+{
+ "major": "管理科学与工程大",
+ "college": null,
+ "version": "2021",
+ "totalCredits": 187.5,
+ "courses": [
+  {
+   "code": "FX160020",
+   "name": "大学生心理健康教育",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 3
+  },
+  {
+   "code": "BW190010",
+   "name": "军事技能训练",
+   "credit": 0.5,
+   "hours": 112,
+   "semester": null
+  },
+  {
+   "code": "TY190010",
+   "name": "运动基础",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": 6
+  },
+  {
+   "code": "MY160210",
+   "name": "思想道德修养与法律",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 9
+  },
+  {
+   "code": "MY160360",
+   "name": "中国近现代史纲要",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 1
+  },
+  {
+   "code": "LX190041",
+   "name": "高等数学C1",
+   "credit": 5.0,
+   "hours": 80,
+   "semester": 2
+  },
+  {
+   "code": "LX190042",
+   "name": "高等数学C2",
+   "credit": 5.0,
+   "hours": 80,
+   "semester": 2
+  },
+  {
+   "code": "TM191820",
+   "name": "经济学原理",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "TM191830",
+   "name": "管理学原理T",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 6
+  },
+  {
+   "code": "TM191620",
+   "name": "土木工程制图及",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 2
+  },
+  {
+   "code": "TM191840",
+   "name": "工程管理概论",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 1
+  },
+  {
+   "code": "MY160080",
+   "name": "马克思主义基本原理概论",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 2
+  },
+  {
+   "code": "MY160110",
+   "name": "毛泽东思想与中国特色社会",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": 3
+  },
+  {
+   "code": "MY190013",
+   "name": "形势与政策3(四年制）",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 4
+  },
+  {
+   "code": "MY190014",
+   "name": "形势与政策4(四年制）",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 5
+  },
+  {
+   "code": "MY190015",
+   "name": "形势与政策5(四年制）",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 6
+  },
+  {
+   "code": "MY190016",
+   "name": "形势与政策6(四年制）",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 6
+  },
+  {
+   "code": "MY190017",
+   "name": "形势与政策7(四年制）",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 8
+  },
+  {
+   "code": "MY190018",
+   "name": "形势与政策8(四年制）",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 9
+  },
+  {
+   "code": "MY160280",
+   "name": "思想政治理论课实践教学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 10
+  },
+  {
+   "code": "WY160203",
+   "name": "综合英语3",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 11
+  },
+  {
+   "code": "WY160104",
+   "name": "综合英语4",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 12
+  },
+  {
+   "code": "JW190010",
+   "name": "创新创业基础",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "LX190020",
+   "name": "概率论与数理统计",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 2
+  },
+  {
+   "code": "GC160050",
+   "name": "工程训练E",
+   "credit": 1.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "LX190101",
+   "name": "大学物理实验B1",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 4
+  },
+  {
+   "code": "LX190102",
+   "name": "大学物理实验B2",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 4
+  },
+  {
+   "code": "TM191500",
+   "name": "土建工程识图",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 2
+  },
+  {
+   "code": "TM191560",
+   "name": "土木工程材料实验",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 5
+  },
+  {
+   "code": "HZ160610",
+   "name": "测量学D",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 9
+  },
+  {
+   "code": "TM190440",
+   "name": "钢筋混凝土结构A",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 5
+  },
+  {
+   "code": "TM190810",
+   "name": "建设法规",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 12
+  },
+  {
+   "code": "TM160830",
+   "name": "工程经济学课程设计",
+   "credit": 1.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "TM162410",
+   "name": "土木工程施工技术B",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": 5
+  },
+  {
+   "code": "TM191590",
+   "name": "土木工程施工组织",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "TM191600",
+   "name": "土木工程施工组织课程设计",
+   "credit": 2.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "TM190520",
+   "name": "工程计量与计价",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 6
+  },
+  {
+   "code": "TM160790",
+   "name": "工程计量与计价课程设计",
+   "credit": 2.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "TM160770",
+   "name": "工程合同管理",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "TM190510",
+   "name": "工程合同管理课程设计",
+   "credit": 1.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "TM190490",
+   "name": "工程财务管理",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "TM190880",
+   "name": "建筑工程计量与计价软件实训",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 6
+  },
+  {
+   "code": "TM191660",
+   "name": "项目管理软件实训",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "TM160740",
+   "name": "工程管理专业认识实习",
+   "credit": 1.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "TM160750",
+   "name": "工程管理专业生产实习",
+   "credit": 3.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "TM160730",
+   "name": "工程管理专业毕业实习",
+   "credit": 2.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "TM160720",
+   "name": "工程管理专业毕业设计（论文）",
+   "credit": 12.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "TM190730",
+   "name": "会计学基础",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 2
+  },
+  {
+   "code": "TM190700",
+   "name": "环境保护与可持续建设",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "TM160680",
+   "name": "高层建筑施工",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "TM160060",
+   "name": "安装工程施工",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "TM190670",
+   "name": "国际工程合同管理",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "TM162390",
+   "name": "土木工程结构抗震",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "TM191230",
+   "name": "路桥施工组织与预算",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 8
+  },
+  {
+   "code": "TM191240",
+   "name": "路桥施工组织与预算课程设",
+   "credit": 1.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "TM160080",
+   "name": "安装工程预算",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 10
+  },
+  {
+   "code": "TM160520",
+   "name": "房地产营销策划",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 11
+  },
+  {
+   "code": "TM162330",
+   "name": "土力学与地基基础B",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 12
+  },
+  {
+   "code": "TM160760",
+   "name": "工程管理专业外语",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "TM191400",
+   "name": "设施管理概论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "TM190340",
+   "name": "房地产估价",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "TM190350",
+   "name": "房地产估价课程设计",
+   "credit": 1.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "TM160510",
+   "name": "房地产开发与经营",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "TM190370",
+   "name": "房地产开发与经营实训",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 5
+  },
+  {
+   "code": "TM191000",
+   "name": "建筑设备A",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "TM190110",
+   "name": "城市规划原理",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "TM191760",
+   "name": "装配式结构与施工",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "TM191670",
+   "name": "虚拟设计与建造",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "XG160010",
+   "name": "入学教育",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 2
+  },
+  {
+   "code": "TY190020",
+   "name": "游泳",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": null
+  },
+  {
+   "code": "TY190030",
+   "name": "团体操",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": null
+  },
+  {
+   "code": "JK190020",
+   "name": "计算机基本技能训练A",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 10
+  },
+  {
+   "code": "HZ160570",
+   "name": "测量实习B",
+   "credit": 1.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "TM191510",
+   "name": "土建与安装工程识图",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 4
+  },
+  {
+   "code": "TM190450",
+   "name": "钢筋混凝土结构B",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "TM191440",
+   "name": "市政及园林工程预算",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 2
+  },
+  {
+   "code": "TM190480",
+   "name": "工程安全与环境保护",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "TM160620",
+   "name": "钢结构施工",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 6
+  },
+  {
+   "code": "TM160070",
+   "name": "安装工程施工技术",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "TM190820",
+   "name": "建设工程项目审计",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 8
+  },
+  {
+   "code": "TM190090",
+   "name": "财务管理",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 9
+  },
+  {
+   "code": "TM162320",
+   "name": "土力学与地基基础A",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 4
+  },
+  {
+   "code": "TM160980",
+   "name": "工程造价专业认识实习",
+   "credit": 1.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "TM161310",
+   "name": "建筑工程计量与计价课程设计",
+   "credit": 2.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "TM190040",
+   "name": "安装工程计量与计价课程设计",
+   "credit": 2.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "TM162440",
+   "name": "土木工程施工组织课程设计",
+   "credit": 1.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "TM190890",
+   "name": "建筑工程计量与计价软件实训A",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "TM190050",
+   "name": "安装工程计量与计价软件实训",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 6
+  },
+  {
+   "code": "TM190500",
+   "name": "工程管理类软件实训",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 6
+  },
+  {
+   "code": "TM160990",
+   "name": "工程造价专业生产实习",
+   "credit": 3.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "TM160970",
+   "name": "工程造价专业毕业实习",
+   "credit": 2.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "TM160960",
+   "name": "工程造价专业毕业设计（论文）",
+   "credit": 12.0,
+   "hours": null,
+   "semester": null
+  }
+ ]
+}

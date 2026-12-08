@@ -1,0 +1,603 @@
+{
+ "major": "信息安全",
+ "college": "计算机科学与技术学院",
+ "version": "2024",
+ "totalCredits": 200.0,
+ "courses": [
+  {
+   "code": "XG240010",
+   "name": "大学生心理健康教育",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 1
+  },
+  {
+   "code": "TY241001",
+   "name": "大学体育1—运动基础",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": 1
+  },
+  {
+   "code": "BW190010",
+   "name": "军事技能训练",
+   "credit": 0.5,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "GF190010",
+   "name": "军事理论",
+   "credit": 0.5,
+   "hours": 36,
+   "semester": 1
+  },
+  {
+   "code": "XG160010",
+   "name": "入学教育",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 1
+  },
+  {
+   "code": "MY220010",
+   "name": "思想道德与法治",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 1
+  },
+  {
+   "code": "MY190011",
+   "name": "形势与政策1(四年制)",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 1
+  },
+  {
+   "code": "WY160371",
+   "name": "综合英语 1",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 1
+  },
+  {
+   "code": "ZJ240010",
+   "name": "大学生职业生涯规划与就业指导",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 2
+  },
+  {
+   "code": "MY190012",
+   "name": "形势与政策2(四年制)",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 2
+  },
+  {
+   "code": "MY160360",
+   "name": "中国近现代史纲要",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 2
+  },
+  {
+   "code": "WY160372",
+   "name": "综合英语 2",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 2
+  },
+  {
+   "code": "JK240010",
+   "name": "程序设计基础",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 1
+  },
+  {
+   "code": "LX240011",
+   "name": "高等数学 A[1]",
+   "credit": 5.5,
+   "hours": 88,
+   "semester": 1
+  },
+  {
+   "code": "JK240020",
+   "name": "计算机科学导论",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 1
+  },
+  {
+   "code": "JK240030",
+   "name": "数理逻辑",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 1
+  },
+  {
+   "code": "LX240031",
+   "name": "大学物理B1",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 2
+  },
+  {
+   "code": "LX240012",
+   "name": "高等数学 A[2]",
+   "credit": 6.5,
+   "hours": 104,
+   "semester": 2
+  },
+  {
+   "code": "JK240040",
+   "name": "集合论与图论",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 2
+  },
+  {
+   "code": "JK240050",
+   "name": "数据结构",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 2
+  },
+  {
+   "code": "LX190010",
+   "name": "线性代数",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 2
+  },
+  {
+   "code": "MY220040",
+   "name": "毛泽东思想和中国特色社会主义理",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "MY220030",
+   "name": "习近平新时代中国特色社会主义思",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 3
+  },
+  {
+   "code": "MY190013",
+   "name": "形势与政策3(四年制)",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 3
+  },
+  {
+   "code": "WY160203",
+   "name": "综合英语 3",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "JW190010",
+   "name": "创新创业基础",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "MY220020",
+   "name": "马克思主义基本原理",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 4
+  },
+  {
+   "code": "MY160280",
+   "name": "思想政治理论课实践教学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "MY190014",
+   "name": "形势与政策4(四年制)",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 4
+  },
+  {
+   "code": "WY160104",
+   "name": "综合英语 4",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "MY190015",
+   "name": "形势与政策5(四年制)",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 5
+  },
+  {
+   "code": "MY190016",
+   "name": "形势与政策6(四年制)",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 6
+  },
+  {
+   "code": "MY190017",
+   "name": "形势与政策7(四年制)",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 7
+  },
+  {
+   "code": "MY190018",
+   "name": "形势与政策8(四年制)",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": 8
+  },
+  {
+   "code": "LX240032",
+   "name": "大学物理B2",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 3
+  },
+  {
+   "code": "LX190101",
+   "name": "大学物理实验B1",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 3
+  },
+  {
+   "code": "LX190020",
+   "name": "概率论与数理统计",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 3
+  },
+  {
+   "code": "GC160040",
+   "name": "工程训练D",
+   "credit": 2.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "JK240060",
+   "name": "计算机操作系统原理",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": 4
+  },
+  {
+   "code": "LX190102",
+   "name": "大学物理实验B2",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 4
+  },
+  {
+   "code": "JK240090",
+   "name": "数据库原理及应用",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": 4
+  },
+  {
+   "code": "GC240020",
+   "name": "工程概论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "JK240080",
+   "name": "计算机网络",
+   "credit": 3.5,
+   "hours": 56,
+   "semester": 5
+  },
+  {
+   "code": "JK240370",
+   "name": "计算机组成原理与体系结构",
+   "credit": 3.5,
+   "hours": 56,
+   "semester": 3
+  },
+  {
+   "code": "JK240300",
+   "name": "密码学数学基础",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 3
+  },
+  {
+   "code": "JK191220",
+   "name": "信息安全标准与法律法规",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 3
+  },
+  {
+   "code": "JK191210",
+   "name": "现代密码学",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 4
+  },
+  {
+   "code": "JK240350",
+   "name": "面向对象系统分析与设计",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 5
+  },
+  {
+   "code": "JK240250",
+   "name": "软件项目开发与实践",
+   "credit": 2.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "JK240360",
+   "name": "网络安全技术",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 5
+  },
+  {
+   "code": "JK191170",
+   "name": "网络攻防对抗技术",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "JK240310",
+   "name": "Linux 系统安全管理及开发",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "JK240320",
+   "name": "Web 安全程序设计与实践",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "JK190830",
+   "name": "软件逆向工程",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "JK240330",
+   "name": "数字取证技术",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "JK240340",
+   "name": "信息安全综合实践",
+   "credit": 2.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "JK191240",
+   "name": "信息安全专业毕业设计",
+   "credit": 14.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "JK191250",
+   "name": "信息安全专业毕业实习",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 8
+  },
+  {
+   "code": "JK240420",
+   "name": "Web 前端开发技术",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 3
+  },
+  {
+   "code": "JK190160",
+   "name": "Java 程序设计方法与实践",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 3
+  },
+  {
+   "code": "JK240510",
+   "name": "Android 应用开发实践",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "JK240430",
+   "name": "Web 应用系统开发与实践",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 5
+  },
+  {
+   "code": "JK191410",
+   "name": "移动互联软件技术与实践",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "JK240380",
+   "name": "机器学习与数据挖掘",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 4
+  },
+  {
+   "code": "JK240400",
+   "name": "人工智能基础",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 8
+  },
+  {
+   "code": "JK240170",
+   "name": "深度学习",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 9
+  },
+  {
+   "code": "JK240540",
+   "name": "多媒体安全技术",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 10
+  },
+  {
+   "code": "JK240390",
+   "name": "计算机图形学原理",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 4
+  },
+  {
+   "code": "JK240630",
+   "name": "数据分析原理及应用",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 12
+  },
+  {
+   "code": "JK240570",
+   "name": "信息可视化",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 5
+  },
+  {
+   "code": "JK240600",
+   "name": "信息隐藏技术",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "JK190100",
+   "name": "Python 程序设计方法与实践",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 3
+  },
+  {
+   "code": "JK240110",
+   "name": "面向对象程序设计（C++）",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 3
+  },
+  {
+   "code": "XX160880",
+   "name": "数字电子技术",
+   "credit": 3.5,
+   "hours": 56,
+   "semester": 3
+  },
+  {
+   "code": "XX161990",
+   "name": "数字电子技术实验B",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 3
+  },
+  {
+   "code": "JK240500",
+   "name": "信息安全专业认知实习",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 3
+  },
+  {
+   "code": "JK240200",
+   "name": "计算机系统基础与实践",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 4
+  },
+  {
+   "code": "JK191100",
+   "name": "通信原理",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 4
+  },
+  {
+   "code": "JK240140",
+   "name": "编译原理",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 5
+  },
+  {
+   "code": "JK240220",
+   "name": "软件测试技术",
+   "credit": 3.5,
+   "hours": 56,
+   "semester": 5
+  },
+  {
+   "code": "JK240070",
+   "name": "算法分析与设计",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 6
+  },
+  {
+   "code": "JK240550",
+   "name": "网络程序设计实践",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "JK191200",
+   "name": "无线网络安全技术",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "JK240580",
+   "name": "网络安全体系架构与安全评测",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "JK191230",
+   "name": "信息安全新技术专题讲座",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 7
+  }
+ ]
+}

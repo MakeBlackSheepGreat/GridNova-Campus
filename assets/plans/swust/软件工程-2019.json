@@ -1,0 +1,288 @@
+{
+ "major": "软件工程",
+ "college": "计算机科学与技术学院",
+ "version": "2019",
+ "totalCredits": 73.75,
+ "courses": [
+  {
+   "code": "JK190280",
+   "name": "程序设计基础实验",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 1
+  },
+  {
+   "code": "JK190480",
+   "name": "计算机网络综合设计",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 5
+  },
+  {
+   "code": "JK190400",
+   "name": "计算机操作系统综合",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 4
+  },
+  {
+   "code": "JK191010",
+   "name": "数据库应用系统综合",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 5
+  },
+  {
+   "code": "JK190660",
+   "name": "面向对象程序设计实",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "JK190500",
+   "name": "计算机系统基础实验",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 3
+  },
+  {
+   "code": "JK190820",
+   "name": "软件过程与项目管理",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 4
+  },
+  {
+   "code": "JK191310",
+   "name": "需求工程实践",
+   "credit": 1.25,
+   "hours": 20,
+   "semester": 4
+  },
+  {
+   "code": "JK190800",
+   "name": "软件构造实践",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 5
+  },
+  {
+   "code": "JK191090",
+   "name": "算法分析与设计实践",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 3
+  },
+  {
+   "code": "JK190740",
+   "name": "软件测试技术实践",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 6
+  },
+  {
+   "code": "JK190850",
+   "name": "软件设计模式与重构",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 6
+  },
+  {
+   "code": "JK190720",
+   "name": "人机交互的软件工程",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 6
+  },
+  {
+   "code": "GC160010",
+   "name": "工程训练（ERP）",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 6
+  },
+  {
+   "code": "JK190871",
+   "name": "软件项目开发与实践",
+   "credit": 1.0,
+   "hours": 3,
+   "semester": 4
+  },
+  {
+   "code": "JK190872",
+   "name": "软件项目开发与实践",
+   "credit": 2.0,
+   "hours": 3,
+   "semester": 7
+  },
+  {
+   "code": "JK190770",
+   "name": "软件工程专业毕业设",
+   "credit": 14.0,
+   "hours": 224,
+   "semester": 8
+  },
+  {
+   "code": "JK190780",
+   "name": "软件工程专业毕业实",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "JK190940",
+   "name": "数据分析应用实践",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 5
+  },
+  {
+   "code": "JK190590",
+   "name": "可视化与可视分析实",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": null
+  },
+  {
+   "code": "JK190100",
+   "name": "Java 程序设计方法",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 4
+  },
+  {
+   "code": "JK190180",
+   "name": "Web 交互系统综合设",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "JK191280",
+   "name": "信息系统开发原理及",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "JK190120",
+   "name": "JEE 互联网程序设计",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 6
+  },
+  {
+   "code": "JK190460",
+   "name": "计算机图形学原理实",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 4
+  },
+  {
+   "code": "JK191430",
+   "name": "知识工程应用实践",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 5
+  },
+  {
+   "code": "JK190570",
+   "name": "科学计算导论实践",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 5
+  },
+  {
+   "code": "JK190250",
+   "name": "并行计算与程序设计",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "JK190160",
+   "name": "Python 程序设计方",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": 4
+  },
+  {
+   "code": "JK190190",
+   "name": "Web 自动化测试与实",
+   "credit": 2.0,
+   "hours": 24,
+   "semester": 7
+  },
+  {
+   "code": "JK190880",
+   "name": "软件性能测试与实践",
+   "credit": 2.0,
+   "hours": 24,
+   "semester": 7
+  },
+  {
+   "code": "JK190360",
+   "name": "机器学习实践",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 4
+  },
+  {
+   "code": "JK190200",
+   "name": "安全程序设计与实践",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "JK190830",
+   "name": "软件逆向工程",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "JK191150",
+   "name": "网络程序设计实践",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 6
+  },
+  {
+   "code": "JK190130",
+   "name": "Linux 系统安全管理",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 5
+  },
+  {
+   "code": "JK190080",
+   "name": "Android 应用开发实",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 6
+  },
+  {
+   "code": "JK190930",
+   "name": "视觉检测系统设计与",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "JK191460",
+   "name": "自然语言处理技术实",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 5
+  },
+  {
+   "code": "JK191040",
+   "name": "数据挖掘应用实践",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 6
+  }
+ ]
+}

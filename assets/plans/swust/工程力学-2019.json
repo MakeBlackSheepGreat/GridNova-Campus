@@ -1,0 +1,316 @@
+{
+ "major": "工程力学",
+ "college": "航空航天学院",
+ "version": "2019",
+ "totalCredits": 105.5,
+ "courses": [
+  {
+   "code": "XG160010",
+   "name": "入学教育",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": 1
+  },
+  {
+   "code": "GF190010",
+   "name": "军事理论",
+   "credit": 0.5,
+   "hours": 36,
+   "semester": null
+  },
+  {
+   "code": "BW190010",
+   "name": "军事技能训练",
+   "credit": 0.5,
+   "hours": 112,
+   "semester": null
+  },
+  {
+   "code": "TY190010",
+   "name": "运动基础",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": 7
+  },
+  {
+   "code": "TY190020",
+   "name": "游泳",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": null
+  },
+  {
+   "code": "TY190030",
+   "name": "团体操",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": null
+  },
+  {
+   "code": "LX160071",
+   "name": "高等数学A1",
+   "credit": 6.0,
+   "hours": 96,
+   "semester": 1
+  },
+  {
+   "code": "LX160072",
+   "name": "高等数学A2",
+   "credit": 6.0,
+   "hours": 96,
+   "semester": 3
+  },
+  {
+   "code": "LX190010",
+   "name": "线性代数",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 4
+  },
+  {
+   "code": "JK160190",
+   "name": "程序设计基础（VB）",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 5
+  },
+  {
+   "code": "LX190020",
+   "name": "概率论与数理统计",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 6
+  },
+  {
+   "code": "LX160011",
+   "name": "大学物理A1",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": 2
+  },
+  {
+   "code": "LX160012",
+   "name": "大学物理A2",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": 8
+  },
+  {
+   "code": "LX190101",
+   "name": "大学物理实验B1",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 9
+  },
+  {
+   "code": "LX190102",
+   "name": "大学物理实验B2",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 4
+  },
+  {
+   "code": "TM160560",
+   "name": "风工程",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 2
+  },
+  {
+   "code": "TM190790",
+   "name": "计算流体力学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "TM160550",
+   "name": "飞行力学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "TM190410",
+   "name": "风工程软件应用",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 7
+  },
+  {
+   "code": "TM160650",
+   "name": "钢筋混凝土结构设计原理",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 2
+  },
+  {
+   "code": "TM161110",
+   "name": "荷载与结构设计原理A",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "TM161730",
+   "name": "结构抗震原理",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "TM162200",
+   "name": "数理方程",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 2
+  },
+  {
+   "code": "TM162120",
+   "name": "生物力学导论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "TM161090",
+   "name": "航空航天概论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 4
+  },
+  {
+   "code": "TM190010",
+   "name": "CAD 应用基础",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "ZZ161100",
+   "name": "机械设计基础C",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "TM160052",
+   "name": "建筑构造A2",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  },
+  {
+   "code": "TM191420",
+   "name": "实验空气动力学",
+   "credit": 1.5,
+   "hours": 24,
+   "semester": 8
+  },
+  {
+   "code": "TM161910",
+   "name": "流体机械概论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 9
+  },
+  {
+   "code": "TM191200",
+   "name": "连续介质力学基础",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 6
+  },
+  {
+   "code": "MY160280",
+   "name": "思想政治理论课实践教学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 3
+  },
+  {
+   "code": "JK190020",
+   "name": "计算机基本技能训练A",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 5
+  },
+  {
+   "code": "GC160050",
+   "name": "工程训练E",
+   "credit": 1.0,
+   "hours": null,
+   "semester": null
+  },
+  {
+   "code": "TM190750",
+   "name": "基础力学实验",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 9
+  },
+  {
+   "code": "TM191430",
+   "name": "实验力学及实验设计",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 5
+  },
+  {
+   "code": "TM190780",
+   "name": "计算力学课程设计",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 5
+  },
+  {
+   "code": "TM191070",
+   "name": "结构动力学课程设计",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 12
+  },
+  {
+   "code": "TM160890",
+   "name": "工程力学专业生产实习",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 6
+  },
+  {
+   "code": "TM191080",
+   "name": "结构分析软件应用",
+   "credit": 3.5,
+   "hours": 56,
+   "semester": 6
+  },
+  {
+   "code": "TM191160",
+   "name": "力学创新实验",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": 7
+  },
+  {
+   "code": "TM160880",
+   "name": "工程力学专业毕业实习",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": 8
+  },
+  {
+   "code": "TM160870",
+   "name": "工程力学专业毕业设计（论",
+   "credit": 14.0,
+   "hours": 224,
+   "semester": 8
+  },
+  {
+   "code": "TM191170",
+   "name": "力学与工程实践",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": 7
+  }
+ ]
+}
