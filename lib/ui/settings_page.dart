@@ -30,6 +30,8 @@ import 'theme.dart';
 import 'widgets/glass.dart';
 import 'widgets/about_dialog.dart';
 import 'widgets/empty_state.dart';
+import 'plan_page.dart';
+import '../school/degree_courses.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -208,6 +210,24 @@ class SettingsPage extends StatelessWidget {
           ],
         ),
 
+        // ── 学业 ──────────────────────────────────────────
+        //
+        // 培养方案单独放一页：课程表按学期铺开，几十门课，塞进设置页会
+        // 把这一屏撑爆。这里只放入口，显示专业名和课程数。
+        const SectionLabel('学业'),
+        _Card(
+          children: [
+            _Tile(
+              icon: Icons.menu_book_outlined,
+              title: '培养方案',
+              subtitle: _planSubtitle(state.profile.major),
+              onTap: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute<void>(builder: (_) => const PlanPage())),
+            ),
+          ],
+        ),
+
         // ── 通知 ──────────────────────────────────────────
         const SectionLabel('通知'),
         _Card(
@@ -378,6 +398,19 @@ class SettingsPage extends StatelessWidget {
   }
 
   /// 明暗模式的中文名。
+  /// 培养方案入口的副标题：说清楚是哪份方案、有多少课。
+  ///
+  /// 没同步过学籍时 `major` 为空，这时不能写「没有培养方案」——那是数据
+  /// 的问题还是没同步的问题，用户分不清。直接说「同步后可见」。
+  String _planSubtitle(String? major) {
+    if (major == null || major.trim().isEmpty) return '同步学籍后显示';
+    final plan = DegreeCourseCatalog.instance.planFor(major);
+    if (plan == null) return '$major · 暂无官方方案';
+    final v = plan.version;
+    final n = plan.allCourses.length;
+    return v == null ? '$major · $n 门课' : '$major · $v 版 · $n 门课';
+  }
+
   String _themeLabel(String mode) => switch (mode) {
     'light' => '浅色',
     'dark' => '深色',

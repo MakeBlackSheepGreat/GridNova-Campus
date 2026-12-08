@@ -212,6 +212,16 @@ class DegreeCourseCatalog {
   static DegreeCourseCatalog fromPlans(List<DegreeCoursePlan> plans) =>
       DegreeCourseCatalog._(plans);
 
+  /// 替换全局单例（widget 测试用）。
+  static void replaceForTest(List<DegreeCoursePlan> plans) {
+    _instance = DegreeCourseCatalog._(plans);
+  }
+
+  /// 还原成空目录。
+  static void resetForTest() {
+    _instance = DegreeCourseCatalog._(const []);
+  }
+
   /// 这门课是不是学位课。
   ///
   /// 匹配顺序：课程代码 → 课程名。
