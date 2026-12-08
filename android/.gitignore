@@ -1,9 +1,16 @@
-gradle-wrapper.jar
+# gradlew、gradlew.bat、gradle-wrapper.jar 三件套**要提交**。
+#
+# Flutter 的模板默认把它们 ignore 掉（因为 flutter 命令会重新生成）。
+# 但 CI 里的 JVM 单测直接跑 ./gradlew，仓库里没有这个文件——
+# chmod +x gradlew 当场 exit 1。
+#
+# 提交它们同时也锁住了 wrapper 版本：换台机器跑，用的还是同一个 Gradle。
 /.gradle
 /captures/
-/gradlew
-/gradlew.bat
 /local.properties
+!/gradlew
+!/gradlew.bat
+!/gradle/wrapper/gradle-wrapper.jar
 GeneratedPluginRegistrant.java
 .cxx/
 
