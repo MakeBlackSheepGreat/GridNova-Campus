@@ -14,6 +14,8 @@ import 'package:path_provider/path_provider.dart';
 import '../../core/campus_time.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart';
+import '../../mcp/calendar_mcp_server.dart';
+import '../../mcp/mcp_host.dart';
 import '../../school/degree_courses.dart';
 import '../../school/school.dart';
 import '../../school/swust_school.dart';
@@ -530,6 +532,42 @@ bool _ensureDefaults() {
   bool get immersive => _immersive;
 
   /// 开关是否允许通过点课表空白处进入沉浸。
+  /// 当前设置。没有库时给一份默认值，界面不用到处判空。
+  AppSettings get settings =>
+      _repository?.document.settings ?? const AppSettings();
+
+  // ───────────────────────────────────────────────────────────
+  // MCP（把日程能力外接给应用外的 AI）
+  // ───────────────────────────────────────────────────────────
+
+  /// 启动 MCP 服务。
+  ///
+  /// 数据读写直接走当前的 Repository——外部 AI 建完日程，
+  /// 这边的界面立刻能看到，不用重新同步。
+  Future<McpSession?> startMcp({int port = 8765, bool lan = false}) async {
+    final repo = _repository;
+    if (repo == null) return null;
+    return McpHost.instance.start(
+      port: port,
+      lan: lan,
+      buildServer: () => CalendarMcpServer(
+        repository: () => repo,
+        schedule: () => repo.document.settings.schedule,
+        semester: () => repo.activeSemester,
+        onChanged: () async {
+          notifyListeners();
+          await _vault?.save();
+          await rescheduleReminders();
+        },
+      ),
+    );
+  }
+
+  Future<void> stopMcp() async {
+    await McpHost.instance.stop();
+    notifyListeners();
+  }
+
   /// AI 解析引擎名字（`rules` / `needle`）。
   String get aiEngine =>
       _repository?.document.settings.aiEngine ?? 'rules';
@@ -573,6 +611,8 @@ bool _ensureDefaults() {
     bool? pullToRefresh,
     bool? immersiveOnTap,
     String? aiEngine,
+    int? mcpPort,
+    bool? mcpAllowLan,
     bool? longPressVoice,
     bool? showScrollIndicator,
     bool? notificationsEnabled,
@@ -603,6 +643,8 @@ bool _ensureDefaults() {
       pullToRefresh: pullToRefresh,
       immersiveOnTap: immersiveOnTap,
       aiEngine: aiEngine,
+      mcpPort: mcpPort,
+      mcpAllowLan: mcpAllowLan,
       longPressVoice: longPressVoice,
       showScrollIndicator: showScrollIndicator,
       notificationsEnabled: notificationsEnabled,

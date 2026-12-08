@@ -12,6 +12,8 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../debug/debug_page.dart';
+import '../mcp/mcp_host.dart';
+import 'mcp_page.dart';
 import '../debug/debug_recorder.dart';
 import '../data/vault.dart';
 import 'glass_page.dart';
@@ -213,10 +215,19 @@ class SettingsPage extends StatelessWidget {
             _Tile(
               icon: Icons.auto_awesome_rounded,
               title: 'AI 工具',
-              subtitle: state.aiEngine == 'needle'
-                  ? 'Needle 模型'
+              subtitle: state.aiEngine == 'local' || state.aiEngine == 'needle'
+                  ? '本地模型 · 长按语音${state.longPressVoice ? '开' : '关'}'
                   : '规则解析 · 长按语音${state.longPressVoice ? '开' : '关'}',
               onTap: () => showAiSettingsPage(context),
+            ),
+            _Divider(),
+            _Tile(
+              icon: Icons.hub_outlined,
+              title: 'MCP 服务',
+              subtitle: McpHost.instance.isRunning
+                  ? '运行中 · 外部 AI 可读写日程'
+                  : '把日程能力外接给其他 AI 应用',
+              onTap: () => showMcpPage(context),
             ),
           ],
         ),

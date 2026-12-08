@@ -171,6 +171,8 @@ class AppSettings {
     // 点课表空白处进入沉浸：隐藏系统状态栏、顶栏、底栏。
     this.immersiveOnTap = false,
     this.aiEngine = 'rules',
+    this.mcpPort = 8765,
+    this.mcpAllowLan = false,
     this.migrationVersion = 0,
     this.longPressVoice = true,
     this.showScrollIndicator = true,
@@ -357,6 +359,12 @@ class AppSettings {
   /// AI 解析引擎：`rules`（规则）/ `needle`（模型，实验性）。
   final String aiEngine;
 
+  /// MCP 服务端口。默认 8765。
+  final int mcpPort;
+
+  /// 是否允许局域网访问。默认关——只让本机进程连。
+  final bool mcpAllowLan;
+
   /// 长按 AI 球是否直接开始语音输入。
   final bool longPressVoice;
 
@@ -476,6 +484,8 @@ class AppSettings {
     bool? immersiveOnTap,
     int? migrationVersion,
     String? aiEngine,
+    int? mcpPort,
+    bool? mcpAllowLan,
     bool? longPressVoice,
     bool? showScrollIndicator,
     bool? notificationsEnabled,
@@ -552,7 +562,8 @@ class AppSettings {
         immersiveOnTap: immersiveOnTap ?? this.immersiveOnTap,
         migrationVersion: migrationVersion ?? this.migrationVersion,
         aiEngine: aiEngine ?? this.aiEngine,
-        longPressVoice: longPressVoice ?? this.longPressVoice,
+        mcpPort: mcpPort ?? this.mcpPort,
+        mcpAllowLan: mcpAllowLan ?? this.mcpAllowLan,        longPressVoice: longPressVoice ?? this.longPressVoice,
         showScrollIndicator: showScrollIndicator ?? this.showScrollIndicator,
         notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
         notifyBeforeMinutes: notifyBeforeMinutes ?? this.notifyBeforeMinutes,
@@ -619,6 +630,8 @@ class AppSettings {
         'immersiveOnTap': immersiveOnTap,
         'migrationVersion': migrationVersion,
         'aiEngine': aiEngine,
+        'mcpPort': mcpPort,
+        'mcpAllowLan': mcpAllowLan,
         'longPressVoice': longPressVoice,
         'showScrollIndicator': showScrollIndicator,
         'notificationsEnabled': notificationsEnabled,
@@ -707,6 +720,8 @@ class AppSettings {
         immersiveOnTap: json['immersiveOnTap'] as bool? ?? false,
         migrationVersion: json['migrationVersion'] as int? ?? 0,
         aiEngine: json['aiEngine'] as String? ?? 'rules',
+        mcpPort: (json['mcpPort'] as num?)?.toInt() ?? 8765,
+        mcpAllowLan: json['mcpAllowLan'] as bool? ?? false,
         longPressVoice: json['longPressVoice'] as bool? ?? true,
         showScrollIndicator: json['showScrollIndicator'] as bool? ?? true,
         notificationsEnabled: json['notificationsEnabled'] as bool? ?? false,
