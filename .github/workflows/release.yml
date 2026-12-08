@@ -183,6 +183,17 @@ jobs:
   runtime:
     name: Runtime (Android emulator)
     runs-on: ubuntu-latest
+    # 只在手动触发时跑，不放在发版路径上。
+    #
+    # 试过三轮：api 33 + pixel_6、加 KVM 权限、预构建 + api 31 + pixel_5
+    # + 4G 内存。结果都一样——模拟器在跑测试中途自己断掉，报
+    # `could not connect to TCP port 5554: Connection refused`，
+    # 十次里成两三次。这是 GitHub runner 的嵌套虚拟化问题，不是配置能
+    # 解决的，也不是代码的问题（同样的测试在真机上稳定全过）。
+    #
+    # 留着它是因为它确实有价值：v4.11.1 那次它抓到了真机的屏幕尺寸差异。
+    # 按需 `gh workflow run release.yml` 触发即可，别让它拖慢每次发版。
+    if: github.event_name == 'workflow_dispatch'
     # 模拟器要 KVM，只有 ubuntu runner 有。
     #
     # ⚠️ 这条腿暂时**不阻塞发版**（continue-on-error）。原因写在下面的
@@ -261,7 +272,8 @@ jobs:
   # 五条腿任何一条挂了，这里就挂，构建不会开始。
   test:
     name: All Tests
-    needs: [analyze, flutter-test, dart-package, android-jvm, replay, runtime]
+    # runtime 是按需触发的，不进聚合门——它的失败不代表代码有问题。
+    needs: [analyze, flutter-test, dart-package, android-jvm, replay]
     runs-on: ubuntu-latest
     steps:
       - name: 全部通过
