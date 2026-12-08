@@ -153,6 +153,11 @@ const double kTopBarExtraFade = 20;
 /// 好处是内容滚上去会被顶栏的模糊采到；代价是首项会压到标题上，
 /// 所以每个滚动列表要自己往下让这么多。
 double topBarInset(BuildContext context) {
-  final statusBar = MediaQuery.maybePaddingOf(context)?.top ?? 0;
-  return kToolbarHeight + kTopBarExtraFade + statusBar;
+  // 只取 MediaQuery 的 padding.top，**不要**再自己加顶栏高度。
+  //
+  // Scaffold 在 extendBodyBehindAppBar 下会把 body 的
+  // MediaQuery.padding.top 设成「顶栏高度 + 状态栏」。之前这里又加了
+  // 一遍 kToolbarHeight + kTopBarExtraFade + 状态栏，等于算两次——
+  // 首屏内容被推到两倍顶栏之下，看起来就是顶部一大片空白。
+  return MediaQuery.maybePaddingOf(context)?.top ?? 0;
 }
