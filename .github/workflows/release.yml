@@ -638,13 +638,13 @@ jobs:
                   ;;
               esac
             done
-            gh release upload "$TAG" dist/*.apk dist/*.zip dist/*.tar.gz --clobber
+            gh release upload "$TAG" dist/*.apk dist/*.zip dist/*.tar.gz dist/*.ipa --clobber
             echo "已替换 $TAG 的产物"
           else
             gh release create "$TAG" \
               --title "格新校园 $TAG" \
               --notes-file "$RUNNER_TEMP/release_body.md" \
               $(if [[ "$TAG" == *-* ]]; then echo "--prerelease"; fi) \
-              dist/*.apk dist/*.zip dist/*.tar.gz
+              dist/*.apk dist/*.zip dist/*.tar.gz dist/*.ipa
             echo "已创建 $TAG"
           fi
