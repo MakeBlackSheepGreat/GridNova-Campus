@@ -130,8 +130,18 @@ def parse_page(text: str):
         if not re.match(r"^[A-Z]{2,4}\d{5,7}$", code):
             code = None
 
+        # 学位课：表格第 9 列（序号|编号|名称|学分|总学时|理论|实践|学期|学位课）。
+        #
+        # 空 <ecel> 拆出来是空串 = 不是学位课；有内容（★/√/学位）= 是。
+        # 整行不到 9 格说明这份表压根没这一列，此时**置 null 而不是 false**——
+        # 「不知道」和「确认不是」不能混，混了就会把全部课标成非学位课。
+        is_degree = None
+        if len(cells) >= 9:
+            is_degree = bool(cells[8].strip())
+
         out.append({"code": code, "name": name, "credits": credit,
-                    "hours": hours, "semester": semester})
+                    "hours": hours, "semester": semester,
+                    "isDegree": is_degree})
     return out
 
 

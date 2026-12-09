@@ -37,6 +37,7 @@ class DegreeCourse {
     this.credit,
     this.semester,
     this.hours,
+    this.isDegree,
   });
 
   /// 课程代码。教务系统有时不给，可能为 null。
@@ -53,12 +54,23 @@ class DegreeCourse {
   /// 总学时。
   final int? hours;
 
+  /// 是不是学位课。
+  ///
+  /// 这个标记只在培养方案 PDF 的课程表里有——教务系统的接口不返回它。
+  /// 数据源是下册合订本（第 9 列「学位课 Degree Course」），用
+  /// Xiaomi-OCR-0 的 OTSL 输出提取，因为 rapidocr 的碎片行读不出列位置。
+  ///
+  /// null 表示**不知道**（那份方案没有这一列），false 表示确认不是。
+  /// 两者不能混——不知道的时候不该去猜。
+  final bool? isDegree;
+
   factory DegreeCourse.fromJson(Map<String, dynamic> j) => DegreeCourse(
     code: (j['code'] as String?)?.trim(),
     name: (j['name'] as String? ?? '').trim(),
     credit: (j['credit'] as num?)?.toDouble(),
     semester: (j['semester'] as num?)?.toInt(),
     hours: (j['hours'] as num?)?.toInt(),
+    isDegree: j['isDegree'] as bool?,
   );
 }
 
@@ -96,6 +108,15 @@ class DegreeCoursePlan {
 
   /// 方案要求的总学分。
   final double? totalCredits;
+
+  /// 从课程表里筛出学位课。
+  ///
+  /// 优先用 [allCourses] 上的 isDegree 标记；老格式（只存学位课名单）
+  /// 没有这个标记，就退回 [courses] 字段。
+  List<DegreeCourse> get degreeCourses {
+    final marked = allCourses.where((c) => c.isDegree == true).toList();
+    return marked.isNotEmpty ? marked : courses;
+  }
 
   /// 按学期分组的课程表。
   Map<int, List<DegreeCourse>> get bySemester {
@@ -237,7 +258,7 @@ class DegreeCourseCatalog {
     if (name.isEmpty) return false;
 
     for (final plan in _plans) {
-      for (final c in plan.courses) {
+      for (final c in plan.degreeCourses) {
         if (code != null && code.isNotEmpty && c.code != null) {
           if (c.code == code) return true;
         }

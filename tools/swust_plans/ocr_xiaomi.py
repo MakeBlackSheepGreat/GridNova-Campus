@@ -97,7 +97,18 @@ def main() -> int:
 
     doc = pymupdf.open(args.pdf)
     idxs = parse_range(args.pages, doc.page_count)
+
+    # 断点续跑。563 页要十几个小时，中途被杀或断电是常态——
+    # 不读回已完成的页就会从头再来一遍。
     pages = {}
+    if os.path.exists(args.out):
+        try:
+            prev = json.load(open(args.out, encoding="utf-8"))
+            if prev.get("pdf") == os.path.basename(args.pdf):
+                pages = prev.get("pages", {})
+                print(f"续跑：已有 {len(pages)} 页，跳过", flush=True)
+        except Exception:
+            pages = {}
 
     def flush():
         with open(args.out, "w", encoding="utf-8") as f:
@@ -106,7 +117,10 @@ def main() -> int:
 
     print(f"共 {doc.page_count} 页，处理 {len(idxs)} 页", flush=True)
     t1 = time.time()
-    for n, i in enumerate(idxs, 1):
+    todo = [i for i in idxs if str(i + 1) not in pages]
+    print(f"待处理 {len(todo)} 页（共 {len(idxs)}）", flush=True)
+
+    for n, i in enumerate(todo, 1):
         pix = doc[i].get_pixmap(matrix=pymupdf.Matrix(args.zoom, args.zoom))
         img = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
 
