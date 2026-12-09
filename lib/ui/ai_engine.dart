@@ -29,6 +29,7 @@ library;
 
 import '../ai/llm_engine.dart';
 import '../ai/local_model.dart';
+import '../ai/needle_engine.dart';
 import 'ai_command.dart';
 
 /// 引擎类型。
@@ -37,7 +38,13 @@ enum AiEngineKind {
   rules('规则解析', '本地正则匹配，零延迟'),
 
   /// 设备端模型（需要额外下载）。
-  local('本地模型', '设备端推理，能理解更自由的说法');
+  local('本地模型', '设备端推理，能理解更自由的说法'),
+
+  /// Needle 2：自带引擎的小模型，模型烤在二进制里。
+  ///
+  /// 和上面那个的区别：不用下载、不用 llama.cpp、只有 Android 能用。
+  /// 输出受 grammar 约束，天然是合法 JSON。
+  needle('Needle', '45M 参数，自带引擎，仅 Android');
 
   const AiEngineKind(this.label, this.description);
   final String label;
@@ -126,6 +133,52 @@ class LocalLlmEngine implements AiEngine {
   }
 }
 
+/// Needle 2 引擎。
+///
+/// 模型烤在 libneedle_jni.so 里（13.9 MB），不需要下载；输出受 grammar
+/// 约束，所以不会像 0.5B 那样吐出「好的，请问谁想查询哪一天呢？」。
+///
+/// 代价：只有 arm64 的静态库，**只有 Android 能用**。其他平台这个选项
+/// 会置灰。
+class NeedleAiEngine implements AiEngine {
+  NeedleAiEngine();
+
+  bool _ready = false;
+  bool _checked = false;
+  String _reason = '';
+
+  @override
+  AiEngineKind get kind => AiEngineKind.needle;
+
+  @override
+  bool get isReady => _ready;
+
+  @override
+  String get unavailableReason => _ready ? '' : _reason;
+
+  /// 检查平台支持与模型加载。设置页打开时调一次。
+  Future<bool> refreshAndCheck() async {
+    if (!NeedleEngine.instance.isSupported) {
+      _checked = true;
+      _ready = false;
+      _reason = '仅支持 Android arm64';
+      return false;
+    }
+    final ok = await NeedleEngine.instance.ensureLoaded();
+    _checked = true;
+    _ready = ok;
+    _reason = ok ? '' : 'Needle 引擎加载失败';
+    return ok;
+  }
+
+  @override
+  Future<AiCommand> parse(String text) async {
+    if (!_checked) await refreshAndCheck();
+    if (!_ready) return AiCommand.parse(text);
+    return LlmEngine.instance.parseWithNeedle(text);
+  }
+}
+
 /// 引擎注册表。
 class AiEngines {
   AiEngines._();
@@ -139,8 +192,12 @@ class AiEngines {
   ///
   /// 旧版本存的 `needle` 也映射到本地模型——那次改名只是换了实现，
   /// 语义没变，没必要让用户的设置被重置。
+  /// Needle 引擎（自带模型，仅 Android）。
+  static final needle = NeedleAiEngine();
+
   static AiEngine byName(String? name) {
-    if (name == AiEngineKind.local.name || name == 'needle') return local;
+    if (name == AiEngineKind.local.name) return local;
+    if (name == AiEngineKind.needle.name) return needle;
     return rules;
   }
 

@@ -301,6 +301,8 @@ class _AiSheetState extends State<_AiSheet> {
     // ② 刷新可用性，之前只在设置页检查，切完引擎回面板 isReady 还是旧值。
     final picked = modelById(context.read<AppState>().aiModelId);
     AiEngines.local.refresh(picked);
+    // Needle 的模型烤在 so 里，也要试加载一次。
+    AiEngines.needle.refreshAndCheck();
     _initSpeech();
   }
 
@@ -441,7 +443,9 @@ class _AiSheetState extends State<_AiSheet> {
     //
     // byName 只按名字取引擎，不做可用性判断。真要是模型没下载或加载
     // 失败，LlmEngine.parse 内部的 _tryLoad 会兜底返回规则结果。
-    if (AiEngines.byName(_engineName).kind != AiEngineKind.local) return;
+    // 只有「模型类」引擎才需要异步补一次推理；规则引擎是同步的。
+    final kind = AiEngines.byName(_engineName).kind;
+    if (kind != AiEngineKind.local && kind != AiEngineKind.needle) return;
 
     // 打字过程中不调模型：0.5B 一次推理要几秒，每敲一个字都跑会把
     // 面板卡死。停下来 600ms 再算一次。
@@ -450,7 +454,7 @@ class _AiSheetState extends State<_AiSheet> {
       if (!mounted) return;
       final token = ++_parseToken;
       setState(() => _thinking = true);
-      AiEngines.local
+      AiEngines.byName(_engineName)
           .parse(text)
           .then((cmd) {
             if (!mounted || token != _parseToken) return;

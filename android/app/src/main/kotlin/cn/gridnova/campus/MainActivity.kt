@@ -21,6 +21,18 @@ class MainActivity : FlutterActivity() {
             PlatformBridge.CHANNEL
         ).setMethodCallHandler(b)
 
+        // Needle 推理通道。只在 arm64 上编进 libneedle，其他 ABI 会在
+        // System.loadLibrary 时抛异常，所以这里 catch 住——缺了这块功能
+        // 不该让整个应用起不来。
+        try {
+            MethodChannel(
+                flutterEngine.dartExecutor.binaryMessenger,
+                NeedleChannel.CHANNEL
+            ).setMethodCallHandler(NeedleChannel(this))
+        } catch (t: Throwable) {
+            android.util.Log.w("MainActivity", "Needle 通道不可用", t)
+        }
+
         // 启动时确保通知渠道已创建
         NotifyChannels.ensure(this)
     }

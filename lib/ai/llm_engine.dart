@@ -17,6 +17,7 @@ import 'package:llamadart/llamadart.dart';
 
 import '../ui/ai_command.dart';
 import 'local_model.dart';
+import 'needle_engine.dart';
 
 /// 用设备端模型解析自然语言。
 class LlmEngine {
@@ -366,6 +367,101 @@ class LlmEngine {
       startAt: startAt,
       endAt: endAt,
     );
+  }
+
+  /// 用 Needle 解析一句话。
+  ///
+  /// 和 [parse] 走完全不同的路径：
+  ///
+  ///   * Needle 自带引擎，不需要 llama.cpp；
+  ///   * 输出受 grammar 约束，保证是合法 JSON，不会吐「好的，请问…」；
+  ///   * 模型很小（45M），日期算术同样不可靠，所以日期/钟点仍然交给规则。
+  ///
+  /// 失败时退回规则结果。
+  Future<AiCommand> parseWithNeedle(String text, {DateTime? now}) async {
+    final base = now ?? DateTime.now();
+    final byRules = AiCommand.parse(text, now: base);
+
+    final ok = await NeedleEngine.instance.init(
+      systemPrompt: _needleSystemPrompt(base),
+      toolsJson: NeedleEngine.toolsJson,
+    );
+    if (!ok) return byRules;
+
+    final parsed = await NeedleEngine.instance.complete(text);
+    if (parsed == null) return byRules;
+
+    // Needle 返回的是 {"type":"call","function_calls":[{...}]} 这种
+    // 结构，也可能直接是 arguments。两种都认。
+    Map<String, dynamic>? args;
+    final calls = parsed['function_calls'];
+    if (calls is List && calls.isNotEmpty) {
+      final first = calls.first;
+      if (first is Map<String, dynamic>) {
+        final a = first['arguments'];
+        if (a is Map<String, dynamic>) args = a;
+      }
+    }
+    args ??= parsed;
+
+    final title = (args['title'] as String? ?? '').trim();
+    if (title.isEmpty) return byRules;
+
+    // 日期和钟点仍然由规则算——45M 模型做不了日期算术。
+    final startAt =
+        AiCommand.resolveWhen(text, now: base) ??
+        DateTime(base.year, base.month, base.day, 9);
+
+    var endAt = startAt.add(const Duration(hours: 1));
+    final modelEnd = _parseTime(args['endTime'] as String?);
+    if (modelEnd != null &&
+        modelEnd.hour * 60 + modelEnd.minute >
+            startAt.hour * 60 + startAt.minute) {
+      endAt = DateTime(
+        startAt.year,
+        startAt.month,
+        startAt.day,
+        modelEnd.hour,
+        modelEnd.minute,
+      );
+    }
+
+    // 地点：模型没给就用规则兜底，同 [parse]。
+    var loc = (args['location'] as String? ?? '').trim();
+    if (loc.isEmpty) loc = AiCommand.locationOf(text) ?? '';
+
+    return AiCommand(
+      kind: AiKind.createEvent,
+      title: '新建日程',
+      detail:
+          '${_fmtDate(startAt)} ${_two(startAt.hour)}:${_two(startAt.minute)}'
+          ' – ${_two(endAt.hour)}:${_two(endAt.minute)}'
+          '${loc.isEmpty ? '' : ' @$loc'}\n$title',
+      eventTitle: title,
+      location: loc.isEmpty ? null : loc,
+      remindBeforeMinutes: 15,
+      startAt: startAt,
+      endAt: endAt,
+    );
+  }
+
+  /// Needle 的 system prompt。
+  ///
+  /// 比给 0.5B 的短得多——Needle 靠 grammar 约束输出，不需要长篇
+  /// 解释格式；写得越啰嗦反而越容易干扰它的工具选择。
+  static String _needleSystemPrompt(DateTime now) {
+    const names = ['一', '二', '三', '四', '五', '六', '日'];
+    final today =
+        '${now.year}-${_two(now.month)}-${_two(now.day)}（周${names[now.weekday - 1]}）';
+    return '你是日程助手。今天是 $today，现在 ${_two(now.hour)}:${_two(now.minute)}。'
+        '用户描述一件事时，调用 create_event 工具。'
+        'title 只写做什么，不要含时间和地点，用简体中文。'
+        'startTime 用 24 小时制 HH:mm。';
+  }
+
+  static String _fmtDate(DateTime d) {
+    const names = ['一', '二', '三', '四', '五', '六', '日'];
+    return '${d.month}/${d.day} 周${names[d.weekday - 1]}';
   }
 
   static DateTime? _parseTime(String? s) {

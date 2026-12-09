@@ -142,6 +142,9 @@ class _LocalModelCardState extends State<LocalModelCard> {
     // 让引擎同步当前选中模型的可用性。
     final selected = modelById(context.read<AppState>().aiModelId);
     await AiEngines.local.refreshAndCheck(selected);
+    // Needle 的模型烤在 so 里，不需要下载，但要在设置页打开时试加载一次，
+    // 否则用户选了它、回面板却发现不可用。
+    await AiEngines.needle.refreshAndCheck();
     if (mounted) widget.onChanged?.call(AiEngines.local.isReady);
   }
 
