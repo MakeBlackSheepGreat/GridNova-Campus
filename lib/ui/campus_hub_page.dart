@@ -28,13 +28,11 @@ const List<
   ({String title, String subtitle, IconData icon, String url, bool intranet})
 >
 _campusLinks = [
-  (
-    title: '校历',
-    subtitle: '每学期的开学日与教学周安排',
-    icon: Icons.calendar_month_outlined,
-    url: 'https://www.swust.edu.cn/11130/list.htm',
-    intranet: false,
-  ),
+  // 这里原本还有一条「校历」，指向学校官网的校历页。
+  //
+  // 但上面已经有一个「查看完整校历」的内置入口，两者在同一个分组里
+  // 上下紧挨着，用户看到的是两个「校历」，点进去一个在应用内、一个
+  // 跳到浏览器。删掉外链这条，内置的覆盖了同样的信息且能交互。
   (
     title: '校园地图',
     subtitle: '查看校区分布与楼栋位置',
@@ -96,25 +94,22 @@ class CampusHubPage extends StatelessWidget {
         // 之前只有每一条后面的小标签，顶部没有整体说明。
         const _AtrustBanner(),
         const SizedBox(height: 18),
-        const _SectionLabel('交叉培养创新实践班'),
-        _InnovationEntry(),
-        const SizedBox(height: 20),
-        const _SectionLabel('校历'),
+
+        // 三个组，按「用来做什么」分，不再按内容类型分。
+        //
+        // 原来六段平铺：交叉班 / 校历 / 班车 / 电话 / 生活服务 / 常用入口。
+        // 分类维度是混的——「校历」是一种内容，「常用入口」是一种功能，
+        // 而里面装的四个东西全是教务系统。真正的核心（教务系统）被塞在
+        // 最后一组叫「常用入口」，用户得滚到底才找得到。
+        //
+        // 现在：学习（校历 + 教务）→ 特色培养 → 校园生活。
+        const _SectionLabel('学习', icon: Icons.school_outlined),
         // 学期的开学日、周数、月历、放假安排、我的日程都在校历页里，
         // 这里只留一个入口——之前在这儿又列一遍学期表，日期还不能点，
         // 用户看不出来能进详情。
         _CalendarEntry(),
-        const SizedBox(height: 20),
-        const _SectionLabel('校园班车'),
-        _ShuttleCard(lines: school.shuttles),
-        const SizedBox(height: 20),
-        const _SectionLabel('常用电话'),
-        _ContactCard(contacts: school.contacts),
-        const SizedBox(height: 20),
-        const _SectionLabel('生活服务'),
-        _FacilityCard(facilities: school.facilities),
-        const SizedBox(height: 20),
-        const _SectionLabel('常用入口'),
+        const SizedBox(height: 10),
+        // 教务系统本来就属于「学习」，从原来的「常用入口」提上来。
         _Card(
           children: [
             for (var i = 0; i < _campusLinks.length; i++) ...[
@@ -123,6 +118,19 @@ class CampusHubPage extends StatelessWidget {
             ],
           ],
         ),
+
+        const SizedBox(height: 22),
+        const _SectionLabel('特色培养', icon: Icons.auto_awesome_outlined),
+        _InnovationEntry(),
+
+        const SizedBox(height: 22),
+        const _SectionLabel('校园生活', icon: Icons.location_on_outlined),
+        _ShuttleCard(lines: school.shuttles),
+        const SizedBox(height: 10),
+        _ContactCard(contacts: school.contacts),
+        const SizedBox(height: 10),
+        _FacilityCard(facilities: school.facilities),
+
         const SizedBox(height: 20),
         _Note(),
       ],
@@ -131,20 +139,31 @@ class CampusHubPage extends StatelessWidget {
 }
 
 class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.text);
+  const _SectionLabel(this.text, {this.icon});
   final String text;
+
+  /// 分组图标，让三组在滚动时一眼能分开。
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(left: 4, bottom: 10),
-      child: Text(
-        text,
-        style: AppTheme.caption.copyWith(
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.4,
-          color: AppTheme.textTertiary,
-        ),
+      child: Row(
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 14, color: AppTheme.textTertiary),
+            const SizedBox(width: 6),
+          ],
+          Text(
+            text,
+            style: AppTheme.caption.copyWith(
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.4,
+              color: AppTheme.textTertiary,
+            ),
+          ),
+        ],
       ),
     );
   }

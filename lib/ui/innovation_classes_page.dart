@@ -28,6 +28,22 @@ class InnovationClassesPage extends StatefulWidget {
 class _InnovationClassesPageState extends State<InnovationClassesPage> {
   String _query = '';
 
+  /// 按依托单位分组，单位多的排前面。
+  ///
+  /// 组内顺序保持原样（教务处列表的顺序大致按发布时间，新的在前）。
+  Map<String, List<InnovationClass>> _grouped(List<InnovationClass> list) {
+    final m = <String, List<InnovationClass>>{};
+    for (final c in list) {
+      (m[c.host] ??= []).add(c);
+    }
+    final keys = m.keys.toList()
+      ..sort((a, b) {
+        final d = m[b]!.length.compareTo(m[a]!.length);
+        return d != 0 ? d : a.compareTo(b);
+      });
+    return {for (final k in keys) k: m[k]!};
+  }
+
   @override
   Widget build(BuildContext context) {
     final list = _query.trim().isEmpty
@@ -120,7 +136,7 @@ class _InnovationClassesPageState extends State<InnovationClassesPage> {
             Padding(
               padding: const EdgeInsets.only(left: 4, bottom: 9),
               child: Text(
-                '${list.length} 个班 · 2026 年',
+                '${list.length} 个班 · ${_grouped(list).length} 个依托单位',
                 style: AppTheme.caption.copyWith(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
@@ -129,7 +145,15 @@ class _InnovationClassesPageState extends State<InnovationClassesPage> {
               ),
             ),
 
-            for (final c in list) _ClassTile(item: c),
+            // 按依托单位分组。
+            //
+            // 原来 25 个班平铺一列，用户只能靠搜索找——但「我想看看
+            // 计算机学院开了什么班」这种需求，搜索救不了，得能扫。
+            for (final entry in _grouped(list).entries) ...[
+              _HostHeader(host: entry.key, count: entry.value.length),
+              for (final c in entry.value) _ClassTile(item: c),
+              const SizedBox(height: 6),
+            ],
 
             if (list.isEmpty)
               Padding(
@@ -140,6 +164,51 @@ class _InnovationClassesPageState extends State<InnovationClassesPage> {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// 依托单位分组标题。
+class _HostHeader extends StatelessWidget {
+  const _HostHeader({required this.host, required this.count});
+
+  final String host;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
+      child: Row(
+        children: [
+          Container(
+            width: 3,
+            height: 12,
+            decoration: BoxDecoration(
+              color: AppTheme.accent,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              host,
+              style: AppTheme.caption.copyWith(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.textSecondary,
+              ),
+            ),
+          ),
+          Text(
+            '$count 个',
+            style: AppTheme.caption.copyWith(
+              fontSize: 10.5,
+              color: AppTheme.textTertiary,
+            ),
+          ),
+        ],
       ),
     );
   }
