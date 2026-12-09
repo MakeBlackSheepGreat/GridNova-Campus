@@ -3,7 +3,7 @@ description: 格新校园 · 西南科技大学本地校园管理中心
 repository: https://github.com/MakeBlackSheepGreat/GridNova-Campus
 issue_tracker: https://github.com/MakeBlackSheepGreat/GridNova-Campus/issues
 publish_to: 'none'
-version: 4.14.0+74
+version: 4.15.0+75
 
 environment:
   sdk: ^3.11.0
@@ -49,3 +49,6 @@ flutter:
     # 各学院培养方案的学位课名单。目录为空时不加载，
     # 成绩页也就不标「学位课」——详见 lib/school/degree_courses.dart。
     - assets/plans/swust/
+    # 全部 77 个本科专业的清单与覆盖情况，培养方案页用来告诉用户
+    # 「哪些专业有、哪些还没有」。
+    - assets/plans/swust_majors.json

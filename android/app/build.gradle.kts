@@ -98,6 +98,30 @@ android {
         }
     }
 
+    // 裁掉用不上的原生库。
+    //
+    // llamadart 通过 hook/build.dart 在构建时拉三套推理后端进来：
+    // LiteRT-LM、llama.cpp、Stable Diffusion。我们只用 llama.cpp，
+    // 另外两套的 .so 白白占体积——libLiteRtLm.so 一个就 31 MB。
+    //
+    // 这些库不在 pubspec.lock 里（不是 Dart 依赖，是构建钩子下载的），
+    // 所以只能在这里按文件名排除。排除后必须真机验证 AI 功能不崩。
+    packaging {
+        jniLibs {
+            excludes += setOf(
+                // LiteRT-LM：Google 的端侧推理运行时，本项目没用
+                "**/libLiteRtLm.so",
+                // Gemma 的约束解码器，跟着 LiteRT 来的
+                "**/libGemmaModelConstraintProvider.so",
+                // WebGPU 后端，Android 上走不到
+                "**/libwebgpu_dawn.so",
+                // Stable Diffusion，本项目没接图像生成
+                "**/libstable_diffusion*.so",
+                "**/libggml_shared.so",
+            )
+        }
+    }
+
     buildTypes {
         debug {
             // 调试版与正式版并存：

@@ -1,0 +1,621 @@
+{
+ "schema": "swust-majors/1",
+ "note": "全部本科专业与方案覆盖情况",
+ "colleges": [
+  {
+   "name": "材料与化学学院",
+   "majors": [
+    {
+     "name": "材料科学与工程",
+     "covered": true,
+     "versions": [
+      "2024",
+      "2026"
+     ],
+     "courses": 93
+    },
+    {
+     "name": "材料物理",
+     "covered": true,
+     "versions": [
+      "2024"
+     ],
+     "courses": 84
+    },
+    {
+     "name": "应用化学",
+     "covered": true,
+     "versions": [
+      "2019",
+      "2024",
+      "2026"
+     ],
+     "courses": 94
+    },
+    {
+     "name": "功能材料",
+     "covered": true,
+     "versions": [
+      "2024"
+     ],
+     "courses": 61
+    },
+    {
+     "name": "能源化学工程",
+     "covered": true,
+     "versions": [
+      "2019",
+      "2024"
+     ],
+     "courses": 85
+    },
+    {
+     "name": "储能科学与工程",
+     "covered": true,
+     "versions": [
+      "2024",
+      "2026"
+     ],
+     "courses": 92
+    }
+   ]
+  },
+  {
+   "name": "环境与资源学院",
+   "majors": [
+    {
+     "name": "地质工程",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    },
+    {
+     "name": "采矿工程",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    },
+    {
+     "name": "环境工程",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    },
+    {
+     "name": "测绘工程",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    },
+    {
+     "name": "交通工程",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    },
+    {
+     "name": "安全工程",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    },
+    {
+     "name": "地理信息科学",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    },
+    {
+     "name": "矿物加工工程",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    },
+    {
+     "name": "应急技术与管理",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    }
+   ]
+  },
+  {
+   "name": "信息与控制工程学院",
+   "majors": [
+    {
+     "name": "自动化",
+     "covered": true,
+     "versions": [],
+     "courses": 99
+    },
+    {
+     "name": "电子信息工程",
+     "covered": true,
+     "versions": [],
+     "courses": 80
+    },
+    {
+     "name": "通信工程",
+     "covered": true,
+     "versions": [],
+     "courses": 105
+    },
+    {
+     "name": "电气工程及其自动化",
+     "covered": true,
+     "versions": [],
+     "courses": 99
+    },
+    {
+     "name": "物联网工程",
+     "covered": true,
+     "versions": [],
+     "courses": 96
+    },
+    {
+     "name": "人工智能",
+     "covered": true,
+     "versions": [],
+     "courses": 109
+    },
+    {
+     "name": "信息对抗技术",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    }
+   ]
+  },
+  {
+   "name": "生命科学与农林学院",
+   "majors": [
+    {
+     "name": "生物技术",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    },
+    {
+     "name": "生物工程",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    },
+    {
+     "name": "农学",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    },
+    {
+     "name": "园艺",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    },
+    {
+     "name": "制药工程",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    },
+    {
+     "name": "食品科学与工程",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    },
+    {
+     "name": "动物科学",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    }
+   ]
+  },
+  {
+   "name": "制造科学与工程学院",
+   "majors": [
+    {
+     "name": "机械设计制造及其自动化",
+     "covered": true,
+     "versions": [],
+     "courses": 84
+    },
+    {
+     "name": "工业设计",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    },
+    {
+     "name": "材料成型及控制工程",
+     "covered": true,
+     "versions": [
+      "2019"
+     ],
+     "courses": 94
+    },
+    {
+     "name": "机器人工程",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    },
+    {
+     "name": "工业工程",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    },
+    {
+     "name": "智能制造工程",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    }
+   ]
+  },
+  {
+   "name": "国防科技学院/核科学技术学院",
+   "majors": [
+    {
+     "name": "特种能源技术与工程",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    },
+    {
+     "name": "核工程与核技术",
+     "covered": true,
+     "versions": [],
+     "courses": 138
+    },
+    {
+     "name": "辐射防护与核安全",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    },
+    {
+     "name": "核化工与核燃料工程",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    }
+   ]
+  },
+  {
+   "name": "土木工程与建筑学院",
+   "majors": [
+    {
+     "name": "土木工程",
+     "covered": true,
+     "versions": [
+      "2024"
+     ],
+     "courses": 154
+    },
+    {
+     "name": "建筑环境与能源应用工程",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    },
+    {
+     "name": "城乡规划",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    },
+    {
+     "name": "建筑学",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    },
+    {
+     "name": "工程管理",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    }
+   ]
+  },
+  {
+   "name": "计算机科学与技术学院",
+   "majors": [
+    {
+     "name": "计算机科学与技术",
+     "covered": true,
+     "versions": [
+      "2024"
+     ],
+     "courses": 80
+    },
+    {
+     "name": "软件工程",
+     "covered": true,
+     "versions": [
+      "2019",
+      "2024"
+     ],
+     "courses": 75
+    },
+    {
+     "name": "信息安全",
+     "covered": true,
+     "versions": [
+      "2019",
+      "2024"
+     ],
+     "courses": 85
+    },
+    {
+     "name": "数据科学与大数据技术",
+     "covered": true,
+     "versions": [
+      "2025"
+     ],
+     "courses": 75
+    }
+   ]
+  },
+  {
+   "name": "数理学院",
+   "majors": [
+    {
+     "name": "数学与应用数学",
+     "covered": true,
+     "versions": [],
+     "courses": 71
+    },
+    {
+     "name": "光电信息科学与工程",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    },
+    {
+     "name": "应用物理学",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    }
+   ]
+  },
+  {
+   "name": "航空航天学院",
+   "majors": [
+    {
+     "name": "工程力学",
+     "covered": true,
+     "versions": [
+      "2019"
+     ],
+     "courses": 44
+    }
+   ]
+  },
+  {
+   "name": "医学院",
+   "majors": [
+    {
+     "name": "生物医学工程",
+     "covered": true,
+     "versions": [
+      "2024",
+      "2026"
+     ],
+     "courses": 89
+    },
+    {
+     "name": "应用心理学",
+     "covered": true,
+     "versions": [
+      "2024",
+      "2026"
+     ],
+     "courses": 62
+    },
+    {
+     "name": "医学影像技术",
+     "covered": true,
+     "versions": [
+      "2024",
+      "2026"
+     ],
+     "courses": 66
+    }
+   ]
+  },
+  {
+   "name": "马克思主义学院",
+   "majors": [
+    {
+     "name": "思想政治教育",
+     "covered": true,
+     "versions": [
+      "2024"
+     ],
+     "courses": 47
+    }
+   ]
+  },
+  {
+   "name": "经济管理学院",
+   "majors": [
+    {
+     "name": "经济学",
+     "covered": true,
+     "versions": [
+      "2024"
+     ],
+     "courses": 98
+    },
+    {
+     "name": "工商管理",
+     "covered": true,
+     "versions": [
+      "2024"
+     ],
+     "courses": 126
+    },
+    {
+     "name": "信息管理与信息系统",
+     "covered": true,
+     "versions": [
+      "2024"
+     ],
+     "courses": 89
+    },
+    {
+     "name": "会计学",
+     "covered": true,
+     "versions": [
+      "2024"
+     ],
+     "courses": 89
+    },
+    {
+     "name": "国际经济与贸易",
+     "covered": true,
+     "versions": [
+      "2024"
+     ],
+     "courses": 91
+    },
+    {
+     "name": "电子商务",
+     "covered": true,
+     "versions": [
+      "2024"
+     ],
+     "courses": 92
+    },
+    {
+     "name": "物流管理",
+     "covered": true,
+     "versions": [
+      "2024"
+     ],
+     "courses": 97
+    }
+   ]
+  },
+  {
+   "name": "外国语学院",
+   "majors": [
+    {
+     "name": "英语",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    },
+    {
+     "name": "翻译",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    },
+    {
+     "name": "日语",
+     "covered": true,
+     "versions": [
+      "2024"
+     ],
+     "courses": 104
+    },
+    {
+     "name": "西班牙语",
+     "covered": true,
+     "versions": [
+      "2024"
+     ],
+     "courses": 104
+    }
+   ]
+  },
+  {
+   "name": "文学与艺术学院",
+   "majors": [
+    {
+     "name": "汉语言文学",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    },
+    {
+     "name": "汉语国际教育",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    },
+    {
+     "name": "环境设计",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    },
+    {
+     "name": "音乐表演",
+     "covered": true,
+     "versions": [
+      "2024"
+     ],
+     "courses": 160
+    },
+    {
+     "name": "广播电视学",
+     "covered": true,
+     "versions": [
+      "2024"
+     ],
+     "courses": 85
+    },
+    {
+     "name": "数字媒体艺术",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    }
+   ]
+  },
+  {
+   "name": "法学院",
+   "majors": [
+    {
+     "name": "法学",
+     "covered": true,
+     "versions": [
+      "2024"
+     ],
+     "courses": 89
+    },
+    {
+     "name": "知识产权",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    }
+   ]
+  },
+  {
+   "name": "体育与健康学院",
+   "majors": [
+    {
+     "name": "社会体育指导与管理",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    },
+    {
+     "name": "运动康复",
+     "covered": false,
+     "versions": [],
+     "courses": 0
+    }
+   ]
+  }
+ ]
+}

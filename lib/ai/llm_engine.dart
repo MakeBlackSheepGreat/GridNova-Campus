@@ -199,11 +199,17 @@ class LlmEngine {
 输出格式（不要加任何解释、不要用代码围栏）：
 {"title":"做什么","startTime":"HH:mm","endTime":"HH:mm","location":"地点","remindBeforeMinutes":15}
 
+如果时间含糊到没法填出可信的钟点，就输出：
+{"ask":"要问用户的一句话","options":["选项1","选项2","选项3"]}
+
 规则：
 1. title 只写做什么，不要把时间和地点混进去，也不要改写成别的动作。
    例：「这周五中午去二食堂吃个饭」→ title「吃饭」，location「二食堂」。
    例：「跟导师在办公室碰一下」→ title「碰一下」，location「办公室」。
-2. 说「下午」「晚上」要换算成 13:00 之后的时刻；没说钟点就用 09:00。
+2. 用户说「下午」「晚上」「上午」但**没说具体几**，不要自己编一个钟点，
+   走 ask 让用户选。只有整句话里根本没有时间信息时，才默认 09:00。
+   例：「明天下午去抽个签」→ {"ask":"下午几点去抽签？","options":["14:00","15:00","16:00"]}
+   例：「明早开会」→ {"ask":"几点开会？","options":["08:00","09:00","10:00"]}
 3. 没说结束就是开始后 1 小时。
 4. 没说地点就填空字符串；没说提醒就填 15。
 5. 不是在描述日程就输出 {"title":""}。
@@ -223,6 +229,25 @@ class LlmEngine {
     DateTime now, {
     String source = '',
   }) {
+    // 模型认为时间不够明确，反过来问用户。
+    //
+    // 这一步要放在最前面：只要给了 ask，就别再去凑 title / startAt 了，
+    // 否则会拼出一个「有标题、时间错、还不告诉用户」的结果。
+    final ask = (p['ask'] as String? ?? '').trim();
+    if (ask.isNotEmpty) {
+      final opts = [
+        for (final o in (p['options'] as List? ?? const []))
+          if (o is String && o.trim().isNotEmpty) o.trim(),
+      ];
+      return AiCommand(
+        kind: AiKind.clarify,
+        title: '还差一点信息',
+        detail: ask,
+        clarifyQuestion: ask,
+        clarifyOptions: opts.isEmpty ? AiCommand.timeOptionsFor(source) : opts,
+      );
+    }
+
     if (p['isEvent'] == false) return null;
 
     final title = (p['title'] as String? ?? '').trim();

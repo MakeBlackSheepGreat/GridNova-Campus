@@ -28,6 +28,13 @@ enum AiKind {
   /// 查最近考试。
   queryExam,
 
+  /// 时间太含糊，要问一句。
+  ///
+  /// 「明天下午去抽个签」这种：日期清楚、时段清楚，但具体几点不知道。
+  /// 以前规则会硬塞一个 14:00 了事——用户没得选，也没被告知系统替他
+  /// 做了决定。改成问一句，比猜准。
+  clarify,
+
   /// 没听懂。
   unknown,
 }
@@ -44,6 +51,8 @@ class AiCommand {
     this.remindBeforeMinutes,
     this.startAt,
     this.endAt,
+    this.clarifyQuestion,
+    this.clarifyOptions = const [],
   });
 
   final AiKind kind;
@@ -70,6 +79,12 @@ class AiCommand {
   final int? remindBeforeMinutes;
 
   final DateTime? startAt;
+
+  /// [AiKind.clarify] 时要问的话，如「下午几点去抽签？」。
+  final String? clarifyQuestion;
+
+  /// 追问时给的快捷选项，如 ['14:00', '15:00', '16:00']。
+  final List<String> clarifyOptions;
   final DateTime? endAt;
 
   String get successText =>
@@ -157,6 +172,39 @@ class AiCommand {
   /// 偏移，忽略了「3点」）。
   static DateTime? resolveWhen(String text, {DateTime? now}) =>
       AiCommand._parseDateTime(text, now ?? DateTime.now());
+
+  /// 这句话的时间够不够明确到能直接建日程。
+  ///
+  /// 「明天下午去抽个签」→ 假：知道下午，但不知道几点。
+  /// 「明天下午三点去抽个签」→ 真：钟点明确。
+  /// 「明天去抽个签」→ 真：没提时段，就按全天最早的 09:00，这是合理默认。
+  ///
+  /// 判断只看有没有「X点」这种钟点词，不看日期——日期清不清楚是另一回事。
+  static bool hasVagueTime(String text) {
+    // 钟点可能是阿拉伯数字（15:00、3点），也可能是中文数字（三点、十点）。
+    // 只认 \d 的话「明天下午三点开班会」会被判成含糊，白白多问一句。
+    final hasClock = RegExp(
+      r'(\d{1,2}|[一二两三四五六七八九十]{1,3})\s*[点:：时]',
+    ).hasMatch(text);
+    if (hasClock) return false;
+    // 「明早」「今早」不含「上午」三个字，但意思就是上午。日程语境里
+    // 单独一个「早」几乎都是这个意思，直接算进去。
+    const slots = ['上午', '早', '下午', '中午', '傍晚', '晚上'];
+    return slots.any(text.contains);
+  }
+
+  /// 按原话里的时段给一组钟点选项，供追问时用。
+  static List<String> timeOptionsFor(String text) {
+    if (text.contains('上午') || text.contains('早')) {
+      return const ['08:00', '09:00', '10:00', '11:00'];
+    }
+    if (text.contains('中午')) return const ['11:30', '12:00', '12:30', '13:00'];
+    if (text.contains('下午')) return const ['14:00', '15:00', '16:00', '17:00'];
+    if (text.contains('傍晚') || text.contains('晚上')) {
+      return const ['18:00', '19:00', '20:00', '21:00'];
+    }
+    return const ['09:00', '14:00', '15:00', '19:00'];
+  }
 
   // ── 时间解析 ──────────────────────────────────────────────
 
@@ -416,6 +464,9 @@ class AiCommand {
         );
       case AiKind.queryExam:
         return state.hasAnyExam;
+      case AiKind.clarify:
+        // 追问本身不执行任何操作——用户选完选项会重新解析一次。
+        return false;
       case AiKind.unknown:
         return false;
     }

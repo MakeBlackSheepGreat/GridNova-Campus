@@ -16,6 +16,8 @@
 /// 保证离线可用。
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:speech_to_text/speech_to_text.dart';
@@ -378,36 +380,81 @@ class _AiSheetState extends State<_AiSheet> {
 
   @override
   void dispose() {
+    // 面板关掉时还有一次推理在路上，别让它回来时对已销毁的 State
+    // 调 setState。
+    _debounce?.cancel();
+    _parseToken++;
     _speech.cancel();
     _controller.dispose();
     _focus.dispose();
     super.dispose();
   }
 
+  /// 解析输入。
+  ///
+  /// 规则先出结果，保证打字时有即时反馈；**但只要模型可用就一定再跑一次**，
+  /// 用模型结果覆盖。
+  ///
+  /// 之前写的是「规则能解析出时间就不烧推理」，直接 return。问题是规则
+  /// 对「明天下午去抽个签」这种句子不是失败，而是**自信地给出半个答案**：
+  /// 时间定在明天 09:00，标题变成「去抽个签」——下午这个信息没了，也不问。
+  /// 用户选了本地模型却看不到任何 LLM 的痕迹，就是因为被这行短路挡住了。
   void _parse(String text) {
-    // 规则解析是同步的，先在本地立刻出结果——输入框每敲一个字都会调
-    // 这里，不能等模型。
-    final quick = AiCommand.parse(text);
-    setState(() => _result = quick);
+    var quick = AiCommand.parse(text);
 
-    // 规则接不住时才请模型出手。模型慢（几百毫秒到几秒），所以
-    // 异步补一次；回来时如果输入框已经变了就丢弃这次结果。
-    if (quick.kind != AiKind.unknown && quick.startAt != null) return;
+    // 规则只认得日期没认出钟点时，别硬塞一个下午两点——问一句。
+    //
+    // 「明天下午去抽个签」：日期清楚了，但下午一点到五点都是「下午」。
+    // 以前 _parseDateTime 直接返回 14:00，用户既没得选，也不知道是系统
+    // 替他猜的，建出来才发现时间不对。
+    if (quick.kind == AiKind.createEvent &&
+        quick.startAt != null &&
+        AiCommand.hasVagueTime(text)) {
+      final t = AiCommand.resolveDay(text) ?? DateTime.now();
+      quick = AiCommand(
+        kind: AiKind.clarify,
+        title: '还差一点信息',
+        detail: '这句话只说了时段，没说几点',
+        clarifyQuestion: '${t.month} 月 ${t.day} 日哪天几点？'.replaceFirst('哪天', ''),
+        clarifyOptions: AiCommand.timeOptionsFor(text),
+      );
+    }
+
+    setState(() {
+      _result = quick;
+      _thinking = false;
+    });
+
     if (AiEngines.resolve(_engineName).kind != AiEngineKind.local) return;
 
-    final token = ++_parseToken;
-    AiEngines.local
-        .parse(text)
-        .then((cmd) {
-          if (!mounted || token != _parseToken) return;
-          if (cmd.kind == AiKind.unknown) return;
-          if (_controller.text.trim() != text.trim()) return;
-          setState(() => _result = cmd);
-        })
-        .catchError((_) {
-          // 模型出错保持规则结果，不打扰用户。
-        });
+    // 打字过程中不调模型：0.5B 一次推理要几秒，每敲一个字都跑会把
+    // 面板卡死。停下来 600ms 再算一次。
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 600), () {
+      if (!mounted) return;
+      final token = ++_parseToken;
+      setState(() => _thinking = true);
+      AiEngines.local
+          .parse(text)
+          .then((cmd) {
+            if (!mounted || token != _parseToken) return;
+            if (_controller.text.trim() != text.trim()) return;
+            setState(() {
+              _result = cmd;
+              _thinking = false;
+            });
+          })
+          .catchError((_) {
+            // 模型出错保持规则结果，但要把「思考中」关掉，否则一直转圈。
+            if (mounted) setState(() => _thinking = false);
+          });
+    });
   }
+
+  /// 模型是否正在推理。
+  bool _thinking = false;
+
+  Timer? _debounce;
 
   /// 丢弃过期模型结果的序号。
   int _parseToken = 0;
@@ -557,9 +604,50 @@ class _AiSheetState extends State<_AiSheet> {
                 ),
               ),
 
+            // 模型在推理时给一条明确的进度提示。
+            //
+            // 0.5B 在这台机器上一次要几秒，之前没有任何反馈——用户以为
+            // 已经出结果了，其实屏幕上还是规则给的半个答案，几秒后才悄悄
+            // 变。没有进度提示，用户根本不会注意到它变过。
+            if (_thinking) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  SizedBox(
+                    width: 12,
+                    height: 12,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 1.6,
+                      color: AppTheme.accent,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '本地模型正在理解…',
+                    style: AppTheme.caption.copyWith(
+                      fontSize: 10.5,
+                      color: AppTheme.textTertiary,
+                    ),
+                  ),
+                ],
+              ),
+            ],
             if (_result != null) ...[
               const SizedBox(height: 14),
-              _ResultCard(cmd: _result!, onConfirm: _execute),
+              _ResultCard(
+                cmd: _result!,
+                onConfirm: _execute,
+                onPickOption: (opt) {
+                  // 把答案接回原话后面重新解析：「明天下午去抽个签」+「15:00」
+                  // → 「明天下午去抽个签 15:00」，这时钟点明确了，不再追问。
+                  final merged = '${_controller.text.trim()} $opt';
+                  _controller.text = merged;
+                  _controller.selection = TextSelection.collapsed(
+                    offset: merged.length,
+                  );
+                  _parse(merged);
+                },
+              ),
             ] else ...[
               const SizedBox(height: 12),
               _Examples(
@@ -579,10 +667,17 @@ class _AiSheetState extends State<_AiSheet> {
 
 /// 解析结果卡片。
 class _ResultCard extends StatelessWidget {
-  const _ResultCard({required this.cmd, required this.onConfirm});
+  const _ResultCard({
+    required this.cmd,
+    required this.onConfirm,
+    this.onPickOption,
+  });
 
   final AiCommand cmd;
   final VoidCallback onConfirm;
+
+  /// 追问时的选项点击：把选项拼回输入框再解析一次。
+  final void Function(String option)? onPickOption;
 
   @override
   Widget build(BuildContext context) {
@@ -649,6 +744,22 @@ class _ResultCard extends StatelessWidget {
               color: AppTheme.textSecondary,
             ),
           ),
+          // 追问的选项：点一下就补进原话重新解析。
+          if (cmd.kind == AiKind.clarify && cmd.clarifyOptions.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final o in cmd.clarifyOptions)
+                  ActionChip(
+                    label: Text(o, style: const TextStyle(fontSize: 12)),
+                    onPressed: () => onPickOption?.call(o),
+                    visualDensity: VisualDensity.compact,
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: 12),
           Row(
             children: [
@@ -658,11 +769,14 @@ class _ResultCard extends StatelessWidget {
                 child: const Text('取消'),
               ),
               const SizedBox(width: 6),
-              FilledButton(
-                onPressed: onConfirm,
-                style: FilledButton.styleFrom(minimumSize: const Size(0, 38)),
-                child: const Text('确认'),
-              ),
+              // 追问状态下没有可确认的内容，把按钮藏起来，避免点了一个
+              // 什么都不会发生的按钮。
+              if (cmd.kind != AiKind.clarify)
+                FilledButton(
+                  onPressed: onConfirm,
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 38)),
+                  child: const Text('确认'),
+                ),
             ],
           ),
         ],
