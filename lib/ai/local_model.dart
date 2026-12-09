@@ -83,7 +83,7 @@ class LocalModelSpec {
 const LocalModelSpec kFunctionGemmaModel = LocalModelSpec(
   id: 'functiongemma-270m-it-q4km',
   fileName: 'functiongemma-270m-it-q4_k_m.gguf',
-  sizeBytes: 253165568, // 241.4 MB
+  sizeBytes: 253127904, // 241.4 MB（HF 上的真实字节数）
   label: 'FunctionGemma 270M',
   note: 'Google 专为工具调用微调，抽时间地点最准、最快',
   urls: [

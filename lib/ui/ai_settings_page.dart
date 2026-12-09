@@ -600,7 +600,13 @@ class _EngineRow extends StatelessWidget {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    disabled ? engine.unavailableReason : kind.description,
+                    disabled
+                        ? engine.unavailableReason
+                        : kind == AiEngineKind.local
+                        // 本地模型有多个可选，把当前用的那个名字显示出来，
+                        // 否则用户不知道「本地模型」到底是哪一个。
+                        ? '${modelById(context.watch<AppState>().aiModelId).label} · ${kind.description}'
+                        : kind.description,
                     style: AppTheme.caption.copyWith(
                       fontSize: 10.5,
                       height: 1.45,

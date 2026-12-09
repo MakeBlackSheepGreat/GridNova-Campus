@@ -37,7 +37,7 @@ enum AiEngineKind {
   rules('规则解析', '本地正则匹配，零延迟'),
 
   /// 设备端模型（需要额外下载）。
-  local('本地模型', 'Qwen2.5 0.5B，能理解更自由的说法');
+  local('本地模型', '设备端推理，能理解更自由的说法');
 
   const AiEngineKind(this.label, this.description);
   final String label;

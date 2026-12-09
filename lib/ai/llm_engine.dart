@@ -148,7 +148,10 @@ class LlmEngine {
 
     Map<String, dynamic>? parsed;
     try {
-      final reply = await session.send(text);
+      // 把用户的话和格式要求一起发。FunctionGemma 这类工具调用模型
+      // 对 system prompt 的遵循不如对话模型，把约束贴着输入再提一次
+      // 命中率高很多。
+      final reply = await session.send('$text\n\n只输出 JSON，不要说话。');
       // 原文留在 logcat 里，解析不对时能直接看出模型给了什么。
       debugPrint('[llm] 原文：${reply.text.replaceAll('\n', ' ')}');
       parsed = _extractJson(reply.text);
@@ -171,6 +174,10 @@ class LlmEngine {
   /// ```json 围栏，所以不能直接 jsonDecode 整段。
   ///
   /// 按括号配对找，而不是用正则——标题里可能出现 `{`，正则容易切歪。
+  /// 从模型回复里取出第一个 JSON 对象。
+  ///
+  /// FunctionGemma 这类工具调用模型有时会把 JSON 包在特殊 token 里，
+  /// 或者前面加一句「好的」，所以先把所有非 JSON 的噪音剥掉。
   static Map<String, dynamic>? _extractJson(String raw) {
     final start = raw.indexOf('{');
     if (start < 0) return null;
@@ -219,11 +226,14 @@ class LlmEngine {
     final today =
         '${now.year}-${_two(now.month)}-${_two(now.day)}（周${names[now.weekday - 1]}）';
     return '''
-你是日程解析器。把用户的话转成日程，只输出一个 JSON 对象。
+你是一个 JSON 输出函数，不是聊天助手。禁止说任何话，只输出 JSON。
+
+把用户的话转成日程。你的输出必须能被 JSON.parse() 直接解析，
+第一个字符必须是 {，最后一个字符必须是 }。
 
 今天是 $today，现在 ${_two(now.hour)}:${_two(now.minute)}。
 
-输出格式（不要加任何解释、不要用代码围栏）：
+输出格式（不要加任何解释、不要用代码围栏、不要说「好的」「请问」）：
 {"title":"做什么","startTime":"HH:mm","endTime":"HH:mm","location":"地点","remindBeforeMinutes":15}
 
 如果时间含糊到没法填出可信的钟点，就输出：
@@ -242,6 +252,17 @@ class LlmEngine {
 5. 不是在描述日程就输出 {"title":""}。
 
 注意：不要输出日期。日期由程序按原话另外计算。
+必须用简体中文。用户说「吃饭」就写「吃饭」，不要写成「吃飯」。
+
+反面例子（绝对不要这样）：
+  ✗ 好的，请问您想查询哪一天？
+  ✗ 以下是我的解析结果：{"title":"吃饭"}
+  ✗ ```json
+      {"title":"吃饭"}
+    ```
+
+正确例子（只输出这一行）：
+  {"title":"吃饭","startTime":"12:00","endTime":"13:00","location":"二食堂","remindBeforeMinutes":15}
 ''';
   }
 
@@ -320,7 +341,15 @@ class LlmEngine {
       );
     }
 
-    final loc = (p['location'] as String? ?? '').trim();
+    // 地点：模型没给就用规则兜底。
+    //
+    // FunctionGemma 270M 经常只吐 {"title":"吃饭"}，把地点整段漏掉——
+    // 它比 Qwen 更小，指令遵循更不稳定。但规则的地点抽取是确定性的、
+    // 已经被单元测试钉死，所以模型漏了就用规则补。
+    var loc = (p['location'] as String? ?? '').trim();
+    if (loc.isEmpty) {
+      loc = AiCommand.locationOf(source) ?? '';
+    }
     final remind = (p['remindBeforeMinutes'] as num?)?.toInt();
 
     return AiCommand(

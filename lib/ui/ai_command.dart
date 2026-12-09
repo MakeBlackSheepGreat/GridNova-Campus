@@ -460,6 +460,12 @@ class AiCommand {
   ///
   /// 必须在剥离掉时间词之后匹配，否则「三点去二食堂」会被误匹配成「三点去二食堂」
   /// 导致地点包含时间词，标题也被破坏。
+  /// 供模型引擎兜底用：从原话里抽地点。
+  ///
+  /// 小模型（尤其 FunctionGemma 270M）经常只吐 title，把 location 漏掉。
+  /// 规则这段是确定性的，被单元测试钉死，所以模型漏了就用它补。
+  static String? locationOf(String text) => _extractLocation(text);
+
   static String? _extractLocation(String raw) {
     // 1. @ 显式标记，最可靠
     final at = RegExp(r'[@＠]\s*([^\s，,。；;]{1,12})').firstMatch(raw);
