@@ -294,6 +294,9 @@ class _AiSheetState extends State<_AiSheet> {
         if (mounted) _parse(pre);
       });
     }
+    // 面板一打开就同步一次模型可用性。之前只在设置页检查，用户切完
+    // 引擎直接回面板，isReady 还是旧值。
+    AiEngines.local.refresh();
     _initSpeech();
   }
 
@@ -425,7 +428,16 @@ class _AiSheetState extends State<_AiSheet> {
       _thinking = false;
     });
 
-    if (AiEngines.resolve(_engineName).kind != AiEngineKind.local) return;
+    // 用 byName 而不是 resolve。
+    //
+    // resolve 会在「本地模型未就绪」时静默回落到规则引擎——而 _ready
+    // 是 LocalLlmEngine 的缓存字段，初始 false，只有设置页调过 refresh()
+    // 才会变成 true。应用一重启它就又回到 false，于是用户明明选了本地
+    // 模型，面板却在跑规则，而且**没有任何提示**。
+    //
+    // byName 只按名字取引擎，不做可用性判断。真要是模型没下载或加载
+    // 失败，LlmEngine.parse 内部的 _tryLoad 会兜底返回规则结果。
+    if (AiEngines.byName(_engineName).kind != AiEngineKind.local) return;
 
     // 打字过程中不调模型：0.5B 一次推理要几秒，每敲一个字都跑会把
     // 面板卡死。停下来 600ms 再算一次。
@@ -439,6 +451,18 @@ class _AiSheetState extends State<_AiSheet> {
           .then((cmd) {
             if (!mounted || token != _parseToken) return;
             if (_controller.text.trim() != text.trim()) return;
+
+            // 模型说「信息不够」，但原话里其实已经给了钟点，就别听它的。
+            //
+            // 0.5B 的能力边界：用户点了 15:00 之后输入变成
+            // 「明天下午去抽个签 15:00」，它照样回 ask——没认出 15:00。
+            // 这种「有没有钟点」的判断是确定性的，规则比模型可靠，
+            // 所以由规则一票否决，避免用户点完选项又被问一遍。
+            if (cmd.kind == AiKind.clarify && !AiCommand.hasVagueTime(text)) {
+              setState(() => _thinking = false);
+              return;
+            }
+
             setState(() {
               _result = cmd;
               _thinking = false;
@@ -747,15 +771,24 @@ class _ResultCard extends StatelessWidget {
           // 追问的选项：点一下就补进原话重新解析。
           if (cmd.kind == AiKind.clarify && cmd.clarifyOptions.isNotEmpty) ...[
             const SizedBox(height: 10),
+            // 用 OutlinedButton 而不是 ActionChip：后者在真机上点击区域
+            // 小得离谱，手指按上去经常没反应（实测三轮都没触发）。
+            // 这里显式给一个 44×38 的最小尺寸，符合触摸目标规范。
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
                 for (final o in cmd.clarifyOptions)
-                  ActionChip(
-                    label: Text(o, style: const TextStyle(fontSize: 12)),
+                  OutlinedButton(
                     onPressed: () => onPickOption?.call(o),
-                    visualDensity: VisualDensity.compact,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(64, 38),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      visualDensity: VisualDensity.standard,
+                      side: BorderSide(color: AppTheme.outline),
+                      foregroundColor: AppTheme.accent,
+                    ),
+                    child: Text(o, style: const TextStyle(fontSize: 12.5)),
                   ),
               ],
             ),
