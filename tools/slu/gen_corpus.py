@@ -60,8 +60,9 @@ for wd, cn in enumerate("一二三四五六日"):
     WEEKDAYS.append((f"下周{cn}", f"N{wd+1}"))
     WEEKDAYS.append((f"下星期{cn}", f"N{wd+1}"))
 
-# 相对天（不带具体日期）
-REL_DAYS = [("", ""), ("下个月", "M1"), ("月底", "ME"), ("这周", "TW")]
+# 相对时间（用于截止日期场景：「月底前」「下个月前」）
+REL_DAYS = ["下个月", "月底", "这周", "本周", "下周", "学期末", "放假前",
+            "年底", "月初", "月中", "周五前", "这周末"]
 
 SLOTS = [
     ("上午", "AM"), ("早上", "AM"), ("早晨", "AM"), ("早", "AM"),
@@ -179,6 +180,23 @@ TEMPLATES = [
     # 在「东西」里出现过）。
     "{p}{a}",
     "{p}{a}，{r}",
+    # 截止日期句式。
+    #
+    # 混合 CMPA 真实语料后，模型把「下周三之前把实验报告交了」判成了
+    # other——因为 CMPA 的 other 里有大量「XX 之前」的查询句
+    # （「下个月前交材料吗」这类），把「之前」这个信号带偏了。
+    #
+    # 这里显式补上「截止日期」这个子类。
+    "{t}之前{a}",
+    "{t}前{a}",
+    "{t}之前把{a}",
+    "{t}前把{a}",
+    "{t}以前{a}",
+    "{t}之前要{a}",
+    "{t}之前得{a}",
+    "在{t}之前{a}",
+    "赶在{t}之前{a}",
+    "{t}之前{a}，{r}",
 ]
 
 # 考试查询。数量必须够——去重之后如果只有十几条，
@@ -330,10 +348,15 @@ def gen_time(rng):
         w, _ = rng.choice(WEEKDAYS)
         text += w
         parts.append(("TIME", w))
-    elif r < 0.92:
+    elif r < 0.90:
         m = rng.randint(1, 12)
         d = rng.randint(1, 28)
         s = f"{m}月{d}日"
+        text += s
+        parts.append(("TIME", s))
+    elif r < 0.96:
+        # 相对时间：「月底」「下个月」「学期末」——截止日期场景常用
+        s = rng.choice(REL_DAYS)
         text += s
         parts.append(("TIME", s))
 

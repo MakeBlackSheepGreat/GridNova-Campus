@@ -1,0 +1,9 @@
+模板语料 100000 条
+CMPA 语料 7803 条
+  模板: create_event=66304 query_exam=11315 other=22381
+  CMPA: create_event=138 other=7665
+
+合并后 37943 条
+意图: {'create_event': 24138, 'other': 7805, 'query_exam': 6000}
+槽位: {'TIME': 46762, 'ACTION': 24230, 'PLACE': 9916, 'REMIND': 994}
+→ tools/slu/data/merged.jsonl

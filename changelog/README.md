@@ -8,6 +8,7 @@ CI 在打 tag 时按这个名字读取，作为 GitHub Release 的正文。
 
 | 版本 | 摘要 |
 |---|---|
+| [v4.21.0](RELEASE_NOTES_v4.21.0.md) | 找到 CMPA-SLU 真实语料（7820 条手机助手 SLU），混入训练后截止日期句式修好。F1 0.9887 / 11 MB / 2.9 ms。 |
 | [v4.19.0](RELEASE_NOTES_v4.19.0.md) | **接入 Needle 2**（仅 Android arm64）：13 MB 内置模型、462 MB 内存、317 t/s decode，是 FunctionGemma 的 3 倍速。 |
 | [v4.18.0](RELEASE_NOTES_v4.18.0.md) | **日程有地点了**；课表日程块不再与课程糊在一起、撞课时加粗边框；本地模型可选 FunctionGemma 270M / Qwen2.5 0.5B。 |
 | [v4.17.1](RELEASE_NOTES_v4.17.1.md) | 修规则解析四个日期错误：「下周一」算成 12 天后、「今晚九点」算成早上、中文数字不认。命中率 50%→70%，误判 4→0。 |
