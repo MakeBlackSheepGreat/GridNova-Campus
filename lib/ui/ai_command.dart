@@ -212,6 +212,23 @@ class AiCommand {
   ///
   /// 支持：今天/明天/后天/大后天、周一~周日/下周X、X月X日、
   ///      上午/下午/中午/晚上、X点/X点半/X点X分。
+  /// 把「7」「七」「十二」「二十」这类数字串转成整数。
+  ///
+  /// 只处理 0-59 这个范围——钟点和小分钟够了，再大的数字在这里
+  /// 没有意义（「一百点」不是时间）。
+  static int _cnToInt(String s, Map<String, int> digits) {
+    if (RegExp(r'^\d+$').hasMatch(s)) return int.parse(s);
+    if (s.isEmpty) return 0;
+    // 「十二」「二十」「二十一」
+    final idx = s.indexOf('十');
+    if (idx >= 0) {
+      final tens = idx == 0 ? 1 : (digits[s[0]] ?? 0);
+      final ones = idx == s.length - 1 ? 0 : (digits[s[idx + 1]] ?? 0);
+      return tens * 10 + ones;
+    }
+    return digits[s] ?? 0;
+  }
+
   static DateTime? _parseDateTime(String t, DateTime now) {
     var day = DateTime(now.year, now.month, now.day);
     var dayFound = false;
@@ -223,7 +240,11 @@ class AiCommand {
     } else if (t.contains('后天')) {
       day = day.add(const Duration(days: 2));
       dayFound = true;
-    } else if (t.contains('明天') || t.contains('明日')) {
+    } else if (t.contains('明天') ||
+        t.contains('明日') ||
+        t.contains('明早') ||
+        t.contains('明晚')) {
+      // 「明早」「明晚」是明天，前面那条「明天」匹配不到它们
       day = day.add(const Duration(days: 1));
       dayFound = true;
     } else if (t.contains('今天') || t.contains('今日')) {
@@ -246,9 +267,31 @@ class AiCommand {
         };
         final target = map[wm.group(2)]!;
         final isNext = wm.group(1) != null;
-        var delta = (target - now.weekday) % 7;
-        if (delta == 0) delta = 7;
-        if (isNext && delta < 7) delta += 7;
+
+        // 以「本周一」为基准算，不能用 (target - weekday) % 7 求偏移。
+        //
+        // 原来那套错得很系统：今天周三说「下周一」，
+        //   delta = (1 - 3) % 7 = 5        → 已经指向下周一了
+        //   isNext 再 +7                    → 变成下下周一（12/21）
+        // 而「周三」（就是今天）因为 delta==0 被改成 7，也错成下周。
+        //
+        // 用本周一当锚点，delta 直接就是自然天数差，正负都说得通：
+        //   「这周五」target=5 → 本周一+4 → 12/11
+        //   「下周一」target=1 → 差 -2，isNext 补 7 → 12/14
+        //   「周三」  target=3 → 差 0，就是今天
+        final monday = now.subtract(Duration(days: now.weekday - 1));
+        final targetDay = DateTime(
+          monday.year,
+          monday.month,
+          monday.day,
+        ).add(Duration(days: target - 1));
+        var delta = targetDay.difference(day).inDays;
+        if (isNext) {
+          delta += 7;
+        } else if (delta < 0) {
+          // 「这周三」但本周三已经过了，按口语习惯指下周
+          delta += 7;
+        }
         day = day.add(Duration(days: delta));
         dayFound = true;
       }
@@ -272,7 +315,27 @@ class AiCommand {
     }
 
     // 时间点
-    final tm = RegExp(r'(\d{1,2})\s*[点:：时]\s*(半|\d{1,2})?').firstMatch(t);
+    //
+    // 除了阿拉伯数字，还要认中文数字——「七点半」「九点」「三点开会」
+    // 在口语里太常见了。之前 hasVagueTime 认得出中文数字、这里认不出，
+    // 结果就是「能判断出时间含糊，但解析不出具体时间」，前后矛盾。
+    final cnDigits = {
+      '零': 0,
+      '一': 1,
+      '二': 2,
+      '两': 2,
+      '三': 3,
+      '四': 4,
+      '五': 5,
+      '六': 6,
+      '七': 7,
+      '八': 8,
+      '九': 9,
+    };
+
+    final tm = RegExp(
+      r'(\d{1,2}|[一二两三四五六七八九十]{1,3})\s*[点:：时]\s*(半|\d{1,2})?',
+    ).firstMatch(t);
     if (tm == null) {
       if (!dayFound) return null;
       // 只有日期、没有具体钟点。
@@ -291,24 +354,33 @@ class AiCommand {
       return DateTime(day.year, day.month, day.day, 9);
     }
 
-    var hour = int.parse(tm.group(1)!);
+    var hour = _cnToInt(tm.group(1)!, cnDigits);
     var minute = 0;
     final mm = tm.group(2);
     if (mm == '半') {
       minute = 30;
     } else if (mm != null) {
-      minute = int.parse(mm);
+      minute = _cnToInt(mm, cnDigits);
     }
 
     // 上午/下午/晚上
     final isPm =
         t.contains('下午') ||
         t.contains('晚上') ||
+        t.contains('傍黑') ||
         t.contains('傍晚') ||
+        t.contains('晚') ||
         t.contains('夜');
     final isNoon = t.contains('中午');
     if (isPm && hour < 12) hour += 12;
     if (isNoon && hour < 12) hour += 12;
+
+    // 一个字面判断不够：中文里「三点开会」「五点碰一下」默认指下午，
+    // 说「凌晨三点」才会明确讲凌晨。1-6 点没说时段就按下午走，
+    // 7-11 点按上午——这是日常排日程的实际习惯。
+    if (!isPm && !isNoon && hour >= 1 && hour <= 6) {
+      hour += 12;
+    }
     if (hour > 23) hour = 23;
     if (minute > 59) minute = 0;
 
