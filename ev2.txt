@@ -1,0 +1,71 @@
+
+Loading weights:   0%|          | 0/69 [00:00<?, ?it/s]
+Loading weights: 100%|██████████| 69/69 [00:00<00:00, 34490.17it/s]
+[transformers] BertModel LOAD REPORT from: tools/slu/base
+Key                                        | Status     | 
+-------------------------------------------+------------+-
+cls.predictions.transform.LayerNorm.weight | UNEXPECTED | 
+cls.predictions.transform.dense.bias       | UNEXPECTED | 
+cls.predictions.transform.dense.weight     | UNEXPECTED | 
+cls.predictions.bias                       | UNEXPECTED | 
+cls.predictions.decoder.weight             | UNEXPECTED | 
+cls.predictions.transform.LayerNorm.bias   | UNEXPECTED | 
+cls.predictions.decoder.bias               | UNEXPECTED | 
+pooler.dense.bias                          | MISSING    | 
+pooler.dense.weight                        | MISSING    | 
+
+Notes:
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+- MISSING:	those params were newly initialized because missing from the checkpoint. Consider training on your downstream task.
+OK   明天下午三点开班会
+    create_event  明天[TIME] 下午[TIME] 三点[TIME] 开班会[ACTION]
+OK   后天上午去二食堂吃饭
+    create_event  后天[TIME] 上午[TIME] 二食堂[PLACE] 吃饭[ACTION]
+OK   下周三之前把实验报告交了
+    create_event  下周三[TIME] 之前[TIME] 实[PLACE] 交了[ACTION]
+OK   这周五下午两点跟导师碰一下
+    create_event  这周五[TIME] 下午[TIME] 两点[TIME] 碰一下[ACTION]
+OK   明早八点图书馆占座
+    create_event  明早[TIME] 八点[TIME] 图书馆[PLACE] 占座[ACTION]
+OK   晚上七点半去操场跑步
+    create_event  晚上[TIME] 七点半[TIME] 操场[PLACE] 跑步[ACTION]
+OK   下周一上午十点交作业
+    create_event  下周一[TIME] 上午[TIME] 十点[TIME] 交作业[ACTION]
+OK   今晚九点宿舍楼下集合
+    create_event  今晚[TIME] 九点[TIME] 宿舍楼下[PLACE] 集合[ACTION]
+OK   周三中午和室友聚餐
+    create_event  周三[TIME] 中午[TIME] 室友[PLACE] 聚餐[ACTION]
+OK   三食堂吃个饭
+    create_event  三食堂[PLACE] 吃个饭[ACTION]
+OK   东八开会
+    create_event  东[TIME] 开会[ACTION]
+OK   图书馆自习
+    create_event  图[TIME] 自习[ACTION]
+OK   操场跑步
+    create_event  跑步[ACTION]
+OK   跟导师碰一下，周五下午两点
+    create_event  碰一下[ACTION] 周[TIME] 五[TIME] 下午[TIME] 两点[TIME]
+OK   把材料交了，下周一之前
+    create_event  材料[PLACE] 交了[ACTION] 下[TIME] 周一[TIME]
+OK   提醒我十分钟后取快递
+    create_event  十分[TIME] 钟后[TIME] 取快递[ACTION]
+OK   明天下午两点开会提前半小时提醒
+    create_event  明天[TIME] 下午[TIME] 两点[TIME] 开会[ACTION]
+OK   待会儿去开个会
+    create_event  开个会[ACTION]
+OK   下周找个时间去教务处
+    create_event  下周[TIME] 找个时[ACTION] 教务处[ACTION]
+OK   月底前把论文初稿写完
+    create_event  月底[TIME] 论[PLACE] 写完[ACTION]
+MISS 下次考试什么时候
+    query_exam  (无槽位)
+MISS 高数期末考是哪天
+    query_exam  (无槽位)
+MISS 操作系统考试在哪考
+    query_exam  (无槽位)
+MISS 今天天气怎么样
+    other  (无槽位)
+MISS 你好
+    other  (无槽位)
+
+有槽位输出：20/25

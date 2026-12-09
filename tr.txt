@@ -1,0 +1,15 @@
+���� 100000 ��
+[train] 80000 ��
+  ��ͼ: {'create_event': 70533, 'query_exam': 9467}
+  ��ǩ: {'I-TIME': 310713, 'O': 227448, 'B-TIME': 144788, 'I-ACTION': 115477, 'B-ACTION': 70533, 'I-PLACE': 57254, 'B-PLACE': 24654, 'I-REMIND': 10239, 'B-REMIND': 1899}
+[dev] 10000 ��
+  ��ͼ: {'create_event': 8869, 'query_exam': 1131}
+  ��ǩ: {'I-TIME': 39341, 'O': 27768, 'B-TIME': 18256, 'I-ACTION': 14592, 'B-ACTION': 8869, 'I-PLACE': 7278, 'B-PLACE': 3103, 'I-REMIND': 1091, 'B-REMIND': 207}
+[test] 10000 ��
+  ��ͼ: {'create_event': 8794, 'query_exam': 1206}
+  ��ǩ: {'I-TIME': 38714, 'O': 28865, 'B-TIME': 18104, 'I-ACTION': 14409, 'B-ACTION': 8794, 'I-PLACE': 7133, 'B-PLACE': 3081, 'I-REMIND': 1257, 'B-REMIND': 232}
+
+--dry-run��ֻ������ݡ�
+  4��1�������������ѧԺ��Ӿ  ��  4/B-TIME ��/I-TIME 1/I-TIME ��/I-TIME ��/B-TIME ��/I-TIME ��/B-PLACE ��/I-PLACE ��/I-PLACE ѧ/I-PLACE Ժ/I-PLACE ��/B-ACTION Ӿ/I-ACTION
+  ������簲��д��ҵ  ��  ��/B-TIME ��/I-TIME ��/B-TIME ��/I-TIME д/B-ACTION ��/I-ACTION ҵ/I-ACTION
+  ���18:15ȥ���Һȿ���  ��  ��/B-TIME ��/I-TIME 1/B-TIME 8/I-TIME :/I-TIME 1/I-TIME 5/I-TIME ��/B-PLACE ��/I-PLACE ��/B-ACTION ��/I-ACTION ��/I-ACTION

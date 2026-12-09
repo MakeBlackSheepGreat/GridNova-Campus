@@ -1,0 +1,188 @@
+���� 100000 ��
+[train] 80000 ��  ��ͼ={'create_event': 70533, 'query_exam': 9467}
+[dev] 10000 ��  ��ͼ={'create_event': 8869, 'query_exam': 1131}
+[test] 10000 ��  ��ͼ={'create_event': 8794, 'query_exam': 1206}
+
+�豸��cuda
+��������� ckiplab/bert-tiny-chinese ��
+Traceback (most recent call last):
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\httpx\_urlparse.py", line 409, in normalize_port
+    port_as_int = int(port)
+                  ^^^^^^^^^
+ValueError: invalid literal for int() with base 10: ':1]'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\transformers\configuration_utils.py", line 800, in _get_config_dict
+    resolved_config_file = cached_file(
+                           ^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\transformers\utils\hub.py", line 294, in cached_file
+    file = cached_files(path_or_repo_id=path_or_repo_id, filenames=[filename], **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\transformers\utils\hub.py", line 535, in cached_files
+    raise e
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\transformers\utils\hub.py", line 438, in cached_files
+    hf_hub_download(
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\huggingface_hub\utils\_validators.py", line 88, in _inner_fn
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\huggingface_hub\file_download.py", line 1019, in hf_hub_download
+    return _hf_hub_download_to_cache_dir(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\huggingface_hub\file_download.py", line 1089, in _hf_hub_download_to_cache_dir
+    (url_to_download, etag, commit_hash, expected_size, xet_file_data, head_call_error) = _get_metadata_or_catch_error(
+                                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\huggingface_hub\file_download.py", line 1713, in _get_metadata_or_catch_error
+    metadata = get_hf_file_metadata(
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\huggingface_hub\utils\_validators.py", line 88, in _inner_fn
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\huggingface_hub\file_download.py", line 1621, in get_hf_file_metadata
+    response = _httpx_follow_relative_redirects_with_backoff(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\huggingface_hub\utils\_http.py", line 721, in _httpx_follow_relative_redirects_with_backoff
+    response = http_backoff(
+               ^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\huggingface_hub\utils\_http.py", line 598, in http_backoff
+    return next(
+           ^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\huggingface_hub\utils\_http.py", line 466, in _http_backoff_base
+    client = get_session()
+             ^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\huggingface_hub\utils\_http.py", line 379, in get_session
+    _GLOBAL_CLIENT = _GLOBAL_CLIENT_FACTORY()
+                     ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\huggingface_hub\utils\_http.py", line 308, in default_client_factory
+    return httpx.Client(
+           ^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\httpx\_client.py", line 697, in __init__
+    self._mounts: dict[URLPattern, BaseTransport | None] = {
+                                                           ^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\httpx\_client.py", line 698, in <dictcomp>
+    URLPattern(key): None
+    ^^^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\httpx\_utils.py", line 172, in __init__
+    url = URL(pattern)
+          ^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\httpx\_urls.py", line 117, in __init__
+    self._uri_reference = urlparse(url, **kwargs)
+                          ^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\httpx\_urlparse.py", line 321, in urlparse
+    parsed_port: int | None = normalize_port(port, scheme)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\httpx\_urlparse.py", line 411, in normalize_port
+    raise InvalidURL(f"Invalid port: {port!r}")
+httpx.InvalidURL: Invalid port: ':1]'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\transformers\models\auto\tokenization_auto.py", line 768, in from_pretrained
+    config = AutoConfig.from_pretrained(
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\transformers\models\auto\configuration_auto.py", line 388, in from_pretrained
+    config_dict, unused_kwargs = PreTrainedConfig.get_config_dict(pretrained_model_name_or_path, **kwargs)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\transformers\configuration_utils.py", line 745, in get_config_dict
+    config_dict, kwargs = cls._get_config_dict(pretrained_model_name_or_path, **kwargs)
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\transformers\configuration_utils.py", line 822, in _get_config_dict
+    raise OSError(
+OSError: Can't load the configuration of 'ckiplab/bert-tiny-chinese'. If you were trying to load it from 'https://huggingface.co/models', make sure you don't have a local directory with the same name. Otherwise, make sure 'ckiplab/bert-tiny-chinese' is the correct path to a directory containing a config.json file
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\httpx\_urlparse.py", line 409, in normalize_port
+    port_as_int = int(port)
+                  ^^^^^^^^^
+ValueError: invalid literal for int() with base 10: ':1]'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\transformers\configuration_utils.py", line 800, in _get_config_dict
+    resolved_config_file = cached_file(
+                           ^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\transformers\utils\hub.py", line 294, in cached_file
+    file = cached_files(path_or_repo_id=path_or_repo_id, filenames=[filename], **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\transformers\utils\hub.py", line 535, in cached_files
+    raise e
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\transformers\utils\hub.py", line 438, in cached_files
+    hf_hub_download(
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\huggingface_hub\utils\_validators.py", line 88, in _inner_fn
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\huggingface_hub\file_download.py", line 1019, in hf_hub_download
+    return _hf_hub_download_to_cache_dir(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\huggingface_hub\file_download.py", line 1089, in _hf_hub_download_to_cache_dir
+    (url_to_download, etag, commit_hash, expected_size, xet_file_data, head_call_error) = _get_metadata_or_catch_error(
+                                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\huggingface_hub\file_download.py", line 1713, in _get_metadata_or_catch_error
+    metadata = get_hf_file_metadata(
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\huggingface_hub\utils\_validators.py", line 88, in _inner_fn
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\huggingface_hub\file_download.py", line 1621, in get_hf_file_metadata
+    response = _httpx_follow_relative_redirects_with_backoff(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\huggingface_hub\utils\_http.py", line 721, in _httpx_follow_relative_redirects_with_backoff
+    response = http_backoff(
+               ^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\huggingface_hub\utils\_http.py", line 598, in http_backoff
+    return next(
+           ^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\huggingface_hub\utils\_http.py", line 466, in _http_backoff_base
+    client = get_session()
+             ^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\huggingface_hub\utils\_http.py", line 379, in get_session
+    _GLOBAL_CLIENT = _GLOBAL_CLIENT_FACTORY()
+                     ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\huggingface_hub\utils\_http.py", line 308, in default_client_factory
+    return httpx.Client(
+           ^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\httpx\_client.py", line 697, in __init__
+    self._mounts: dict[URLPattern, BaseTransport | None] = {
+                                                           ^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\httpx\_client.py", line 698, in <dictcomp>
+    URLPattern(key): None
+    ^^^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\httpx\_utils.py", line 172, in __init__
+    url = URL(pattern)
+          ^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\httpx\_urls.py", line 117, in __init__
+    self._uri_reference = urlparse(url, **kwargs)
+                          ^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\httpx\_urlparse.py", line 321, in urlparse
+    parsed_port: int | None = normalize_port(port, scheme)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\httpx\_urlparse.py", line 411, in normalize_port
+    raise InvalidURL(f"Invalid port: {port!r}")
+httpx.InvalidURL: Invalid port: ':1]'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\876762330\Desktop\projects\gridnova-campus\tools\slu\train.py", line 303, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "C:\Users\876762330\Desktop\projects\gridnova-campus\tools\slu\train.py", line 142, in main
+    tokenizer = AutoTokenizer.from_pretrained(args.model)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\transformers\models\auto\tokenization_auto.py", line 772, in from_pretrained
+    config = PreTrainedConfig.from_pretrained(pretrained_model_name_or_path, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\transformers\configuration_utils.py", line 704, in from_pretrained
+    config_dict, kwargs = cls.get_config_dict(pretrained_model_name_or_path, **kwargs)
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\transformers\configuration_utils.py", line 745, in get_config_dict
+    config_dict, kwargs = cls._get_config_dict(pretrained_model_name_or_path, **kwargs)
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\876762330\AppData\Local\Programs\Python\Python311\Lib\site-packages\transformers\configuration_utils.py", line 822, in _get_config_dict
+    raise OSError(
+OSError: Can't load the configuration of 'ckiplab/bert-tiny-chinese'. If you were trying to load it from 'https://huggingface.co/models', make sure you don't have a local directory with the same name. Otherwise, make sure 'ckiplab/bert-tiny-chinese' is the correct path to a directory containing a config.json file

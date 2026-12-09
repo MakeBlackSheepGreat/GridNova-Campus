@@ -95,3 +95,8 @@ commit_msg.txt
 
 # 临时分析目录
 qqdoc/
+
+# SLU 训练产物（权重、ONNX、大语料）
+tools/slu/out/
+tools/slu/base/
+tools/slu/data/synthetic.jsonl

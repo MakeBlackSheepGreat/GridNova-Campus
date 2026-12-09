@@ -1,0 +1,4 @@
+���� 100000 �������� 186225 �Σ��� tools\slu\data\synthetic.jsonl
+��ͼ�ֲ�: {'query_exam': 11315, 'create_event': 66304, 'other': 22381}
+��λ�ֲ�: {'PLACE': 27483, 'ACTION': 66304, 'TIME': 127876, 'REMIND': 2701}
+�ı�����: ��� 1 � 32 ƽ�� 10.0
