@@ -28,10 +28,21 @@ class LlmEngine {
   Future<void>? _loading;
   bool _broken = false;
 
+  /// 当前加载的是哪个模型。切换模型时用它判断要不要重载。
+  String? _loadedModelId;
+
+  /// 当前选中的模型。
+  ///
+  /// 存在这里而不是每次读设置，是为了让 _load 和 dispose 知道
+  /// 该开哪个文件、该关哪个引擎。
+  LocalModelSpec _spec = kDefaultLocalModel;
+
+  LocalModelSpec get spec => _spec;
+
   /// 模型文件就绪且引擎可以加载。
   Future<bool> isAvailable() async {
     if (_broken) return false;
-    return LocalModelStore.instance.isReady();
+    return LocalModelStore.instance.isReady(_spec);
   }
 
   /// 已经加载在内存里（推理不用再等）。
@@ -60,13 +71,14 @@ class LlmEngine {
 
   Future<void> _load() async {
     try {
-      final f = await LocalModelStore.instance.file();
+      final f = await LocalModelStore.instance.file(_spec);
       if (!await f.exists()) {
-        throw StateError('模型文件不存在');
+        throw StateError('模型文件不存在：${_spec.fileName}');
       }
       final engine = LlamaEngine(LlamaBackend());
       await engine.setModel(LlamaModel(ModelSource.path(f.path)));
       _engine = engine;
+      _loadedModelId = _spec.id;
     } catch (e) {
       // 加载失败就把自己标成坏掉，避免每次输入都卡在重试上。
       _broken = true;
@@ -80,7 +92,22 @@ class LlmEngine {
     final e = _engine;
     _engine = null;
     _loading = null;
+    _loadedModelId = null;
+    _broken = false;
     await e?.dispose();
+  }
+
+  /// 切换模型。已加载的是同一个就直接返回，否则卸载重载。
+  Future<void> selectModel(LocalModelSpec spec) async {
+    if (_loadedModelId == spec.id && _engine != null) {
+      _spec = spec;
+      return;
+    }
+    if (_spec.id != spec.id) {
+      // 换模型必须先把旧的放掉：两个 GGUF 同时驻留会吃掉 700MB+。
+      await dispose();
+    }
+    _spec = spec;
   }
 
   /// 解析一句话。

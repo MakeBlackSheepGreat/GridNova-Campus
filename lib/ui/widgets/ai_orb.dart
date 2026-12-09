@@ -25,6 +25,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../ai_command.dart';
+import '../../ai/local_model.dart';
 import '../ai_engine.dart';
 
 /// 底栏中间的 AI 精灵球。
@@ -294,9 +295,12 @@ class _AiSheetState extends State<_AiSheet> {
         if (mounted) _parse(pre);
       });
     }
-    // 面板一打开就同步一次模型可用性。之前只在设置页检查，用户切完
-    // 引擎直接回面板，isReady 还是旧值。
-    AiEngines.local.refresh();
+    // 面板一打开就同步模型。
+    //
+    // 两件事：① 把用户选的模型交给引擎（可能和上次加载的不同）；
+    // ② 刷新可用性，之前只在设置页检查，切完引擎回面板 isReady 还是旧值。
+    final picked = modelById(context.read<AppState>().aiModelId);
+    AiEngines.local.refresh(picked);
     _initSpeech();
   }
 

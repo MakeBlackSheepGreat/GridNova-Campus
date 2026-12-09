@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../ai/llm_engine.dart';
 import '../ai/local_model.dart';
 import 'ai_engine.dart';
 import 'breakpoints.dart';
@@ -95,22 +96,33 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
 class LocalModelCard extends StatefulWidget {
   const LocalModelCard({super.key, this.onChanged});
 
-  /// 模型可用性变了（下载完成 / 被删掉）。
+  /// 模型可用性变了（下载完成 / 被删掉 / 换了当前模型）。
   final ValueChanged<bool>? onChanged;
 
   @override
   State<LocalModelCard> createState() => _LocalModelCardState();
 }
 
+/// 一个模型的下载/删除/选中状态。
+class _ModelEntry {
+  _ModelEntry(this.spec);
+
+  final LocalModelSpec spec;
+  bool ready = false;
+  int bytes = 0;
+  bool downloading = false;
+  double? progress;
+  CancelToken? cancel;
+  String? error;
+}
+
 class _LocalModelCardState extends State<LocalModelCard> {
   bool _checking = true;
-  bool _ready = false;
-  int _bytes = 0;
 
-  bool _downloading = false;
-  double? _progress;
-  CancelToken? _cancel;
-  String? _error;
+  /// 所有模型的本地状态，按 [kLocalModels] 顺序。
+  late final List<_ModelEntry> _entries = [
+    for (final s in kLocalModels) _ModelEntry(s),
+  ];
 
   @override
   void initState() {
@@ -120,62 +132,59 @@ class _LocalModelCardState extends State<LocalModelCard> {
 
   Future<void> _refresh() async {
     final store = LocalModelStore.instance;
-    final ready = await store.isReady();
-    final bytes = await store.downloadedBytes();
-    if (!mounted) return;
-    setState(() {
-      _checking = false;
-      _ready = ready;
-      _bytes = bytes;
-    });
-    // 让引擎那边同步状态，并把结果交给页面——
-    // 否则上面的「解析引擎」卡片不知道自己该不该亮。
-    final engineReady = await AiEngines.local.refreshAndCheck();
-    if (mounted) {
-      setState(() {});
-      widget.onChanged?.call(engineReady);
+    for (final e in _entries) {
+      e.ready = await store.isReady(e.spec);
+      e.bytes = await store.downloadedBytes(e.spec);
     }
+    if (!mounted) return;
+    setState(() => _checking = false);
+
+    // 让引擎同步当前选中模型的可用性。
+    final selected = modelById(context.read<AppState>().aiModelId);
+    await AiEngines.local.refreshAndCheck(selected);
+    if (mounted) widget.onChanged?.call(AiEngines.local.isReady);
   }
 
-  Future<void> _download() async {
+  Future<void> _download(_ModelEntry e) async {
     setState(() {
-      _downloading = true;
-      _progress = null;
-      _error = null;
-      _cancel = CancelToken();
+      e.downloading = true;
+      e.progress = null;
+      e.error = null;
+      e.cancel = CancelToken();
     });
 
     try {
       await LocalModelStore.instance.download(
-        cancel: _cancel,
+        spec: e.spec,
+        cancel: e.cancel,
         onProgress: (p) {
           if (!mounted) return;
           setState(() {
-            _progress = p.fraction;
-            _bytes = p.received;
+            e.progress = p.fraction;
+            e.bytes = p.received;
           });
         },
       );
       if (!mounted) return;
-      setState(() => _downloading = false);
+      setState(() => e.downloading = false);
       await _refresh();
-    } catch (e) {
+    } catch (err) {
       if (!mounted) return;
       setState(() {
-        _downloading = false;
-        _error = '$e';
+        e.downloading = false;
+        e.error = '$err';
       });
     }
   }
 
-  Future<void> _delete() async {
+  Future<void> _delete(_ModelEntry e) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('删除本地模型？', style: TextStyle(fontSize: 17)),
-        content: const Text(
-          '模型文件会被删掉，之后想用需要重新下载。',
-          style: TextStyle(fontSize: 13.5, height: 1.6),
+        content: Text(
+          '「${e.spec.label}」会被删掉，之后想用需要重新下载。',
+          style: const TextStyle(fontSize: 13.5, height: 1.6),
         ),
         actions: [
           TextButton(
@@ -190,8 +199,20 @@ class _LocalModelCardState extends State<LocalModelCard> {
       ),
     );
     if (ok != true) return;
-    await LocalModelStore.instance.delete();
+    await LocalModelStore.instance.delete(e.spec);
     await _refresh();
+  }
+
+  /// 把某个模型设为当前使用。
+  Future<void> _select(_ModelEntry e) async {
+    final state = context.read<AppState>();
+    await state.updateInteraction(aiModel: e.spec.id);
+    await LlmEngine.instance.selectModel(e.spec);
+    await AiEngines.local.refreshAndCheck(e.spec);
+    if (mounted) {
+      setState(() {});
+      widget.onChanged?.call(AiEngines.local.isReady);
+    }
   }
 
   static String _mb(int bytes) =>
@@ -199,187 +220,210 @@ class _LocalModelCardState extends State<LocalModelCard> {
 
   @override
   Widget build(BuildContext context) {
-    const spec = kDefaultLocalModel;
-
     if (_checking) {
-      return _Shell(
-        children: const [
-          Padding(
-            padding: EdgeInsets.all(16),
-            child: SizedBox(
-              height: 18,
-              width: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 20),
+        child: Center(
+          child: SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(strokeWidth: 1.8),
           ),
-        ],
+        ),
       );
     }
 
-    return _Shell(
+    final selectedId = context.watch<AppState>().aiModelId;
+    final current = modelById(selectedId);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 13, 14, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        for (final e in _entries) ...[
+          _ModelTile(
+            entry: e,
+            selected: e.spec.id == current.id,
+            onDownload: () => _download(e),
+            onDelete: () => _delete(e),
+            onSelect: () => _select(e),
+            mb: _mb,
+          ),
+          const SizedBox(height: 10),
+        ],
+      ],
+    );
+  }
+}
+
+/// 单个模型的展示行。
+class _ModelTile extends StatelessWidget {
+  const _ModelTile({
+    required this.entry,
+    required this.selected,
+    required this.onDownload,
+    required this.onDelete,
+    required this.onSelect,
+    required this.mb,
+  });
+
+  final _ModelEntry entry;
+  final bool selected;
+  final VoidCallback onDownload;
+  final VoidCallback onDelete;
+  final VoidCallback onSelect;
+  final String Function(int) mb;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final e = entry;
+    final spec = e.spec;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainer,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: selected ? AppTheme.accent : AppTheme.outline,
+          width: selected ? 1.4 : 1,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Icon(
-                    Icons.memory_rounded,
-                    size: 19,
-                    color: AppTheme.textSecondary,
+              Expanded(
+                child: Text(
+                  spec.label,
+                  style: AppTheme.body.copyWith(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Text(
-                              spec.label,
-                              style: AppTheme.body.copyWith(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(width: 7),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 5,
-                                vertical: 1,
-                              ),
-                              decoration: BoxDecoration(
-                                color:
-                                    (_ready
-                                            ? AppTheme.accent
-                                            : AppTheme.textTertiary)
-                                        .withValues(alpha: 0.13),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                _ready ? '已下载' : spec.sizeText,
-                                style: AppTheme.caption.copyWith(
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w600,
-                                  color: _ready
-                                      ? AppTheme.accent
-                                      : AppTheme.textTertiary,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          spec.note,
-                          style: AppTheme.caption.copyWith(
-                            fontSize: 10.5,
-                            height: 1.5,
-                            color: AppTheme.textTertiary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                ),
               ),
-              if (_downloading) ...[
-                const SizedBox(height: 12),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: _progress,
-                    minHeight: 5,
-                    backgroundColor: AppTheme.outline,
+              const SizedBox(width: 8),
+              if (e.ready)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
                   ),
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Text(
-                      _progress == null
-                          ? '正在连接…'
-                          : '${(_progress! * 100).toStringAsFixed(1)}%  ·  ${_mb(_bytes)}',
-                      style: AppTheme.caption.copyWith(
-                        fontSize: 10.5,
-                        color: AppTheme.textTertiary,
-                      ),
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? AppTheme.accent.withValues(alpha: 0.15)
+                        : AppTheme.outline.withValues(alpha: 0.4),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    selected ? '使用中' : '已下载',
+                    style: AppTheme.caption.copyWith(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w600,
+                      color: selected ? AppTheme.accent : AppTheme.textTertiary,
                     ),
-                    const Spacer(),
-                    TextButton(
-                      onPressed: () => _cancel?.cancel(),
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(0, 30),
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                      ),
-                      child: const Text('取消', style: TextStyle(fontSize: 12)),
-                    ),
-                  ],
-                ),
-              ],
-              if (_error != null) ...[
-                const SizedBox(height: 10),
+                  ),
+                )
+              else
                 Text(
-                  '下载失败：$_error',
+                  spec.sizeText,
                   style: AppTheme.caption.copyWith(
-                    fontSize: 10.5,
-                    height: 1.5,
-                    color: AppTheme.danger,
+                    fontSize: 10,
+                    color: AppTheme.textTertiary,
                   ),
                 ),
-              ],
-              if (!_downloading) ...[
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    if (!_ready)
-                      FilledButton.tonal(
-                        onPressed: _download,
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(0, 34),
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                        ),
-                        child: Text(
-                          '下载模型 (${spec.sizeText})',
-                          style: const TextStyle(fontSize: 12.5),
-                        ),
-                      )
-                    else
-                      TextButton.icon(
-                        onPressed: _delete,
-                        icon: const Icon(
-                          Icons.delete_outline_rounded,
-                          size: 16,
-                        ),
-                        label: Text(
-                          '删除 (${_mb(_bytes)})',
-                          style: const TextStyle(fontSize: 12.5),
-                        ),
-                        style: TextButton.styleFrom(
-                          foregroundColor: AppTheme.danger,
-                          minimumSize: const Size(0, 34),
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                        ),
-                      ),
-                    if (_ready) ...[
-                      const SizedBox(width: 6),
-                      Text(
-                        '已就绪',
-                        style: AppTheme.caption.copyWith(
-                          fontSize: 11,
-                          color: AppTheme.accent,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
             ],
           ),
-        ),
-      ],
+          const SizedBox(height: 5),
+          Text(
+            spec.note,
+            style: AppTheme.caption.copyWith(
+              fontSize: 11.5,
+              height: 1.5,
+              color: AppTheme.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          if (e.downloading) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: LinearProgressIndicator(
+                value: e.progress,
+                minHeight: 5,
+                backgroundColor: AppTheme.outline,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Text(
+                  e.progress == null
+                      ? '下载中…'
+                      : '${(e.progress! * 100).toStringAsFixed(1)}% · ${mb(e.bytes)}',
+                  style: AppTheme.caption.copyWith(
+                    fontSize: 10,
+                    color: AppTheme.textTertiary,
+                  ),
+                ),
+                const Spacer(),
+                TextButton(
+                  onPressed: () => e.cancel?.cancel(),
+                  style: TextButton.styleFrom(minimumSize: const Size(0, 30)),
+                  child: const Text('取消', style: TextStyle(fontSize: 12)),
+                ),
+              ],
+            ),
+          ] else if (e.ready) ...[
+            Row(
+              children: [
+                if (!selected)
+                  FilledButton.tonal(
+                    onPressed: onSelect,
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 34),
+                      textStyle: const TextStyle(fontSize: 12.5),
+                    ),
+                    child: const Text('切换到此模型'),
+                  ),
+                const Spacer(),
+                TextButton(
+                  onPressed: onDelete,
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppTheme.danger,
+                    minimumSize: const Size(0, 34),
+                  ),
+                  child: Text(
+                    '删除 (${mb(e.bytes)})',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+          ] else ...[
+            FilledButton.tonal(
+              onPressed: onDownload,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 36),
+                textStyle: const TextStyle(fontSize: 12.5),
+              ),
+              child: Text('下载模型 (${spec.sizeText})'),
+            ),
+          ],
+
+          if (e.error != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              e.error!,
+              style: AppTheme.caption.copyWith(
+                fontSize: 10.5,
+                color: AppTheme.danger,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

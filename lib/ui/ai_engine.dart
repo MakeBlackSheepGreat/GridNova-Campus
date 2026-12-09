@@ -28,6 +28,7 @@
 library;
 
 import '../ai/llm_engine.dart';
+import '../ai/local_model.dart';
 import 'ai_command.dart';
 
 /// 引擎类型。
@@ -97,14 +98,17 @@ class LocalLlmEngine implements AiEngine {
   String get unavailableReason => _ready ? '' : _reason;
 
   /// 重新检查并返回是否可用。
-  Future<bool> refreshAndCheck() async {
-    await refresh();
+  ///
+  /// [spec] 为空时用引擎当前加载的模型。
+  Future<bool> refreshAndCheck([LocalModelSpec? spec]) async {
+    await refresh(spec);
     return _ready;
   }
 
-  /// 重新检查模型文件。设置页打开时调一次。
-  Future<void> refresh() async {
+  /// 重新检查模型文件。设置页打开、切换模型时调一次。
+  Future<void> refresh([LocalModelSpec? spec]) async {
     try {
+      if (spec != null) await LlmEngine.instance.selectModel(spec);
       final ok = await LlmEngine.instance.isAvailable();
       _ready = ok;
       _reason = ok ? '' : '模型还没下载，去「本地模型」里下载后可用';

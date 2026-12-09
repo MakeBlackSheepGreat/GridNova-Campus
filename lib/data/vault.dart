@@ -169,6 +169,7 @@ class AppSettings {
     // 点课表空白处进入沉浸：隐藏系统状态栏、顶栏、底栏。
     this.immersiveOnTap = false,
     this.aiEngine = 'rules',
+    this.aiModel = '',
     this.mcpPort = 8765,
     this.mcpAllowLan = false,
     this.migrationVersion = 0,
@@ -357,6 +358,12 @@ class AppSettings {
   /// AI 解析引擎：`rules`（规则）/ `needle`（模型，实验性）。
   final String aiEngine;
 
+  /// 选中的本地模型 id（见 kLocalModels）。空串表示用默认模型。
+  ///
+  /// 和 [aiEngine] 分开：引擎决定「用规则还是用模型」，模型决定
+  /// 「用哪个模型文件」。两者是独立的两级选择。
+  final String aiModel;
+
   /// MCP 服务端口。默认 8765。
   final int mcpPort;
 
@@ -482,6 +489,7 @@ class AppSettings {
     bool? immersiveOnTap,
     int? migrationVersion,
     String? aiEngine,
+    String? aiModel,
     int? mcpPort,
     bool? mcpAllowLan,
     bool? longPressVoice,
@@ -556,6 +564,7 @@ class AppSettings {
     immersiveOnTap: immersiveOnTap ?? this.immersiveOnTap,
     migrationVersion: migrationVersion ?? this.migrationVersion,
     aiEngine: aiEngine ?? this.aiEngine,
+    aiModel: aiModel ?? this.aiModel,
     mcpPort: mcpPort ?? this.mcpPort,
     mcpAllowLan: mcpAllowLan ?? this.mcpAllowLan,
     longPressVoice: longPressVoice ?? this.longPressVoice,
@@ -627,6 +636,7 @@ class AppSettings {
     'immersiveOnTap': immersiveOnTap,
     'migrationVersion': migrationVersion,
     'aiEngine': aiEngine,
+    'aiModel': aiModel,
     'mcpPort': mcpPort,
     'mcpAllowLan': mcpAllowLan,
     'longPressVoice': longPressVoice,
@@ -717,6 +727,7 @@ class AppSettings {
     immersiveOnTap: json['immersiveOnTap'] as bool? ?? false,
     migrationVersion: json['migrationVersion'] as int? ?? 0,
     aiEngine: json['aiEngine'] as String? ?? 'rules',
+    aiModel: json['aiModel'] as String? ?? '',
     mcpPort: (json['mcpPort'] as num?)?.toInt() ?? 8765,
     mcpAllowLan: json['mcpAllowLan'] as bool? ?? false,
     longPressVoice: json['longPressVoice'] as bool? ?? true,

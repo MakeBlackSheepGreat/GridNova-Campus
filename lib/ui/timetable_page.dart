@@ -699,6 +699,18 @@ class _TimetablePageState extends State<TimetablePage>
           }
           if (firstSlot == null || lastSlot == null) continue;
 
+          // 判断这个日程是否与当天某节课时间重叠。
+          //
+          // 重叠时日程块会盖住课程块，边框加粗提示「这里撞课了」。
+          final daySessions = state.sessionsAtWeek(week, day);
+          final overlap = daySessions.any((s) {
+            final cs = schedule.slotAt(s.startSlot);
+            final ce = schedule.slotAt(s.endSlot);
+            final csm = cs.startTime.hour * 60 + cs.startTime.minute;
+            final cem = ce.endTime.hour * 60 + ce.endTime.minute;
+            return cem > startMin && csm < endMin;
+          });
+
           final top = slotOffset(firstSlot, slotHeight, bandGap);
           final bottom = slotOffset(lastSlot + 1, slotHeight, bandGap);
           final gap = state.columnGap;
@@ -712,6 +724,7 @@ class _TimetablePageState extends State<TimetablePage>
                 padding: const EdgeInsets.all(1.5),
                 child: _EventBlock(
                   event: ev,
+                  isOverlapping: overlap,
                   onTap: () => showEventEditor(context, existing: ev),
                 ),
               ),
@@ -1310,77 +1323,138 @@ class _TodayChip extends StatelessWidget {
 ///   * 斜纹底（课程是纯色）
 ///   * 左上角一个「日程」小标
 class _EventBlock extends StatelessWidget {
-  const _EventBlock({required this.event, required this.onTap});
+  const _EventBlock({
+    required this.event,
+    required this.onTap,
+    this.isOverlapping = false,
+  });
 
   final CalendarEvent event;
   final VoidCallback onTap;
 
+  /// 是否与课程时间重叠。重叠时边框加粗，提醒用户注意冲突。
+  final bool isOverlapping;
+
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = AppTheme.accent;
     final hh = event.startAt.hour.toString().padLeft(2, '0');
     final mm = event.startAt.minute.toString().padLeft(2, '0');
+    final loc = event.location?.trim();
 
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          color: accent.withValues(alpha: 0.10),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: accent.withValues(alpha: 0.55), width: 1.2),
-        ),
-        padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // 「日程」小标：一眼区分于课程
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
-              decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.22),
-                borderRadius: BorderRadius.circular(3),
+    // 底色用不透明混合而不是半透明。
+    //
+    // 之前是 accent.withValues(alpha: 0.10)，日程块压在课程块上时
+    // 底下的课程名会透上来，两行字叠在一起——这就是「和课表并列时
+    // 的显示 bug」。改成不透明底色盖住，信息才读得清。
+    final bg = isDark
+        ? Color.alphaBlend(
+            accent.withValues(alpha: 0.28),
+            const Color(0xFF1C2028),
+          )
+        : Color.alphaBlend(accent.withValues(alpha: 0.14), Colors.white);
+    final fg = isDark
+        ? Colors.white.withValues(alpha: 0.96)
+        : const Color(0xFF1B2028);
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(9),
+        child: Ink(
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(
+              color: accent.withValues(alpha: isOverlapping ? 0.85 : 0.6),
+              width: isOverlapping ? 1.6 : 1.1,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.40 : 0.10),
+                blurRadius: 4,
+                offset: const Offset(0, 1.5),
               ),
-              child: Text(
-                '日程',
-                style: TextStyle(
-                  fontSize: 7,
-                  height: 1.1,
-                  fontWeight: FontWeight.w700,
-                  color: accent,
+            ],
+          ),
+          padding: const EdgeInsets.fromLTRB(4.5, 4, 4.5, 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // 小标行：日程标签 + 开始时间
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 3,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.28),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                    child: Text(
+                      '日程',
+                      style: TextStyle(
+                        fontSize: 7.5,
+                        height: 1.1,
+                        fontWeight: FontWeight.w700,
+                        color: accent,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 3),
+                  Expanded(
+                    child: Text(
+                      '$hh:$mm',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 8.5,
+                        height: 1.1,
+                        fontWeight: FontWeight.w500,
+                        color: accent.withValues(alpha: 0.9),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 2.5),
+              // 标题
+              Flexible(
+                child: Text(
+                  event.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10,
+                    height: 1.18,
+                    fontWeight: FontWeight.w600,
+                    color: fg,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 2),
-            Flexible(
-              child: Text(
-                event.title,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 10,
-                  height: 1.2,
-                  fontWeight: FontWeight.w600,
-                  color: accent,
+              // 地点：有了就显示
+              if (loc != null && loc.isNotEmpty) ...[
+                const SizedBox(height: 1.5),
+                Text(
+                  '@$loc',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 8.5,
+                    height: 1.1,
+                    color: fg.withValues(alpha: 0.62),
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 1),
-            // 格子里只放时间。
-            //
-            // 试过把地点拼进去（`11:30 @东八`），实测格子只有约 60px 宽，
-            // 直接被截成「11:3…」——连时间都看不全，比不显示更糟。
-            // 地点在编辑器、日历页「我的日程」、事件列表里都有。
-            Text(
-              '$hh:$mm',
-              maxLines: 1,
-              style: TextStyle(
-                fontSize: 8,
-                height: 1.1,
-                color: accent.withValues(alpha: 0.75),
-              ),
-            ),
-          ],
+              ],
+            ],
+          ),
         ),
       ),
     );

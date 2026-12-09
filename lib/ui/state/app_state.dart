@@ -585,6 +585,9 @@ class AppState extends ChangeNotifier {
   /// AI 解析引擎名字（`rules` / `needle`）。
   String get aiEngine => _repository?.document.settings.aiEngine ?? 'rules';
 
+  /// 选中的本地模型 id。空串表示用默认（FunctionGemma）。
+  String get aiModelId => _repository?.document.settings.aiModel ?? '';
+
   /// 长按 AI 球是否直接开始语音输入。
   bool get longPressVoice =>
       _repository?.document.settings.longPressVoice ?? true;
@@ -624,6 +627,7 @@ class AppState extends ChangeNotifier {
     bool? pullToRefresh,
     bool? immersiveOnTap,
     String? aiEngine,
+    String? aiModel,
     int? mcpPort,
     bool? mcpAllowLan,
     bool? longPressVoice,
@@ -656,6 +660,7 @@ class AppState extends ChangeNotifier {
       pullToRefresh: pullToRefresh,
       immersiveOnTap: immersiveOnTap,
       aiEngine: aiEngine,
+      aiModel: aiModel,
       mcpPort: mcpPort,
       mcpAllowLan: mcpAllowLan,
       longPressVoice: longPressVoice,

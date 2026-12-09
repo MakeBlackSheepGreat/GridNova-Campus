@@ -441,37 +441,68 @@ class AiCommand {
   ///
   /// 不猜的好处：抽错地点比抽不到更糟——用户在日历里看到「集合」
   /// 配一个错教室，可能真跑去那儿。
-  static String? _extractLocation(String t) {
+  /// 去除文本中的时间表达，得到干净的语料用于抽取地点和标题。
+  static String _stripTimeWords(String raw) {
+    var s = raw;
+    s = s.replaceAll(RegExp(r'(大后天|后天|明天|明日|明早|明晚|今天|今日|今早|今晚)'), ' ');
+    s = s.replaceAll(RegExp(r'(下)?(?:周|星期|礼拜)[一二三四五六日天]'), ' ');
+    s = s.replaceAll(RegExp(r'\d{1,2}月\d{1,2}[日号]'), ' ');
+    s = s.replaceAll(RegExp(r'(上午|下午|中午|晚上|傍晚|凌晨|早上|早|晚)'), ' ');
+    s = s.replaceAll(
+      RegExp(r'(\d{1,2}|[一二两三四五六七八九十]{1,3})\s*[点:：时]\s*(半|\d{1,2})?'),
+      ' ',
+    );
+    s = s.replaceAll(RegExp(r'\d{1,2}[:：]\d{2}'), ' ');
+    return s;
+  }
+
+  /// 从文本里抽地点。抽不到返回 null。
+  ///
+  /// 必须在剥离掉时间词之后匹配，否则「三点去二食堂」会被误匹配成「三点去二食堂」
+  /// 导致地点包含时间词，标题也被破坏。
+  static String? _extractLocation(String raw) {
     // 1. @ 显式标记，最可靠
-    final at = RegExp(r'[@＠]\s*([^\s，,。；;]{1,12})').firstMatch(t);
+    final at = RegExp(r'[@＠]\s*([^\s，,。；;]{1,12})').firstMatch(raw);
     if (at != null) {
       final v = at.group(1)!.trim();
       if (v.isNotEmpty) return v;
     }
 
-    // 2. 校内楼栋：方位 + 数字（东八 / 西三 / 南苑 这种）
-    //    只吃方位字 + 1~2 个数字/汉字，不会把后面的动词带进来。
-    final block = RegExp(r'([东南西北][一二三四五六七八九十\d]{1,2})').firstMatch(t);
-    if (block != null) return block.group(1);
+    // 剔除时间表达后的纯净字符串
+    final t = _stripTimeWords(raw);
 
-    // 3. 已知地点后缀。
-    //    前面最多 4 个修饰字，覆盖「一食堂」「老图书馆」「第三教学楼」。
+    // 2. 带数字的教室号或楼栋编号：如东1-101 / 东9-348 / 西三-302 / 东9 3-48
+    final room = RegExp(
+      r'([东南西北][一二三四五六七八九十\d]{1,2}(?:\s*[-－]\s*|\s+)\d+)',
+    ).firstMatch(t);
+    if (room != null) return room.group(1)!.replaceAll(RegExp(r'\s+'), '');
+
+    // 3. 常见校内建筑及服务场所后缀
     const suffix =
         '图书馆|体育馆|教学楼|实验楼|食堂|操场|体育场|活动中心|'
-        '宿舍|公寓|医务室|办公楼|行政楼|大门|广场|中心|楼|馆|场|厅|室|院|苑';
-    final place = RegExp(
-      '([\\\\u4e00-\\\\u9fa5]{0,4}(?:$suffix))',
-    ).firstMatch(t);
-    if (place != null) {
-      var v = place.group(1)!;
-      // 去掉粘上来的动词/介词前缀
-      v = v.replaceFirst(RegExp(r'^(去|在|到|往|从|至)+'), '');
-      if (v.isNotEmpty) return v;
-    }
+        '宿舍|公寓|医务室|办公楼|行政楼|大门|广场|中心|报告厅|研习室|机房';
 
-    // 4. 带数字的教室号：东1-101 / 东9 3-48
-    final room = RegExp(r'([东南西北]\d+\s*[-－]\s*\d+)').firstMatch(t);
-    if (room != null) return room.group(1)!.replaceAll(' ', '');
+    // 优先匹配带介词的明确地点：去二食堂 / 在老图书馆 / 到东八
+    final withPrep = RegExp(
+      '(?:去|在|到|往|从|至)\\s*([\\u4e00-\\u9fa50-9a-zA-Z]{1,10}?(?:$suffix|[东南西北][一二三四五六七八九十\\d]{1,2}))',
+    ).firstMatch(t);
+    if (withPrep != null) return withPrep.group(1);
+
+    // 4. 校内楼栋：方位 + 数字（东八 / 西三 / 南苑 这种）
+    final block = RegExp(
+      r'([东南西北][一二三四五六七八九十\d]{1,2}(?:栋|号楼|苑)?)',
+    ).firstMatch(t);
+    if (block != null) return block.group(1);
+
+    // 5. 不带介词但单独出现的已知地点名词
+    final barePlace = RegExp(
+      '([\\u4e00-\\u9fa50-9a-zA-Z]{0,6}?(?:$suffix))',
+    ).firstMatch(t);
+    if (barePlace != null) {
+      var v = barePlace.group(1)!.trim();
+      v = v.replaceFirst(RegExp(r'^(去|在|到|往|从|至)+'), '');
+      if (v.isNotEmpty && v.length >= 2) return v;
+    }
 
     return null;
   }
@@ -484,26 +515,27 @@ class AiCommand {
     var s = t;
     // 先把地点整段刨掉，否则「东八抽签」会把地点留在标题里
     if (place != null && place.isNotEmpty) {
-      s = s.replaceFirst(place, '');
+      s = s.replaceFirst(place, ' ');
     }
-    // 去掉时间表达
-    s = s.replaceAll(RegExp(r'(大后天|后天|明天|明日|今天|今日)'), '');
-    s = s.replaceAll(RegExp(r'(下)?(?:周|星期|礼拜)[一二三四五六日天]'), '');
-    s = s.replaceAll(RegExp(r'\d{1,2}月\d{1,2}[日号]'), '');
-    s = s.replaceAll(RegExp(r'(上午|下午|中午|晚上|傍晚|凌晨|早上)'), '');
-    s = s.replaceAll(RegExp(r'\d{1,2}\s*[点:：时]\s*(半|\d{1,2})?'), '');
+    // 去掉时间词
+    s = _stripTimeWords(s);
+
     // 提醒表达也不能留在标题里，否则会变成「抽签提前30分钟提醒」。
     s = s.replaceAll(
       RegExp(r'，?\s*提前\s*(\d{1,3}|半)\s*(分钟|分|小时|钟头|天)\s*(提醒我?|叫我)?'),
-      '',
+      ' ',
     );
-    s = s.replaceAll(RegExp(r'[，,]?\s*(不(用|要|需)?提醒|别提醒)(我)?'), '');
-    s = s.replaceAll(RegExp(r'[，,]?\s*(到时候)?提醒我?一下?'), '');
+    s = s.replaceAll(RegExp(r'[，,]?\s*(不(用|要|需)?提醒|别提醒)(我)?'), ' ');
+    s = s.replaceAll(RegExp(r'[，,]?\s*(到时候)?提醒我?一下?'), ' ');
     s = s.replaceAll(RegExp(r'[@＠]'), ' ');
-    s = s.replaceAll(RegExp(r'^(要|去|在|到|往|有|安排|添加|新建|加个|加一个)+'), '');
-    s = s.replaceAll(RegExp(r'^(要|去|在|到|往|有|安排|添加|新建|加个|加一个)+'), '');
+    s = s.replaceAll(
+      RegExp(r'^(要|去|在|到|往|从|有|安排|添加|新建|加个|加一个|帮我|提醒我|给我)+'),
+      ' ',
+    );
     s = s.replaceAll(RegExp(r'\s+'), ' ');
     s = s.trim();
+    // 清除开头的常见动词介词残余
+    s = s.replaceFirst(RegExp(r'^(去|在|到|往|从)+'), '').trim();
     if (s.isEmpty) return '日程';
     // 太长就截断
     return s.length > 20 ? '${s.substring(0, 20)}…' : s;

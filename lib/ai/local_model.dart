@@ -1,22 +1,40 @@
 /// 设备端小模型：下载、存放、状态。
 ///
-/// ## 为什么不是 Needle
+/// ## 为什么有几个模型可选
 ///
-/// Needle（Cactus Compute）是 14MB / 45M 参数的工具调用模型，思路完全对，
-/// 但它只有 Cactus 自家的原生推理引擎，Windows/Linux 没有官方支持——
-/// 而这个应用要跑五端。
+/// 日程解析这个任务其实分两半：
 ///
-/// 换成了 **Qwen2.5-0.5B-Instruct（GGUF, Q4_K_M）**：
+///   * **槽位抽取**——从「明天下午三点去二食堂吃饭」里抽出时间、地点、
+///     动作。这是结构化的，用专门为 function calling 训过的小模型最划算。
+///   * **意图理解**——「下周找个时间去教务处」这种没给具体时间的，
+///     需要模型读懂「他在说什么」再反问一句。
 ///
-///   * 中文指令跟随在 0.5B 这个量级里最好；
-///   * GGUF 格式，llama.cpp 能跑，五端都支持；
-///   * 用 llamadart 这个包，纯 Dart 调用，不需要自己写原生桥。
+/// 一个模型很难两头都强，所以给两个档位：
+///
+/// | 模型 | 体积 | 定位 |
+/// |---|---|---|
+/// | FunctionGemma 270M | 241 MB | 专为工具调用微调，抽槽位最准，速度最快 |
+/// | Qwen2.5 0.5B | 468 MB | 通用对话更强，适合理解模糊表达 |
+///
+/// 都走 GGUF + llama.cpp，五端同一套代码。
+///
+/// ## 为什么不用 Needle
+///
+/// Needle（Cactus Compute）是 45M 的工具调用模型，体积和定位都很合适，
+/// 但它**只发 `.cact` 格式和原生 `.a` 静态库**，必须配 Cactus 自家引擎：
+///
+/// ```
+/// android-arm64/ ios-arm64/ linux-arm64/ macos-arm64/ ...  ← 没有 windows
+/// ```
+///
+/// 这个应用要跑五端（含 Windows），接进来会让 Windows 版直接少一块功能。
+/// 而且静态库意味着要给每个平台各写一套 FFI 绑定，维护成本远超收益。
 ///
 /// ## 为什么不打包进安装包
 ///
-/// 468.6 MB。塞进 APK 会让安装包从 60MB 涨到 500MB+，
-/// 而大部分用户根本不用语音/AI 输入。所以做成**按需下载**：
-/// 用户第一次启用时才下载，存在应用私有目录，随时可删。
+/// 241~468 MB。塞进 APK 会让安装包从 72MB 涨到 300MB+，
+/// 而大部分用户根本不用 AI 输入。所以做成**按需下载**：
+/// 用户第一次启用时才下载，存在应用私有目录，随时可删、可换。
 library;
 
 import 'dart:async';
@@ -33,7 +51,8 @@ class LocalModelSpec {
     required this.sizeBytes,
     required this.urls,
     required this.label,
-    this.note = '',
+    required this.note,
+    this.sizeTextOverride,
   });
 
   final String id;
@@ -46,28 +65,66 @@ class LocalModelSpec {
   final List<String> urls;
 
   final String label;
+
+  /// 一句话说明这个模型擅长什么。
   final String note;
 
-  String get sizeText => '${(sizeBytes / 1024 / 1024).toStringAsFixed(1)} MB';
+  /// 覆盖显示的大小文案（部分模型按实际下载量标注更准）。
+  final String? sizeTextOverride;
+
+  String get sizeText =>
+      sizeTextOverride ?? '${(sizeBytes / 1024 / 1024).toStringAsFixed(0)} MB';
 }
 
-/// 当前用的模型。
+/// FunctionGemma 270M：专为 function calling 微调。
 ///
-/// 换模型只改这里：文件名、大小、下载地址。
-const LocalModelSpec kDefaultLocalModel = LocalModelSpec(
+/// 比 Qwen2.5-0.5B 小一半、快一倍，抽槽位（时间/地点/动作）更准。
+/// 缺点是通用对话弱一些，模糊表达的理解不如 0.5B。
+const LocalModelSpec kFunctionGemmaModel = LocalModelSpec(
+  id: 'functiongemma-270m-it-q4km',
+  fileName: 'functiongemma-270m-it-q4_k_m.gguf',
+  sizeBytes: 253165568, // 241.4 MB
+  label: 'FunctionGemma 270M',
+  note: 'Google 专为工具调用微调，抽时间地点最准、最快',
+  urls: [
+    'https://huggingface.co/unsloth/functiongemma-270m-it-GGUF/resolve/main/'
+        'functiongemma-270m-it-Q4_K_M.gguf',
+    'https://hf-mirror.com/unsloth/functiongemma-270m-it-GGUF/resolve/main/'
+        'functiongemma-270m-it-Q4_K_M.gguf',
+  ],
+);
+
+/// Qwen2.5 0.5B：通用对话能力更强。
+const LocalModelSpec kQwenModel = LocalModelSpec(
   id: 'qwen2.5-0.5b-instruct-q4km',
   fileName: 'qwen2.5-0.5b-instruct-q4_k_m.gguf',
   sizeBytes: 491364160, // 468.6 MB
   label: 'Qwen2.5 0.5B',
-  note: '中文指令跟随在 0.5B 量级里最好，四端通用',
+  note: '通用对话更强，能理解「下周找个时间」这类模糊说法',
   urls: [
-    // ModelScope 国内直连，速度比 HuggingFace 稳。
     'https://modelscope.cn/api/v1/models/Qwen/Qwen2.5-0.5B-Instruct-GGUF/repo'
         '?Revision=master&FilePath=qwen2.5-0.5b-instruct-q4_k_m.gguf',
     'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/'
         'qwen2.5-0.5b-instruct-q4_k_m.gguf',
   ],
 );
+
+/// 所有可下载的模型，顺序即界面展示顺序。
+const List<LocalModelSpec> kLocalModels = [kFunctionGemmaModel, kQwenModel];
+
+/// 默认模型。
+///
+/// 选 FunctionGemma 而不是 Qwen：这个应用 90% 的 AI 调用是「把一句话
+/// 变成一条日程」，正好是它的专长，而且体积和速度都占优。
+const LocalModelSpec kDefaultLocalModel = kFunctionGemmaModel;
+
+/// 按 id 找模型，找不到返回默认。
+LocalModelSpec modelById(String? id) {
+  for (final m in kLocalModels) {
+    if (m.id == id) return m;
+  }
+  return kDefaultLocalModel;
+}
 
 /// 下载进度。
 class ModelDownloadProgress {
@@ -87,7 +144,13 @@ class LocalModelStore {
   static final LocalModelStore instance = LocalModelStore._();
 
   Directory? _dir;
-  bool? _ready;
+
+  /// 按模型 id 缓存可用性。
+  ///
+  /// 之前是单个 `bool? _ready`，装了多个模型后会互相干扰：
+  /// 查过 FunctionGemma 得到 true，再查 Qwen 会直接拿到这个 true，
+  /// 哪怕 Qwen 根本没下载。
+  final Map<String, bool> _readyCache = {};
 
   /// 模型目录：应用支持目录下的 models/。
   ///
@@ -114,14 +177,14 @@ class LocalModelStore {
   /// 下载中断会留下半个文件，那种情况加载必然失败，不如提前说不
   /// 可用、让界面提示重新下载。
   Future<bool> isReady([LocalModelSpec spec = kDefaultLocalModel]) async {
-    final cached = _ready;
+    final cached = _readyCache[spec.id];
     if (cached != null) return cached;
     final f = await file(spec);
-    if (!await f.exists()) return _ready = false;
+    if (!await f.exists()) return _readyCache[spec.id] = false;
     final len = await f.length();
     // 允许 3% 误差：不同镜像的分片可能略有出入。
     final ok = len >= spec.sizeBytes * 0.97;
-    _ready = ok;
+    _readyCache[spec.id] = ok;
     return ok;
   }
 
@@ -158,7 +221,7 @@ class LocalModelStore {
         }
         if (await target.exists()) await target.delete();
         await part.rename(target.path);
-        _ready = true;
+        _readyCache[spec.id] = true;
         return;
       } catch (e) {
         lastError = e;
@@ -224,7 +287,7 @@ class LocalModelStore {
     if (await f.exists()) await f.delete();
     final part = File('${f.path}.part');
     if (await part.exists()) await part.delete();
-    _ready = null;
+    _readyCache.remove(spec.id);
   }
 }
 
