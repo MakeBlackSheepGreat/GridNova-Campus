@@ -1,0 +1,735 @@
+{
+ "major": "国际经济与贸易",
+ "college": "经济管理学院",
+ "version": "2024",
+ "totalCredits": 191.5,
+ "courses": [
+  {
+   "code": "XG160010",
+   "name": "入学教育",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "XG240010",
+   "name": "大学生心理健康教育",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY160360",
+   "name": "中国近现代史纲要",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY220010",
+   "name": "思想道德与法治",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY160280",
+   "name": "思想政治理论课实践教学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY220020",
+   "name": "马克思主义基本原理",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY220040",
+   "name": "毛泽东思想和中国特色社会主义理论体系概论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY220030",
+   "name": "习近平新时代中国特色社会主义思想概论",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY190011",
+   "name": "形势与政策 1",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY190012",
+   "name": "形势与政策 2",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY190013",
+   "name": "形势与政策 3",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY190014",
+   "name": "形势与政策 4",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY190015",
+   "name": "形势与政策 5",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY190016",
+   "name": "形势与政策 6",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY190017",
+   "name": "形势与政策 7",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY190018",
+   "name": "形势与政策 8",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "GF190010",
+   "name": "军事理论",
+   "credit": 0.5,
+   "hours": 36,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "BW190010",
+   "name": "军事技能训练",
+   "credit": 0.5,
+   "hours": 112,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "TY241001",
+   "name": "大学体育1—运动基础",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": null,
+   "name": "大学体育2—体育选项",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": null,
+   "name": "大学体育3—体育选项",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": null,
+   "name": "大学体育4—体育选项",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": null,
+   "name": "大学体育5—俱乐部选项",
+   "credit": 0.5,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": null,
+   "name": "大学体育6—俱乐部选项",
+   "credit": 0.5,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY160371",
+   "name": "综合英语1",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY160372",
+   "name": "综合英语2",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WY160203",
+   "name": "综合英语3",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY160104",
+   "name": "综合英语4",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JK240662",
+   "name": "计算素养2",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JW190010",
+   "name": "创新创业基础",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "ZJ240010",
+   "name": "大学生职业生涯规划与就业指导",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "GC240010",
+   "name": "工程训练与劳动教育",
+   "credit": 1.0,
+   "hours": 0,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "LX190041",
+   "name": "高等数学C1",
+   "credit": 5.0,
+   "hours": 80,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "LX190042",
+   "name": "高等数学C2",
+   "credit": 5.0,
+   "hours": 80,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "LX190010",
+   "name": "线性代数",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "LX190020",
+   "name": "概率论与数理统计",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG240660",
+   "name": "马克思主义政治经济学概论",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "JG241080",
+   "name": "西方经济学(上)",
+   "credit": 3.5,
+   "hours": 56,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "JG241090",
+   "name": "西方经济学(下)",
+   "credit": 3.5,
+   "hours": 56,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "JG240670",
+   "name": "人工智能与经济管理",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG161920",
+   "name": "统计学",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG241340",
+   "name": "管理学原理",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG161220",
+   "name": "会计学原理",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG161070",
+   "name": "国际经济与贸易专业导论",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG240780",
+   "name": "社会经济调查与分析",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG240560",
+   "name": "金融学",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "JG240110",
+   "name": "财政学",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG161940",
+   "name": "统计学课程实验",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG240520",
+   "name": "计量经济学",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG161300",
+   "name": "计量经济学课程实验",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG241290",
+   "name": "国际贸易学(双语)",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "JG161080",
+   "name": "国际经济与贸易专业认识实习",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG240590",
+   "name": "经贸论文阅读与写作",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG161230",
+   "name": "会计学原理课程实验",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG162600",
+   "name": "国际金融",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "JG161090",
+   "name": "国际贸易实务",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG241300",
+   "name": "国际市场营销(双语)",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG191120",
+   "name": "跨国公司经营与管理",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG240150",
+   "name": "大数据分析与经济学实证研究方法",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG161150",
+   "name": "国际投资学",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "JG190860",
+   "name": "国际结算",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG241310",
+   "name": "国际商务沟通(双语)",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG241320",
+   "name": "国际商务模拟谈判(双语)",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG240570",
+   "name": "金融综合模拟实验",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG240440",
+   "name": "国际贸易综合模拟实验",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "JG161060",
+   "name": "国际经济与贸易专业毕业实习",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG161050",
+   "name": "国际经济与贸易专业毕业设计(论文)",
+   "credit": 6.0,
+   "hours": 96,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG162560",
+   "name": "中级微观经济学",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG160220",
+   "name": "产业经济学",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG162540",
+   "name": "中级宏观经济学",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG241100",
+   "name": "新结构经济学导论 A",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG240880",
+   "name": "数字经济学",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG160100",
+   "name": "保险学原理",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "FX240060",
+   "name": "国际商法",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG240790",
+   "name": "世界经济概论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG240890",
+   "name": "数字贸易",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG161980",
+   "name": "外贸业务函电",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG240600",
+   "name": "跨境电商实务 B",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG161010",
+   "name": "国际服务贸易",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG191220",
+   "name": "商业银行业务与经营",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG160820",
+   "name": "公司金融",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG241190",
+   "name": "证券投资",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG190690",
+   "name": "金融工程",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG190870",
+   "name": "国际金融实务",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG240550",
+   "name": "金融科技",
+   "credit": 2.5,
+   "hours": 40,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG240580",
+   "name": "经济虚拟仿真模拟实训",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG191450",
+   "name": "数据科学与应用",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG160400",
+   "name": "电子商务综合实训",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": null,
+   "name": "素质选修课",
+   "credit": 5.0,
+   "hours": null,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "XG230010",
+   "name": "本科生素质发展微学分",
+   "credit": 3.0,
+   "hours": null,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JG240890",
+   "name": "跨境电商实务",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null
+  }
+ ]
+}

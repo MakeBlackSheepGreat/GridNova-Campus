@@ -1,0 +1,832 @@
+{
+ "major": "西班牙语",
+ "college": "外国语学院",
+ "version": "2024",
+ "totalCredits": 206.5,
+ "courses": [
+  {
+   "code": "XG160010",
+   "name": "入学教育",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "XG240010",
+   "name": "大学生心理健康教育",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "GF190010",
+   "name": "军事理论",
+   "credit": 0.5,
+   "hours": 36,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "BW190010",
+   "name": "军事技能训练",
+   "credit": 0.5,
+   "hours": 112,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": null,
+   "name": "大学体育1—运动基础",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": null,
+   "name": "大学体育2—体育选项",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": null,
+   "name": "大学体育3—体育选项",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": null,
+   "name": "大学体育4—体育选项",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": null,
+   "name": "大学体育5—俱乐部选项",
+   "credit": 0.5,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": null,
+   "name": "大学体育6—俱乐部选项",
+   "credit": 0.5,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY220010",
+   "name": "思想道德与法治",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY160360",
+   "name": "中国近现代史纲要",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY220020",
+   "name": "马克思主义基本原理An",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY220040",
+   "name": "毛泽东思想和中国特色社会主义理论体系概论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY220030",
+   "name": "习近平新时代中国特色社会主义思想概论An",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY190011",
+   "name": "形势与政策1(四年制)",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY190012",
+   "name": "形势与政策2(四年制)",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY190013",
+   "name": "形势与政策3(四年制)",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY190014",
+   "name": "形势与政策4(四年制)",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY190015",
+   "name": "形势与政策5(四年制)",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY190016",
+   "name": "形势与政策6(四年制)",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY190017",
+   "name": "形势与政策7(四年制)",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY190018",
+   "name": "形势与政策8(四年制)",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY160280",
+   "name": "思想政治理论课实践教学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JK240662",
+   "name": "计算素养2",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "JW190010",
+   "name": "创新创业基础",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "ZJ240010",
+   "name": "大学生职业生涯规划与就业指导",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "GC240010",
+   "name": "工程训练与劳动教育",
+   "credit": 1.0,
+   "hours": 0,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY160840",
+   "name": "西班牙语专业导论",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190361",
+   "name": "基础西班牙语1",
+   "credit": 6.0,
+   "hours": 96,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190831",
+   "name": "西班牙语初级语法1",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190362",
+   "name": "基础西班牙语2",
+   "credit": 6.0,
+   "hours": 96,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190832",
+   "name": "西班牙语初级语法2",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY160251",
+   "name": "西班牙语听说 1",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY160252",
+   "name": "西班牙语听说 2",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WY160261",
+   "name": "西班牙语听说实训 1",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY160262",
+   "name": "西班牙语听说实训 2",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY160271",
+   "name": "西班牙语阅读 1",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY160272",
+   "name": "西班牙语阅读 2",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WY190363",
+   "name": "基础西班牙语 3",
+   "credit": 6.0,
+   "hours": 96,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190891",
+   "name": "西班牙语中级语法 1",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WY190364",
+   "name": "基础西班牙语 4",
+   "credit": 6.0,
+   "hours": 96,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WY190892",
+   "name": "西班牙语中级语法 2",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY160091",
+   "name": "高级西班牙语 1",
+   "credit": 6.0,
+   "hours": 96,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY160092",
+   "name": "高级西班牙语 2",
+   "credit": 6.0,
+   "hours": 96,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WY160133",
+   "name": "西班牙语听说 3",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190860",
+   "name": "西班牙语听说 4",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY160143",
+   "name": "西班牙语听说实训 3",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190870",
+   "name": "西班牙语听说实训4",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190031",
+   "name": "笔译理论与实践1",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WY190032",
+   "name": "笔译理论与实践2",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190431",
+   "name": "口译理论与实践1",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190432",
+   "name": "口译理论与实践2",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WY160153",
+   "name": "西班牙语阅读3",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190880",
+   "name": "西班牙语阅读4",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190840",
+   "name": "西班牙语基础写作",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WY240290",
+   "name": "西班牙语高级写作",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190850",
+   "name": "西班牙语论文写作指导",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY160800",
+   "name": "西班牙语语言学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY160830",
+   "name": "西班牙语专业毕业实习",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190900",
+   "name": "西班牙语专业毕业(设计)论文",
+   "credit": 10.0,
+   "hours": 160,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190810",
+   "name": "西班牙国家概况A",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190480",
+   "name": "拉丁美洲国家概况",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY160760",
+   "name": "西班牙语外台听力",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190820",
+   "name": "西班牙语报刊选读",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY240300",
+   "name": "中国文化概论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY240310",
+   "name": "西方文化概论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190930",
+   "name": "西语国家文学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY160370",
+   "name": "旅游西班牙语",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY240320",
+   "name": "西班牙语演讲",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY240330",
+   "name": "拉美政治与中拉关系",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY240340",
+   "name": "拉美地区国别与区域研究实践",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190500",
+   "name": "拉美经济研究",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190550",
+   "name": "贸易西班牙语阅读",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY240350",
+   "name": "国际贸易实务",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190440",
+   "name": "跨境电子商务",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190091",
+   "name": "第二外语(英语1)",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190092",
+   "name": "第二外语(英语2)",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190093",
+   "name": "第二外语(英语3)",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WY190061",
+   "name": "第二外语(法语1)",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190062",
+   "name": "第二外语(法语2)",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190063",
+   "name": "第二外语(法语3)",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WY190041",
+   "name": "第二外语(德语1)",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190042",
+   "name": "第二外语(德语2)",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190043",
+   "name": "第二外语(德语3)",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WY190071",
+   "name": "第二外语(日语1)",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190072",
+   "name": "第二外语(日语2)",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190073",
+   "name": "第二外语(日语3)",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WY190051",
+   "name": "第二外语(俄语1)",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190052",
+   "name": "第二外语(俄语2)",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190053",
+   "name": "第二外语(俄语3)",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WY190150",
+   "name": "第二外语提高(英语)",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190120",
+   "name": "第二外语提高(法语)",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190100",
+   "name": "第二外语提高(德语)",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190130",
+   "name": "第二外语提高(日语)",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY190110",
+   "name": "第二外语提高(俄语)",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": null,
+   "name": "大学体育 1—运动基础",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": null
+  },
+  {
+   "code": null,
+   "name": "大学体育 2—体育选项",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": null
+  },
+  {
+   "code": null,
+   "name": "大学体育 3—体育选项",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": null
+  },
+  {
+   "code": null,
+   "name": "大学体育 4—体育选项",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": null
+  },
+  {
+   "code": null,
+   "name": "大学体育 5—俱乐部选项",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": null
+  },
+  {
+   "code": null,
+   "name": "大学体育 6—俱乐部选项",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": null
+  },
+  {
+   "code": "WY190870",
+   "name": "西班牙语听说实训 4",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "XG230010",
+   "name": "本科生素质发展微学分",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null
+  }
+ ]
+}

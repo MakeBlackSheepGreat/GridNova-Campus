@@ -1,0 +1,686 @@
+{
+ "major": "广播电视学",
+ "college": "文学与艺术学院",
+ "version": "2024",
+ "totalCredits": 183.0,
+ "courses": [
+  {
+   "code": "XG160010",
+   "name": "入学教育",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "XG240010",
+   "name": "大学生心理健康教育",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "GF190010",
+   "name": "军事理论",
+   "credit": 0.5,
+   "hours": 36,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "BW190010",
+   "name": "军事技能训练",
+   "credit": 0.5,
+   "hours": 112,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "TY241001",
+   "name": "大学体育1—运动基础",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY160360",
+   "name": "中国近现代史纲要",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY190011",
+   "name": "形势与政策1(四年制)",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY160371",
+   "name": "综合英语 1",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": null,
+   "name": "大学体育2—体育选项",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY220010",
+   "name": "思想道德与法治",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY190012",
+   "name": "形势与政策2(四年制)",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY160372",
+   "name": "综合英语 2",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JK240662",
+   "name": "计算素养 2",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "ZJ240010",
+   "name": "大学生职业生涯规划与就业指导",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "GC240010",
+   "name": "工程训练与劳动教育",
+   "credit": 1.0,
+   "hours": 0,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": null,
+   "name": "大学体育3—俱乐部选项",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY220020",
+   "name": "马克思主义基本原理",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY190013",
+   "name": "形势与政策3(四年制)",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY160280",
+   "name": "思想政治理论课实践教学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY160203",
+   "name": "综合英语 3",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": null,
+   "name": "大学体育4—俱乐部选项",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY220040",
+   "name": "毛泽东思想和中国特色社会主义理论体系概论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY220030",
+   "name": "习近平新时代中国特色社会主义思想概论",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY190014",
+   "name": "形势与政策4(四年制)",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY160104",
+   "name": "综合英语 4",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "JW190010",
+   "name": "创新创业基础",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": null,
+   "name": "大学体育5—俱乐部选项",
+   "credit": 0.5,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY190015",
+   "name": "形势与政策5(四年制)",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": null,
+   "name": "大学体育6—俱乐部选项",
+   "credit": 0.5,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY190016",
+   "name": "形势与政策6(四年制)",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY190017",
+   "name": "形势与政策7(四年制)",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY190018",
+   "name": "形势与政策8(四年制)",
+   "credit": 0.25,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240990",
+   "name": "中国文化概论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW191880",
+   "name": "古代文学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240770",
+   "name": "新闻理论",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW240920",
+   "name": "广播电视采访",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW240930",
+   "name": "广播电视写作",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW191891",
+   "name": "广播电视学专业导论1",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240821",
+   "name": "龙新通讯社全媒体实践1",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240832",
+   "name": "龙新通讯社全媒体实践2",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW191892",
+   "name": "广播电视学专业导论2",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW190500",
+   "name": "中外新闻传播史",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW240940",
+   "name": "电视摄像",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW190510",
+   "name": "马克思主义新闻学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW190640",
+   "name": "电视画面编辑",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240843",
+   "name": "龙新通讯社全媒体实践3",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240854",
+   "name": "龙新通讯社全媒体实践4",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW191870",
+   "name": "传播理论",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW190560",
+   "name": "图片摄影与创作",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW190540",
+   "name": "广播电视评论",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW240785",
+   "name": "新闻传播伦理与法规",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW240795",
+   "name": "网络与新媒体理论与实务",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW240805",
+   "name": "广播节目制作理论与实践",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240865",
+   "name": "院部共建全媒体实践 1",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW191900",
+   "name": "新闻心理学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW190630",
+   "name": "纪录片创作",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW190730",
+   "name": "新闻传播研究方法",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW240876",
+   "name": "院部共建全媒体实践 2",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW160380",
+   "name": "广播电视学专业毕业论文",
+   "credit": 12.0,
+   "hours": 192,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW160390",
+   "name": "广播电视学专业毕业实习",
+   "credit": 6.0,
+   "hours": 96,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW190690",
+   "name": "数字新闻编辑",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240170",
+   "name": "现代汉语",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240250",
+   "name": "应用文写作实务",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW191950",
+   "name": "影视艺术评析",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW190740",
+   "name": "广播电视新闻概论",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW160880",
+   "name": "名记者研究",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW161560",
+   "name": "新闻专业英语",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240960",
+   "name": "电视节目类型与策划",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240894",
+   "name": "数字媒体技术",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW191960",
+   "name": "跨文化传播",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW190710",
+   "name": "广播电视媒介批评",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW190550",
+   "name": "融媒体新闻学",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW161890",
+   "name": "舆论学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240300",
+   "name": "国际新闻选读",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW160420",
+   "name": "广告学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240280",
+   "name": "播音与主持",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240887",
+   "name": "新闻传播学论文精读",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW160150",
+   "name": "大众文化理论与批评",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW160830",
+   "name": "媒介经营与管理",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240310",
+   "name": "数字影像编导基础(广电)",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240390",
+   "name": "微电影编导基础(广电)2",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": null,
+   "name": "素质选修课",
+   "credit": 5.0,
+   "hours": 80,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "XG230010",
+   "name": "本科生素质发展微学分",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240865",
+   "name": "院部共建全媒体实践1",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "WW240876",
+   "name": "院部共建全媒体实践2",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  }
+ ]
+}

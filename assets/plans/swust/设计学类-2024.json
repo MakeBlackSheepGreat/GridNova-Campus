@@ -1,0 +1,1200 @@
+{
+ "major": "设计学类",
+ "college": null,
+ "version": "2024",
+ "totalCredits": 324.5,
+ "courses": [
+  {
+   "code": "XG160010",
+   "name": "入学教育",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "FX160020",
+   "name": "大学生心理健康教育",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "GF190010",
+   "name": "军事理论",
+   "credit": 0.5,
+   "hours": 36,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "BW190010",
+   "name": "军事技能训练",
+   "credit": 0.5,
+   "hours": 112,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "TY190010",
+   "name": "大学体育1—运动基础",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": null,
+   "name": "大学体育2—体育选项",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY220010",
+   "name": "思想道德与法治",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY160360",
+   "name": "中国近现代史纲要",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY190011",
+   "name": "形势与政策1(四年制)",
+   "credit": 0.25,
+   "hours": 4,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY190012",
+   "name": "形势与政策2(四年制)",
+   "credit": 0.25,
+   "hours": 4,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY161140",
+   "name": "综合英语1(艺体)",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY161150",
+   "name": "综合英语2(艺体)",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "JK240662",
+   "name": "计算素养2",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "ZJ240010",
+   "name": "大学生职业生涯规划与就业指导",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "GC240010",
+   "name": "工程训练与劳动教育",
+   "credit": 1.0,
+   "hours": 0,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW190751",
+   "name": "设计学类专业导论1",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW190752",
+   "name": "设计学类专业导论2",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW190780",
+   "name": "设计学概论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW190770",
+   "name": "设计美学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240281",
+   "name": "视觉语言1",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240282",
+   "name": "视觉语言2",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240301",
+   "name": "构成基础1",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240302",
+   "name": "构成基础2",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW190760",
+   "name": "设计思维与表达",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW240320",
+   "name": "数字化二维设计",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW240330",
+   "name": "数字化环境设计",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW240290",
+   "name": "设计采风",
+   "credit": 2.0,
+   "hours": 0,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": null,
+   "name": "全校素质选修课",
+   "credit": 5.0,
+   "hours": null,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "XG230010",
+   "name": "本科生素质发展微学分",
+   "credit": 3.0,
+   "hours": null,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW191320",
+   "name": "文学鉴赏",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW191310",
+   "name": "书法与传统文化",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240340",
+   "name": "摄影与摄像",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": null,
+   "name": "大学体育3—体育选项",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": null,
+   "name": "大学体育4—体育选项",
+   "credit": 1.0,
+   "hours": 28,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": null,
+   "name": "大学体育5—俱乐部选项",
+   "credit": 0.5,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": null,
+   "name": "大学体育6—俱乐部选项",
+   "credit": 0.5,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY190013",
+   "name": "形势与政策3(四年制)",
+   "credit": 0.25,
+   "hours": 4,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY190014",
+   "name": "形势与政策4(四年制)",
+   "credit": 0.25,
+   "hours": 4,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY190015",
+   "name": "形势与政策5(四年制)",
+   "credit": 0.25,
+   "hours": 4,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY190016",
+   "name": "形势与政策6(四年制)",
+   "credit": 0.25,
+   "hours": 4,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY190017",
+   "name": "形势与政策7(四年制)",
+   "credit": 0.25,
+   "hours": 4,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY190018",
+   "name": "形势与政策8(四年制)",
+   "credit": 0.25,
+   "hours": 4,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY220020",
+   "name": "马克思主义基本原理",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY220040",
+   "name": "毛泽东思想和中国特色社会主义理论体系概论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY160280",
+   "name": "思想政治理论课实践教学",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "MY220030",
+   "name": "习近平新时代中国特色社会主义思想概论",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY161160",
+   "name": "综合英语3(艺体)",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WY161170",
+   "name": "综合英语4(艺体)",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "JW190010",
+   "name": "创新创业基础",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240350",
+   "name": "中外设计史(双语)",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW240360",
+   "name": "中外建筑与环境设计史",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW240370",
+   "name": "环境设计就业指导",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240380",
+   "name": "文献研读与论文写作",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240770",
+   "name": "学术交流与竞赛",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW191160",
+   "name": "室内设计原理",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW240780",
+   "name": "装饰材料与构造",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240391",
+   "name": "施工图设计 1",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW191670",
+   "name": "居住空间设计",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW191770",
+   "name": "商业空间设计",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW191690",
+   "name": "公园景观设计",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW240400",
+   "name": "美丽乡村空间营造",
+   "credit": 5.0,
+   "hours": 80,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW240410",
+   "name": "文旅开发与环境设计",
+   "credit": 5.0,
+   "hours": 80,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW241000",
+   "name": "公共空间设计",
+   "credit": 5.0,
+   "hours": 80,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW240420",
+   "name": "城市更新与环境设计",
+   "credit": 5.0,
+   "hours": 80,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW240430",
+   "name": "乡村人居环境考察",
+   "credit": 2.0,
+   "hours": null,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240440",
+   "name": "环境设计专业课程考察",
+   "credit": 2.0,
+   "hours": null,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW241020",
+   "name": "设计公司(院)实习",
+   "credit": 2.0,
+   "hours": null,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW241030",
+   "name": "环境设计专业毕业实习",
+   "credit": 3.0,
+   "hours": null,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW241040",
+   "name": "环境设计专业毕业设计",
+   "credit": 9.0,
+   "hours": null,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240830",
+   "name": "景观设计初步",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240450",
+   "name": "环境视觉可视化设计",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240392",
+   "name": "施工图设计2",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240840",
+   "name": "空间形态构成",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240850",
+   "name": "建筑设计初步",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240490",
+   "name": "城乡规划原理",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240860",
+   "name": "手绘表现技法",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": null,
+   "name": "必选, 2选1",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW240560",
+   "name": "环境设计课程实习",
+   "credit": 2.0,
+   "hours": 5,
+   "semester": null
+  },
+  {
+   "code": "WW240281",
+   "name": "视觉语言1",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "WW240282",
+   "name": "视觉语言2",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "WW240301",
+   "name": "构成基础1",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "WW240302",
+   "name": "构成基础2",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "WW190760",
+   "name": "设计思维与表达",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "WW240320",
+   "name": "数字化二维设计",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "WW240330",
+   "name": "数字化环境设计",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "WW191160",
+   "name": "室内设计原理",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "WW241010",
+   "name": "装饰材料与构造",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "WW240391",
+   "name": "施工图设计1",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "WW191670",
+   "name": "居住空间设计",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "WW191660",
+   "name": "景观设计初步",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "WW240450",
+   "name": "环境视觉可视化设计",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "WW240392",
+   "name": "施工图设计 2",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "WW191770",
+   "name": "商业空间设计",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "WW191690",
+   "name": "公园景观设计",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "WW191190",
+   "name": "空间形态构成",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "WW191170",
+   "name": "建筑设计初步",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "WW240490",
+   "name": "城乡规划原理",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "WW191230",
+   "name": "文旅开发与环境设计",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null
+  },
+  {
+   "code": "WW240400",
+   "name": "美丽乡村空间营造",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null
+  },
+  {
+   "code": "WW191700",
+   "name": "手绘表现技法",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "WW191720",
+   "name": "公共空间设计",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null
+  },
+  {
+   "code": "WW240420",
+   "name": "城市更新与环境设计",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null
+  },
+  {
+   "code": "WW240470",
+   "name": "版式设计",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "WW191800",
+   "name": "景观植物配置",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "WW240480",
+   "name": "软装与陈设设计",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "WW191270",
+   "name": "参数化设计",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "WW240510",
+   "name": "家具与洁具设计",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "WW240490",
+   "name": "公共艺术设计",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "WW240530",
+   "name": "文旅产业开发与策划",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null
+  },
+  {
+   "code": "WW191820",
+   "name": "建筑水彩",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW191840",
+   "name": "中国画",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW191850",
+   "name": "油画",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240520",
+   "name": "人工智能与环境设计",
+   "credit": 1.0,
+   "hours": 16,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW230010",
+   "name": "数字媒体艺术专业导论",
+   "credit": 0.5,
+   "hours": 8,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW230020",
+   "name": "CG人物造型基础",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW230030",
+   "name": "CG人体动态与运动规律",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW240620",
+   "name": "影视拍摄与视听语言",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240555",
+   "name": "影视剪辑基础",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW230040",
+   "name": "CG原画设计",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW240560",
+   "name": "数字设计基础1(图形设计)",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240570",
+   "name": "数字设计基础2(字体设计)",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240580",
+   "name": "数字设计基础3(版式设计)",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240590",
+   "name": "影视特效基础1(建模)",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW240600",
+   "name": "影视特效基础2(渲染)",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW240610",
+   "name": "影视特效基础3(骨骼)",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW240630",
+   "name": "影视编导基础",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW240640",
+   "name": "多媒体书籍设计",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240650",
+   "name": "影视特效基础4(动画)",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW240660",
+   "name": "品牌包装及数字化呈现",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW190940",
+   "name": "广告设计",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240670",
+   "name": "游戏概念设计基础",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW240680",
+   "name": "数字品牌设计",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240690",
+   "name": "非遗文创及交互产品设计",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": true
+  },
+  {
+   "code": "WW240701",
+   "name": "数字媒体艺术专业实训1",
+   "credit": 2.0,
+   "hours": 0,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240702",
+   "name": "数字媒体艺术专业实训2",
+   "credit": 2.0,
+   "hours": 0,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240720",
+   "name": "数字媒体艺术专业毕业实习",
+   "credit": 2.0,
+   "hours": 0,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240730",
+   "name": "数字媒体艺术专业毕业设计",
+   "credit": 8.0,
+   "hours": 0,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW230160",
+   "name": "影视音乐基础",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW230170",
+   "name": "舞蹈表演基础",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240740",
+   "name": "AI绘画与插图设计 AI",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240750",
+   "name": "设计元宇宙概论",
+   "credit": 2.0,
+   "hours": 32,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240760",
+   "name": "动态标志设计",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW230210",
+   "name": "CG漫画设计",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW191080",
+   "name": "虚拟现实设计VR",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW230310",
+   "name": "网络界面设计UI",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW230230",
+   "name": "国画基础",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW230260",
+   "name": "雕塑人体基础",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW230300",
+   "name": "美术史讲座",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240701",
+   "name": "数字媒体艺术专业实训 1",
+   "credit": 2.0,
+   "hours": 4,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW240702",
+   "name": "数字媒体艺术专业实训 2",
+   "credit": 2.0,
+   "hours": 6,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW230040",
+   "name": "CG 原画设计",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW230030",
+   "name": "CG 人体动态与运动规律",
+   "credit": 4.0,
+   "hours": 64,
+   "semester": null,
+   "isDegree": false
+  },
+  {
+   "code": "WW230020",
+   "name": "CG 人物造型基础",
+   "credit": 3.0,
+   "hours": 48,
+   "semester": null,
+   "isDegree": false
+  }
+ ]
+}

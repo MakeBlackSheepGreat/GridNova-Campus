@@ -102,6 +102,7 @@ def main() -> int:
     # 同专业同版本只留课程最多的那份，所以天然按上面的顺序取优。
     for p in ("tools/swust_plans/courses.json",
               "tools/swust_plans/courses_ocr0.json",
+              "tools/swust_plans/courses_lower_split.json",
               "tools/swust_plans/courses_ocr.json"):
         if os.path.exists(p):
             srcs.extend(json.load(open(p, encoding="utf-8"))["plans"])
@@ -136,13 +137,18 @@ def main() -> int:
             nm = (c.get("name") or "").strip()
             if not nm:
                 continue
-            courses.append({
+            item = {
                 "code": c.get("code"),
                 "name": nm,
                 "credit": c.get("credits"),
                 "hours": c.get("hours"),
                 "semester": c.get("semester"),
-            })
+            }
+            # isDegree 只有三态：true / false / 不知道（不写这个键）。
+            # 写成 false 会把「这份方案没这一列」误当成「确认不是学位课」。
+            if c.get("isDegree") is not None:
+                item["isDegree"] = c["isDegree"]
+            courses.append(item)
         if not courses:
             continue
 
