@@ -96,8 +96,11 @@ void main() {
     expect(find.text('成绩'), findsOneWidget);
     expect(find.text('综合'), findsOneWidget);
     expect(find.text('设置'), findsOneWidget);
-    // AI 球没有文字标签，用图标断言
-    expect(find.byIcon(Icons.auto_awesome_rounded), findsOneWidget);
+    // AI 球默认不显示——见 Settings.showAiOrb。
+    //
+    // 之前这里断言它存在，但产品上改成了默认关闭：球占着底栏
+    // 最显眼的位置，而大部分用户只是看课表。想开的人在设置里开。
+    expect(find.byIcon(Icons.auto_awesome_rounded), findsNothing);
 
     // 无数据时应显示引导，而不是空白页。
     expect(find.text('还没有登录'), findsOneWidget);

@@ -8,6 +8,7 @@ CI 在打 tag 时按这个名字读取，作为 GitHub Release 的正文。
 
 | 版本 | 摘要 |
 |---|---|
+| [v4.22.0](RELEASE_NOTES_v4.22.0.md) | **APK 71.9 → 20.7 MB**（减 51 MB）：AI 球改开关默认关、删掉整个引擎层、模型改走外挂下载。 |
 | [v4.21.0](RELEASE_NOTES_v4.21.0.md) | 找到 CMPA-SLU 真实语料（7820 条手机助手 SLU），混入训练后截止日期句式修好。F1 0.9887 / 11 MB / 2.9 ms。 |
 | [v4.19.0](RELEASE_NOTES_v4.19.0.md) | **接入 Needle 2**（仅 Android arm64）：13 MB 内置模型、462 MB 内存、317 t/s decode，是 FunctionGemma 的 3 倍速。 |
 | [v4.18.0](RELEASE_NOTES_v4.18.0.md) | **日程有地点了**；课表日程块不再与课程糊在一起、撞课时加粗边框；本地模型可选 FunctionGemma 270M / Qwen2.5 0.5B。 |

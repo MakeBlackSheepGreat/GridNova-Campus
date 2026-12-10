@@ -66,18 +66,6 @@ android {
     // 固定成本机已安装版本，构建即可稳定复现。
     ndkVersion = "28.2.13676358"
 
-    // Needle 的 JNI 桥。
-    //
-    // Needle 只发静态库 libneedle.a，运行时没有可 dlopen 的 .so，
-    // 所以 Dart FFI 那条路走不通。这里把它链进一个自己写的 .so，
-    // Flutter 侧通过 MethodChannel 调用。
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
-        }
-    }
-
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -89,12 +77,6 @@ android {
 
     defaultConfig {
         applicationId = "cn.gridnova.campus"
-        // Needle 只提供 arm64-v8a 的静态库，其他 ABI 链接会失败
-        // （ld.lld: incompatible with armelf_linux_eabi）。
-        ndk {
-            abiFilters.clear()
-            abiFilters.add("arm64-v8a")
-        }
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

@@ -589,6 +589,9 @@ class AppState extends ChangeNotifier {
   String get aiModelId => _repository?.document.settings.aiModel ?? '';
 
   /// 长按 AI 球是否直接开始语音输入。
+  /// 底栏是否显示 AI 悬浮球。默认关闭。
+  bool get showAiOrb => _repository?.document.settings.showAiOrb ?? false;
+
   bool get longPressVoice =>
       _repository?.document.settings.longPressVoice ?? true;
 
@@ -631,6 +634,7 @@ class AppState extends ChangeNotifier {
     int? mcpPort,
     bool? mcpAllowLan,
     bool? longPressVoice,
+    bool? showAiOrb,
     bool? showScrollIndicator,
     bool? notificationsEnabled,
     int? notifyBeforeMinutes,
@@ -664,6 +668,7 @@ class AppState extends ChangeNotifier {
       mcpPort: mcpPort,
       mcpAllowLan: mcpAllowLan,
       longPressVoice: longPressVoice,
+      showAiOrb: showAiOrb,
       showScrollIndicator: showScrollIndicator,
       notificationsEnabled: notificationsEnabled,
       notifyBeforeMinutes: notifyBeforeMinutes,

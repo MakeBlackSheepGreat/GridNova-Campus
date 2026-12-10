@@ -8,8 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../ai/llm_engine.dart';
-import '../ai/local_model.dart';
+import '../ui/ai_command.dart';
 import '../net/session.dart';
 import '../ui/state/app_state.dart';
 import '../ui/theme.dart';
@@ -52,23 +51,12 @@ class _AiParseProbeState extends State<_AiParseProbe> {
       setState(() => _log.add(s));
     }
 
-    final ready = await LocalModelStore.instance.isReady();
-    say(ready ? '模型已就绪，开始解析' : '模型未下载，将全部走规则解析');
-
-    if (ready) {
-      final t0 = DateTime.now();
-      try {
-        await LlmEngine.instance.ensureLoaded();
-        say('加载 ${DateTime.now().difference(t0).inMilliseconds}ms');
-      } catch (e) {
-        say('加载失败：$e');
-      }
-    }
+    say('规则解析（无模型依赖）');
 
     for (final text in _cases) {
       final t0 = DateTime.now();
       try {
-        final cmd = await LlmEngine.instance.parse(text);
+        final cmd = AiCommand.parse(text);
         final ms = DateTime.now().difference(t0).inMilliseconds;
         final at = cmd.startAt;
         say(

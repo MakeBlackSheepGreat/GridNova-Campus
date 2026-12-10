@@ -250,10 +250,10 @@ class SettingsPage extends StatelessWidget {
             _Tile(
               icon: Icons.auto_awesome_rounded,
               title: 'AI 工具',
-              subtitle: state.aiEngine == 'local' || state.aiEngine == 'needle'
-                  ? '本地模型 · 长按语音${state.longPressVoice ? '开' : '关'}'
-                  : '规则解析 · 长按语音${state.longPressVoice ? '开' : '关'}',
-              onTap: () => showAiSettingsPage(context),
+              subtitle: state.showAiOrb ? '规则解析 · 悬浮球已开' : '规则解析 · 悬浮球已关',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const AiSettingsPage()),
+              ),
             ),
             _Divider(),
             _Tile(

@@ -174,6 +174,7 @@ class AppSettings {
     this.mcpAllowLan = false,
     this.migrationVersion = 0,
     this.longPressVoice = true,
+    this.showAiOrb = false,
     this.showScrollIndicator = true,
     // ── 通知 ──
     this.notificationsEnabled = false,
@@ -373,6 +374,12 @@ class AppSettings {
   /// 长按 AI 球是否直接开始语音输入。
   final bool longPressVoice;
 
+  /// 底栏中间那颗 AI 悬浮球是否显示。
+  ///
+  /// 默认**关闭**：AI 球占着底栏最显眼的位置，但大部分用户只是
+  /// 用它看课表。想要的人自己去设置里打开。
+  final bool showAiOrb;
+
   /// 是否显示滚动条。
   final bool showScrollIndicator;
 
@@ -493,6 +500,7 @@ class AppSettings {
     int? mcpPort,
     bool? mcpAllowLan,
     bool? longPressVoice,
+    bool? showAiOrb,
     bool? showScrollIndicator,
     bool? notificationsEnabled,
     int? notifyBeforeMinutes,
@@ -568,6 +576,7 @@ class AppSettings {
     mcpPort: mcpPort ?? this.mcpPort,
     mcpAllowLan: mcpAllowLan ?? this.mcpAllowLan,
     longPressVoice: longPressVoice ?? this.longPressVoice,
+    showAiOrb: showAiOrb ?? this.showAiOrb,
     showScrollIndicator: showScrollIndicator ?? this.showScrollIndicator,
     notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
     notifyBeforeMinutes: notifyBeforeMinutes ?? this.notifyBeforeMinutes,
@@ -640,6 +649,7 @@ class AppSettings {
     'mcpPort': mcpPort,
     'mcpAllowLan': mcpAllowLan,
     'longPressVoice': longPressVoice,
+    'showAiOrb': showAiOrb,
     'showScrollIndicator': showScrollIndicator,
     'notificationsEnabled': notificationsEnabled,
     'notifyBeforeMinutes': notifyBeforeMinutes,
@@ -731,6 +741,7 @@ class AppSettings {
     mcpPort: (json['mcpPort'] as num?)?.toInt() ?? 8765,
     mcpAllowLan: json['mcpAllowLan'] as bool? ?? false,
     longPressVoice: json['longPressVoice'] as bool? ?? true,
+    showAiOrb: json['showAiOrb'] as bool? ?? false,
     showScrollIndicator: json['showScrollIndicator'] as bool? ?? true,
     notificationsEnabled: json['notificationsEnabled'] as bool? ?? false,
     notifyBeforeMinutes: (json['notifyBeforeMinutes'] as num?)?.toInt() ?? 20,

@@ -25,8 +25,6 @@ import 'package:speech_to_text/speech_to_text.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../ai_command.dart';
-import '../../ai/local_model.dart';
-import '../ai_engine.dart';
 
 /// 底栏中间的 AI 精灵球。
 class AiOrb extends StatefulWidget {
@@ -295,14 +293,6 @@ class _AiSheetState extends State<_AiSheet> {
         if (mounted) _parse(pre);
       });
     }
-    // 面板一打开就同步模型。
-    //
-    // 两件事：① 把用户选的模型交给引擎（可能和上次加载的不同）；
-    // ② 刷新可用性，之前只在设置页检查，切完引擎回面板 isReady 还是旧值。
-    final picked = modelById(context.read<AppState>().aiModelId);
-    AiEngines.local.refresh(picked);
-    // Needle 的模型烤在 so 里，也要试加载一次。
-    AiEngines.needle.refreshAndCheck();
     _initSpeech();
   }
 
@@ -391,8 +381,6 @@ class _AiSheetState extends State<_AiSheet> {
   void dispose() {
     // 面板关掉时还有一次推理在路上，别让它回来时对已销毁的 State
     // 调 setState。
-    _debounce?.cancel();
-    _parseToken++;
     _speech.cancel();
     _controller.dispose();
     _focus.dispose();
@@ -429,70 +417,8 @@ class _AiSheetState extends State<_AiSheet> {
       );
     }
 
-    setState(() {
-      _result = quick;
-      _thinking = false;
-    });
-
-    // 用 byName 而不是 resolve。
-    //
-    // resolve 会在「本地模型未就绪」时静默回落到规则引擎——而 _ready
-    // 是 LocalLlmEngine 的缓存字段，初始 false，只有设置页调过 refresh()
-    // 才会变成 true。应用一重启它就又回到 false，于是用户明明选了本地
-    // 模型，面板却在跑规则，而且**没有任何提示**。
-    //
-    // byName 只按名字取引擎，不做可用性判断。真要是模型没下载或加载
-    // 失败，LlmEngine.parse 内部的 _tryLoad 会兜底返回规则结果。
-    // 只有「模型类」引擎才需要异步补一次推理；规则引擎是同步的。
-    final kind = AiEngines.byName(_engineName).kind;
-    if (kind != AiEngineKind.local && kind != AiEngineKind.needle) return;
-
-    // 打字过程中不调模型：0.5B 一次推理要几秒，每敲一个字都跑会把
-    // 面板卡死。停下来 600ms 再算一次。
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 600), () {
-      if (!mounted) return;
-      final token = ++_parseToken;
-      setState(() => _thinking = true);
-      AiEngines.byName(_engineName)
-          .parse(text)
-          .then((cmd) {
-            if (!mounted || token != _parseToken) return;
-            if (_controller.text.trim() != text.trim()) return;
-
-            // 模型说「信息不够」，但原话里其实已经给了钟点，就别听它的。
-            //
-            // 0.5B 的能力边界：用户点了 15:00 之后输入变成
-            // 「明天下午去抽个签 15:00」，它照样回 ask——没认出 15:00。
-            // 这种「有没有钟点」的判断是确定性的，规则比模型可靠，
-            // 所以由规则一票否决，避免用户点完选项又被问一遍。
-            if (cmd.kind == AiKind.clarify && !AiCommand.hasVagueTime(text)) {
-              setState(() => _thinking = false);
-              return;
-            }
-
-            setState(() {
-              _result = cmd;
-              _thinking = false;
-            });
-          })
-          .catchError((_) {
-            // 模型出错保持规则结果，但要把「思考中」关掉，否则一直转圈。
-            if (mounted) setState(() => _thinking = false);
-          });
-    });
+    setState(() => _result = quick);
   }
-
-  /// 模型是否正在推理。
-  bool _thinking = false;
-
-  Timer? _debounce;
-
-  /// 丢弃过期模型结果的序号。
-  int _parseToken = 0;
-
-  /// 当前选中的引擎名。
-  String get _engineName => context.read<AppState>().aiEngine;
 
   Future<void> _execute() async {
     final cmd = _result;
@@ -636,34 +562,6 @@ class _AiSheetState extends State<_AiSheet> {
                 ),
               ),
 
-            // 模型在推理时给一条明确的进度提示。
-            //
-            // 0.5B 在这台机器上一次要几秒，之前没有任何反馈——用户以为
-            // 已经出结果了，其实屏幕上还是规则给的半个答案，几秒后才悄悄
-            // 变。没有进度提示，用户根本不会注意到它变过。
-            if (_thinking) ...[
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  SizedBox(
-                    width: 12,
-                    height: 12,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 1.6,
-                      color: AppTheme.accent,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    '本地模型正在理解…',
-                    style: AppTheme.caption.copyWith(
-                      fontSize: 10.5,
-                      color: AppTheme.textTertiary,
-                    ),
-                  ),
-                ],
-              ),
-            ],
             if (_result != null) ...[
               const SizedBox(height: 14),
               _ResultCard(
