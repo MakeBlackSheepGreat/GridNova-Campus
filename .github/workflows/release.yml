@@ -16,8 +16,15 @@ name: Release
 
 on:
   push:
+    # 推 tag 出正式 Release。
     tags:
       - 'v*'
+    # 推 main 也构建，但只上传 artifact 不建 Release。
+    #
+    # 之前只在 tag 时跑，于是「最新版本安装包」永远是上一个 tag 的——
+    # 想拿最新代码打的包只能自己本地编。
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       upload_release:

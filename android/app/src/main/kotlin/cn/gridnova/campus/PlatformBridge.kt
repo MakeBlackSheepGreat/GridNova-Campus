@@ -62,16 +62,24 @@ class PlatformBridge(private val activity: MainActivity) : MethodChannel.MethodC
                 // 让「通知权限 / 渠道 / 弹窗」这整条链路可以当场自证。
                 "fireTestReminder" -> {
                     NotifyChannels.ensure(ctx)
+                    // variant 用来诊断「通知发出去立刻被取消」：
+                    // 某些 ROM（实测 nubia/MyOS）对 autoCancel +
+                    // onlyAlertOnce 的组合有差异行为，日志里表现为
+                    // onNotificationPosted 后 30ms 就 REASON_APP_CANCEL。
+                    val variant = call.argument<String>("variant") ?: "default"
                     val n = NotifyBuilder.build(
                         context = ctx,
                         channel = NotifyChannels.CLASS,
-                        // 标题要短：通知栏第一行大约只放 8~10 个汉字，
-                        // 写「测试通知 · 提醒链路正常」会被截成「测试通知 · …」。
-                        title = "测试通知",
+                        title = if (variant == "default") "测试通知"
+                                else "测试通知 · " + variant,
                         body = "提醒链路正常。这条能出现，说明通知权限和渠道都没问题。",
                         subText = "格新校园",
+                        ongoing = variant == "ongoing",
+                        onlyAlertOnce = variant != "noAutoCancel",
                     )
-                    result.success(NotifyBuilder.show(ctx, TEST_NOTIFY_ID, n))
+                    result.success(
+                        NotifyBuilder.show(ctx, TEST_NOTIFY_ID + variant.hashCode(), n)
+                    )
                 }
 
                 // ── 日历 ──────────────────────────────────

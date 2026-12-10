@@ -183,9 +183,11 @@ class _GradesPageState extends State<GradesPage> {
             child: ListView(
               // 底部要避开浮动底栏，否则最后一条成绩被盖住；
               // 顶部要避开悬浮的玻璃顶栏。
+              // 顶部不再加 topBarInset：分段条已经在它外面让过位了，
+              // 这里再加会变成双倍留白，首屏空一大截。
               padding: EdgeInsets.fromLTRB(
                 16,
-                topBarInset(context) + 8,
+                8,
                 16,
                 bottomNavPadding(context),
               ),
@@ -208,87 +210,86 @@ class _GradesPageState extends State<GradesPage> {
                   onOpenCredit: state.hasPlan
                       ? () => showCreditPage(context)
                       : null,
-                  filterRow: Row(
-                    children: [
-                      Expanded(
-                        child: SizedBox(
-                          height: 34,
-                          child: TextField(
-                            onChanged: (v) => setState(() => _query = v),
-                            style: AppTheme.body.copyWith(fontSize: 12.5),
-                            decoration: InputDecoration(
-                              isDense: true,
-                              hintText: '搜索课程',
-                              hintStyle: AppTheme.caption.copyWith(
-                                fontSize: 11.5,
-                                color: AppTheme.textTertiary,
-                              ),
-                              prefixIcon: Icon(
-                                Icons.search_rounded,
-                                size: 16,
-                                color: AppTheme.textTertiary,
-                              ),
-                              prefixIconConstraints: const BoxConstraints(
-                                minWidth: 30,
-                              ),
-                              suffixIcon: _query.isEmpty
-                                  ? null
-                                  : GestureDetector(
-                                      onTap: () => setState(() => _query = ''),
-                                      child: Icon(
-                                        Icons.close_rounded,
-                                        size: 15,
-                                        color: AppTheme.textTertiary,
-                                      ),
+                ),
+                const SizedBox(height: 10),
+
+                // 筛选行从卡片里搬出来。
+                //
+                // 之前它嵌在渐变卡片的底部，白底输入框压在深色渐变上，
+                // 和上面的绩点数字挤成一片。搬出来之后卡片只负责「看数字」，
+                // 这一行只负责「筛数据」，职责分开。
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 34,
+                        child: TextField(
+                          onChanged: (v) => setState(() => _query = v),
+                          style: AppTheme.body.copyWith(fontSize: 12.5),
+                          decoration: InputDecoration(
+                            isDense: true,
+                            hintText: '搜索课程',
+                            hintStyle: AppTheme.caption.copyWith(
+                              fontSize: 11.5,
+                              color: AppTheme.textTertiary,
+                            ),
+                            prefixIcon: Icon(
+                              Icons.search_rounded,
+                              size: 16,
+                              color: AppTheme.textTertiary,
+                            ),
+                            prefixIconConstraints: const BoxConstraints(
+                              minWidth: 30,
+                            ),
+                            suffixIcon: _query.isEmpty
+                                ? null
+                                : GestureDetector(
+                                    onTap: () => setState(() => _query = ''),
+                                    child: Icon(
+                                      Icons.close_rounded,
+                                      size: 15,
+                                      color: AppTheme.textTertiary,
                                     ),
-                              filled: true,
-                              fillColor: AppTheme.onHero.withValues(
-                                alpha: 0.10,
-                              ),
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 6,
-                              ),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(9),
-                                borderSide: BorderSide(
-                                  color: AppTheme.onHero.withValues(
-                                    alpha: 0.18,
                                   ),
-                                ),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(9),
-                                borderSide: BorderSide(
-                                  color: AppTheme.onHero.withValues(
-                                    alpha: 0.18,
-                                  ),
-                                ),
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(9),
-                                borderSide: BorderSide(color: AppTheme.onHero),
-                              ),
+                            filled: true,
+                            fillColor: Theme.of(
+                              context,
+                            ).colorScheme.surfaceContainer,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 6,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(9),
+                              borderSide: BorderSide(color: AppTheme.outline),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(9),
+                              borderSide: BorderSide(color: AppTheme.outline),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(9),
+                              borderSide: BorderSide(color: AppTheme.accent),
                             ),
                           ),
                         ),
                       ),
-                      const SizedBox(width: 7),
-                      _TypeMenu(
-                        value: _typeFilter,
-                        onChanged: (v) => setState(() => _typeFilter = v),
-                        compact: true,
-                      ),
-                      const SizedBox(width: 6),
-                      _IconToggle(
-                        icon: Icons.error_outline_rounded,
-                        tooltip: '只看不及格',
-                        active: _onlyFailed,
-                        size: 34,
-                        onTap: () => setState(() => _onlyFailed = !_onlyFailed),
-                      ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: 7),
+                    _TypeMenu(
+                      value: _typeFilter,
+                      onChanged: (v) => setState(() => _typeFilter = v),
+                      compact: true,
+                    ),
+                    const SizedBox(width: 6),
+                    _IconToggle(
+                      icon: Icons.error_outline_rounded,
+                      tooltip: '只看不及格',
+                      active: _onlyFailed,
+                      size: 34,
+                      onTap: () => setState(() => _onlyFailed = !_onlyFailed),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 12),
 
@@ -365,7 +366,6 @@ class _StatsCard extends StatelessWidget {
     this.scopeSelector,
     this.creditSummary,
     this.onOpenCredit,
-    this.filterRow,
   });
 
   final AcademicStats stats;
@@ -382,9 +382,6 @@ class _StatsCard extends StatelessWidget {
 
   /// 点学分条时打开学分页。
   final VoidCallback? onOpenCredit;
-
-  /// 搜索与筛选行，嵌在卡片底部。
-  final Widget? filterRow;
 
   @override
   Widget build(BuildContext context) {
@@ -451,23 +448,51 @@ class _StatsCard extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    stats.gpa.toStringAsFixed(2),
-                    style: TextStyle(
-                      fontSize: 40,
-                      height: 1,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -1.5,
-                      color: AppTheme.onHero,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+                  // 数字和单位排一行。
+                  //
+                  // 之前是孤零零一个 40px 的「3.85」，右边两个小指标
+                  // 只有 14px——层级差近 3 倍，主指标大得像标题，
+                  // 但看不出这是「绩点」还是「分数」。
+                  //
+                  // 现在数字降到 36px，后面跟一个「/ 4.0」说明满绩，
+                  // 层级还在但没那么突兀。
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        stats.gpa.toStringAsFixed(2),
+                        style: TextStyle(
+                          fontSize: 36,
+                          height: 1,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -1.2,
+                          color: AppTheme.onHero,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 3),
+                        child: Text(
+                          '/ 4.0',
+                          style: TextStyle(
+                            fontSize: 11,
+                            height: 1,
+                            fontWeight: FontWeight.w500,
+                            color: AppTheme.onHeroTertiary,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 7),
                   Text(
                     '平均学分绩点',
                     style: AppTheme.caption.copyWith(
                       color: AppTheme.onHeroTertiary,
                       fontSize: 10.5,
+                      letterSpacing: 0.2,
                     ),
                   ),
                 ],
@@ -513,8 +538,6 @@ class _StatsCard extends StatelessWidget {
             const SizedBox(height: 12),
             _CreditBar(summary: creditSummary!, onTap: onOpenCredit),
           ],
-          // 搜索与筛选嵌在卡片底部，省掉原来独立的一行（约 50px）。
-          if (filterRow != null) ...[const SizedBox(height: 10), filterRow!],
         ],
       ),
     );
@@ -1130,8 +1153,14 @@ class _SegmentBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 顶栏开了 extendBodyBehindAppBar，body 从屏幕最顶上开始画。
+    //
+    // 分段条是 Column 的第一个子项，如果不自己让位，会被顶栏
+    // 的渐变遮罩盖住——用户看到的就是「考试页不见了」。
+    // 之前成绩页的统计卡在 ListView 里，那个有 topBarInset；
+    // 分段条在 ListView 外面，漏了这一层。
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+      padding: EdgeInsets.fromLTRB(16, topBarInset(context) + 4, 16, 6),
       child: Container(
         padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(

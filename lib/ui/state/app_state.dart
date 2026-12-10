@@ -589,6 +589,12 @@ class AppState extends ChangeNotifier {
   String get aiModelId => _repository?.document.settings.aiModel ?? '';
 
   /// 长按 AI 球是否直接开始语音输入。
+  /// 数据被外部改过之后，让界面重建一次。
+  ///
+  /// 调试页注入演示数据时会用到——它直接往 document 里塞记录，
+  /// 绕过了 AppState 的正常写入路径，所以得手动通知一次。
+  void refreshUi() => notifyListeners();
+
   /// 底栏是否显示 AI 悬浮球。默认关闭。
   bool get showAiOrb => _repository?.document.settings.showAiOrb ?? false;
 

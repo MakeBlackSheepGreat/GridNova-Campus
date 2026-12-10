@@ -94,6 +94,79 @@ class _BodyState extends State<_Body> {
     _refreshPermissions();
   }
 
+  /// 打开上课提醒。
+  ///
+  /// 开启之前先检查三项系统权限——这是提醒能不能响的前提。
+  ///
+  /// 之前这里是直接 `upd(notificationsEnabled: v)`，用户打开开关就以为
+  /// 提醒生效了，实际上 POST_NOTIFICATIONS 没给、精确闹钟没授权、
+  /// 电池优化没加白名单——任何一项缺失，通知都不会到。
+  ///
+  /// 现在开启时先查一遍，缺什么就当场引导去开，而不是等明天上课才发现。
+  Future<void> _toggleNotifications(bool on) async {
+    final state = context.read<AppState>();
+    if (!on) {
+      await state.updateInteraction(notificationsEnabled: false);
+      await state.rescheduleReminders();
+      return;
+    }
+
+    // 先刷新一次权限状态，避免用陈旧数据判断。
+    await _refreshPermissions();
+    if (!mounted) return;
+
+    final missing = <String>[];
+    if (!_perm.notifications) missing.add('通知权限');
+    if (!_perm.exactAlarm) missing.add('精确闹钟');
+    if (!_perm.batteryOptimization) missing.add('忽略电池优化');
+
+    if (missing.isNotEmpty) {
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('还差几项系统权限', style: TextStyle(fontSize: 16)),
+          content: Text(
+            '缺少：${missing.join('、')}。\n\n'
+            '这些不开，提醒到点也不会响。现在去开吗？',
+            style: const TextStyle(fontSize: 13.5, height: 1.7),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('稍后再说'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('去开'),
+            ),
+          ],
+        ),
+      );
+      if (go != true) return;
+      // 依次申请：通知 → 精确闹钟 → 电池优化
+      if (!_perm.notifications) {
+        await PlatformBridge.requestNotifications();
+        await Future<void>.delayed(const Duration(seconds: 1));
+      }
+      if (!mounted) return;
+      if (!_perm.exactAlarm) {
+        await PlatformBridge.requestExactAlarm();
+        await Future<void>.delayed(const Duration(seconds: 1));
+      }
+      if (!mounted) return;
+      if (!_perm.batteryOptimization) {
+        await PlatformBridge.requestIgnoreBattery();
+        await Future<void>.delayed(const Duration(seconds: 1));
+      }
+      if (!mounted) return;
+      await _refreshPermissions();
+      if (!mounted) return;
+    }
+
+    await state.updateInteraction(notificationsEnabled: true);
+    await state.rescheduleReminders();
+  }
+
   Future<void> _refreshPermissions() async {
     final p = await PlatformBridge.permissions();
     if (!mounted) return;
@@ -185,7 +258,7 @@ class _BodyState extends State<_Body> {
               title: '开启上课提醒',
               desc: '每节课前推送通知，含课程名与教室',
               value: s.notificationsEnabled,
-              onChanged: (v) => upd(notificationsEnabled: v),
+              onChanged: _toggleNotifications,
             ),
             if (s.notificationsEnabled) ...[
               _Divider(),

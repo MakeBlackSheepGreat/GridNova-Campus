@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../data/models.dart';
+import '../platform/platform_bridge.dart';
 import '../ui/ai_command.dart';
 import '../net/session.dart';
 import '../ui/state/app_state.dart';
@@ -209,6 +211,150 @@ class _DebugPageState extends State<DebugPage> {
     _toast(file == null ? '导出失败' : '已导出：${file.uri.pathSegments.last}');
   }
 
+  /// 往保险库塞一批演示成绩，方便看成绩页的 UI。
+  ///
+  /// 只影响本机数据，不联网。用完可以在「清空数据」里删掉。
+  Future<void> _injectDemoGrades() async {
+    final state = context.read<AppState>();
+    final repo = state.repository;
+    if (repo == null) {
+      _toast('保险库还没创建');
+      return;
+    }
+
+    final doc = repo.document;
+    // 必须用当前选中的学期 id——hasTimetable 就是按它查的。
+    final sem =
+        state.semester?.id ??
+        (doc.semesters.isNotEmpty ? doc.semesters.first.id : 'demo');
+    const samples = <(String, double, double, String)>[
+      ('高等数学 A1', 6.0, 4.5, '必修'),
+      ('大学英语 1', 4.0, 3.7, '必修'),
+      ('计算机导论', 3.0, 4.0, '必修'),
+      ('大学物理', 4.0, 3.3, '必修'),
+      ('思想道德与法治', 3.0, 4.2, '必修'),
+      ('体育 1', 1.0, 3.0, '必修'),
+      ('程序设计基础', 4.0, 4.8, '必修'),
+      ('线性代数', 3.0, 3.9, '必修'),
+      ('心理健康教育', 2.0, 4.1, '必修'),
+      ('军事理论', 0.5, 3.5, '必修'),
+    ];
+
+    for (var k = 0; k < samples.length; k++) {
+      final s = samples[k];
+      doc.grades.add(
+        GradeRecord(
+          id: 'demo-$k-${DateTime.now().millisecondsSinceEpoch}',
+          semesterId: sem,
+          courseName: s.$1,
+          credit: s.$2,
+          score: 60.0 + s.$3 * 8,
+          gradePoint: s.$3,
+          courseType: s.$4,
+        ),
+      );
+    }
+    await state.vault?.save();
+    // 让成绩页立刻重建。
+    state.refreshUi();
+    _toast('已注入 ${samples.length} 条演示成绩');
+  }
+
+  /// 注入一套演示课表 + 一条撞课日程，用来验证格子布局。
+  Future<void> _injectDemoTimetable() async {
+    final state = context.read<AppState>();
+    final repo = state.repository;
+    if (repo == null) {
+      _toast('保险库还没创建');
+      return;
+    }
+    final doc = repo.document;
+    final sem = doc.semesters.isNotEmpty ? doc.semesters.first.id : 'demo';
+
+    const courses = <(String, String, int, int, String)>[
+      ('c1', '高等数学 A1', 1, 2, '东2408'),
+      ('c2', '大学英语 1', 3, 4, '东3312'),
+      ('c3', '程序设计基础', 5, 6, '东9-348'),
+    ];
+    for (final c in courses) {
+      doc.courses.add(Course(id: c.$1, semesterId: sem, name: c.$2));
+      doc.sessions.add(
+        CourseSession(
+          id: 's-${c.$1}',
+          courseId: c.$1,
+          semesterId: sem,
+          startSlot: c.$3,
+          endSlot: c.$4,
+          weeks: {
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+          },
+          weekday: 1,
+          location: c.$5,
+        ),
+      );
+    }
+
+    // 一条和「大学英语」撞课的日程（周一 3-4 节，10:00-11:40）。
+    // 必须落在当前显示的周，否则课表上看不到。
+    final curSem = state.semester;
+    final monday = curSem != null
+        ? curSem.dateOf(state.selectedWeek, 1)
+        : DateTime.now();
+    doc.calendarEvents.add(
+      CalendarEvent(
+        id: 'demo-clash',
+        title: '开班会',
+        startAt: DateTime(monday.year, monday.month, monday.day, 10),
+        endAt: DateTime(monday.year, monday.month, monday.day, 11, 40),
+        location: '东3312',
+      ),
+    );
+
+    await state.vault?.save();
+    state.refreshUi();
+    _toast('已注入 3 门课 + 1 条撞课日程');
+  }
+
+  /// 排一条 N 秒后的提醒，验证通知链路。
+  ///
+  /// 这是端到端验证：从 Dart 的 PlatformBridge 一路走到 Android
+  /// 的 AlarmManager，看闹钟到点后通知是否真的弹出来。
+  ///
+  /// 单元测试只能验证「算得对」，验证不了「真的会响」——权限、
+  /// 精确闹钟、Doze 模式、渠道重要性，任何一环出问题都不响。
+  Future<void> _testReminder() async {
+    final at = DateTime.now().add(const Duration(seconds: 20));
+    final n = await PlatformBridge.scheduleReminders([
+      ReminderSpec(
+        id: 999001,
+        triggerAt: at,
+        channel: 'class',
+        title: '测试课程 · 20 秒后上课',
+        body: '如果你看到这条通知，说明提醒链路是通的',
+        subText: '第 15 周',
+      ),
+    ]);
+    if (!mounted) return;
+    _toast(n > 0 ? '已排 1 条，20 秒后应弹出通知' : '排程失败——检查通知权限与精确闹钟');
+  }
+
   Future<void> _clear() async {
     final ok = await showDialog<bool>(
       context: context,
@@ -364,6 +510,40 @@ class _DebugPageState extends State<DebugPage> {
           ),
           const SizedBox(height: 14),
 
+          // 演示数据：塞一批成绩，方便看成绩页的 UI。
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _injectDemoGrades,
+              icon: const Icon(Icons.auto_graph_rounded, size: 17),
+              label: const Text('注入演示成绩'),
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          // 演示课表：3 门课 + 1 条撞课日程，验证格子布局。
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _injectDemoTimetable,
+              icon: const Icon(Icons.grid_view_rounded, size: 17),
+              label: const Text('注入演示课表'),
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+            ),
+          ),
+          const SizedBox(height: 10),
+          // 排一条 20 秒后的提醒，验证通知链路是否真的通。
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _testReminder,
+              icon: const Icon(Icons.notifications_active_rounded, size: 17),
+              label: const Text('测试提醒（20 秒后）'),
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+            ),
+          ),
+          const SizedBox(height: 10),
           // 操作
           Row(
             children: [

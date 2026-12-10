@@ -139,10 +139,17 @@ class PlatformBridge {
   /// 提醒是「等到某个时刻才发生」的功能，设完开关没法当场确认通不通。
   /// 这个入口用来验证「通知权限 → 渠道 → 弹窗」整条链路。
   /// 返回 true 表示系统接受了这条通知（不代表用户一定看到了）。
-  static Future<bool> fireTestReminder() async {
+  /// [variant] 只在诊断时用：
+  ///   default      普通通知
+  ///   noAutoCancel 关掉 autoCancel
+  ///   ongoing      常驻通知
+  static Future<bool> fireTestReminder({String variant = 'default'}) async {
     if (!supported) return false;
     try {
-      return await _channel.invokeMethod<bool>('fireTestReminder') ?? false;
+      return await _channel.invokeMethod<bool>('fireTestReminder', {
+            'variant': variant,
+          }) ??
+          false;
     } catch (e) {
       debugPrint('[platform] fireTestReminder 失败: $e');
       return false;

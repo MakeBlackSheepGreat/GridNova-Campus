@@ -588,8 +588,16 @@ class _TimetablePageState extends State<TimetablePage>
         final bottom = slotOffset(first.endSlot + 1, slotHeight, bandGap);
         final height = bottom - top;
         final gap = state.columnGap;
-        final left = (day - 1) * colWidth + gap;
-        final width = colWidth - gap * 2;
+
+        // 这一格有没有日程撞进来。
+        //
+        // 有的话课程块只占左半，右半留给日程——之前日程块铺满整列，
+        // 把课程盖得严严实实，用户完全看不到那节课。
+        final clash = _hasEventClash(state, week, day, schedule);
+        final fullLeft = (day - 1) * colWidth + gap;
+        final fullWidth = colWidth - gap * 2;
+        final left = fullLeft;
+        final width = clash ? fullWidth / 2 - 1 : fullWidth;
 
         blocks.add(
           Positioned(
@@ -714,11 +722,22 @@ class _TimetablePageState extends State<TimetablePage>
           final top = slotOffset(firstSlot, slotHeight, bandGap);
           final bottom = slotOffset(lastSlot + 1, slotHeight, bandGap);
           final gap = state.columnGap;
+
+          // 撞课的时候和课程块并排，各占一半。
+          //
+          // 之前这里一律用整列宽，于是日程把课程完全盖住——
+          // 用户看不见那节课，也点不到。并排之后两边都能看、都能点。
+          final fullLeft = (day - 1) * colWidth + gap;
+          final fullWidth = colWidth - gap * 2;
+          final half = fullWidth / 2;
+          final left = overlap ? fullLeft + half + 1 : fullLeft;
+          final width = overlap ? half - 1 : fullWidth;
+
           blocks.add(
             Positioned(
-              left: (day - 1) * colWidth + gap,
+              left: left,
               top: top,
-              width: colWidth - gap * 2,
+              width: width,
               height: bottom - top,
               child: Padding(
                 padding: const EdgeInsets.all(1.5),
@@ -735,6 +754,36 @@ class _TimetablePageState extends State<TimetablePage>
     }
 
     return blocks;
+  }
+
+  /// 这一格有没有日程撞进来。
+  ///
+  /// 课程块要知道「要不要收窄」，得先问日程。判据和日程块自己算
+  /// overlap 时完全一致：按分钟区间求交。
+  bool _hasEventClash(AppState state, int week, int day, Schedule schedule) {
+    final sem = state.semester;
+    if (sem == null) return false;
+    final dayDate = sem.dateOf(week, day);
+    final sessions = state.sessionsAtWeek(week, day);
+    if (sessions.isEmpty) return false;
+
+    for (final ev in state.calendarEvents) {
+      if (ev.startAt.year != dayDate.year ||
+          ev.startAt.month != dayDate.month ||
+          ev.startAt.day != dayDate.day) {
+        continue;
+      }
+      final startMin = ev.startAt.hour * 60 + ev.startAt.minute;
+      final endMin = ev.endAt.hour * 60 + ev.endAt.minute;
+      for (final s in sessions) {
+        final cs = schedule.slotAt(s.startSlot);
+        final ce = schedule.slotAt(s.endSlot);
+        final csm = cs.startTime.hour * 60 + cs.startTime.minute;
+        final cem = ce.endTime.hour * 60 + ce.endTime.minute;
+        if (cem > startMin && csm < endMin) return true;
+      }
+    }
+    return false;
   }
 
   /// 把当周的考试画成课表格子里的卡片。
@@ -1380,80 +1429,92 @@ class _EventBlock extends StatelessWidget {
             ],
           ),
           padding: const EdgeInsets.fromLTRB(4.5, 4, 4.5, 4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // 小标行：日程标签 + 开始时间
-              Row(
+          child: LayoutBuilder(
+            builder: (context, box) {
+              // 半宽格子放不下「日程」标签 + 时间 + 标题 + 地点四行。
+              //
+              // 实测 720px 屏、6 列布局时，半宽只有约 46px——
+              // 「日程」两个字就要 24px，挤掉之后标题被压成竖排，
+              // 还会报 RIGHT OVERFLOWED。
+              //
+              // 所以窄格子隐藏标签，只留时间。信息密度优先于辨识度：
+              // 用户能从边框颜色和位置认出这是日程。
+              final narrow = box.maxWidth < 64;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 3,
-                      vertical: 1,
-                    ),
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: 0.28),
-                      borderRadius: BorderRadius.circular(3),
-                    ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (!narrow) ...[
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 3,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: 0.28),
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                          child: Text(
+                            '日程',
+                            style: TextStyle(
+                              fontSize: 7.5,
+                              height: 1.1,
+                              fontWeight: FontWeight.w700,
+                              color: accent,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 3),
+                      ],
+                      Expanded(
+                        child: Text(
+                          '$hh:$mm',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 8.5,
+                            height: 1.1,
+                            fontWeight: FontWeight.w500,
+                            color: accent.withValues(alpha: 0.9),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2.5),
+                  Flexible(
                     child: Text(
-                      '日程',
+                      event.title,
+                      maxLines: narrow ? 3 : 2,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 7.5,
-                        height: 1.1,
-                        fontWeight: FontWeight.w700,
-                        color: accent,
+                        fontSize: narrow ? 9 : 10,
+                        height: 1.18,
+                        fontWeight: FontWeight.w600,
+                        color: fg,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 3),
-                  Expanded(
-                    child: Text(
-                      '$hh:$mm',
+                  if (loc != null && loc.isNotEmpty) ...[
+                    const SizedBox(height: 1.5),
+                    Text(
+                      '@$loc',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 8.5,
                         height: 1.1,
-                        fontWeight: FontWeight.w500,
-                        color: accent.withValues(alpha: 0.9),
+                        color: fg.withValues(alpha: 0.62),
                       ),
                     ),
-                  ),
+                  ],
                 ],
-              ),
-              const SizedBox(height: 2.5),
-              // 标题
-              Flexible(
-                child: Text(
-                  event.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 10,
-                    height: 1.18,
-                    fontWeight: FontWeight.w600,
-                    color: fg,
-                  ),
-                ),
-              ),
-              // 地点：有了就显示
-              if (loc != null && loc.isNotEmpty) ...[
-                const SizedBox(height: 1.5),
-                Text(
-                  '@$loc',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 8.5,
-                    height: 1.1,
-                    color: fg.withValues(alpha: 0.62),
-                  ),
-                ),
-              ],
-            ],
+              );
+            },
           ),
         ),
       ),
