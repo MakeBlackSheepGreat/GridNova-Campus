@@ -108,7 +108,13 @@ class _GradesPageState extends State<GradesPage> {
             index: _segment,
             onChanged: (i) => setState(() => _segment = i),
           ),
-          const Expanded(child: ExamsBody(bottomPad: 24)),
+          // 底部让位必须用 bottomNavPadding：考试页嵌在成绩页里，
+          // 而成绩页是有底栏的。
+          //
+          // 之前这里写死 24，注释还说「下面没有底栏」——恰恰相反，
+          // 结果考试列表最后几条被底栏压住，用户报的
+          // 「考试页面看不见全部内容」（群反馈 #23）就是这个。
+          Expanded(child: ExamsBody(bottomPad: bottomNavPadding(context))),
         ],
       );
     }

@@ -586,18 +586,23 @@ class _TimetablePageState extends State<TimetablePage>
         // 间隙靠内层 padding 制造，不影响定位。
         final top = slotOffset(first.startSlot, slotHeight, bandGap);
         final bottom = slotOffset(first.endSlot + 1, slotHeight, bandGap);
-        final height = bottom - top;
+        final fullHeight = bottom - top;
         final gap = state.columnGap;
 
         // 这一格有没有日程撞进来。
         //
-        // 有的话课程块只占左半，右半留给日程——之前日程块铺满整列，
-        // 把课程盖得严严实实，用户完全看不到那节课。
+        // 撞课时**上下分栏**：课程占上半，日程占下半。
+        //
+        // 试过左右并排，不行——720px 屏 6 列布局下每列约 96px，
+        // 减掉间隙再对半只剩约 46px，「高等数学」这种四字课名
+        // 会被压成一个字一行，而且 System 还会报 RIGHT OVERFLOWED。
+        //
+        // 上下分栏保住整列宽度，文字能横排；代价是高度减半，
+        // 但课表格子本来就是「高度富裕、宽度紧张」，这个交换划算。
         final clash = _hasEventClash(state, week, day, schedule);
-        final fullLeft = (day - 1) * colWidth + gap;
-        final fullWidth = colWidth - gap * 2;
-        final left = fullLeft;
-        final width = clash ? fullWidth / 2 - 1 : fullWidth;
+        final left = (day - 1) * colWidth + gap;
+        final width = colWidth - gap * 2;
+        final height = clash ? fullHeight / 2 - 1 : fullHeight;
 
         blocks.add(
           Positioned(
@@ -723,22 +728,24 @@ class _TimetablePageState extends State<TimetablePage>
           final bottom = slotOffset(lastSlot + 1, slotHeight, bandGap);
           final gap = state.columnGap;
 
-          // 撞课的时候和课程块并排，各占一半。
+          // 撞课时占下半，和课程块（上半）互不遮挡。
           //
-          // 之前这里一律用整列宽，于是日程把课程完全盖住——
-          // 用户看不见那节课，也点不到。并排之后两边都能看、都能点。
+          // 演进过程：一律整列宽 → 把课程完全盖住；改成左右各半 →
+          // 半宽只剩约 46px，中文被压成竖排还报 RIGHT OVERFLOWED。
+          // 现在上下分栏，宽度不损失，两块都能看清、都能点。
           final fullLeft = (day - 1) * colWidth + gap;
           final fullWidth = colWidth - gap * 2;
-          final half = fullWidth / 2;
-          final left = overlap ? fullLeft + half + 1 : fullLeft;
-          final width = overlap ? half - 1 : fullWidth;
+          final spanHeight = bottom - top;
+          final halfHeight = spanHeight / 2;
+          final evTop = overlap ? top + halfHeight + 1 : top;
+          final evHeight = overlap ? halfHeight - 1 : spanHeight;
 
           blocks.add(
             Positioned(
-              left: left,
-              top: top,
-              width: width,
-              height: bottom - top,
+              left: fullLeft,
+              top: evTop,
+              width: fullWidth,
+              height: evHeight,
               child: Padding(
                 padding: const EdgeInsets.all(1.5),
                 child: _EventBlock(
@@ -1440,56 +1447,90 @@ class _EventBlock extends StatelessWidget {
               // 所以窄格子隐藏标签，只留时间。信息密度优先于辨识度：
               // 用户能从边框颜色和位置认出这是日程。
               final narrow = box.maxWidth < 64;
+
+              // 撞课上下分栏后，日程块只剩半格高（约 80px）。
+              //
+              // 三行（时间 / 标题 / 地点）硬塞会把标题挤到只剩「布…」，
+              // 用户看不出这格是什么事。所以矮的时候只留标题：
+              // 时间在课表格子里能从位置推断，地点点开就能看到，
+              // 唯独标题没有替代品。
+              //
+              // 96px 大约是「一节课 + 半格余量」——低于这个高度
+              // 三行必然打架。
+              final short = box.maxHeight < 96;
+
+              // 矮格子（撞课分栏后只剩半格）直接给标题，不走 Column。
+              //
+              // 走 Column 时实测宽度约束会丢，4 个字的「布局测试」
+              // 被压成「布…」——Column 的 crossAxisAlignment.start
+              // 让子项按固有尺寸排，Text 拿不到父级的可用宽度。
+              // 这里单独返回 Text，宽度由 Positioned 直接约束。
+              if (short) {
+                return Text(
+                  event.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    height: 1.25,
+                    fontWeight: FontWeight.w600,
+                    color: fg,
+                  ),
+                );
+              }
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (!narrow) ...[
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 3,
-                            vertical: 1,
+                  // 时间行：矮格子藏起来，优先保标题。
+                  if (!short)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (!narrow) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 3,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: accent.withValues(alpha: 0.28),
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                            child: Text(
+                              '日程',
+                              style: TextStyle(
+                                fontSize: 7.5,
+                                height: 1.1,
+                                fontWeight: FontWeight.w700,
+                                color: accent,
+                              ),
+                            ),
                           ),
-                          decoration: BoxDecoration(
-                            color: accent.withValues(alpha: 0.28),
-                            borderRadius: BorderRadius.circular(3),
-                          ),
+                          const SizedBox(width: 3),
+                        ],
+                        Expanded(
                           child: Text(
-                            '日程',
+                            '$hh:$mm',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 7.5,
+                              fontSize: 8.5,
                               height: 1.1,
-                              fontWeight: FontWeight.w700,
-                              color: accent,
+                              fontWeight: FontWeight.w500,
+                              color: accent.withValues(alpha: 0.9),
                             ),
                           ),
                         ),
-                        const SizedBox(width: 3),
                       ],
-                      Expanded(
-                        child: Text(
-                          '$hh:$mm',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 8.5,
-                            height: 1.1,
-                            fontWeight: FontWeight.w500,
-                            color: accent.withValues(alpha: 0.9),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  if (!short) const SizedBox(height: 2.5),
                   const SizedBox(height: 2.5),
                   Flexible(
                     child: Text(
                       event.title,
-                      maxLines: narrow ? 3 : 2,
+                      maxLines: short ? 1 : (narrow ? 3 : 2),
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: narrow ? 9 : 10,
@@ -1499,7 +1540,7 @@ class _EventBlock extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (loc != null && loc.isNotEmpty) ...[
+                  if (!short && loc != null && loc.isNotEmpty) ...[
                     const SizedBox(height: 1.5),
                     Text(
                       '@$loc',

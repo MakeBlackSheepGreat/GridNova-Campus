@@ -355,6 +355,39 @@ class _DebugPageState extends State<DebugPage> {
     _toast(n > 0 ? '已排 1 条，20 秒后应弹出通知' : '排程失败——检查通知权限与精确闹钟');
   }
 
+  /// 只加一条撞课日程，不动已有课程。
+  ///
+  /// 用来验证「课程与日程重叠时的格子布局」。真实数据不能被污染，
+  /// 所以这里只塞日程——验证完在日程页删掉就行。
+  Future<void> _injectClashEvent() async {
+    final state = context.read<AppState>();
+    final repo = state.repository;
+    if (repo == null) {
+      _toast('保险库还没创建');
+      return;
+    }
+    final sem = state.semester;
+    if (sem == null) {
+      _toast('没有学期');
+      return;
+    }
+
+    // 落到当前显示周的周一 10:00-11:40（3-4 节），大概率撞到课。
+    final day = sem.dateOf(state.selectedWeek, 1);
+    repo.document.calendarEvents.add(
+      CalendarEvent(
+        id: 'clash-test-${DateTime.now().millisecondsSinceEpoch}',
+        title: '布局测试',
+        startAt: DateTime(day.year, day.month, day.day, 10),
+        endAt: DateTime(day.year, day.month, day.day, 11, 40),
+        location: '东3312',
+      ),
+    );
+    await state.vault?.save();
+    state.refreshUi();
+    _toast('已加一条撞课日程（周一 3-4 节）');
+  }
+
   Future<void> _clear() async {
     final ok = await showDialog<bool>(
       context: context,
@@ -533,6 +566,18 @@ class _DebugPageState extends State<DebugPage> {
             ),
           ),
           const SizedBox(height: 10),
+          // 只加一条撞课日程，验证重叠布局（不动已有课程）。
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _injectClashEvent,
+              icon: const Icon(Icons.event_busy_rounded, size: 17),
+              label: const Text('撞课布局测试'),
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+            ),
+          ),
+          const SizedBox(height: 10),
+
           // 排一条 20 秒后的提醒，验证通知链路是否真的通。
           SizedBox(
             width: double.infinity,

@@ -39,6 +39,18 @@ concurrency:
 
 env:
   FLUTTER_VERSION: '3.41.5'
+  # 区分正式版和开发构建。
+  #
+  # 产物名区分「正式版」和「开发构建」，但**不动 APK 内部的版本号**。
+  #
+  # tag 推送 → gridnova-campus-v4.24.0-android-arm64-v8a.apk
+  # push main → gridnova-campus-main-r86-android-arm64-v8a.apk
+  #
+  # 为什么不改 APK 内部的 build number：那样 main 构出来的包
+  # versionCode 会大于 tag 包，用户装了开发版再装正式版会被系统当成
+  # 降级而拒绝安装。保持同一个版本号，靠文件名区分就够了——
+  # 版本号只由 pubspec 决定，也就是只由发版（打 tag）决定。
+  ARTIFACT_TAG: ${{ github.ref_type == 'tag' && github.ref_name || format('{0}-r{1}', github.ref_name, github.run_number) }}
 
 jobs:
   # ══════════════════════════════════════════════════════════
@@ -392,7 +404,7 @@ jobs:
       - name: 重命名产物
         run: |
           mkdir -p out
-          V="${GITHUB_REF_NAME}"
+          V="${{ env.ARTIFACT_TAG }}"
 
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
              "out/gridnova-campus-${V}-android-arm64-v8a.apk"
@@ -446,9 +458,9 @@ jobs:
         run: |
           mkdir -p out Payload
           cp -R build/ios/iphoneos/Runner.app Payload/
-          zip -qry "out/gridnova-campus-${GITHUB_REF_NAME}-ios-unsigned.ipa" Payload
+          zip -qry "out/gridnova-campus-${{ env.ARTIFACT_TAG }}-ios-unsigned.ipa" Payload
           # 顺手校验结构，装不上时能一眼看出是包的问题还是签名的问题
-          unzip -l "out/gridnova-campus-${GITHUB_REF_NAME}-ios-unsigned.ipa" | head -5
+          unzip -l "out/gridnova-campus-${{ env.ARTIFACT_TAG }}-ios-unsigned.ipa" | head -5
 
       - uses: actions/upload-artifact@v4
         with:
@@ -487,7 +499,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path out | Out-Null
           # 产物名带架构，避免以后加 arm64 时分不清
           Compress-Archive -Path "build\windows\x64\runner\Release\*" `
-            -DestinationPath "out\gridnova-campus-$env:GITHUB_REF_NAME-windows-x64.zip"
+            -DestinationPath "out\gridnova-campus-${{ env.ARTIFACT_TAG }}-windows-x64.zip"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -549,7 +561,7 @@ jobs:
         run: |
           mkdir -p out
           cd build/linux/x64/release
-          tar -czf "$GITHUB_WORKSPACE/out/gridnova-campus-${GITHUB_REF_NAME}-linux-x64.tar.gz" bundle
+          tar -czf "$GITHUB_WORKSPACE/out/gridnova-campus-${{ env.ARTIFACT_TAG }}-linux-x64.tar.gz" bundle
 
       - uses: actions/upload-artifact@v4
         with:
@@ -580,7 +592,7 @@ jobs:
         run: |
           mkdir -p out
           cd build/macos/Build/Products/Release
-          zip -qry "$GITHUB_WORKSPACE/out/gridnova-campus-${GITHUB_REF_NAME}-macos.zip" \
+          zip -qry "$GITHUB_WORKSPACE/out/gridnova-campus-${{ env.ARTIFACT_TAG }}-macos.zip" \
             *.app
 
       - uses: actions/upload-artifact@v4
