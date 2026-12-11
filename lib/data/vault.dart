@@ -998,6 +998,20 @@ class Vault {
     if (!await directory.exists()) {
       await directory.create(recursive: true);
     }
+    // 主文件不可用时，先试着从备份恢复，再决定是不是真的「没有数据」。
+    //
+    // 以前这里直接判 empty 去显示「创建本地数据」，用户会以为数据
+    // 全丢了——实际 vault.sbk.bak 是完整的，只是主文件不在。而
+    // 备份恢复写在 open() 里，这条路径根本走不到 open()。
+    if (!await exists() && await _backup.exists()) {
+      try {
+        await _backup.copy(_file.path);
+        debugPrint('[vault] 主文件缺失，已从备份恢复');
+      } catch (e) {
+        debugPrint('[vault] 从备份恢复失败：$e');
+      }
+    }
+
     if (!await exists()) {
       _state = VaultState.empty;
       _emit();
@@ -1111,13 +1125,22 @@ class Vault {
       await raf.close();
     }
 
-    // 2) 旧文件轮转为备份
+    // 2) 旧文件备份。
+    //
+    // 这里必须用 copy，不能用 rename——rename 之后主文件就没了，
+    // 直到下面第 3 步把 tmp rename 过来为止，中间有个窗口期。
+    // 进程在这个窗口里被杀（force-stop、低内存回收、系统重启），
+    // 目录里就只剩 vault.sbk.bak，主文件凭空消失。
+    //
+    // 这不是理论风险：2026-12-12 真机上真的丢过一次。Win 上
+    // rename 是原子的，但「先搬走旧文件、再搬入新文件」这个
+    // 两段式操作整体不是原子的，copy 才能让主文件全程存在。
     if (await _file.exists()) {
       try {
         if (await _backup.exists()) {
           await _backup.delete();
         }
-        await _file.rename(_backup.path);
+        await _file.copy(_backup.path);
       } catch (_) {
         // 最佳努力：失败不阻塞主流程，忽略。
       }

@@ -8,7 +8,7 @@ CI 在打 tag 时按这个名字读取，作为 GitHub Release 的正文。
 
 | 版本 | 摘要 |
 |---|---|
-| [v4.26.1](RELEASE_NOTES_v4.26.1.md) | 修两个表单弹窗的键盘错乱。`n`| [v4.26.0](RELEASE_NOTES_v4.26.0.md) | 删过期校历；调课入口移进详情弹窗；修同步冲掉调课。`n`| [v4.25.0](RELEASE_NOTES_v4.25.0.md) | 修实训地点解析（群反馈 #21）；新增调课设置（#22）。`n`| [v4.24.0](RELEASE_NOTES_v4.24.0.md) | 课表日程重叠改上下分栏；修考试页被底栏遮挡（群反馈 #23）。`n`| [v4.23.1](RELEASE_NOTES_v4.23.1.md) | Maven 镜像改优先 + CI 加 Gradle 缓存，修 Android 构建的网络抖动。`n`| [v4.23.0](RELEASE_NOTES_v4.23.0.md) | 提醒补上权限引导（缺权限时当场弹窗）；CI 恢复 push main 自动构建；新增 5 个提醒不变量测试。 |
+| [v4.26.2](RELEASE_NOTES_v4.26.2.md) | 修数据丢失：保险库写入非原子 + 备份恢复是死代码。`n`| [v4.26.1](RELEASE_NOTES_v4.26.1.md) | 修两个表单弹窗的键盘错乱。`n`| [v4.26.0](RELEASE_NOTES_v4.26.0.md) | 删过期校历；调课入口移进详情弹窗；修同步冲掉调课。`n`| [v4.25.0](RELEASE_NOTES_v4.25.0.md) | 修实训地点解析（群反馈 #21）；新增调课设置（#22）。`n`| [v4.24.0](RELEASE_NOTES_v4.24.0.md) | 课表日程重叠改上下分栏；修考试页被底栏遮挡（群反馈 #23）。`n`| [v4.23.1](RELEASE_NOTES_v4.23.1.md) | Maven 镜像改优先 + CI 加 Gradle 缓存，修 Android 构建的网络抖动。`n`| [v4.23.0](RELEASE_NOTES_v4.23.0.md) | 提醒补上权限引导（缺权限时当场弹窗）；CI 恢复 push main 自动构建；新增 5 个提醒不变量测试。 |
 | [v4.22.0](RELEASE_NOTES_v4.22.0.md) | **APK 71.9 → 20.7 MB**（减 51 MB）：AI 球改开关默认关、删掉整个引擎层、模型改走外挂下载。 |
 | [v4.21.0](RELEASE_NOTES_v4.21.0.md) | 找到 CMPA-SLU 真实语料（7820 条手机助手 SLU），混入训练后截止日期句式修好。F1 0.9887 / 11 MB / 2.9 ms。 |
 | [v4.19.0](RELEASE_NOTES_v4.19.0.md) | **接入 Needle 2**（仅 Android arm64）：13 MB 内置模型、462 MB 内存、317 t/s decode，是 FunctionGemma 的 3 倍速。 |

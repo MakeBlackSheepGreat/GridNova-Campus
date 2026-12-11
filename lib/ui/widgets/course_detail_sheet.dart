@@ -23,6 +23,7 @@ class CourseDetailSheet extends StatelessWidget {
     required this.onShowOtherWeek,
     this.onAdjust,
     this.onCancelAdjust,
+    this.originHint,
   });
 
   final Course course;
@@ -38,6 +39,12 @@ class CourseDetailSheet extends StatelessWidget {
 
   /// 撤销这次调课。只有当前格子是调课记录时才有值。
   final VoidCallback? onCancelAdjust;
+
+  /// 「这节是从哪调来的」文案，例如「原为周三第 3-4 节」。
+  ///
+  /// 调课记录和原记录长得一模一样，不标出来用户会以为教务系统
+  /// 就是这么排的，改回去过之后也很难确认自己改对了没有。
+  final String? originHint;
 
   static const _weekdayNames = ['一', '二', '三', '四', '五', '六', '日'];
 
@@ -215,26 +222,55 @@ class CourseDetailSheet extends StatelessWidget {
                   onJump: onShowOtherWeek,
                 ),
               ],
-
-              if (otherSessions.isNotEmpty) ...[
-                const SectionLabel('这门课的其他时段'),
-                ...otherSessions.map(
-                  (s) => _OtherSessionRow(
-                    session: s,
-                    schedule: schedule,
-                    color: base,
-                    active: s.inWeek(week),
+              // 调课入口。
+              //
+              // 放在「本节课日期」之后、「其他时段」之前：
+              //
+              // 1. 点开一格课是用户最自然的动作，调课属于「针对这一格」
+              //    的操作，不该要求用户先知道有长按；
+              // 2. 排在前面是因为「其他时段」可能有五六条，调课按钮
+              //    压在它们后面就得滚到底才看得见——越常用的操作
+              //    越不该藏在长列表尾巴上。
+              // 调课来源提示：白纸黑字写清楚这节不是教务排的。
+              if (originHint != null) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.warning.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(
+                      color: AppTheme.warning.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.swap_horiz_rounded,
+                        size: 15,
+                        color: AppTheme.warning,
+                      ),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          originHint!,
+                          style: AppTheme.caption.copyWith(
+                            fontSize: 11,
+                            height: 1.35,
+                            color: AppTheme.warning,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
 
-              // 调课入口。
-              //
-              // 放在详情里而不是只塞进长按菜单——点开一格课是用户
-              // 最自然的动作，调课属于「针对这一格」的操作，
-              // 不该要求用户先知道有长按。
               if (onAdjust != null) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton.icon(
@@ -256,6 +292,19 @@ class CourseDetailSheet extends StatelessWidget {
                     ),
                   ),
               ],
+
+              if (otherSessions.isNotEmpty) ...[
+                const SectionLabel('这门课的其他时段'),
+                ...otherSessions.map(
+                  (s) => _OtherSessionRow(
+                    session: s,
+                    schedule: schedule,
+                    color: base,
+                    active: s.inWeek(week),
+                  ),
+                ),
+              ],
+
 
               const SizedBox(height: 12),
               Text(

@@ -429,6 +429,25 @@ class CourseBlock extends StatelessWidget {
                     return centerContent ? Center(child: content) : content;
                   },
                 ),
+
+                // 调课标记：右上角一个小圆点。
+                //
+                // 格子窄，图标放不下；圆点是这个尺寸下还能辨认的最小
+                // 信号。作用是让「教务排的」和「我自己调的」在课表上
+                // 一眼可分——否则用户下次看到这格会以为本来就这样。
+                if (session.adjustedFrom != null)
+                  Positioned(
+                    top: 3,
+                    right: 3,
+                    child: Container(
+                      width: 5,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: colors.text,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),

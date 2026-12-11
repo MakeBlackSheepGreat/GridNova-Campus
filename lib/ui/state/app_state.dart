@@ -697,6 +697,28 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 调课记录的原时间，用于在详情里说明「这节是从哪调来的」。
+  ///
+  /// 返回 (原星期, 原始节, 原结束节, 起始周, 是否该周及之后)。
+  /// 不是调课记录或格式对不上时返回 null。
+  (int, int, int, int, bool)? originOfAdjusted(CourseSession session) {
+    final af = session.adjustedFrom;
+    if (af == null) return null;
+    final parsed = _parseAdjustedFrom(af);
+    if (parsed == null) return null;
+    final (slotKey, from, open) = parsed;
+    // slotKey 形如 `courseId|weekday|startSlot|endSlot`。
+    // courseId 本身可能含 `|`，所以从右往左切三段。
+    final parts = slotKey.split('|');
+    if (parts.length < 4) return null;
+    final tail = parts.sublist(parts.length - 3);
+    final weekday = int.tryParse(tail[0]);
+    final startSlot = int.tryParse(tail[1]);
+    final endSlot = int.tryParse(tail[2]);
+    if (weekday == null || startSlot == null || endSlot == null) return null;
+    return (weekday, startSlot, endSlot, from, open);
+  }
+
   /// 撤销某条调课记录。
   Future<void> removeAdjustment(CourseSession adjusted) async {
     final repo = _repository;

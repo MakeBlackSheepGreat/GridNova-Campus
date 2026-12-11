@@ -988,6 +988,20 @@ class _TimetablePageState extends State<TimetablePage>
     );
   }
 
+  /// 「这节是从哪调来的」文案。普通格子返回 null。
+  String? _originHint(AppState state, CourseSession session) {
+    final origin = state.originOfAdjusted(session);
+    if (origin == null) return null;
+    final (weekday, startSlot, endSlot, from, open) = origin;
+    const names = ['一', '二', '三', '四', '五', '六', '日'];
+    final slotText = endSlot > startSlot
+        ? '第 $startSlot-$endSlot 节'
+        : '第 $startSlot 节';
+    final rangeText = open ? '第 $from 周起' : '第 $from 周';
+    return '这节是调课来的：原为周${names[weekday - 1]} $slotText，'
+        '$rangeText 那次改到了这里';
+  }
+
   void _openDetail(
     BuildContext context,
     AppState state,
@@ -1024,6 +1038,9 @@ class _TimetablePageState extends State<TimetablePage>
           Navigator.of(context).pop();
           state.selectWeek(w);
         },
+        // 调课记录要和普通格子区分开：用户改过之后得能一眼看出来，
+        // 否则分不清「教务这么排的」和「我自己调的」。
+        originHint: _originHint(state, session),
         onAdjust: () {
           Navigator.of(context).pop();
           showSessionEditSheet(context, course: course, session: session);

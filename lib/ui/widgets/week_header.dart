@@ -213,22 +213,39 @@ class _WeekHeaderState extends State<WeekHeader> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              '$w',
-                              style: TextStyle(
-                                fontSize: 11,
-                                height: 1.05,
-                                fontWeight: selected
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                                color: selected
-                                    ? Colors.white
-                                    : (current
-                                          ? AppTheme.accent
-                                          : AppTheme.textTertiary),
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
+                            // 周次数字必须单行。
+                            //
+                            // chip 宽度写死 34px，字号却跟着「全局字号」
+                            // 缩放：130% 时两位数就折成「1」在上、「2」在
+                            // 下，整个周次条看着像坏了。
+                            //
+                            // FittedBox 兜底缩放——字号再大也压回一行，
+                            // 不再改 chip 宽度（改宽度会让整条变长，跑到
+                            // 屏幕外面的周数更多）。
+                            SizedBox(
+                              width: 26,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  '$w',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    height: 1.05,
+                                    fontWeight: selected
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: selected
+                                        ? Colors.white
+                                        : (current
+                                              ? AppTheme.accent
+                                              : AppTheme.textTertiary),
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
                             // 当前周加个小圆点，没选中也能一眼找到
