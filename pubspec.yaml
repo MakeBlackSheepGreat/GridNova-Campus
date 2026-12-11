@@ -20,6 +20,10 @@ dependencies:
   intl: ^0.20.2
   # 应用数据目录（android/ios/windows/macos/linux 均有实现）
   path_provider: ^2.1.5
+  # 端侧推理：GGUF 走 llama.cpp，五端同一套代码。
+  # 它的构建钩子会拉三套原生库（LiteRT / llama.cpp / Stable
+  # Diffusion），只用 llama.cpp，其余在 build.gradle.kts 里排掉。
+  llamadart: ^0.26.0
   image_picker: ^1.1.2
   # 密码学：PBKDF2-HMAC-SHA256 + AES-256-GCM，纯 Dart
   cryptography: ^2.7.0
@@ -51,3 +55,36 @@ flutter:
     # 全部 77 个本科专业的清单与覆盖情况，培养方案页用来告诉用户
     # 「哪些专业有、哪些还没有」。
     - assets/plans/swust_majors.json
+
+# llamadart 的原生库不走 GitHub 下载。
+#
+# 它的 build hook 会拉三套原生库（LiteRT / llama.cpp / Stable Diffusion），
+# 全在 GitHub Releases 上，本机直连会卡死。这里：
+#   1. native_runtimes 只留 llama_cpp，另外两套根本不碰
+#   2. native_path 指向本地解压好的 bundle，完全跳过下载
+#
+# third_party/ 下的 .so 不进仓库（136 MB），换机器需重新解压。
+hooks:
+  user_defines:
+    llamadart:
+      # 键名必须带 llamadart_ 前缀——hook 读的是
+      # input.userDefines['llamadart_native_path'] 这类完整键，
+      # 不是剥掉前缀的短名。
+      llamadart_native_runtimes: [llama_cpp]
+      # 只要 CPU 后端。
+      #
+      # 默认会把 vulkan / opencl 也打进来，光 libggml-vulkan.so
+      # 就 25.5 MB——APK 从 20.7 MB 涨到 82.7 MB，主要就是它。
+      # 手机端跑 0.6B 量级的小模型，CPU 后端足够，Vulkan 那点
+      # 加速换不来 25 MB 的体积。
+      #
+      # cpu_profile: compact 再砍掉一半的 CPU variant——默认会为
+      # armv8.0 / 8.2 / 8.6 / 9.0 / 9.2 各打一份，实际只需一份
+      # 通用实现，运行时按 CPU 特性选。
+      llamadart_native_backends:
+        platforms:
+          android-arm64:
+            backends: [cpu]
+            cpu_profile: compact
+      llamadart_native_path: third_party/llamadart_native/android-arm64
+      llamadart_native_tag: v1.1.1-3
