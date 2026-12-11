@@ -100,3 +100,6 @@ qqdoc/
 tools/slu/out/
 tools/slu/base/
 tools/slu/data/synthetic.jsonl
+
+# llamadart 原生库（未压缩 136 MB，不入库；见 feat/llamadart 分支）
+third_party/
