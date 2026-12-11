@@ -469,53 +469,67 @@ class _ThemeSwatch extends StatelessWidget {
     final dark = AppTheme.isDark;
     final s = Md3Scheme.fromSeed(theme.seed, dark: dark);
 
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          color: s.surfaceContainer,
-          borderRadius: BorderRadius.circular(13),
-          border: Border.all(
-            color: selected ? s.primary : AppTheme.outline,
-            width: selected ? 2 : 1,
-          ),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // 三色条：primary / container / surface
-            Row(
-              children: [
-                _dot(s.primary),
-                const SizedBox(width: 3),
-                _dot(s.primaryContainer),
-                const SizedBox(width: 3),
-                _dot(s.surfaceVariant),
-              ],
+    // 色卡在 GridView 里是固定尺寸（childAspectRatio 1.55），
+    // 高度写死。字号跟着「全局字号」放大后，三色条 + 文字行 + 选中
+    // 图标的合计高度超过卡片，底部报 BOTTOM OVERFLOWED——真机上
+    // 130% 字号时「默认蓝」那张卡就露出红色的溢出警告。
+    //
+    // 网格类布局一律关闭缩放，和课表、成绩卡同一套处理。
+    return MediaQuery.withNoTextScaling(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(
+            color: s.surfaceContainer,
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(
+              color: selected ? s.primary : AppTheme.outline,
+              width: selected ? 2 : 1,
             ),
-            const SizedBox(height: 5),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    theme.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 10,
-                      height: 1.2,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      color: s.onSurface,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // 三色条：primary / container / surface
+              Row(
+                children: [
+                  _dot(s.primary),
+                  const SizedBox(width: 3),
+                  _dot(s.primaryContainer),
+                  const SizedBox(width: 3),
+                  _dot(s.surfaceVariant),
+                ],
+              ),
+              const SizedBox(height: 5),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      theme.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10,
+                        height: 1.2,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: s.onSurface,
+                      ),
                     ),
                   ),
-                ),
-                if (selected)
-                  Icon(Icons.check_circle_rounded, size: 11, color: s.primary),
-              ],
-            ),
-          ],
+                  if (selected)
+                    Icon(
+                      Icons.check_circle_rounded,
+                      size: 11,
+                      color: s.primary,
+                    ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
