@@ -213,38 +213,38 @@ class _WeekHeaderState extends State<WeekHeader> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            // 周次数字必须单行。
+                            // 周次数字**不跟随全局字号**。
                             //
-                            // chip 宽度写死 34px，字号却跟着「全局字号」
-                            // 缩放：130% 时两位数就折成「1」在上、「2」在
-                            // 下，整个周次条看着像坏了。
+                            // chip 宽度写死 34px，如果字号跟着「全局字号」缩放，
+                            // 130% 时两位数就折成「1」在上、「2」在下，整条周次
+                            // 条看着像坏了。
                             //
-                            // FittedBox 兜底缩放——字号再大也压回一行，
-                            // 不再改 chip 宽度（改宽度会让整条变长，跑到
-                            // 屏幕外面的周数更多）。
-                            SizedBox(
-                              width: 26,
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  '$w',
-                                  maxLines: 1,
-                                  softWrap: false,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    height: 1.05,
-                                    fontWeight: selected
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                    color: selected
-                                        ? Colors.white
-                                        : (current
-                                              ? AppTheme.accent
-                                              : AppTheme.textTertiary),
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
+                            // 试过 FittedBox(scaleDown) 兜底，实测压不住——它只在
+                            // 子级拿到约束后才缩放，而这里 Text 在 Column 里先按
+                            // 无约束测量、自己换了行，缩放就无从谈起。
+                            //
+                            // 所以直接从根上关掉缩放：周次条是紧凑的导航元素，
+                            // 放大字号只会把更多周次挤到屏幕外，对可读性没帮助。
+                            // 「第 N 周」那个标题仍然跟随全局字号——它是标题。
+                            MediaQuery.withNoTextScaling(
+                              child: Text(
+                                '$w',
+                                maxLines: 1,
+                                softWrap: false,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  height: 1.05,
+                                  fontWeight: selected
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: selected
+                                      ? Colors.white
+                                      : (current
+                                            ? AppTheme.accent
+                                            : AppTheme.textTertiary),
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
                                 ),
                               ),
                             ),

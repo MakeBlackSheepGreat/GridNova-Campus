@@ -34,23 +34,17 @@ void main() {
     if (await dir.exists()) await dir.delete(recursive: true);
   });
 
-  Vault make() => Vault(
-    directory: dir,
-    keyStore: keyStore,
-    crypto: CryptoService(),
-  );
+  Vault make() =>
+      Vault(directory: dir, keyStore: keyStore, crypto: CryptoService());
 
   File master() => File('${dir.path}${Platform.pathSeparator}vault.sbk');
-  File backup() => File(
-    '${dir.path}${Platform.pathSeparator}${Vault.backupName}',
-  );
+  File backup() =>
+      File('${dir.path}${Platform.pathSeparator}${Vault.backupName}');
 
   test('写完一次之后主文件和备份都在', () async {
     final v = make();
     await v.create();
-    v.document!.courses.add(
-      Course(id: 'c1', semesterId: 's1', name: '高等数学'),
-    );
+    v.document!.courses.add(Course(id: 'c1', semesterId: 's1', name: '高等数学'));
     await v.save();
 
     expect(await master().exists(), isTrue, reason: '主文件必须存在');
@@ -62,9 +56,7 @@ void main() {
   test('主文件被删、只剩备份，init 要能从备份恢复', () async {
     final v = make();
     await v.create();
-    v.document!.courses.add(
-      Course(id: 'c1', semesterId: 's1', name: '高等数学'),
-    );
+    v.document!.courses.add(Course(id: 'c1', semesterId: 's1', name: '高等数学'));
     await v.save();
     await v.save();
     expect(await master().exists(), isTrue);
@@ -77,11 +69,7 @@ void main() {
     final fresh = make();
     final st = await fresh.init();
 
-    expect(
-      st,
-      VaultState.unlocked,
-      reason: '备份在就不能判成「没有数据」',
-    );
+    expect(st, VaultState.unlocked, reason: '备份在就不能判成「没有数据」');
     expect(fresh.document, isNotNull);
     expect(await master().exists(), isTrue, reason: '主文件应被恢复');
   });

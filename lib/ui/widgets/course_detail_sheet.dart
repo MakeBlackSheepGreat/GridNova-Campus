@@ -305,7 +305,6 @@ class CourseDetailSheet extends StatelessWidget {
                 ),
               ],
 
-
               const SizedBox(height: 12),
               Text(
                 '数据来自本地同步，可能与教务系统存在时间差',
