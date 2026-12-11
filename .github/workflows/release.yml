@@ -307,6 +307,24 @@ jobs:
       - name: 安装依赖
         run: flutter pub get
 
+      # 缓存 Gradle 依赖。
+      #
+      # 不加这层，每次 CI 都要从零拉 AGP、Kotlin 编译器、各种
+      # androidx 构件——几十个包、上百 MB。v4.23.0 那次三次重试
+      # 全挂在 `Error resolving plugin`，重跑一次才过。
+      #
+      # 有了缓存，命中时 Android 构建能从 5 分钟压到 2 分钟，
+      # 而且不再依赖每次都能连上 Maven 仓库。
+      - name: 缓存 Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
       # 有签名密钥就用正式的，没有就退回 debug 签名。
       # 这样 fork 者不配 Secret 也能出包，只是不能上架。
       # 签名：优先用仓库内置的 android/app/gridnova-release.keystore。

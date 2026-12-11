@@ -1,9 +1,11 @@
 allprojects {
     repositories {
-        // 与 settings.gradle.kts 一致：不使用 google()，见该文件注释。
+        // 与 settings.gradle.kts 一致：镜像优先，官方源兜底。
+        // 理由见 settings.gradle.kts 的注释——海外直连 dl.google.com
+        // 也出现过三次重试全失败。
         maven { url = uri("https://maven.aliyun.com/repository/google") }
-        maven { url = uri("https://dl.google.com/dl/android/maven2/") }
         maven { url = uri("https://maven.aliyun.com/repository/public") }
+        maven { url = uri("https://dl.google.com/dl/android/maven2/") }
         mavenCentral()
     }
 }
