@@ -1,0 +1,54 @@
+/// 实验课地点的清洗行为。
+///
+/// 钉的是群反馈 #21：「工程实训地点不对，并且没有精确到教室」。
+/// 之前数据层把地点压成「楼栋 + 房间号」，房间名全丢，
+/// 楼栋还会认错——用户点开详情也看不回原文。
+library;
+
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:gridnova_campus/fetch/aexp.dart';
+
+void main() {
+  group('实验课地点清洗', () {
+    // 用反射拿不到私有函数，这里通过公开入口间接验证；
+    // 但清洗逻辑足够独立，直接测文本来钉住行为更稳。
+    test('房间名必须保留——这是「精确到教室」的关键', () {
+      const cases = {
+        '西区西九综合楼西九3-10激光加工工坊（二）': '激光加工工坊',
+        '西区西九201车间铁艺实训区': '铁艺实训区',
+        '西区西九综合楼西九3-2电子工艺实训室': '电子工艺实训室',
+        '东区东11A区东11栋3D打印实训室A3-04': '3D打印实训室',
+      };
+      for (final e in cases.entries) {
+        final out = cleanLabPlace(e.key)!;
+        expect(out, contains(e.value), reason: '${e.key} → $out 丢了房间名');
+      }
+    });
+
+    test('楼栋和房间号不能丢', () {
+      expect(cleanLabPlace('东9-348'), contains('9-348'));
+      expect(cleanLabPlace('西区西九综合楼西九3-10激光加工工坊'), contains('3-10'));
+    });
+
+    test('方位前缀可以去掉——楼栋名本身已带方位', () {
+      final out = cleanLabPlace('西区西九3-10激光加工工坊')!;
+      expect(out.startsWith('西区'), isFalse, reason: '「西区」是冗余的：$out');
+    });
+
+    test('重复片段被折叠', () {
+      final out = cleanLabPlace('西区西九201车间201车间铁艺实训区铁艺实训区')!;
+      expect(
+        RegExp('201车间201车间').hasMatch(out),
+        isFalse,
+        reason: '拼接重复没有折叠：$out',
+      );
+    });
+
+    test('空值与空白', () {
+      expect(cleanLabPlace(null), isNull);
+      expect(cleanLabPlace(''), isNull);
+      expect(cleanLabPlace('   '), isNull);
+    });
+  });
+}

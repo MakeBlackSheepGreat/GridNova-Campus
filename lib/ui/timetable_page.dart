@@ -35,6 +35,7 @@ import 'widgets/timetable_settings_page.dart';
 import 'timetable_cards.dart';
 import 'timetable_grid.dart';
 import 'widgets/week_header.dart';
+import 'session_edit_sheet.dart';
 
 /// 课表右侧留白。
 ///
@@ -940,6 +941,16 @@ class _TimetablePageState extends State<TimetablePage>
               onTap: () {
                 Navigator.of(ctx).pop();
                 _openDetail(context, state, course, session);
+              },
+            ),
+            // 调课：群反馈 #22。教务系统的临时调课常常只发在班级群里，
+            // 教务系统查不到，所以让用户自己记下来。
+            _QuickAction(
+              icon: Icons.edit_calendar_rounded,
+              label: '调整本次课（调课）',
+              onTap: () {
+                Navigator.of(ctx).pop();
+                showSessionEditSheet(context, course: course, session: session);
               },
             ),
             _QuickAction(

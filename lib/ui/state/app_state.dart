@@ -589,6 +589,85 @@ class AppState extends ChangeNotifier {
   String get aiModelId => _repository?.document.settings.aiModel ?? '';
 
   /// 长按 AI 球是否直接开始语音输入。
+  /// 调课：把某一次课调整到别的时间 / 地点。
+  ///
+  /// 教务临时调课（「本周三第 3-4 节改到周五第 5-6 节」）常常只发在
+  /// 班级群里，教务系统里查不到。群反馈 #22「调课设置」要的就是让
+  /// 用户自己把这类调整记下来。
+  ///
+  /// [onlyThisWeek] 为 true 时只影响 [week] 这一周——原时段从 weeks
+  /// 里摘掉这一周，另建一条只含这一周的记录放在新时间。为 false 时
+  /// 直接改原记录，相当于「从这周起一直改」。
+  Future<void> adjustSession({
+    required CourseSession session,
+    required int week,
+    required bool onlyThisWeek,
+    required int weekday,
+    required int startSlot,
+    required int endSlot,
+    String? location,
+  }) async {
+    final repo = _repository;
+    final sem = semester;
+    if (repo == null || sem == null) return;
+    final doc = repo.document;
+
+    final i = doc.sessions.indexWhere((x) => x.id == session.id);
+    if (i < 0) return;
+
+    if (!onlyThisWeek) {
+      doc.sessions[i] = session.copyWith(
+        weekday: weekday,
+        startSlot: startSlot,
+        endSlot: endSlot,
+        location: location,
+      );
+    } else {
+      // weeks 为空表示「本学期每周都有」。这种记录要摘掉一周，
+      // 得先展开成全集再减——直接 remove 会把整门课删掉。
+      final all = {for (var w = 1; w <= sem.totalWeeks; w++) w};
+      final base = session.weeks.isEmpty
+          ? Set<int>.from(all)
+          : Set<int>.from(session.weeks);
+      base.remove(week);
+
+      if (base.isEmpty) {
+        // 本来就只有这一周，等于把位置挪走。
+        doc.sessions[i] = session.copyWith(
+          weekday: weekday,
+          startSlot: startSlot,
+          endSlot: endSlot,
+          weeks: {week},
+          location: location,
+        );
+      } else {
+        doc.sessions[i] = session.copyWith(weeks: base);
+        doc.sessions.add(
+          CourseSession(
+            // id 要带上周次，否则同一次调课后再次调整会互相覆盖。
+            id: '${session.id}~adjw$week',
+            courseId: session.courseId,
+            semesterId: session.semesterId,
+            weekday: weekday,
+            startSlot: startSlot,
+            endSlot: endSlot,
+            weeks: {week},
+            location: location ?? session.location,
+            teacher: session.teacher,
+            topic: session.topic,
+            provenance: session.provenance,
+          ),
+        );
+      }
+    }
+
+    repo.invalidateIndex();
+    // 上课时间和地点都变了，提醒必须重排，否则会按旧时间响。
+    await rescheduleReminders();
+    await _vault?.save();
+    notifyListeners();
+  }
+
   /// 数据被外部改过之后，让界面重建一次。
   ///
   /// 调试页注入演示数据时会用到——它直接往 document 里塞记录，
