@@ -1,9 +1,11 @@
 /// 调课逻辑（群反馈 #22）。
 ///
-/// 钉的是「只调这一次」和「从这次起一直改」两种范围的落库结果——
-/// 前者要拆成两条记录，后者直接改原记录。拆的时候最容易出错的是
-/// weeks 为空的情况：空集表示「本学期每周都有」，直接 remove 会把
-/// 整门课从课表上删掉。
+/// 两个不变量：
+///
+/// 1. **调课不碰原记录**。同步会按数据源整体重建 sessions，改原记录
+///    一定会被抓取结果覆盖回去——用户调完课下次同步就白调了。
+/// 2. **显示层负责遮盖**。调课记录带 adjustedFrom，sessionsAtWeek
+///    每次现算，把原记录被顶掉的那一周过滤掉。
 library;
 
 import 'dart:io';
@@ -39,7 +41,6 @@ void main() {
     }
   });
 
-  /// 造一门课 + 一条 session。
   CourseSession seed({Set<int> weeks = const {}}) {
     final repo = state.repository!;
     final sem = state.semester!;
@@ -55,6 +56,11 @@ void main() {
       endSlot: 4,
       weeks: weeks,
       location: '东3312',
+      // 模拟教务抓来的记录，带真实 sourceId。
+      provenance: Provenance(
+        sourceId: 'jwglxt',
+        fetchedAt: DateTime(2026, 9, 1),
+      ),
     );
     repo.document.sessions.add(s);
     repo.invalidateIndex();
@@ -62,7 +68,7 @@ void main() {
   }
 
   group('只调这一次', () {
-    test('原记录摘掉该周，另建一条只含该周的记录', () async {
+    test('新增一条本地记录，原记录一动不动', () async {
       final s = seed(weeks: {5, 6, 7});
       await state.adjustSession(
         session: s,
@@ -75,24 +81,22 @@ void main() {
       );
 
       final all = state.repository!.document.sessions;
-      expect(all.length, 2, reason: '应该拆成两条');
+      expect(all.length, 2, reason: '原记录 + 调课记录');
 
       final origin = all.firstWhere((x) => x.id == 's1');
-      expect(origin.weeks, {5, 7}, reason: '原记录要去掉第 6 周');
-      expect(origin.weekday, 3, reason: '原记录的星期不该变');
+      expect(origin.weeks, {5, 6, 7}, reason: '原记录不能被改');
+      expect(origin.weekday, 3);
 
-      final moved = all.firstWhere((x) => x.id != 's1');
-      expect(moved.weeks, {6});
-      expect(moved.weekday, 5, reason: '新时间：周五');
-      expect(moved.startSlot, 5);
-      expect(moved.endSlot, 6);
-      expect(moved.location, '东2408');
+      final adj = all.firstWhere((x) => x.id != 's1');
+      expect(adj.adjustedFrom, isNotNull);
+      expect(adj.weeks, {6});
+      expect(adj.weekday, 5);
+      expect(adj.startSlot, 5);
+      expect(adj.location, '东2408');
     });
 
-    test('weeks 为空（每周都有）时摘一周，不能把整门课删掉', () async {
-      final s = seed(weeks: const {});
-      final total = state.semester!.totalWeeks;
-
+    test('调课记录用的是本地来源，不会被同步按 sourceId 清掉', () async {
+      final s = seed(weeks: {5, 6, 7});
       await state.adjustSession(
         session: s,
         week: 6,
@@ -103,35 +107,79 @@ void main() {
         location: null,
       );
 
-      final all = state.repository!.document.sessions;
-      final origin = all.firstWhere((x) => x.id == 's1');
-      expect(origin.weeks.length, total - 1, reason: '展开成全集再减一周');
-      expect(origin.weeks.contains(6), isFalse);
-      expect(origin.weeks.contains(1), isTrue, reason: '其它周要保留');
+      final adj = state.repository!.document.sessions.firstWhere(
+        (x) => x.adjustedFrom != null,
+      );
+      expect(
+        adj.provenance?.sourceId,
+        AppState.localAdjustSource,
+        reason: '必须和教务数据源的 id 不同，否则同步 removeWhere 会删掉它',
+      );
     });
 
-    test('只有这一周时等于挪位置，不拆', () async {
-      final s = seed(weeks: {6});
+    test('同一周重复调课只留最后一条', () async {
+      final s = seed(weeks: {5, 6, 7});
+      for (final day in [5, 6, 7]) {
+        await state.adjustSession(
+          session: s,
+          week: 6,
+          onlyThisWeek: true,
+          weekday: day,
+          startSlot: 5,
+          endSlot: 6,
+          location: null,
+        );
+      }
+      final adj = state.repository!.document.sessions
+          .where((x) => x.adjustedFrom != null)
+          .toList();
+      expect(adj.length, 1, reason: '不该叠三条');
+      expect(adj.first.weekday, 7, reason: '留最后一次');
+    });
+  });
+
+  group('显示层遮盖', () {
+    test('调课那一周只显示调课记录，原记录被顶掉', () async {
+      final s = seed(weeks: {5, 6, 7});
       await state.adjustSession(
         session: s,
         week: 6,
         onlyThisWeek: true,
-        weekday: 5,
+        weekday: 3,
         startSlot: 5,
         endSlot: 6,
-        location: '东2408',
+        location: null,
       );
 
-      final all = state.repository!.document.sessions;
-      expect(all.length, 1, reason: '本来就只有一周，不需要拆');
-      expect(all.first.weekday, 5);
-      expect(all.first.location, '东2408');
+      // 第 6 周周三：原记录（3-4 节）应被隐藏，只剩调课记录（5-6 节）。
+      final wk6 = state.sessionsAtWeek(6, 3);
+      expect(wk6.length, 1);
+      expect(wk6.first.adjustedFrom, isNotNull);
+      expect(wk6.first.startSlot, 5);
+    });
+
+    test('没被调走的周仍显示原记录', () async {
+      final s = seed(weeks: {5, 6, 7});
+      await state.adjustSession(
+        session: s,
+        week: 6,
+        onlyThisWeek: true,
+        weekday: 3,
+        startSlot: 5,
+        endSlot: 6,
+        location: null,
+      );
+
+      final wk5 = state.sessionsAtWeek(5, 3);
+      expect(wk5.length, 1);
+      expect(wk5.first.adjustedFrom, isNull, reason: '第 5 周不该被影响');
+      expect(wk5.first.startSlot, 3);
     });
   });
 
   group('从这次起一直改', () {
-    test('直接改原记录，不新增', () async {
-      final s = seed(weeks: {5, 6, 7});
+    test('该周及之后都按新时间', () async {
+      final s = seed(weeks: {5, 6, 7, 8});
       await state.adjustSession(
         session: s,
         week: 6,
@@ -139,14 +187,45 @@ void main() {
         weekday: 5,
         startSlot: 5,
         endSlot: 6,
-        location: '东2408',
+        location: null,
       );
 
-      final all = state.repository!.document.sessions;
-      expect(all.length, 1, reason: '不该新增记录');
-      expect(all.first.weekday, 5);
-      expect(all.first.startSlot, 5);
-      expect(all.first.weeks, {5, 6, 7}, reason: '周次不该变');
+      // 调课记录落在周五，原记录在周三。
+      // 第 6/7/8 周：周三的原课应被顶掉，周五出现调课记录。
+      for (final w in [6, 7, 8]) {
+        expect(state.sessionsAtWeek(w, 3), isEmpty, reason: '第 $w 周周三的原课应被顶掉');
+        final fri = state.sessionsAtWeek(w, 5);
+        expect(fri.length, 1, reason: '第 $w 周周五应有调课记录');
+        expect(fri.first.adjustedFrom, isNotNull);
+      }
+      // 第 5 周还没到调整起点，仍是原记录。
+      final wk5 = state.sessionsAtWeek(5, 3);
+      expect(wk5.length, 1);
+      expect(wk5.first.adjustedFrom, isNull);
+    });
+  });
+
+  group('撤销', () {
+    test('撤销后恢复原样', () async {
+      final s = seed(weeks: {5, 6, 7});
+      await state.adjustSession(
+        session: s,
+        week: 6,
+        onlyThisWeek: true,
+        weekday: 5,
+        startSlot: 5,
+        endSlot: 6,
+        location: null,
+      );
+      final adj = state.repository!.document.sessions.firstWhere(
+        (x) => x.adjustedFrom != null,
+      );
+      await state.removeAdjustment(adj);
+
+      final wk6 = state.sessionsAtWeek(6, 3);
+      expect(wk6.length, 1);
+      expect(wk6.first.adjustedFrom, isNull, reason: '回到原记录');
+      expect(wk6.first.startSlot, 3);
     });
   });
 }

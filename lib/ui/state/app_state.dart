@@ -316,7 +316,7 @@ class AppState extends ChangeNotifier {
   /// 每加一条启动期迁移就 +1。已经跑到这个版本的库直接跳过 [_ensureDefaults]，
   /// 不再每次冷启动都全量扫 sources / sessions / courses——数据量大了以后
   /// 这个扫描是启动耗时里最不值得的一段。
-  static const int _migrationVersion = 1;
+  static const int _migrationVersion = 2;
 
   bool _ensureDefaults() {
     final repo = _repository;
@@ -330,6 +330,22 @@ class AppState extends ChangeNotifier {
       }
     }
     repo.document.sources.removeWhere((s) => s.id.isEmpty);
+
+    // 一次性清理旧版调课残留。
+    //
+    // v4.25.0 之前的调课直接改原记录的 weeks，生成 id 形如
+    // `<原 id>~adjw<周次>`。新版改成「另存一条带 adjustedFrom 的本地
+    // 记录」，旧记录没有 adjustedFrom，新版既认不出也撤不掉，留着
+    // 会和同步重建的原记录重复显示（同一格两门课）。
+    //
+    // 删掉即可——原记录由下次同步重建，调课记录用户重新调一次就行。
+    final staleAdjusted = repo.document.sessions
+        .where((s) => s.id.contains('~adjw'))
+        .length;
+    if (staleAdjusted > 0) {
+      repo.document.sessions.removeWhere((s) => s.id.contains('~adjw'));
+      repo.invalidateIndex();
+    }
 
     // 一次性纠正「默认不显示周末」的旧值。
     //
@@ -589,15 +605,44 @@ class AppState extends ChangeNotifier {
   String get aiModelId => _repository?.document.settings.aiModel ?? '';
 
   /// 长按 AI 球是否直接开始语音输入。
+  /// 本地调课记录的来源标识。
+  ///
+  /// 同步时 `applyBundle` 会按 sourceId 清掉旧课表再重建，用这个
+  /// 假 sourceId 打标，调课记录就不会被同步冲掉。
+  static const localAdjustSource = 'local-adjust';
+
+  /// 解析 `slotKey#周次` / `slotKey#周次+` 里的周次范围。
+  ///
+  /// 返回 (slotKey, 起始周, 是否覆盖该周及之后)。格式不对返回 null。
+  static (String, int, bool)? _parseAdjustedFrom(String raw) {
+    final i = raw.lastIndexOf('#');
+    if (i <= 0) return null;
+    final slotKey = raw.substring(0, i);
+    var tail = raw.substring(i + 1);
+    final open = tail.endsWith('+');
+    if (open) tail = tail.substring(0, tail.length - 1);
+    final week = int.tryParse(tail);
+    if (week == null) return null;
+    return (slotKey, week, open);
+  }
+
   /// 调课：把某一次课调整到别的时间 / 地点。
   ///
   /// 教务临时调课（「本周三第 3-4 节改到周五第 5-6 节」）常常只发在
-  /// 班级群里，教务系统里查不到。群反馈 #22「调课设置」要的就是让
-  /// 用户自己把这类调整记下来。
+  /// 班级群里，教务系统查不到。群反馈 #22 要的就是让用户自己记下来。
   ///
-  /// [onlyThisWeek] 为 true 时只影响 [week] 这一周——原时段从 weeks
-  /// 里摘掉这一周，另建一条只含这一周的记录放在新时间。为 false 时
-  /// 直接改原记录，相当于「从这周起一直改」。
+  /// ## 为什么不去改原记录
+  ///
+  /// 同步时 `Repository.applyBundle` 会先把该数据源的 sessions 整体
+  /// `removeWhere` 掉再重建，本地对原记录的 weeks 改动一定会被抓取
+  /// 结果覆盖回去——用户调完课，下次同步就白调了。
+  ///
+  /// 所以这里只**新增**一条带 `adjustedFrom` 的本地记录，原记录原样
+  /// 不动；显示时由 [sessionsAtWeek] 把原记录被顶掉的那一周过滤掉。
+  /// 同步重建原记录也没关系，过滤是每次渲染现算的。
+  ///
+  /// [onlyThisWeek] 为 true 时只影响 [week] 这一周，为 false 时该周
+  /// 及之后都按新时间。
   Future<void> adjustSession({
     required CourseSession session,
     required int week,
@@ -612,57 +657,54 @@ class AppState extends ChangeNotifier {
     if (repo == null || sem == null) return;
     final doc = repo.document;
 
-    final i = doc.sessions.indexWhere((x) => x.id == session.id);
-    if (i < 0) return;
+    // 键里用 slotKey（不含 weeks），同步重建后仍能对上。
+    final key = onlyThisWeek
+        ? '${session.slotKey}#$week'
+        : '${session.slotKey}#$week+';
 
-    if (!onlyThisWeek) {
-      doc.sessions[i] = session.copyWith(
+    // 同一格同一周重复调课时，先清掉旧的那条，避免叠成一堆。
+    doc.sessions.removeWhere((x) => x.adjustedFrom == key);
+
+    final weeks = onlyThisWeek
+        ? <int>{week}
+        : {for (var w = week; w <= sem.totalWeeks; w++) w};
+
+    doc.sessions.add(
+      CourseSession(
+        // id 由 key 派生，重复调课不会产生多条。
+        id: 'adj-${key.hashCode}',
+        courseId: session.courseId,
+        semesterId: session.semesterId,
         weekday: weekday,
         startSlot: startSlot,
         endSlot: endSlot,
-        location: location,
-      );
-    } else {
-      // weeks 为空表示「本学期每周都有」。这种记录要摘掉一周，
-      // 得先展开成全集再减——直接 remove 会把整门课删掉。
-      final all = {for (var w = 1; w <= sem.totalWeeks; w++) w};
-      final base = session.weeks.isEmpty
-          ? Set<int>.from(all)
-          : Set<int>.from(session.weeks);
-      base.remove(week);
-
-      if (base.isEmpty) {
-        // 本来就只有这一周，等于把位置挪走。
-        doc.sessions[i] = session.copyWith(
-          weekday: weekday,
-          startSlot: startSlot,
-          endSlot: endSlot,
-          weeks: {week},
-          location: location,
-        );
-      } else {
-        doc.sessions[i] = session.copyWith(weeks: base);
-        doc.sessions.add(
-          CourseSession(
-            // id 要带上周次，否则同一次调课后再次调整会互相覆盖。
-            id: '${session.id}~adjw$week',
-            courseId: session.courseId,
-            semesterId: session.semesterId,
-            weekday: weekday,
-            startSlot: startSlot,
-            endSlot: endSlot,
-            weeks: {week},
-            location: location ?? session.location,
-            teacher: session.teacher,
-            topic: session.topic,
-            provenance: session.provenance,
-          ),
-        );
-      }
-    }
+        weeks: weeks,
+        location: location ?? session.location,
+        teacher: session.teacher,
+        topic: session.topic,
+        provenance: Provenance(
+          sourceId: localAdjustSource,
+          fetchedAt: DateTime.now(),
+        ),
+        adjustedFrom: key,
+      ),
+    );
 
     repo.invalidateIndex();
     // 上课时间和地点都变了，提醒必须重排，否则会按旧时间响。
+    await rescheduleReminders();
+    await _vault?.save();
+    notifyListeners();
+  }
+
+  /// 撤销某条调课记录。
+  Future<void> removeAdjustment(CourseSession adjusted) async {
+    final repo = _repository;
+    if (repo == null) return;
+    final key = adjusted.adjustedFrom;
+    if (key == null) return;
+    repo.document.sessions.removeWhere((x) => x.adjustedFrom == key);
+    repo.invalidateIndex();
     await rescheduleReminders();
     await _vault?.save();
     notifyListeners();
@@ -1268,8 +1310,33 @@ class AppState extends ChangeNotifier {
   /// 翻页动画需要同时渲染相邻两周，所以不能只读 _selectedWeek。
   List<CourseSession> sessionsAtWeek(int week, int weekday) {
     final sem = semester;
-    if (sem == null) return const [];
-    return _repository?.sessionsAt(sem.id, week, weekday) ?? const [];
+    final repo = _repository;
+    if (sem == null || repo == null) return const [];
+
+    final raw = repo.sessionsAt(sem.id, week, weekday);
+    if (raw.isEmpty) return raw;
+
+    // 调课记录会顶掉原记录的某一周。同步会重建原记录，所以这个
+    // 过滤必须每次现算——不能指望「本地把原记录的 weeks 改掉」
+    // 能活过下一次同步。
+    //
+    // 注意要从**整个学期**的记录里算覆盖，不能只看当天：调课常常
+    // 把课挪到别的星期，比如「周三第 3-4 节改到周五」。查周三时
+    // 调课记录（周五）根本不在结果里，只看当天会漏掉这条覆盖。
+    final covered = <String>{};
+    for (final s in repo.sessionsOf(sem.id)) {
+      final af = s.adjustedFrom;
+      if (af == null) continue;
+      final parsed = _parseAdjustedFrom(af);
+      if (parsed == null) continue;
+      final (slotKey, from, open) = parsed;
+      if (open ? week >= from : week == from) covered.add(slotKey);
+    }
+    if (covered.isEmpty) return raw;
+
+    return raw
+        .where((s) => s.adjustedFrom != null || !covered.contains(s.slotKey))
+        .toList();
   }
 
   List<CourseSession> sessionsAt(int weekday) {

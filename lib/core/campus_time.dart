@@ -305,8 +305,6 @@ const List<PeriodBand> swustBands = [
     swustCalendar[semesterId];
 
 const Map<String, ({int year, int month, int day, int weeks})> swustCalendar = {
-  // 2025-2026 学年第二学期：2026 年 3 月 2 日（周一）正式上课，共 19 周
-  '2025-2026-2': (year: 2026, month: 3, day: 2, weeks: 19),
   // 2026-2027 学年第一学期：2026 年 8 月 31 日（周一）开学，共 20 周
   '2026-2027-1': (year: 2026, month: 8, day: 31, weeks: 20),
   // 2026-2027 学年第二学期：2027 年 2 月 22 日（周一）正式上课，共 20 周

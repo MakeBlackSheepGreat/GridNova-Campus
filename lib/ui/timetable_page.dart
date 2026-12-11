@@ -1024,6 +1024,17 @@ class _TimetablePageState extends State<TimetablePage>
           Navigator.of(context).pop();
           state.selectWeek(w);
         },
+        onAdjust: () {
+          Navigator.of(context).pop();
+          showSessionEditSheet(context, course: course, session: session);
+        },
+        // 只有调课记录才能撤销——普通格子没有可撤的东西。
+        onCancelAdjust: session.adjustedFrom == null
+            ? null
+            : () {
+                Navigator.of(context).pop();
+                state.removeAdjustment(session);
+              },
       ),
     );
   }

@@ -453,6 +453,7 @@ class CourseSession {
     this.teacher,
     this.topic,
     this.provenance,
+    this.adjustedFrom,
   });
 
   final String id;
@@ -481,6 +482,23 @@ class CourseSession {
   final String? topic;
 
   final Provenance? provenance;
+
+  /// 这条记录是「调课」产生的：它顶替了哪一段原课。
+  ///
+  /// 格式 `slotKey#周次`，`+` 结尾表示「该周及之后」。例如
+  /// `c1|3|3|4#6` 表示「第 6 周，原本周三 3-4 节那节课被挪到这里」。
+  ///
+  /// 为什么要存这个而不是直接改原记录：同步会按数据源整体重建
+  /// sessions（repository.applyBundle 里 removeWhere sourceId），
+  /// 本地对原记录的改动一律会被抓取结果覆盖回去。所以调课记录
+  /// 单独存一份、打上本地来源，渲染时再用它把原记录那一周顶掉。
+  final String? adjustedFrom;
+
+  /// 稳定的时段键：不含 weeks。
+  ///
+  /// [signature] 带 weeks，同步重建后 weeks 可能变，签不上；
+  /// 调课要跨同步认人，只能用这个不含周次的键。
+  String get slotKey => '$courseId|$weekday|$startSlot|$endSlot';
 
   /// 覆盖的节数。
   int get span => endSlot - startSlot + 1;
@@ -513,6 +531,7 @@ class CourseSession {
     String? teacher,
     String? topic,
     Provenance? provenance,
+    String? adjustedFrom,
   }) => CourseSession(
     id: id,
     courseId: courseId,
@@ -525,6 +544,7 @@ class CourseSession {
     teacher: teacher ?? this.teacher,
     topic: topic ?? this.topic,
     provenance: provenance ?? this.provenance,
+    adjustedFrom: adjustedFrom ?? this.adjustedFrom,
   );
 
   Map<String, dynamic> toJson() => {
@@ -539,6 +559,7 @@ class CourseSession {
     'teacher': teacher,
     'topic': topic,
     if (provenance != null) 'provenance': provenance!.toJson(),
+    if (adjustedFrom != null) 'adjustedFrom': adjustedFrom,
   };
 
   factory CourseSession.fromJson(Map<String, dynamic> json) => CourseSession(
@@ -557,6 +578,7 @@ class CourseSession {
         : Provenance.fromJson(
             (json['provenance'] as Map).cast<String, dynamic>(),
           ),
+    adjustedFrom: json['adjustedFrom'] as String?,
   );
 }
 

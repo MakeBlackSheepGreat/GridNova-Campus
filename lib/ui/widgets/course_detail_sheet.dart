@@ -21,6 +21,8 @@ class CourseDetailSheet extends StatelessWidget {
     required this.semester,
     required this.otherSessions,
     required this.onShowOtherWeek,
+    this.onAdjust,
+    this.onCancelAdjust,
   });
 
   final Course course;
@@ -30,6 +32,12 @@ class CourseDetailSheet extends StatelessWidget {
   final Semester? semester;
   final List<CourseSession> otherSessions;
   final ValueChanged<int> onShowOtherWeek;
+
+  /// 点「调课」。为 null 时不显示这个入口。
+  final VoidCallback? onAdjust;
+
+  /// 撤销这次调课。只有当前格子是调课记录时才有值。
+  final VoidCallback? onCancelAdjust;
 
   static const _weekdayNames = ['一', '二', '三', '四', '五', '六', '日'];
 
@@ -218,6 +226,35 @@ class CourseDetailSheet extends StatelessWidget {
                     active: s.inWeek(week),
                   ),
                 ),
+              ],
+
+              // 调课入口。
+              //
+              // 放在详情里而不是只塞进长按菜单——点开一格课是用户
+              // 最自然的动作，调课属于「针对这一格」的操作，
+              // 不该要求用户先知道有长按。
+              if (onAdjust != null) ...[
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: onAdjust,
+                    icon: const Icon(Icons.edit_calendar_rounded, size: 17),
+                    label: Text(
+                      session.adjustedFrom == null ? '调课（只改这一次）' : '修改这次调课',
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                    ),
+                  ),
+                ),
+                if (onCancelAdjust != null)
+                  Center(
+                    child: TextButton(
+                      onPressed: onCancelAdjust,
+                      child: const Text('撤销调课，恢复原时间'),
+                    ),
+                  ),
               ],
 
               const SizedBox(height: 12),

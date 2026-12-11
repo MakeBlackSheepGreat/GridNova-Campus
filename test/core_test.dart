@@ -247,10 +247,10 @@ void main() {
       expect(v.weeks, 20);
     });
 
-    test('2025-2026 第二学期从 3 月 2 日开始，共 19 周', () {
-      final v = swustCalendar['2025-2026-2']!;
-      expect(DateTime(v.year, v.month, v.day), DateTime(2026, 3, 2));
-      expect(v.weeks, 19);
+    test('过期学期已从内置校历移除', () {
+      // 2025-2026 第二学期 2026 年 7 月就结束了，留着只是噪音。
+      // 历史学期的数据仍在保险库里，只是不再提供内置校历。
+      expect(swustCalendar.containsKey('2025-2026-2'), isFalse);
     });
 
     test('周次计算：开学当周是第 1 周', () {
