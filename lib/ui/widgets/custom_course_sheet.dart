@@ -114,11 +114,12 @@ class _CustomCourseSheetState extends State<_CustomCourseSheet> {
     final state = context.watch<AppState>();
     final schedule = state.schedule;
     final totalWeeks = state.totalWeeks;
-    final bottom = MediaQuery.viewInsetsOf(context).bottom;
 
+    // 同 session_edit_sheet：限高交给 GlassSheet，键盘避让它自己做。
+    final mq = MediaQuery.of(context);
     return GlassSheet(
-      // 键盘弹起时把内容顶上去
-      padding: EdgeInsets.fromLTRB(20, 10, 20, 24 + bottom),
+      maxHeight: mq.size.height - mq.padding.top - 24,
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,

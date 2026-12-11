@@ -277,21 +277,56 @@ class GlassSheet extends StatelessWidget {
     super.key,
     required this.child,
     this.padding = const EdgeInsets.fromLTRB(20, 10, 20, 28),
+    this.maxHeight,
   });
 
   final Widget child;
   final EdgeInsets padding;
 
+  /// 弹窗高度上限（不含键盘避让）。
+  ///
+  /// ## 为什么需要它
+  ///
+  /// GlassContainer 是「内容多高就多高」，没有任何高度约束。键盘弹起
+  /// 时如果内容比可用空间高，整个弹窗会往上溢出：标题被顶到状态栏
+  /// 底下、和状态栏文字叠在一起，底部按钮又被键盘盖住——两头都看
+  /// 不见。
+  ///
+  /// 传了上限之后内部会包一层 ConstrainedBox，超出部分由调用方的
+  /// 滚动容器消化。
+  final double? maxHeight;
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    return GlassContainer(
+    Widget content = GlassContainer(
       enabled: state.glassEffect,
       blur: state.glassBlur.clamp(16.0, 32.0),
       opacity: state.glassOpacity,
       borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       child: Padding(padding: padding, child: child),
     );
+
+    if (maxHeight != null) {
+      content = ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxHeight!),
+        child: content,
+      );
+    }
+
+    // 键盘避让统一在这里做：调用方只要给出上限，不用自己算 insets。
+    //
+    // 之前两个表单各自把键盘高度加进 GlassSheet 的 padding，等于把
+    // 「可用高度」和「内容高度」混在一起算，反而更容易溢出。
+    final insets = MediaQuery.viewInsetsOf(context).bottom;
+    if (insets > 0) {
+      content = Padding(
+        padding: EdgeInsets.only(bottom: insets),
+        child: content,
+      );
+    }
+
+    return content;
   }
 }
 

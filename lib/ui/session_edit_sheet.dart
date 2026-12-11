@@ -88,13 +88,13 @@ class _SessionEditSheetState extends State<_SessionEditSheet> {
     final newRange = schedule.rangeOf(_startSlot, _endSlot);
     final oldDay = _dayNames[widget.session.weekday - 1];
 
+    // 高度上限交给 GlassSheet：键盘避让它自己会做，这里只负责告诉
+    // 它最多能占多高。之前把键盘高度加进 padding，等于把「可用高度」
+    // 和「内容高度」混在一起算，弹窗反而更容易顶出屏幕。
+    final mq = MediaQuery.of(context);
     return GlassSheet(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        10,
-        20,
-        20 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
+      maxHeight: mq.size.height - mq.padding.top - 24,
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
