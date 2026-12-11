@@ -448,92 +448,103 @@ class _StatsCard extends StatelessWidget {
           //
           // 必修绩点原来在右列，和平均绩点隔着半个屏，来回看很累。
           // 保研和评奖学金看的就是必修绩点，两个数该在一眼里。
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 数字和单位排一行。
-                  //
-                  // 之前是孤零零一个 40px 的「3.85」，右边两个小指标
-                  // 只有 14px——层级差近 3 倍，主指标大得像标题，
-                  // 但看不出这是「绩点」还是「分数」。
-                  //
-                  // 现在数字降到 36px，后面跟一个「/ 4.0」说明满绩，
-                  // 层级还在但没那么突兀。
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Text(
-                        stats.gpa.toStringAsFixed(2),
-                        style: TextStyle(
-                          fontSize: 36,
-                          height: 1,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -1.2,
-                          color: AppTheme.onHero,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 3),
-                        child: Text(
-                          '/ 4.0',
-                          style: TextStyle(
-                            fontSize: 11,
-                            height: 1,
-                            fontWeight: FontWeight.w500,
-                            color: AppTheme.onHeroTertiary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 7),
-                  Text(
-                    '平均学分绩点',
-                    style: AppTheme.caption.copyWith(
-                      color: AppTheme.onHeroTertiary,
-                      fontSize: 10.5,
-                      letterSpacing: 0.2,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(width: 18),
-              // 竖线分隔主次指标
-              Container(
-                width: 1,
-                height: 32,
-                color: AppTheme.onHero.withValues(alpha: 0.14),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
+          // 整行关闭全局字号缩放。
+          //
+          // 这一行是仪表盘式排版：主指标 36px、两个次指标 14px，
+          // 左右用竖线分开，宽度是按 360dp 屏幕算好的。字号一旦跟着
+          // 「全局字号」放大，右侧两个指标就被挤出卡片——320dp 屏 +
+          // 130% 实测右侧 `RIGHT OVERFLOWED BY 35 PIXELS`，「必修绩点
+          // 3.51」被截成「3 51」。
+          //
+          // 和课表同理：固定排版有硬宽度约束，字号必须服从。
+          MediaQuery.withNoTextScaling(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (stats.requiredCredit > 0) ...[
-                      _Metric(
-                        label: '必修绩点',
-                        value: stats.requiredGpa.toStringAsFixed(2),
-                        alignStart: true,
+                    // 数字和单位排一行。
+                    //
+                    // 之前是孤零零一个 40px 的「3.85」，右边两个小指标
+                    // 只有 14px——层级差近 3 倍，主指标大得像标题，
+                    // 但看不出这是「绩点」还是「分数」。
+                    //
+                    // 现在数字降到 36px，后面跟一个「/ 4.0」说明满绩，
+                    // 层级还在但没那么突兀。
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text(
+                          stats.gpa.toStringAsFixed(2),
+                          style: TextStyle(
+                            fontSize: 36,
+                            height: 1,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -1.2,
+                            color: AppTheme.onHero,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 3),
+                          child: Text(
+                            '/ 4.0',
+                            style: TextStyle(
+                              fontSize: 11,
+                              height: 1,
+                              fontWeight: FontWeight.w500,
+                              color: AppTheme.onHeroTertiary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 7),
+                    Text(
+                      '平均学分绩点',
+                      style: AppTheme.caption.copyWith(
+                        color: AppTheme.onHeroTertiary,
+                        fontSize: 10.5,
+                        letterSpacing: 0.2,
                       ),
-                      const SizedBox(height: 7),
-                    ],
-                    _Metric(
-                      label: '加权平均分',
-                      value: stats.weightedAverage > 0
-                          ? stats.weightedAverage.toStringAsFixed(1)
-                          : '--',
-                      alignStart: true,
                     ),
                   ],
                 ),
-              ),
-            ],
+                const SizedBox(width: 18),
+                // 竖线分隔主次指标
+                Container(
+                  width: 1,
+                  height: 32,
+                  color: AppTheme.onHero.withValues(alpha: 0.14),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (stats.requiredCredit > 0) ...[
+                        _Metric(
+                          label: '必修绩点',
+                          value: stats.requiredGpa.toStringAsFixed(2),
+                          alignStart: true,
+                        ),
+                        const SizedBox(height: 7),
+                      ],
+                      _Metric(
+                        label: '加权平均分',
+                        value: stats.weightedAverage > 0
+                            ? stats.weightedAverage.toStringAsFixed(1)
+                            : '--',
+                        alignStart: true,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
           // 学分进度：通栏按钮。
           //
@@ -572,11 +583,17 @@ class _Metric extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
       children: [
-        Text(
-          label,
-          style: AppTheme.caption.copyWith(
-            color: AppTheme.onHeroTertiary,
-            fontSize: 10.5,
+        // 窄屏 + 大字号时「必修绩点」这种四字标签会把 Row 撑爆。
+        // 标签可压缩（超长省略），数字不可——数字才是要读的东西。
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTheme.caption.copyWith(
+              color: AppTheme.onHeroTertiary,
+              fontSize: 10.5,
+            ),
           ),
         ),
         const SizedBox(width: 6),
@@ -980,85 +997,90 @@ class _CreditBar extends StatelessWidget {
     final hero = AppTheme.onHero;
     final pct = (summary.ratio * 100).clamp(0, 100).toStringAsFixed(0);
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(11),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(12, 9, 9, 11),
-          decoration: BoxDecoration(
-            color: hero.withValues(alpha: 0.09),
-            borderRadius: BorderRadius.circular(11),
-            border: Border.all(color: hero.withValues(alpha: 0.20)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    Icons.donut_large_rounded,
-                    size: 13,
-                    color: hero.withValues(alpha: 0.70),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    '学分进度',
-                    style: AppTheme.caption.copyWith(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.onHeroSecondary,
+    // 同理关闭全局字号缩放：这条是「图标 + 文字 + 数字 + 查看箭头」
+    // 挤在一行的仪表盘条，宽度写死在一行里。字号放大后右侧
+    //「57.0 / 193.5」和「查看 ›」会被推出卡片（实测 28px）。
+    return MediaQuery.withNoTextScaling(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(11),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(12, 9, 9, 11),
+            decoration: BoxDecoration(
+              color: hero.withValues(alpha: 0.09),
+              borderRadius: BorderRadius.circular(11),
+              border: Border.all(color: hero.withValues(alpha: 0.20)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.donut_large_rounded,
+                      size: 13,
+                      color: hero.withValues(alpha: 0.70),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    '$pct%',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: hero.withValues(alpha: 0.72),
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                    const SizedBox(width: 6),
+                    Text(
+                      '学分进度',
+                      style: AppTheme.caption.copyWith(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.onHeroSecondary,
+                      ),
                     ),
-                  ),
-                  const Spacer(),
-                  Text(
-                    '${summary.earned.toStringAsFixed(1)} / '
-                    '${summary.requiredTotal.toStringAsFixed(1)}',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: hero,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                    const SizedBox(width: 8),
+                    Text(
+                      '$pct%',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: hero.withValues(alpha: 0.72),
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    '查看',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w600,
+                    const Spacer(),
+                    Text(
+                      '${summary.earned.toStringAsFixed(1)} / '
+                      '${summary.requiredTotal.toStringAsFixed(1)}',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: hero,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      '查看',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        color: hero.withValues(alpha: 0.78),
+                      ),
+                    ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 15,
                       color: hero.withValues(alpha: 0.78),
                     ),
-                  ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 15,
-                    color: hero.withValues(alpha: 0.78),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 7),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(3),
-                child: LinearProgressIndicator(
-                  value: summary.ratio,
-                  minHeight: 5,
-                  backgroundColor: hero.withValues(alpha: 0.15),
-                  valueColor: AlwaysStoppedAnimation(hero),
+                  ],
                 ),
-              ),
-            ],
+                const SizedBox(height: 7),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(3),
+                  child: LinearProgressIndicator(
+                    value: summary.ratio,
+                    minHeight: 5,
+                    backgroundColor: hero.withValues(alpha: 0.15),
+                    valueColor: AlwaysStoppedAnimation(hero),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -412,94 +412,107 @@ class _TimetablePageState extends State<TimetablePage>
         // 都是原生行为。外层不能套 Scrollbar——它会进手势竞技场
         // 抢横向拖动，导致 PageView 完全翻不动。
         Expanded(
-          child: Container(
-            // 玻璃模式下必须透明，否则整片课表区被一层实色盖住——
-            // 底栏玻璃下方就没有任何「可透的东西」，看起来是块白板。
-            //
-            // 这是玻璃效果看起来「怪」的结构性原因：AmbientBackground
-            // 的光斑确实画了（顶部能看到蓝色），但课表区这一层把它
-            // 全遮了，于是底栏透出来的永远是纯背景色。
-            color: state.glassEffect ? Colors.transparent : AppTheme.bg,
-            // 外面再包一层 GestureDetector 兜底：课块里的 InkWell 会参与
-            // 手势竞技场，某些情况下把横滑吃掉。这里用 translucent
-            // 让空白区域的手势一定落到这里，直接驱动 PageController。
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              // 点空白处进出沉浸。课块自己的 InkWell 会先吃掉点击，
-              // 所以这里只会在真正没课的地方触发。
-              onTap: () {
-                if (!state.immersiveOnTap) return;
-                state.toggleImmersive();
-                applyImmersiveSystemUi(state.immersive);
-              },
-              onHorizontalDragEnd: (d) {
-                final v = d.primaryVelocity ?? 0;
-                // 阈值由「交互 → 横滑切换阈值」控制
-                if (v.abs() < state.swipeThreshold) return;
-                final target = _pageController.page?.round() ?? 0;
-                final next = v < 0 ? target + 1 : target - 1;
-                if (next < 0 || next >= state.totalWeeks) return;
-                HapticFeedback.selectionClick();
-                _pageController.animateToPage(
-                  next,
-                  // 时长按「动画速度」设置缩放
-                  duration: scaleDuration(const Duration(milliseconds: 260)),
-                  curve: Curves.easeOutCubic,
-                );
-              },
-              child: PageView.builder(
-                controller: _pageController,
-                // PageScrollPhysics 是 PageView 的标准物理效果，
-                onPageChanged: (index) {
-                  final target = index + 1;
-                  if (target == _displayWeek.value) return;
-                  HapticFeedback.selectionClick();
-                  // 只更新本地 ValueNotifier 让标签跟着走，
-                  // 不直接 notifyListeners —— 那会重建整个页面
-                  //（含正在滑动的 PageView），表现为滑过一半卡一下。
-                  _displayWeek.value = target;
-                  // 全局状态延后同步，只用于下次冷启动的默认周
-                  Future.microtask(() {
-                    if (mounted && target != state.selectedWeek) {
-                      state.selectWeek(target);
-                    }
-                  });
+          // 课表区域**关闭全局字号缩放**。
+          //
+          // 每一节的高度是「屏幕可用高度 ÷ 节数」硬算出来的，
+          // 课程格子、左侧时间轴、跨节块全按这个高度排。字号一旦
+          // 跟着「全局字号」放大，就会撑破格子：320dp 屏 + 130% 字号
+          // 实测每一节都溢出 7.9px，左侧时间轴和每个课程格子里全是
+          // 红色的 OVERFLOWED BY 警告，整屏没法看。
+          //
+          // 想调大课表里的字，用「课表样式 → 课程名字号 / 地点字号」
+          // 那套独立设置——它是按格子宽高反推的，不会撑破；全局字号
+          // 对课表只会破坏布局。
+          child: MediaQuery.withNoTextScaling(
+            child: Container(
+              // 玻璃模式下必须透明，否则整片课表区被一层实色盖住——
+              // 底栏玻璃下方就没有任何「可透的东西」，看起来是块白板。
+              //
+              // 这是玻璃效果看起来「怪」的结构性原因：AmbientBackground
+              // 的光斑确实画了（顶部能看到蓝色），但课表区这一层把它
+              // 全遮了，于是底栏透出来的永远是纯背景色。
+              color: state.glassEffect ? Colors.transparent : AppTheme.bg,
+              // 外面再包一层 GestureDetector 兜底：课块里的 InkWell 会参与
+              // 手势竞技场，某些情况下把横滑吃掉。这里用 translucent
+              // 让空白区域的手势一定落到这里，直接驱动 PageController。
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                // 点空白处进出沉浸。课块自己的 InkWell 会先吃掉点击，
+                // 所以这里只会在真正没课的地方触发。
+                onTap: () {
+                  if (!state.immersiveOnTap) return;
+                  state.toggleImmersive();
+                  applyImmersiveSystemUi(state.immersive);
                 },
-                itemCount: state.totalWeeks,
-                itemBuilder: (context, index) {
-                  final week = index + 1;
-                  // 不能套 SingleChildScrollView：它默认垂直方向，
-                  // 会在手势竞技场里抢走横向拖动，导致 PageView 翻不动。
-                  return _WeekPage(
-                    key: ValueKey(week),
-                    state: state,
-                    schedule: schedule,
-                    week: week,
-                    days: days,
-                    bandGap: bandGap,
-                    gutterWidth: gutterWidth,
-                    shift: _pageShift,
-
-                    slotCount: schedule.slotCount,
-                    showTimeInGutter: state.showTimeInGutter,
-                    showDateInWeekRow: state.showDateInWeekRow,
-                    bgPath: state.backgroundImagePath,
-                    bgOpacity: state.backgroundImageOpacity,
-                    bgBlur: state.backgroundImageBlur,
-                    showWeekend: showWeekend,
-                    todayColumn: _todayColumn(showWeekend),
-                    onToday: () => _goToToday(state),
-                    buildBlocks: (w, sh, wd) => _buildBlocks(
-                      state: state,
-                      schedule: schedule,
-                      days: days,
-                      slotHeight: sh,
-                      bandGap: bandGap,
-                      totalWidth: wd,
-                      week: w,
-                    ),
+                onHorizontalDragEnd: (d) {
+                  final v = d.primaryVelocity ?? 0;
+                  // 阈值由「交互 → 横滑切换阈值」控制
+                  if (v.abs() < state.swipeThreshold) return;
+                  final target = _pageController.page?.round() ?? 0;
+                  final next = v < 0 ? target + 1 : target - 1;
+                  if (next < 0 || next >= state.totalWeeks) return;
+                  HapticFeedback.selectionClick();
+                  _pageController.animateToPage(
+                    next,
+                    // 时长按「动画速度」设置缩放
+                    duration: scaleDuration(const Duration(milliseconds: 260)),
+                    curve: Curves.easeOutCubic,
                   );
                 },
+                child: PageView.builder(
+                  controller: _pageController,
+                  // PageScrollPhysics 是 PageView 的标准物理效果，
+                  onPageChanged: (index) {
+                    final target = index + 1;
+                    if (target == _displayWeek.value) return;
+                    HapticFeedback.selectionClick();
+                    // 只更新本地 ValueNotifier 让标签跟着走，
+                    // 不直接 notifyListeners —— 那会重建整个页面
+                    //（含正在滑动的 PageView），表现为滑过一半卡一下。
+                    _displayWeek.value = target;
+                    // 全局状态延后同步，只用于下次冷启动的默认周
+                    Future.microtask(() {
+                      if (mounted && target != state.selectedWeek) {
+                        state.selectWeek(target);
+                      }
+                    });
+                  },
+                  itemCount: state.totalWeeks,
+                  itemBuilder: (context, index) {
+                    final week = index + 1;
+                    // 不能套 SingleChildScrollView：它默认垂直方向，
+                    // 会在手势竞技场里抢走横向拖动，导致 PageView 翻不动。
+                    return _WeekPage(
+                      key: ValueKey(week),
+                      state: state,
+                      schedule: schedule,
+                      week: week,
+                      days: days,
+                      bandGap: bandGap,
+                      gutterWidth: gutterWidth,
+                      shift: _pageShift,
+
+                      slotCount: schedule.slotCount,
+                      showTimeInGutter: state.showTimeInGutter,
+                      showDateInWeekRow: state.showDateInWeekRow,
+                      bgPath: state.backgroundImagePath,
+                      bgOpacity: state.backgroundImageOpacity,
+                      bgBlur: state.backgroundImageBlur,
+                      showWeekend: showWeekend,
+                      todayColumn: _todayColumn(showWeekend),
+                      onToday: () => _goToToday(state),
+                      buildBlocks: (w, sh, wd) => _buildBlocks(
+                        state: state,
+                        schedule: schedule,
+                        days: days,
+                        slotHeight: sh,
+                        bandGap: bandGap,
+                        totalWidth: wd,
+                        week: w,
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
           ),
