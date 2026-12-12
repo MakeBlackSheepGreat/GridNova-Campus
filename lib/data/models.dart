@@ -730,13 +730,29 @@ class GradeRecord {
     return excellent.any(t.contains);
   }
 
-  /// 有效绩点（未提供时按分数粗略换算，用于统计展示）。
+  /// 有效绩点。
+  ///
+  /// 有教务给的原生 `gradePoint` 就直接用（那是权威值）；没有才按
+  /// 学校官方公式换算：
+  ///
+  /// ```
+  /// 课程绩点 = (课程成绩 - 60) / 10 + 1    课程成绩 ≥ 60
+  ///           0                          课程成绩 < 60
+  /// ```
+  ///
+  /// 下面写的 `分数/10 - 5` 和它代数等价：
+  ///   (s - 60)/10 + 1 = (s - 50)/10 = s/10 - 5
+  /// 保留这个更短的写法，是为了和 `clamp(0, 5)`（五分制上限）挨在一起
+  /// 读起来直观。
+  ///
+  /// 等价性不是推理出来的结论，是钉死的：`test/gpa_formula_test.dart`
+  /// 用官方公式手算 0~100 每 0.5 分一个点逐点比对，改换算逻辑会立刻红。
   double get effectiveGradePoint {
     if (gradePoint != null) return gradePoint!;
     final s = score;
     if (s == null) return 0;
-    // 常见的五分制换算：分数/10-5，60 分及格对应 1.0。
     if (s < 60) return 0;
+    // 五分制。100 分 → 5.0，60 分 → 1.0。
     return ((s / 10) - 5).clamp(0, 5).toDouble();
   }
 
