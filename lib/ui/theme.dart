@@ -274,8 +274,12 @@ class CourseColors {
   ///
   /// 参考成熟课表 App：底色饱和度很低（接近中性），让**边框**承担
   /// 区分课程的职责。整片课表不会花，但每门课边界依然清楚。
+  ///
+  /// 浅色从 0.10 提到 0.15：原来是纯白混 10% 课程色，在白底课表上
+  /// 几乎看不出颜色，只有边框是有色的，整片显得「发灰」。0.15 仍然
+  /// 很淡（不是糖果色），但已经能让「这门课是紫的还是黄的」一眼分明。
   Color get soft => Color.alphaBlend(
-    base.withValues(alpha: AppTheme.isDark ? 0.13 : 0.10),
+    base.withValues(alpha: AppTheme.isDark ? 0.13 : 0.15),
     AppTheme.isDark ? const Color(0xFF14161C) : Colors.white,
   );
 
@@ -443,19 +447,25 @@ class Md3Scheme {
 
     // 浅色：底色带明显色调（不是惨白），卡片逐级加深。
     //
-    // 明度阶梯从 0.96/0.93/0.89/0.85 提到 0.94/0.90/0.85/0.80：
-    //   - 底色 0.96 → 0.94，白得没那么刺眼，色相更容易显出来
-    //   - 层间差从 0.03~0.04 拉到 0.04~0.05，卡片和背景一眼分得清
+    // 明度阶梯从 0.96/0.93/0.89/0.85 → 0.94/0.90/0.85/0.80 → 现在这版。
+    //
+    // 第二次调整的原因：关掉液态玻璃之后，卡片只剩「底色 + 细边」，
+    // 而 0.94 与 0.90 只差 4%，白底上几乎融成一片——整屏看起来是平的。
+    // 玻璃效果盖住了这个问题，一关就露出来了。
+    //
+    // 现在底色提亮到 0.955、卡片降到 0.875，层间差 8%，翻了一倍。
+    // 再配 GlassCard 那层极淡的投影，卡片才是「浮在底上」而不是
+    // 「画在底上」。
     return Md3Scheme(
       seed: seed,
       primary: tone(0.40, pc.clamp(0.45, 0.95)),
       onPrimary: tone(0.99, 0.05),
       primaryContainer: tone(0.86, pc.clamp(0.35, 0.75)),
       onPrimaryContainer: tone(0.18, pc.clamp(0.45, 0.90)),
-      surface: tone(0.94, bgChroma),
-      surfaceContainer: tone(0.90, bgChroma * 0.88),
-      surfaceVariant: tone(0.85, bgChroma * 0.72),
-      surfaceContainerHigh: tone(0.80, bgChroma * 0.62),
+      surface: tone(0.955, bgChroma),
+      surfaceContainer: tone(0.875, bgChroma * 0.88),
+      surfaceVariant: tone(0.83, bgChroma * 0.72),
+      surfaceContainerHigh: tone(0.78, bgChroma * 0.62),
       outline: tone(0.62, bgChroma * 0.85),
       onSurface: tone(0.12, bgChroma * 0.6),
       onSurfaceVariant: tone(0.38, bgChroma * 0.9),

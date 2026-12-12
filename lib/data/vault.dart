@@ -159,7 +159,7 @@ class AppSettings {
     // 模糊 20（M3E 规范 16~24），不透明度 0.78（规范 72%~86%）。
     // 之前是 28 / 0.55——模糊过大导致背景完全糊成一片，
     // 不透明度又太低，玻璃几乎透明，两者叠加反而看不出材质。
-    this.glassEffect = true,
+    this.glassEffect = false,
     this.glassBlur = 20.0,
     this.glassOpacity = 0.78,
     this.swipeThreshold = 200.0,
@@ -727,7 +727,7 @@ class AppSettings {
     hapticIntensity: (json['hapticIntensity'] as num?)?.toDouble() ?? 0.5,
     animationSpeed: (json['animationSpeed'] as num?)?.toDouble() ?? 1.0,
     pageTransition: json['pageTransition'] as String? ?? 'slide',
-    glassEffect: json['glassEffect'] as bool? ?? true,
+    glassEffect: json['glassEffect'] as bool? ?? false,
     glassBlur: (json['glassBlur'] as num?)?.toDouble() ?? 20.0,
     glassOpacity: (json['glassOpacity'] as num?)?.toDouble() ?? 0.78,
     swipeThreshold: (json['swipeThreshold'] as num?)?.toDouble() ?? 200.0,

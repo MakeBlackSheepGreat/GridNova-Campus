@@ -316,7 +316,7 @@ class AppState extends ChangeNotifier {
   /// 每加一条启动期迁移就 +1。已经跑到这个版本的库直接跳过 [_ensureDefaults]，
   /// 不再每次冷启动都全量扫 sources / sessions / courses——数据量大了以后
   /// 这个扫描是启动耗时里最不值得的一段。
-  static const int _migrationVersion = 2;
+  static const int _migrationVersion = 3;
 
   bool _ensureDefaults() {
     final repo = _repository;
@@ -353,6 +353,21 @@ class AppState extends ChangeNotifier {
     // 新建保险库的用户拿到的是不显示周末。这里统一打开一次，
     // 之后用户主动关掉就不会再被改动。
     var migrated = false;
+
+    // 一次性关掉「液态玻璃」。
+    //
+    // 这个效果的默认值原来是 true，于是所有人的保险库里都存了一份
+    // glassEffect: true。光改默认值只影响新用户，老用户还是毛玻璃。
+    //
+    // 玻璃本身在低端机上有真实代价（模糊是 GPU 密集操作，滑动掉帧），
+    // 而它带来的视觉收益并不明显——默认应该是关的，想要的人自己去
+    // 「设置 → 外观 → 玻璃质感」打开。
+    if (repo.document.settings.glassEffect) {
+      repo.document.settings = repo.document.settings.copyWith(
+        glassEffect: false,
+      );
+      migrated = true;
+    }
     if (!repo.document.settings.weekendDefaultFixed) {
       repo.document.settings = repo.document.settings.copyWith(
         showWeekend: true,

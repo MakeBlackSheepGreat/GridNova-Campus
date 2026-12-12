@@ -19,6 +19,14 @@ import 'widgets/empty_state.dart';
 import 'home_page.dart';
 import 'widgets/home_intent.dart';
 
+/// 满绩。
+///
+/// 西南科技大学是五分制：单科绩点 = 分数 / 10 - 5（60 分及格对应 1.0，
+/// 100 分对应 5.0）。`GradeRecord.effectiveGradePoint` 的换算和 clamp
+/// 上限都已经是 5.0，只有这里显示的上限写错过成 4.0——
+/// 绩点 4.8 的课挂在「/ 4.0」下面，看着像数据错了。
+const double kMaxGpa = 5.0;
+
 class GradesPage extends StatefulWidget {
   const GradesPage({super.key});
 
@@ -470,7 +478,7 @@ class _StatsCard extends StatelessWidget {
                     // 只有 14px——层级差近 3 倍，主指标大得像标题，
                     // 但看不出这是「绩点」还是「分数」。
                     //
-                    // 现在数字降到 36px，后面跟一个「/ 4.0」说明满绩，
+                    // 现在数字降到 36px，后面跟一个「/ 5.0」说明满绩，
                     // 层级还在但没那么突兀。
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -491,7 +499,7 @@ class _StatsCard extends StatelessWidget {
                         Padding(
                           padding: const EdgeInsets.only(bottom: 3),
                           child: Text(
-                            '/ 4.0',
+                            '/ $kMaxGpa',
                             style: TextStyle(
                               fontSize: 11,
                               height: 1,

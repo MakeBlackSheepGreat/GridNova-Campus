@@ -284,7 +284,7 @@ class GridBackground extends StatelessWidget {
                 // 看起来「这一列和其他列不一样宽」。
                 child: Container(
                   decoration: BoxDecoration(
-                    color: AppTheme.accent.withValues(alpha: 0.045),
+                    color: AppTheme.accent.withValues(alpha: 0.06),
                   ),
                 ),
               ),
@@ -293,7 +293,10 @@ class GridBackground extends StatelessWidget {
             // 循环从 0 开始，所以**第一格的上边**也会画出来——
             // 原来从 1 开始，顶部那圈格子是敞口的，看着像「格子没封上」。
             //
-            // alpha 全部统一成 0.34。
+            // alpha 统一 0.44。
+            //
+            // 从 0.34 提到 0.44：浅色底色提到 0.955 之后，原来的 0.34
+            // 在白底上几乎看不见，整片课表只剩课程块、没有格子边界。
             // 原来第 4、8 节后面那两条特意加深到 0.55，想用深浅表达
             // 上午/下午/晚上的分带；但 bandGap 早就是 0 了，深浅只会让
             // 人觉得「有的格子分界线深、有的浅」，也就是「格子不一致」。
@@ -304,7 +307,7 @@ class GridBackground extends StatelessWidget {
                 // 第 i 节的底边 = 第 i+1 节的顶部；i=0 时就是顶边。
                 top: slotOffset(i + 1, slotHeight, bandGap) - 0.5,
                 child: DashLine(
-                  color: AppTheme.outline.withValues(alpha: 0.34),
+                  color: AppTheme.outline.withValues(alpha: 0.44),
                 ),
               ),
             // 纵向分隔线。同理从 0 到 dayCount，左右两条外边也画上。
@@ -315,7 +318,7 @@ class GridBackground extends StatelessWidget {
                 bottom: 0,
                 width: 1,
                 child: VDashLine(
-                  color: AppTheme.outline.withValues(alpha: 0.30),
+                  color: AppTheme.outline.withValues(alpha: 0.38),
                 ),
               ),
           ],
