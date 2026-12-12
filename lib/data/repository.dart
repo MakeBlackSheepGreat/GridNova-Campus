@@ -12,6 +12,7 @@ library;
 import '../core/campus_time.dart';
 import '../fetch/adapter.dart';
 import 'models.dart';
+import 'schedule_resolver.dart';
 import 'vault.dart';
 
 class Repository {
@@ -39,9 +40,11 @@ class Repository {
   Map<String, List<GradeRecord>>? _gradesBySem;
   Map<String, List<ExamRecord>>? _examsBySem;
   Map<String, Course>? _courseById;
+  final _resolved = <(String, int), List<CourseSession>>{};
 
   /// 丢弃索引缓存。数据变更后必须调用。
   void invalidateIndex() {
+    _resolved.clear();
     _coursesBySem = null;
     _sessionsBySem = null;
     _gradesBySem = null;
@@ -104,6 +107,15 @@ class Repository {
   List<CourseSession> sessionsOf(String semesterId) =>
       List.unmodifiable(_sessionIndex[semesterId] ?? const <CourseSession>[]);
 
+  List<CourseSession> effectiveSessions(String semesterId) {
+    final sem = _doc.semesters.where((s) => s.id == semesterId).firstOrNull;
+    if (sem == null) return sessionsOf(semesterId);
+    return _resolved.putIfAbsent((
+      semesterId,
+      sem.totalWeeks,
+    ), () => resolveSchedule(sessionsOf(semesterId), sem.totalWeeks));
+  }
+
   List<GradeRecord> gradesOf(String semesterId) =>
       List.unmodifiable(_gradeIndex[semesterId] ?? const <GradeRecord>[]);
 
@@ -117,8 +129,8 @@ class Repository {
   ///
   /// 只遍历该学期的 session（索引已预排序），不再全表扫描 + 每次排序。
   List<CourseSession> sessionsAt(String semesterId, int week, int weekday) {
-    final all = _sessionIndex[semesterId];
-    if (all == null || all.isEmpty) return const [];
+    final all = effectiveSessions(semesterId);
+    if (all.isEmpty) return const [];
     final out = <CourseSession>[];
     for (final s in all) {
       if (s.weekday != weekday) continue;
@@ -561,7 +573,7 @@ class Repository {
 
   /// 课表冲突检测。
   List<SessionConflict> conflictsOf(String semesterId) {
-    final sessions = sessionsOf(semesterId);
+    final sessions = effectiveSessions(semesterId);
     final out = <SessionConflict>[];
     for (var i = 0; i < sessions.length; i++) {
       for (var j = i + 1; j < sessions.length; j++) {

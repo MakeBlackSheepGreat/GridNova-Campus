@@ -61,9 +61,7 @@ class _TransferSheetState extends State<_TransferSheet> {
 
     try {
       final courses = {for (final c in state.courses) c.id: c};
-      final sessions = state.sessions
-          .where((s) => s.semesterId == sem.id)
-          .toList();
+      final sessions = state.repository!.effectiveSessions(sem.id);
 
       final events = expandTimetable(
         semester: sem,

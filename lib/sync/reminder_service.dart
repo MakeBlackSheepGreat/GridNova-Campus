@@ -84,7 +84,7 @@ class ReminderService {
     final specs = <ReminderSpec>[];
 
     // ── 上课提醒 ──
-    for (final session in repo.sessionsOf(semester.id)) {
+    for (final session in repo.effectiveSessions(semester.id)) {
       final course = repo.courseById(session.courseId);
       if (course == null) continue;
 

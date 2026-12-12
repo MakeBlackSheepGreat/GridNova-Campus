@@ -472,7 +472,7 @@ class _BodyState extends State<_Body> {
     // 把课表转成日历事件：每个「课程+星期+节次」一条，
     // 用 RRULE 按周重复（连续周）或逐周写入（不连续周）。
     final events = <CalendarEventSpec>[];
-    for (final session in repo.sessionsOf(sem.id)) {
+    for (final session in repo.effectiveSessions(sem.id)) {
       final course = repo.courseById(session.courseId);
       if (course == null) continue;
 

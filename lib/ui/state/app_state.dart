@@ -28,6 +28,7 @@ import '../../fetch/registry.dart';
 import '../../net/session.dart';
 import '../../sync/sync_engine.dart';
 import '../../sync/reminder_service.dart';
+import '../../data/schedule_resolver.dart';
 
 class AppState extends ChangeNotifier {
   AppState({Vault? vault}) : _vault = vault;
@@ -626,21 +627,6 @@ class AppState extends ChangeNotifier {
   /// 假 sourceId 打标，调课记录就不会被同步冲掉。
   static const localAdjustSource = 'local-adjust';
 
-  /// 解析 `slotKey#周次` / `slotKey#周次+` 里的周次范围。
-  ///
-  /// 返回 (slotKey, 起始周, 是否覆盖该周及之后)。格式不对返回 null。
-  static (String, int, bool)? _parseAdjustedFrom(String raw) {
-    final i = raw.lastIndexOf('#');
-    if (i <= 0) return null;
-    final slotKey = raw.substring(0, i);
-    var tail = raw.substring(i + 1);
-    final open = tail.endsWith('+');
-    if (open) tail = tail.substring(0, tail.length - 1);
-    final week = int.tryParse(tail);
-    if (week == null) return null;
-    return (slotKey, week, open);
-  }
-
   /// 调课：把某一次课调整到别的时间 / 地点。
   ///
   /// 教务临时调课（「本周三第 3-4 节改到周五第 5-6 节」）常常只发在
@@ -673,16 +659,25 @@ class AppState extends ChangeNotifier {
     final doc = repo.document;
 
     // 键里用 slotKey（不含 weeks），同步重建后仍能对上。
-    final key = onlyThisWeek
-        ? '${session.slotKey}#$week'
-        : '${session.slotKey}#$week+';
+    final source =
+        parseAdjustment(session.adjustedFrom)?.source ?? session.slotKey;
+    final key = '$source#$week${onlyThisWeek ? '' : '+'}';
+    final originals = repo
+        .sessionsOf(sem.id)
+        .where((s) => s.adjustedFrom == null && s.slotKey == source);
+    final weeks = <int>{
+      for (var w = week; w <= (onlyThisWeek ? week : sem.totalWeeks); w++)
+        if (originals.any((s) => s.inWeek(w))) w,
+    };
+    if (weeks.isEmpty) return;
 
     // 同一格同一周重复调课时，先清掉旧的那条，避免叠成一堆。
-    doc.sessions.removeWhere((x) => x.adjustedFrom == key);
-
-    final weeks = onlyThisWeek
-        ? <int>{week}
-        : {for (var w = week; w <= sem.totalWeeks; w++) w};
+    doc.sessions.removeWhere(
+      (x) =>
+          x.semesterId == sem.id &&
+          (x.adjustedFrom == key ||
+              (!onlyThisWeek && x.adjustedFrom == '$source#$week')),
+    );
 
     doc.sessions.add(
       CourseSession(
@@ -719,9 +714,9 @@ class AppState extends ChangeNotifier {
   (int, int, int, int, bool)? originOfAdjusted(CourseSession session) {
     final af = session.adjustedFrom;
     if (af == null) return null;
-    final parsed = _parseAdjustedFrom(af);
+    final parsed = parseAdjustment(af);
     if (parsed == null) return null;
-    final (slotKey, from, open) = parsed;
+    final (source: slotKey, week: from, recurring: open) = parsed;
     // slotKey 形如 `courseId|weekday|startSlot|endSlot`。
     // courseId 本身可能含 `|`，所以从右往左切三段。
     final parts = slotKey.split('|');
@@ -740,7 +735,9 @@ class AppState extends ChangeNotifier {
     if (repo == null) return;
     final key = adjusted.adjustedFrom;
     if (key == null) return;
-    repo.document.sessions.removeWhere((x) => x.adjustedFrom == key);
+    repo.document.sessions.removeWhere(
+      (x) => x.semesterId == adjusted.semesterId && x.adjustedFrom == key,
+    );
     repo.invalidateIndex();
     await rescheduleReminders();
     await _vault?.save();
@@ -1350,30 +1347,7 @@ class AppState extends ChangeNotifier {
     final repo = _repository;
     if (sem == null || repo == null) return const [];
 
-    final raw = repo.sessionsAt(sem.id, week, weekday);
-    if (raw.isEmpty) return raw;
-
-    // 调课记录会顶掉原记录的某一周。同步会重建原记录，所以这个
-    // 过滤必须每次现算——不能指望「本地把原记录的 weeks 改掉」
-    // 能活过下一次同步。
-    //
-    // 注意要从**整个学期**的记录里算覆盖，不能只看当天：调课常常
-    // 把课挪到别的星期，比如「周三第 3-4 节改到周五」。查周三时
-    // 调课记录（周五）根本不在结果里，只看当天会漏掉这条覆盖。
-    final covered = <String>{};
-    for (final s in repo.sessionsOf(sem.id)) {
-      final af = s.adjustedFrom;
-      if (af == null) continue;
-      final parsed = _parseAdjustedFrom(af);
-      if (parsed == null) continue;
-      final (slotKey, from, open) = parsed;
-      if (open ? week >= from : week == from) covered.add(slotKey);
-    }
-    if (covered.isEmpty) return raw;
-
-    return raw
-        .where((s) => s.adjustedFrom != null || !covered.contains(s.slotKey))
-        .toList();
+    return repo.sessionsAt(sem.id, week, weekday);
   }
 
   List<CourseSession> sessionsAt(int weekday) {

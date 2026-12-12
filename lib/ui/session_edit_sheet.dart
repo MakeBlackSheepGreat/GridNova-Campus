@@ -140,7 +140,7 @@ class _SessionEditSheetState extends State<_SessionEditSheet> {
                 Expanded(
                   child: _Pill(
                     label: '从这次起一直改',
-                    sub: '后续每周',
+                    sub: '保留原上课周次',
                     active: !_onlyThisWeek,
                     onTap: () => setState(() => _onlyThisWeek = false),
                   ),

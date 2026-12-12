@@ -271,7 +271,7 @@ class CalendarMcpServer {
         if (sem != null) {
           final week = sem.weekOf(day);
           if (week > 0 && week <= sem.totalWeeks) {
-            for (final session in repo.sessionsOf(sem.id)) {
+            for (final session in repo.effectiveSessions(sem.id)) {
               if (session.weekday != day.weekday) continue;
               if (!session.inWeek(week)) continue;
               final course = repo.courseById(session.courseId);

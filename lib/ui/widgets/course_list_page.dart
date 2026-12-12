@@ -194,7 +194,7 @@ class _CourseRow extends StatelessWidget {
     // 该课程的上课时段
     final sessions =
         state.repository
-            ?.sessionsOf(semester.id)
+            ?.effectiveSessions(semester.id)
             .where((s) => s.courseId == course.id)
             .toList() ??
         const <CourseSession>[];
