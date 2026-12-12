@@ -221,6 +221,13 @@ class _TimetablePageState extends State<TimetablePage>
             state.repository?.document.sessions.isNotEmpty ?? false;
         final historical = hasOtherData && state.semesters.length > 1;
 
+        // 切到历史学期时，这个空状态页就是用户能看到的全部界面——
+        // 没有周次条，也就没有「本周」按钮。不给一个回去的入口，
+        // 用户会被困在这个学期里，只能去学期下拉里手动找回来。
+        final todaySem = state.repository?.semesterOf(DateTime.now());
+        final strandedOutsideTodaySem =
+            todaySem != null && todaySem.id != semester?.id;
+
         return EmptyState(
           icon: historical
               ? Icons.event_busy_outlined
@@ -234,14 +241,21 @@ class _TimetablePageState extends State<TimetablePage>
                     '数据保存在本机，之后打开应用不需要联网。',
           actionLabel: state.busy ? '正在同步…' : '立即同步',
           onAction: state.busy ? null : () => _syncNow(context, state),
-          secondaryLabel: historical ? '换个学期看看' : '管理数据源',
+          secondaryLabel: historical
+              ? (strandedOutsideTodaySem ? '回到本周' : '换个学期看看')
+              : '管理数据源',
           onSecondary: historical
-              ? () {
-                  final other = state.semesters.where(
-                    (s) => s.id != semester?.id,
-                  );
-                  if (other.isNotEmpty) state.selectSemester(other.first.id);
-                }
+              ? (strandedOutsideTodaySem
+                    // 今天不在这个学期里：优先给一条回当前学期的路。
+                    ? () => _goToToday(state)
+                    : () {
+                        final other = state.semesters.where(
+                          (s) => s.id != semester?.id,
+                        );
+                        if (other.isNotEmpty) {
+                          state.selectSemester(other.first.id);
+                        }
+                      })
               : () => _goToSources(context),
         );
       }
