@@ -13,6 +13,7 @@ import '../data/models.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
 import 'widgets/captcha_dialog.dart';
+import 'widgets/sync_changes_sheet.dart';
 
 /// 数据源页。
 ///
@@ -147,6 +148,15 @@ class SourcesBody extends StatelessWidget {
         ],
         const SizedBox(height: 16),
         _SyncActions(state: state),
+        if (state.lastSync case final outcome?)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.compare_arrows_rounded),
+            title: const Text('最近一次同步变更'),
+            subtitle: Text(outcome.summary),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => showSyncChangesSheet(context, outcome),
+          ),
         const SizedBox(height: 18),
         Container(
           padding: const EdgeInsets.all(14),
@@ -275,7 +285,21 @@ class _SyncActions extends StatelessWidget {
     final msg = outcome?.summary ?? state.statusMessage ?? '同步结束';
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(msg)));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(msg),
+          action: outcome == null
+              ? null
+              : SnackBarAction(
+                  label: '详情',
+                  onPressed: () {
+                    if (context.mounted && identical(state.lastSync, outcome)) {
+                      showSyncChangesSheet(context, outcome);
+                    }
+                  },
+                ),
+        ),
+      );
   }
 }
 

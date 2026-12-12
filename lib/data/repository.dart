@@ -227,36 +227,39 @@ class Repository {
     var addedExams = 0;
     var updated = 0;
 
-    // 同一数据源重新抓取时，先清掉它的旧课表，再整体写入。
-    //
-    // 不按学期筛，是因为每次抓取推出来的 semesterId 可能不同（学年/学期
-    // 解析路径不同），一旦按学期匹配就会漏清，导致每同步一次累积一份重复
-    // 课程：同一个格子塞进三四条相同记录，界面按"同格多课"横向切分，
-    // 课程名就被挤成一列单字。
+    // 轻量同步和部分失败时，只替换确实取到的学期与类别。
     if (sourceId != null) {
-      // 按**类别**替换，而不是无条件清空。
-      //
-      // 同一个数据源可能只提供部分类别（比如实验教务只给实验课表、
-      // 老教务只给成绩）。如果无条件删掉它的全部 sessions，那么一次
-      // 只抓成绩的同步就会把课表清空。所以每一类都先看本次有没有拿到，
-      // 拿到了才替换，没拿到就原样保留。
-      if (bundle.sessions.isNotEmpty) {
-        _doc.sessions.removeWhere((s) => s.provenance?.sourceId == sourceId);
-      }
-      if (bundle.courses.isNotEmpty) {
-        final incomingCourseIds = bundle.courses.map((c) => c.id).toSet();
-        _doc.courses.removeWhere(
-          (c) =>
-              c.provenance?.sourceId == sourceId &&
-              !incomingCourseIds.contains(c.id),
-        );
-      }
-      if (bundle.grades.isNotEmpty) {
-        _doc.grades.removeWhere((g) => g.provenance?.sourceId == sourceId);
-      }
-      if (bundle.exams.isNotEmpty) {
-        _doc.exams.removeWhere((e) => e.provenance?.sourceId == sourceId);
-      }
+      final timetableTerms = bundle.sessions.map((s) => s.semesterId).toSet();
+      final courseTerms = bundle.courses.map((c) => c.semesterId).toSet();
+      final gradeTerms = bundle.grades.map((g) => g.semesterId).toSet();
+      final examTerms = bundle.exams.map((e) => e.semesterId).toSet();
+      final courseIds = bundle.courses.map((c) => c.id).toSet();
+      final gradeIds = bundle.grades.map((g) => g.id).toSet();
+      _doc.sessions.removeWhere(
+        (s) =>
+            s.provenance?.sourceId == sourceId &&
+            s.adjustedFrom == null &&
+            timetableTerms.contains(s.semesterId),
+      );
+      _doc.courses.removeWhere(
+        (c) =>
+            c.provenance?.sourceId == sourceId &&
+            courseTerms.contains(c.semesterId) &&
+            timetableTerms.contains(c.semesterId) &&
+            !courseIds.contains(c.id),
+      );
+      _doc.grades.removeWhere(
+        (g) =>
+            g.provenance?.sourceId == sourceId &&
+            gradeTerms.contains(g.semesterId) &&
+            !gradeIds.contains(g.id),
+      );
+      _doc.exams.removeWhere(
+        (e) =>
+            !e.isCustom &&
+            e.provenance?.sourceId == sourceId &&
+            examTerms.contains(e.semesterId),
+      );
     }
 
     // 培养方案：整体替换，不做增量。
@@ -315,6 +318,9 @@ class Repository {
         final old = _doc.courses[idx];
         // 只在新数据更完整时覆盖。
         final merged = old.copyWith(
+          name: c.name.trim().isEmpty ? old.name : c.name,
+          code: c.code,
+          remark: c.remark,
           teacher: c.teacher ?? old.teacher,
           credit: c.credit ?? old.credit,
           hours: c.hours ?? old.hours,
@@ -332,7 +338,9 @@ class Repository {
     // 时段：按签名去重。
     final sessionIndex = <String, int>{};
     for (var i = 0; i < _doc.sessions.length; i++) {
-      sessionIndex[_doc.sessions[i].signature] = i;
+      if (_doc.sessions[i].adjustedFrom == null) {
+        sessionIndex[_doc.sessions[i].signature] = i;
+      }
     }
     for (final s in bundle.sessions) {
       final key = s.signature;
@@ -449,6 +457,7 @@ class Repository {
 
   void removeSource(String id) {
     _doc.sources.removeWhere((e) => e.id == id);
+    invalidateIndex();
     // 连带清理该来源的课程与时段（成绩/考试保留，属于历史记录）。
     final removedCourseIds = _doc.courses
         .where((c) => c.provenance?.sourceId == id)
@@ -638,6 +647,23 @@ class Repository {
 
   void updateSettings(AppSettings settings) {
     _doc.settings = settings;
+  }
+
+  DateTime? startOfSession(DateTime day, CourseSession session) {
+    if (session.weekday < 1 ||
+        session.weekday > 7 ||
+        session.startSlot < 1 ||
+        session.endSlot < session.startSlot ||
+        session.endSlot > schedule.slotCount) {
+      return null;
+    }
+    final parts = schedule.slotAt(session.startSlot).start.split(':');
+    if (parts.length != 2) return null;
+    final h = int.tryParse(parts.first), m = int.tryParse(parts.last);
+    if (h == null || h < 0 || h > 23 || m == null || m < 0 || m > 59) {
+      return null;
+    }
+    return DateTime(day.year, day.month, day.day, h, m);
   }
 
   Schedule get schedule => _doc.settings.schedule;

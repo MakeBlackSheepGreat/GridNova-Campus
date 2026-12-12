@@ -106,14 +106,14 @@ class FetchBundle {
     List<PlanRequirement>? planRequirements,
     this.profile,
     List<String>? warnings,
-  }) : semesters = semesters ?? [],
-       courses = courses ?? [],
-       sessions = sessions ?? [],
-       grades = grades ?? [],
-       exams = exams ?? [],
-       planCourses = planCourses ?? [],
-       planRequirements = planRequirements ?? [],
-       warnings = warnings ?? [];
+  }) : semesters = List.of(semesters ?? const []),
+       courses = List.of(courses ?? const []),
+       sessions = List.of(sessions ?? const []),
+       grades = List.of(grades ?? const []),
+       exams = List.of(exams ?? const []),
+       planCourses = List.of(planCourses ?? const []),
+       planRequirements = List.of(planRequirements ?? const []),
+       warnings = List.of(warnings ?? const []);
 
   final List<Semester> semesters;
   final List<Course> courses;
@@ -126,7 +126,7 @@ class FetchBundle {
 
   /// 学分要求节点（学年 / 必修 / 选修 等分组）。
   final List<PlanRequirement> planRequirements;
-  final StudentProfile? profile;
+  StudentProfile? profile;
 
   /// 非致命问题（某个板块解析失败等），展示在数据源详情里。
   final List<String> warnings;
@@ -136,10 +136,18 @@ class FetchBundle {
       sessions.isEmpty &&
       grades.isEmpty &&
       exams.isEmpty &&
+      planCourses.isEmpty &&
+      planRequirements.isEmpty &&
       (profile?.isEmpty ?? true);
 
   int get totalRecords =>
-      courses.length + sessions.length + grades.length + exams.length;
+      courses.length +
+      sessions.length +
+      grades.length +
+      exams.length +
+      planCourses.length +
+      planRequirements.length +
+      ((profile?.isEmpty ?? true) ? 0 : 1);
 
   void addWarning(String message) {
     if (!warnings.contains(message)) warnings.add(message);
@@ -151,6 +159,10 @@ class FetchBundle {
     sessions.addAll(other.sessions);
     grades.addAll(other.grades);
     exams.addAll(other.exams);
+    planCourses.addAll(other.planCourses);
+    planRequirements.addAll(other.planRequirements);
+    final incoming = other.profile;
+    if (incoming != null) profile = profile?.merge(incoming) ?? incoming;
     warnings.addAll(other.warnings);
   }
 }

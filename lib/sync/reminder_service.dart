@@ -124,7 +124,7 @@ class ReminderService {
           if (semester.weekOf(day) == 0) continue;
           if (checkTerm && repo.semesterOf(day)?.id != semester.id) continue;
 
-          final start = _sessionStart(semester, repo, day, session);
+          final start = repo.startOfSession(day, session);
           if (start == null) continue;
 
           final trigger = start.subtract(Duration(minutes: beforeMinutes));
@@ -218,22 +218,6 @@ class ReminderService {
   }
 
   static String _two(int v) => v.toString().padLeft(2, '0');
-
-  /// 某节课在指定日期的开始时刻。
-  static DateTime? _sessionStart(
-    Semester semester,
-    Repository repo,
-    DateTime day,
-    CourseSession session,
-  ) {
-    final slot = repo.document.settings.schedule.slotAt(session.startSlot);
-    final parts = slot.start.split(':');
-    if (parts.length < 2) return null;
-    final h = int.tryParse(parts[0]);
-    final m = int.tryParse(parts[1]);
-    if (h == null || m == null) return null;
-    return DateTime(day.year, day.month, day.day, h, m);
-  }
 
   static String _slotText(Repository repo, CourseSession session) {
     final schedule = repo.document.settings.schedule;

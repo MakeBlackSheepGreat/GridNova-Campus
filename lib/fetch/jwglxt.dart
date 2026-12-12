@@ -130,16 +130,6 @@ class JwglxtAdapter implements AcademicAdapter {
     ctx.report(0.1, '读取当前学期');
     final term = await _resolveTerm(ctx, base, semester);
 
-    // 培养方案（学业情况）：拿全部课程与学分要求
-    try {
-      ctx.report(0.7, '读取培养方案');
-      final plan = await _fetchPlan(ctx, base, bundle.profile);
-      bundle.planRequirements.addAll(plan.$1);
-      bundle.planCourses.addAll(plan.$2);
-    } catch (e) {
-      bundle.addWarning('培养方案未取到：${_msg(e)}');
-    }
-
     // 校历：拿各学期的真实开学日。
     // 拿不到就退回 _guessSemester 的推算值，不影响主流程。
     ctx.report(0.15, '读取校历');
@@ -157,7 +147,16 @@ class JwglxtAdapter implements AcademicAdapter {
       bundle.addWarning('学籍信息未取到：${_msg(e)}');
     }
 
-    // 课表
+    // 培养方案（学业情况）：拿全部课程与学分要求
+    try {
+      ctx.report(0.3, '读取培养方案');
+      final plan = await _fetchPlan(ctx, base, bundle.profile);
+      bundle.planRequirements.addAll(plan.$1);
+      bundle.planCourses.addAll(plan.$2);
+    } catch (e) {
+      bundle.addWarning('培养方案未取到：${_msg(e)}');
+    }
+
     // 课表：遍历所有可选学期，把历史课表也抓回来。
     //
     // 正方课表页的学年/学期是两个下拉，笛卡尔积就是全部可查学期。
@@ -180,7 +179,7 @@ class JwglxtAdapter implements AcademicAdapter {
           final tb = await _fetchTimetable(ctx, base, t, now, null);
           bundle.merge(tb);
         } catch (_) {
-          // 某学期没有课表是正常的，跳过
+          if (t == term) bundle.addWarning('当前学期课表未取到，已保留本地记录');
         }
       }
     } catch (e) {

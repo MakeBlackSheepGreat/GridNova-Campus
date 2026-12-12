@@ -21,6 +21,7 @@ import '../fetch/adapter.dart';
 import '../fetch/registry.dart';
 import '../debug/debug_recorder.dart';
 import '../net/session.dart';
+import 'sync_changes.dart';
 
 /// 同步进度。
 class SyncProgress {
@@ -55,6 +56,7 @@ class SourceSyncResult {
     this.needsCaptcha = false,
     this.needsLogin = false,
     this.recordCount = 0,
+    this.changes = const [],
   });
 
   final String sourceId;
@@ -68,6 +70,7 @@ class SourceSyncResult {
   final bool needsLogin;
 
   final int recordCount;
+  final List<SyncChange> changes;
 }
 
 /// 整体同步结果。
@@ -76,13 +79,18 @@ class SyncOutcome {
 
   final List<SourceSyncResult> results;
 
-  bool get allOk => results.isNotEmpty && results.every((r) => r.ok);
+  bool get allOk =>
+      results.isNotEmpty &&
+      results.every((r) => r.ok && (r.report?.warnings.isEmpty ?? true));
   bool get anyOk => results.any((r) => r.ok);
 
   /// 任意一个结果要求重新登录。
   bool get needsLogin => results.any((r) => r.needsLogin);
 
   int get totalRecords => results.fold(0, (a, r) => a + r.recordCount);
+
+  int get changeCount =>
+      results.fold(0, (count, result) => count + result.changes.length);
 
   /// 是否全部因网络不可达而失败。
   ///
@@ -103,7 +111,10 @@ class SyncOutcome {
     if (offline) return '连不上学校服务器，请确认已连校园网或开启 atrust';
     if (needsLogin) return '登录状态已失效，请重新验证手机号';
     final ok = results.where((r) => r.ok).length;
-    if (ok == results.length) return '同步完成，共 $totalRecords 条记录';
+    if (ok == results.length) {
+      if (!allOk) return '部分数据未取到，读取 $totalRecords 条记录，$changeCount 项变更';
+      return '同步完成，读取 $totalRecords 条记录，$changeCount 项变更';
+    }
     if (ok == 0) return '同步失败：${results.first.message ?? "未知错误"}';
     return '$ok/${results.length} 个数据源同步成功，共 $totalRecords 条记录';
   }
@@ -255,11 +266,15 @@ class SyncEngine {
 
       report(0.92, '合并数据');
 
-      // 抓取结果为空时**绝不合并**。
-      //
-      // merge 会先按 sourceId 清掉旧记录再写入，所以拿一份空 bundle 去合并，
-      // 等于把上次同步成功的数据整片删掉——一次网络抖动就会清空课表。
-      // 这里宁可保留旧数据，只把状态标成"部分成功"。
+      // 等待网络期间可能已经锁定或导入了另一份数据。
+      if (!identical(vault.document, repository.document)) {
+        return SourceSyncResult(
+          sourceId: account.id,
+          sourceLabel: label,
+          ok: false,
+          message: '本地数据已切换，请重新同步',
+        );
+      }
       if (bundle.isEmpty) {
         repository.upsertSource(
           account.copyWith(
@@ -278,12 +293,18 @@ class SyncEngine {
         );
       }
 
+      final before = SyncSnapshot.capture(repository.document, account.id);
       final mergeReport = repository.merge(bundle, sourceId: account.id);
+      final changes = before.changesTo(
+        SyncSnapshot.capture(repository.document, account.id),
+      );
+      final partial = bundle.warnings.isNotEmpty;
       repository.upsertSource(
         account.copyWith(
-          status: SyncStatus.success,
+          status: partial ? SyncStatus.partial : SyncStatus.success,
           lastSyncAt: DateTime.now(),
-          clearError: true,
+          lastError: partial ? '部分数据未取到，请查看同步详情' : null,
+          clearError: !partial,
         ),
       );
 
@@ -292,23 +313,32 @@ class SyncEngine {
       doc.campus = doc.campus.copyWith(cookies: activeSession.jar.toJson());
       final saved = await _saveOrWarn(bundle.warnings, context: '保存同步结果');
 
-      report(1.0, '完成');
+      if (!saved && identical(vault.document, repository.document)) {
+        repository.upsertSource(
+          account.copyWith(
+            status: SyncStatus.failed,
+            lastError: '保存同步结果失败，请重试',
+          ),
+        );
+      }
+      report(1.0, saved ? '完成' : '保存失败');
       return SourceSyncResult(
         sourceId: account.id,
         sourceLabel: label,
-        ok: true,
+        ok: saved,
         message: saved
-            ? mergeReport.summary
-            : '${mergeReport.summary}（但保存失败，数据未落盘）',
+            ? (changes.isEmpty ? '课表、成绩和考试无变化' : '${changes.length} 项变更')
+            : '保存同步结果失败，请重试',
         report: mergeReport,
-        recordCount: mergeReport.totalAdded,
+        recordCount: saved ? bundle.totalRecords : 0,
+        changes: saved ? changes : const [],
       );
     } catch (e) {
       final message = e is FetchException ? e.message : e.toString();
       final needsLogin =
           e is FetchException &&
           (e.kind == FetchErrorKind.forbidden || e.kind == FetchErrorKind.auth);
-      if (vault.isUnlocked) {
+      if (identical(vault.document, repository.document)) {
         repository.upsertSource(
           account.copyWith(
             status: needsLogin ? SyncStatus.authRequired : SyncStatus.failed,
@@ -376,11 +406,11 @@ class SyncEngine {
           full: full,
         );
         results.add(result);
-        if (!vault.isUnlocked) break;
+        if (!identical(vault.document, repository.document)) break;
       }
     } finally {
       // 统一回写一次最新会话。
-      if (vault.isUnlocked) {
+      if (identical(vault.document, repository.document)) {
         final doc = vault.document;
         if (doc != null) {
           doc.campus = doc.campus.copyWith(cookies: session.jar.toJson());
