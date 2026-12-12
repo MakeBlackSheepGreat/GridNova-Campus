@@ -280,12 +280,13 @@ class _GeneralRequirementCard extends StatelessWidget {
     if (statuses.isEmpty) return const SizedBox.shrink();
 
     final totalRequired = statuses.fold(0.0, (s, e) => s + e.required);
-    final totalEarned = statuses.fold(0.0, (s, e) => s + e.earned);
+    final remaining = statuses.fold(0.0, (s, e) => s + e.remaining);
+    final totalEarned = totalRequired - remaining;
     final allSatisfied = statuses.every((e) => e.satisfied);
 
     final hint = allSatisfied
         ? '通识选修学分已修满'
-        : '距毕业还差 ${_fmtCredit(totalRequired - totalEarned)} 学分通识选修。'
+        : '距毕业还差 ${_fmtCredit(remaining)} 学分通识选修。'
               '教务系统不返回通识课分类，这里按课程名关键词认定；'
               '若与实际不符，把课程名反馈给开发者补规则。';
 
@@ -446,7 +447,7 @@ class _OverviewCard extends StatelessWidget {
             textBaseline: TextBaseline.alphabetic,
             children: [
               Text(
-                summary.earned.toStringAsFixed(1),
+                summary.planEarned.toStringAsFixed(1),
                 style: TextStyle(
                   fontSize: 30,
                   height: 1,
@@ -481,10 +482,10 @@ class _OverviewCard extends StatelessWidget {
           ),
           const SizedBox(height: 3),
           Text(
-            '已修 / 需修学分',
+            '计划内已修 / 需修学分 · 累计已修 ${summary.earned.toStringAsFixed(1)}',
             style: AppTheme.caption.copyWith(
-              fontSize: 10.5,
-              color: AppTheme.textTertiary,
+              fontSize: 12,
+              color: AppTheme.textSecondary,
             ),
           ),
           const SizedBox(height: 11),

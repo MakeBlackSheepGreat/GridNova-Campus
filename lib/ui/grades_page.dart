@@ -1062,7 +1062,7 @@ class _CreditBar extends StatelessWidget {
                     ),
                     const Spacer(),
                     Text(
-                      '${summary.earned.toStringAsFixed(1)} / '
+                      '${summary.planEarned.toStringAsFixed(1)} / '
                       '${summary.requiredTotal.toStringAsFixed(1)}',
                       style: TextStyle(
                         fontSize: 11.5,

@@ -186,12 +186,16 @@ class CreditSummary {
   /// 选修要求总学分。
   final double electiveTotal;
 
+  /// 计划外课程保留在累计已修中，不推定学校已认定抵扣。
+  double get planEarned => requiredEarned + electiveEarned;
+
   /// 还差多少学分。
-  double get remaining => (requiredTotal - earned).clamp(0.0, double.infinity);
+  double get remaining =>
+      (requiredTotal - planEarned).clamp(0.0, double.infinity);
 
   /// 完成比例。
   double get ratio =>
-      requiredTotal > 0 ? (earned / requiredTotal).clamp(0.0, 1.0) : 0.0;
+      requiredTotal > 0 ? (planEarned / requiredTotal).clamp(0.0, 1.0) : 0.0;
 
   /// 从课程列表算出总览。
   factory CreditSummary.from(List<PlanCourse> courses) {
@@ -212,18 +216,14 @@ class CreditSummary {
 
     bool isRequired(PlanCourse c) => (c.courseType ?? '').contains('必修');
 
-    // 必修 / 选修的「已修」算全部，不只计划内。
-    //
-    // 与顶部的「已修」保持同一口径，否则用户会看到
-    // 「已修 57.0」但「必修 14.0 + 选修 0.0 = 14.0」对不上。
-    // 转专业、跨专业修的课也是实打实的学分，只是可能抵不了本专业要求。
+    final planCompleted = completed.where((c) => c.inPlan);
     return CreditSummary(
       earned: sum(completed),
-      ongoing: sum(ongoing),
+      ongoing: sum(ongoing.where((c) => c.inPlan)),
       pending: sum(pending),
       requiredTotal: sum(planOnly),
-      requiredEarned: sum(completed.where(isRequired)),
-      electiveEarned: sum(completed.where((c) => !isRequired(c))),
+      requiredEarned: sum(planCompleted.where(isRequired)),
+      electiveEarned: sum(planCompleted.where((c) => !isRequired(c))),
       electiveTotal: sum(planOnly.where((c) => !isRequired(c))),
     );
   }
