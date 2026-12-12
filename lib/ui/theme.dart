@@ -10,6 +10,7 @@ import '../data/vault.dart';
 import 'package:flutter/services.dart';
 
 import '../platform/platform_bridge.dart';
+import 'breakpoints.dart';
 
 /// 课程色板。按课程名散列取值，同名课程永远同色。
 const List<Color> coursePalette = [
@@ -837,6 +838,20 @@ class AppTheme {
         contentTextStyle: TextStyle(color: textPrimary, fontSize: 13),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        // 底部避开浮动底栏。
+        //
+        // HomePage 的胶囊底栏是 Stack 浮上去的，不占 Scaffold 的
+        // bottomNavigationBar 槽位（那个槽位会把 body 压短，玻璃层
+        // 下面就没东西可透了）。代价是 SnackBar 不知道它存在——
+        // floating 默认只离屏幕底 16，正好被胶囊盖住。
+        //
+        // 同步完成、复制地点这类提示全都长这样，所以统一在主题里让位。
+        insetPadding: const EdgeInsets.fromLTRB(
+          16,
+          0,
+          16,
+          kBottomNavHeight + 12,
+        ),
       ),
       listTileTheme: ListTileThemeData(
         iconColor: textSecondary,
@@ -916,6 +931,21 @@ class AppTheme {
         indicatorColor: s.primary.withValues(alpha: 0.18),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
+      ),
+      // SnackBar 与深色主题一致：浮动样式 + 底部避开胶囊底栏。
+      // 浅色原来没设这个主题，走的是 Material 默认（贴底、直角），
+      // 同步完成的提示直接沉到屏幕底，被浮动底栏盖住。
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: surfaceHigher,
+        contentTextStyle: TextStyle(color: textPrimary, fontSize: 13),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        insetPadding: const EdgeInsets.fromLTRB(
+          16,
+          0,
+          16,
+          kBottomNavHeight + 12,
+        ),
       ),
     );
   }

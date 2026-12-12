@@ -299,12 +299,43 @@ class GlassSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
+    final mq = MediaQuery.of(context);
+
+    // 底部避让系统手势条 / 导航栏。
+    //
+    // showModalBottomSheet 会把弹窗贴到屏幕最底，而手势条就压在那儿——
+    // 调课表单的「保存」按钮紧贴手势条，看起来像被底栏盖住了。
+    final bottomInset = mq.viewPadding.bottom;
+
+    // ## 内容底衬
+    //
+    // 玻璃的色调层 alpha 只有 0.16~0.52（见 glassAlphaFor），对底栏那种
+    // 「图标 + 短标签」够用，但弹窗里是大段正文和表单标签，背后的课表
+    // 又是彩色块——透上来的颜色直接把浅灰文字吃掉，「影响范围」「节次」
+    // 「地点」这些标签几乎看不见。
+    //
+    // 所以在玻璃之上、内容之下补一层实色底衬：既保住玻璃的边缘质感和
+    // 模糊，又把文字所在的区域压稳。0.72 是试出来的——再低标签仍然发虚，
+    // 再高整块弹窗就退化成实色板，玻璃白开了。
     Widget content = GlassContainer(
       enabled: state.glassEffect,
       blur: state.glassBlur.clamp(16.0, 32.0),
       opacity: state.glassOpacity,
       borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-      child: Padding(padding: padding, child: child),
+      child: ColoredBox(
+        color: state.glassEffect
+            ? Theme.of(context).colorScheme.surface.withValues(alpha: 0.72)
+            : Colors.transparent,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            padding.left,
+            padding.top,
+            padding.right,
+            padding.bottom + bottomInset,
+          ),
+          child: child,
+        ),
+      ),
     );
 
     if (maxHeight != null) {
