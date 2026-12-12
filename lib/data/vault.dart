@@ -908,6 +908,40 @@ class VaultDocument {
   VaultDocument clone() => VaultDocument.fromJson(
     jsonDecode(jsonEncode(toJson())) as Map<String, dynamic>,
   );
+
+  /// 外部文件必须包含备份的基本结构，避免将任意 JSON 当作空文档。
+  static VaultDocument parseBackup(String text) {
+    final data = jsonDecode(text);
+    if (data is! Map<String, dynamic> ||
+        data['settings'] is! Map ||
+        data['semesters'] is! List ||
+        data['courses'] is! List ||
+        data['sessions'] is! List) {
+      throw const FormatException('缺少备份所需的课表或设置');
+    }
+    final version = data['schemaVersion'] ?? 1;
+    if (version is! int || version < 1 || version > 2) {
+      throw const FormatException('暂不支持此备份版本');
+    }
+    for (final key in const [
+      'sources',
+      'grades',
+      'exams',
+      'planCourses',
+      'planRequirements',
+      'calendarEvents',
+    ]) {
+      if (data.containsKey(key) && data[key] is! List) {
+        throw const FormatException('备份中的记录格式有误');
+      }
+    }
+    final doc = VaultDocument.fromJson(data);
+    if (doc.settings.schedule.slots.isEmpty ||
+        doc.semesters.any((s) => s.totalWeeks < 1)) {
+      throw const FormatException('备份中的学期或作息无效');
+    }
+    return doc;
+  }
 }
 
 /// 保险库状态。
@@ -1025,7 +1059,10 @@ class Vault {
     }
 
     if (!await exists()) {
-      _state = VaultState.empty;
+      // 仍有残缺文件或无法恢复的备份时，提供恢复入口，避免直接创建新库。
+      _state = await _file.exists() || await _backup.exists()
+          ? VaultState.locked
+          : VaultState.empty;
       _emit();
       return _state;
     }
@@ -1051,6 +1088,8 @@ class Vault {
 
   /// 自动打开保险库（无需口令）。
   Future<OpenResult> open() async {
+    final pendingWrite = _pendingWrite;
+    if (pendingWrite != null) await pendingWrite;
     if (!await exists()) {
       // 尝试从备份恢复。
       if (await _backup.exists()) {
@@ -1060,7 +1099,9 @@ class Vault {
           // 最佳努力：失败不阻塞主流程，忽略。
         }
       } else {
-        return OpenResult.fail(OpenFailure.missing);
+        return OpenResult.fail(
+          await _file.exists() ? OpenFailure.corrupted : OpenFailure.missing,
+        );
       }
     }
 
@@ -1119,15 +1160,30 @@ class Vault {
     await _persist();
   }
 
-  Future<void> _persist() async {
+  // 同一实例的所有写入共享一个临时文件，按提交顺序轮转备份。
+  Future<void>? _pendingWrite;
+
+  Future<void> _persist() {
     final key = _key;
     final doc = _document;
     if (key == null || doc == null) throw StateError('保险库未解锁');
 
     final plain = Uint8List.fromList(utf8.encode(jsonEncode(doc.toJson())));
-    final sealed = await _crypto.seal(plain, key);
-    final bytes = VaultFormat.encode(sealed);
+    final previous = _pendingWrite;
+    final write = _crypto.seal(plain, key).then((sealed) async {
+      if (previous != null) await previous;
+      await _writeBytes(VaultFormat.encode(sealed));
+    });
+    // 单次失败交给当前调用方，后续保存仍可继续。
+    // 即使本次加密提前失败，也要等之前已提交的写入结束。
+    _pendingWrite = Future.wait<void>([
+      ?previous,
+      write,
+    ]).then<void>((_) {}, onError: (Object _) {});
+    return write;
+  }
 
+  Future<void> _writeBytes(Uint8List bytes) async {
     // 1) 写临时文件并落盘
     final raf = await _tmp.open(mode: FileMode.writeOnly);
     try {
@@ -1211,18 +1267,24 @@ class Vault {
   /// 走这条路径的是「用户从系统文件选择器挑了一个备份」——Android 上
   /// 那是个 content:// URI，拿不到真实路径，只能先读成字符串。
   Future<bool> importPlaintextText(String text) async {
+    final original = _document;
+    VaultDocument? incoming;
     try {
-      final json = jsonDecode(text) as Map<String, dynamic>;
-      _document = VaultDocument.fromJson(json);
+      incoming = VaultDocument.parseBackup(text);
       if (_key == null) {
         final raw = await keyStore.ensure();
         _key = _crypto.keyFromRaw(raw);
       }
+      _document = incoming;
       await _persist();
+      if (!identical(_document, incoming)) return false;
       _state = VaultState.unlocked;
       _emit();
       return true;
     } catch (_) {
+      if (incoming != null && identical(_document, incoming)) {
+        _document = original;
+      }
       return false;
     }
   }
@@ -1230,6 +1292,8 @@ class Vault {
   /// 导出加密文件（只在本机可解）。
   Future<bool> exportSealed(String targetPath) async {
     try {
+      final pendingWrite = _pendingWrite;
+      if (pendingWrite != null) await pendingWrite;
       if (!await exists()) return false;
       await _file.copy(targetPath);
       return true;
@@ -1241,6 +1305,8 @@ class Vault {
   /// 彻底删除保险库与设备密钥（危险操作，调用方需二次确认）。
   Future<void> destroy() async {
     lock();
+    final pendingWrite = _pendingWrite;
+    if (pendingWrite != null) await pendingWrite;
     for (final f in [_file, _backup, _tmp]) {
       try {
         if (await f.exists()) await f.delete();

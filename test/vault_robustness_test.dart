@@ -11,13 +11,30 @@
 ///    恢复写在 `open()` 里，那条路径根本走不到。
 library;
 
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gridnova_campus/data/crypto.dart';
 import 'package:gridnova_campus/data/device_key_store.dart';
 import 'package:gridnova_campus/data/models.dart';
 import 'package:gridnova_campus/data/vault.dart';
+
+class _DelayedCrypto extends CryptoService {
+  final release = Completer<void>();
+  int _count = 0;
+
+  @override
+  Future<SealedPayload> seal(Uint8List plainText, MasterKey key) async {
+    final sequence = ++_count;
+    // 第一次创建成功，第二次暂停，第三次先于第二次失败。
+    if (sequence == 2) await release.future;
+    if (sequence == 3) throw StateError('模拟保存失败');
+    return super.seal(plainText, key);
+  }
+}
 
 void main() {
   late Directory dir;
@@ -78,5 +95,86 @@ void main() {
     final v = make();
     final st = await v.init();
     expect(st, VaultState.empty);
+  });
+
+  test('连续触发多次保存后可重新读取最后一次提交的数据', () async {
+    final vault = make();
+    final doc = await vault.create();
+    final pending = <Future<void>>[];
+    for (var i = 0; i < 8; i++) {
+      doc.courses.add(Course(id: '$i', semesterId: 's', name: '课程 $i'));
+      pending.add(vault.save());
+    }
+    await Future.wait(pending);
+    final fresh = make();
+    expect(await fresh.init(), VaultState.unlocked);
+    expect(fresh.document!.courses, hasLength(8));
+    expect(fresh.document!.courses.last.id, '7');
+  });
+
+  test('导入写盘失败后继续使用原文档', () async {
+    final vault = make();
+    final original = await vault.create();
+    final obstacle = Directory('${dir.path}/${Vault.tmpName}');
+    await obstacle.create();
+    expect(
+      await vault.importPlaintextText(jsonEncode(VaultDocument().toJson())),
+      isFalse,
+    );
+    expect(vault.document, same(original));
+    await obstacle.delete();
+    await vault.save();
+  });
+
+  test('中途一次失败不会让较慢的旧写入覆盖最后一次保存', () async {
+    final crypto = _DelayedCrypto();
+    final vault = Vault(directory: dir, keyStore: keyStore, crypto: crypto);
+    final doc = await vault.create();
+    final first = vault.save();
+    await expectLater(vault.save(), throwsStateError);
+    doc.courses.add(Course(id: 'new', semesterId: 's', name: '数学'));
+    final last = vault.save();
+    crypto.release.complete();
+    await Future.wait([first, last]);
+    final fresh = make();
+    expect(await fresh.init(), VaultState.unlocked);
+    expect(fresh.document!.courses.single.id, 'new');
+  });
+
+  test('普通 JSON、损坏列表和不支持的版本不会覆盖本地数据', () async {
+    final vault = make();
+    final original = await vault.create();
+    original.courses.add(Course(id: 'a', semesterId: 's', name: '数学'));
+    await vault.save();
+    final bytes = await master().readAsBytes();
+    for (final data in [
+      {},
+      {'courses': []},
+      {...original.toJson(), 'grades': 'invalid'},
+      {...original.toJson(), 'schemaVersion': 999},
+    ]) {
+      expect(await vault.importPlaintextText(jsonEncode(data)), isFalse);
+      expect(vault.document, same(original));
+      expect(await master().readAsBytes(), bytes);
+    }
+  });
+
+  test('残缺主文件不能触发首次创建流程', () async {
+    await master().writeAsBytes([1, 2, 3]);
+    final vault = make();
+    expect(await vault.init(), VaultState.locked);
+    expect((await vault.open()).failure, OpenFailure.corrupted);
+    expect(await master().readAsBytes(), [1, 2, 3]);
+  });
+
+  test('保存过程中导出加密副本会等待最后一次写入', () async {
+    final vault = make();
+    final doc = await vault.create();
+    doc.courses.add(Course(id: 'a', semesterId: 's', name: '数学'));
+    final save = vault.save();
+    final target = File('${dir.path}/export.sbk');
+    expect(await vault.exportSealed(target.path), isTrue);
+    await save;
+    expect(await target.readAsBytes(), await master().readAsBytes());
   });
 }

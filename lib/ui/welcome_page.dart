@@ -15,14 +15,13 @@
 /// 换设备解不开」这类会直接影响数据安全的事实，用户得真的看到。
 library;
 
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/vault.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
+import 'widgets/restore_backup.dart';
 
 /// 欢迎页里「读到底」的容差像素。
 const double _kBottomTolerance = 32;
@@ -78,13 +77,8 @@ class _WelcomePageState extends State<WelcomePage> {
     final state = context.watch<AppState>();
     final vs = state.vaultState;
 
-    // 三种状态分开处理，不能简单用「不是 empty 就是打不开」。
-    //
-    // locked 不是错误：设备绑定模式下它只是「密钥还没从密钥库读出来」，
-    // _Root 会自动重开。之前把 locked 也归进「打不开」分支，
-    // 于是启动瞬间会闪一下错误页——用户看到的就是
-    // 「打开应用的一瞬间出现打不开本地数据」。
-    if (vs == VaultState.locked) {
+    // 自动重试期间显示进度，失败后必须露出重试和备份恢复入口。
+    if (vs == VaultState.locked && state.busy) {
       return Scaffold(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         body: const Center(
@@ -302,6 +296,12 @@ class _WelcomePageState extends State<WelcomePage> {
                             style: const TextStyle(fontSize: 14),
                           ),
                   ),
+                  TextButton(
+                    onPressed: (_busy || !_readToBottom)
+                        ? null
+                        : () => _importBackup(state),
+                    child: const Text('从备份恢复'),
+                  ),
                 ],
               ),
             ),
@@ -411,77 +411,11 @@ class _WelcomePageState extends State<WelcomePage> {
   }
 
   Future<void> _importBackup(AppState state) async {
-    final dir = state.dataDir;
-    if (dir == null) return;
-    final files = <File>[];
-    try {
-      for (final e in dir.listSync()) {
-        if (e is File &&
-            (e.path.endsWith('.json') || e.path.endsWith('.bak.json'))) {
-          files.add(e);
-        }
-      }
-    } catch (_) {
-      // 最佳努力：欢迎页的探测失败不阻塞进入，忽略。
-    }
-
-    if (files.isEmpty) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(const SnackBar(content: Text('数据目录下没有找到 .json 备份文件')));
-      }
-      return;
-    }
-
-    final chosen = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) => Container(
-        constraints: const BoxConstraints(maxHeight: 400),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-        ),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(left: 4, bottom: 10),
-              child: Text(
-                '选择备份文件',
-                style: AppTheme.title.copyWith(fontSize: 16),
-              ),
-            ),
-            ...files.map(
-              (f) => ListTile(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                leading: const Icon(Icons.description_outlined, size: 18),
-                title: Text(
-                  f.uri.pathSegments.last,
-                  style: AppTheme.body.copyWith(fontSize: 12.5),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                onTap: () => Navigator.of(sheetContext).pop(f.path),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    if (chosen == null || !mounted) return;
     setState(() => _busy = true);
-    final ok = await state.importBackup(chosen);
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (!ok) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('导入失败：文件格式不正确')));
+    try {
+      await restoreBackup(context, state);
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 

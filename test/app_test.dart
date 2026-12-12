@@ -18,6 +18,7 @@ import 'package:gridnova_campus/main.dart';
 import 'package:gridnova_campus/ui/sources_page.dart';
 import 'package:gridnova_campus/ui/state/app_state.dart';
 import 'package:gridnova_campus/ui/theme.dart';
+import 'package:gridnova_campus/ui/widgets/restore_backup.dart';
 
 /// 有限帧推进：避免 indeterminate 进度条让 pumpAndSettle 永远等不到静止。
 Future<void> settle(WidgetTester tester, {int frames = 12}) async {
@@ -64,7 +65,7 @@ void main() {
     await settle(tester);
   }
 
-  testWidgets('首次启动显示创建主密码界面', (tester) async {
+  testWidgets('首次启动阅读说明后可创建数据或恢复备份', (tester) async {
     sizePhone(tester);
     final state = buildState();
     await tester.runAsync(() => state.init());
@@ -73,9 +74,56 @@ void main() {
 
     // 首次使用页现在合并了「关于」弹窗的说明，标题是必读提示。
     expect(find.text('开始前请读完这份说明，它关系到你的数据安全'), findsOneWidget);
-    // 首次创建需要两次输入。
     expect(find.text('不需要密码'), findsOneWidget);
     expect(find.text('这是什么'), findsOneWidget);
+    final restore = find.widgetWithText(TextButton, '从备份恢复');
+    expect(tester.widget<TextButton>(restore).enabled, isFalse);
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(0, -2200),
+    );
+    await settle(tester);
+    expect(tester.widget<TextButton>(restore).enabled, isTrue);
+  });
+
+  testWidgets('自动打开失败后显示恢复操作，避免一直加载', (tester) async {
+    sizePhone(tester);
+    final state = buildState();
+    await tester.runAsync(() async {
+      await File('${tempDir.path}/${Vault.fileName}').writeAsBytes([1, 2, 3]);
+      await state.init();
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AppState>.value(
+          value: state,
+          child: const GridNovaApp(),
+        ),
+      );
+      for (var i = 0; i < 100 && state.busy; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+    });
+    await settle(tester);
+    expect(find.text('打不开本地数据'), findsOneWidget);
+    expect(find.text('导入明文备份'), findsOneWidget);
+    expect(find.text('重新尝试打开'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets('恢复前显示记录数量，取消不会确认覆盖', (tester) async {
+    sizePhone(tester);
+    await tester.pumpWidget(const MaterialApp(home: Scaffold()));
+    final result = confirmRestore(
+      tester.element(find.byType(Scaffold)),
+      VaultDocument(
+        courses: [Course(id: 'c', semesterId: 's', name: '数学')],
+      ),
+    );
+    await settle(tester);
+    expect(find.textContaining('1 门课程'), findsOneWidget);
+    expect(find.textContaining('覆盖本机当前数据'), findsOneWidget);
+    await tester.tap(find.text('取消'));
+    await settle(tester);
+    expect(await result, isFalse);
   });
 
   testWidgets('创建保险库后进入课表主界面，底部导航齐全', (tester) async {

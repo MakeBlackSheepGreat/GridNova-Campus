@@ -186,7 +186,7 @@ class AppState extends ChangeNotifier {
     final repo = _repository;
     if (repo == null) return;
     if (!isAuthenticated) return; // 没登录就不必尝试
-    if (busy) return;
+    if (busy || _syncProgress != null) return;
 
     final now = DateTime.now();
     final sem = repo.semesterOf(now);
@@ -203,9 +203,9 @@ class AppState extends ChangeNotifier {
     repo.document.settings = repo.document.settings.copyWith(
       lastAutoSyncWeek: marker,
     );
-    await _vault?.save();
-
     try {
+      await _vault?.save();
+      if (!identical(repo, _repository)) return;
       await sync(full: false); // 轻量：只刷当前学期
     } catch (e) {
       debugPrint('[auto-sync] 静默同步失败: $e');
@@ -1905,7 +1905,7 @@ class AppState extends ChangeNotifier {
     CaptchaPrompt? onCaptcha,
     bool full = true,
   }) async {
-    if (_syncProgress != null) return null;
+    if (busy || _syncProgress != null) return null;
     final v = _vault;
     final repo = _repository;
     if (v == null || repo == null || !v.isUnlocked) {
@@ -1953,7 +1953,7 @@ class AppState extends ChangeNotifier {
     String sourceId, {
     CaptchaPrompt? onCaptcha,
   }) async {
-    if (_syncProgress != null) return null;
+    if (busy || _syncProgress != null) return null;
     final v = _vault;
     final repo = _repository;
     if (v == null || repo == null || !v.isUnlocked) return null;
@@ -2015,23 +2015,30 @@ class AppState extends ChangeNotifier {
   /// [path] 与 [text] 二选一：前者给有真实路径的平台用，
   /// 后者给 SAF 返回 content:// URI 的 Android 用。
   Future<bool> importBackup(String? path, {String? text}) async {
-    final ok = text != null
-        ? (await _vault?.importPlaintextText(text)) ?? false
-        : (await _vault?.importPlaintext(path!)) ?? false;
-    if (ok) {
-      final v = _vault;
-      if (v != null && v.document != null) {
-        _repository = Repository(v.document!);
-        _vaultState = VaultState.unlocked;
-        _ensureDefaults();
-        _lastSync = null;
-        browsing = BrowsingState();
-        _selectedWeek = currentWeek;
-        await rescheduleReminders();
-      }
-      notifyListeners();
+    if (busy || _syncProgress != null || (path == null && text == null)) {
+      return false;
     }
-    return ok;
+    _setBusy(true);
+    try {
+      final ok = text != null
+          ? (await _vault?.importPlaintextText(text)) ?? false
+          : (await _vault?.importPlaintext(path!)) ?? false;
+      if (ok) {
+        final v = _vault;
+        if (v != null && v.document != null) {
+          _repository = Repository(v.document!);
+          _vaultState = VaultState.unlocked;
+          _ensureDefaults();
+          _lastSync = null;
+          browsing = BrowsingState();
+          _selectedWeek = currentWeek;
+          await rescheduleReminders();
+        }
+      }
+      return ok;
+    } finally {
+      _setBusy(false);
+    }
   }
 
   Future<void> destroyVault() async {

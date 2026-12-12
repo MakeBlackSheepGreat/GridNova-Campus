@@ -2,7 +2,6 @@
 library;
 
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -28,6 +27,7 @@ import 'breakpoints.dart';
 import '../core/app_version.dart';
 import 'theme.dart';
 import 'widgets/glass.dart';
+import 'widgets/restore_backup.dart';
 import 'widgets/about_dialog.dart';
 import 'widgets/empty_state.dart';
 import 'plan_page.dart';
@@ -294,7 +294,7 @@ class SettingsPage extends StatelessWidget {
               icon: Icons.restore_rounded,
               title: '从备份恢复',
               subtitle: '导入后用本机密钥重新加密',
-              onTap: () => _importBackup(context, state),
+              onTap: () => restoreBackup(context, state),
             ),
             _Divider(),
             _Tile(
@@ -452,35 +452,6 @@ class SettingsPage extends StatelessWidget {
     if (saved == null) return;
     if (context.mounted) {
       _toast(context, '已导出 $name');
-    }
-  }
-
-  Future<void> _importBackup(BuildContext context, AppState state) async {
-    // 从系统文件选择器挑，而不是扫应用私有目录。
-    //
-    // 之前扫 dataDir 里的 .json，但导出也写在那里——两边都只在
-    // 应用自己的沙盒里打转，用户换个手机根本拿不到文件。
-    // 顺带那段提示文案写的是「没有找到 .sbk 备份文件」，
-    // 而代码筛的是 .json，文案与实现也对不上。
-    final picked = await FilePicker.pickFile(
-      dialogTitle: '选择备份文件',
-      type: FileType.any,
-    );
-    final path = picked?.path;
-    if (path == null) return;
-
-    String text;
-    try {
-      text = await File(path).readAsString();
-    } catch (e) {
-      if (context.mounted) _toast(context, '读不了这个文件：$e');
-      return;
-    }
-
-    if (!context.mounted) return;
-    final ok = await state.importBackupText(text);
-    if (context.mounted) {
-      _toast(context, ok ? '已恢复，数据已用本机密钥重新加密' : '备份格式不对，未能恢复');
     }
   }
 
