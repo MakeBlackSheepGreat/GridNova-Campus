@@ -123,7 +123,7 @@
 
 ```bash
 flutter pub get
-flutter test          # 169 个测试
+flutter test          # 运行全部 Flutter 测试
 flutter build apk --release --target-platform android-arm64
 ```
 
