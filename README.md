@@ -15,7 +15,7 @@
 [![Release](https://img.shields.io/github/v/release/MakeBlackSheepGreat/GridNova-Campus?style=flat-square&color=4C8DFF)](https://github.com/MakeBlackSheepGreat/GridNova-Campus/releases)
 [![Flutter](https://img.shields.io/badge/Flutter-3.41.5-02569B?style=flat-square&logo=flutter)](https://flutter.dev)
 [![License](https://img.shields.io/badge/License-MIT-3FCF8E?style=flat-square)](LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-295%20passed-3FCF8E?style=flat-square)]()
+[![Campus Checks](https://github.com/MakeBlackSheepGreat/GridNova-Campus/actions/workflows/campus-checks.yml/badge.svg?branch=codex%2Fcampus-schedule-reliability)](https://github.com/MakeBlackSheepGreat/GridNova-Campus/actions/workflows/campus-checks.yml?query=branch%3Acodex%2Fcampus-schedule-reliability)
 
 </div>
 

@@ -69,16 +69,21 @@ object ReminderScheduler {
             val subText = intent.getStringExtra("subText")
             val id = intent.getIntExtra("id", 0)
 
-            NotifyChannels.ensure(context)
-            val n = NotifyBuilder.build(
-                context = context,
-                channel = channel,
-                title = title,
-                body = body,
-                subText = subText,
-            )
-            NotifyBuilder.show(context, id, n)
-            advance(context, id)
+            try {
+                NotifyChannels.ensure(context)
+                val notification = NotifyBuilder.build(
+                    context = context,
+                    channel = channel,
+                    title = title,
+                    body = body,
+                    subText = subText,
+                )
+                NotifyBuilder.show(context, id, notification)
+            } catch (e: Exception) {
+                android.util.Log.e("GridNova", "Failed to show reminder", e)
+            } finally {
+                advance(context, id)
+            }
         }
     }
 
@@ -173,7 +178,7 @@ object ReminderScheduler {
     private fun cancelScheduled(context: Context) {
         val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
             ?: return
-        for (r in loadPayload(context).take(WINDOW)) {
+        for (r in loadPayload(context)) {
             try {
                 am.cancel(pendingIntent(context, r))
             } catch (e: Exception) {
