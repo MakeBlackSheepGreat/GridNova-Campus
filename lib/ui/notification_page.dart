@@ -491,13 +491,17 @@ class _BodyState extends State<_Body> {
 
     final n = await PlatformBridge.exportCalendar(events);
     if (!context.mounted) return;
-    if (n < 0) {
-      _toast(context, '没有日历权限，无法导出');
+    if (n <= 0) {
+      _toast(context, switch (n) {
+        -1 => '没有日历权限，无法导出',
+        -2 => '部分日历事件写入失败，请检查系统日历并重试',
+        _ => events.isEmpty ? '当前学期没有可导出的课程' : '日历未写入，请检查系统日历',
+      });
       return;
     }
     await s.updateInteraction(calendarExportEnabled: true);
     if (!context.mounted) return;
-    _toast(context, '已导出 $n 个课程到日历');
+    _toast(context, '已写入 $n 条日历事件');
   }
 
   /// 两个 HH:mm 之间差多少分钟。

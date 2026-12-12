@@ -10,6 +10,7 @@ import android.util.Log
 import androidx.annotation.VisibleForTesting
 import androidx.core.content.ContextCompat
 import org.json.JSONArray
+import java.util.Calendar
 import java.util.TimeZone
 
 /**
@@ -37,6 +38,24 @@ object CalendarExporter {
         val weeks: List<Int>,
     )
 
+    internal data class CalendarRow(val event: CourseEvent, val start: Long, val rule: String?)
+
+    // firstStartMillis corresponds to the earliest week. Use local calendar days
+    // so each occurrence keeps its wall-clock time across offset changes.
+    internal fun rows(event: CourseEvent, zone: TimeZone): List<CalendarRow> {
+        val weeks = event.weeks.distinct().sorted()
+        if (weeks.isEmpty() || weeks.first() < 1 || event.durationMinutes <= 0) return emptyList()
+        val rule = if (weeks.size > 1) buildRRule(weeks) else null
+        if (rule != null) return listOf(CalendarRow(event, event.firstStartMillis, rule))
+        return weeks.map { week ->
+            val start = Calendar.getInstance(zone).apply {
+                timeInMillis = event.firstStartMillis
+                add(Calendar.DATE, 7 * (week - weeks.first()))
+            }
+            CalendarRow(event, start.timeInMillis, null)
+        }
+    }
+
     fun hasPermission(context: Context): Boolean {
         val read = ContextCompat.checkSelfPermission(
             context, Manifest.permission.READ_CALENDAR
@@ -55,11 +74,14 @@ object CalendarExporter {
     fun export(context: Context, events: List<CourseEvent>): Int {
         if (!hasPermission(context)) return -1
 
+        val zone = TimeZone.getDefault()
+        val entries = events.flatMap { rows(it, zone) }
+        if (entries.isEmpty()) return 0
         val resolver = context.contentResolver
         deleteOurCalendar(context)
 
         // 1. 创建日历
-        val tz = TimeZone.getDefault().id
+        val tz = zone.id
         val calValues = ContentValues().apply {
             put(CalendarContract.Calendars.ACCOUNT_NAME, ACCOUNT)
             put(CalendarContract.Calendars.ACCOUNT_TYPE, CalendarContract.ACCOUNT_TYPE_LOCAL)
@@ -84,23 +106,21 @@ object CalendarExporter {
 
         // 2. 写入事件
         var written = 0
-        for (ev in events) {
-            if (ev.weeks.isEmpty()) continue
-
-            // 用 RRULE 按周重复，只写一条事件而不是每周一条。
-            // 这样日历里干净，用户改时间也只改一处。
-            val rrule = buildRRule(ev.weeks)
+        for ((ev, start, rrule) in entries) {
             val values = ContentValues().apply {
                 put(CalendarContract.Events.CALENDAR_ID, calId)
                 put(CalendarContract.Events.TITLE, ev.courseName)
-                put(CalendarContract.Events.DTSTART, ev.firstStartMillis)
-                put(CalendarContract.Events.DURATION,
-                    "P${ev.durationMinutes}M")
+                put(CalendarContract.Events.DTSTART, start)
+                if (rrule == null) {
+                    put(CalendarContract.Events.DTEND, start + ev.durationMinutes * 60_000L)
+                } else {
+                    put(CalendarContract.Events.DURATION, "PT${ev.durationMinutes}M")
+                    put(CalendarContract.Events.RRULE, rrule)
+                }
                 put(CalendarContract.Events.EVENT_TIMEZONE, tz)
                 put(CalendarContract.Events.EVENT_LOCATION, ev.location ?: "")
                 put(CalendarContract.Events.DESCRIPTION,
                     ev.teacher?.let { "教师：$it" } ?: "")
-                if (rrule != null) put(CalendarContract.Events.RRULE, rrule)
                 put(CalendarContract.Events.HAS_ALARM, 0)
             }
             try {
@@ -111,7 +131,7 @@ object CalendarExporter {
                 Log.w(TAG, "写入事件失败: ${ev.courseName}", e)
             }
         }
-        return written
+        return if (written == entries.size) written else -2
     }
 
     /** 删除我们自己创建的日历（连带全部事件）。 */

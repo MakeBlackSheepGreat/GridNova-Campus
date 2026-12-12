@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.TimeZone
 
 /**
  * CalendarExporter 的纯逻辑测试。
@@ -16,6 +17,24 @@ import org.junit.Test
  *     判断错了，课表在系统日历里就会错位。
  */
 class CalendarExporterTest {
+    private val zone = TimeZone.getTimeZone("Asia/Shanghai")
+    private val sample = CalendarExporter.CourseEvent("实验", null, null, 1700000000000L, 90, listOf(8, 6, 8))
+
+    @Test
+    fun `隔周课程只写实际周且不重复`() {
+        val rows = CalendarExporter.rows(sample, zone)
+        assertEquals(listOf(sample.firstStartMillis, sample.firstStartMillis + 14 * 86400000L), rows.map { it.start })
+        assertTrue(rows.all { it.rule == null })
+    }
+
+    @Test
+    fun `连续周保持单条重复事件 单周使用独立事件 空周不写入`() {
+        fun plan(vararg weeks: Int) = CalendarExporter.rows(sample.copy(weeks = weeks.toList()), zone)
+        assertEquals("FREQ=WEEKLY;COUNT=3", plan(7, 6, 8).single().rule)
+        assertNull(plan(6).single().rule)
+        assertTrue(plan().isEmpty())
+    }
+
 
     // ── parseEvents ──────────────────────────────────────────
 
