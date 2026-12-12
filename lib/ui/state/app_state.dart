@@ -631,7 +631,6 @@ class AppState extends ChangeNotifier {
       buildServer: () => CalendarMcpServer(
         repository: () => repo,
         schedule: () => repo.document.settings.schedule,
-        semester: () => repo.activeSemester,
         onChanged: () async {
           notifyListeners();
           await _vault?.save();
@@ -733,9 +732,8 @@ class AppState extends ChangeNotifier {
     );
 
     repo.invalidateIndex();
-    // 上课时间和地点都变了，提醒必须重排，否则会按旧时间响。
-    await rescheduleReminders();
     await _vault?.save();
+    await rescheduleReminders();
     notifyListeners();
   }
 
@@ -771,8 +769,8 @@ class AppState extends ChangeNotifier {
       (x) => x.semesterId == adjusted.semesterId && x.adjustedFrom == key,
     );
     repo.invalidateIndex();
-    await rescheduleReminders();
     await _vault?.save();
+    await rescheduleReminders();
     notifyListeners();
   }
 
@@ -1416,11 +1414,27 @@ class AppState extends ChangeNotifier {
     return _repository?.sessionsAt(sem.id, _selectedWeek, weekday) ?? const [];
   }
 
-  /// 当天全部课程（用于"今日"视图）。
-  List<CourseSession> get todaySessions {
-    final now = DateTime.now();
-    // Dart 的 weekday: 周一=1 .. 周日=7。
-    return sessionsAt(now.weekday);
+  List<CourseSession> get todaySessions =>
+      repository?.sessionsOn(DateTime.now()) ?? const [];
+
+  List<UpcomingClass> remainingClassesToday(DateTime now) {
+    final repo = repository;
+    final sem = repo?.semesterOf(now);
+    if (repo == null || sem == null) return const [];
+    final result = <UpcomingClass>[];
+    for (final session in repo.sessionsOn(now)) {
+      final course = repo.courseById(session.courseId);
+      final start = repo.startOfSession(now, session);
+      if (course == null || start == null || !start.isAfter(now)) continue;
+      result.add((
+        course: course,
+        session: session,
+        semester: sem,
+        week: sem.weekOf(now),
+        startsAt: start,
+      ));
+    }
+    return result..sort((a, b) => a.startsAt.compareTo(b.startsAt));
   }
 
   Course? courseOf(CourseSession session) =>
@@ -1428,7 +1442,7 @@ class AppState extends ChangeNotifier {
 
   /// 从所有已缓存学期找最近一次开课，同一时间的冲突课一起展示。
   List<UpcomingClass> nextClasses({DateTime? now}) {
-    final repo = _repository;
+    final repo = repository;
     if (repo == null) return const [];
     final current = now ?? DateTime.now();
     final next = <UpcomingClass>[];
@@ -1446,13 +1460,7 @@ class AppState extends ChangeNotifier {
           final start = repo.startOfSession(day, session);
           if (start == null || !start.isAfter(current)) continue;
           if (next.isEmpty || start.isBefore(next.first.startsAt)) next.clear();
-          if ((next.isEmpty || start == next.first.startsAt) &&
-              !next.any(
-                (item) =>
-                    item.course.name == course.name &&
-                    item.session.endSlot == session.endSlot &&
-                    item.session.location == session.location,
-              )) {
+          if (next.isEmpty || start == next.first.startsAt) {
             next.add((
               course: course,
               session: session,
@@ -1630,6 +1638,12 @@ class AppState extends ChangeNotifier {
     final sem = semester;
     if (sem == null) return null;
     return _repository?.weekOn(sem);
+  }
+
+  bool canReturnToToday(int week) {
+    final today = _semesterOfToday;
+    return today != null &&
+        (today.id != semester?.id || week != realWeekInActiveSemester);
   }
 
   /// 回到「本周」。

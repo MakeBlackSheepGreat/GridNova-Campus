@@ -304,7 +304,7 @@ class CourseColors {
         return AppTheme.isDark
             ? Color.alphaBlend(base.withValues(alpha: 0.62), Colors.white)
             : Color.alphaBlend(
-                base.withValues(alpha: 0.82),
+                base.withValues(alpha: 0.53),
                 const Color(0xFF0E1014),
               );
     }
@@ -665,7 +665,7 @@ class AppTheme {
     textTertiary = dark
         ? Color.alphaBlend(s.onSurfaceVariant.withValues(alpha: 0.7), s.surface)
         : Color.alphaBlend(
-            s.onSurfaceVariant.withValues(alpha: 0.75),
+            s.onSurfaceVariant.withValues(alpha: 0.92),
             s.surface,
           );
     accent = s.primary;

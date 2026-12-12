@@ -107,7 +107,7 @@ class _WeekHeaderState extends State<WeekHeader> {
       children: [
         // ── 第一行 ──────────────────────────────────────────
         SizedBox(
-          height: 38,
+          height: 48,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Row(
@@ -146,7 +146,7 @@ class _WeekHeaderState extends State<WeekHeader> {
                   TextButton(
                     onPressed: widget.onNextClass,
                     style: TextButton.styleFrom(
-                      minimumSize: const Size(48, 38),
+                      minimumSize: const Size(48, 48),
                       padding: const EdgeInsets.symmetric(horizontal: 6),
                       foregroundColor: AppTheme.accent,
                       textStyle: const TextStyle(
@@ -447,7 +447,7 @@ class _HeaderIconButton extends StatelessWidget {
     tooltip: tooltip,
     onPressed: onTap,
     icon: Icon(icon, size: 19, color: AppTheme.textSecondary),
-    constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+    constraints: const BoxConstraints.tightFor(width: 48, height: 48),
     padding: EdgeInsets.zero,
     style: IconButton.styleFrom(
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,

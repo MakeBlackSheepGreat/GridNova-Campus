@@ -16,7 +16,11 @@ Adjustment? parseAdjustment(String? key) {
 
 /// Keep the original records intact so a sync or undo can restore them.
 /// Resolve each original occurrence once, then group occurrences for export.
-List<CourseSession> resolveSchedule(List<CourseSession> raw, int totalWeeks) {
+List<CourseSession> resolveSchedule(
+  List<CourseSession> raw,
+  int totalWeeks,
+  Course? Function(String) courseById,
+) {
   final rules = <String, List<(CourseSession, Adjustment)>>{};
   for (final row in raw) {
     final rule = parseAdjustment(row.adjustedFrom);
@@ -28,9 +32,15 @@ List<CourseSession> resolveSchedule(List<CourseSession> raw, int totalWeeks) {
       return b.$2.week.compareTo(a.$2.week);
     });
   }
+  // Pair equivalent school records per week before applying adjustments. A
+  // locally moved copy takes precedence over its unmodified counterpart.
+  final originals =
+      <(int, String, int, int, int, String, String, String), CourseSession>{};
   final occurrences = <CourseSession, Set<int>>{};
   for (final row in raw) {
     if (row.adjustedFrom != null) continue;
+    final course = courseById(row.courseId);
+    final source = row.provenance?.sourceId ?? course?.provenance?.sourceId;
     for (var week = 1; week <= totalWeeks; week++) {
       if (!row.inWeek(week)) continue;
       var effective = row;
@@ -49,11 +59,32 @@ List<CourseSession> resolveSchedule(List<CourseSession> raw, int totalWeeks) {
         if (choice == null) break;
         effective = choice.$1;
       }
+      if (course != null && source != null && source != 'custom') {
+        final key = (
+          week,
+          course.name.trim(),
+          row.weekday,
+          row.startSlot,
+          row.endSlot,
+          row.location?.trim() ?? '',
+          (row.teacher ?? course.teacher)?.trim() ?? '',
+          row.topic?.trim() ?? '',
+        );
+        final previous = originals[key];
+        if (previous != null) {
+          if (effective.adjustedFrom == null) continue;
+          if (previous.adjustedFrom == null) {
+            occurrences[previous]?.remove(week);
+          }
+        }
+        originals[key] = effective;
+      }
       (occurrences[effective] ??= <int>{}).add(week);
     }
   }
   final result = [
-    for (final e in occurrences.entries) e.key.copyWith(weeks: e.value),
+    for (final e in occurrences.entries)
+      if (e.value.isNotEmpty) e.key.copyWith(weeks: e.value),
   ];
   result.sort(
     (a, b) => a.weekday == b.weekday

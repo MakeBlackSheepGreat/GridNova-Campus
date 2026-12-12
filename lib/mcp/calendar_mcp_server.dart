@@ -31,7 +31,6 @@ class CalendarMcpServer {
   CalendarMcpServer({
     required this.repository,
     required this.schedule,
-    required this.semester,
     required this.onChanged,
   });
 
@@ -40,9 +39,6 @@ class CalendarMcpServer {
 
   /// 作息表，算空闲时段要用。
   final Schedule Function() schedule;
-
-  /// 当前学期，用来把课程也算进「忙」的时间。
-  final Semester? Function() semester;
 
   /// 数据被改动后的回调（落盘 + 通知 UI 刷新）。
   final Future<void> Function() onChanged;
@@ -266,23 +262,14 @@ class CalendarMcpServer {
         final busy = <({DateTime from, DateTime to, String label})>[];
 
         // 课程
-        final sem = semester();
         final repo = repository();
-        if (sem != null) {
-          final week = sem.weekOf(day);
-          if (week > 0 && week <= sem.totalWeeks) {
-            for (final session in repo.effectiveSessions(sem.id)) {
-              if (session.weekday != day.weekday) continue;
-              if (!session.inWeek(week)) continue;
-              final course = repo.courseById(session.courseId);
-              final a = schedule().slotAt(session.startSlot);
-              final b = schedule().slotAt(session.endSlot);
-              final from = _at(day, a.start);
-              final to = _at(day, b.end);
-              if (from == null || to == null) continue;
-              busy.add((from: from, to: to, label: course?.name ?? '课程'));
-            }
-          }
+        for (final session in repo.sessionsOn(day)) {
+          final course = repo.courseById(session.courseId);
+          final from = repo.startOfSession(day, session);
+          if (from == null) continue;
+          final to = _at(day, schedule().slotAt(session.endSlot).end);
+          if (to == null) continue;
+          busy.add((from: from, to: to, label: course?.name ?? '课程'));
         }
 
         // 日程

@@ -35,7 +35,6 @@ void main() {
     server = CalendarMcpServer(
       repository: () => repo,
       schedule: () => repo.document.settings.schedule,
-      semester: () => repo.activeSemester,
       onChanged: () async {},
     );
   });

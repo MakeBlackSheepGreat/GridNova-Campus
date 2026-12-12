@@ -16,6 +16,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../data/models.dart';
+import '../data/repository.dart';
 
 import '../core/campus_time.dart';
 import 'state/app_state.dart';
@@ -36,6 +37,13 @@ import 'timetable_cards.dart';
 import 'timetable_grid.dart';
 import 'widgets/week_header.dart';
 import 'session_edit_sheet.dart';
+
+String timeUntilClass(DateTime start, DateTime now) {
+  final minutes = (start.difference(now).inMilliseconds / 60000).ceil();
+  if (minutes <= 0) return '已开始';
+  final days = minutes ~/ 1440, hours = minutes ~/ 60 % 24, rest = minutes % 60;
+  return '距上课还有 ${[if (days > 0) '$days 天', if (hours > 0) '$hours 小时', if (rest > 0) '$rest 分钟'].join(' ')}';
+}
 
 /// 课表右侧留白。
 ///
@@ -303,7 +311,7 @@ class _TimetablePageState extends State<TimetablePage>
     // 60px 左右，8px 占比超过 13%，差异非常显眼。
     //
     // 现在所有节次严格等分，分带靠 GridBackground 里那条**加深的虚线**
-    // 表达（第 4、8 节后透明度 0.55，其余 0.32），视觉上依然能看出
+    // 表达（第 4、8 节后透明度 0.55，其余 0.38），视觉上依然能看出
     // 上午/下午/晚上的分界，但格子高度完全一致。
     const bandGap = 0.0;
 
@@ -363,7 +371,7 @@ class _TimetablePageState extends State<TimetablePage>
                   child: WeekHeader(
                     semester: semester,
                     week: week,
-                    currentWeek: state.currentWeek,
+                    currentWeek: state.realWeekInActiveSemester ?? 0,
                     totalWeeks: state.totalWeeks,
                     onWeekSelected: (w) => _jumpTo(w, state),
                     onPrev: () => _jumpTo(week - 1, state),
@@ -393,10 +401,7 @@ class _TimetablePageState extends State<TimetablePage>
                     SizedBox(
                       width: gutterWidth,
                       child: _TodayChip(
-                        show:
-                            week !=
-                            (state.realWeekInActiveSemester ??
-                                state.currentWeek),
+                        show: state.canReturnToToday(week),
                         onTap: () => _goToToday(state),
                       ),
                     ),
@@ -546,7 +551,12 @@ class _TimetablePageState extends State<TimetablePage>
 
   /// 查看下一次上课安排，确认后才跳转到对应周。
   Future<void> _showNextClass(AppState state) async {
-    final next = state.nextClasses();
+    final now = DateTime.now();
+    final next = state.nextClasses(now: now);
+    final today = state.remainingClassesToday(now);
+    final later = today.where(
+      (item) => next.isEmpty || item.startsAt.isAfter(next.first.startsAt),
+    );
     final repo = state.repository;
     if (repo == null) return;
     final showWeek = await showModalBottomSheet<bool>(
@@ -559,6 +569,11 @@ class _TimetablePageState extends State<TimetablePage>
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
           children: [
             Text('下一节课', style: AppTheme.titleLarge),
+            if (next.isNotEmpty)
+              Text(
+                timeUntilClass(next.first.startsAt, now),
+                style: AppTheme.body.copyWith(color: AppTheme.accent),
+              ),
             const SizedBox(height: 12),
             if (next.isEmpty) const Text('已保存的课表中，暂时没有尚未开始的课程。'),
             if (next.length > 1)
@@ -582,6 +597,18 @@ class _TimetablePageState extends State<TimetablePage>
               if (item.session.adjustedFrom != null) const Text('已按本地调课调整'),
               const SizedBox(height: 16),
             ],
+            Text(
+              today.isEmpty ? '今天没有待上课程' : '今天还剩 ${today.length} 门课',
+              style: AppTheme.title,
+            ),
+            for (final item in later)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  '${repo.schedule.slotAt(item.session.startSlot).start}  ${item.course.name} · ${item.session.location ?? '教室待定'}',
+                ),
+              ),
+            const SizedBox(height: 12),
             if (next.isNotEmpty)
               FilledButton(
                 onPressed: () => Navigator.pop(context, true),
@@ -623,6 +650,18 @@ class _TimetablePageState extends State<TimetablePage>
     return wd - 1;
   }
 
+  List<CourseSession> _visibleSessions(AppState state, int week, int day) {
+    final sessions = state.sessionsAtWeek(week, day);
+    if (!state.showCustomCoursesOnly) return sessions;
+    return sessions
+        .where(
+          (s) =>
+              state.courseOf(s)?.provenance?.sourceId ==
+              Repository.customSourceId,
+        )
+        .toList();
+  }
+
   List<Widget> _buildBlocks({
     required AppState state,
     required Schedule schedule,
@@ -635,16 +674,7 @@ class _TimetablePageState extends State<TimetablePage>
     final blocks = <Widget>[];
     final colWidth = totalWidth / days;
     for (var day = 1; day <= days; day++) {
-      // 按「课程名 + 节次」去重。
-      //
-      // 学校几套教务系统会各自返回同一门课（新教务和老教务都有课表），
-      // 数据层用 sourceId 区分来源，所以同一条课会有多条记录。
-      // 显示时必须合成一条，否则一个格子被切成三四条窄缝，课程名只能竖排。
-      final seen = <String>{};
-      final sessions = state.sessionsAtWeek(week, day).where((s) {
-        final name = state.courseOf(s)?.name ?? s.courseId;
-        return seen.add('$name|${s.startSlot}|${s.endSlot}');
-      }).toList();
+      final sessions = _visibleSessions(state, week, day);
       // 同一格多门课时横向切分。
       final grouped = _groupBySlot(sessions);
       for (final group in grouped) {
@@ -686,7 +716,13 @@ class _TimetablePageState extends State<TimetablePage>
         //
         // 上下分栏保住整列宽度，文字能横排；代价是高度减半，
         // 但课表格子本来就是「高度富裕、宽度紧张」，这个交换划算。
-        final clash = _hasEventClash(state, week, day, schedule);
+        final clash = _hasEventClash(
+          state,
+          week,
+          day,
+          schedule,
+          group.sessions,
+        );
         final left = (day - 1) * colWidth + gap;
         final width = colWidth - gap * 2;
         final height = clash ? fullHeight / 2 - 1 : fullHeight;
@@ -802,7 +838,7 @@ class _TimetablePageState extends State<TimetablePage>
           // 判断这个日程是否与当天某节课时间重叠。
           //
           // 重叠时日程块会盖住课程块，边框加粗提示「这里撞课了」。
-          final daySessions = state.sessionsAtWeek(week, day);
+          final daySessions = _visibleSessions(state, week, day);
           final overlap = daySessions.any((s) {
             final cs = schedule.slotAt(s.startSlot);
             final ce = schedule.slotAt(s.endSlot);
@@ -854,11 +890,16 @@ class _TimetablePageState extends State<TimetablePage>
   ///
   /// 课程块要知道「要不要收窄」，得先问日程。判据和日程块自己算
   /// overlap 时完全一致：按分钟区间求交。
-  bool _hasEventClash(AppState state, int week, int day, Schedule schedule) {
+  bool _hasEventClash(
+    AppState state,
+    int week,
+    int day,
+    Schedule schedule,
+    List<CourseSession> sessions,
+  ) {
     final sem = state.semester;
     if (sem == null) return false;
     final dayDate = sem.dateOf(week, day);
-    final sessions = state.sessionsAtWeek(week, day);
     if (sessions.isEmpty) return false;
 
     for (final ev in state.calendarEvents) {
@@ -1327,7 +1368,7 @@ class _WeekPage extends StatelessWidget {
                             bandGap: bandGap,
                             todayColumn: todayColumn,
                             week: week,
-                            currentWeek: state.currentWeek,
+                            currentWeek: state.realWeekInActiveSemester ?? 0,
                           ),
                         ),
                         // buildBlocks 现在拿到的是真实宽度（见上面 realWidth）

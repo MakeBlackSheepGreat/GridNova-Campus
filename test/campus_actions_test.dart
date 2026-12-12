@@ -45,6 +45,13 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    for (final button in [
+      find.byType(IconButton).first,
+      find.widgetWithText(TextButton, '下节课'),
+    ]) {
+      expect(tester.getSize(button).width, greaterThanOrEqualTo(48));
+      expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+    }
     await tester.tap(find.text('下节课'));
     expect(next, isTrue);
     await tester.tap(find.byTooltip('切换学期'));

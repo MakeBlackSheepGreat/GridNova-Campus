@@ -196,7 +196,7 @@ class MiniBlock extends StatelessWidget {
               style: TextStyle(
                 fontSize: locationFontSize,
                 height: 1.2,
-                color: colors.text.withValues(alpha: 0.75),
+                color: colors.text,
               ),
             ),
         ],
@@ -407,7 +407,7 @@ class CourseBlock extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: nameSize * 0.85,
                                 height: 1.25,
-                                color: colors.text.withValues(alpha: 0.72),
+                                color: colors.text,
                               ),
                             ),
                           if (showLoc && locationOnOwnLine) ...[
@@ -430,7 +430,7 @@ class CourseBlock extends StatelessWidget {
                                   style: TextStyle(
                                     fontSize: locSize,
                                     height: 1.25,
-                                    color: colors.text.withValues(alpha: 0.72),
+                                    color: colors.text,
                                   ),
                                 ),
                               ),

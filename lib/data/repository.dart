@@ -110,10 +110,10 @@ class Repository {
   List<CourseSession> effectiveSessions(String semesterId) {
     final sem = _doc.semesters.where((s) => s.id == semesterId).firstOrNull;
     if (sem == null) return sessionsOf(semesterId);
-    return _resolved.putIfAbsent((
-      semesterId,
-      sem.totalWeeks,
-    ), () => resolveSchedule(sessionsOf(semesterId), sem.totalWeeks));
+    return _resolved.putIfAbsent(
+      (semesterId, sem.totalWeeks),
+      () => resolveSchedule(sessionsOf(semesterId), sem.totalWeeks, courseById),
+    );
   }
 
   List<GradeRecord> gradesOf(String semesterId) =>
@@ -137,6 +137,13 @@ class Repository {
       if (s.inWeek(week)) out.add(s);
     }
     return out;
+  }
+
+  /// 按实际日期取课，不受浏览学期、周次或显示筛选影响。
+  List<CourseSession> sessionsOn(DateTime date) {
+    final sem = semesterOf(date);
+    if (sem == null) return const [];
+    return sessionsAt(sem.id, sem.weekOf(date), date.weekday);
   }
 
   /// 自定义课程的来源标识。
