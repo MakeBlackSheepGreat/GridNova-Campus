@@ -49,7 +49,8 @@ class WeekdayBar extends StatelessWidget {
               Expanded(
                 child: DayCell(
                   label: _names[i],
-                  date: showDate ? semester?.dateOf(week, i + 1) : null,
+                  showDate: showDate,
+                  date: semester?.dateOf(week, i + 1),
                   today: today,
                 ),
               )
@@ -58,7 +59,8 @@ class WeekdayBar extends StatelessWidget {
                 width: columnWidth,
                 child: DayCell(
                   label: _names[i],
-                  date: showDate ? semester?.dateOf(week, i + 1) : null,
+                  showDate: showDate,
+                  date: semester?.dateOf(week, i + 1),
                   today: today,
                 ),
               ),
@@ -72,11 +74,13 @@ class DayCell extends StatelessWidget {
   const DayCell({
     super.key,
     required this.label,
+    this.showDate = true,
     this.date,
     required this.today,
   });
 
   final String label;
+  final bool showDate;
   final DateTime? date;
   final DateTime today;
 
@@ -111,7 +115,7 @@ class DayCell extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          label,
+          !showDate && holiday != null ? '$label 休' : label,
           maxLines: 1,
           style: AppTheme.caption.copyWith(
             color: mainColor,
@@ -122,35 +126,39 @@ class DayCell extends StatelessWidget {
             height: 1.05,
           ),
         ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              date == null ? '--' : '${date!.month}/${date!.day}',
-              maxLines: 1,
-              style: TextStyle(
-                fontSize: 9.5,
-                height: 1.1,
-                fontWeight: isToday || holiday != null
-                    ? FontWeight.w700
-                    : FontWeight.w500,
-                color: subColor,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-            if (holiday != null)
-              Text(
-                '休',
-                style: TextStyle(
-                  fontSize: 7.5,
-                  height: 1.1,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.danger,
+        if (showDate)
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  date == null ? '--' : '${date!.month}/${date!.day}',
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    height: 1.1,
+                    fontWeight: isToday || holiday != null
+                        ? FontWeight.w700
+                        : FontWeight.w500,
+                    color: subColor,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
-              ),
-          ],
-        ),
+                if (holiday != null)
+                  Text(
+                    '休',
+                    style: TextStyle(
+                      fontSize: 7.5,
+                      height: 1.1,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.danger,
+                    ),
+                  ),
+              ],
+            ),
+          ),
       ],
     );
   }

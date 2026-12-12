@@ -401,6 +401,7 @@ class _TimetablePageState extends State<TimetablePage>
                     ),
                     Expanded(
                       child: WeekdayBar(
+                        showDate: state.showDateInWeekRow,
                         week: week,
                         semester: semester,
                         days: days,
@@ -508,7 +509,6 @@ class _TimetablePageState extends State<TimetablePage>
 
                       slotCount: schedule.slotCount,
                       showTimeInGutter: state.showTimeInGutter,
-                      showDateInWeekRow: state.showDateInWeekRow,
                       bgPath: state.backgroundImagePath,
                       bgOpacity: state.backgroundImageOpacity,
                       bgBlur: state.backgroundImageBlur,
@@ -1128,7 +1128,6 @@ class _WeekPage extends StatelessWidget {
 
     required this.slotCount,
     required this.showTimeInGutter,
-    required this.showDateInWeekRow,
     this.bgPath,
     this.bgOpacity = 0.18,
     this.bgBlur = 0.0,
@@ -1154,9 +1153,6 @@ class _WeekPage extends StatelessWidget {
   /// 时间列是否显示具体时间。
   final bool showTimeInGutter;
 
-  /// 星期栏是否显示具体日期。
-  final bool showDateInWeekRow;
-
   /// 课表背景图路径（null 表示不用）。
   final String? bgPath;
   final double bgOpacity;
@@ -1169,21 +1165,8 @@ class _WeekPage extends StatelessWidget {
   /// 点时间栏顶部「本周」时回到当前周。
   final VoidCallback? onToday;
 
-  /// 浮动底栏实际占的高度。
-  ///
-  /// 底栏不在 Scaffold 的槽位里，所以 LayoutBuilder 拿不到它，必须自己算。
-  ///
-  /// 80 是 M3 NavigationBar 的**内容高度**，但实际渲染还要加上
-  /// 图标上下的 padding 和文字标签，实测约 111（720x1612 @ 320dpi
-  /// 的设备上，底栏物理高 222px = 111 逻辑像素）。
-  ///
-  /// 之前按 80 算，少了 31px，12 节里有半节被底栏盖住——
-  /// 用户看到的就是「11-12 节的课程看不到了」。
-  double _bottomNavReserved(BuildContext context) {
-    // kBottomNavHeight 已包含手势条安全区（见 breakpoints.dart），
-    // 这里不能再加一次。
-    return kBottomNavHeight;
-  }
+  /// 浮动底栏占用空间，包含系统手势区与少量网格间距。
+  double _bottomNavReserved(BuildContext context) => bottomNavPadding(context);
 
   @override
   Widget build(BuildContext context) {

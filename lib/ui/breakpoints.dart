@@ -127,19 +127,14 @@ class ContentClamp extends StatelessWidget {
 /// bottomNavigationBar 槽位里——所以它**不参与布局**，页面必须
 /// 自己留出这块高度，否则列表最后一项会被盖住。
 ///
-/// 悬浮胶囊底栏占的垂直空间（**含**手势条安全区）。
-///
-/// 实测：在 720×1612 @320dpi 设备上，胶囊顶边在 y=1356 物理
-/// = 678 逻辑，屏幕高 806，所以它占了 128 逻辑像素。
-///
-/// 组成：NavigationBar 66 + 底部抬起 12 + 手势条 24 + 投影余量 26。
-/// 这里给 128，调用方不要再额外加 safeBottom。
-const double kBottomNavHeight = 128;
+/// 浮动胶囊的高度与离屏幕边缘的间距，不含系统安全区。
+const double kBottomNavHeight = 72;
 
-/// 列表底部应该留的 padding：底栏高度 + 系统手势条 + 视觉余量。
-///
-/// 直接用在 `ListView(padding: EdgeInsets.only(bottom: ...))` 里。
-double bottomNavPadding(BuildContext context) => kBottomNavHeight + 8;
+/// 页面列表在胶囊底栏下方留出的空间。大屏侧栏模式无需为底栏让位。
+double bottomNavPadding(BuildContext context) {
+  if (Breakpoint.of(context).useSideRail) return 16;
+  return kBottomNavHeight + MediaQuery.paddingOf(context).bottom + 16;
+}
 
 /// 顶栏额外让出的高度（不含状态栏）。
 ///
