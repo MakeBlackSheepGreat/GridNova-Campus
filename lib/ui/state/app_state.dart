@@ -31,7 +31,26 @@ import '../../sync/reminder_service.dart';
 import '../../data/schedule_resolver.dart';
 import '../../platform/platform_bridge.dart';
 
+/// 仅保留当前进程的页面位置，换数据时丢弃。
+class BrowsingState {
+  final bucket = PageStorageBucket();
+  int tab = 0;
+  String gradeQuery = '';
+  int segment = 0;
+  String? semesterId, gradeScope, examScope, typeFilter, sortBy;
+  bool onlyFailed = false, collapsed = false;
+}
+
 class AppState extends ChangeNotifier {
+  BrowsingState browsing = BrowsingState();
+  Timer? _startupTimer;
+
+  void selectGradesSegment(int index) {
+    if (index == browsing.segment) return;
+    browsing.segment = index;
+    notifyListeners();
+  }
+
   AppState({Vault? vault}) : _vault = vault;
 
   Vault? _vault;
@@ -123,7 +142,7 @@ class AppState extends ChangeNotifier {
     //   1. 不阻塞首屏渲染与用户操作
     //   2. 避免和测试里临时目录的创建/清理竞争
     // 失败静默——用户没有主动触发，不该弹错误。
-    Future<void>.delayed(const Duration(seconds: 3), () {
+    _startupTimer = Timer(const Duration(seconds: 3), () {
       if (!_initialized) return;
       // 启动就重排提醒：系统重启会清空所有 alarm，
       // 每次启动重排一遍最省心。
@@ -255,7 +274,10 @@ class AppState extends ChangeNotifier {
         _repository = Repository(v.document!);
         _vaultState = VaultState.unlocked;
         _ensureDefaults();
-        _selectedWeek = currentWeek;
+        final sem = semester;
+        _selectedWeek = sem != null && sem.id == browsing.semesterId
+            ? _selectedWeek.clamp(1, sem.totalWeeks)
+            : currentWeek;
       } else {
         _vaultState = VaultState.locked;
         _statusMessage = result.failure?.label;
@@ -267,6 +289,8 @@ class AppState extends ChangeNotifier {
   }
 
   void lock() {
+    if (_vaultState != VaultState.unlocked) return;
+    browsing.semesterId = semester?.id;
     _vault?.lock();
     _vaultState = VaultState.locked;
     _repository = null;
@@ -1505,15 +1529,15 @@ class AppState extends ChangeNotifier {
     });
   }
 
-  /// 即将到来的考试（下周内）。
+  /// 未来 21 天及正在进行的考试。
   List<ExamRecord> get upcomingExams {
     final now = DateTime.now();
     final limit = now.add(const Duration(days: 21));
     return exams.where((e) {
       final t = e.startsAt;
       if (t == null) return false;
-      return t.isAfter(now.subtract(const Duration(hours: 2))) &&
-          t.isBefore(limit);
+      return t.isBefore(limit) &&
+          (t.isAfter(now) || e.phaseAt(now) == ExamPhase.ongoing);
     }).toList();
   }
 
@@ -1939,6 +1963,7 @@ class AppState extends ChangeNotifier {
         _repository = Repository(v.document!);
         _vaultState = VaultState.unlocked;
         _ensureDefaults();
+        browsing = BrowsingState();
         _selectedWeek = currentWeek;
         await rescheduleReminders();
       }
@@ -1949,6 +1974,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> destroyVault() async {
     await _vault?.destroy();
+    browsing = BrowsingState();
     await PlatformBridge.cancelReminders();
     _vaultState = VaultState.empty;
     _repository = null;
@@ -1961,6 +1987,7 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    _startupTimer?.cancel();
     _vault?.dispose();
     super.dispose();
   }

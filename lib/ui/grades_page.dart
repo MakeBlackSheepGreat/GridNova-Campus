@@ -35,28 +35,21 @@ class GradesPage extends StatefulWidget {
 }
 
 class _GradesPageState extends State<GradesPage> {
-  bool _onlyFailed = false;
+  final _search = TextEditingController();
+  late final BrowsingState _view = context.read<AppState>().browsing;
+  String get _query => _search.text;
 
-  /// null = 全部修读记录；否则是选中的学期 id。
-  String? _scope;
+  @override
+  void initState() {
+    super.initState();
+    _search.text = _view.gradeQuery;
+  }
 
-  /// 课程名搜索词。
-  String _query = '';
-
-  /// 课程性质筛选：null = 全部，否则是「必修 / 选修 / 任选 / 体育」之一。
-  String? _typeFilter;
-
-  /// 成绩明细是否折叠。
-  bool _collapsed = false;
-
-  /// 排序方式：null = 教务原始顺序。
-  String? _sortBy;
-
-  /// 当前分段：成绩 / 考试。
-  ///
-  /// 考试页并进来了——两者都是「查教务数据」，分成两个 tab 各占一个
-  /// 底栏位置不划算。合成一页后用分段切换，底栏省出一格给 AI。
-  int _segment = 0;
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   /// 判断一条成绩是否属于某个性质分类。
   ///
@@ -83,7 +76,7 @@ class _GradesPageState extends State<GradesPage> {
   /// 用稳定排序（List.sort 在 Dart 里不保证稳定，但这里元素是
   /// 独立的成绩记录，同分时顺序变化不影响阅读）。
   List<GradeRecord> _applySort(List<GradeRecord> list) {
-    switch (_sortBy) {
+    switch (_view.sortBy) {
       case 'credit':
         return [...list]..sort((a, b) {
           final x = a.credit ?? 0, y = b.credit ?? 0;
@@ -109,12 +102,12 @@ class _GradesPageState extends State<GradesPage> {
     final state = context.watch<AppState>();
 
     // 考试分段：直接复用 ExamsBody，底部不留底栏（嵌在成绩页里）。
-    if (_segment == 1) {
+    if (_view.segment == 1) {
       return Column(
         children: [
           _SegmentBar(
-            index: _segment,
-            onChanged: (i) => setState(() => _segment = i),
+            index: _view.segment,
+            onChanged: state.selectGradesSegment,
           ),
           // 底部让位必须用 bottomNavPadding：考试页嵌在成绩页里，
           // 而成绩页是有底栏的。
@@ -131,12 +124,22 @@ class _GradesPageState extends State<GradesPage> {
         state.repository?.document.grades ?? const <GradeRecord>[];
 
     if (allGrades.isEmpty) {
-      return EmptyState(
-        icon: Icons.insights_outlined,
-        title: '还没有成绩数据',
-        message: '同步一次教务系统后，这里会显示全部修读成绩与绩点统计。',
-        actionLabel: '手机号登录 / 同步',
-        onAction: () => HomePageIntent.of(context)?.goToTab(kSettingsTab),
+      return Column(
+        children: [
+          _SegmentBar(
+            index: _view.segment,
+            onChanged: state.selectGradesSegment,
+          ),
+          Expanded(
+            child: EmptyState(
+              icon: Icons.insights_outlined,
+              title: '还没有成绩数据',
+              message: '同步一次教务系统后，这里会显示全部修读成绩与绩点统计。',
+              actionLabel: '手机号登录 / 同步',
+              onAction: () => HomePageIntent.of(context)?.goToTab(kSettingsTab),
+            ),
+          ),
+        ],
       );
     }
 
@@ -148,7 +151,7 @@ class _GradesPageState extends State<GradesPage> {
     ];
 
     // 选中的学期可能因为重新同步而不存在了，回退到「全部」。
-    var scope = _scope;
+    var scope = _view.gradeScope;
     if (scope != null && !semesters.any((s) => s.id == scope)) {
       scope = null;
     }
@@ -158,11 +161,11 @@ class _GradesPageState extends State<GradesPage> {
 
     // 逐层过滤：不及格 → 课程性质 → 关键词。
     var shown = list;
-    if (_onlyFailed) {
+    if (_view.onlyFailed) {
       shown = shown.where((g) => !g.passed).toList();
     }
-    if (_typeFilter != null) {
-      shown = shown.where((g) => _matchType(g, _typeFilter!)).toList();
+    if (_view.typeFilter != null) {
+      shown = shown.where((g) => _matchType(g, _view.typeFilter!)).toList();
     }
     if (_query.trim().isNotEmpty) {
       final q = _query.trim().toLowerCase();
@@ -181,10 +184,7 @@ class _GradesPageState extends State<GradesPage> {
     // 包 Column 的话下拉手势作用域会盖到分段条上。
     return Column(
       children: [
-        _SegmentBar(
-          index: _segment,
-          onChanged: (i) => setState(() => _segment = i),
-        ),
+        _SegmentBar(index: _view.segment, onChanged: state.selectGradesSegment),
         Expanded(
           child: RefreshIndicator(
             onRefresh: () async {
@@ -195,6 +195,7 @@ class _GradesPageState extends State<GradesPage> {
               );
             },
             child: ListView(
+              key: const PageStorageKey('grades'),
               // 底部要避开浮动底栏，否则最后一条成绩被盖住；
               // 顶部要避开悬浮的玻璃顶栏。
               // 顶部不再加 topBarInset：分段条已经在它外面让过位了，
@@ -216,7 +217,7 @@ class _GradesPageState extends State<GradesPage> {
                     label: scopeLabel,
                     scopes: scopes,
                     selected: scope,
-                    onSelect: (id) => setState(() => _scope = id),
+                    onSelect: (id) => setState(() => _view.gradeScope = id),
                   ),
                   creditSummary: state.hasPlan
                       ? CreditSummary.from(state.planCourses)
@@ -238,7 +239,11 @@ class _GradesPageState extends State<GradesPage> {
                       child: SizedBox(
                         height: 34,
                         child: TextField(
-                          onChanged: (v) => setState(() => _query = v),
+                          controller: _search,
+                          onChanged: (value) {
+                            _view.gradeQuery = value;
+                            setState(() {});
+                          },
                           style: AppTheme.body.copyWith(fontSize: 12.5),
                           decoration: InputDecoration(
                             isDense: true,
@@ -258,7 +263,10 @@ class _GradesPageState extends State<GradesPage> {
                             suffixIcon: _query.isEmpty
                                 ? null
                                 : GestureDetector(
-                                    onTap: () => setState(() => _query = ''),
+                                    onTap: () => setState(() {
+                                      _view.gradeQuery = '';
+                                      _search.clear();
+                                    }),
                                     child: Icon(
                                       Icons.close_rounded,
                                       size: 15,
@@ -291,17 +299,18 @@ class _GradesPageState extends State<GradesPage> {
                     ),
                     const SizedBox(width: 7),
                     _TypeMenu(
-                      value: _typeFilter,
-                      onChanged: (v) => setState(() => _typeFilter = v),
+                      value: _view.typeFilter,
+                      onChanged: (v) => setState(() => _view.typeFilter = v),
                       compact: true,
                     ),
                     const SizedBox(width: 6),
                     _IconToggle(
                       icon: Icons.error_outline_rounded,
                       tooltip: '只看不及格',
-                      active: _onlyFailed,
+                      active: _view.onlyFailed,
                       size: 34,
-                      onTap: () => setState(() => _onlyFailed = !_onlyFailed),
+                      onTap: () =>
+                          setState(() => _view.onlyFailed = !_view.onlyFailed),
                     ),
                   ],
                 ),
@@ -311,7 +320,8 @@ class _GradesPageState extends State<GradesPage> {
                 Row(
                   children: [
                     GestureDetector(
-                      onTap: () => setState(() => _collapsed = !_collapsed),
+                      onTap: () =>
+                          setState(() => _view.collapsed = !_view.collapsed),
                       child: Row(
                         children: [
                           Text(
@@ -327,7 +337,7 @@ class _GradesPageState extends State<GradesPage> {
                           ),
                           const SizedBox(width: 4),
                           Icon(
-                            _collapsed
+                            _view.collapsed
                                 ? Icons.expand_more_rounded
                                 : Icons.expand_less_rounded,
                             size: 18,
@@ -339,13 +349,13 @@ class _GradesPageState extends State<GradesPage> {
                     const Spacer(),
                     // 排序：学分 / 成绩 / 绩点，再点一次取消
                     _SortMenu(
-                      value: _sortBy,
-                      onChanged: (v) => setState(() => _sortBy = v),
+                      value: _view.sortBy,
+                      onChanged: (v) => setState(() => _view.sortBy = v),
                     ),
                   ],
                 ),
                 const SizedBox(height: 8),
-                if (_collapsed)
+                if (_view.collapsed)
                   const SizedBox.shrink()
                 else if (shown.isEmpty)
                   Padding(
@@ -354,7 +364,7 @@ class _GradesPageState extends State<GradesPage> {
                       child: Text(
                         _query.isNotEmpty
                             ? '没有匹配「$_query」的课程'
-                            : _onlyFailed
+                            : _view.onlyFailed
                             ? '没有不及格记录'
                             : '这个学期暂无成绩',
                         style: AppTheme.caption,

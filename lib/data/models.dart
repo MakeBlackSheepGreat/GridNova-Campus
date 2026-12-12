@@ -800,6 +800,8 @@ class GradeRecord {
 // 考试
 // ─────────────────────────────────────────────────────────────
 
+enum ExamPhase { ongoing, upcoming, pending, finished }
+
 /// 一场考试安排。
 class ExamRecord {
   const ExamRecord({
@@ -847,21 +849,35 @@ class ExamRecord {
   final String? remark;
   final Provenance? provenance;
 
-  /// 开始时刻（本地）。
-  DateTime? get startsAt {
+  DateTime? _time(String? value) {
     final d = examDate;
-    if (d == null) return null;
-    final st = startTime;
-    if (st == null || st.isEmpty) return DateTime(d.year, d.month, d.day);
-    final p = st.split(':');
-    if (p.length < 2) return DateTime(d.year, d.month, d.day);
-    return DateTime(
-      d.year,
-      d.month,
-      d.day,
-      int.tryParse(p[0]) ?? 0,
-      int.tryParse(p[1]) ?? 0,
-    );
+    final match = RegExp(
+      r'^(\d{1,2}):(\d{2})(?::\d{2})?$',
+    ).firstMatch(value?.trim() ?? '');
+    if (d == null || match == null) return null;
+    final h = int.parse(match[1]!), m = int.parse(match[2]!);
+    if (h > 23 || m > 59) {
+      return null;
+    }
+    return DateTime(d.year, d.month, d.day, h, m);
+  }
+
+  DateTime? get startsAt => _time(startTime);
+  DateTime? get endsAt => _time(endTime);
+
+  ExamPhase phaseAt(DateTime now) {
+    final date = examDate;
+    if (date == null) return ExamPhase.pending;
+    if (date.isBefore(DateTime(now.year, now.month, now.day))) {
+      return ExamPhase.finished;
+    }
+    final start = startsAt;
+    if (start == null) return ExamPhase.pending;
+    if (now.isBefore(start)) return ExamPhase.upcoming;
+    final end = endsAt;
+    // 缺少有效结束时刻时，只能确定已经开始。
+    if (end == null || !end.isAfter(start)) return ExamPhase.pending;
+    return now.isBefore(end) ? ExamPhase.ongoing : ExamPhase.finished;
   }
 
   Map<String, dynamic> toJson() => {

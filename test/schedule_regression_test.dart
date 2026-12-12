@@ -11,6 +11,18 @@ import 'package:gridnova_campus/sync/reminder_service.dart';
 
 void main() {
   late AppState state;
+  test('reopening after lock restores the browsing week and tab', () async {
+    state.selectWeek(7);
+    state.browsing.tab = 2;
+    state.browsing.segment = 1;
+    state.browsing.gradeQuery = '物理';
+    state.lock();
+    expect((await state.openVault()).ok, isTrue);
+    expect(state.selectedWeek, 7);
+    expect(state.browsing.tab, 2);
+    expect(state.browsing.segment, 1);
+    expect(state.browsing.gradeQuery, '物理');
+  });
   test('周二开学时仍按周一换周，开学前不排课', () {
     final sem = Semester(
       id: 'fall',

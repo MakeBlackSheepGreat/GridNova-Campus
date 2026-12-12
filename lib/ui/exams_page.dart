@@ -1,6 +1,8 @@
 /// 考试安排页。
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -50,8 +52,19 @@ class _ExamsBodyState extends State<ExamsBody> {
     return null;
   }
 
-  /// null = 全部考试；否则是选中的学期 id。
-  String? _scope;
+  Timer? _clock;
+
+  @override
+  void initState() {
+    super.initState();
+    _clock = Timer.periodic(const Duration(minutes: 1), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _clock?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -75,7 +88,7 @@ class _ExamsBodyState extends State<ExamsBody> {
       ...semesters.map((s) => (id: s.id, label: s.name)),
     ];
 
-    var scope = _scope;
+    var scope = state.browsing.examScope;
     if (scope != null && !semesters.any((s) => s.id == scope)) {
       scope = null;
     }
@@ -86,14 +99,32 @@ class _ExamsBodyState extends State<ExamsBody> {
         .label;
 
     final now = DateTime.now();
-    final upcoming = exams.where((e) {
-      final t = e.startsAt;
-      return t != null && t.isAfter(now.subtract(const Duration(hours: 3)));
-    }).toList()..sort((a, b) => a.startsAt!.compareTo(b.startsAt!));
-    final past = exams.where((e) {
-      final t = e.startsAt;
-      return t == null || !t.isAfter(now.subtract(const Duration(hours: 3)));
-    }).toList();
+    final groups = {
+      for (final phase in ExamPhase.values) phase: <ExamRecord>[],
+    };
+    for (final exam in exams) {
+      groups[exam.phaseAt(now)]!.add(exam);
+    }
+    for (final entry in groups.entries) {
+      entry.value.sort((a, b) {
+        final x = a.startsAt ?? a.examDate, y = b.startsAt ?? b.examDate;
+        if (x == null) {
+          return y == null ? a.courseName.compareTo(b.courseName) : 1;
+        }
+        if (y == null) {
+          return -1;
+        }
+        return entry.key == ExamPhase.finished
+            ? y.compareTo(x)
+            : x.compareTo(y);
+      });
+    }
+    const labels = {
+      ExamPhase.ongoing: '进行中',
+      ExamPhase.upcoming: '即将开始',
+      ExamPhase.pending: '时间待确认',
+      ExamPhase.finished: '已结束',
+    };
 
     return RefreshIndicator(
       // 下拉刷新：由「交互 → 下拉刷新」控制，关闭时退化成普通列表
@@ -105,6 +136,7 @@ class _ExamsBodyState extends State<ExamsBody> {
         );
       },
       child: ListView(
+        key: const PageStorageKey('exams'),
         // 底部避让由宿主页面决定（嵌在成绩页时下面没有底栏）
         padding: EdgeInsets.fromLTRB(
           Breakpoint.of(context).pagePadding,
@@ -117,26 +149,20 @@ class _ExamsBodyState extends State<ExamsBody> {
             label: scopeLabel,
             scopes: scopes,
             selected: scope,
-            onSelect: (id) => setState(() => _scope = id),
+            onSelect: (id) => setState(() => state.browsing.examScope = id),
           ),
           const SizedBox(height: 8),
-          if (upcoming.isNotEmpty) ...[
-            SectionLabel('即将开始 · ${upcoming.length}'),
-            ...upcoming.map(
-              (e) => _ExamCard(exam: e, now: now, semester: _semOf(state, e)),
-            ),
-          ],
-          if (past.isNotEmpty) ...[
-            SectionLabel('已结束 / 无日期 · ${past.length}'),
-            ...past.map(
-              (e) => _ExamCard(
-                exam: e,
-                now: now,
-                semester: _semOf(state, e),
-                muted: true,
-              ),
-            ),
-          ],
+          for (final entry in groups.entries)
+            if (entry.value.isNotEmpty) ...[
+              SectionLabel('${labels[entry.key]} · ${entry.value.length}'),
+              for (final e in entry.value)
+                _ExamCard(
+                  exam: e,
+                  now: now,
+                  semester: _semOf(state, e),
+                  muted: entry.key == ExamPhase.finished,
+                ),
+            ],
         ],
       ),
     );
@@ -276,7 +302,7 @@ class _ExamCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final start = exam.startsAt;
+    final start = exam.startsAt ?? exam.examDate;
     final days = _daysUntil(start, now);
 
     // 没有考试日期的走紧凑样式。
@@ -364,31 +390,21 @@ class _ExamCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Row(
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 3,
                     children: [
-                      Icon(
-                        Icons.schedule_rounded,
-                        size: 12,
-                        color: AppTheme.textTertiary,
-                      ),
-                      const SizedBox(width: 4),
                       Text(
-                        exam.startTime != null
-                            ? '${exam.startTime}${exam.endTime != null ? " - ${exam.endTime}" : ""}'
-                            : '时间待定',
-                        style: AppTheme.caption.copyWith(fontSize: 11),
+                        exam.startsAt == null
+                            ? '时间待定'
+                            : exam.endsAt != null &&
+                                  exam.endsAt!.isAfter(exam.startsAt!)
+                            ? '${exam.startTime} - ${exam.endTime}'
+                            : '${exam.startTime} 开始 · 结束待定',
+                        style: AppTheme.caption.copyWith(fontSize: 12),
                       ),
-                      if (exam.examBatch != null &&
-                          exam.examBatch!.isNotEmpty) ...[
-                        const SizedBox(width: 8),
-                        Text(
-                          exam.examBatch!,
-                          style: AppTheme.caption.copyWith(
-                            fontSize: 10.5,
-                            color: AppTheme.textTertiary,
-                          ),
-                        ),
-                      ],
+                      if (exam.examBatch?.isNotEmpty == true)
+                        Text(exam.examBatch!, style: AppTheme.caption),
                     ],
                   ),
                   if (exam.location != null && exam.location!.isNotEmpty) ...[
@@ -429,7 +445,11 @@ class _ExamCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
-                  days == 0 ? '今天' : '$days 天后',
+                  exam.phaseAt(now) == ExamPhase.ongoing
+                      ? '进行中'
+                      : days == 0
+                      ? '今天'
+                      : '$days 天后',
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,

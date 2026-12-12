@@ -158,7 +158,11 @@ class _RootState extends State<_Root> {
       // 不能加 const：const 会让 Flutter 跳过这棵子树的重建，
       // 主题切换时 HomePage 内部的 NavigationBar 不会重新读 Theme，
       // 于是底栏还停留在旧配色——就是「切换明暗后错色」的表现。
-      return HomePage();
+      return PageStorage(
+        key: ObjectKey(state.browsing),
+        bucket: state.browsing.bucket,
+        child: HomePage(),
+      );
     }
 
     // 设备绑定模式下没有密码：锁定只是清掉内存，

@@ -64,6 +64,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    _tab = context.read<AppState>().browsing.tab;
     WidgetsBinding.instance.addObserver(this);
     // 不再弹「首次使用说明」弹窗：那份内容已经合并进 WelcomePage，
     // 用户在创建本地数据之前就滚完了。这里什么都不用做。
@@ -92,6 +93,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       s.exitImmersive();
       applyImmersiveSystemUi(false);
     }
+    s.browsing.tab = index;
     setState(() => _tab = index);
   }
 
@@ -116,13 +118,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             color: active ? AppTheme.accent : AppTheme.textSecondary,
           ),
           const SizedBox(height: 3),
-          Text(
-            t.label,
-            style: TextStyle(
-              fontSize: 10.5,
-              height: 1.1,
-              fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-              color: active ? AppTheme.accent : AppTheme.textSecondary,
+          Semantics(
+            label: t.label,
+            selected: active,
+            button: true,
+            child: Text(
+              t.label,
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.1,
+                fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                color: active ? AppTheme.accent : AppTheme.textSecondary,
+              ),
             ),
           ),
         ],
@@ -504,7 +511,9 @@ class _HeaderTitle extends StatelessWidget {
       );
     }
     // 4 格：课表(0) 无 AppBar，其余按顺序。
-    // 考试已并入成绩页，不再有独立标题。
+    if (tab == 1 && state.browsing.segment == 1) {
+      return const Text('考试');
+    }
     return Text(['', '成绩', '综合', '设置'][tab]);
   }
 }
