@@ -94,77 +94,27 @@ class _BodyState extends State<_Body> {
     _refreshPermissions();
   }
 
-  /// 打开上课提醒。
-  ///
-  /// 开启之前先检查三项系统权限——这是提醒能不能响的前提。
-  ///
-  /// 之前这里是直接 `upd(notificationsEnabled: v)`，用户打开开关就以为
-  /// 提醒生效了，实际上 POST_NOTIFICATIONS 没给、精确闹钟没授权、
-  /// 电池优化没加白名单——任何一项缺失，通知都不会到。
-  ///
-  /// 现在开启时先查一遍，缺什么就当场引导去开，而不是等明天上课才发现。
-  Future<void> _toggleNotifications(bool on) async {
+  Future<void> _toggleNotifications(bool on, {String kind = 'class'}) async {
     final state = context.read<AppState>();
-    if (!on) {
-      await state.updateInteraction(notificationsEnabled: false);
-      await state.rescheduleReminders();
-      return;
-    }
-
-    // 先刷新一次权限状态，避免用陈旧数据判断。
-    await _refreshPermissions();
-    if (!mounted) return;
-
-    final missing = <String>[];
-    if (!_perm.notifications) missing.add('通知权限');
-    if (!_perm.exactAlarm) missing.add('精确闹钟');
-    if (!_perm.batteryOptimization) missing.add('忽略电池优化');
-
-    if (missing.isNotEmpty) {
-      final go = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('还差几项系统权限', style: TextStyle(fontSize: 16)),
-          content: Text(
-            '缺少：${missing.join('、')}。\n\n'
-            '这些不开，提醒到点也不会响。现在去开吗？',
-            style: const TextStyle(fontSize: 13.5, height: 1.7),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('稍后再说'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('去开'),
-            ),
-          ],
-        ),
-      );
-      if (go != true) return;
-      // 依次申请：通知 → 精确闹钟 → 电池优化
-      if (!_perm.notifications) {
-        await PlatformBridge.requestNotifications();
-        await Future<void>.delayed(const Duration(seconds: 1));
-      }
-      if (!mounted) return;
-      if (!_perm.exactAlarm) {
-        await PlatformBridge.requestExactAlarm();
-        await Future<void>.delayed(const Duration(seconds: 1));
-      }
-      if (!mounted) return;
-      if (!_perm.batteryOptimization) {
-        await PlatformBridge.requestIgnoreBattery();
-        await Future<void>.delayed(const Duration(seconds: 1));
-      }
-      if (!mounted) return;
+    if (on) {
       await _refreshPermissions();
       if (!mounted) return;
+      if (!_perm.notifications) {
+        await PlatformBridge.requestNotifications();
+        if (!mounted) return;
+        await _refreshPermissions();
+        if (!mounted) return;
+        if (!_perm.notifications) {
+          _toast(context, '请授权通知后再开启提醒');
+          return;
+        }
+      }
     }
-
-    await state.updateInteraction(notificationsEnabled: true);
-    await state.rescheduleReminders();
+    await state.updateInteraction(
+      notificationsEnabled: kind == 'class' ? on : null,
+      notifyOnExamDay: kind == 'exam' ? on : null,
+      eventReminders: kind == 'event' ? on : null,
+    );
   }
 
   Future<void> _refreshPermissions() async {
@@ -200,7 +150,7 @@ class _BodyState extends State<_Body> {
         Padding(
           padding: const EdgeInsets.only(left: 2, bottom: 10),
           child: Text(
-            '通知要真正送达，这三项都得开。点每一项会跳到系统设置。',
+            '通知权限必需。精确闹钟和电池设置会影响送达时间。',
             style: AppTheme.caption.copyWith(
               fontSize: 10.5,
               height: 1.6,
@@ -250,7 +200,7 @@ class _BodyState extends State<_Body> {
 
         // ── 提醒 ──
         const SizedBox(height: 20),
-        const _Label('上课提醒'),
+        const _Label('提醒设置'),
         _Card(
           children: [
             _Switch(
@@ -273,54 +223,88 @@ class _BodyState extends State<_Body> {
                 display: '${s.notifyBeforeMinutes} 分钟',
                 onChanged: (v) => upd(notifyBeforeMinutes: v.round()),
               ),
+            ],
+            _Divider(),
+            _Switch(
+              icon: Icons.event_outlined,
+              title: '日程提醒',
+              desc: '按每条日程设置的时间提醒',
+              value: s.eventReminders,
+              onChanged: (v) => _toggleNotifications(v, kind: 'event'),
+            ),
+            _Divider(),
+            _Switch(
+              icon: Icons.assignment_outlined,
+              title: '考试提醒',
+              desc: '仅提醒已公布开考时间的考试',
+              value: s.notifyOnExamDay,
+              onChanged: (v) => _toggleNotifications(v, kind: 'exam'),
+            ),
+            if (s.notifyOnExamDay) ...[
               _Divider(),
-              _Switch(
-                icon: Icons.assignment_outlined,
-                title: '考试提醒',
-                desc: '考试当天额外推送一次',
-                value: s.notifyOnExamDay,
-                onChanged: (v) => upd(notifyOnExamDay: v),
-              ),
-              if (s.notifyOnExamDay) ...[
-                _Divider(),
-                _Slider(
-                  icon: Icons.timer_outlined,
-                  title: '考试提前量',
-                  desc: '考试前多久推送',
-                  value: s.notifyExamBeforeMinutes.toDouble(),
-                  min: 15,
-                  max: 180,
-                  divisions: 11,
-                  display: '${s.notifyExamBeforeMinutes} 分钟',
-                  onChanged: (v) => upd(notifyExamBeforeMinutes: v.round()),
-                ),
-              ],
-              _Divider(),
-              _Switch(
-                icon: Icons.bedtime_outlined,
-                title: '免打扰时段',
-                desc: '这段时间内不推送',
-                value: s.quietHoursEnabled,
-                onChanged: (v) => upd(quietHoursEnabled: v),
-              ),
-              if (s.quietHoursEnabled) ...[
-                _Divider(),
-                _HourRange(
-                  start: s.quietHoursStart,
-                  end: s.quietHoursEnd,
-                  onStart: (v) => upd(quietHoursStart: v),
-                  onEnd: (v) => upd(quietHoursEnd: v),
-                ),
-              ],
-              const _Divider(),
-              _Action(
-                icon: Icons.campaign_outlined,
-                title: '发送测试通知',
-                desc: _testHint,
-                busy: _testing,
-                onTap: _fireTest,
+              _Slider(
+                icon: Icons.timer_outlined,
+                title: '考试提前量',
+                desc: '考试前多久推送',
+                value: s.notifyExamBeforeMinutes.toDouble(),
+                min: 15,
+                max: 180,
+                divisions: 11,
+                display: '${s.notifyExamBeforeMinutes} 分钟',
+                onChanged: (v) => upd(notifyExamBeforeMinutes: v.round()),
               ),
             ],
+            _Divider(),
+            _Switch(
+              icon: Icons.bedtime_outlined,
+              title: '免打扰时段',
+              desc: '这段时间内不推送',
+              value: s.quietHoursEnabled,
+              onChanged: (v) => upd(quietHoursEnabled: v),
+            ),
+            if (s.quietHoursEnabled) ...[
+              _Divider(),
+              _HourRange(
+                start: s.quietHoursStart,
+                end: s.quietHoursEnd,
+                onStart: (v) => upd(quietHoursStart: v),
+                onEnd: (v) => upd(quietHoursEnd: v),
+              ),
+            ],
+            const _Divider(),
+            _Action(
+              icon: Icons.campaign_outlined,
+              title: '发送测试通知',
+              desc: _testHint,
+              busy: _testing,
+              onTap: _fireTest,
+            ),
+            _Divider(),
+            ExpansionTile(
+              title: const Text('提醒预览'),
+              subtitle: const Text('按当前设置计算，最多显示最近 20 条'),
+              children: [
+                Builder(
+                  builder: (context) {
+                    final plan = s.plannedReminders;
+                    if (plan.isEmpty) {
+                      return const ListTile(title: Text('暂无待提醒事项'));
+                    }
+                    return Column(
+                      children: [
+                        for (final item in plan.take(20))
+                          ListTile(
+                            title: Text(item.title),
+                            subtitle: Text(
+                              '${item.triggerAt.toString().substring(0, 16)}  ${item.body}',
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ],
+            ),
           ],
         ),
 

@@ -21,10 +21,10 @@ import org.json.JSONObject
  *    增量很容易留下陈旧任务。整体重排的代价是几十次 setExact，
  *    完全可以接受。
  *
- * 3. **只排未来 7 天**。再远的任务意义不大（课表随时可能变），
- *    而且 Android 对 pending alarm 数量有软上限。
+ * 3. 限制系统闹钟数量。触发一条时从已排序的后备队列中补一条。
  */
 object ReminderScheduler {
+    private const val WINDOW = 48
     private const val PREFS = "gridnova_reminders"
     private const val KEY_PAYLOAD = "payload"
 
@@ -78,6 +78,7 @@ object ReminderScheduler {
                 subText = subText,
             )
             NotifyBuilder.show(context, id, n)
+            advance(context, id)
         }
     }
 
@@ -87,8 +88,23 @@ object ReminderScheduler {
      * @return 实际排成功的数量
      */
     fun reschedule(context: Context, reminders: List<Reminder>): Int {
-        cancelAll(context)
+        cancelScheduled(context)
+        val queue = reminders.filter { it.triggerAtMillis > System.currentTimeMillis() }
+            .sortedBy { it.triggerAtMillis }
+        savePayload(context, queue)
+        return register(context, queue.take(WINDOW))
+    }
 
+    private fun advance(context: Context, id: Int) {
+        val queue = loadPayload(context)
+        if (queue.take(WINDOW).none { it.id == id }) return
+        val pending = queue.filterNot { it.id == id }
+        savePayload(context, pending)
+        val next = pending.getOrNull(WINDOW - 1) ?: return
+        register(context, listOf(next))
+    }
+
+    private fun register(context: Context, reminders: List<Reminder>): Int {
         val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
             ?: return 0
 
@@ -127,8 +143,6 @@ object ReminderScheduler {
             }
         }
 
-        // 记下 payload，用于取消时重建 PendingIntent
-        savePayload(context, reminders)
         return scheduled
     }
 
@@ -147,31 +161,25 @@ object ReminderScheduler {
         val saved = loadPayload(context)
         if (saved.isEmpty()) return 0
 
-        // 必须先显式 cancel 一遍旧的。
-        //
-        // reschedule 内部虽然也调 cancelAll，但它依赖 payload 重建
-        // PendingIntent 才能取消——如果 PendingIntent 的 extras 变了
-        //（比如标题带了新的时间），重建出来的就不等于旧的，
-        // cancel 不掉，于是新旧两批同时存在，alarm 数量翻倍。
-        //
-        // 这里先用 saved 里的原样数据 cancel 一次（此时 payload 还没被
-        // reschedule 覆盖），再重排。
-        cancelAll(context)
         return reschedule(context, saved)
     }
 
     /** 取消全部已排提醒。 */
     fun cancelAll(context: Context) {
+        cancelScheduled(context)
+        savePayload(context, emptyList())
+    }
+
+    private fun cancelScheduled(context: Context) {
         val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
             ?: return
-        for (r in loadPayload(context)) {
+        for (r in loadPayload(context).take(WINDOW)) {
             try {
                 am.cancel(pendingIntent(context, r))
             } catch (e: Exception) {
                 // 忽略：任务可能已经触发过
             }
         }
-        savePayload(context, emptyList())
     }
 
     private fun pendingIntent(context: Context, r: Reminder): PendingIntent {

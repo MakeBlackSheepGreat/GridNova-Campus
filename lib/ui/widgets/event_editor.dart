@@ -51,6 +51,7 @@ class _EventEditorSheetState extends State<_EventEditorSheet> {
   late TimeOfDay _start;
   late TimeOfDay _end;
 
+  bool _saving = false;
   bool get _isEdit => widget.existing != null;
 
   @override
@@ -234,10 +235,10 @@ class _EventEditorSheetState extends State<_EventEditorSheet> {
     final startAt = _combine(_date, _start);
     final endAt = _combine(_date, _end);
 
-    if (_isEdit) {
-      await state.removeCalendarEvent(widget.existing!.id);
-    }
-    await state.addCalendarEvent(
+    if (_saving) return;
+    setState(() => _saving = true);
+    final saved = await state.addCalendarEvent(
+      existingId: widget.existing?.id,
       title: text,
       startAt: startAt,
       endAt: endAt,
@@ -246,6 +247,18 @@ class _EventEditorSheetState extends State<_EventEditorSheet> {
     );
 
     if (!mounted) return;
+    if (!saved) {
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('日程未保存，请重试')));
+      return;
+    }
+    if (_remind != null && !state.eventReminders) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('日程已保存，请在「设置 → 通知」开启日程提醒')));
+    }
     Navigator.of(context).pop(true);
   }
 
@@ -300,7 +313,7 @@ class _EventEditorSheetState extends State<_EventEditorSheet> {
                 const Spacer(),
                 if (_isEdit)
                   TextButton(
-                    onPressed: _delete,
+                    onPressed: _saving ? null : _delete,
                     style: TextButton.styleFrom(
                       foregroundColor: AppTheme.danger,
                       minimumSize: const Size(0, 34),
@@ -433,7 +446,7 @@ class _EventEditorSheetState extends State<_EventEditorSheet> {
             SizedBox(
               width: double.infinity,
               child: FilledButton(
-                onPressed: _save,
+                onPressed: _saving ? null : _save,
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(0, 46),
                   textStyle: const TextStyle(

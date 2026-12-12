@@ -29,6 +29,7 @@ import '../../net/session.dart';
 import '../../sync/sync_engine.dart';
 import '../../sync/reminder_service.dart';
 import '../../data/schedule_resolver.dart';
+import '../../platform/platform_bridge.dart';
 
 class AppState extends ChangeNotifier {
   AppState({Vault? vault}) : _vault = vault;
@@ -139,17 +140,7 @@ class AppState extends ChangeNotifier {
     final repo = _repository;
     if (repo == null) return 0;
     try {
-      final n = await ReminderService.reschedule(
-        repo: repo,
-        semester: semester,
-        enabled: notificationsEnabled,
-        beforeMinutes: notifyBeforeMinutes,
-        examBeforeMinutes: notifyExamBeforeMinutes,
-        notifyOnExamDay: notifyOnExamDay,
-        quietHoursEnabled: quietHoursEnabled,
-        quietStart: quietHoursStart,
-        quietEnd: quietHoursEnd,
-      );
+      final n = await ReminderService.reschedule(repo: repo);
       debugPrint('[reminders] 已排 $n 条');
       return n;
     } catch (e) {
@@ -550,7 +541,12 @@ class AppState extends ChangeNotifier {
   int get notifyBeforeMinutes =>
       _repository?.document.settings.notifyBeforeMinutes ?? 20;
   bool get notifyOnExamDay =>
-      _repository?.document.settings.notifyOnExamDay ?? true;
+      _repository?.document.settings.notifyOnExamDay ?? false;
+  bool get eventReminders =>
+      _repository?.document.settings.eventReminders ?? false;
+  List<ReminderSpec> get plannedReminders => _repository == null
+      ? const []
+      : ReminderService.plan(_repository!, DateTime.now());
   int get notifyExamBeforeMinutes =>
       _repository?.document.settings.notifyExamBeforeMinutes ?? 60;
   bool get quietHoursEnabled =>
@@ -800,6 +796,7 @@ class AppState extends ChangeNotifier {
     bool? notificationsEnabled,
     int? notifyBeforeMinutes,
     bool? notifyOnExamDay,
+    bool? eventReminders,
     int? notifyExamBeforeMinutes,
     bool? quietHoursEnabled,
     int? quietHoursStart,
@@ -834,6 +831,7 @@ class AppState extends ChangeNotifier {
       notificationsEnabled: notificationsEnabled,
       notifyBeforeMinutes: notifyBeforeMinutes,
       notifyOnExamDay: notifyOnExamDay,
+      eventReminders: eventReminders,
       notifyExamBeforeMinutes: notifyExamBeforeMinutes,
       quietHoursEnabled: quietHoursEnabled,
       quietHoursStart: quietHoursStart,
@@ -858,6 +856,7 @@ class AppState extends ChangeNotifier {
         notificationsEnabled != null ||
         notifyBeforeMinutes != null ||
         notifyOnExamDay != null ||
+        eventReminders != null ||
         notifyExamBeforeMinutes != null ||
         quietHoursEnabled != null ||
         quietHoursStart != null ||
@@ -1122,6 +1121,7 @@ class AppState extends ChangeNotifier {
     _repository = Repository(repo.document);
     notifyListeners();
     await _vault?.save();
+    await rescheduleReminders();
     return true;
   }
 
@@ -1133,6 +1133,7 @@ class AppState extends ChangeNotifier {
     _repository = Repository(repo.document);
     notifyListeners();
     await _vault?.save();
+    await rescheduleReminders();
     return true;
   }
 
@@ -1218,6 +1219,7 @@ class AppState extends ChangeNotifier {
 
   /// 新建一个日历事件。
   Future<bool> addCalendarEvent({
+    String? existingId,
     required String title,
     required DateTime startAt,
     required DateTime endAt,
@@ -1225,24 +1227,46 @@ class AppState extends ChangeNotifier {
     int? remindBeforeMinutes,
   }) async {
     final repo = _repository;
-    if (repo == null) return false;
-    repo.document.calendarEvents.add(
-      CalendarEvent(
-        id: 'ce-${DateTime.now().microsecondsSinceEpoch}',
-        title: title,
-        startAt: startAt,
-        endAt: endAt,
-        location: (location == null || location.trim().isEmpty)
-            ? null
-            : location.trim(),
-        remindBeforeMinutes: remindBeforeMinutes,
-      ),
+    if (repo == null || title.trim().isEmpty || !endAt.isAfter(startAt)) {
+      return false;
+    }
+    final list = repo.document.calendarEvents;
+    final index = list.indexWhere((e) => e.id == existingId);
+    if (existingId != null && index < 0) return false;
+    final old = index < 0 ? null : list[index];
+    final event = CalendarEvent(
+      id: existingId ?? 'ce-${DateTime.now().microsecondsSinceEpoch}',
+      note: old?.note,
+      title: title.trim(),
+      startAt: startAt,
+      endAt: endAt,
+      location: (location == null || location.trim().isEmpty)
+          ? null
+          : location.trim(),
+      remindBeforeMinutes: remindBeforeMinutes,
     );
+    if (index < 0) {
+      list.add(event);
+    } else {
+      list[index] = event;
+    }
+    try {
+      await _vault!.save();
+    } catch (_) {
+      final current = list.indexOf(event);
+      if (current >= 0) {
+        if (old == null) {
+          list.removeAt(current);
+        } else {
+          list[current] = old;
+        }
+      }
+      return false;
+    }
     notifyListeners();
-    await _vault?.save();
-    // 日程也可能带提醒。之前这里不重排，导致「建了日程但不响」——
-    // 上课提醒靠同步触发重排，自建日程没有同步这一步。
-    if (remindBeforeMinutes != null) await rescheduleReminders();
+    if (remindBeforeMinutes != null || old?.remindBeforeMinutes != null) {
+      await rescheduleReminders();
+    }
     return true;
   }
 
@@ -1567,7 +1591,9 @@ class AppState extends ChangeNotifier {
     } else {
       list.add(updated);
     }
+    repo.invalidateIndex();
     await _vault?.save();
+    await rescheduleReminders();
     notifyListeners();
   }
 
@@ -1576,6 +1602,7 @@ class AppState extends ChangeNotifier {
     if (repo == null) return;
     repo.updateSettings(settings);
     await _vault?.save();
+    await rescheduleReminders();
     notifyListeners();
   }
 
@@ -1767,6 +1794,7 @@ class AppState extends ChangeNotifier {
     if (repo == null) return;
     repo.removeSource(id);
     await _vault?.save();
+    await rescheduleReminders();
     notifyListeners();
   }
 
@@ -1784,10 +1812,12 @@ class AppState extends ChangeNotifier {
   Future<void> clearSourceData(String id) async {
     final repo = _repository;
     if (repo == null) return;
+    final s = repo.sourceById(id);
+    if (s == null) return;
     repo.removeSource(id);
-    final s = repo.document.sources.where((e) => e.kind.name == id).firstOrNull;
-    if (s != null) repo.upsertSource(s);
+    repo.upsertSource(s);
     await _vault?.save();
+    await rescheduleReminders();
     notifyListeners();
   }
 
@@ -1824,6 +1854,7 @@ class AppState extends ChangeNotifier {
         },
       );
       _repository = Repository(v.document!);
+      await rescheduleReminders();
       _statusMessage = outcome.summary;
       return outcome;
     } catch (e) {
@@ -1866,6 +1897,7 @@ class AppState extends ChangeNotifier {
         },
       );
       _repository = Repository(v.document!);
+      await rescheduleReminders();
       _statusMessage = result.ok
           ? '${result.sourceLabel}：${result.message ?? "完成"}'
           : '${result.sourceLabel}：${result.message}';
@@ -1908,6 +1940,7 @@ class AppState extends ChangeNotifier {
         _vaultState = VaultState.unlocked;
         _ensureDefaults();
         _selectedWeek = currentWeek;
+        await rescheduleReminders();
       }
       notifyListeners();
     }
@@ -1916,6 +1949,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> destroyVault() async {
     await _vault?.destroy();
+    await PlatformBridge.cancelReminders();
     _vaultState = VaultState.empty;
     _repository = null;
     notifyListeners();

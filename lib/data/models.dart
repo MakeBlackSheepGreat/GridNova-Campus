@@ -291,23 +291,26 @@ class Semester {
 
   /// 给定日期所属周次（1 基）。早于开学返回 0。
   int weekOf(DateTime date) {
-    final base = DateTime(startDate.year, startDate.month, startDate.day);
-    final d = DateTime(date.year, date.month, date.day);
+    final base = DateTime.utc(startDate.year, startDate.month, startDate.day);
+    final d = DateTime.utc(date.year, date.month, date.day);
     final diff = d.difference(base).inDays;
     if (diff < 0) return 0;
-    return diff ~/ 7 + 1;
+    return (diff + base.weekday - 1) ~/ 7 + 1;
   }
 
   /// 第 [week] 周的周一。
   DateTime mondayOf(int week) => DateTime(
     startDate.year,
     startDate.month,
-    startDate.day,
-  ).add(Duration(days: (week - 1) * 7));
+    startDate.day - startDate.weekday + 1 + (week - 1) * 7,
+  );
 
   /// 第 [week] 周第 [weekday] 天（weekday: 1=周一 .. 7=周日）的日期。
-  DateTime dateOf(int week, int weekday) =>
-      mondayOf(week).add(Duration(days: weekday - 1));
+  DateTime dateOf(int week, int weekday) => DateTime(
+    startDate.year,
+    startDate.month,
+    startDate.day - startDate.weekday + weekday + (week - 1) * 7,
+  );
 
   Semester copyWith({String? name, DateTime? startDate, int? totalWeeks}) =>
       Semester(

@@ -179,7 +179,8 @@ class AppSettings {
     // ── 通知 ──
     this.notificationsEnabled = false,
     this.notifyBeforeMinutes = 20,
-    this.notifyOnExamDay = true,
+    this.notifyOnExamDay = false,
+    this.eventReminders = false,
     this.notifyExamBeforeMinutes = 60,
     this.quietHoursEnabled = false,
     this.quietHoursStart = 23,
@@ -393,6 +394,7 @@ class AppSettings {
 
   /// 考试当天是否提醒。
   final bool notifyOnExamDay;
+  final bool eventReminders;
 
   /// 考试前多少分钟提醒。
   final int notifyExamBeforeMinutes;
@@ -505,6 +507,7 @@ class AppSettings {
     bool? notificationsEnabled,
     int? notifyBeforeMinutes,
     bool? notifyOnExamDay,
+    bool? eventReminders,
     int? notifyExamBeforeMinutes,
     bool? quietHoursEnabled,
     int? quietHoursStart,
@@ -581,6 +584,7 @@ class AppSettings {
     notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
     notifyBeforeMinutes: notifyBeforeMinutes ?? this.notifyBeforeMinutes,
     notifyOnExamDay: notifyOnExamDay ?? this.notifyOnExamDay,
+    eventReminders: eventReminders ?? this.eventReminders,
     notifyExamBeforeMinutes:
         notifyExamBeforeMinutes ?? this.notifyExamBeforeMinutes,
     quietHoursEnabled: quietHoursEnabled ?? this.quietHoursEnabled,
@@ -654,6 +658,8 @@ class AppSettings {
     'notificationsEnabled': notificationsEnabled,
     'notifyBeforeMinutes': notifyBeforeMinutes,
     'notifyOnExamDay': notifyOnExamDay,
+    'eventReminders': eventReminders,
+    'independentReminders': true,
     'notifyExamBeforeMinutes': notifyExamBeforeMinutes,
     'quietHoursEnabled': quietHoursEnabled,
     'quietHoursStart': quietHoursStart,
@@ -745,7 +751,13 @@ class AppSettings {
     showScrollIndicator: json['showScrollIndicator'] as bool? ?? true,
     notificationsEnabled: json['notificationsEnabled'] as bool? ?? false,
     notifyBeforeMinutes: (json['notifyBeforeMinutes'] as num?)?.toInt() ?? 20,
-    notifyOnExamDay: json['notifyOnExamDay'] as bool? ?? true,
+    notifyOnExamDay:
+        (json['independentReminders'] == true ||
+            json['notificationsEnabled'] == true) &&
+        (json['notifyOnExamDay'] as bool? ?? true),
+    eventReminders:
+        json['eventReminders'] as bool? ??
+        (json['notificationsEnabled'] == true),
     notifyExamBeforeMinutes:
         (json['notifyExamBeforeMinutes'] as num?)?.toInt() ?? 60,
     quietHoursEnabled: json['quietHoursEnabled'] as bool? ?? false,

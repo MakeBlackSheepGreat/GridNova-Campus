@@ -11,6 +11,80 @@ import 'package:gridnova_campus/sync/reminder_service.dart';
 
 void main() {
   late AppState state;
+  test('周二开学时仍按周一换周，开学前不排课', () {
+    final sem = Semester(
+      id: 'fall',
+      name: 'fall',
+      startDate: DateTime(2026, 9, 1),
+      totalWeeks: 20,
+    );
+    expect(sem.weekOf(DateTime(2026, 8, 31)), 0);
+    expect(sem.dateOf(1, 5), DateTime(2026, 9, 4));
+    expect(sem.weekOf(DateTime(2026, 9, 7)), 2);
+  });
+  test('旧版关闭总开关时迁移不会打开通知', () {
+    final settings = AppSettings.fromJson({
+      'notificationsEnabled': false,
+      'notifyOnExamDay': true,
+    });
+    expect(settings.notifyOnExamDay, false);
+    expect(settings.eventReminders, false);
+    final next = settings.copyWith(eventReminders: true, notifyOnExamDay: true);
+    final saved = AppSettings.fromJson(next.toJson());
+    expect(saved.eventReminders && saved.notifyOnExamDay, true);
+    expect(saved.notificationsEnabled, false);
+  });
+  test('浏览历史学期不影响下月课程提醒', () {
+    final repo = state.repository!;
+    final sem = state.semester!;
+    repo.document.semesters.add(
+      Semester(
+        id: 'past',
+        name: 'past',
+        startDate: DateTime(2021),
+        totalWeeks: 20,
+      ),
+    );
+    repo.document.settings = repo.document.settings.copyWith(
+      activeSemesterId: 'past',
+      notificationsEnabled: true,
+    );
+    final plan = ReminderService.plan(repo, sem.dateOf(2, 1));
+    expect(plan.map((r) => sem.weekOf(r.triggerAt)), [6, 8]);
+  });
+  test('原位编辑保留 ID 和备注，日程可单独排程', () async {
+    final repo = state.repository!;
+    final date = DateTime(2026, 10, 20, 12);
+    repo.document.settings = repo.document.settings.copyWith(
+      eventReminders: true,
+      notificationsEnabled: false,
+    );
+    repo.document.calendarEvents.add(
+      CalendarEvent(
+        id: 'e',
+        title: 'old',
+        startAt: date,
+        endAt: date.add(const Duration(hours: 1)),
+        note: 'keep',
+      ),
+    );
+    expect(
+      await state.addCalendarEvent(
+        existingId: 'e',
+        title: 'new',
+        startAt: date,
+        endAt: date.add(const Duration(hours: 1)),
+        remindBeforeMinutes: 15,
+      ),
+      isTrue,
+    );
+    expect(state.calendarEvents.single.id, 'e');
+    expect(state.calendarEvents.single.note, 'keep');
+    expect(
+      ReminderService.plan(repo, DateTime(2026, 10)).single.triggerAt,
+      DateTime(2026, 10, 20, 11, 45),
+    );
+  });
   late Directory temp;
   late CourseSession orig;
   setUp(() async {

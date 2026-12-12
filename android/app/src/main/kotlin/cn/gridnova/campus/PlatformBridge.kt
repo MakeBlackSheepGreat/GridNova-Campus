@@ -145,13 +145,7 @@ class PlatformBridge(private val activity: MainActivity) : MethodChannel.MethodC
             result.success(permissionStatus()["notifications"] ?: false)
             return
         }
-        activity.requestPermissions(
-            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-            REQ_NOTIFICATIONS
-        )
-        // 结果在 MainActivity.onRequestPermissionsResult 里回传，
-        // 这里先返回当前状态，UI 会在下一帧刷新
-        result.success(permissionStatus()["notifications"] ?: false)
+        activity.requestAndWait(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFICATIONS, result)
     }
 
     /**
@@ -194,14 +188,13 @@ class PlatformBridge(private val activity: MainActivity) : MethodChannel.MethodC
     }
 
     private fun requestCalendar(result: MethodChannel.Result) {
-        activity.requestPermissions(
+        activity.requestAndWait(
             arrayOf(
                 Manifest.permission.READ_CALENDAR,
                 Manifest.permission.WRITE_CALENDAR,
             ),
-            REQ_CALENDAR
+            REQ_CALENDAR, result
         )
-        result.success(CalendarExporter.hasPermission(ctx))
     }
 
     private fun openAppSettings() {
