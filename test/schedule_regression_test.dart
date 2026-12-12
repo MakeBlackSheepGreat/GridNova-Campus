@@ -200,4 +200,71 @@ void main() {
       [4],
     );
   });
+  test('next class returns all classes at the closest start time', () {
+    final repo = state.repository!;
+    final sem = state.semester!;
+    repo.document.courses.add(
+      Course(id: 'parallel', semesterId: sem.id, name: 'Parallel'),
+    );
+    repo.document.sessions.add(
+      CourseSession(
+        id: 'parallel-session',
+        courseId: 'parallel',
+        semesterId: sem.id,
+        weekday: orig.weekday,
+        startSlot: orig.startSlot,
+        endSlot: orig.endSlot,
+        weeks: orig.weeks,
+      ),
+    );
+    repo.invalidateIndex();
+
+    final monday = sem.dateOf(6, 1);
+    final next = state.nextClasses(now: monday);
+
+    expect(next, hasLength(2));
+    expect(next.map((item) => item.course.name).toSet(), {'Test', 'Parallel'});
+    expect(next.map((item) => item.week).toSet(), {6});
+  });
+
+  test('next class skips a session once its start time has passed', () {
+    final repo = state.repository!;
+    final sem = state.semester!;
+    final firstStart = repo.startOfSession(sem.dateOf(6, 3), orig)!;
+
+    final next = state.nextClasses(now: firstStart);
+
+    expect(next, hasLength(1));
+    expect(next.single.week, 8);
+  });
+
+  test('next class follows a moved session location and time', () async {
+    final sem = state.semester!;
+    await state.adjustSession(
+      session: orig,
+      week: 6,
+      onlyThisWeek: true,
+      weekday: 5,
+      startSlot: 5,
+      endSlot: 6,
+    );
+    final monday = sem.dateOf(6, 1);
+
+    final next = state.nextClasses(now: monday);
+
+    expect(next, hasLength(1));
+    expect(next.single.session.weekday, 5);
+    expect(next.single.session.startSlot, 5);
+    expect(next.single.week, 6);
+  });
+
+  test('next class is empty after the final scheduled occurrence', () {
+    final sem = state.semester!;
+    final finalStart = state.repository!.startOfSession(
+      sem.dateOf(8, orig.weekday),
+      orig,
+    )!;
+
+    expect(state.nextClasses(now: finalStart), isEmpty);
+  });
 }

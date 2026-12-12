@@ -235,7 +235,7 @@ class _TimetablePageState extends State<TimetablePage>
           title: historical ? '这个学期没有课表' : '还没有课表数据',
           message: historical
               ? '「${semester?.name ?? '该学期'}」没有抓取到课程。\n\n'
-                    '同步只取当前学期，历史学期需要在那个学期同步过才有数据。'
+                    '可在数据源中选择全量同步，尝试获取历史课表。'
               : '已通过统一身份认证。点下面的按钮抓取一次，'
                     '课表、成绩、考试会一起取回来。\n\n'
                     '数据保存在本机，之后打开应用不需要联网。',
@@ -372,6 +372,7 @@ class _TimetablePageState extends State<TimetablePage>
                     semesters: state.semesters,
                     onSemesterSelected: state.selectSemester,
                     onOpenStyle: () => showTimetableSettingsPage(context),
+                    onNextClass: () => _showNextClass(state),
                     onCreateEvent: () => showEventEditor(
                       context,
                       date: semester?.dateOf(week, 1) ?? DateTime.now(),
@@ -543,7 +544,65 @@ class _TimetablePageState extends State<TimetablePage>
     HomePageIntent.of(context)?.goToTab(kSettingsTab);
   }
 
-  /// 就在课表页触发一次同步，省得用户再去右上角找图标。
+  /// 查看下一次上课安排，确认后才跳转到对应周。
+  Future<void> _showNextClass(AppState state) async {
+    final next = state.nextClasses();
+    final repo = state.repository;
+    if (repo == null) return;
+    final showWeek = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
+          children: [
+            Text('下一节课', style: AppTheme.titleLarge),
+            const SizedBox(height: 12),
+            if (next.isEmpty) const Text('已保存的课表中，暂时没有尚未开始的课程。'),
+            if (next.length > 1)
+              Text(
+                '有 ${next.length} 门课同时开始，请核对安排。',
+                style: TextStyle(color: AppTheme.warning),
+              ),
+            for (final item in next) ...[
+              Text(item.course.name, style: AppTheme.title),
+              const SizedBox(height: 6),
+              Text(
+                '${item.startsAt.year} 年 ${item.startsAt.month} 月 ${item.startsAt.day} 日  周${'一二三四五六日'[item.startsAt.weekday - 1]}  ·  第 ${item.week} 周',
+              ),
+              Text(
+                '${repo.schedule.rangeOf(item.session.startSlot, item.session.endSlot)}  ·  ${item.session.location ?? '教室待定'}',
+              ),
+              if ((item.session.teacher ?? item.course.teacher)
+                  case final teacher?)
+                Text(teacher),
+              if (item.session.topic case final topic?) Text(topic),
+              if (item.session.adjustedFrom != null) const Text('已按本地调课调整'),
+              const SizedBox(height: 16),
+            ],
+            if (next.isNotEmpty)
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text('查看第 ${next.first.week} 周课表'),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || showWeek != true || !identical(repo, state.repository)) {
+      return;
+    }
+    final target = next.first;
+    if (state.semester?.id != target.semester.id) {
+      await state.selectSemester(target.semester.id);
+    }
+    if (mounted && identical(repo, state.repository)) {
+      state.selectWeek(target.week);
+    }
+  }
+
   Future<void> _syncNow(BuildContext context, AppState state) async {
     final outcome = await state.sync(
       onCaptcha: (challenge) => showCaptchaDialog(context, challenge),

@@ -30,6 +30,7 @@ class WeekHeader extends StatefulWidget {
     this.onCreateEvent,
     this.onTransfer,
     this.onEventList,
+    this.onNextClass,
   });
 
   final Semester? semester;
@@ -56,6 +57,9 @@ class WeekHeader extends StatefulWidget {
 
   /// 日程管理（列表页）。
   final VoidCallback? onEventList;
+
+  /// Show the next class based on the effective timetable.
+  final VoidCallback? onNextClass;
 
   @override
   State<WeekHeader> createState() => _WeekHeaderState();
@@ -138,15 +142,31 @@ class _WeekHeaderState extends State<WeekHeader> {
                 //
                 // 新建日程放右上角最右：它是这一屏唯一的「写入」动作，
                 // 和 tune（调整课表外观）性质不同，排在前面更显眼。
+                if (widget.onNextClass != null)
+                  TextButton(
+                    onPressed: widget.onNextClass,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 38),
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      foregroundColor: AppTheme.accent,
+                      textStyle: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    child: const Text('下节课', maxLines: 1),
+                  ),
                 if (widget.onCreateEvent != null)
                   _HeaderIconButton(
                     icon: Icons.add_rounded,
                     onTap: widget.onCreateEvent,
+                    tooltip: '新建日程',
                   ),
                 if (widget.onOpenStyle != null)
                   _HeaderIconButton(
                     icon: Icons.tune_rounded,
                     onTap: widget.onOpenStyle,
+                    tooltip: '课表外观',
                   ),
                 // 同步按钮已移除：入口统一在「设置 → 数据源」。
               ],
@@ -293,7 +313,7 @@ class _SemesterPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // 只有一个学期时不做成下拉，避免点了没反应的控件
-    if (semesters.length <= 1 || onSelected == null) {
+    if ((semesters.length <= 1 || onSelected == null) && onTransfer == null) {
       return Text(
         current.name,
         maxLines: 1,
@@ -413,29 +433,24 @@ class _SemesterPicker extends StatelessWidget {
 
 /// 周次头里的小图标按钮（替代原 AppBar 的动作）。
 class _HeaderIconButton extends StatelessWidget {
-  const _HeaderIconButton({required this.icon, this.onTap});
-
+  const _HeaderIconButton({
+    required this.icon,
+    required this.onTap,
+    required this.tooltip,
+  });
   final IconData icon;
   final VoidCallback? onTap;
+  final String tooltip;
 
   @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: SizedBox(
-        width: 30,
-        height: 30,
-        child: Center(
-          child: Icon(
-            icon,
-            size: 19,
-            color: onTap == null
-                ? AppTheme.textTertiary.withValues(alpha: 0.4)
-                : AppTheme.textSecondary,
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => IconButton(
+    tooltip: tooltip,
+    onPressed: onTap,
+    icon: Icon(icon, size: 19, color: AppTheme.textSecondary),
+    constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+    padding: EdgeInsets.zero,
+    style: IconButton.styleFrom(
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    ),
+  );
 }

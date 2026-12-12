@@ -41,6 +41,14 @@ class BrowsingState {
   bool onlyFailed = false, collapsed = false;
 }
 
+typedef UpcomingClass = ({
+  Course course,
+  CourseSession session,
+  Semester semester,
+  int week,
+  DateTime startsAt,
+});
+
 class AppState extends ChangeNotifier {
   BrowsingState browsing = BrowsingState();
   Timer? _startupTimer;
@@ -93,6 +101,8 @@ class AppState extends ChangeNotifier {
   bool get initialized => _initialized;
 
   /// 同步进度。
+  SyncOutcome? _lastSync;
+  SyncOutcome? get lastSync => _lastSync;
   SyncProgress? _syncProgress;
   SyncProgress? get syncProgress => _syncProgress;
 
@@ -178,10 +188,11 @@ class AppState extends ChangeNotifier {
     if (!isAuthenticated) return; // 没登录就不必尝试
     if (busy) return;
 
-    final sem = semester;
+    final now = DateTime.now();
+    final sem = repo.semesterOf(now);
     if (sem == null) return;
 
-    final marker = '${sem.id}:$currentWeek';
+    final marker = '${sem.id}:${sem.weekOf(now)}';
     if (repo.document.settings.lastAutoSyncWeek == marker) {
       // 这一周已经同步过
       return;
@@ -294,6 +305,7 @@ class AppState extends ChangeNotifier {
     _vault?.lock();
     _vaultState = VaultState.locked;
     _repository = null;
+    _lastSync = null;
     _statusMessage = null;
     notifyListeners();
   }
@@ -1414,6 +1426,48 @@ class AppState extends ChangeNotifier {
   Course? courseOf(CourseSession session) =>
       _repository?.courseById(session.courseId);
 
+  /// 从所有已缓存学期找最近一次开课，同一时间的冲突课一起展示。
+  List<UpcomingClass> nextClasses({DateTime? now}) {
+    final repo = _repository;
+    if (repo == null) return const [];
+    final current = now ?? DateTime.now();
+    final next = <UpcomingClass>[];
+    for (final sem in repo.semesters) {
+      final currentWeek = sem.weekOf(current);
+      if (sem.totalWeeks < 1 || currentWeek > sem.totalWeeks) continue;
+      final from = currentWeek == 0 ? 1 : currentWeek;
+      for (final session in repo.effectiveSessions(sem.id)) {
+        final course = repo.courseById(session.courseId);
+        if (course == null) continue;
+        for (var week = from; week <= sem.totalWeeks; week++) {
+          if (!session.inWeek(week)) continue;
+          final day = sem.dateOf(week, session.weekday);
+          if (repo.semesterOf(day)?.id != sem.id) continue;
+          final start = repo.startOfSession(day, session);
+          if (start == null || !start.isAfter(current)) continue;
+          if (next.isEmpty || start.isBefore(next.first.startsAt)) next.clear();
+          if ((next.isEmpty || start == next.first.startsAt) &&
+              !next.any(
+                (item) =>
+                    item.course.name == course.name &&
+                    item.session.endSlot == session.endSlot &&
+                    item.session.location == session.location,
+              )) {
+            next.add((
+              course: course,
+              session: session,
+              semester: sem,
+              week: week,
+              startsAt: start,
+            ));
+          }
+          break;
+        }
+      }
+    }
+    return next;
+  }
+
   List<Semester> get semesters => _repository?.semesters ?? const [];
 
   AcademicStats get currentStats {
@@ -1799,6 +1853,7 @@ class AppState extends ChangeNotifier {
     session.close();
     repo.document.campus = repo.document.campus.copyWith(clearSession: true);
     await _vault?.save();
+    _lastSync = null;
     _statusMessage = '已退出登录';
     notifyListeners();
   }
@@ -1850,6 +1905,7 @@ class AppState extends ChangeNotifier {
     CaptchaPrompt? onCaptcha,
     bool full = true,
   }) async {
+    if (_syncProgress != null) return null;
     final v = _vault;
     final repo = _repository;
     if (v == null || repo == null || !v.isUnlocked) {
@@ -1869,7 +1925,7 @@ class AppState extends ChangeNotifier {
     try {
       final engine = SyncEngine(vault: v);
       final outcome = await engine.syncAll(
-        semester: repo.activeSemester,
+        semester: repo.semesterOf(DateTime.now()),
         onCaptcha: onCaptcha,
         full: full,
         onProgress: (p) {
@@ -1877,7 +1933,9 @@ class AppState extends ChangeNotifier {
           notifyListeners();
         },
       );
-      _repository = Repository(v.document!);
+      if (!identical(v.document, repo.document)) return null;
+      _lastSync = outcome;
+      _repository = Repository(repo.document);
       await rescheduleReminders();
       _statusMessage = outcome.summary;
       return outcome;
@@ -1895,6 +1953,7 @@ class AppState extends ChangeNotifier {
     String sourceId, {
     CaptchaPrompt? onCaptcha,
   }) async {
+    if (_syncProgress != null) return null;
     final v = _vault;
     final repo = _repository;
     if (v == null || repo == null || !v.isUnlocked) return null;
@@ -1913,14 +1972,16 @@ class AppState extends ChangeNotifier {
       final engine = SyncEngine(vault: v);
       final result = await engine.syncSource(
         account,
-        semester: repo.activeSemester,
+        semester: repo.semesterOf(DateTime.now()),
         onCaptcha: onCaptcha,
         onProgress: (p) {
           _syncProgress = p;
           notifyListeners();
         },
       );
-      _repository = Repository(v.document!);
+      if (!identical(v.document, repo.document)) return null;
+      _lastSync = SyncOutcome([result]);
+      _repository = Repository(repo.document);
       await rescheduleReminders();
       _statusMessage = result.ok
           ? '${result.sourceLabel}：${result.message ?? "完成"}'
@@ -1963,6 +2024,7 @@ class AppState extends ChangeNotifier {
         _repository = Repository(v.document!);
         _vaultState = VaultState.unlocked;
         _ensureDefaults();
+        _lastSync = null;
         browsing = BrowsingState();
         _selectedWeek = currentWeek;
         await rescheduleReminders();
@@ -1978,6 +2040,7 @@ class AppState extends ChangeNotifier {
     await PlatformBridge.cancelReminders();
     _vaultState = VaultState.empty;
     _repository = null;
+    _lastSync = null;
     notifyListeners();
   }
 
