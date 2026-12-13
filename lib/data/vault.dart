@@ -112,6 +112,7 @@ class AppSettings {
     // 结果同一份设置在不同路径下表现不同。
     // 周末本来就有课，默认显示更符合预期。
     this.showWeekend = true,
+    this.courseAliases = const {},
     this.themeMode = 'light',
     this.schedule = Schedule.swust,
     this.density = 'standard',
@@ -203,6 +204,9 @@ class AppSettings {
 
   /// 课表是否显示周末两列。
   final bool showWeekend;
+
+  /// Per-course display labels. Official course names remain unchanged.
+  final Map<String, String> courseAliases;
 
   /// dark / light / system。
   final String themeMode;
@@ -451,6 +455,7 @@ class AppSettings {
     int? manualWeek,
     bool clearManualWeek = false,
     bool? showWeekend,
+    Map<String, String>? courseAliases,
     String? themeMode,
     Schedule? schedule,
     String? density,
@@ -525,6 +530,7 @@ class AppSettings {
     activeSemesterId: activeSemesterId ?? this.activeSemesterId,
     manualWeek: clearManualWeek ? null : (manualWeek ?? this.manualWeek),
     showWeekend: showWeekend ?? this.showWeekend,
+    courseAliases: courseAliases ?? this.courseAliases,
     themeMode: themeMode ?? this.themeMode,
     schedule: schedule ?? this.schedule,
     fontScale: fontScale ?? this.fontScale,
@@ -609,6 +615,7 @@ class AppSettings {
     'activeSemesterId': activeSemesterId,
     'manualWeek': manualWeek,
     'showWeekend': showWeekend,
+    'courseAliases': courseAliases,
     'themeMode': themeMode,
     'schedule': schedule.toJson(),
     'density': density,
@@ -683,6 +690,11 @@ class AppSettings {
     activeSemesterId: json['activeSemesterId'] as String? ?? '',
     manualWeek: (json['manualWeek'] as num?)?.toInt(),
     showWeekend: json['showWeekend'] as bool? ?? true,
+    courseAliases: json['courseAliases'] is Map
+        ? (json['courseAliases'] as Map).map(
+            (key, value) => MapEntry(key.toString(), value.toString()),
+          )
+        : const {},
     themeMode: json['themeMode'] as String? ?? 'light',
     // accentColor 是 v2.0 之前的字段，现在颜色完全由 MD3 色板决定。
     // 老保险库里仍有这个 key，读到这里直接丢弃，不报错。

@@ -24,6 +24,8 @@ class CourseDetailSheet extends StatelessWidget {
     this.onAdjust,
     this.onCancelAdjust,
     this.originHint,
+    this.displayName,
+    this.onEditAlias,
   });
 
   final Course course;
@@ -45,6 +47,8 @@ class CourseDetailSheet extends StatelessWidget {
   /// 调课记录和原记录长得一模一样，不标出来用户会以为教务系统
   /// 就是这么排的，改回去过之后也很难确认自己改对了没有。
   final String? originHint;
+  final String? displayName;
+  final VoidCallback? onEditAlias;
 
   static const _weekdayNames = ['一', '二', '三', '四', '五', '六', '日'];
 
@@ -116,13 +120,31 @@ class CourseDetailSheet extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          course.name,
-                          style: AppTheme.title.copyWith(
-                            fontSize: 19,
-                            height: 1.3,
-                          ),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                displayName?.trim().isNotEmpty == true
+                                    ? displayName!.trim()
+                                    : course.name,
+                                style: AppTheme.title.copyWith(
+                                  fontSize: 19,
+                                  height: 1.3,
+                                ),
+                              ),
+                            ),
+                            if (onEditAlias != null)
+                              IconButton(
+                                tooltip: '设置课表简称',
+                                visualDensity: VisualDensity.compact,
+                                onPressed: onEditAlias,
+                                icon: const Icon(Icons.edit_outlined, size: 18),
+                              ),
+                          ],
                         ),
+                        if (displayName?.trim().isNotEmpty == true &&
+                            displayName!.trim() != course.name.trim())
+                          Text('教务名称：${course.name}', style: AppTheme.caption),
                         // 实验课：课程名下面单独一行显示本次的实验项目。
                         // 同一个「大学物理实验A1」每周做不同实验，只看课程名分不清。
                         if (topic != null) ...[

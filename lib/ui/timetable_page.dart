@@ -742,6 +742,10 @@ class _TimetablePageState extends State<TimetablePage>
                 child: items.length > 1
                     ? StackedBlock(
                         items: items,
+                        displayNames: {
+                          for (final item in items)
+                            item.$1.id: state.displayCourseName(item.$1),
+                        },
                         onTap: (i) => _openDetail(
                           context,
                           state,
@@ -756,6 +760,7 @@ class _TimetablePageState extends State<TimetablePage>
                     : CourseBlock(
                         session: first,
                         course: items.first.$1,
+                        displayName: state.displayCourseName(items.first.$1),
                         dense: height < 52,
                         nameFontSize: state.courseFontSize,
                         locationFontSize: state.locationFontSize,
@@ -1156,6 +1161,7 @@ class _TimetablePageState extends State<TimetablePage>
       isScrollControlled: true,
       builder: (_) => CourseDetailSheet(
         course: course,
+        displayName: state.displayCourseName(course),
         session: session,
         schedule: state.schedule,
         week: week,
@@ -1168,6 +1174,41 @@ class _TimetablePageState extends State<TimetablePage>
         // 调课记录要和普通格子区分开：用户改过之后得能一眼看出来，
         // 否则分不清「教务这么排的」和「我自己调的」。
         originHint: _originHint(state, session),
+        onEditAlias: () async {
+          final controller = TextEditingController(
+            text: state.displayCourseName(course) == course.name
+                ? ''
+                : state.displayCourseName(course),
+          );
+          final alias = await showDialog<String>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              title: const Text('设置课表简称'),
+              content: TextField(
+                controller: controller,
+                autofocus: true,
+                maxLength: 24,
+                decoration: const InputDecoration(
+                  labelText: '简称',
+                  hintText: '留空可恢复教务名称',
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('取消'),
+                ),
+                FilledButton(
+                  onPressed: () =>
+                      Navigator.pop(dialogContext, controller.text),
+                  child: const Text('保存'),
+                ),
+              ],
+            ),
+          );
+          controller.dispose();
+          if (alias != null) await state.setCourseAlias(course, alias);
+        },
         onAdjust: () {
           Navigator.of(context).pop();
           showSessionEditSheet(context, course: course, session: session);

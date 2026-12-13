@@ -16,6 +16,7 @@ class StackedBlock extends StatelessWidget {
     required this.onTap,
     this.nameFontSize = 9.5,
     this.locationFontSize = 8,
+    this.displayNames = const {},
   });
 
   final List<(Course, CourseSession)> items;
@@ -24,6 +25,7 @@ class StackedBlock extends StatelessWidget {
   /// 跟随课表样式里的字号设置。
   final double nameFontSize;
   final double locationFontSize;
+  final Map<String, String> displayNames;
 
   @override
   Widget build(BuildContext context) {
@@ -115,6 +117,7 @@ class StackedBlock extends StatelessWidget {
                                       locationFontSize,
                                     )
                                   : locationFontSize,
+                              displayName: displayNames[items[i].$1.id],
                               // 格子实在太矮时不显示地点——宁可少一行，
                               // 也不能让黄黑条纹盖住课名。
                               showLocation: perItem >= 34,
@@ -143,6 +146,7 @@ class MiniBlock extends StatelessWidget {
     required this.nameFontSize,
     required this.locationFontSize,
     this.showLocation = true,
+    this.displayName,
   });
 
   final Course course;
@@ -157,6 +161,7 @@ class MiniBlock extends StatelessWidget {
   /// 是否显示地点。格子太矮时由 [StackedBlock] 关掉，
   /// 避免「课名 + 地点」两行撑破格子。
   final bool showLocation;
+  final String? displayName;
 
   @override
   Widget build(BuildContext context) {
@@ -176,7 +181,9 @@ class MiniBlock extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            course.name,
+            displayName?.trim().isNotEmpty == true
+                ? displayName!.trim()
+                : course.name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
@@ -220,6 +227,7 @@ class CourseBlock extends StatelessWidget {
     this.locationOnOwnLine = true,
     this.borderWidth = 1.3,
     this.onLongPress,
+    this.displayName,
   });
 
   final CourseSession session;
@@ -242,6 +250,7 @@ class CourseBlock extends StatelessWidget {
 
   /// 长按回调（由「交互 → 长按快捷菜单」控制是否传入）。
   final VoidCallback? onLongPress;
+  final String? displayName;
 
   @override
   Widget build(BuildContext context) {
@@ -388,7 +397,9 @@ class CourseBlock extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            course.name,
+                            displayName?.trim().isNotEmpty == true
+                                ? displayName!.trim()
+                                : course.name,
                             maxLines: nameRows,
                             overflow: TextOverflow.ellipsis,
                             textAlign: TextAlign.center,

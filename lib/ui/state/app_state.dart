@@ -540,6 +540,33 @@ class AppState extends ChangeNotifier {
 
   bool get showWeekend => _repository?.document.settings.showWeekend ?? true;
 
+  String displayCourseName(Course course) =>
+      _repository?.document.settings.courseAliases[course.id]
+              ?.trim()
+              .isNotEmpty ==
+          true
+      ? _repository!.document.settings.courseAliases[course.id]!.trim()
+      : course.name;
+
+  Future<void> setCourseAlias(Course course, String? alias) async {
+    final repo = _repository;
+    if (repo == null) return;
+    final aliases = Map<String, String>.from(
+      repo.document.settings.courseAliases,
+    );
+    final value = alias?.trim() ?? '';
+    if (value.isEmpty || value == course.name.trim()) {
+      aliases.remove(course.id);
+    } else {
+      aliases[course.id] = value;
+    }
+    repo.document.settings = repo.document.settings.copyWith(
+      courseAliases: aliases,
+    );
+    await _vault?.save();
+    notifyListeners();
+  }
+
   String get themeMode => _repository?.document.settings.themeMode ?? 'light';
 
   /// 切换明暗模式（light / dark / system）。

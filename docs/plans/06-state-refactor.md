@@ -32,6 +32,7 @@
 - `flutter analyze --no-pub`：通过，无提示。
 - `flutter test --no-pub test/state_selector_test.dart test/schedule_regression_test.dart test/widget_snapshot_test.dart --reporter expanded`：通过，15 项。
 - `flutter build apk --debug --no-pub`：通过，组件变更已构建。
+- GitHub Actions `49066293962`：通过。
 - `android/gradlew.bat -p android :app:testDebugUnitTest`：本机 JDK 25 版本兼容错误，详见第 04 阶段。
 - 重建测量：学校选择页构建 1 次，调用无关 `refreshUi()` 后仍为 1 次。
 - 剩余风险：AppState 仍负责大量命令与查询。尚未切到六个独立 ChangeNotifier 或覆盖系统回收进程场景。

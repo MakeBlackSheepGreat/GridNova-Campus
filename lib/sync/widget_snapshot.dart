@@ -41,7 +41,12 @@ class WidgetSnapshot {
   }) {
     final at = now ?? DateTime.now();
     Map<String, Object?> entry(_WidgetUpcoming item) => {
-      'name': item.course.name,
+      'name': repository.document.settings.courseAliases[item.course.id]
+              ?.trim()
+              .isNotEmpty ==
+          true
+          ? repository.document.settings.courseAliases[item.course.id]!.trim()
+          : item.course.name,
       'startAt': item.startsAt.millisecondsSinceEpoch,
       'week': item.week,
       'weekday': item.session.weekday,
