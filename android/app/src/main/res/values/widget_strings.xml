@@ -1,0 +1,5 @@
+<resources>
+    <string name="widget_next_class_description">显示下一节课程和地点</string>
+    <string name="widget_today_description">显示今天剩余课程</string>
+    <string name="widget_exam_description">显示今日课程和近期考试</string>
+</resources>

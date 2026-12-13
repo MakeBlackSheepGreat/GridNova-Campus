@@ -15,6 +15,7 @@ import 'ui/home_page.dart';
 import 'ui/state/app_state.dart';
 import 'ui/theme.dart';
 import 'ui/welcome_page.dart';
+import 'platform/platform_bridge.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -37,6 +38,16 @@ void main() async {
   await DebugRecorder.init();
 
   final state = AppState();
+  final initialRoute =
+      WidgetsBinding.instance.platformDispatcher.defaultRouteName;
+  if (initialRoute == '/campus') state.browsing.tab = 2;
+  if (initialRoute == '/timetable') state.browsing.tab = 0;
+  PlatformBridge.listenForWidgetNavigation((route) {
+    if (route == '/campus') state.browsing.tab = 2;
+    if (route == '/timetable') state.browsing.tab = 0;
+    state.refreshUi();
+  });
+  state.addListener(state.refreshHomeWidgets);
   runApp(
     ChangeNotifierProvider<AppState>.value(
       value: state,

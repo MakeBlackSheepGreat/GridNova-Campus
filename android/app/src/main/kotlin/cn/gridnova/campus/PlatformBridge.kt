@@ -56,6 +56,15 @@ class PlatformBridge(private val activity: MainActivity) : MethodChannel.MethodC
                     ReminderScheduler.cancelAll(ctx)
                     result.success(true)
                 }
+                "updateWidgets" -> {
+                    val snapshot = call.argument<String>("snapshot")
+                    if (snapshot.isNullOrBlank()) {
+                        CampusWidgetProvider.clear(ctx)
+                    } else {
+                        CampusWidgetProvider.save(ctx, snapshot)
+                    }
+                    result.success(true)
+                }
 
                 // 立刻发一条测试通知。
                 //

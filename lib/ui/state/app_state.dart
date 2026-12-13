@@ -31,6 +31,7 @@ import '../../sync/reminder_service.dart';
 import '../../sync/calendar_sync.dart';
 import '../../data/schedule_resolver.dart';
 import '../../platform/platform_bridge.dart';
+import '../../sync/widget_snapshot.dart';
 
 /// 仅保留当前进程的页面位置，换数据时丢弃。
 class BrowsingState {
@@ -53,6 +54,21 @@ typedef UpcomingClass = ({
 class AppState extends ChangeNotifier {
   BrowsingState browsing = BrowsingState();
   Timer? _startupTimer;
+  Timer? _widgetUpdateTimer;
+
+  void refreshHomeWidgets() {
+    _widgetUpdateTimer?.cancel();
+    _widgetUpdateTimer = Timer(const Duration(milliseconds: 350), () {
+      final repo = _repository;
+      unawaited(
+        PlatformBridge.updateWidgets(
+          repo == null
+              ? WidgetSnapshot.cleared
+              : WidgetSnapshot.fromRepository(repo).encode(),
+        ),
+      );
+    });
+  }
 
   void selectGradesSegment(int index) {
     if (index == browsing.segment) return;

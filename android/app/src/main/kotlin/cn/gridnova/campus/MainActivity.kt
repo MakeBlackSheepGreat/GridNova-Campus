@@ -7,7 +7,11 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
 
+    override fun getInitialRoute(): String =
+        intent.getStringExtra("route") ?: super.getInitialRoute() ?: "/"
+
     private var bridge: PlatformBridge? = null
+    private var widgetNavigation: MethodChannel? = null
     private var pendingPermissionResult: MethodChannel.Result? = null
 
     private var pendingCode = -1
@@ -33,13 +37,23 @@ class MainActivity : FlutterActivity() {
         val b = PlatformBridge(this)
         bridge = b
 
-        MethodChannel(
+        val channel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             PlatformBridge.CHANNEL
-        ).setMethodCallHandler(b)
+        )
+        channel.setMethodCallHandler(b)
+        widgetNavigation = channel
 
         // 启动时确保通知渠道已创建
         NotifyChannels.ensure(this)
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.getStringExtra("route")?.let { route ->
+            widgetNavigation?.invokeMethod("openWidgetPage", route)
+        }
     }
 
     override fun onRequestPermissionsResult(
@@ -60,9 +74,11 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         // 退出时不要取消提醒——提醒是跨会话的
+        CampusWidgetProvider.clear(this)
         pendingPermissionResult?.success(false)
         pendingPermissionResult = null
         bridge = null
+        widgetNavigation = null
         super.onDestroy()
     }
 }

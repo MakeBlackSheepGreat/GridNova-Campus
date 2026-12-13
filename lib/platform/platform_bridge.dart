@@ -172,6 +172,15 @@ class PlatformBridge {
   /// 是否在 Android 上（其他平台全部降级）。
   static bool get supported => !kIsWeb && Platform.isAndroid;
 
+  static void listenForWidgetNavigation(void Function(String route) onRoute) {
+    if (!supported) return;
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'openWidgetPage' && call.arguments is String) {
+        onRoute(call.arguments as String);
+      }
+    });
+  }
+
   /// 读取权限状态。
   static Future<PlatformPermissions> permissions() async {
     if (!supported) return PlatformPermissions.none;
@@ -292,6 +301,19 @@ class PlatformBridge {
       await _channel.invokeMethod<bool>('cancelReminders');
     } catch (e) {
       debugPrint('[platform] cancelReminders 失败: $e');
+    }
+  }
+
+  /// Update launcher data. The payload is a minimal projection and is cleared
+  /// whenever the vault is locked.
+  static Future<void> updateWidgets(String snapshot) async {
+    if (!supported) return;
+    try {
+      await _channel.invokeMethod<bool>('updateWidgets', {
+        'snapshot': snapshot,
+      });
+    } catch (e) {
+      debugPrint('[platform] updateWidgets 失败: $e');
     }
   }
 
