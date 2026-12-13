@@ -28,6 +28,7 @@ import '../core/app_version.dart';
 import 'theme.dart';
 import 'widgets/glass.dart';
 import 'widgets/restore_backup.dart';
+import 'widgets/timetable_transfer.dart';
 import 'widgets/about_dialog.dart';
 import 'widgets/empty_state.dart';
 import 'plan_page.dart';
@@ -56,7 +57,7 @@ class SettingsPage extends StatelessWidget {
         //
         // 注意不能放进下面的 profile 判空块——那是学籍信息，
         // 首次使用还没同步过时为空，账号入口会跟着消失。
-        const SectionLabel('账号'),
+        const SectionLabel('账号与同步'),
         _Card(
           children: [
             _Tile(
@@ -74,7 +75,6 @@ class SettingsPage extends StatelessWidget {
 
         // 学业信息
         if (!state.profile.isEmpty) ...[
-          const SectionLabel('学籍'),
           _Card(
             children: [
               if (state.profile.name != null)
@@ -101,7 +101,7 @@ class SettingsPage extends StatelessWidget {
         // 开关得先猜它归哪类。
         //
         // 现在按性质拆开：外观只管视觉，交互/通知/AI 各归各位。
-        const SectionLabel('外观'),
+        const SectionLabel('外观与交互'),
         _Card(
           children: [
             _Tile(
@@ -189,7 +189,6 @@ class SettingsPage extends StatelessWidget {
         ),
 
         // ── 交互：手势、点击响应、动效 ────────────────────
-        const SectionLabel('交互'),
         _Card(
           children: [
             _Tile(
@@ -214,7 +213,7 @@ class SettingsPage extends StatelessWidget {
         //
         // 培养方案单独放一页：课程表按学期铺开，几十门课，塞进设置页会
         // 把这一屏撑爆。这里只放入口，显示专业名和课程数。
-        const SectionLabel('学业'),
+        const SectionLabel('课表与通知'),
         _Card(
           children: [
             _Tile(
@@ -229,7 +228,6 @@ class SettingsPage extends StatelessWidget {
         ),
 
         // ── 通知 ──────────────────────────────────────────
-        const SectionLabel('通知'),
         _Card(
           children: [
             _Tile(
@@ -244,7 +242,7 @@ class SettingsPage extends StatelessWidget {
         ),
 
         // ── AI ────────────────────────────────────────────
-        const SectionLabel('AI'),
+        const SectionLabel('扩展功能'),
         _Card(
           children: [
             _Tile(
@@ -268,9 +266,16 @@ class SettingsPage extends StatelessWidget {
         ),
 
         // 安全
-        const SectionLabel('安全'),
+        const SectionLabel('数据管理'),
         _Card(
           children: [
+            _Tile(
+              icon: Icons.swap_horiz_rounded,
+              title: '课表导入与导出',
+              subtitle: '与系统日历交换 .ics 文件',
+              onTap: () => showTimetableTransfer(context),
+            ),
+            _Divider(),
             // 「自动锁定」已删除。
             //
             // 本应用没有主密码：密钥由系统密钥库托管，lock() 之后
@@ -316,7 +321,7 @@ class SettingsPage extends StatelessWidget {
 
         // 调试（仅 debug 版）
         if (kDebugMode) ...[
-          const SectionLabel('调试'),
+          const SectionLabel('调试工具'),
           _Card(
             children: [
               _Tile(
@@ -338,7 +343,7 @@ class SettingsPage extends StatelessWidget {
           ),
         ],
         // 关于
-        const SectionLabel('关于'),
+        const SectionLabel('关于与反馈'),
         _Card(
           children: [
             _Tile(
@@ -353,6 +358,13 @@ class SettingsPage extends StatelessWidget {
               title: '开源项目',
               subtitle: 'github.com/MakeBlackSheepGreat/GridNova-Campus',
               onTap: () => _openRepo(context),
+            ),
+            _Divider(),
+            _Tile(
+              icon: Icons.feedback_outlined,
+              title: '问题反馈',
+              subtitle: '在 GitHub Issues 报告问题或提出建议',
+              onTap: () => _openFeedback(context),
             ),
             _Divider(),
             _Tile(
@@ -629,6 +641,19 @@ class SettingsPage extends StatelessWidget {
       }
     } catch (_) {
       if (context.mounted) _toast(context, '仓库地址：$_repoUrl');
+    }
+  }
+
+  Future<void> _openFeedback(BuildContext context) async {
+    const url = 'https://github.com/MakeBlackSheepGreat/GridNova-Campus/issues';
+    try {
+      final opened = await launchUrl(
+        Uri.parse(url),
+        mode: LaunchMode.externalApplication,
+      );
+      if (!opened && context.mounted) _toast(context, '无法打开反馈页面：$url');
+    } catch (_) {
+      if (context.mounted) _toast(context, '反馈页面：$url');
     }
   }
 

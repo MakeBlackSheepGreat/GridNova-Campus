@@ -270,6 +270,26 @@ void main() {
       expect(back.courseFontSize, original.courseFontSize);
       expect(back.showLocation, original.showLocation);
     });
+
+    test('综合页顺序、隐藏和固定偏好可保存，旧数据补默认项', () {
+      const original = AppSettings(
+        hubItemOrder: [
+          'contacts',
+          'calendar',
+          'innovation',
+          'shuttle',
+          'facilities',
+        ],
+        hubHiddenItems: ['shuttle'],
+        hubPinnedItems: ['contacts'],
+      );
+      final restored = AppSettings.fromJson(original.toJson());
+      expect(restored.hubItemOrder, original.hubItemOrder);
+      expect(restored.hubHiddenItems, ['shuttle']);
+      expect(restored.hubPinnedItems, ['contacts']);
+      expect(AppSettings.fromJson({}).hubItemOrder, contains('calendar'));
+      expect(AppSettings.fromJson({}).hubHiddenItems, isEmpty);
+    });
   });
 
   group('成绩：通过判定', () {

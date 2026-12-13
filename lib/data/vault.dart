@@ -101,6 +101,10 @@ class CustomThemeStyle {
   );
 }
 
+List<String> _stringList(dynamic raw, List<String> fallback) => raw is List
+    ? raw.map((value) => value.toString()).toSet().toList()
+    : List<String>.of(fallback);
+
 class AppSettings {
   const AppSettings({
     this.activeSemesterId = '',
@@ -196,6 +200,16 @@ class AppSettings {
     this.calendarSemesterId,
     this.calendarId,
     this.lastAutoSyncWeek,
+    this.hubItemOrder = const [
+      'calendar',
+      'campusLinks',
+      'innovation',
+      'shuttle',
+      'contacts',
+      'facilities',
+    ],
+    this.hubHiddenItems = const [],
+    this.hubPinnedItems = const [],
   });
 
   /// 当前展示的学期 id。
@@ -443,6 +457,11 @@ class AppSettings {
   /// 避免频繁请求学校服务器。
   final String? lastAutoSyncWeek;
 
+  /// 综合页卡片顺序与显示偏好，旧保险库自动使用默认顺序。
+  final List<String> hubItemOrder;
+  final List<String> hubHiddenItems;
+  final List<String> hubPinnedItems;
+
   /// 是否已把「默认不显示周末」的旧值纠正过来。
   ///
   /// 早期版本构造函数默认 false、fromJson 默认 true，两处不一致，
@@ -535,6 +554,9 @@ class AppSettings {
     String? calendarId,
     bool clearCalendarIntegration = false,
     String? lastAutoSyncWeek,
+    List<String>? hubItemOrder,
+    List<String>? hubHiddenItems,
+    List<String>? hubPinnedItems,
   }) => AppSettings(
     activeSemesterId: activeSemesterId ?? this.activeSemesterId,
     manualWeek: clearManualWeek ? null : (manualWeek ?? this.manualWeek),
@@ -621,6 +643,9 @@ class AppSettings {
         : calendarSemesterId ?? this.calendarSemesterId,
     calendarId: clearCalendarIntegration ? null : calendarId ?? this.calendarId,
     lastAutoSyncWeek: lastAutoSyncWeek ?? this.lastAutoSyncWeek,
+    hubItemOrder: hubItemOrder ?? this.hubItemOrder,
+    hubHiddenItems: hubHiddenItems ?? this.hubHiddenItems,
+    hubPinnedItems: hubPinnedItems ?? this.hubPinnedItems,
   );
 
   Map<String, dynamic> toJson() => {
@@ -698,6 +723,9 @@ class AppSettings {
     if (calendarSemesterId != null) 'calendarSemesterId': calendarSemesterId,
     'calendarId': calendarId,
     'lastAutoSyncWeek': lastAutoSyncWeek,
+    'hubItemOrder': hubItemOrder,
+    'hubHiddenItems': hubHiddenItems,
+    'hubPinnedItems': hubPinnedItems,
   };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -810,6 +838,16 @@ class AppSettings {
     calendarSemesterId: json['calendarSemesterId'] as String?,
     calendarId: json['calendarId'] as String?,
     lastAutoSyncWeek: json['lastAutoSyncWeek'] as String?,
+    hubItemOrder: _stringList(json['hubItemOrder'], const [
+      'calendar',
+      'campusLinks',
+      'innovation',
+      'shuttle',
+      'contacts',
+      'facilities',
+    ]),
+    hubHiddenItems: _stringList(json['hubHiddenItems'], const []),
+    hubPinnedItems: _stringList(json['hubPinnedItems'], const []),
   );
 }
 

@@ -13,6 +13,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'breakpoints.dart';
 import '../data/innovation_classes.dart';
+import '../data/vault.dart';
 import '../school/school.dart';
 import 'calendar_page.dart';
 import 'innovation_classes_page.dart';
@@ -75,11 +76,71 @@ class CampusHubPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 实用信息全部来自学校档案——换学校时这里一行都不用改，
-    // 只要新的 SchoolProfile 填了 contacts / shuttles / facilities。
-    final school = context.select<AppState, SchoolProfile>(
-      (state) => state.school,
-    );
+    final app = context.watch<AppState>();
+    final school = app.school;
+    final settings = app.repository?.document.settings ?? const AppSettings();
+    final sections = <({String id, String title, IconData icon, Widget body})>[
+      (
+        id: 'calendar',
+        title: '学习',
+        icon: Icons.school_outlined,
+        body: Column(
+          children: [
+            const _CalendarEntry(),
+            const SizedBox(height: 10),
+            _Card(
+              children: [
+                for (var i = 0; i < _campusLinks.length; i++) ...[
+                  if (i > 0) const _Divider(),
+                  _LinkTile(link: _campusLinks[i]),
+                ],
+              ],
+            ),
+          ],
+        ),
+      ),
+      (
+        id: 'innovation',
+        title: '特色培养',
+        icon: Icons.auto_awesome_outlined,
+        body: const _InnovationEntry(),
+      ),
+      (
+        id: 'shuttle',
+        title: '校园班车',
+        icon: Icons.directions_bus_outlined,
+        body: _ShuttleCard(lines: school.shuttles),
+      ),
+      (
+        id: 'contacts',
+        title: '校园电话',
+        icon: Icons.call_outlined,
+        body: _ContactCard(contacts: school.contacts),
+      ),
+      (
+        id: 'facilities',
+        title: '校园服务',
+        icon: Icons.location_on_outlined,
+        body: _FacilityCard(facilities: school.facilities),
+      ),
+    ];
+    final knownIds = sections.map((section) => section.id).toSet();
+    final order = <String>[
+      ...settings.hubItemOrder.where(knownIds.contains),
+      ...knownIds.difference(settings.hubItemOrder.toSet()),
+    ];
+    final pinned = settings.hubPinnedItems.toSet();
+    order.sort((a, b) {
+      final pinOrder = (pinned.contains(b) ? 1 : 0).compareTo(
+        pinned.contains(a) ? 1 : 0,
+      );
+      return pinOrder != 0
+          ? pinOrder
+          : settings.hubItemOrder
+                .indexOf(a)
+                .compareTo(settings.hubItemOrder.indexOf(b));
+    });
+    final byId = {for (final section in sections) section.id: section};
     return ListView(
       // 顶部要避开悬浮的玻璃顶栏（extendBodyBehindAppBar 让 body 从
       // 屏幕最顶上开始），底部要避开浮动底栏。
@@ -90,6 +151,14 @@ class CampusHubPage extends StatelessWidget {
         bottomNavPadding(context),
       ),
       children: [
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            onPressed: () => _manageHub(context, settings),
+            icon: const Icon(Icons.tune_rounded, size: 17),
+            label: const Text('管理综合页'),
+          ),
+        ),
         // 醒目提示：这些入口大多需要校园网或 aTrust。
         //
         // 用户反馈「点了打不开，不知道要先连 aTrust」——
@@ -97,46 +166,117 @@ class CampusHubPage extends StatelessWidget {
         const _AtrustBanner(),
         const SizedBox(height: 18),
 
-        // 三个组，按「用来做什么」分，不再按内容类型分。
-        //
-        // 原来六段平铺：交叉班 / 校历 / 班车 / 电话 / 生活服务 / 常用入口。
-        // 分类维度是混的——「校历」是一种内容，「常用入口」是一种功能，
-        // 而里面装的四个东西全是教务系统。真正的核心（教务系统）被塞在
-        // 最后一组叫「常用入口」，用户得滚到底才找得到。
-        //
-        // 现在：学习（校历 + 教务）→ 特色培养 → 校园生活。
-        const _SectionLabel('学习', icon: Icons.school_outlined),
-        // 学期的开学日、周数、月历、放假安排、我的日程都在校历页里，
-        // 这里只留一个入口——之前在这儿又列一遍学期表，日期还不能点，
-        // 用户看不出来能进详情。
-        _CalendarEntry(),
-        const SizedBox(height: 10),
-        // 教务系统本来就属于「学习」，从原来的「常用入口」提上来。
-        _Card(
-          children: [
-            for (var i = 0; i < _campusLinks.length; i++) ...[
-              if (i > 0) const _Divider(),
-              _LinkTile(link: _campusLinks[i]),
-            ],
+        for (final id in order)
+          if (!settings.hubHiddenItems.contains(id)) ...[
+            const SizedBox(height: 8),
+            _SectionLabel(byId[id]!.title, icon: byId[id]!.icon),
+            byId[id]!.body,
           ],
-        ),
-
-        const SizedBox(height: 22),
-        const _SectionLabel('特色培养', icon: Icons.auto_awesome_outlined),
-        _InnovationEntry(),
-
-        const SizedBox(height: 22),
-        const _SectionLabel('校园生活', icon: Icons.location_on_outlined),
-        _ShuttleCard(lines: school.shuttles),
-        const SizedBox(height: 10),
-        _ContactCard(contacts: school.contacts),
-        const SizedBox(height: 10),
-        _FacilityCard(facilities: school.facilities),
 
         const SizedBox(height: 20),
         _Note(),
       ],
     );
+  }
+
+  Future<void> _manageHub(BuildContext context, AppSettings settings) async {
+    final labels = <String, String>{
+      'calendar': '学习与教务入口',
+      'innovation': '特色培养',
+      'shuttle': '校园班车',
+      'contacts': '校园电话',
+      'facilities': '校园服务',
+    };
+    final ordered = <String>[
+      ...settings.hubItemOrder.where(labels.containsKey),
+      ...labels.keys.where((id) => !settings.hubItemOrder.contains(id)),
+    ];
+    final hidden = settings.hubHiddenItems.toSet();
+    final pinned = settings.hubPinnedItems.toSet();
+    final result = await showDialog<AppSettings>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('管理综合页入口'),
+          content: SizedBox(
+            width: 420,
+            height: 390,
+            child: Column(
+              children: [
+                const Text('拖动排序，固定常用入口，或隐藏暂时不用的内容。'),
+                const SizedBox(height: 8),
+                Expanded(
+                  child: ReorderableListView.builder(
+                    itemCount: ordered.length,
+                    onReorder: (oldIndex, newIndex) {
+                      setDialogState(() {
+                        if (newIndex > oldIndex) newIndex--;
+                        final item = ordered.removeAt(oldIndex);
+                        ordered.insert(newIndex, item);
+                      });
+                    },
+                    itemBuilder: (context, index) {
+                      final id = ordered[index];
+                      return ListTile(
+                        key: ValueKey(id),
+                        leading: const Icon(Icons.drag_handle_rounded),
+                        title: Text(labels[id]!),
+                        subtitle: Row(
+                          children: [
+                            TextButton(
+                              onPressed: () => setDialogState(() {
+                                if (!pinned.add(id)) pinned.remove(id);
+                              }),
+                              child: Text(pinned.contains(id) ? '已固定' : '固定'),
+                            ),
+                            TextButton(
+                              onPressed: () => setDialogState(() {
+                                if (!hidden.add(id)) hidden.remove(id);
+                              }),
+                              child: Text(hidden.contains(id) ? '已隐藏' : '显示'),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => setDialogState(() {
+                ordered
+                  ..clear()
+                  ..addAll(labels.keys);
+                hidden.clear();
+                pinned.clear();
+              }),
+              child: const Text('恢复默认'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                dialogContext,
+                settings.copyWith(
+                  hubItemOrder: ordered,
+                  hubHiddenItems: hidden.toList(),
+                  hubPinnedItems: pinned.toList(),
+                ),
+              ),
+              child: const Text('保存'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (result != null && context.mounted) {
+      await context.read<AppState>().updateSettings(result);
+    }
   }
 }
 
@@ -664,7 +804,7 @@ class _IntranetTag extends StatelessWidget {
   }
 }
 
-/// 顶部提示条：说明这些入口需要校园网或 aTrust。
+/// 顶部提示条：区分本地内容、校内系统和外部网站。
 class _AtrustBanner extends StatelessWidget {
   const _AtrustBanner();
 
@@ -687,7 +827,7 @@ class _AtrustBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '以下入口需先连接校园网或 aTrust',
+                  '入口访问说明',
                   style: AppTheme.caption.copyWith(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -696,8 +836,8 @@ class _AtrustBanner extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '在校外时先打开学校的 aTrust VPN 客户端登录，'
-                  '再点下面的链接。校园网内可直接访问。',
+                  '校历和校园档案离线可用。教务系统需连接校园网或先登录 aTrust，'
+                  '校园地图会打开外部网站。',
                   style: AppTheme.caption.copyWith(
                     fontSize: 10.5,
                     height: 1.55,
