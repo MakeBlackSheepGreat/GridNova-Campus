@@ -13,12 +13,16 @@ library;
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../data/ics.dart';
+import '../../data/models.dart';
+import '../../data/timetable_image.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 
@@ -42,6 +46,167 @@ class _TransferSheet extends StatefulWidget {
 class _TransferSheetState extends State<_TransferSheet> {
   bool _busy = false;
   String? _status;
+
+  Future<void> _exportImage() async {
+    final state = context.read<AppState>();
+    final semester = state.semester;
+    final repository = state.repository;
+    if (semester == null || repository == null) {
+      _say('还没有课表数据');
+      return;
+    }
+    var showTeacher = false;
+    var showLocation = false;
+    Uint8List? image = await _renderImage(
+      state,
+      semester,
+      showTeacher,
+      showLocation,
+    );
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('课表图片预览'),
+          content: SizedBox(
+            width: 360,
+            height: 520,
+            child: Column(
+              children: [
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('显示教师姓名'),
+                  value: showTeacher,
+                  onChanged: (value) async {
+                    showTeacher = value ?? false;
+                    setDialogState(() => image = null);
+                    image = await _renderImage(
+                      state,
+                      semester,
+                      showTeacher,
+                      showLocation,
+                    );
+                    if (dialogContext.mounted) setDialogState(() {});
+                  },
+                ),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('显示上课地点'),
+                  value: showLocation,
+                  onChanged: (value) async {
+                    showLocation = value ?? false;
+                    setDialogState(() => image = null);
+                    image = await _renderImage(
+                      state,
+                      semester,
+                      showTeacher,
+                      showLocation,
+                    );
+                    if (dialogContext.mounted) setDialogState(() {});
+                  },
+                ),
+                Expanded(
+                  child: image == null
+                      ? const Center(child: CircularProgressIndicator())
+                      : InteractiveViewer(
+                          child: Image.memory(image!, fit: BoxFit.contain),
+                        ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('取消'),
+            ),
+            FilledButton.icon(
+              onPressed: image == null
+                  ? null
+                  : () async {
+                      final imageBytes = image;
+                      if (imageBytes == null) return;
+                      final stamp = DateTime.now().toIso8601String().substring(
+                        0,
+                        10,
+                      );
+                      final saved = await FilePicker.saveFile(
+                        fileName:
+                            '格新校园-${semester.name}-第${state.currentWeek}周-$stamp.png',
+                        bytes: imageBytes,
+                        mimeType: 'image/png',
+                        dialogTitle: '保存课表图片',
+                      );
+                      if (saved != null && dialogContext.mounted) {
+                        Navigator.pop(dialogContext);
+                        _say('课表图片已保存');
+                      }
+                    },
+              icon: const Icon(Icons.save_alt_rounded),
+              label: const Text('保存图片'),
+            ),
+            FilledButton.tonalIcon(
+              onPressed: image == null
+                  ? null
+                  : () {
+                      final imageBytes = image;
+                      if (imageBytes == null) return;
+                      _shareImage(dialogContext, imageBytes, semester, state);
+                    },
+              icon: const Icon(Icons.share_outlined),
+              label: const Text('系统分享'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<Uint8List> _renderImage(
+    AppState state,
+    Semester semester,
+    bool showTeacher,
+    bool showLocation,
+  ) {
+    final repository = state.repository!;
+    return renderTimetableImage(
+      semester: semester,
+      schedule: state.schedule,
+      week: state.currentWeek,
+      courses: {for (final course in state.courses) course.id: course},
+      sessions: repository.effectiveSessions(semester.id),
+      showTeacher: showTeacher,
+      showLocation: showLocation,
+    );
+  }
+
+  Future<void> _shareImage(
+    BuildContext dialogContext,
+    Uint8List imageBytes,
+    Semester semester,
+    AppState state,
+  ) async {
+    final fileName = '格新校园-${semester.name}-第${state.currentWeek}周课表.png';
+    try {
+      final result = await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile.fromData(imageBytes, mimeType: 'image/png')],
+          fileNameOverrides: [fileName],
+          text: '格新校园 · ${semester.name} · 第 ${state.currentWeek} 周',
+          subject: '课表图片',
+        ),
+      );
+      if (result.status == ShareResultStatus.success && dialogContext.mounted) {
+        Navigator.pop(dialogContext);
+        _say('已打开系统分享面板');
+      }
+    } catch (_) {
+      if (dialogContext.mounted) {
+        _say('系统分享失败，可以保存 PNG 后通过其他应用发送');
+      }
+    }
+  }
 
   // ── 导出 ──
 
@@ -281,6 +446,13 @@ class _TransferSheetState extends State<_TransferSheet> {
             subtitle: '标准日历格式，Apple / Google / Outlook 都能导入',
             note: '明文文件，拿到的人都能看',
             onTap: _busy ? null : _exportIcs,
+          ),
+          const SizedBox(height: 8),
+          _Action(
+            icon: Icons.image_outlined,
+            title: '导出课表图片',
+            subtitle: '预览后保存 PNG，可选择隐藏教师和地点',
+            onTap: _busy ? null : _exportImage,
           ),
           const SizedBox(height: 8),
           _Action(
