@@ -21,6 +21,7 @@ import 'package:flutter/foundation.dart';
 import 'package:mcp_dart/mcp_dart.dart';
 
 import '../core/campus_time.dart';
+import '../data/free_time.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
 
@@ -245,7 +246,7 @@ class CalendarMcpServer {
     s.registerTool(
       'calendar_free_slots',
       title: '查空闲时段',
-      description: '查某一天有哪些空闲时段。会把课程和已有日程都算成「忙」。',
+      description: '查某一天有哪些空闲时段。会把课程、有效考试和已有日程都算成「忙」。',
       inputSchema: ToolInputSchema(
         properties: {
           'date': JsonSchema.string(description: '查哪天，YYYY-MM-DD。不传就是今天。'),
@@ -259,74 +260,26 @@ class CalendarMcpServer {
             DateTime(now.year, now.month, now.day);
         final minMin = (args['minMinutes'] as num?)?.toInt() ?? 30;
 
-        final busy = <({DateTime from, DateTime to, String label})>[];
-
-        // 课程
         final repo = repository();
-        for (final session in repo.sessionsOn(day)) {
-          final course = repo.courseById(session.courseId);
-          final from = repo.startOfSession(day, session);
-          if (from == null) continue;
-          final to = _at(day, schedule().slotAt(session.endSlot).end);
-          if (to == null) continue;
-          busy.add((from: from, to: to, label: course?.name ?? '课程'));
-        }
-
-        // 日程
-        for (final e in repo.document.calendarEvents) {
-          if (e.endAt.isBefore(DateTime(day.year, day.month, day.day, 0, 0))) {
-            continue;
-          }
-          if (e.startAt.isAfter(
-            DateTime(day.year, day.month, day.day, 23, 59),
-          )) {
-            continue;
-          }
-          busy.add((from: e.startAt, to: e.endAt, label: e.title));
-        }
-
-        busy.sort((a, b) => a.from.compareTo(b.from));
-
-        // 在 08:00–22:00 之间找空档
-        final dayStart = DateTime(day.year, day.month, day.day, 8);
-        final dayEnd = DateTime(day.year, day.month, day.day, 22);
-        final free = <Map<String, Object?>>[];
-        var cursor = dayStart;
-        for (final b in busy) {
-          if (b.to.isBefore(dayStart) || b.from.isAfter(dayEnd)) continue;
-          if (b.from.isAfter(cursor)) {
-            _addIfEnough(free, cursor, b.from, minMin);
-          }
-          if (b.to.isAfter(cursor)) cursor = b.to;
-        }
-        if (cursor.isBefore(dayEnd)) {
-          _addIfEnough(free, cursor, dayEnd, minMin);
-        }
+        final result = queryFreeTime(repo, schedule(), day, minMinutes: minMin);
 
         return _ok({
           'date': _isoDay(day),
           'busy': [
-            for (final b in busy)
-              {'title': b.label, 'from': _iso(b.from), 'to': _iso(b.to)},
+            for (final b in result.busy)
+              {'title': b.title, 'from': _iso(b.start), 'to': _iso(b.end)},
           ],
-          'free': free,
+          'free': [
+            for (final slot in result.free)
+              {
+                'from': _iso(slot.start),
+                'to': _iso(slot.end),
+                'minutes': slot.minutes,
+              },
+          ],
         });
       },
     );
-  }
-
-  static void _addIfEnough(
-    List<Map<String, Object?>> out,
-    DateTime from,
-    DateTime to,
-    int minMinutes,
-  ) {
-    if (to.difference(from).inMinutes < minMinutes) return;
-    out.add({
-      'from': _iso(from),
-      'to': _iso(to),
-      'minutes': to.difference(from).inMinutes,
-    });
   }
 
   // ── 序列化 ────────────────────────────────────────────────
@@ -378,15 +331,6 @@ class CalendarMcpServer {
   }
 
   /// 把作息里的 "08:00" 套到某一天上。
-  static DateTime? _at(DateTime day, String hhmm) {
-    final p = hhmm.split(':');
-    if (p.length < 2) return null;
-    final h = int.tryParse(p[0]);
-    final m = int.tryParse(p[1]);
-    if (h == null || m == null) return null;
-    return DateTime(day.year, day.month, day.day, h, m);
-  }
-
   static String? _trimOrNull(String? s) {
     final t = s?.trim();
     return (t == null || t.isEmpty) ? null : t;

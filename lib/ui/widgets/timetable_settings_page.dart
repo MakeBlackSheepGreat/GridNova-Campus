@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../event_list_page.dart';
+import '../free_time_page.dart';
 import '../../data/models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
@@ -129,6 +130,12 @@ class _SettingsBody extends StatelessWidget {
         const _SectionLabel('管理'),
         _Card(
           children: [
+            _Entry(
+              icon: Icons.free_breakfast_outlined,
+              title: '空闲查询',
+              subtitle: '按课程、考试和日程查找可用时间',
+              onTap: () => showFreeTimePage(context),
+            ),
             // 日程管理放这里而不是课表右上角：右上角已经有新建和调节，
             // 再塞一个会把学期名挤掉。日程和课程同属「这一屏有什么」，
             // 摆在课程列表旁边最自然。

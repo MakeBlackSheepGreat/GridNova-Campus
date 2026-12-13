@@ -11,7 +11,7 @@
 | 05 | [Android 桌面小组件](05-widgets.md) | P0 | F02 F01 | 代码、构建与 Actions 完成，桌面设备待验 |
 | 06 | [核心状态拆分](06-state-refactor.md) | P0 | E07 E08 E09 A05 A13 | 状态容器与局部监听首批完成，完整拆分继续实施 |
 | 07 | [课表与移动端布局](07-timetable-ui.md) | P1 | F09 U01 U02 U03 U04 U05 U06 U07 U08 U27 U28 U29 A04 R03 E10 | 代码与自动化验收完成，文字缩放和设备组合验证继续 |
-| 08 | [调课与空闲查询](08-adjustment-free-time.md) | P1 | A02 E12 F08 | 待实施 |
+| 08 | [调课与空闲查询](08-adjustment-free-time.md) | P1 | A02 E12 F08 | 空闲算法共享化与应用入口已完成，调课范围扩展及设备验收继续 |
 | 09 | [成绩与毕业进度](09-academic-planning.md) | P1 | F05 F06 R02 U09 U10 U11 U12 U13 U14 | 待实施 |
 | 10 | [考试周与复习计划](10-exam-week.md) | P1 | A12 F07 U15 U16 | 待实施 |
 | 11 | [综合与设置](11-hub-settings.md) | P1 | U17 U18 U19 U20 U21 U22 U23 U24 U25 U26 | 待实施 |
