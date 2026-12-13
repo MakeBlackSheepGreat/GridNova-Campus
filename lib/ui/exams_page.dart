@@ -23,6 +23,16 @@ ExamRecord? nearestUpcomingExam(Iterable<ExamRecord> exams, DateTime now) {
   return upcoming.firstOrNull;
 }
 
+bool reviewExamDateChanged(CalendarEvent event, ExamRecord exam) {
+  final planned = event.relatedExamAt;
+  final current = exam.startsAt ?? exam.examDate;
+  return planned != null &&
+      current != null &&
+      (planned.year != current.year ||
+          planned.month != current.month ||
+          planned.day != current.day);
+}
+
 /// 考试安排（独立页面）。
 ///
 /// 已经并入成绩页的「考试」分段，这个类保留给外部直接跳转用
@@ -102,16 +112,82 @@ class _ExamsBodyState extends State<ExamsBody> {
       startTime.hour,
       startTime.minute,
     );
+    if (start.isBefore(DateTime.now())) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('请选择当前时间之后的复习时段')));
+      return;
+    }
     final saved = await state.addCalendarEvent(
       title: '${exam.courseName}复习',
       startAt: start,
       endAt: start.add(const Duration(minutes: 90)),
       relatedExamId: exam.id,
+      relatedExamAt: exam.startsAt ?? exam.examDate,
     );
     if (!mounted) return;
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(saved ? '复习任务已添加' : '保存失败，请检查所选时间')));
+  }
+
+  Future<void> _rescheduleReview(
+    AppState state,
+    ExamRecord exam,
+    CalendarEvent event,
+  ) async {
+    final examDate = exam.examDate;
+    if (examDate == null) return;
+    final now = DateTime.now();
+    final first = DateTime(now.year, now.month, now.day);
+    final last = DateTime(examDate.year, examDate.month, examDate.day);
+    if (first.isAfter(last)) return;
+    final date = await showDatePicker(
+      context: context,
+      initialDate: event.startAt.isBefore(first)
+          ? first
+          : event.startAt.isAfter(last)
+          ? last
+          : event.startAt,
+      firstDate: first,
+      lastDate: last,
+      helpText: '重新安排复习日期',
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(event.startAt),
+    );
+    if (time == null || !mounted) return;
+    final start = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      time.hour,
+      time.minute,
+    );
+    if (start.isBefore(DateTime.now())) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('请选择当前时间之后的复习时段')));
+      return;
+    }
+    final saved = await state.addCalendarEvent(
+      existingId: event.id,
+      title: event.title,
+      startAt: start,
+      endAt: start.add(event.endAt.difference(event.startAt)),
+      location: event.location,
+      remindBeforeMinutes: event.remindBeforeMinutes,
+      relatedExamId: exam.id,
+      relatedExamAt: exam.startsAt ?? examDate,
+      completed: event.completed,
+    );
+    if (mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(saved ? '复习安排已更新' : '保存失败，请重试')));
+    }
   }
 
   @override
@@ -214,6 +290,23 @@ class _ExamsBodyState extends State<ExamsBody> {
             onSelect: (id) => setState(() => state.browsing.examScope = id),
           ),
           const SizedBox(height: 8),
+          for (final task in state.calendarEvents.where(
+            (event) =>
+                event.relatedExamId != null &&
+                !all.any((exam) => exam.id == event.relatedExamId),
+          ))
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.event_busy_outlined),
+                title: Text('${task.title} · 考试安排已取消或已移除'),
+                subtitle: const Text('请确认是否还需要这项复习任务。'),
+                trailing: IconButton(
+                  tooltip: '删除复习任务',
+                  onPressed: () => state.removeCalendarEvent(task.id),
+                  icon: const Icon(Icons.delete_outline_rounded),
+                ),
+              ),
+            ),
           if (nextExam != null) ...[
             _NextExamCard(
               exam: nextExam,
@@ -223,6 +316,9 @@ class _ExamsBodyState extends State<ExamsBody> {
                   .where((event) => event.relatedExamId == nextExam.id)
                   .toList(),
               onAddReview: () => _planReview(state, nextExam),
+              onRescheduleReview: (event) =>
+                  _rescheduleReview(state, nextExam, event),
+              onRemoveReview: state.removeCalendarEvent,
             ),
             const SizedBox(height: 8),
           ],
@@ -249,6 +345,8 @@ class _NextExamCard extends StatelessWidget {
     required this.now,
     required this.reviewTasks,
     required this.onAddReview,
+    required this.onRescheduleReview,
+    required this.onRemoveReview,
     this.semester,
   });
 
@@ -257,6 +355,8 @@ class _NextExamCard extends StatelessWidget {
   final Semester? semester;
   final List<CalendarEvent> reviewTasks;
   final VoidCallback onAddReview;
+  final ValueChanged<CalendarEvent> onRescheduleReview;
+  final ValueChanged<String> onRemoveReview;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -317,6 +417,16 @@ class _NextExamCard extends StatelessWidget {
                 ),
                 if (!task.completed)
                   const Text('待完成', style: TextStyle(fontSize: 11)),
+                if (reviewExamDateChanged(task, exam))
+                  TextButton(
+                    onPressed: () => onRescheduleReview(task),
+                    child: const Text('改期'),
+                  ),
+                IconButton(
+                  tooltip: '删除复习任务',
+                  onPressed: () => onRemoveReview(task.id),
+                  icon: const Icon(Icons.close_rounded, size: 17),
+                ),
               ],
             ),
           Align(

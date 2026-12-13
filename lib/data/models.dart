@@ -1232,6 +1232,7 @@ class CalendarEvent {
     this.remindBeforeMinutes,
     this.note,
     this.relatedExamId,
+    this.relatedExamAt,
     this.completed = false,
   });
 
@@ -1253,6 +1254,9 @@ class CalendarEvent {
 
   final String? note;
   final String? relatedExamId;
+
+  /// 创建考试复习任务时的考试日期，用于发现教务改期。
+  final DateTime? relatedExamAt;
   final bool completed;
 
   Map<String, dynamic> toJson() => {
@@ -1264,6 +1268,8 @@ class CalendarEvent {
     if (remindBeforeMinutes != null) 'remindBeforeMinutes': remindBeforeMinutes,
     if (note != null) 'note': note,
     if (relatedExamId != null) 'relatedExamId': relatedExamId,
+    if (relatedExamAt != null)
+      'relatedExamAt': relatedExamAt!.toIso8601String(),
     if (completed) 'completed': completed,
   };
 
@@ -1276,6 +1282,7 @@ class CalendarEvent {
     remindBeforeMinutes: (j['remindBeforeMinutes'] as num?)?.toInt(),
     note: j['note'] as String?,
     relatedExamId: j['relatedExamId'] as String?,
+    relatedExamAt: DateTime.tryParse(j['relatedExamAt'] as String? ?? ''),
     completed: j['completed'] as bool? ?? false,
   );
 }

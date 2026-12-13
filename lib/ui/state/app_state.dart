@@ -1609,6 +1609,7 @@ class AppState extends ChangeNotifier {
     String? location,
     int? remindBeforeMinutes,
     String? relatedExamId,
+    DateTime? relatedExamAt,
     bool? completed,
   }) async {
     final repo = _repository;
@@ -1630,6 +1631,7 @@ class AppState extends ChangeNotifier {
           : location.trim(),
       remindBeforeMinutes: remindBeforeMinutes,
       relatedExamId: relatedExamId ?? old?.relatedExamId,
+      relatedExamAt: relatedExamAt ?? old?.relatedExamAt,
       completed: completed ?? old?.completed ?? false,
     );
     if (index < 0) {
@@ -1668,6 +1670,7 @@ class AppState extends ChangeNotifier {
       location: event.location,
       remindBeforeMinutes: event.remindBeforeMinutes,
       relatedExamId: event.relatedExamId,
+      relatedExamAt: event.relatedExamAt,
       completed: completed,
     );
   }

@@ -41,10 +41,38 @@ void main() {
       startAt: DateTime(2026, 12, 13, 19),
       endAt: DateTime(2026, 12, 13, 20, 30),
       relatedExamId: 'exam-1',
+      relatedExamAt: DateTime(2026, 12, 15, 9),
       completed: true,
     );
     final restored = CalendarEvent.fromJson(event.toJson());
     expect(restored.relatedExamId, 'exam-1');
+    expect(restored.relatedExamAt, DateTime(2026, 12, 15, 9));
     expect(restored.completed, isTrue);
+    expect(
+      reviewExamDateChanged(
+        restored,
+        ExamRecord(
+          id: 'exam-1',
+          semesterId: 's',
+          courseName: 'Calculus',
+          examDate: DateTime(2026, 12, 16),
+          startTime: '09:00',
+        ),
+      ),
+      isTrue,
+    );
+    expect(
+      reviewExamDateChanged(
+        restored,
+        ExamRecord(
+          id: 'exam-1',
+          semesterId: 's',
+          courseName: 'Calculus',
+          examDate: DateTime(2026, 12, 15),
+          startTime: '14:00',
+        ),
+      ),
+      isFalse,
+    );
   });
 }
