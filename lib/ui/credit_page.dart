@@ -152,6 +152,10 @@ class _CreditPageState extends State<CreditPage> {
             all,
           ),
         ),
+        if (state.planRequirements.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          _OfficialRequirementCard(requirements: state.planRequirements),
+        ],
         const SizedBox(height: 16),
 
         // 一级：分类维度
@@ -251,6 +255,82 @@ class _CreditPageState extends State<CreditPage> {
       (null, '全部'),
       for (final k in groups.keys) (k, '$k · ${groups[k]!.length}'),
     ];
+  }
+}
+
+class _OfficialRequirementCard extends StatelessWidget {
+  const _OfficialRequirementCard({required this.requirements});
+
+  final List<PlanRequirement> requirements;
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = requirements
+        .where((item) => (item.requiredCredit ?? 0) > 0)
+        .toList(growable: false);
+    if (visible.isEmpty) return const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.fromLTRB(15, 14, 15, 12),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.outline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.rule_folder_outlined,
+                size: 17,
+                color: AppTheme.accent,
+              ),
+              const SizedBox(width: 8),
+              Text('教务培养方案要求', style: AppTheme.title.copyWith(fontSize: 14)),
+            ],
+          ),
+          const SizedBox(height: 5),
+          Text(
+            '按教务系统同步的要求节点展示。课程替代和学分认定以学校审核结果为准。',
+            style: AppTheme.caption.copyWith(
+              fontSize: 10.5,
+              height: 1.45,
+              color: AppTheme.textTertiary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (final requirement in visible)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      requirement.name,
+                      style: AppTheme.body.copyWith(fontSize: 12),
+                    ),
+                  ),
+                  Text(
+                    requirement.passed
+                        ? '已满足'
+                        : requirement.earnedCredit == null
+                        ? '待教务核实'
+                        : '已修 ${requirement.earnedCredit!.toStringAsFixed(1)} / '
+                              '${requirement.requiredCredit!.toStringAsFixed(1)} 学分',
+                    style: AppTheme.caption.copyWith(
+                      fontSize: 10.5,
+                      color: requirement.passed
+                          ? AppTheme.success
+                          : AppTheme.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }
 
