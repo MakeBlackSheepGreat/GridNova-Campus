@@ -821,6 +821,7 @@ class VaultDocument {
     List<Semester>? semesters,
     List<Course>? courses,
     List<CourseSession>? sessions,
+    List<AdjustmentHistoryEntry>? adjustmentHistory,
     List<GradeRecord>? grades,
     List<ExamRecord>? exams,
     List<PlanCourse>? planCourses,
@@ -831,6 +832,7 @@ class VaultDocument {
        semesters = semesters ?? <Semester>[],
        courses = courses ?? <Course>[],
        sessions = sessions ?? <CourseSession>[],
+       adjustmentHistory = adjustmentHistory ?? <AdjustmentHistoryEntry>[],
        grades = grades ?? <GradeRecord>[],
        exams = exams ?? <ExamRecord>[],
        planCourses = planCourses ?? <PlanCourse>[],
@@ -848,6 +850,7 @@ class VaultDocument {
   final List<Semester> semesters;
   final List<Course> courses;
   final List<CourseSession> sessions;
+  final List<AdjustmentHistoryEntry> adjustmentHistory;
   final List<GradeRecord> grades;
   final List<ExamRecord> exams;
 
@@ -889,6 +892,7 @@ class VaultDocument {
     'semesters': semesters.map((e) => e.toJson()).toList(),
     'courses': courses.map((e) => e.toJson()).toList(),
     'sessions': sessions.map((e) => e.toJson()).toList(),
+    'adjustmentHistory': adjustmentHistory.map((e) => e.toJson()).toList(),
     'grades': grades.map((e) => e.toJson()).toList(),
     'exams': exams.map((e) => e.toJson()).toList(),
     'planCourses': planCourses.map((e) => e.toJson()).toList(),
@@ -919,6 +923,9 @@ class VaultDocument {
     sessions: _list(
       json['sessions'],
     ).map((e) => CourseSession.fromJson(e)).toList(),
+    adjustmentHistory: _list(
+      json['adjustmentHistory'],
+    ).map((e) => AdjustmentHistoryEntry.fromJson(e)).toList(),
     grades: _list(json['grades']).map((e) => GradeRecord.fromJson(e)).toList(),
     exams: _list(json['exams']).map((e) => ExamRecord.fromJson(e)).toList(),
     planCourses: _list(

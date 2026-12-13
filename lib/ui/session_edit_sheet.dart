@@ -12,6 +12,7 @@ import 'package:provider/provider.dart';
 
 import '../core/campus_time.dart';
 import '../data/models.dart';
+import '../data/schedule_resolver.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
 import 'widgets/glass.dart';
@@ -48,6 +49,8 @@ class _SessionEditSheetState extends State<_SessionEditSheet> {
     text: widget.session.location ?? '',
   );
   late bool _onlyThisWeek = true;
+  bool _repeatWeekly = false;
+  int _repeatThroughWeek = 20;
   bool _saving = false;
 
   @override
@@ -60,8 +63,10 @@ class _SessionEditSheetState extends State<_SessionEditSheet> {
 
   Future<void> _save() async {
     if (_saving) return;
-    setState(() => _saving = true);
     final state = context.read<AppState>();
+    final confirmed = await _confirmImpact(state);
+    if (!confirmed || !mounted) return;
+    setState(() => _saving = true);
     final loc = _loc.text.trim();
     await state.adjustSession(
       session: widget.session,
@@ -70,11 +75,160 @@ class _SessionEditSheetState extends State<_SessionEditSheet> {
       weekday: _weekday,
       startSlot: _startSlot,
       endSlot: _endSlot,
+      repeatThroughWeek: _repeatWeekly ? _repeatThroughWeek : null,
       location: loc.isEmpty ? null : loc,
     );
     if (!mounted) return;
     Navigator.of(context).pop();
   }
+
+  Future<bool> _confirmImpact(AppState state) async {
+    final repo = state.repository;
+    final semester = state.semester;
+    if (repo == null || semester == null) return false;
+    final week = state.selectedWeek;
+    final sourceKey =
+        parseAdjustment(widget.session.adjustedFrom)?.source ??
+        widget.session.slotKey;
+    final originals = repo
+        .sessionsOf(semester.id)
+        .where(
+          (item) => item.adjustedFrom == null && item.slotKey == sourceKey,
+        );
+    final weeks = <int>{};
+    if (_repeatWeekly) {
+      for (var current = week; current <= _repeatThroughWeek; current++) {
+        weeks.add(current);
+      }
+    } else if (_onlyThisWeek) {
+      weeks.add(week);
+    } else {
+      for (var current = week; current <= semester.totalWeeks; current++) {
+        if (originals.any((item) => item.inWeek(current))) weeks.add(current);
+      }
+    }
+    if (weeks.isEmpty) return false;
+    final dates = [
+      for (final current in weeks) semester.dateOf(current, _weekday),
+    ];
+    final clashes = <String>{};
+    for (final current in weeks) {
+      for (final session in repo.sessionsAt(semester.id, current, _weekday)) {
+        if (session.slotKey == sourceKey) continue;
+        if (session.startSlot <= _endSlot && _startSlot <= session.endSlot) {
+          clashes.add(repo.courseById(session.courseId)?.name ?? '其他课程');
+        }
+      }
+    }
+    final proceed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('确认调课范围'),
+        content: SizedBox(
+          width: 360,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('将调整 ${weeks.length} 周，目标节次为第 $_startSlot–$_endSlot 节。'),
+                const SizedBox(height: 8),
+                for (var i = 0; i < weeks.length; i++)
+                  Text('第 ${weeks.elementAt(i)} 周 · ${_formatDate(dates[i])}'),
+                if (clashes.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text('发现课程冲突：${clashes.join('、')}'),
+                ],
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('返回修改'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('确认保存'),
+          ),
+        ],
+      ),
+    );
+    return proceed == true;
+  }
+
+  String _formatDate(DateTime date) =>
+      '${date.month}/${date.day} 周${'一二三四五六日'[date.weekday - 1]}';
+
+  Future<void> _showHistory() async {
+    final state = context.read<AppState>();
+    final history = state.adjustmentHistoryFor(widget.session);
+    if (history.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('这门课还没有可恢复的调课修改记录')));
+      return;
+    }
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('调课修改历史'),
+        content: SizedBox(
+          width: 380,
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final entry in history)
+                ListTile(
+                  title: Text(_formatHistory(entry.changedAt)),
+                  subtitle: Text(
+                    entry.previousAdjustments
+                        .map(
+                          (item) =>
+                              '周${_dayNames[item.weekday - 1]} 第${item.startSlot}-${item.endSlot}节',
+                        )
+                        .join('、'),
+                  ),
+                  trailing: const Icon(Icons.restore_rounded),
+                  onTap: () => Navigator.pop(context, entry.id),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('关闭'),
+          ),
+        ],
+      ),
+    );
+    if (selected == null || !mounted) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('恢复这次修改前的调课？'),
+        content: const Text('当前调课将被替换，已有课程提醒和系统日历导出会同步更新。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('恢复'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final restored = await state.restoreAdjustmentHistory(selected);
+    if (restored && mounted) Navigator.of(context).pop();
+  }
+
+  String _formatHistory(DateTime date) =>
+      '${date.year}/${date.month}/${date.day} ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
 
   @override
   Widget build(BuildContext context) {
@@ -112,6 +266,14 @@ class _SessionEditSheetState extends State<_SessionEditSheet> {
             ),
             const SizedBox(height: 16),
             Text('调课', style: AppTheme.title.copyWith(fontSize: 17)),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: _showHistory,
+                icon: const Icon(Icons.history_rounded, size: 17),
+                label: const Text('修改历史'),
+              ),
+            ),
             const SizedBox(height: 4),
             Text(
               '${widget.course.name} · 第 $week 周 $oldDay $oldRange',
@@ -133,7 +295,10 @@ class _SessionEditSheetState extends State<_SessionEditSheet> {
                     label: '只调这一次',
                     sub: '第 $week 周',
                     active: _onlyThisWeek,
-                    onTap: () => setState(() => _onlyThisWeek = true),
+                    onTap: () => setState(() {
+                      _onlyThisWeek = true;
+                      _repeatWeekly = false;
+                    }),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -142,11 +307,47 @@ class _SessionEditSheetState extends State<_SessionEditSheet> {
                     label: '从这次起一直改',
                     sub: '保留原上课周次',
                     active: !_onlyThisWeek,
-                    onTap: () => setState(() => _onlyThisWeek = false),
+                    onTap: () => setState(() {
+                      _onlyThisWeek = false;
+                      _repeatWeekly = false;
+                    }),
                   ),
                 ),
               ],
             ),
+            const SizedBox(height: 8),
+            _Pill(
+              label: '每周新增到指定周',
+              sub: '适合固定调课或补课安排',
+              active: _repeatWeekly,
+              onTap: () => setState(() {
+                _repeatWeekly = !_repeatWeekly;
+                _onlyThisWeek = !_repeatWeekly;
+              }),
+            ),
+            if (_repeatWeekly) ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  const Expanded(child: _Label('重复到第几周')),
+                  DropdownButton<int>(
+                    value: _repeatThroughWeek.clamp(week, state.totalWeeks),
+                    items: [
+                      for (var value = week; value <= state.totalWeeks; value++)
+                        DropdownMenuItem(
+                          value: value,
+                          child: Text('第 $value 周'),
+                        ),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) {
+                        setState(() => _repeatThroughWeek = value);
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 18),
 
             const _Label('改到哪一天'),

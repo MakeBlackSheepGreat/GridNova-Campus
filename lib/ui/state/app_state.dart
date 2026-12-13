@@ -539,6 +539,21 @@ class AppState extends ChangeNotifier {
   int get totalWeeks => semester?.totalWeeks ?? 20;
 
   bool get showWeekend => _repository?.document.settings.showWeekend ?? true;
+  List<AdjustmentHistoryEntry> adjustmentHistoryFor(CourseSession session) {
+    final repo = _repository;
+    if (repo == null) return const [];
+    final source =
+        parseAdjustment(session.adjustedFrom)?.source ?? session.slotKey;
+    return repo.document.adjustmentHistory
+        .where(
+          (entry) =>
+              entry.semesterId == session.semesterId &&
+              entry.sourceSlotKey == source,
+        )
+        .toList()
+      ..sort((a, b) => b.changedAt.compareTo(a.changedAt));
+  }
+
   bool isSessionInProgress(CourseSession session, {DateTime? now}) {
     final repo = repository;
     if (repo == null) return false;
@@ -855,6 +870,7 @@ class AppState extends ChangeNotifier {
     required int weekday,
     required int startSlot,
     required int endSlot,
+    int? repeatThroughWeek,
     String? location,
   }) async {
     final repo = _repository;
@@ -865,24 +881,66 @@ class AppState extends ChangeNotifier {
     // 键里用 slotKey（不含 weeks），同步重建后仍能对上。
     final source =
         parseAdjustment(session.adjustedFrom)?.source ?? session.slotKey;
-    final key = '$source#$week${onlyThisWeek ? '' : '+'}';
+    final rangeKey = onlyThisWeek
+        ? '$week'
+        : repeatThroughWeek == null
+        ? '$week+'
+        : '$week-$repeatThroughWeek';
+    final key = '$source#$rangeKey';
     final originals = repo
         .sessionsOf(sem.id)
         .where((s) => s.adjustedFrom == null && s.slotKey == source);
+    if (repeatThroughWeek != null &&
+        (repeatThroughWeek < week || repeatThroughWeek > sem.totalWeeks)) {
+      return;
+    }
     final weeks = <int>{
-      for (var w = week; w <= (onlyThisWeek ? week : sem.totalWeeks); w++)
-        if (originals.any((s) => s.inWeek(w))) w,
+      for (
+        var w = week;
+        w <= (repeatThroughWeek ?? (onlyThisWeek ? week : sem.totalWeeks));
+        w++
+      )
+        if (repeatThroughWeek != null || originals.any((s) => s.inWeek(w))) w,
     };
     if (weeks.isEmpty) return;
 
     final previousSessions = List<CourseSession>.of(doc.sessions);
-    // 同一格同一周重复调课时，先清掉旧的那条，避免叠成一堆。
-    doc.sessions.removeWhere(
-      (x) =>
-          x.semesterId == sem.id &&
-          (x.adjustedFrom == key ||
-              (!onlyThisWeek && x.adjustedFrom == '$source#$week')),
+    final previousHistory = List<AdjustmentHistoryEntry>.of(
+      doc.adjustmentHistory,
     );
+    final replacedAdjustments = doc.sessions.where((item) {
+      if (item.semesterId != sem.id || item.adjustedFrom == null) return false;
+      final existing = parseAdjustment(item.adjustedFrom);
+      return existing?.source == source &&
+          existing?.week == week &&
+          (item.adjustedFrom == key ||
+              (!onlyThisWeek && existing?.recurring == true));
+    }).toList();
+    if (replacedAdjustments.isNotEmpty) {
+      doc.adjustmentHistory.add(
+        AdjustmentHistoryEntry(
+          id: 'ah-${DateTime.now().microsecondsSinceEpoch}',
+          semesterId: sem.id,
+          sourceSlotKey: source,
+          startWeek: week,
+          previousAdjustments: replacedAdjustments,
+          changedAt: DateTime.now(),
+        ),
+      );
+      if (doc.adjustmentHistory.length > 100) {
+        doc.adjustmentHistory.removeAt(0);
+      }
+    }
+    // 同一格同一周重复调课时，先清掉旧的那条，避免叠成一堆。
+    doc.sessions.removeWhere((x) {
+      if (x.semesterId != sem.id || x.adjustedFrom == null) return false;
+      final existing = parseAdjustment(x.adjustedFrom);
+      return x.adjustedFrom == key ||
+          (!onlyThisWeek &&
+              existing?.source == source &&
+              existing?.week == week &&
+              existing?.recurring == true);
+    });
 
     doc.sessions.add(
       CourseSession(
@@ -912,6 +970,9 @@ class AppState extends ChangeNotifier {
       doc.sessions
         ..clear()
         ..addAll(previousSessions);
+      doc.adjustmentHistory
+        ..clear()
+        ..addAll(previousHistory);
       repo.invalidateIndex();
       _repository = Repository(doc);
       notifyListeners();
@@ -931,7 +992,9 @@ class AppState extends ChangeNotifier {
     if (af == null) return null;
     final parsed = parseAdjustment(af);
     if (parsed == null) return null;
-    final (source: slotKey, week: from, recurring: open) = parsed;
+    final slotKey = parsed.source;
+    final from = parsed.week;
+    final open = parsed.recurring;
     // slotKey 形如 `courseId|weekday|startSlot|endSlot`。
     // courseId 本身可能含 `|`，所以从右往左切三段。
     final parts = slotKey.split('|');
@@ -969,6 +1032,50 @@ class AppState extends ChangeNotifier {
     await rescheduleReminders();
     await _refreshCalendar();
     notifyListeners();
+  }
+
+  Future<bool> restoreAdjustmentHistory(String historyId) async {
+    final repo = _repository;
+    if (repo == null) return false;
+    final doc = repo.document;
+    final index = doc.adjustmentHistory.indexWhere(
+      (entry) => entry.id == historyId,
+    );
+    if (index < 0) return false;
+    final entry = doc.adjustmentHistory[index];
+    final previousSessions = List<CourseSession>.of(doc.sessions);
+    final previousHistory = List<AdjustmentHistoryEntry>.of(
+      doc.adjustmentHistory,
+    );
+    doc.sessions.removeWhere((item) {
+      if (item.semesterId != entry.semesterId || item.adjustedFrom == null) {
+        return false;
+      }
+      final rule = parseAdjustment(item.adjustedFrom);
+      return rule?.source == entry.sourceSlotKey &&
+          rule?.week == entry.startWeek;
+    });
+    doc.sessions.addAll(entry.previousAdjustments);
+    doc.adjustmentHistory.removeAt(index);
+    repo.invalidateIndex();
+    try {
+      await _vault?.save();
+    } catch (_) {
+      doc.sessions
+        ..clear()
+        ..addAll(previousSessions);
+      doc.adjustmentHistory
+        ..clear()
+        ..addAll(previousHistory);
+      repo.invalidateIndex();
+      _repository = Repository(doc);
+      notifyListeners();
+      return false;
+    }
+    await rescheduleReminders();
+    await _refreshCalendar();
+    notifyListeners();
+    return true;
   }
 
   /// 数据被外部改过之后，让界面重建一次。

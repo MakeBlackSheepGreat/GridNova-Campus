@@ -1,17 +1,34 @@
 import 'models.dart';
 
-typedef Adjustment = ({String source, int week, bool recurring});
+typedef Adjustment = ({
+  String source,
+  int week,
+  bool recurring,
+  int? untilWeek,
+});
 
 Adjustment? parseAdjustment(String? key) {
   if (key == null) return null;
   final i = key.lastIndexOf('#');
   if (i <= 0) return null;
-  final recurring = key.endsWith('+');
-  final week = int.tryParse(
-    key.substring(i + 1, key.length - (recurring ? 1 : 0)),
-  );
+  final suffix = key.substring(i + 1);
+  final openEnded = suffix.endsWith('+');
+  final range = openEnded
+      ? [suffix.substring(0, suffix.length - 1)]
+      : suffix.split('-');
+  final recurring = openEnded || range.length == 2;
+  final week = int.tryParse(range.first);
+  final untilWeek = range.length == 2 ? int.tryParse(range[1]) : null;
   if (week == null || week < 1) return null;
-  return (source: key.substring(0, i), week: week, recurring: recurring);
+  if (range.length == 2 && (untilWeek == null || untilWeek < week)) {
+    return null;
+  }
+  return (
+    source: key.substring(0, i),
+    week: week,
+    recurring: recurring,
+    untilWeek: untilWeek,
+  );
 }
 
 /// Keep the original records intact so a sync or undo can restore them.
@@ -52,7 +69,9 @@ List<CourseSession> resolveSchedule(
         final choice = options
             .where(
               (pair) => pair.$2.recurring
-                  ? week >= pair.$2.week
+                  ? week >= pair.$2.week &&
+                        (pair.$2.untilWeek == null ||
+                            week <= pair.$2.untilWeek!)
                   : week == pair.$2.week,
             )
             .firstOrNull;
@@ -80,6 +99,25 @@ List<CourseSession> resolveSchedule(
         originals[key] = effective;
       }
       (occurrences[effective] ??= <int>{}).add(week);
+    }
+  }
+  // A recurring adjustment may intentionally add a session in weeks where
+  // the source timetable has no occurrence. Such weeks have no original row
+  // to drive the occurrence loop above, so retain the explicitly stored
+  // adjustment occurrence here.
+  for (final row in raw) {
+    final rule = parseAdjustment(row.adjustedFrom);
+    if (rule == null || !rule.recurring) continue;
+    final originalWeeks = <int>{
+      for (final source in raw)
+        if (source.adjustedFrom == null && source.slotKey == rule.source)
+          for (var week = 1; week <= totalWeeks; week++)
+            if (source.inWeek(week)) week,
+    };
+    for (var week = 1; week <= totalWeeks; week++) {
+      if (row.inWeek(week) && !originalWeeks.contains(week)) {
+        (occurrences[row] ??= <int>{}).add(week);
+      }
     }
   }
   final result = [

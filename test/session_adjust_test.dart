@@ -138,6 +138,87 @@ void main() {
     });
   });
 
+  test('可每周新增调课记录直到指定周，之后仍保留原排课', () async {
+    final session = seed(weeks: {2, 4, 6});
+    state.setManualWeek(2);
+    await state.adjustSession(
+      session: session,
+      week: 2,
+      onlyThisWeek: false,
+      repeatThroughWeek: 5,
+      weekday: 5,
+      startSlot: 5,
+      endSlot: 6,
+    );
+
+    final adjustment = state.repository!.document.sessions.singleWhere(
+      (item) => item.adjustedFrom != null,
+    );
+    expect(adjustment.weeks, {2, 3, 4, 5});
+    expect(adjustment.adjustedFrom, contains('#2-5'));
+    expect(
+      state.repository!
+          .sessionsAt(state.semester!.id, 3, 5)
+          .where((item) => item.adjustedFrom != null)
+          .single
+          .weekday,
+      5,
+    );
+    expect(
+      state.repository!
+          .sessionsAt(state.semester!.id, 6, 5)
+          .where((item) => item.adjustedFrom != null),
+      isEmpty,
+    );
+  });
+
+  test('重复修改调课后可查看并恢复上一版', () async {
+    seed(weeks: {6});
+    state.setManualWeek(6);
+    final session = state.repository!.document.sessions.single;
+    await state.adjustSession(
+      session: session,
+      week: 6,
+      onlyThisWeek: true,
+      weekday: 5,
+      startSlot: 5,
+      endSlot: 6,
+    );
+    final previous = state.repository!.document.sessions.singleWhere(
+      (item) => item.adjustedFrom != null,
+    );
+    await state.adjustSession(
+      session: previous,
+      week: 6,
+      onlyThisWeek: true,
+      weekday: 4,
+      startSlot: 7,
+      endSlot: 8,
+    );
+
+    final current = state.repository!.document.sessions.singleWhere(
+      (item) => item.adjustedFrom != null,
+    );
+    final history = state.adjustmentHistoryFor(current);
+    expect(history, hasLength(1));
+    final restoredDocument = VaultDocument.fromJson(
+      state.repository!.document.toJson(),
+    );
+    expect(restoredDocument.adjustmentHistory.single.id, history.single.id);
+    final restored = await state.restoreAdjustmentHistory(history.single.id);
+
+    expect(restored, isTrue);
+    expect(
+      state.repository!
+          .sessionsAt(state.semester!.id, 6, 5)
+          .where((item) => item.adjustedFrom != null)
+          .single
+          .startSlot,
+      5,
+    );
+    expect(state.repository!.document.adjustmentHistory, isEmpty);
+  });
+
   group('显示层遮盖', () {
     test('调课那一周只显示调课记录，原记录被顶掉', () async {
       final s = seed(weeks: {5, 6, 7});

@@ -660,6 +660,52 @@ class WeekCodec {
   }
 }
 
+class AdjustmentHistoryEntry {
+  const AdjustmentHistoryEntry({
+    required this.id,
+    required this.semesterId,
+    required this.sourceSlotKey,
+    required this.startWeek,
+    required this.previousAdjustments,
+    required this.changedAt,
+  });
+
+  final String id;
+  final String semesterId;
+  final String sourceSlotKey;
+  final int startWeek;
+  final List<CourseSession> previousAdjustments;
+  final DateTime changedAt;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'semesterId': semesterId,
+    'sourceSlotKey': sourceSlotKey,
+    'startWeek': startWeek,
+    'previousAdjustments': previousAdjustments
+        .map((item) => item.toJson())
+        .toList(),
+    'changedAt': changedAt.toIso8601String(),
+  };
+
+  factory AdjustmentHistoryEntry.fromJson(Map<String, dynamic> json) =>
+      AdjustmentHistoryEntry(
+        id: json['id'] as String? ?? '',
+        semesterId: json['semesterId'] as String? ?? '',
+        sourceSlotKey: json['sourceSlotKey'] as String? ?? '',
+        startWeek: (json['startWeek'] as num?)?.toInt() ?? 1,
+        previousAdjustments: (json['previousAdjustments'] as List? ?? const [])
+            .map(
+              (item) =>
+                  CourseSession.fromJson((item as Map).cast<String, dynamic>()),
+            )
+            .toList(),
+        changedAt:
+            DateTime.tryParse(json['changedAt'] as String? ?? '') ??
+            DateTime.fromMillisecondsSinceEpoch(0),
+      );
+}
+
 // ─────────────────────────────────────────────────────────────
 // 成绩
 // ─────────────────────────────────────────────────────────────
