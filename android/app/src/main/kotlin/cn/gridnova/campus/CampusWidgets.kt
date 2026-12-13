@@ -98,6 +98,12 @@ abstract class CampusWidgetProvider : AppWidgetProvider() {
             SimpleDateFormat("M月d日", Locale.getDefault()).format(Date(epoch))
         internal fun locked(snapshot: JSONObject): Boolean =
             snapshot.optBoolean("locked", false)
+        internal fun expired(snapshot: JSONObject): Boolean {
+            val generated = snapshot.optLong("generatedAt", 0L)
+            if (generated <= 0L) return false
+            val format = SimpleDateFormat("yyyyMMdd", Locale.ROOT)
+            return format.format(Date(generated)) != format.format(Date())
+        }
     }
 }
 
@@ -105,6 +111,7 @@ class NextClassWidgetProvider : CampusWidgetProvider() {
     override val layoutId = R.layout.widget_next_class
     override fun content(snapshot: JSONObject): Pair<String, String> {
         if (locked(snapshot)) return "下节课" to "解锁应用后查看课表"
+        if (expired(snapshot)) return "下节课" to "打开应用刷新今日安排"
         val list = snapshot.optJSONArray("nextClasses")
         if (list == null || list.length() == 0) return "下节课" to "暂无待上课程"
         val item = list.optJSONObject(0) ?: return "下节课" to "暂无待上课程"
@@ -118,6 +125,7 @@ class TodayScheduleWidgetProvider : CampusWidgetProvider() {
     override val layoutId = R.layout.widget_today_schedule
     override fun content(snapshot: JSONObject): Pair<String, String> {
         if (locked(snapshot)) return "今日课表" to "解锁应用后查看课表"
+        if (expired(snapshot)) return "今日课表" to "打开应用刷新今日安排"
         val list = snapshot.optJSONArray("today")
         if (list == null || list.length() == 0) return "今日剩余课程" to "今天没有待上课程"
         val lines = (0 until minOf(4, list.length())).mapNotNull { index ->
@@ -133,6 +141,7 @@ class ExamOverviewWidgetProvider : CampusWidgetProvider() {
     override val layoutId = R.layout.widget_exam_overview
     override fun content(snapshot: JSONObject): Pair<String, String> {
         if (locked(snapshot)) return "近期安排" to "解锁应用后查看"
+        if (expired(snapshot)) return "近期安排" to "打开应用刷新课程与考试"
         val lines = mutableListOf<String>()
         val today = snapshot.optJSONArray("today")
         if (today != null) {
