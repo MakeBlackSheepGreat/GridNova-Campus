@@ -10,6 +10,7 @@ import '../school/degree_courses.dart';
 import 'state/app_state.dart';
 import 'exams_page.dart';
 import 'credit_model.dart';
+import 'grade_analytics.dart';
 import 'credit_page.dart';
 import 'breakpoints.dart';
 import 'theme.dart';
@@ -158,6 +159,8 @@ class _GradesPageState extends State<GradesPage> {
 
     final stats = state.statsFor(scope);
     final list = state.gradesFor(scope);
+    final allGradeRecords =
+        state.repository?.document.grades ?? const <GradeRecord>[];
 
     // 逐层过滤：不及格 → 课程性质 → 关键词。
     var shown = list;
@@ -222,10 +225,23 @@ class _GradesPageState extends State<GradesPage> {
                   creditSummary: state.hasPlan
                       ? CreditSummary.from(state.planCourses)
                       : null,
+                  concealed: _view.hideGrades,
+                  onToggleConcealment: () =>
+                      setState(() => _view.hideGrades = !_view.hideGrades),
                   onOpenCredit: state.hasPlan
                       ? () => showCreditPage(context)
                       : null,
                 ),
+                const SizedBox(height: 10),
+                _GradeAnalyticsPanel(
+                  filteredGrades: shown,
+                  allGrades: allGradeRecords,
+                  concealed: _view.hideGrades,
+                ),
+                if (!_view.hideGrades) ...[
+                  const SizedBox(height: 8),
+                  _GpaSimulationEntry(grades: list),
+                ],
                 const SizedBox(height: 10),
 
                 // 筛选行从卡片里搬出来。
@@ -330,7 +346,7 @@ class _GradesPageState extends State<GradesPage> {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            '${shown.length}',
+                            _view.hideGrades ? '已隐藏' : '${shown.length}',
                             style: AppTheme.caption.copyWith(
                               color: AppTheme.textTertiary,
                             ),
@@ -355,7 +371,12 @@ class _GradesPageState extends State<GradesPage> {
                   ],
                 ),
                 const SizedBox(height: 8),
-                if (_view.collapsed)
+                if (_view.hideGrades)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 18),
+                    child: Center(child: Text('成绩明细已隐藏')),
+                  )
+                else if (_view.collapsed)
                   const SizedBox.shrink()
                 else if (shown.isEmpty)
                   Padding(
@@ -382,6 +403,225 @@ class _GradesPageState extends State<GradesPage> {
   }
 }
 
+class _GradeAnalyticsPanel extends StatelessWidget {
+  const _GradeAnalyticsPanel({
+    required this.filteredGrades,
+    required this.allGrades,
+    required this.concealed,
+  });
+
+  final List<GradeRecord> filteredGrades;
+  final List<GradeRecord> allGrades;
+  final bool concealed;
+
+  @override
+  Widget build(BuildContext context) {
+    if (concealed) return const SizedBox.shrink();
+    final buckets = gradeDistribution(filteredGrades);
+    final maxCount = buckets.fold<int>(
+      0,
+      (max, item) => item.count > max ? item.count : max,
+    );
+    final trend = semesterGradeTrend(allGrades);
+    return Card(
+      child: ExpansionTile(
+        title: const Text('成绩分析'),
+        subtitle: const Text('分布、学期变化与计算口径'),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              '当前筛选分布（${filteredGrades.length} 条）',
+              style: AppTheme.body.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (final bucket in buckets)
+            Row(
+              children: [
+                SizedBox(
+                  width: 76,
+                  child: Text(bucket.label, style: AppTheme.caption),
+                ),
+                Expanded(
+                  child: LinearProgressIndicator(
+                    value: maxCount == 0 ? 0 : bucket.count / maxCount,
+                    minHeight: 7,
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                ),
+                SizedBox(
+                  width: 34,
+                  child: Text('${bucket.count}', textAlign: TextAlign.end),
+                ),
+              ],
+            ),
+          const SizedBox(height: 16),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              '各学期绩点趋势',
+              style: AppTheme.body.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ),
+          if (trend.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(12),
+              child: Text('暂无可计算的数值成绩'),
+            )
+          else
+            for (final item in trend)
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text(item.semesterId),
+                subtitle: Text(
+                  '${item.count} 门 · ${item.credit.toStringAsFixed(1)} 学分 · 加权均分 ${item.weightedAverage.toStringAsFixed(1)}',
+                ),
+                trailing: Text(item.gpa.toStringAsFixed(2)),
+              ),
+          if (trend.length >= 2) ...[
+            const Divider(),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                '最近两个学期对比',
+                style: AppTheme.body.copyWith(fontWeight: FontWeight.w600),
+              ),
+            ),
+            Text(
+              '${trend[trend.length - 2].semesterId}  ${trend[trend.length - 2].gpa.toStringAsFixed(2)} → ${trend.last.semesterId}  ${trend.last.gpa.toStringAsFixed(2)}',
+            ),
+            Text(
+              '加权均分 ${trend[trend.length - 2].weightedAverage.toStringAsFixed(1)} → ${trend.last.weightedAverage.toStringAsFixed(1)}',
+            ),
+          ],
+          const SizedBox(height: 12),
+          for (final grade in filteredGrades.take(5))
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                '${grade.courseName} · ${explainGradeCalculation(grade).explanation}',
+                style: AppTheme.caption,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GpaSimulationEntry extends StatelessWidget {
+  const _GpaSimulationEntry({required this.grades});
+  final List<GradeRecord> grades;
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton.icon(
+    onPressed: () => _showGpaSimulation(context, grades),
+    icon: const Icon(Icons.calculate_outlined),
+    label: const Text('预计成绩与目标绩点试算'),
+  );
+}
+
+Future<void> _showGpaSimulation(
+  BuildContext context,
+  List<GradeRecord> grades,
+) async {
+  final target = TextEditingController(text: '3.50');
+  final credits = TextEditingController(text: '3');
+  final score = TextEditingController(text: '85');
+  GpaSimulation? result;
+  String? error;
+  await showDialog<void>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setDialogState) => AlertDialog(
+        title: const Text('绩点试算'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: target,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(labelText: '目标绩点（0–5）'),
+              ),
+              TextField(
+                controller: credits,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(labelText: '预计课程学分'),
+              ),
+              TextField(
+                controller: score,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(labelText: '预计分数（0–100）'),
+              ),
+              if (error != null)
+                Text(error!, style: const TextStyle(color: Colors.red)),
+              if (result != null) ...[
+                const SizedBox(height: 12),
+                Text('试算后绩点 ${result!.projectedGpa.toStringAsFixed(2)}'),
+                Text(
+                  result!.reachable
+                      ? '达到目标约需 ${result!.requiredScore!.toStringAsFixed(1)} 分（按当前${result!.sampleCount}门有效成绩计算）'
+                      : '按输入学分计算，目标超过五分制上限',
+                ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('关闭'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final goal = double.tryParse(target.text);
+              final credit = double.tryParse(credits.text);
+              final estimate = double.tryParse(score.text);
+              if (goal == null || credit == null || estimate == null) {
+                setDialogState(() {
+                  error = '请输入有效数字';
+                  result = null;
+                });
+                return;
+              }
+              try {
+                setDialogState(() {
+                  result = simulateGpa(
+                    grades: grades,
+                    targetGpa: goal,
+                    projectedCredits: credit,
+                    projectedScore: estimate,
+                  );
+                  error = null;
+                });
+              } on ArgumentError {
+                setDialogState(() {
+                  error = '请检查目标绩点、课程学分和预计分数范围';
+                  result = null;
+                });
+              }
+            },
+            child: const Text('计算'),
+          ),
+        ],
+      ),
+    ),
+  );
+  target.dispose();
+  credits.dispose();
+  score.dispose();
+}
+
 class _StatsCard extends StatelessWidget {
   const _StatsCard({
     required this.stats,
@@ -390,6 +630,8 @@ class _StatsCard extends StatelessWidget {
     this.scopeSelector,
     this.creditSummary,
     this.onOpenCredit,
+    required this.concealed,
+    required this.onToggleConcealment,
   });
 
   final AcademicStats stats;
@@ -406,6 +648,8 @@ class _StatsCard extends StatelessWidget {
 
   /// 点学分条时打开学分页。
   final VoidCallback? onOpenCredit;
+  final bool concealed;
+  final VoidCallback onToggleConcealment;
 
   @override
   Widget build(BuildContext context) {
@@ -459,111 +703,138 @@ class _StatsCard extends StatelessWidget {
                   ),
                 ),
               ],
+              IconButton(
+                tooltip: concealed ? '显示成绩' : '隐藏成绩',
+                onPressed: onToggleConcealment,
+                visualDensity: VisualDensity.compact,
+                icon: Icon(
+                  concealed
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  color: AppTheme.onHeroSecondary,
+                  size: 19,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 12),
-          // 绩点行：平均绩点（主指标）+ 必修绩点 + 加权平均分。
-          //
-          // 必修绩点原来在右列，和平均绩点隔着半个屏，来回看很累。
-          // 保研和评奖学金看的就是必修绩点，两个数该在一眼里。
-          // 整行关闭全局字号缩放。
-          //
-          // 这一行是仪表盘式排版：主指标 36px、两个次指标 14px，
-          // 左右用竖线分开，宽度是按 360dp 屏幕算好的。字号一旦跟着
-          // 「全局字号」放大，右侧两个指标就被挤出卡片——320dp 屏 +
-          // 130% 实测右侧 `RIGHT OVERFLOWED BY 35 PIXELS`，「必修绩点
-          // 3.51」被截成「3 51」。
-          //
-          // 和课表同理：固定排版有硬宽度约束，字号必须服从。
-          MediaQuery.withNoTextScaling(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // 数字和单位排一行。
-                    //
-                    // 之前是孤零零一个 40px 的「3.85」，右边两个小指标
-                    // 只有 14px——层级差近 3 倍，主指标大得像标题，
-                    // 但看不出这是「绩点」还是「分数」。
-                    //
-                    // 现在数字降到 36px，后面跟一个「/ 5.0」说明满绩，
-                    // 层级还在但没那么突兀。
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Text(
-                          stats.gpa.toStringAsFixed(2),
-                          style: TextStyle(
-                            fontSize: 36,
-                            height: 1,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -1.2,
-                            color: AppTheme.onHero,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 3),
-                          child: Text(
-                            '/ $kMaxGpa',
-                            style: TextStyle(
-                              fontSize: 11,
-                              height: 1,
-                              fontWeight: FontWeight.w500,
-                              color: AppTheme.onHeroTertiary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 7),
-                    Text(
-                      '平均学分绩点',
-                      style: AppTheme.caption.copyWith(
-                        color: AppTheme.onHeroTertiary,
-                        fontSize: 10.5,
-                        letterSpacing: 0.2,
-                      ),
-                    ),
-                  ],
+          if (concealed)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 18),
+              child: Center(
+                child: Text(
+                  '绩点、均分和成绩已隐藏',
+                  style: AppTheme.body.copyWith(
+                    color: AppTheme.onHeroSecondary,
+                  ),
                 ),
-                const SizedBox(width: 18),
-                // 竖线分隔主次指标
-                Container(
-                  width: 1,
-                  height: 32,
-                  color: AppTheme.onHero.withValues(alpha: 0.14),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
+              ),
+            )
+          else
+            // 绩点行：平均绩点（主指标）+ 必修绩点 + 加权平均分。
+            //
+            // 必修绩点原来在右列，和平均绩点隔着半个屏，来回看很累。
+            // 保研和评奖学金看的就是必修绩点，两个数该在一眼里。
+            // 整行关闭全局字号缩放。
+            //
+            // 这一行是仪表盘式排版：主指标 36px、两个次指标 14px，
+            // 左右用竖线分开，宽度是按 360dp 屏幕算好的。字号一旦跟着
+            // 「全局字号」放大，右侧两个指标就被挤出卡片——320dp 屏 +
+            // 130% 实测右侧 `RIGHT OVERFLOWED BY 35 PIXELS`，「必修绩点
+            // 3.51」被截成「3 51」。
+            //
+            // 和课表同理：固定排版有硬宽度约束，字号必须服从。
+            MediaQuery.withNoTextScaling(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (stats.requiredCredit > 0) ...[
-                        _Metric(
-                          label: '必修绩点',
-                          value: stats.requiredGpa.toStringAsFixed(2),
-                          alignStart: true,
+                      // 数字和单位排一行。
+                      //
+                      // 之前是孤零零一个 40px 的「3.85」，右边两个小指标
+                      // 只有 14px——层级差近 3 倍，主指标大得像标题，
+                      // 但看不出这是「绩点」还是「分数」。
+                      //
+                      // 现在数字降到 36px，后面跟一个「/ 5.0」说明满绩，
+                      // 层级还在但没那么突兀。
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text(
+                            stats.gpa.toStringAsFixed(2),
+                            style: TextStyle(
+                              fontSize: 36,
+                              height: 1,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -1.2,
+                              color: AppTheme.onHero,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 3),
+                            child: Text(
+                              '/ $kMaxGpa',
+                              style: TextStyle(
+                                fontSize: 11,
+                                height: 1,
+                                fontWeight: FontWeight.w500,
+                                color: AppTheme.onHeroTertiary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 7),
+                      Text(
+                        '平均学分绩点',
+                        style: AppTheme.caption.copyWith(
+                          color: AppTheme.onHeroTertiary,
+                          fontSize: 10.5,
+                          letterSpacing: 0.2,
                         ),
-                        const SizedBox(height: 7),
-                      ],
-                      _Metric(
-                        label: '加权平均分',
-                        value: stats.weightedAverage > 0
-                            ? stats.weightedAverage.toStringAsFixed(1)
-                            : '--',
-                        alignStart: true,
                       ),
                     ],
                   ),
-                ),
-              ],
+                  const SizedBox(width: 18),
+                  // 竖线分隔主次指标
+                  Container(
+                    width: 1,
+                    height: 32,
+                    color: AppTheme.onHero.withValues(alpha: 0.14),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (stats.requiredCredit > 0) ...[
+                          _Metric(
+                            label: '必修绩点',
+                            value: stats.requiredGpa.toStringAsFixed(2),
+                            alignStart: true,
+                          ),
+                          const SizedBox(height: 7),
+                        ],
+                        _Metric(
+                          label: '加权平均分',
+                          value: stats.weightedAverage > 0
+                              ? stats.weightedAverage.toStringAsFixed(1)
+                              : '--',
+                          alignStart: true,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
           // 学分进度：通栏按钮。
           //
           // 之前是右下角一行小字 + 一条 104px 进度条，没有任何「可点」

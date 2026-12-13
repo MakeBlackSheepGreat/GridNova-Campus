@@ -9,7 +9,7 @@ class BrowsingState {
   String gradeQuery = '';
   int segment = 0;
   String? semesterId, gradeScope, examScope, typeFilter, sortBy;
-  bool onlyFailed = false, collapsed = false;
+  bool onlyFailed = false, collapsed = false, hideGrades = false;
 }
 
 typedef UpcomingClass = ({
