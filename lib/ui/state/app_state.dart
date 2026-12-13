@@ -539,6 +539,40 @@ class AppState extends ChangeNotifier {
   int get totalWeeks => semester?.totalWeeks ?? 20;
 
   bool get showWeekend => _repository?.document.settings.showWeekend ?? true;
+  bool get smartWeekend => _repository?.document.settings.smartWeekend ?? false;
+
+  bool get showWeekendInGrid {
+    final repo = repository;
+    final sem = semester;
+    if (repo == null || sem == null || !smartWeekend) return showWeekend;
+    for (final day in [6, 7]) {
+      if (repo
+          .effectiveSessions(sem.id)
+          .any(
+            (session) => session.weekday == day && session.inWeek(selectedWeek),
+          )) {
+        return true;
+      }
+      final date = sem.dateOf(selectedWeek, day);
+      if (repo.document.exams.any((exam) {
+        final examDate = exam.examDate;
+        return examDate != null &&
+            examDate.year == date.year &&
+            examDate.month == date.month &&
+            examDate.day == date.day;
+      })) {
+        return true;
+      }
+      if (repo.document.calendarEvents.any((event) {
+        return event.startAt.year == date.year &&
+            event.startAt.month == date.month &&
+            event.startAt.day == date.day;
+      })) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   String displayCourseName(Course course) =>
       _repository?.document.settings.courseAliases[course.id]
@@ -1374,6 +1408,7 @@ class AppState extends ChangeNotifier {
     double? cardBorderWidth,
     bool? longTableMode,
     bool? showCustomCoursesOnly,
+    bool? smartWeekend,
   }) async {
     final repo = _repository;
     if (repo == null) return;
@@ -1396,6 +1431,7 @@ class AppState extends ChangeNotifier {
       cardBorderWidth: cardBorderWidth,
       longTableMode: longTableMode,
       showCustomCoursesOnly: showCustomCoursesOnly,
+      smartWeekend: smartWeekend,
     );
     notifyListeners();
     await _vault?.save();

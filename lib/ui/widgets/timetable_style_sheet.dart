@@ -167,9 +167,16 @@ class _TimetableStyleSheet extends StatelessWidget {
               _SwitchRow(
                 icon: Icons.weekend_outlined,
                 title: '显示周末',
-                subtitle: '多出周六、周日两列',
+                subtitle: '固定显示周六、周日两列',
                 value: state.showWeekend,
                 onChanged: (v) => state.toggleWeekend(v),
+              ),
+              _SwitchRow(
+                icon: Icons.auto_awesome_outlined,
+                title: '智能周末',
+                subtitle: '本周末有课程、考试或日程时自动展开',
+                value: state.smartWeekend,
+                onChanged: (v) => state.updateAppearance(smartWeekend: v),
               ),
 
               // ── 课程卡片 ─────────────────────────────

@@ -112,6 +112,7 @@ class AppSettings {
     // 结果同一份设置在不同路径下表现不同。
     // 周末本来就有课，默认显示更符合预期。
     this.showWeekend = true,
+    this.smartWeekend = false,
     this.courseAliases = const {},
     this.themeMode = 'light',
     this.schedule = Schedule.swust,
@@ -204,6 +205,7 @@ class AppSettings {
 
   /// 课表是否显示周末两列。
   final bool showWeekend;
+  final bool smartWeekend;
 
   /// Per-course display labels. Official course names remain unchanged.
   final Map<String, String> courseAliases;
@@ -455,6 +457,7 @@ class AppSettings {
     int? manualWeek,
     bool clearManualWeek = false,
     bool? showWeekend,
+    bool? smartWeekend,
     Map<String, String>? courseAliases,
     String? themeMode,
     Schedule? schedule,
@@ -530,6 +533,7 @@ class AppSettings {
     activeSemesterId: activeSemesterId ?? this.activeSemesterId,
     manualWeek: clearManualWeek ? null : (manualWeek ?? this.manualWeek),
     showWeekend: showWeekend ?? this.showWeekend,
+    smartWeekend: smartWeekend ?? this.smartWeekend,
     courseAliases: courseAliases ?? this.courseAliases,
     themeMode: themeMode ?? this.themeMode,
     schedule: schedule ?? this.schedule,
@@ -615,6 +619,7 @@ class AppSettings {
     'activeSemesterId': activeSemesterId,
     'manualWeek': manualWeek,
     'showWeekend': showWeekend,
+    'smartWeekend': smartWeekend,
     'courseAliases': courseAliases,
     'themeMode': themeMode,
     'schedule': schedule.toJson(),
@@ -690,6 +695,7 @@ class AppSettings {
     activeSemesterId: json['activeSemesterId'] as String? ?? '',
     manualWeek: (json['manualWeek'] as num?)?.toInt(),
     showWeekend: json['showWeekend'] as bool? ?? true,
+    smartWeekend: json['smartWeekend'] as bool? ?? false,
     courseAliases: json['courseAliases'] is Map
         ? (json['courseAliases'] as Map).map(
             (key, value) => MapEntry(key.toString(), value.toString()),

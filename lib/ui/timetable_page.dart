@@ -193,7 +193,7 @@ class _TimetablePageState extends State<TimetablePage>
     final state = context.watch<AppState>();
     final schedule = state.schedule;
     final semester = state.semester;
-    final showWeekend = state.showWeekend;
+    final showWeekend = state.showWeekendInGrid;
     final days = showWeekend ? 7 : 5;
 
     // 三种情况都需要把 PageView 对齐到当前周：
