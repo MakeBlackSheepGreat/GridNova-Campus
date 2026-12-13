@@ -39,7 +39,7 @@
 
 ## 验收记录
 
-首批课程简称功能与自动化测试完成。代码提交 `49ae88c`，GitHub Actions `49067400569` 通过。阶段整体尚未关闭，其他课表视图、周末、时间线、可访问性和设备组合验证待做。
+课程简称、智能周末与周次操作区域已有代码及自动化验收。阶段整体尚未关闭，视图切换、真实作息时间线、大字主题及设备组合验证待做。
 
 - `flutter analyze --no-pub`：通过，无提示。
 - `flutter test --no-pub test/course_alias_test.dart test/timetable_grid_test.dart --reporter expanded`：通过，2 项。验证简称设置往返和课表网格既有隐藏日期行为。
@@ -47,4 +47,7 @@
 - 完成首批实现后 `flutter test --no-pub --reporter expanded`：通过，406 项。
 - `flutter build apk --debug --no-pub`：通过。
 - 周次按钮调整后 `flutter analyze --no-pub`、`flutter test --no-pub test/campus_actions_test.dart --reporter expanded`：通过，窄屏周次目标高度与既有操作可用性通过。
+- 智能周末 `smart_weekend_test.dart`：通过，课程、考试、自建日程均能触发；空周末保持收起。
+- 当前阶段累计 `flutter test --no-pub --reporter expanded`：通过，408 项。`flutter build apk --debug --no-pub`：通过。
+- 已通过 Actions：`49067400569`（课程简称提交）。本轮最新代码 Actions 尚待完成。
 - 剩余任务：智能周末、紧凑周/舒适周/单日切换、真实作息时间线、文字缩放与对比度通查、多尺寸设备验收。
