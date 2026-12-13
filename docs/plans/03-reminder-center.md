@@ -24,7 +24,7 @@
 
 ## 验收记录
 
-代码与本地自动化验收完成。隔离设备验证待执行。
+代码与本地自动化验收完成。提交 `d43da3f`，GitHub Actions `49061575580` 通过。隔离设备验证待执行。
 
 - `flutter analyze --no-pub`：通过，无提示。
 - `flutter test --no-pub --reporter expanded`：通过，401 项。包含状态映射与窄屏通知页面验收。

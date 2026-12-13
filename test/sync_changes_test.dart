@@ -4,6 +4,7 @@ import 'package:gridnova_campus/data/repository.dart';
 import 'package:gridnova_campus/data/vault.dart';
 import 'package:gridnova_campus/fetch/adapter.dart';
 import 'package:gridnova_campus/sync/sync_changes.dart';
+import 'package:gridnova_campus/sync/document_checkpoint.dart';
 
 const source = 'source-a';
 const currentTerm = '2026-2027-1';
@@ -51,6 +52,48 @@ VaultDocument _document() => VaultDocument(
 );
 
 void main() {
+  test('同步写盘失败回滚完整数据且保持文档与列表引用', () {
+    final doc = _document()
+      ..courses.add(
+        Course(
+          id: 'original',
+          semesterId: currentTerm,
+          name: '原课程',
+          provenance: _origin(source),
+        ),
+      )
+      ..planCourses.add(const PlanCourse(courseName: '培养方案课程'));
+    final repository = Repository(doc);
+    final courseList = doc.courses;
+    final checkpoint = SyncDocumentCheckpoint.capture(doc);
+
+    repository.merge(
+      FetchBundle(
+        courses: [
+          Course(
+            id: 'incoming',
+            semesterId: currentTerm,
+            name: '新课程',
+            provenance: _origin(source),
+          ),
+        ],
+        profile: const StudentProfile(name: '临时变更'),
+      ),
+      sourceId: source,
+    );
+    doc.settings = const AppSettings(activeSemesterId: previousTerm);
+
+    checkpoint.restore(doc);
+    repository.invalidateIndex();
+
+    expect(repository.document, same(doc));
+    expect(doc.courses, same(courseList));
+    expect(doc.courses.map((course) => course.id), ['original']);
+    expect(doc.profile.name, isNull);
+    expect(doc.settings.activeSemesterId, currentTerm);
+    expect(doc.planCourses.single.courseName, '培养方案课程');
+  });
+
   group('同步变更摘要', () {
     test('忽略抓取时间和同课程时段的返回顺序', () {
       final first = _document()

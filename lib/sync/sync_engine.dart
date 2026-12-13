@@ -22,6 +22,7 @@ import '../fetch/registry.dart';
 import '../debug/debug_recorder.dart';
 import '../net/session.dart';
 import 'sync_changes.dart';
+import 'document_checkpoint.dart';
 
 /// 同步进度。
 class SyncProgress {
@@ -276,13 +277,18 @@ class SyncEngine {
         );
       }
       if (bundle.isEmpty) {
+        final checkpoint = SyncDocumentCheckpoint.capture(repository.document);
         repository.upsertSource(
           account.copyWith(
             status: SyncStatus.partial,
             lastError: '本次未取到新数据，已保留上次结果',
           ),
         );
-        await _saveOrWarn([], context: '保存同步状态');
+        final saved = await _saveOrWarn([], context: '保存同步状态');
+        if (!saved) {
+          checkpoint.restore(repository.document);
+          repository.invalidateIndex();
+        }
         report(1.0, '未取到新数据');
         return SourceSyncResult(
           sourceId: account.id,
@@ -293,6 +299,7 @@ class SyncEngine {
         );
       }
 
+      final checkpoint = SyncDocumentCheckpoint.capture(repository.document);
       final before = SyncSnapshot.capture(repository.document, account.id);
       final mergeReport = repository.merge(bundle, sourceId: account.id);
       final changes = before.changesTo(
@@ -313,6 +320,10 @@ class SyncEngine {
       doc.campus = doc.campus.copyWith(cookies: activeSession.jar.toJson());
       final saved = await _saveOrWarn(bundle.warnings, context: '保存同步结果');
 
+      if (!saved) {
+        checkpoint.restore(repository.document);
+        repository.invalidateIndex();
+      }
       if (!saved && identical(vault.document, repository.document)) {
         repository.upsertSource(
           account.copyWith(
