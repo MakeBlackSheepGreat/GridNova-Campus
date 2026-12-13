@@ -27,7 +27,7 @@ Future<Uint8List> renderTimetableImage({
   final background = Paint()..color = const Color(0xfff5f8ff);
   canvas.drawRect(Rect.fromLTWH(0, 0, width, height), background);
 
-  void drawText(
+  double drawText(
     String text,
     double x,
     double y,
@@ -47,6 +47,7 @@ Future<Uint8List> renderTimetableImage({
       ellipsis: '…',
     )..layout(maxWidth: maxWidth);
     painter.paint(canvas, Offset(x, y));
+    return painter.height;
   }
 
   final weekDate = semester.dateOf(week, DateTime.monday);
@@ -143,43 +144,53 @@ Future<Uint8List> renderTimetableImage({
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2,
     );
+    canvas.save();
+    canvas.clipRRect(RRect.fromRectAndRadius(rect, const Radius.circular(13)));
     final textX = left + 10;
     final textWidth = rect.width - 20;
     var textY = top + 12;
-    drawText(
-      course.name,
-      textX,
-      textY,
-      textWidth,
-      size: 18,
-      weight: FontWeight.w700,
-      maxLines: 3,
-    );
-    textY += 50;
-    drawText(
-      '${schedule.rangeOf(session.startSlot, session.endSlot)} · 第${session.startSlot}-${session.endSlot}节',
-      textX,
-      textY,
-      textWidth,
-      size: 14,
-      color: const Color(0xff48556a),
-    );
-    textY += 27;
+    textY +=
+        drawText(
+          course.name,
+          textX,
+          textY,
+          textWidth,
+          size: 18,
+          weight: FontWeight.w700,
+          maxLines: 2,
+        ) +
+        5;
+    textY +=
+        drawText(
+          '${schedule.rangeOf(session.startSlot, session.endSlot)} · 第${session.startSlot}-${session.endSlot}节',
+          textX,
+          textY,
+          textWidth,
+          size: 14,
+          color: const Color(0xff48556a),
+        ) +
+        4;
     final teacher = session.teacher?.trim().isNotEmpty == true
         ? session.teacher!.trim()
         : course.teacher?.trim();
-    if (showTeacher && teacher?.isNotEmpty == true) {
-      drawText(
-        teacher!,
-        textX,
-        textY,
-        textWidth,
-        size: 14,
-        color: const Color(0xff48556a),
-      );
-      textY += 24;
+    final contentBottom = rect.bottom - 6;
+    if (showTeacher &&
+        teacher?.isNotEmpty == true &&
+        textY + 17 <= contentBottom) {
+      textY +=
+          drawText(
+            teacher!,
+            textX,
+            textY,
+            textWidth,
+            size: 14,
+            color: const Color(0xff48556a),
+          ) +
+          3;
     }
-    if (showLocation && session.location?.trim().isNotEmpty == true) {
+    if (showLocation &&
+        session.location?.trim().isNotEmpty == true &&
+        textY + 17 <= contentBottom) {
       drawText(
         session.location!.trim(),
         textX,
@@ -187,9 +198,10 @@ Future<Uint8List> renderTimetableImage({
         textWidth,
         size: 14,
         color: const Color(0xff48556a),
-        maxLines: 2,
+        maxLines: 1,
       );
     }
+    canvas.restore();
   }
   drawText(
     '格新校园 · 课表图片',
