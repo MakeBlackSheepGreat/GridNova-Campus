@@ -1,239 +1,151 @@
 <div align="center">
 
-# 格新校园
+# 格新校园 · GridNova Campus
 
-**西南科技大学 · 本地校园管理中心**
+**面向大学生的本地校园日程与学习管理应用**
 
-课表、成绩、考试、实验安排，全在本地跑
-
-不上传 · 不登录云端 · 拷走也解不开
-
-> 原名「西科小格子」。v4.0.0 起更名为「格新校园」，
-> 包名 `cn.swust.black` → `cn.gridnova.campus`。
-> 因为包名变更，这是一个全新应用，老版本用户需要重新安装。
+集中查看课表、成绩、考试与日程。数据加密保存在本机，支持多平台使用。
 
 [![Release](https://img.shields.io/github/v/release/MakeBlackSheepGreat/GridNova-Campus?style=flat-square&color=4C8DFF)](https://github.com/MakeBlackSheepGreat/GridNova-Campus/releases)
 [![Flutter](https://img.shields.io/badge/Flutter-3.41.5-02569B?style=flat-square&logo=flutter)](https://flutter.dev)
 [![License](https://img.shields.io/badge/License-MIT-3FCF8E?style=flat-square)](LICENSE)
-[![Campus Checks](https://github.com/MakeBlackSheepGreat/GridNova-Campus/actions/workflows/campus-checks.yml/badge.svg?branch=codex%2Fcampus-schedule-reliability)](https://github.com/MakeBlackSheepGreat/GridNova-Campus/actions/workflows/campus-checks.yml?query=branch%3Acodex%2Fcampus-schedule-reliability)
+[![Release Actions](https://github.com/MakeBlackSheepGreat/GridNova-Campus/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/MakeBlackSheepGreat/GridNova-Campus/actions/workflows/release.yml)
+
+[下载最新版本](https://github.com/MakeBlackSheepGreat/GridNova-Campus/releases/latest) · [查看更新日志](changelog/README.md) · [报告问题](https://github.com/MakeBlackSheepGreat/GridNova-Campus/issues)
 
 </div>
 
 ---
 
-## 它解决什么问题
+## 项目简介
 
-西科大的教务系统是三个独立系统拼起来的：
+格新校园将学习安排和校园日程汇集到一个应用中。你可以查看每周课程、跟进考试和成绩、规划空闲时间，也可以管理提醒、导出日历或备份迁移本地数据。
 
-| 系统 | 地址 | 提供什么 |
-| :--- | :--- | :--- |
-| 新教务（正方 jwglxt） | `jwxt.swust.edu.cn` | 课表、成绩、考试 |
-| 老教务（矩阵 ColdFusion） | `matrix.dean.swust.edu.cn` | 部分成绩、学籍 |
-| 实验教务（正方 AEXP） | `sjjx.dean.swust.edu.cn` | 实验课安排 |
+应用采用本地优先设计。个人数据存放在设备上的加密保险库中，不依赖项目方服务器账户。连接并同步教务数据时，应用会直接访问你所配置的数据源，认证信息用于对应系统的登录与请求。
 
-**但它们其实是同一个身份。** 三个系统共用 `cas.swust.edu.cn` 的 CAS 认证，所以这里做的是「一次认证 → 同步全部」，而不是「三个系统各存一套账号密码」。
+## 功能一览
 
-而且这些系统**只在内网**。不在校园网 WiFi 下、没开 aTrust，登录会失败、同步会超时——这一点在数据源页有常驻提示。
+| 模块 | 能力 |
+| --- | --- |
+| 课表 | 周视图、课程详情、自定义课程、个人课程别名、课程筛选与显示设置 |
+| 学习规划 | 成绩统计、绩点模拟、学分进度、考试状态与复习任务 |
+| 日程提醒 | 本地日程、系统日历导入导出、考试和课程提醒 |
+| 时间管理 | 空闲时间查询、考试周安排、调课记录与有限周次规则 |
+| 个性化 | 深浅主题、配色、课表背景、综合页快捷入口和桌面组件 |
+| 数据管理 | 加密备份与迁移、课表图片分享、隐私显示控制 |
+| 多平台 | Android、iOS、Windows、macOS 和 Linux |
 
----
+不同平台的功能支持有所差异，详见[平台说明](docs/PLATFORMS.md)。
 
-## 它长什么样
+## 隐私与数据安全
 
-<table>
-<tr>
-<td width="50%">
+- 本地保险库使用 AES-256-GCM 加密，解密密钥由设备密钥库保管。
+- 项目不提供云账户，也没有项目方的数据同步服务器或遥测服务。
+- 教务同步会连接用户配置的数据源。请仅在你信任的网络和设备上登录。
+- 卸载应用、重置设备或更换设备可能导致原设备密钥不可用。请提前使用应用的加密迁移功能保存副本，并妥善保管迁移口令。
+- 加密备份文件与迁移口令应分开保存。遗失口令可能无法恢复备份内容。
 
-**课表**
+## 下载与安装
 
-- 左右滑动切换周，跟手带过渡
-- 12 节严格等高，自适应设备高度
-- 考试直接画在格子里，点开看考场座位
-- 自定义课程：教务没有的课手动加，支持不连续周次
-- 五套配色 + 背景图 + 可调字号间距
+前往 [GitHub Releases](https://github.com/MakeBlackSheepGreat/GridNova-Campus/releases/latest) 下载最新发行版。Android 手机通常选择 `android-arm64-v8a.apk`。
 
-</td>
-<td width="50%">
+| 平台 | 发行包 | 说明 |
+| --- | --- | --- |
+| Android | `*-android-arm64-v8a.apk` | 推荐用于大多数较新的手机和平板 |
+| Android | `*-android-armeabi-v7a.apk` | 适用于 32 位 ARM 设备 |
+| Android | `*-android-x86_64.apk` | 适用于 x86_64 模拟器或设备 |
+| Android | `*-android-universal.apk` | 通用包，体积较大，适合不确定设备架构时使用 |
+| iOS | `*-ios-unsigned.ipa` | 未签名构建，安装到设备前需要自行签名 |
+| Windows | `*-windows-x64.zip` | 解压后运行 `gridnova_campus.exe` |
+| Linux | `*-linux-x64.tar.gz` | 解压后运行 `bundle/gridnova_campus` |
+| macOS | `*-macos.zip` | 首次打开可能需要在系统隐私与安全设置中确认 |
 
-**成绩与考试**
+需要记录下载文件的 SHA-256 时，可在 Linux 或 macOS 上运行：
 
-- 必修绩点单独统计（保研看的是它）
-- 按课程名搜索、按必修/限选/任选/体育筛选
-- 明细一键折叠
-- 考试倒计时按自然日算，显示第几周
-- 详情弹窗含考场、座位、场次
-
-</td>
-</tr>
-</table>
-
-**其他**
-
-- **综合页** — 校历、校园地图、三个教务系统的浏览器跳转
-- **主题** — 10 套 MD3 配色方案，或用 HSL 滑杆自定义种子色
-- **同步** — 全量 / 轻量双模式，首次自动全量
-
----
-
-## 安全模型
-
-这是本项目的核心设计，值得单独说清楚。
-
-### 不需要密码，但拷走也打不开
-
-```
-设备密钥库（Android Keystore / iOS Keychain / DPAPI / libsecret）
-        │
-        │ 派生出 AES-256-GCM 密钥
-        ▼
-   vault.sbk  ← 所有数据在这里，加密存放
+```bash
+sha256sum <下载的文件>
 ```
 
-- **打开应用不需要输入密码** — 密钥由系统密钥库托管，随设备走
-- **文件拷到别的设备解不开** — 密钥只存在于原设备的密钥库里
-- **不上传任何服务器** — 没有后端，没有账号体系，没有遥测
+首次使用时，可在应用中按提示添加数据源并完成登录。数据源的网络可达性、认证方式和可提供的数据范围取决于对应服务。
 
-### 代价
+## 开发与构建
 
-换手机、恢复出厂、卸载重装后，**本机密钥会消失**，届时数据无法恢复。应用会在首次启动时明确提示这一点，请自己留一份备份。
+### 环境要求
 
-### 为什么不用密码
+- Flutter 3.41.5，Dart 3.11 或兼容版本
+- Android 构建需要 Android SDK 与 JDK 17–24
+- 其他目标平台需要对应平台的 Flutter 构建工具
 
-密码方案的问题在于：**用户会忘记，而忘了就是永久丢失**。系统密钥库方案把「记住密码」这件事交给了操作系统，安全性和可用性都更好。
-
----
-
-## 快速开始
-
-### 直接装
-
-到 [Releases](https://github.com/MakeBlackSheepGreat/GridNova-Campus/releases) 下载对应平台的包：
-
-| 平台 | 文件 | 说明 |
-| :--- | :--- | :--- |
-| Android | `*-android-arm64-v8a.apk` | **推荐**，绝大多数手机选这个，约 18 MB |
-| Android | `*-android-armeabi-v7a.apk` | 老机型（32 位） |
-| Android | `*-android-x86_64.apk` | 模拟器 / x86 平板 |
-| Android | `*-android-universal.apk` | 分不清架构就选它，体积最大但一定能跑 |
-| iOS | `*-ios-unsigned.zip` | **未签名**，需自备证书重签 |
-| Windows | `*-windows.zip` | 解压运行 `gridnova_campus.exe` |
-| Linux | `*-linux.tar.gz` | 解压运行 `bundle/gridnova_campus` |
-| macOS | `*-macos.zip` | 首次打开需在「隐私与安全性」放行 |
-
-### 自己构建
+### 常用命令
 
 ```bash
 flutter pub get
-flutter test          # 运行全部 Flutter 测试
+flutter analyze
+flutter test --reporter expanded
 flutter build apk --release --target-platform android-arm64
 ```
 
-环境要求与踩坑记录见 [docs/BUILD_NOTES.md](docs/BUILD_NOTES.md)。
+更多构建步骤、签名说明与平台限制见[构建说明](docs/BUILD_NOTES.md)和[平台支持表](docs/PLATFORMS.md)。
 
----
+## 自动构建与发布
 
-## 技术栈
+- 向 `main` 推送提交会触发多平台 Release 工作流，构建并保存 CI 产物。
+- 推送 `v*` 格式的版本标签会运行检查与多平台构建，检查通过后创建 GitHub Release 并附上发行包。
+- `codex/**` 分支会运行分析、测试和 Android Debug 构建。
 
-```
-Flutter 3.41.5 / Dart 3.11.3
-├─ cryptography 2.9.0      AES-256-GCM
-├─ flutter_secure_storage  系统密钥库
-├─ provider                状态管理
-├─ html                    教务页面解析
-└─ image_picker            课表背景图
-```
+工作流详情见 [GitHub Actions 发布说明](docs/CI.md)。
 
-目标平台：Android / iOS / Windows / macOS / Linux
+## 项目结构
 
----
-
-## 代码结构
-
-```
+```text
 lib/
-├── core/campus_time.dart          作息表与校历（实测自教务处）
-├── data/
-│   ├── models.dart               统一数据模型 + 周次编码
-│   ├── crypto.dart               加密原语（AES-GCM / 文件格式）
-│   ├── device_key_store.dart     设备密钥库封装
-│   ├── vault.dart                加密保险库 + 设置模型
-│   └── repository.dart           多源归并、索引、统计
-├── net/
-│   ├── session.dart              HTTP 会话 + Cookie 罐 + 字符集兜底
-│   └── rsa.dart                  RSA PKCS#1 v1.5（正方登录用）
-├── auth/unified_auth.dart        CAS 统一身份认证（短信验证码）
-├── fetch/
-│   ├── adapter.dart              适配器协议
-│   ├── jwglxt.dart               正方新版教务
-│   ├── matrix.dart               矩阵老教务
-│   ├── aexp.dart                 正方实验教务
-│   ├── calendar_fetcher.dart     校历 PDF 解析
-│   ├── parsers.dart              HTML 网格重建与格子解析
-│   └── registry.dart             数据源注册
-├── sync/sync_engine.dart         同步编排（全量 / 轻量）
-└── ui/
-    ├── timetable_page.dart       课表页编排
-    ├── timetable_grid.dart       网格与背景
-    ├── timetable_cards.dart      课程卡片
-    ├── grades_page.dart          成绩
-    ├── exams_page.dart           考试
-    ├── campus_hub_page.dart      综合页
-    ├── theme_page.dart           MD3 主题
-    ├── interaction_page.dart     交互设置
-    ├── settings_page.dart        设置
-    ├── sources_page.dart         数据源
-    └── widgets/                  可复用组件
-```
+├── auth/       数据源认证
+├── core/       时间、学期等核心规则
+├── data/       数据模型、加密保险库与仓储
+├── fetch/      数据源适配和解析
+├── net/        网络会话与协议工具
+├── platform/   Android 等平台能力桥接
+├── school/     校历和课程规则数据
+├── sync/       同步、恢复和组件数据投影
+└── ui/         页面、状态与界面组件
 
----
+android/        Android 原生能力与桌面组件
+docs/           架构、构建、平台和验收文档
+integration_test/ 设备端集成测试
+test/           单元与界面测试
+```
 
 ## 文档
 
 | 文档 | 内容 |
-| :--- | :--- |
-| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | 分层、关键设计决策、错误语义 |
-| [ADAPTERS.md](docs/ADAPTERS.md) | 四个教务系统的接口实测记录 |
-| [AUTH.md](docs/AUTH.md) | CAS 统一认证的完整流程 |
-| [BUILD_NOTES.md](docs/BUILD_NOTES.md) | 本机构建踩坑全记录 |
-| [PLATFORMS.md](docs/PLATFORMS.md) | 各平台构建指引与能力对照 |
-| [CI.md](docs/CI.md) | GitHub Actions 与发布流程 |
-| [DEBUGGING.md](docs/DEBUGGING.md) | 真机调试工作流 |
+| --- | --- |
+| [架构说明](docs/ARCHITECTURE.md) | 模块分层与关键设计 |
+| [数据源适配](docs/ADAPTERS.md) | 数据源适配器和解析记录 |
+| [认证流程](docs/AUTH.md) | 数据源认证实现说明 |
+| [构建说明](docs/BUILD_NOTES.md) | 开发环境和构建步骤 |
+| [平台支持](docs/PLATFORMS.md) | 各平台能力与限制 |
+| [CI 与发布](docs/CI.md) | GitHub Actions 和发版流程 |
+| [实施计划](docs/plans/README.md) | 12 阶段实施与验收状态 |
+| [更新日志](changelog/README.md) | 各发行版本的变化 |
 
----
+## 贡献
 
-## 已知限制
+欢迎通过 [Issues](https://github.com/MakeBlackSheepGreat/GridNova-Campus/issues) 报告问题或提交建议，也欢迎提交 Pull Request。提交前请运行静态分析和相关测试。
 
-1. **必须校园网或 aTrust** — 三个教务系统都部署在内网，校外访问不到
-2. **登录需要人工收短信** — 动态码由学校下发到绑定手机号，无法自动化
-3. **会话会过期** — 通常数小时到数天，过期后需重新验证一次手机号
-4. **iOS 未签名** — 需要自备开发者证书重签才能装真机
-5. **换设备需重新登录** — 密钥不随数据走，这是安全设计的代价
+请勿提交真实账号、密码、Cookie、验证码、个人课程截图或含个人信息的备份文件。调试快照也可能含课程和成绩等个人内容，分享前请先检查并脱敏。
 
----
+## 免责声明
 
-## 开源
+本项目为独立开发的非官方软件，与任何学校、教务机构或教育服务提供方均无隶属关系。项目不代表相关机构的观点，也不保证第三方数据源持续可用或数据始终完整准确。请遵守数据源服务条款和所在地适用规定，并自行核对重要学业信息。
 
-MIT License。欢迎提 Issue 和 PR。
+## 许可
 
-**不要提交任何真实凭据。** 仓库有提交前扫描（`tools/check_secrets.py`），会拦截 Cookie、AppID、手机号等敏感内容。
-
-### 关于调试产物
-
-应用内置了调试记录器，可以把教务系统返回的页面快照存到应用私有目录（`Android/data/cn.gridnova.campus.debug/files/debug/`），用于排查解析偏差。这些快照**不含凭据**，但可能包含课程名、成绩等信息——提交前请自行检查。
-
----
-
-## 免责
-
-本项目是非官方的个人作品，与西南科技大学无隶属关系。
-
-所有数据来自学校公开提供给学生的教务系统，软件只做本地展示与整理。使用前请确认符合学校相关规定。
-
----
+[MIT License](LICENSE)
 
 <div align="center">
 
 **Made by [LiteBlackSheep](https://github.com/MakeBlackSheepGreat)**
 
-如果这个项目帮到了你，给个 ⭐ 就好
+如果这个项目对你有帮助，欢迎点 ⭐ 支持。
 
 </div>
