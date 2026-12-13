@@ -751,6 +751,7 @@ class AppState extends ChangeNotifier {
     };
     if (weeks.isEmpty) return;
 
+    final previousSessions = List<CourseSession>.of(doc.sessions);
     // 同一格同一周重复调课时，先清掉旧的那条，避免叠成一堆。
     doc.sessions.removeWhere(
       (x) =>
@@ -781,7 +782,17 @@ class AppState extends ChangeNotifier {
     );
 
     repo.invalidateIndex();
-    await _vault?.save();
+    try {
+      await _vault?.save();
+    } catch (_) {
+      doc.sessions
+        ..clear()
+        ..addAll(previousSessions);
+      repo.invalidateIndex();
+      _repository = Repository(doc);
+      notifyListeners();
+      return;
+    }
     await rescheduleReminders();
     await _refreshCalendar();
     notifyListeners();
@@ -815,11 +826,22 @@ class AppState extends ChangeNotifier {
     if (repo == null) return;
     final key = adjusted.adjustedFrom;
     if (key == null) return;
+    final previousSessions = List<CourseSession>.of(repo.document.sessions);
     repo.document.sessions.removeWhere(
       (x) => x.semesterId == adjusted.semesterId && x.adjustedFrom == key,
     );
     repo.invalidateIndex();
-    await _vault?.save();
+    try {
+      await _vault?.save();
+    } catch (_) {
+      repo.document.sessions
+        ..clear()
+        ..addAll(previousSessions);
+      repo.invalidateIndex();
+      _repository = Repository(repo.document);
+      notifyListeners();
+      return;
+    }
     await rescheduleReminders();
     await _refreshCalendar();
     notifyListeners();
@@ -893,7 +915,8 @@ class AppState extends ChangeNotifier {
   }) async {
     final repo = _repository;
     if (repo == null) return;
-    repo.document.settings = repo.document.settings.copyWith(
+    final previousSettings = repo.document.settings;
+    repo.document.settings = previousSettings.copyWith(
       hapticFeedback: hapticFeedback,
       hapticIntensity: hapticIntensity,
       animationSpeed: animationSpeed,
@@ -932,8 +955,19 @@ class AppState extends ChangeNotifier {
     pageTransition = repo.document.settings.pageTransition;
     showScrollIndicator = repo.document.settings.showScrollIndicator;
     bounceEffect = repo.document.settings.bounceEffect;
+    try {
+      await _vault?.save();
+    } catch (_) {
+      repo.document.settings = previousSettings;
+      globalAnimationSpeed = previousSettings.animationSpeed;
+      globalHapticIntensity = previousSettings.hapticIntensity;
+      pageTransition = previousSettings.pageTransition;
+      showScrollIndicator = previousSettings.showScrollIndicator;
+      bounceEffect = previousSettings.bounceEffect;
+      notifyListeners();
+      return;
+    }
     notifyListeners();
-    await _vault?.save();
 
     // 通知相关设置变了就重排提醒：
     // 开关、提前量、免打扰都会影响排程结果
@@ -1190,10 +1224,11 @@ class AppState extends ChangeNotifier {
   }) async {
     final repo = _repository;
     final sem = semester;
-    if (repo == null || sem == null) return false;
+    final vault = _vault;
+    if (repo == null || sem == null || vault == null) return false;
     if (name.trim().isEmpty) return false;
 
-    repo.addCustomCourse(
+    final courseId = repo.addCustomCourse(
       semesterId: sem.id,
       name: name.trim(),
       teacher: teacher,
@@ -1203,9 +1238,16 @@ class AppState extends ChangeNotifier {
       endSlot: endSlot,
       weeks: weeks,
     );
+    try {
+      await vault.save();
+    } catch (_) {
+      repo.removeCustomCourse(courseId);
+      _repository = Repository(repo.document);
+      notifyListeners();
+      return false;
+    }
     _repository = Repository(repo.document);
     notifyListeners();
-    await _vault?.save();
     await rescheduleReminders();
     await _refreshCalendar();
     return true;
@@ -1214,11 +1256,29 @@ class AppState extends ChangeNotifier {
   /// 删除自定义课程。
   Future<bool> removeCustomCourse(String courseId) async {
     final repo = _repository;
-    if (repo == null) return false;
+    final vault = _vault;
+    if (repo == null || vault == null) return false;
+    final course = repo.courseById(courseId);
+    if (course == null ||
+        course.provenance?.sourceId != Repository.customSourceId) {
+      return false;
+    }
+    final sessions = repo.document.sessions
+        .where((s) => s.courseId == courseId)
+        .toList();
     if (!repo.removeCustomCourse(courseId)) return false;
+    try {
+      await vault.save();
+    } catch (_) {
+      repo.document.courses.add(course);
+      repo.document.sessions.addAll(sessions);
+      repo.invalidateIndex();
+      _repository = Repository(repo.document);
+      notifyListeners();
+      return false;
+    }
     _repository = Repository(repo.document);
     notifyListeners();
-    await _vault?.save();
     await rescheduleReminders();
     await _refreshCalendar();
     return true;
@@ -1365,9 +1425,18 @@ class AppState extends ChangeNotifier {
         .where((e) => e.id == id)
         .map((e) => e.remindBeforeMinutes)
         .toList();
+    final previous = repo.document.calendarEvents
+        .where((e) => e.id == id)
+        .toList();
     repo.document.calendarEvents.removeWhere((e) => e.id == id);
+    try {
+      await _vault?.save();
+    } catch (_) {
+      repo.document.calendarEvents.addAll(previous);
+      notifyListeners();
+      return;
+    }
     notifyListeners();
-    await _vault?.save();
     // 删掉的日程如果排过提醒，必须重排一次把它撤掉，
     // 否则闹钟还在原生侧挂着，到点照样响。
     if (removed.any((m) => m != null)) await rescheduleReminders();
@@ -1731,13 +1800,25 @@ class AppState extends ChangeNotifier {
     if (repo == null) return;
     final list = repo.document.semesters;
     final idx = list.indexWhere((e) => e.id == updated.id);
+    final previous = idx >= 0 ? list[idx] : null;
     if (idx >= 0) {
       list[idx] = updated;
     } else {
       list.add(updated);
     }
     repo.invalidateIndex();
-    await _vault?.save();
+    try {
+      await _vault?.save();
+    } catch (_) {
+      if (previous == null) {
+        list.removeWhere((item) => item.id == updated.id);
+      } else {
+        list[idx] = previous;
+      }
+      repo.invalidateIndex();
+      notifyListeners();
+      return;
+    }
     await rescheduleReminders();
     await _refreshCalendar();
     notifyListeners();
@@ -1746,8 +1827,15 @@ class AppState extends ChangeNotifier {
   Future<void> updateSettings(AppSettings settings) async {
     final repo = _repository;
     if (repo == null) return;
+    final previous = repo.document.settings;
     repo.updateSettings(settings);
-    await _vault?.save();
+    try {
+      await _vault?.save();
+    } catch (_) {
+      repo.updateSettings(previous);
+      notifyListeners();
+      return;
+    }
     await rescheduleReminders();
     await _refreshCalendar();
     notifyListeners();
@@ -1940,8 +2028,31 @@ class AppState extends ChangeNotifier {
   Future<void> removeSource(String id) async {
     final repo = _repository;
     if (repo == null) return;
+    final source = repo.sourceById(id);
+    if (source == null) return;
+    final courses = repo.document.courses
+        .where((course) => course.provenance?.sourceId == id)
+        .toList();
+    final courseIds = courses.map((course) => course.id).toSet();
+    final sessions = repo.document.sessions
+        .where(
+          (session) =>
+              courseIds.contains(session.courseId) ||
+              session.provenance?.sourceId == id,
+        )
+        .toList();
     repo.removeSource(id);
-    await _vault?.save();
+    try {
+      await _vault?.save();
+    } catch (_) {
+      repo.document.sources.add(source);
+      repo.document.courses.addAll(courses);
+      repo.document.sessions.addAll(sessions);
+      repo.invalidateIndex();
+      _repository = Repository(repo.document);
+      notifyListeners();
+      return;
+    }
     await rescheduleReminders();
     await _refreshCalendar();
     notifyListeners();
@@ -1963,9 +2074,29 @@ class AppState extends ChangeNotifier {
     if (repo == null) return;
     final s = repo.sourceById(id);
     if (s == null) return;
+    final courses = repo.document.courses
+        .where((course) => course.provenance?.sourceId == id)
+        .toList();
+    final courseIds = courses.map((course) => course.id).toSet();
+    final sessions = repo.document.sessions
+        .where(
+          (session) =>
+              courseIds.contains(session.courseId) ||
+              session.provenance?.sourceId == id,
+        )
+        .toList();
     repo.removeSource(id);
     repo.upsertSource(s);
-    await _vault?.save();
+    try {
+      await _vault?.save();
+    } catch (_) {
+      repo.document.courses.addAll(courses);
+      repo.document.sessions.addAll(sessions);
+      repo.invalidateIndex();
+      _repository = Repository(repo.document);
+      notifyListeners();
+      return;
+    }
     await rescheduleReminders();
     await _refreshCalendar();
     notifyListeners();

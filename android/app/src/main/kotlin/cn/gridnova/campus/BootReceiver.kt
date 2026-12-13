@@ -3,6 +3,7 @@ package cn.gridnova.campus
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.app.AlarmManager
 import android.util.Log
 
 /**
@@ -57,6 +58,7 @@ class BootReceiver : BroadcastReceiver() {
             Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED,
+            AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED,
             DEBUG_ACTION -> {
                 // 只在这些事件上重排，其他广播直接忽略
             }
