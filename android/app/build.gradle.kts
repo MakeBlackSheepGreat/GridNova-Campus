@@ -128,7 +128,13 @@ android {
             //   debug   → cn.gridnova.campus.debug    （可同时安装，独立的保险库目录）
             //   release → cn.gridnova.campus
             // applicationId 不同意味着两者是完全独立的 App，数据互不干扰。
-            applicationIdSuffix = ".debug"
+            // Runtime UI tests use a separate package ID and private-data
+            // sandbox so they never open the user's installed debug vault.
+            applicationIdSuffix = if (System.getenv("GRIDNOVA_DEVICE_ACCEPTANCE") == "true") {
+                ".deviceAcceptance"
+            } else {
+                ".debug"
+            }
             versionNameSuffix = "-debug"
             isDebuggable = true
             isMinifyEnabled = false

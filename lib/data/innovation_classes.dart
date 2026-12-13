@@ -28,9 +28,26 @@ class InnovationClass {
   /// 正文，各段以换行分隔。
   final String body;
 
-  /// 正文分段。
-  List<String> get paragraphs =>
-      body.split('\n').where((s) => s.trim().isNotEmpty).toList();
+  /// 正文分段。网页抓取会把视觉换行也存成换行符，这里按小节标题重新合并。
+  List<String> get paragraphs {
+    final result = <String>[];
+    final heading = RegExp(r'^(?:[一二三四五六七八九十]+、|\d+[.、])');
+    final punctuationOnly = RegExp(r'^[：:，。；、（）()]+$');
+    for (final raw in body.split('\n')) {
+      final line = raw.trim();
+      if (line.isEmpty) continue;
+      if (punctuationOnly.hasMatch(line)) {
+        if (result.isNotEmpty) result[result.length - 1] += line;
+        continue;
+      }
+      if (heading.hasMatch(line) || result.isEmpty) {
+        result.add(line);
+      } else {
+        result[result.length - 1] += line;
+      }
+    }
+    return result;
+  }
 
   /// 一句话摘要。
   ///
@@ -54,7 +71,11 @@ class InnovationClass {
     // 该段里「班级简介」之后的部分也算进来
     final buf = StringBuffer();
     if (start >= 0) {
-      final rest = p[start].split('班级简介').last.trim();
+      final rest = p[start]
+          .split('班级简介')
+          .last
+          .replaceFirst(RegExp(r'^[：:，。；、\s]+'), '')
+          .trim();
       if (rest.isNotEmpty) buf.write(rest);
       for (var i = start + 1; i < p.length && buf.length < 60; i++) {
         // 遇到下一个小标题就停

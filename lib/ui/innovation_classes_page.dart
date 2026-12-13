@@ -448,7 +448,10 @@ class _Paragraph extends StatelessWidget {
     final h = _headingText;
     final t = text.trim();
     if (t.length > h.length && t.startsWith(h)) {
-      return t.substring(h.length).trim();
+      return t
+          .substring(h.length)
+          .replaceFirst(RegExp(r'^[：:，。；、\s]+'), '')
+          .trim();
     }
     return '';
   }

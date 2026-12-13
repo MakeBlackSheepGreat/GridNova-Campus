@@ -27,9 +27,11 @@ import 'package:gridnova_campus/core/app_version.dart';
 import 'package:gridnova_campus/data/vault.dart';
 import 'package:gridnova_campus/main.dart';
 import 'package:gridnova_campus/ui/state/app_state.dart';
+import 'device_acceptance_guard.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  requireDeviceAcceptanceBuild();
 
   /// 等界面稳定。
   ///
@@ -104,6 +106,18 @@ void main() {
     for (final label in ['课表', '成绩', '综合', '设置']) {
       expect(find.text(label), findsWidgets, reason: '底部导航缺「$label」');
     }
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
+  testWidgets('横屏视口下底部导航仍可见且页面不抛异常', (tester) async {
+    tester.view.physicalSize = const Size(1600, 900);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await bootApp(tester);
+
+    for (final label in ['课表', '成绩', '综合', '设置']) {
+      expect(find.text(label), findsWidgets, reason: '横屏下导航缺少「$label」');
+    }
+    expect(tester.takeException(), isNull);
   }, timeout: const Timeout(Duration(minutes: 3)));
 
   testWidgets('四个 tab 都能切过去且不崩', (tester) async {

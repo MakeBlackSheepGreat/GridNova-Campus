@@ -20,6 +20,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.textContaining('部分厂商会批量延后后台闹钟'), findsOneWidget);
+
     await tester.ensureVisible(find.text('系统排程状态'));
     await tester.pumpAndSettle();
     expect(find.text('系统排程状态'), findsOneWidget);

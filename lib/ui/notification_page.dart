@@ -184,7 +184,7 @@ class _BodyState extends State<_Body> with WidgetsBindingObserver {
         Padding(
           padding: const EdgeInsets.only(left: 2, bottom: 10),
           child: Text(
-            '通知权限必需。精确闹钟和电池设置会影响送达时间。',
+            '通知权限必需。部分厂商会批量延后后台闹钟。精确闹钟与电池白名单可能改善送达时间，仍可能迟到。',
             style: AppTheme.caption.copyWith(
               fontSize: 10.5,
               height: 1.6,
@@ -221,7 +221,7 @@ class _BodyState extends State<_Body> with WidgetsBindingObserver {
             _Permission(
               icon: Icons.battery_saver_rounded,
               title: '忽略电池优化',
-              desc: '不加白名单的话，系统会在后台杀掉提醒任务',
+              desc: '部分厂商会延后后台闹钟。加入白名单可能改善送达时间，但仍可能迟到。',
               granted: _perm.batteryOptimization,
               onTap: () async {
                 await PlatformBridge.requestIgnoreBattery();

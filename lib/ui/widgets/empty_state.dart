@@ -29,7 +29,10 @@ class EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 32),
+        // HomePage uses a floating tab bar. Reserve extra scroll extent so the
+        // last action can be brought fully above it, especially in landscape
+        // or with system text scaling enabled.
+        padding: const EdgeInsets.fromLTRB(36, 32, 36, 112),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

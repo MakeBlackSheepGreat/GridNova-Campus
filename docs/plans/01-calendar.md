@@ -13,7 +13,7 @@
 
 - [x] JVM 用例确认连续周重复规则、6/8 周逐条事件、暂存写入失败及发布失败行为。Dart 用例覆盖学期、日期、调课、无授权、空导出和异常课程数据。
 - [x] 通过注入式替换用例模拟第 N 条失败、发布失败和旧日历清理失败。失败时不会移除旧日历或新发布日历。
-- [ ] 在隔离系统日历 provider 验证真实插入、重复导出、删除范围及授权撤销。当前连接 NX302J（Android 13）已有 `cn.gridnova.campus.debug` 安装及本地数据，因此没有覆盖安装或触发系统日历写入，真实 Provider 行为保留待验。
+- [x] 在独立包名的验收安装中使用 NX302J（Android 13）真实 Calendar Provider 验证隔周课程插入、重复导出替换和清理。两次导出各生成 2 个单次事件，清理成功；仅清理应用专用日历。授权撤销场景仍待验。
 
 ## 审计基线与逐项要求
 
@@ -36,7 +36,8 @@
 - `flutter build apk --debug --no-pub`：通过。
 - GitHub Actions `Campus Checks` run `49056626784`：Analyze、Test、Android debug APK 与 Android JVM tests 全部通过。
 - `git diff --check`：通过。
-- ADB 发现 NX302J，Android 13。为保留设备上现有 debug 应用数据、账号与系统日历，本阶段没有覆盖安装，也没有授权或写入、删除任何日历事件。
+- ADB 发现 NX302J，Android 13。设备验收使用 `cn.gridnova.campus.deviceAcceptance` 独立包名、临时授权和合成课程。真实 Provider 两次导出各返回 2 条，后一次替换前一次，清理返回成功。原 `cn.gridnova.campus.debug` 包、保险库和账号未覆盖；未改动用户日历事件。
 - 已知边界：Android Calendar Provider 不支持跨多次 ContentResolver 操作的原子事务。实现采用先暂存、再发布、最后清理旧日历的顺序。旧日历清理部分失败时，新日历保持有效，可能暂时出现重复日历，下一次成功导出会再清理。
 - 回退：按总计划反向回退阶段提交。版本化设置对旧数据保持兼容，备份恢复会清除设备级日历授权偏好。不得通过清除应用数据或操作真实日历回退。
 - 代码提交：`d17325b`，已推送到 `codex/campus-schedule-reliability`。
+- 2026-12-13 再次真机复测：NX302J Android 13 隔离验收包两次导出各返回 2 个隔周事件，随后清理成功。Provider 保留设备原有 `My calendar`，未查到验收课程标题对应事件。授权撤销场景仍待验证。

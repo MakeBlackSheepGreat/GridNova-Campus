@@ -154,6 +154,33 @@ void main() {
     expect(find.text('还没有登录'), findsOneWidget);
   });
 
+  testWidgets('横屏下未登录操作可滚动到悬浮底栏上方', (tester) async {
+    tester.view.physicalSize = const Size(1600, 720);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final state = buildState();
+    await tester.runAsync(() async {
+      await state.init();
+      await state.createVault();
+    });
+    await mount(tester, state);
+    await settle(tester);
+
+    final action = find.widgetWithText(FilledButton, '手机号登录');
+    await tester.ensureVisible(action);
+    await settle(tester);
+
+    final actionRect = tester.getRect(action);
+    final tab = find
+        .ancestor(
+          of: find.text('课表').last,
+          matching: find.byType(GestureDetector),
+        )
+        .first;
+    final tabRect = tester.getRect(tab);
+    expect(actionRect.bottom, lessThanOrEqualTo(tabRect.top));
+  });
+
   testWidgets('重启后能读到已保存的数据（回归：init 必须接上 repository）', (tester) async {
     sizePhone(tester);
     final store = InMemoryKeyStore();
