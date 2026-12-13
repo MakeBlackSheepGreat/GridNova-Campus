@@ -34,7 +34,9 @@
 - `flutter test --no-pub --reporter expanded`：通过，392 项。
 - `android/gradlew.bat -p android :app:testDebugUnitTest`：通过。使用 Flutter 配置的 Temurin JDK 21。系统 PATH 中 Java 25 与当前 Kotlin/Gradle 插件不兼容。
 - `flutter build apk --debug --no-pub`：通过。
+- GitHub Actions `Campus Checks` run `49056626784`：Analyze、Test、Android debug APK 与 Android JVM tests 全部通过。
 - `git diff --check`：通过。
 - ADB 发现 NX302J，Android 13。为保留设备上现有 debug 应用数据、账号与系统日历，本阶段没有覆盖安装，也没有授权或写入、删除任何日历事件。
 - 已知边界：Android Calendar Provider 不支持跨多次 ContentResolver 操作的原子事务。实现采用先暂存、再发布、最后清理旧日历的顺序。旧日历清理部分失败时，新日历保持有效，可能暂时出现重复日历，下一次成功导出会再清理。
 - 回退：按总计划反向回退阶段提交。版本化设置对旧数据保持兼容，备份恢复会清除设备级日历授权偏好。不得通过清除应用数据或操作真实日历回退。
+- 代码提交：`d17325b`，已推送到 `codex/campus-schedule-reliability`。
