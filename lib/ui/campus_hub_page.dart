@@ -77,7 +77,9 @@ class CampusHubPage extends StatelessWidget {
   Widget build(BuildContext context) {
     // 实用信息全部来自学校档案——换学校时这里一行都不用改，
     // 只要新的 SchoolProfile 填了 contacts / shuttles / facilities。
-    final school = context.watch<AppState>().school;
+    final school = context.select<AppState, SchoolProfile>(
+      (state) => state.school,
+    );
     return ListView(
       // 顶部要避开悬浮的玻璃顶栏（extendBodyBehindAppBar 让 body 从
       // 屏幕最顶上开始），底部要避开浮动底栏。

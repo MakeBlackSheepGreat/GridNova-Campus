@@ -32,27 +32,40 @@ import '../../sync/calendar_sync.dart';
 import '../../data/schedule_resolver.dart';
 import '../../platform/platform_bridge.dart';
 import '../../sync/widget_snapshot.dart';
+import 'browsing_state.dart';
+import 'domain_ui_state.dart';
 
-/// 仅保留当前进程的页面位置，换数据时丢弃。
-class BrowsingState {
-  final bucket = PageStorageBucket();
-  int tab = 0;
-  String gradeQuery = '';
-  int segment = 0;
-  String? semesterId, gradeScope, examScope, typeFilter, sortBy;
-  bool onlyFailed = false, collapsed = false;
-}
-
-typedef UpcomingClass = ({
-  Course course,
-  CourseSession session,
-  Semester semester,
-  int week,
-  DateTime startsAt,
-});
+export 'browsing_state.dart';
 
 class AppState extends ChangeNotifier {
-  BrowsingState browsing = BrowsingState();
+  final ScheduleUiState _scheduleUi = ScheduleUiState();
+  final SyncUiState _syncUi = SyncUiState();
+  final ReminderUiState _reminderUi = ReminderUiState();
+  final CalendarUiState _calendarUi = CalendarUiState();
+  final AccountUiState _accountUi = AccountUiState();
+  final AppearanceUiState _appearanceUi = AppearanceUiState();
+
+  BrowsingState get browsing => _scheduleUi.browsing;
+  set browsing(BrowsingState value) => _scheduleUi.browsing = value;
+  bool get _busy => _syncUi.busy;
+  set _busy(bool value) => _syncUi.busy = value;
+  String? get _statusMessage => _accountUi.statusMessage;
+  set _statusMessage(String? value) => _accountUi.statusMessage = value;
+  int get _selectedWeek => _scheduleUi.selectedWeek;
+  set _selectedWeek(int value) => _scheduleUi.selectedWeek = value;
+  SyncOutcome? get _lastSync => _syncUi.lastSync;
+  set _lastSync(SyncOutcome? value) => _syncUi.lastSync = value;
+  SyncProgress? get _syncProgress => _syncUi.progress;
+  set _syncProgress(SyncProgress? value) => _syncUi.progress = value;
+  ReminderScheduleStatus get reminderScheduleStatus =>
+      _reminderUi.scheduleStatus;
+  set reminderScheduleStatus(ReminderScheduleStatus value) =>
+      _reminderUi.scheduleStatus = value;
+  String? get calendarWarning => _calendarUi.warning;
+  set calendarWarning(String? value) => _calendarUi.warning = value;
+  bool get _immersive => _appearanceUi.immersive;
+  set _immersive(bool value) => _appearanceUi.immersive = value;
+
   Timer? _startupTimer;
   Timer? _widgetUpdateTimer;
 
@@ -80,10 +93,6 @@ class AppState extends ChangeNotifier {
     : _vault = vault,
       _calendarSync = calendarSync ?? CalendarSync();
   final CalendarSync _calendarSync;
-  String? calendarWarning;
-  ReminderScheduleStatus reminderScheduleStatus =
-      ReminderScheduleStatus.unavailable;
-
   Future<int> exportCalendar({required bool enabled}) async {
     final repo = _repository;
     if (repo == null) return -2;
@@ -153,24 +162,18 @@ class AppState extends ChangeNotifier {
   List<CourseSession> get sessions =>
       _repository?.document.sessions ?? const [];
 
-  bool _busy = false;
   bool get busy => _busy;
-
-  String? _statusMessage;
 
   /// 最近一次操作的状态文案，供界面提示。
   String? get statusMessage => _statusMessage;
 
-  int _selectedWeek = 1;
   int get selectedWeek => _selectedWeek;
 
   bool _initialized = false;
   bool get initialized => _initialized;
 
   /// 同步进度。
-  SyncOutcome? _lastSync;
   SyncOutcome? get lastSync => _lastSync;
-  SyncProgress? _syncProgress;
   SyncProgress? get syncProgress => _syncProgress;
 
   Directory? _dataDir;
@@ -680,8 +683,6 @@ class AppState extends ChangeNotifier {
   //
   // 这是**瞬时**状态，不进 vault：退出应用或切页就恢复。
   // 用户不会希望「下次打开还看不见底栏」。
-
-  bool _immersive = false;
 
   /// 是否处于沉浸模式（隐藏状态栏 / 顶栏 / 底栏）。
   bool get immersive => _immersive;
