@@ -8,7 +8,7 @@
 | 02 | [通知可靠性](02-reminders.md) | P0 | A06 A07 A08 A09 A10 A11 E03 E04 E05 | 代码与自动化验收完成，系统送达待隔离设备验收 |
 | 03 | [提醒管理中心](03-reminder-center.md) | P0 | E06 F04 | 代码、自动化验收与 Actions 完成，真实系统验证待隔离设备 |
 | 04 | [教务同步与恢复](04-sync-recovery.md) | P0 | F03 E11 | 代码与自动化验收完成，真源/设备场景待验 |
-| 05 | [Android 桌面小组件](05-widgets.md) | P0 | F02 F01 | 代码与自动化验收完成，桌面设备待验 |
+| 05 | [Android 桌面小组件](05-widgets.md) | P0 | F02 F01 | 代码、构建与 Actions 完成，桌面设备待验 |
 | 06 | [核心状态拆分](06-state-refactor.md) | P0 | E07 E08 E09 A05 A13 | 状态容器与局部监听首批完成，完整拆分继续实施 |
 | 07 | [课表与移动端布局](07-timetable-ui.md) | P1 | F09 U01 U02 U03 U04 U05 U06 U07 U08 U27 U28 U29 A04 R03 E10 | 待实施 |
 | 08 | [调课与空闲查询](08-adjustment-free-time.md) | P1 | A02 E12 F08 | 待实施 |
