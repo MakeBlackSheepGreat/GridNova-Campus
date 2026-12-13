@@ -6,7 +6,7 @@
 |---|---|---|---|---|
 | 01 | [原生日历](01-calendar.md) | P0 | R04 E02 E01 R01 A01 A03 | 代码与自动化验收完成，隔离 Provider 待验 |
 | 02 | [通知可靠性](02-reminders.md) | P0 | A06 A07 A08 A09 A10 A11 E03 E04 E05 | 代码与自动化验收完成，系统送达待隔离设备验收 |
-| 03 | [提醒管理中心](03-reminder-center.md) | P0 | E06 F04 | 待实施 |
+| 03 | [提醒管理中心](03-reminder-center.md) | P0 | E06 F04 | 代码与自动化验收完成，真实系统验证待隔离设备 |
 | 04 | [教务同步与恢复](04-sync-recovery.md) | P0 | F03 E11 | 待实施 |
 | 05 | [Android 桌面小组件](05-widgets.md) | P0 | F02 F01 | 待实施 |
 | 06 | [核心状态拆分](06-state-refactor.md) | P0 | E07 E08 E09 A05 A13 | 待实施 |

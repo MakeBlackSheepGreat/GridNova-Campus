@@ -43,6 +43,59 @@ class PlatformPermissions {
       );
 }
 
+/// Snapshot of the candidate queue and alarms registered with Android.
+/// It reports scheduling state and does not claim that a notification was delivered.
+class ReminderScheduleStatus {
+  const ReminderScheduleStatus({
+    required this.candidateCount,
+    required this.registeredCount,
+    required this.waitingCount,
+    required this.expiredCount,
+    required this.nextAt,
+    required this.lastUpdatedAt,
+    required this.failureReason,
+    required this.known,
+  });
+
+  final int candidateCount;
+  final int registeredCount;
+  final int waitingCount;
+  final int expiredCount;
+  final DateTime? nextAt;
+  final DateTime? lastUpdatedAt;
+  final String? failureReason;
+  final bool known;
+
+  static const unavailable = ReminderScheduleStatus(
+    candidateCount: 0,
+    registeredCount: 0,
+    waitingCount: 0,
+    expiredCount: 0,
+    nextAt: null,
+    lastUpdatedAt: null,
+    failureReason: null,
+    known: false,
+  );
+
+  factory ReminderScheduleStatus.fromMap(Map<Object?, Object?> map) {
+    DateTime? date(Object? value) {
+      if (value is! num || value <= 0) return null;
+      return DateTime.fromMillisecondsSinceEpoch(value.toInt());
+    }
+
+    return ReminderScheduleStatus(
+      candidateCount: (map['candidateCount'] as num?)?.toInt() ?? 0,
+      registeredCount: (map['registeredCount'] as num?)?.toInt() ?? 0,
+      waitingCount: (map['waitingCount'] as num?)?.toInt() ?? 0,
+      expiredCount: (map['expiredCount'] as num?)?.toInt() ?? 0,
+      nextAt: date(map['nextAt']),
+      lastUpdatedAt: date(map['lastUpdatedAt']),
+      failureReason: map['failureReason'] as String?,
+      known: true,
+    );
+  }
+}
+
 /// 一条待排的提醒。
 class ReminderSpec {
   const ReminderSpec({
@@ -214,6 +267,21 @@ class PlatformBridge {
     } catch (e) {
       debugPrint('[platform] scheduleReminders 失败: $e');
       return 0;
+    }
+  }
+
+  static Future<ReminderScheduleStatus> reminderStatus() async {
+    if (!supported) return ReminderScheduleStatus.unavailable;
+    try {
+      final result = await _channel.invokeMethod<Map<Object?, Object?>>(
+        'reminderStatus',
+      );
+      return result == null
+          ? ReminderScheduleStatus.unavailable
+          : ReminderScheduleStatus.fromMap(result);
+    } catch (e) {
+      debugPrint('[platform] reminderStatus 失败: $e');
+      return ReminderScheduleStatus.unavailable;
     }
   }
 

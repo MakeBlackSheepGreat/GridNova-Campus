@@ -61,6 +61,13 @@ object ReminderScheduler {
     private data class QueueState(
         val candidates: List<Reminder>,
         val registeredIds: Set<Int>,
+        val lastUpdatedAtMillis: Long,
+        val failureReason: String?,
+    )
+
+    private data class RegistrationResult(
+        val registeredIds: Set<Int>,
+        val failureReason: String?,
     )
 
     /**
@@ -100,20 +107,20 @@ object ReminderScheduler {
     fun reschedule(context: Context, reminders: List<Reminder>): Int {
         val previous = loadPayload(context)
         val queue = ReminderQueue.candidates(reminders, System.currentTimeMillis())
-        if (!savePayload(context, queue, emptySet())) {
-            savePayload(context, previous.candidates, previous.registeredIds)
+        if (!savePayload(context, queue, emptySet(), null)) {
+            savePayload(context, previous.candidates, previous.registeredIds, previous.failureReason, previous.lastUpdatedAtMillis)
             return previous.registeredIds.size
         }
         cancelScheduled(context, previous)
         val registered = register(context, queue.take(WINDOW))
-        if (!savePayload(context, queue, registered)) {
-            cancelScheduled(context, QueueState(queue, registered))
-            savePayload(context, previous.candidates, emptySet())
+        if (!savePayload(context, queue, registered.registeredIds, registered.failureReason)) {
+            cancelScheduled(context, QueueState(queue, registered.registeredIds, System.currentTimeMillis(), registered.failureReason))
+            savePayload(context, previous.candidates, emptySet(), previous.failureReason, previous.lastUpdatedAtMillis)
             val restored = register(context, previous.candidates.filter { it.id in previous.registeredIds })
-            savePayload(context, previous.candidates, restored)
-            return restored.size
+            savePayload(context, previous.candidates, restored.registeredIds, restored.failureReason)
+            return restored.registeredIds.size
         }
-        return registered.size
+        return registered.registeredIds.size
     }
 
     private fun advance(context: Context, id: Int) {
@@ -123,17 +130,17 @@ object ReminderScheduler {
         )
             ?: return
         val stillRegistered = state.registeredIds - id
-        if (!savePayload(context, advanced.candidates, stillRegistered)) return
+        if (!savePayload(context, advanced.candidates, stillRegistered, state.failureReason)) return
         val needed = advanced.missingFrom(stillRegistered)
         val newlyRegistered = register(context, needed)
-        if (!savePayload(context, advanced.candidates, stillRegistered + newlyRegistered)) {
-            cancelScheduled(context, QueueState(advanced.candidates, newlyRegistered))
+        if (!savePayload(context, advanced.candidates, stillRegistered + newlyRegistered.registeredIds, newlyRegistered.failureReason)) {
+            cancelScheduled(context, QueueState(advanced.candidates, newlyRegistered.registeredIds, System.currentTimeMillis(), newlyRegistered.failureReason))
         }
     }
 
-    private fun register(context: Context, reminders: List<Reminder>): Set<Int> {
+    private fun register(context: Context, reminders: List<Reminder>): RegistrationResult {
         val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
-            ?: return emptySet()
+            ?: return RegistrationResult(emptySet(), "alarm_manager_unavailable")
 
         // 精确闹钟权限：Android 12+ 需要单独授权，没授权时降级为
         // setAndAllowWhileIdle（可能延迟几分钟，但不会完全不触发）
@@ -145,6 +152,7 @@ object ReminderScheduler {
 
         val scheduled = mutableSetOf<Int>()
         val now = System.currentTimeMillis()
+        var failureReason: String? = null
 
         for (r in reminders) {
             if (r.triggerAtMillis <= now) continue
@@ -166,11 +174,14 @@ object ReminderScheduler {
                 }
                 scheduled += r.id
             } catch (e: SecurityException) {
-                // 精确闹钟权限被拒，跳过这条
+                failureReason = "alarm_registration_denied"
             }
         }
 
-        return scheduled
+        if (scheduled.size < reminders.count { it.triggerAtMillis > now } && failureReason == null) {
+            failureReason = "partial_registration"
+        }
+        return RegistrationResult(scheduled, failureReason)
     }
 
     /**
@@ -194,7 +205,7 @@ object ReminderScheduler {
     /** 取消全部已排提醒。 */
     fun cancelAll(context: Context) {
         cancelScheduled(context, loadPayload(context))
-        savePayload(context, emptyList(), emptySet())
+        savePayload(context, emptyList(), emptySet(), null)
     }
 
     private fun cancelScheduled(context: Context, state: QueueState) {
@@ -225,7 +236,13 @@ object ReminderScheduler {
         )
     }
 
-    private fun savePayload(context: Context, reminders: List<Reminder>, registeredIds: Set<Int>): Boolean {
+    private fun savePayload(
+        context: Context,
+        reminders: List<Reminder>,
+        registeredIds: Set<Int>,
+        failureReason: String?,
+        updatedAtMillis: Long = System.currentTimeMillis(),
+    ): Boolean {
         val arr = JSONArray()
         for (r in reminders) {
             arr.put(JSONObject().apply {
@@ -241,13 +258,15 @@ object ReminderScheduler {
             put("version", 2)
             put("candidates", arr)
             put("registered", JSONArray().apply { registeredIds.forEach(::put) })
+            put("updatedAt", updatedAtMillis)
+            put("failureReason", failureReason)
         }
         return prefs(context).edit().putString(KEY_PAYLOAD, payload.toString()).commit()
     }
 
     private fun loadPayload(context: Context): QueueState {
         val raw = prefs(context).getString(KEY_PAYLOAD, null)
-            ?: return QueueState(emptyList(), emptySet())
+            ?: return QueueState(emptyList(), emptySet(), 0L, null)
         return try {
             val root = JSONObject(raw)
             val arr = root.getJSONArray("candidates")
@@ -263,7 +282,12 @@ object ReminderScheduler {
                 )
             }
             val registered = root.getJSONArray("registered")
-            QueueState(candidates, (0 until registered.length()).map { registered.getInt(it) }.toSet())
+            QueueState(
+                candidates,
+                (0 until registered.length()).map { registered.getInt(it) }.toSet(),
+                root.optLong("updatedAt", 0L),
+                root.optString("failureReason").takeUnless { it.isBlank() || it == "null" },
+            )
         } catch (e: Exception) {
             // Migrate the original array-only candidate payload. Its first window
             // was the only set submitted to AlarmManager.
@@ -280,8 +304,26 @@ object ReminderScheduler {
                         subText = if (o.has("s")) o.getString("s") else null,
                     )
                 }
-                QueueState(candidates, candidates.take(WINDOW).map { it.id }.toSet())
-            }.getOrDefault(QueueState(emptyList(), emptySet()))
+                QueueState(candidates, candidates.take(WINDOW).map { it.id }.toSet(), 0L, "legacy_payload")
+            }.getOrDefault(QueueState(emptyList(), emptySet(), 0L, "invalid_payload"))
         }
+    }
+
+    fun status(context: Context): Map<String, Any?> {
+        val state = loadPayload(context)
+        val snapshot = ReminderQueue.snapshot(
+            state.candidates,
+            state.registeredIds,
+            System.currentTimeMillis(),
+        )
+        return mapOf(
+            "candidateCount" to snapshot.candidateCount,
+            "registeredCount" to snapshot.registeredCount,
+            "waitingCount" to snapshot.waitingCount,
+            "expiredCount" to snapshot.expiredCount,
+            "nextAt" to snapshot.nextAtMillis,
+            "lastUpdatedAt" to state.lastUpdatedAtMillis.takeIf { it > 0L },
+            "failureReason" to state.failureReason,
+        )
     }
 }

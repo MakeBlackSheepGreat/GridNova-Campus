@@ -64,4 +64,18 @@ class ReminderQueueTest {
         assertEquals(2, resolved.size)
         assertEquals(2, resolved.map { it.id }.toSet().size)
     }
+
+    @Test
+    fun `状态快照区分未来候选 已登记 候补与过期`() {
+        val queue = reminders(4).mapIndexed { index, reminder ->
+            reminder.copy(triggerAtMillis = 1_000L + index * 1_000L)
+        }
+        val snapshot = ReminderQueue.snapshot(queue, setOf(0, 2, 99), nowMillis = 2_500L)
+
+        assertEquals(2, snapshot.candidateCount)
+        assertEquals(1, snapshot.registeredCount)
+        assertEquals(1, snapshot.waitingCount)
+        assertEquals(2, snapshot.expiredCount)
+        assertEquals(3_000L, snapshot.nextAtMillis)
+    }
 }

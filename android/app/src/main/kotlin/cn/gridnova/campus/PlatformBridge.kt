@@ -51,6 +51,7 @@ class PlatformBridge(private val activity: MainActivity) : MethodChannel.MethodC
 
                 // ── 提醒调度 ──────────────────────────────
                 "scheduleReminders" -> scheduleReminders(call, result)
+                "reminderStatus" -> result.success(ReminderScheduler.status(ctx))
                 "cancelReminders" -> {
                     ReminderScheduler.cancelAll(ctx)
                     result.success(true)

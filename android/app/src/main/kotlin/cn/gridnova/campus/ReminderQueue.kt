@@ -12,6 +12,14 @@ internal object ReminderQueue {
             nextWindow.filter { it.id !in registeredIds }
     }
 
+    data class Snapshot(
+        val candidateCount: Int,
+        val registeredCount: Int,
+        val waitingCount: Int,
+        val expiredCount: Int,
+        val nextAtMillis: Long?,
+    )
+
     fun candidates(
         reminders: List<ReminderScheduler.Reminder>,
         nowMillis: Long,
@@ -43,5 +51,21 @@ internal object ReminderQueue {
         }
         val remaining = candidates.filterNot { it.id == firedId }
         return Advance(remaining, remaining.take(windowSize))
+    }
+
+    fun snapshot(
+        candidates: List<ReminderScheduler.Reminder>,
+        registeredIds: Set<Int>,
+        nowMillis: Long,
+    ): Snapshot {
+        val future = candidates.filter { it.triggerAtMillis > nowMillis }
+        val registered = registeredIds.intersect(future.map { it.id }.toSet())
+        return Snapshot(
+            candidateCount = future.size,
+            registeredCount = registered.size,
+            waitingCount = (future.size - registered.size).coerceAtLeast(0),
+            expiredCount = candidates.count { it.triggerAtMillis <= nowMillis },
+            nextAtMillis = future.minOfOrNull { it.triggerAtMillis },
+        )
     }
 }

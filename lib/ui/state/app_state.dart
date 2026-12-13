@@ -65,6 +65,8 @@ class AppState extends ChangeNotifier {
       _calendarSync = calendarSync ?? CalendarSync();
   final CalendarSync _calendarSync;
   String? calendarWarning;
+  ReminderScheduleStatus reminderScheduleStatus =
+      ReminderScheduleStatus.unavailable;
 
   Future<int> exportCalendar({required bool enabled}) async {
     final repo = _repository;
@@ -219,12 +221,22 @@ class AppState extends ChangeNotifier {
     if (repo == null) return 0;
     try {
       final n = await ReminderService.reschedule(repo: repo);
+      reminderScheduleStatus = await PlatformBridge.reminderStatus();
+      notifyListeners();
       debugPrint('[reminders] 已排 $n 条');
       return n;
     } catch (e) {
       debugPrint('[reminders] 排程失败: $e');
+      reminderScheduleStatus = ReminderScheduleStatus.unavailable;
+      notifyListeners();
       return 0;
     }
+  }
+
+  Future<ReminderScheduleStatus> refreshReminderStatus() async {
+    reminderScheduleStatus = await PlatformBridge.reminderStatus();
+    notifyListeners();
+    return reminderScheduleStatus;
   }
 
   /// 每周首次启动的静默轻量同步。

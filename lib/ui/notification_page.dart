@@ -51,13 +51,15 @@ class _Body extends StatefulWidget {
   State<_Body> createState() => _BodyState();
 }
 
-class _BodyState extends State<_Body> {
+class _BodyState extends State<_Body> with WidgetsBindingObserver {
   /// 平台权限的真实状态（非 Android 平台全是 false）。
   PlatformPermissions _perm = PlatformPermissions.none;
   bool _loaded = false;
 
   /// 正在发测试通知。
   bool _testing = false;
+  bool _replanning = false;
+  String _previewType = 'all';
 
   /// 上一次测试的结果说明，直接显示在按钮副标题里。
   String _testHint = '发一条立刻出现的通知，用来确认这条链路是通的';
@@ -91,7 +93,39 @@ class _BodyState extends State<_Body> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _refreshPermissions();
+    context.read<AppState>().refreshReminderStatus();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshPermissions();
+      context.read<AppState>().refreshReminderStatus();
+    }
+  }
+
+  Future<void> _replan() async {
+    if (_replanning) return;
+    setState(() => _replanning = true);
+    final state = context.read<AppState>();
+    final count = await state.rescheduleReminders();
+    if (!mounted) return;
+    setState(() => _replanning = false);
+    final status = state.reminderScheduleStatus;
+    _toast(
+      context,
+      status.known
+          ? '已向系统提交 ${status.registeredCount} 条提醒，候补 ${status.waitingCount} 条。通知是否显示取决于系统权限与设备状态。'
+          : '已重新计算 $count 条提醒，但暂时无法读取 Android 登记状态',
+    );
   }
 
   Future<void> _toggleNotifications(bool on, {String kind = 'class'}) async {
@@ -282,17 +316,48 @@ class _BodyState extends State<_Body> {
             _Divider(),
             ExpansionTile(
               title: const Text('提醒预览'),
-              subtitle: const Text('按当前设置计算，最多显示最近 20 条'),
+              subtitle: const Text('候选排程。系统登记数与实际送达状态分开展示'),
               children: [
                 Builder(
                   builder: (context) {
-                    final plan = s.plannedReminders;
-                    if (plan.isEmpty) {
+                    final all = s.plannedReminders;
+                    final plan = _previewType == 'all'
+                        ? all
+                        : all
+                              .where((item) => item.channel == _previewType)
+                              .toList();
+                    if (all.isEmpty) {
                       return const ListTile(title: Text('暂无待提醒事项'));
                     }
                     return Column(
                       children: [
-                        for (final item in plan.take(20))
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Wrap(
+                            spacing: 8,
+                            children: [
+                              for (final entry in const [
+                                ('all', '全部'),
+                                ('class', '课程'),
+                                ('exam', '考试'),
+                                ('event', '日程'),
+                              ])
+                                ChoiceChip(
+                                  label: Text(entry.$2),
+                                  selected: _previewType == entry.$1,
+                                  onSelected: (_) =>
+                                      setState(() => _previewType = entry.$1),
+                                ),
+                            ],
+                          ),
+                        ),
+                        ListTile(
+                          dense: true,
+                          title: Text('当前分类 ${plan.length} 条候选提醒'),
+                        ),
+                        if (plan.isEmpty)
+                          const ListTile(title: Text('该分类没有待提醒事项')),
+                        for (final item in plan)
                           ListTile(
                             title: Text(item.title),
                             subtitle: Text(
@@ -304,6 +369,30 @@ class _BodyState extends State<_Body> {
                   },
                 ),
               ],
+            ),
+            _Divider(),
+            ListTile(
+              leading: const Icon(Icons.fact_check_outlined),
+              title: const Text('系统排程状态'),
+              subtitle: Text(_reminderStatusText(s.reminderScheduleStatus)),
+              trailing: IconButton(
+                tooltip: '刷新状态',
+                onPressed: () async {
+                  await _refreshPermissions();
+                  await s.refreshReminderStatus();
+                },
+                icon: const Icon(Icons.refresh),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: _Action(
+                icon: Icons.sync_rounded,
+                title: '立即重新排程',
+                desc: '根据当前课程、考试与日程重新提交到 Android',
+                busy: _replanning,
+                onTap: _replan,
+              ),
             ),
           ],
         ),
@@ -343,12 +432,14 @@ class _BodyState extends State<_Body> {
                     color: AppTheme.warning,
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    'Android 16 实时活动（Live Updates）',
-                    style: AppTheme.caption.copyWith(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.warning,
+                  Expanded(
+                    child: Text(
+                      'Android 16 实时活动（Live Updates）',
+                      style: AppTheme.caption.copyWith(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.warning,
+                      ),
                     ),
                   ),
                 ],
@@ -430,6 +521,36 @@ class _BodyState extends State<_Body> {
         ),
       ],
     );
+  }
+
+  String _reminderStatusText(ReminderScheduleStatus status) {
+    if (!status.known) return 'Android 排程状态暂不可用，点刷新重试';
+    if (status.failureReason == 'invalid_payload') {
+      return '排程记录损坏，立即重新排程可尝试修复';
+    }
+    if (status.candidateCount == 0) return '当前没有未来提醒';
+    final next = status.nextAt?.toLocal();
+    final nextText = next == null
+        ? ''
+        : '；下一条候选 ${next.year}-${next.month.toString().padLeft(2, '0')}-${next.day.toString().padLeft(2, '0')} ${next.hour.toString().padLeft(2, '0')}:${next.minute.toString().padLeft(2, '0')}';
+    final last = status.lastUpdatedAt?.toLocal();
+    final updatedText = last == null
+        ? ''
+        : '；上次排程 ${last.month}-${last.day} ${last.hour.toString().padLeft(2, '0')}:${last.minute.toString().padLeft(2, '0')}';
+    final reason = switch (status.failureReason) {
+      'alarm_manager_unavailable' => '；系统闹钟服务不可用',
+      'alarm_registration_denied' => '；部分系统闹钟登记被拒绝',
+      'partial_registration' => '；部分系统闹钟登记失败，可重新排程',
+      'legacy_payload' => '；旧版排程状态，重新排程后可更新',
+      'invalid_payload' => '；排程记录损坏，重新排程可尝试修复',
+      _ => '',
+    };
+    final permissionNote = !_perm.notifications
+        ? '；通知权限关闭，提醒可能无法显示'
+        : !_perm.exactAlarm
+        ? '；精确闹钟未授权，系统可能延迟提醒'
+        : '';
+    return '系统已登记 ${status.registeredCount} 条，候补 ${status.waitingCount} 条，过期 ${status.expiredCount} 条$nextText$updatedText$reason$permissionNote。登记状态不代表已送达。';
   }
 
   Future<void> _exportCalendar(BuildContext context, bool enabled) async {
