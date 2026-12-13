@@ -52,10 +52,9 @@ void main() {
       expect(tester.getSize(button).width, greaterThanOrEqualTo(48));
       expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
     }
-    final weekChip = find.ancestor(
-      of: find.text('15'),
-      matching: find.byType(GestureDetector),
-    ).first;
+    final weekChip = find
+        .ancestor(of: find.text('15'), matching: find.byType(GestureDetector))
+        .first;
     expect(tester.getSize(weekChip).height, greaterThanOrEqualTo(48));
     await tester.tap(find.text('下节课'));
     expect(next, isTrue);
