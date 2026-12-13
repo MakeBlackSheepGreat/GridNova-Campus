@@ -2082,9 +2082,9 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> updateSettings(AppSettings settings) async {
+  Future<bool> updateSettings(AppSettings settings) async {
     final repo = _repository;
-    if (repo == null) return;
+    if (repo == null) return false;
     final previous = repo.document.settings;
     repo.updateSettings(settings);
     try {
@@ -2092,11 +2092,12 @@ class AppState extends ChangeNotifier {
     } catch (_) {
       repo.updateSettings(previous);
       notifyListeners();
-      return;
+      return false;
     }
     await rescheduleReminders();
     await _refreshCalendar();
     notifyListeners();
+    return true;
   }
 
   Future<void> toggleWeekend(bool value) async {

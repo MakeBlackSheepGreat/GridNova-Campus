@@ -33,7 +33,7 @@ void main() {
       hubHiddenItems: const ['shuttle'],
       hubPinnedItems: const ['contacts'],
     );
-    await first.updateSettings(settings);
+    expect(await first.updateSettings(settings), isTrue);
     first.dispose();
 
     final reopened = AppState(

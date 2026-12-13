@@ -32,8 +32,10 @@
 ## 验收记录
 
 综合页已增加入口管理，可拖动排序、固定和隐藏内容，恢复默认可以重新找回全部项目。偏好随保险库设置保存，旧设置自动补齐默认项。网络提示说明校历和校园档案可离线使用，教务系统需要校内网络，地图通过外部网站打开。设置页已按账号与同步、课表与通知、外观与交互、数据管理、扩展功能、关于与反馈整理，补入课表 `.ics` 和 GitHub 问题反馈入口。
+综合页偏好写盘失败时会恢复旧设置并提示用户。
 
 - `flutter analyze --no-pub`：通过，无提示。
 - `flutter test --no-pub test/hub_preferences_test.dart --reporter expanded`：通过，重启隔离保险库后固定、排序和隐藏偏好仍保留。
+- `flutter test --no-pub test/reminder_mutation_rollback_test.dart --reporter expanded`：通过，设置写盘失败保持原状态。
 - `flutter test --no-pub test/regression_test.dart test/app_test.dart --reporter expanded`：通过，49 项，包括设置序列化和旧数据默认值。
 - 仍需完成大字号、窄屏和深浅主题设备验收，以及重启后综合页偏好验证。未在含用户数据的 NX302J 安装应用。

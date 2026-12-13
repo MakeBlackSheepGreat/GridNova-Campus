@@ -275,7 +275,12 @@ class CampusHubPage extends StatelessWidget {
       ),
     );
     if (result != null && context.mounted) {
-      await context.read<AppState>().updateSettings(result);
+      final saved = await context.read<AppState>().updateSettings(result);
+      if (!saved && context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('综合页设置保存失败，请重试')));
+      }
     }
   }
 }
