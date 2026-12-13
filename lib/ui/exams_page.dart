@@ -16,6 +16,13 @@ import 'widgets/empty_state.dart';
 import 'home_page.dart';
 import 'widgets/home_intent.dart';
 
+ExamRecord? nearestUpcomingExam(Iterable<ExamRecord> exams, DateTime now) {
+  final upcoming =
+      exams.where((exam) => exam.phaseAt(now) == ExamPhase.upcoming).toList()
+        ..sort((a, b) => a.startsAt!.compareTo(b.startsAt!));
+  return upcoming.firstOrNull;
+}
+
 /// 考试安排（独立页面）。
 ///
 /// 已经并入成绩页的「考试」分段，这个类保留给外部直接跳转用
@@ -119,6 +126,8 @@ class _ExamsBodyState extends State<ExamsBody> {
             : x.compareTo(y);
       });
     }
+    final nextExam = nearestUpcomingExam(exams, now);
+    if (nextExam != null) groups[ExamPhase.upcoming]!.remove(nextExam);
     const labels = {
       ExamPhase.ongoing: '进行中',
       ExamPhase.upcoming: '即将开始',
@@ -152,6 +161,14 @@ class _ExamsBodyState extends State<ExamsBody> {
             onSelect: (id) => setState(() => state.browsing.examScope = id),
           ),
           const SizedBox(height: 8),
+          if (nextExam != null) ...[
+            _NextExamCard(
+              exam: nextExam,
+              now: now,
+              semester: _semOf(state, nextExam),
+            ),
+            const SizedBox(height: 8),
+          ],
           for (final entry in groups.entries)
             if (entry.value.isNotEmpty) ...[
               SectionLabel('${labels[entry.key]} · ${entry.value.length}'),
@@ -167,6 +184,68 @@ class _ExamsBodyState extends State<ExamsBody> {
       ),
     );
   }
+}
+
+class _NextExamCard extends StatelessWidget {
+  const _NextExamCard({required this.exam, required this.now, this.semester});
+
+  final ExamRecord exam;
+  final DateTime now;
+  final Semester? semester;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    color: Theme.of(context).colorScheme.primaryContainer,
+    child: Padding(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.push_pin_outlined, size: 17),
+              const SizedBox(width: 7),
+              Text(
+                '最近一场考试',
+                style: AppTheme.body.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const Spacer(),
+              Text(
+                _countdown(exam.startsAt, now),
+                style: AppTheme.body.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
+          const SizedBox(height: 7),
+          Text(exam.courseName, style: AppTheme.title.copyWith(fontSize: 17)),
+          const SizedBox(height: 4),
+          Text(
+            [
+              if (exam.examDate != null) _date(exam.examDate!),
+              if (exam.startTime != null) exam.startTime!,
+              if (exam.location?.isNotEmpty == true) exam.location!,
+              if (exam.seatNo?.isNotEmpty == true) '座位 ${exam.seatNo}',
+            ].join(' · '),
+          ),
+          if (semester != null && exam.examDate != null)
+            Text(
+              '${semester!.name} · 第 ${semester!.weekOf(exam.examDate!)} 周',
+              style: AppTheme.caption,
+            ),
+        ],
+      ),
+    ),
+  );
+
+  String _countdown(DateTime? start, DateTime now) {
+    if (start == null) return '时间待确认';
+    final minutes = start.difference(now).inMinutes;
+    if (minutes < 60) return '还有 $minutes 分钟';
+    if (minutes < 1440) return '还有 ${minutes ~/ 60} 小时';
+    return '还有 ${(DateTime(start.year, start.month, start.day).difference(DateTime(now.year, now.month, now.day)).inDays)} 天';
+  }
+
+  String _date(DateTime date) => '${date.month}月${date.day}日';
 }
 
 /// 学期下拉选择器（与成绩页同一套外观）。
