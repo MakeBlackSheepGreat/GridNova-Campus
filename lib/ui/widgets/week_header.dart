@@ -180,7 +180,7 @@ class _WeekHeaderState extends State<WeekHeader> {
         // 38 + 32 + 44 = 114px。把标题并进周次条这行省下 38px，
         // 一周能多露出将近一节课的高度。
         SizedBox(
-          height: 32,
+          height: 48,
           child: Row(
             children: [
               Padding(
@@ -204,84 +204,89 @@ class _WeekHeaderState extends State<WeekHeader> {
                     final w = index + 1;
                     final selected = w == widget.week;
                     final current = w == widget.currentWeek;
-                    return GestureDetector(
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        widget.onWeekSelected(w);
-                      },
-                      child: Container(
-                        width: 34,
-                        margin: const EdgeInsets.symmetric(
-                          horizontal: 2,
-                          vertical: 4,
-                        ),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? AppTheme.accent
-                              : (current
-                                    ? AppTheme.accent.withValues(alpha: 0.1)
-                                    : Colors.transparent),
-                          borderRadius: BorderRadius.circular(7),
-                          border: current && !selected
-                              ? Border.all(
-                                  color: AppTheme.accent.withValues(alpha: 0.4),
-                                )
-                              : null,
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // 周次数字**不跟随全局字号**。
-                            //
-                            // chip 宽度写死 34px，如果字号跟着「全局字号」缩放，
-                            // 130% 时两位数就折成「1」在上、「2」在下，整条周次
-                            // 条看着像坏了。
-                            //
-                            // 试过 FittedBox(scaleDown) 兜底，实测压不住——它只在
-                            // 子级拿到约束后才缩放，而这里 Text 在 Column 里先按
-                            // 无约束测量、自己换了行，缩放就无从谈起。
-                            //
-                            // 所以直接从根上关掉缩放：周次条是紧凑的导航元素，
-                            // 放大字号只会把更多周次挤到屏幕外，对可读性没帮助。
-                            // 「第 N 周」那个标题仍然跟随全局字号——它是标题。
-                            MediaQuery.withNoTextScaling(
-                              child: Text(
-                                '$w',
-                                maxLines: 1,
-                                softWrap: false,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  height: 1.05,
-                                  fontWeight: selected
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                  color: selected
-                                      ? Colors.white
-                                      : (current
-                                            ? AppTheme.accent
-                                            : AppTheme.textTertiary),
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
+                    return Semantics(
+                      button: true,
+                      selected: selected,
+                      label: '第 $w 周${current ? '，本周' : ''}',
+                      child: GestureDetector(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          widget.onWeekSelected(w);
+                        },
+                        child: Container(
+                          width: 44,
+                          height: 48,
+                          margin: const EdgeInsets.symmetric(horizontal: 2),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? AppTheme.accent
+                                : (current
+                                      ? AppTheme.accent.withValues(alpha: 0.1)
+                                      : Colors.transparent),
+                            borderRadius: BorderRadius.circular(7),
+                            border: current && !selected
+                                ? Border.all(
+                                    color: AppTheme.accent.withValues(
+                                      alpha: 0.4,
+                                    ),
+                                  )
+                                : null,
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // 周次数字**不跟随全局字号**。
+                              //
+                              // chip 宽度写死 34px，如果字号跟着「全局字号」缩放，
+                              // 130% 时两位数就折成「1」在上、「2」在下，整条周次
+                              // 条看着像坏了。
+                              //
+                              // 试过 FittedBox(scaleDown) 兜底，实测压不住——它只在
+                              // 子级拿到约束后才缩放，而这里 Text 在 Column 里先按
+                              // 无约束测量、自己换了行，缩放就无从谈起。
+                              //
+                              // 所以直接从根上关掉缩放：周次条是紧凑的导航元素，
+                              // 放大字号只会把更多周次挤到屏幕外，对可读性没帮助。
+                              // 「第 N 周」那个标题仍然跟随全局字号——它是标题。
+                              MediaQuery.withNoTextScaling(
+                                child: Text(
+                                  '$w',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    height: 1.05,
+                                    fontWeight: selected
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: selected
+                                        ? Colors.white
+                                        : (current
+                                              ? AppTheme.accent
+                                              : AppTheme.textTertiary),
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ),
-                            // 当前周加个小圆点，没选中也能一眼找到
-                            if (current)
-                              Container(
-                                width: 3,
-                                height: 3,
-                                margin: const EdgeInsets.only(top: 1),
-                                decoration: BoxDecoration(
-                                  color: selected
-                                      ? Colors.white
-                                      : AppTheme.accent,
-                                  shape: BoxShape.circle,
+                              // 当前周加个小圆点，没选中也能一眼找到
+                              if (current)
+                                Container(
+                                  width: 3,
+                                  height: 3,
+                                  margin: const EdgeInsets.only(top: 1),
+                                  decoration: BoxDecoration(
+                                    color: selected
+                                        ? Colors.white
+                                        : AppTheme.accent,
+                                    shape: BoxShape.circle,
+                                  ),
                                 ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     );
