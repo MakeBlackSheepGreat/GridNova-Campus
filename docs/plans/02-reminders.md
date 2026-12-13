@@ -38,5 +38,7 @@
 - `flutter test --no-pub --reporter expanded`：通过，398 项。新增 6 项保存失败回滚用例。
 - `android/gradlew.bat -p android :app:testDebugUnitTest`：通过。新增 5 项候选窗口、补排、重复事件 ID 和过期触发逻辑用例。
 - `flutter build apk --debug --no-pub`：通过。
+- GitHub Actions `Campus Checks` run `49059718071`：Analyze、Test、Android debug APK 与 Android JVM tests 全部通过。
+- 代码提交：`98e36ea`，已推送到 `codex/campus-schedule-reliability`。
 - 回退：反向回退阶段提交。提醒候选状态读取兼容旧版 JSON 数组，并迁移到带版本和 registered ID 的新格式。用户日历、通知和账号数据无需改动。
 - 风险：真实 Android AlarmManager 系统行为和权限/省电组合尚未在隔离设备完成验收。手动通知投递仍需 A08 后续设备验证。
