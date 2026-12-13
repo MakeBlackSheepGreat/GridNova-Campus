@@ -5,11 +5,17 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/campus_time.dart';
 import '../../data/models.dart';
 import '../theme.dart';
 import 'empty_state.dart';
+
+Uri campusMapUri(String location) => Uri.https('uri.amap.com', '/search', {
+  'keyword': '西南科技大学 $location',
+  'city': '绵阳',
+});
 
 class CourseDetailSheet extends StatelessWidget {
   const CourseDetailSheet({
@@ -211,6 +217,7 @@ class CourseDetailSheet extends StatelessWidget {
               const SizedBox(height: 22),
 
               _DetailBlock(
+                mapLocation: session.location,
                 rows: [
                   (
                     Icons.schedule_rounded,
@@ -405,9 +412,27 @@ class _Tag extends StatelessWidget {
 }
 
 class _DetailBlock extends StatelessWidget {
-  const _DetailBlock({required this.rows});
+  const _DetailBlock({required this.rows, this.mapLocation});
 
   final List<(IconData, String, String)> rows;
+  final String? mapLocation;
+
+  Future<void> _openMap(BuildContext context, String location) async {
+    final uri = campusMapUri(location);
+    try {
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (opened || !context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('无法打开地图，地点信息保留为：$location')));
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('无法打开地图，地点信息保留为：$location')));
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -421,7 +446,15 @@ class _DetailBlock extends StatelessWidget {
       child: Column(
         children: rows
             .map(
-              (r) => InfoRow(icon: r.$1, label: r.$2, value: r.$3, dense: true),
+              (r) => InfoRow(
+                icon: r.$1,
+                label: r.$2,
+                value: r.$3,
+                dense: true,
+                onTap: r.$2 == '地点' && mapLocation?.isNotEmpty == true
+                    ? () => _openMap(context, mapLocation!)
+                    : null,
+              ),
             )
             .toList(),
       ),

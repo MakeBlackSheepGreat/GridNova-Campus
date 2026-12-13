@@ -117,6 +117,7 @@ class InfoRow extends StatelessWidget {
     this.icon,
     this.valueColor,
     this.dense = false,
+    this.onTap,
   });
 
   final String label;
@@ -124,35 +125,40 @@ class InfoRow extends StatelessWidget {
   final IconData? icon;
   final Color? valueColor;
   final bool dense;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.symmetric(vertical: dense ? 5 : 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 15, color: AppTheme.textTertiary),
-            const SizedBox(width: 10),
-          ],
-          SizedBox(
-            width: 78,
-            child: Text(
-              label,
-              style: AppTheme.caption.copyWith(color: AppTheme.textTertiary),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: AppTheme.body.copyWith(
-                fontSize: 13.5,
-                color: valueColor ?? AppTheme.textPrimary,
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: dense ? 5 : 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 15, color: AppTheme.textTertiary),
+              const SizedBox(width: 10),
+            ],
+            SizedBox(
+              width: 78,
+              child: Text(
+                label,
+                style: AppTheme.caption.copyWith(color: AppTheme.textTertiary),
               ),
             ),
-          ),
-        ],
+            Expanded(
+              child: Text(
+                value,
+                style: AppTheme.body.copyWith(
+                  fontSize: 13.5,
+                  color: valueColor ?? AppTheme.textPrimary,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
