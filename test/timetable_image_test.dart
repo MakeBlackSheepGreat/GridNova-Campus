@@ -26,30 +26,32 @@ void main() {
       location: '东三教学楼',
     );
     final images = await tester.runAsync(() async {
-      final hidden = await renderTimetableImage(
+      Future<Uint8List> render({
+        required bool teacher,
+        required bool location,
+      }) => renderTimetableImage(
         semester: semester,
         schedule: Schedule.swust,
         week: 1,
         courses: {course.id: course},
         sessions: const [session],
-        showTeacher: false,
-        showLocation: false,
+        showTeacher: teacher,
+        showLocation: location,
       );
-      final visible = await renderTimetableImage(
-        semester: semester,
-        schedule: Schedule.swust,
-        week: 1,
-        courses: {course.id: course},
-        sessions: const [session],
-        showTeacher: true,
-        showLocation: true,
+      return (
+        await render(teacher: false, location: false),
+        await render(teacher: true, location: false),
+        await render(teacher: false, location: true),
+        await render(teacher: true, location: true),
       );
-      return (hidden, visible);
     });
     expect(images, isNotNull);
-    final (hidden, visible) = images!;
+    final (hidden, teacherOnly, locationOnly, both) = images!;
     expect(hidden, isA<Uint8List>());
     expect(hidden.take(8), [137, 80, 78, 71, 13, 10, 26, 10]);
-    expect(visible, isNot(equals(hidden)));
+    expect(teacherOnly, isNot(equals(hidden)));
+    expect(locationOnly, isNot(equals(hidden)));
+    expect(both, isNot(equals(teacherOnly)));
+    expect(both, isNot(equals(locationOnly)));
   });
 }
