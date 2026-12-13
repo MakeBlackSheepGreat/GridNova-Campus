@@ -533,6 +533,7 @@ class AppSettings {
     bool? calendarExportEnabled,
     String? calendarSemesterId,
     String? calendarId,
+    bool clearCalendarIntegration = false,
     String? lastAutoSyncWeek,
   }) => AppSettings(
     activeSemesterId: activeSemesterId ?? this.activeSemesterId,
@@ -614,10 +615,11 @@ class AppSettings {
         batteryOptimizationIgnored ?? this.batteryOptimizationIgnored,
     liveUpdatesEnabled: liveUpdatesEnabled ?? this.liveUpdatesEnabled,
     calendarExportEnabled: calendarExportEnabled ?? this.calendarExportEnabled,
-    calendarSemesterId: calendarExportEnabled == false
+    calendarSemesterId:
+        clearCalendarIntegration || calendarExportEnabled == false
         ? null
         : calendarSemesterId ?? this.calendarSemesterId,
-    calendarId: calendarId ?? this.calendarId,
+    calendarId: clearCalendarIntegration ? null : calendarId ?? this.calendarId,
     lastAutoSyncWeek: lastAutoSyncWeek ?? this.lastAutoSyncWeek,
   );
 
@@ -1334,6 +1336,93 @@ class Vault {
       if (incoming != null && identical(_document, incoming)) {
         _document = original;
       }
+      return false;
+    }
+  }
+
+  Future<Uint8List?> exportMigrationBytes(String password) async {
+    if (password.length < 12) {
+      throw ArgumentError('迁移口令至少需要 12 个字符');
+    }
+    final doc = _document;
+    if (doc == null) return null;
+    final portable = VaultDocument.fromJson(doc.toJson());
+    portable.campus = const CampusAccount();
+    portable.settings = portable.settings.copyWith(
+      calendarExportEnabled: false,
+      clearCalendarIntegration: true,
+    );
+    final key = await _crypto.deriveKey(
+      password,
+      params: CryptoParams.password,
+    );
+    try {
+      final payload = await _crypto.sealString(
+        jsonEncode(portable.toJson()),
+        key,
+      );
+      return VaultFormat.encode(payload);
+    } finally {
+      key.wipe();
+    }
+  }
+
+  Future<VaultDocument?> previewMigrationBytes(
+    Uint8List bytes,
+    String password,
+  ) async {
+    if (password.length < 12) return null;
+    final original = _document;
+    try {
+      final payload = VaultFormat.decode(bytes);
+      if (payload.params.kdf != KdfAlgorithm.pbkdf2Sha256 ||
+          payload.params.iterations < CryptoParams.password.iterations ||
+          payload.params.iterations > 1000000 ||
+          payload.salt.length < 16 ||
+          payload.nonce.length != 12 ||
+          payload.mac.length != 16) {
+        return null;
+      }
+      final key = await _crypto.deriveKey(
+        password,
+        salt: payload.salt,
+        params: payload.params,
+      );
+      try {
+        final clear = await _crypto.unseal(payload, key);
+        final text = utf8.decode(clear);
+        final incoming = VaultDocument.parseBackup(text);
+        if (incoming.campus.hasSession || incoming.campus.hasPhone) return null;
+        return incoming;
+      } finally {
+        key.wipe();
+      }
+    } catch (_) {
+      _document = original;
+      return null;
+    }
+  }
+
+  Future<bool> importMigrationBytes(Uint8List bytes, String password) async {
+    final incoming = await previewMigrationBytes(bytes, password);
+    if (incoming == null) return false;
+    final original = _document;
+    try {
+      // Keep the destination device's own authenticated session. Credentials
+      // are deliberately excluded from migration packages.
+      incoming.campus = original?.campus ?? const CampusAccount();
+      incoming.settings = incoming.settings.copyWith(
+        calendarExportEnabled: false,
+        clearCalendarIntegration: true,
+      );
+      _document = incoming;
+      await _persist();
+      if (!identical(_document, incoming)) return false;
+      _state = VaultState.unlocked;
+      _emit();
+      return true;
+    } catch (_) {
+      if (identical(_document, incoming)) _document = original;
       return false;
     }
   }

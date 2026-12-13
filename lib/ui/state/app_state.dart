@@ -6,6 +6,7 @@ library;
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 import 'package:image_picker/image_picker.dart';
@@ -2463,6 +2464,36 @@ class AppState extends ChangeNotifier {
 
   Future<bool> exportBackup(String path) async =>
       (await _vault?.exportPlaintext(path)) ?? false;
+
+  Future<Uint8List?> exportMigrationBytes(String password) =>
+      _vault?.exportMigrationBytes(password) ?? Future.value(null);
+
+  Future<VaultDocument?> previewMigrationBytes(
+    Uint8List bytes,
+    String password,
+  ) => _vault?.previewMigrationBytes(bytes, password) ?? Future.value(null);
+
+  Future<bool> importMigrationBytes(Uint8List bytes, String password) async {
+    if (busy || _syncProgress != null) return false;
+    _setBusy(true);
+    try {
+      final ok = await _vault?.importMigrationBytes(bytes, password) ?? false;
+      if (ok) {
+        final document = _vault?.document;
+        if (document == null) return false;
+        _repository = Repository(document);
+        _vaultState = VaultState.unlocked;
+        _ensureDefaults();
+        _lastSync = null;
+        browsing = BrowsingState();
+        _selectedWeek = currentWeek;
+        await rescheduleReminders();
+      }
+      return ok;
+    } finally {
+      _setBusy(false);
+    }
+  }
 
   /// 从 JSON 文本导入备份。
   Future<bool> importBackupText(String text) => importBackup(null, text: text);

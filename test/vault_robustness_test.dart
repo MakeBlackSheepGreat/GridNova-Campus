@@ -70,6 +70,93 @@ void main() {
     expect(await backup().exists(), isTrue, reason: '第二次保存后有备份');
   });
 
+  test('加密迁移剔除凭据，错误口令不改数据，成功恢复保留目标设备账号', () async {
+    const password = 'secure-migration-passphrase';
+    final source = make();
+    await source.create();
+    source.document!
+      ..campus = const CampusAccount(
+        phone: '13800000000',
+        cookies: [
+          {'name': 'session', 'value': 'secret-token'},
+        ],
+      )
+      ..semesters.add(
+        Semester(
+          id: 'term',
+          name: 'Test term',
+          startDate: DateTime(2026, 9, 7),
+        ),
+      )
+      ..courses.add(Course(id: 'course', semesterId: 'term', name: 'Math'))
+      ..settings = const AppSettings(
+        calendarExportEnabled: true,
+        calendarId: 'device-calendar',
+      );
+
+    final bytes = await source.exportMigrationBytes(password);
+    expect(bytes, isNotNull);
+    final beforeWrongPassword = VaultDocument.fromJson(
+      source.document!.toJson(),
+    );
+    final targetDir = await Directory.systemTemp.createTemp(
+      'gridnova_migration_target_',
+    );
+    addTearDown(() async {
+      if (await targetDir.exists()) await targetDir.delete(recursive: true);
+    });
+    final target = Vault(
+      directory: targetDir,
+      keyStore: InMemoryKeyStore(),
+      crypto: CryptoService(),
+    );
+    await target.create();
+    target.document!.campus = const CampusAccount(
+      phone: '13911112222',
+      cookies: [
+        {'name': 'target', 'value': 'keep-me'},
+      ],
+    );
+    final targetDocument = target.document!;
+    final targetFile = File(
+      '${targetDir.path}${Platform.pathSeparator}vault.sbk',
+    );
+    final originalVaultBytes = await targetFile.readAsBytes();
+
+    final tampered = Uint8List.fromList(bytes!);
+    tampered[tampered.length - 1] ^= 0xff;
+    expect(await target.previewMigrationBytes(tampered, password), isNull);
+    expect(target.document, same(targetDocument));
+    expect(await targetFile.readAsBytes(), originalVaultBytes);
+
+    expect(
+      await target.importMigrationBytes(bytes, 'incorrect-password'),
+      isFalse,
+    );
+    expect(target.document!.campus.phone, '13911112222');
+    expect(target.document!.courses, isEmpty);
+    expect(source.document!.campus.phone, beforeWrongPassword.campus.phone);
+
+    final blockedWrite = Directory('${targetDir.path}/${Vault.tmpName}');
+    await blockedWrite.create();
+    expect(await target.importMigrationBytes(bytes, password), isFalse);
+    expect(target.document, same(targetDocument));
+    expect(await targetFile.readAsBytes(), originalVaultBytes);
+    await blockedWrite.delete();
+
+    final preview = await target.previewMigrationBytes(bytes, password);
+    expect(preview, isNotNull);
+    expect(preview!.campus.phone, isEmpty);
+    expect(preview.campus.cookies, isEmpty);
+    expect(preview.courses.single.name, 'Math');
+    expect(await target.importMigrationBytes(bytes, password), isTrue);
+    expect(target.document!.campus.phone, '13911112222');
+    expect(target.document!.campus.cookies.single['value'], 'keep-me');
+    expect(target.document!.courses.single.name, 'Math');
+    expect(target.document!.settings.calendarExportEnabled, isFalse);
+    expect(target.document!.settings.calendarId, isNull);
+  });
+
   test('主文件被删、只剩备份，init 要能从备份恢复', () async {
     final v = make();
     await v.create();
