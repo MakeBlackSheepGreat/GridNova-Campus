@@ -29,7 +29,7 @@
 课表导入导出面板已增加图片预览、PNG 保存和系统分享。默认不显示教师姓名和地点，预览里可单独打开这两个字段，长课程名会在图片上限行省略。分享使用 `share_plus` 调用平台分享面板，在插件未实现的平台可保存 PNG 后继续分享。加密迁移已接入设置页，可导出独立口令保护的迁移包。恢复前可查看数据计数并确认覆盖，登录会话和设备日历绑定不会迁移。地图楼栋准确定位仍待实施。
 
 - `flutter test --no-pub test/timetable_image_test.dart --reporter expanded`：通过，验证 PNG 输出及敏感字段选项改变生成结果。
-- `flutter test --no-pub test/vault_robustness_test.dart --reporter expanded`：通过，10 项，含迁移的错误口令、篡改、写盘失败、会话排除和成功恢复。
+- `flutter test --no-pub test/vault_robustness_test.dart --reporter expanded`：通过，10 项，含迁移的错误口令、篡改、异常 KDF 参数、无效文件、写盘失败、会话排除和成功恢复。
 - `flutter analyze --no-pub`：通过，无提示。
 - 设备往返迁移、旧版迁移包兼容和存储空间耗尽仍待用隔离环境验证。未在含用户数据的 NX302J 上安装或恢复迁移包。
 - 图片预览、系统分享取消及保存取消仍需在 Android 隔离设备验收。保存使用系统文件选择器，未触碰现有系统相册内容。

@@ -126,6 +126,24 @@ void main() {
     final tampered = Uint8List.fromList(bytes!);
     tampered[tampered.length - 1] ^= 0xff;
     expect(await target.previewMigrationBytes(tampered, password), isNull);
+    final payload = VaultFormat.decode(bytes);
+    final excessiveKdf = VaultFormat.encode(
+      SealedPayload(
+        cipherText: payload.cipherText,
+        nonce: payload.nonce,
+        mac: payload.mac,
+        salt: payload.salt,
+        params: payload.params.copyWith(iterations: 1000001),
+      ),
+    );
+    expect(await target.previewMigrationBytes(excessiveKdf, password), isNull);
+    expect(
+      await target.previewMigrationBytes(
+        Uint8List.fromList([1, 2, 3]),
+        password,
+      ),
+      isNull,
+    );
     expect(target.document, same(targetDocument));
     expect(await targetFile.readAsBytes(), originalVaultBytes);
 
