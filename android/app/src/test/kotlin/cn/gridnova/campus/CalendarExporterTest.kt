@@ -20,6 +20,70 @@ class CalendarExporterTest {
     private val zone = TimeZone.getTimeZone("Asia/Shanghai")
     private val sample = CalendarExporter.CourseEvent("实验", null, null, 1700000000000L, 90, listOf(8, 6, 8))
 
+    private fun rows(count: Int = 2) = List(count) { CalendarExporter.rows(sample.copy(weeks = listOf(it + 1)), zone).single() }
+
+    @Test
+    fun `新日历完整写入后才发布并清理旧日历`() {
+        val calls = mutableListOf<String>()
+        val n = CalendarExporter.replaceCalendar(
+            rows(), { calls += "create"; 42L },
+            CalendarExporter.WriteEvent { id, _ -> calls += "write:$id"; true },
+            CalendarExporter.ChangeCalendar { calls += "publish:$it"; true },
+            CalendarExporter.ChangeCalendar { calls += "remove-old"; true },
+            CalendarExporter.DiscardCalendar { calls += "discard:$it" },
+        )
+        assertEquals(2, n)
+        assertEquals(listOf("create", "write:42", "write:42", "publish:42", "remove-old"), calls)
+    }
+
+    @Test
+    fun `插入新事件失败时保留旧日历并清理临时日历`() {
+        val calls = mutableListOf<String>()
+        val n = CalendarExporter.replaceCalendar(
+            rows(), { 43L },
+            CalendarExporter.WriteEvent { _, _ -> calls += "write"; calls.size == 1 },
+            CalendarExporter.ChangeCalendar { calls += "publish"; true },
+            CalendarExporter.ChangeCalendar { calls += "remove-old"; true },
+            CalendarExporter.DiscardCalendar { calls += "discard:$it" },
+        )
+        assertEquals(-2, n)
+        assertEquals(listOf("write", "write", "discard:43"), calls)
+    }
+
+    @Test
+    fun `创建或发布失败时旧日历保留`() {
+        val calls = mutableListOf<String>()
+        val createFailed = CalendarExporter.replaceCalendar(
+            rows(), { null }, CalendarExporter.WriteEvent { _, _ -> true },
+            CalendarExporter.ChangeCalendar { true }, CalendarExporter.ChangeCalendar { true },
+            CalendarExporter.DiscardCalendar { calls += "discard" },
+        )
+        assertEquals(-2, createFailed)
+        assertTrue(calls.isEmpty())
+        val publishFailed = CalendarExporter.replaceCalendar(
+            rows(1), { 44L }, CalendarExporter.WriteEvent { _, _ -> true },
+            CalendarExporter.ChangeCalendar { false },
+            CalendarExporter.ChangeCalendar { calls += "remove-old"; true },
+            CalendarExporter.DiscardCalendar { calls += "discard:$it" },
+        )
+        assertEquals(-2, publishFailed)
+        assertEquals(listOf("discard:44"), calls)
+    }
+
+    @Test
+    fun `发布成功后清理旧日历失败仍保留新日历`() {
+        val calls = mutableListOf<String>()
+        val n = CalendarExporter.replaceCalendar(
+            rows(1), { 45L },
+            CalendarExporter.WriteEvent { _, _ -> true },
+            CalendarExporter.ChangeCalendar { calls += "publish"; true },
+            CalendarExporter.ChangeCalendar { calls += "remove-old"; false },
+            CalendarExporter.DiscardCalendar { calls += "discard:$it" },
+        )
+        assertEquals(1, n)
+        assertEquals(listOf("publish", "remove-old"), calls)
+    }
+
     @Test
     fun `隔周课程只写实际周且不重复`() {
         val rows = CalendarExporter.rows(sample, zone)

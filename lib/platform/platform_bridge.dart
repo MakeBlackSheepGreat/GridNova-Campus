@@ -7,6 +7,7 @@
 /// 平台实现，调用返回 false / 空值，UI 据此显示「当前平台不支持」。
 library;
 
+import 'dart:convert';
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
@@ -232,14 +233,14 @@ class PlatformBridge {
   static Future<int> exportCalendar(List<CalendarEventSpec> events) async {
     if (!supported) return -1;
     try {
-      final json = _eventsToJson(events);
+      final json = jsonEncode(events.map((event) => event.toMap()).toList());
       final r = await _channel.invokeMethod<int>('calendarExport', {
         'events': json,
       });
       return r ?? 0;
     } catch (e) {
       debugPrint('[platform] calendarExport 失败: $e');
-      return -1;
+      return -2;
     }
   }
 
@@ -310,24 +311,4 @@ class PlatformBridge {
       return false;
     }
   }
-
-  /// 手工拼 JSON，避免为这点数据引入 dart:convert 的开销无关紧要，
-  /// 但 Kotlin 侧用 org.json 解析，格式必须严格。
-  static String _eventsToJson(List<CalendarEventSpec> events) {
-    final items = events.map((e) {
-      final parts = <String>[
-        '"name":${_q(e.name)}',
-        '"start":${e.start.millisecondsSinceEpoch}',
-        '"minutes":${e.minutes}',
-        '"weeks":[${e.weeks.join(',')}]',
-        if (e.location != null) '"location":${_q(e.location!)}',
-        if (e.teacher != null) '"teacher":${_q(e.teacher!)}',
-      ];
-      return '{${parts.join(',')}}';
-    });
-    return '[${items.join(',')}]';
-  }
-
-  static String _q(String s) =>
-      '"${s.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('\n', '\\n')}"';
 }

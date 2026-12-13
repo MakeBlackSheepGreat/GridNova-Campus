@@ -190,6 +190,7 @@ class AppSettings {
     this.liveUpdatesEnabled = true,
     // ── 日历 ──
     this.calendarExportEnabled = false,
+    this.calendarSemesterId,
     this.calendarId,
     this.lastAutoSyncWeek,
   });
@@ -421,6 +422,7 @@ class AppSettings {
 
   /// 是否已导出到日历。
   final bool calendarExportEnabled;
+  final String? calendarSemesterId;
 
   /// 导出到的日历 id。
   final String? calendarId;
@@ -516,6 +518,7 @@ class AppSettings {
     bool? batteryOptimizationIgnored,
     bool? liveUpdatesEnabled,
     bool? calendarExportEnabled,
+    String? calendarSemesterId,
     String? calendarId,
     String? lastAutoSyncWeek,
   }) => AppSettings(
@@ -595,6 +598,9 @@ class AppSettings {
         batteryOptimizationIgnored ?? this.batteryOptimizationIgnored,
     liveUpdatesEnabled: liveUpdatesEnabled ?? this.liveUpdatesEnabled,
     calendarExportEnabled: calendarExportEnabled ?? this.calendarExportEnabled,
+    calendarSemesterId: calendarExportEnabled == false
+        ? null
+        : calendarSemesterId ?? this.calendarSemesterId,
     calendarId: calendarId ?? this.calendarId,
     lastAutoSyncWeek: lastAutoSyncWeek ?? this.lastAutoSyncWeek,
   );
@@ -668,6 +674,7 @@ class AppSettings {
     'batteryOptimizationIgnored': batteryOptimizationIgnored,
     'liveUpdatesEnabled': liveUpdatesEnabled,
     'calendarExportEnabled': calendarExportEnabled,
+    if (calendarSemesterId != null) 'calendarSemesterId': calendarSemesterId,
     'calendarId': calendarId,
     'lastAutoSyncWeek': lastAutoSyncWeek,
   };
@@ -768,6 +775,7 @@ class AppSettings {
         json['batteryOptimizationIgnored'] as bool? ?? false,
     liveUpdatesEnabled: json['liveUpdatesEnabled'] as bool? ?? true,
     calendarExportEnabled: json['calendarExportEnabled'] as bool? ?? false,
+    calendarSemesterId: json['calendarSemesterId'] as String?,
     calendarId: json['calendarId'] as String?,
     lastAutoSyncWeek: json['lastAutoSyncWeek'] as String?,
   );
@@ -1271,6 +1279,10 @@ class Vault {
     VaultDocument? incoming;
     try {
       incoming = VaultDocument.parseBackup(text);
+      // Device-specific calendar integration requires fresh consent on restore.
+      incoming.settings = incoming.settings.copyWith(
+        calendarExportEnabled: false,
+      );
       if (_key == null) {
         final raw = await keyStore.ensure();
         _key = _crypto.keyFromRaw(raw);

@@ -17,14 +17,21 @@ import java.util.TimeZone
  * 课程导出到系统日历。
  *
  * 做法：创建一条专用日历「格新校园」，所有课程事件写进去。
- * 重新导出时先删掉这条日历再重建——比逐条 diff 简单可靠，
- * 代价是用户如果手动改过某个事件，重导会覆盖。
+ * 新事件全部写入后才替换旧日历，
+ * 该专用日历中的手动改动会被重导覆盖。
  *
  * 只申请 READ/WRITE_CALENDAR，不碰其他日历。
  */
 object CalendarExporter {
     private const val TAG = "CalendarExport"
-    private const val ACCOUNT = "gridnova-campus@local"
+    private fun account(context: Context) = if (context.packageName.endsWith(".debug"))
+        "gridnova-campus-debug@local" else "gridnova-campus@local"
+
+    private fun calendars(context: Context) = CalendarContract.Calendars.CONTENT_URI.buildUpon()
+        .appendQueryParameter(CalendarContract.CALLER_IS_SYNCADAPTER, "true")
+        .appendQueryParameter(CalendarContract.Calendars.ACCOUNT_NAME, account(context))
+        .appendQueryParameter(CalendarContract.Calendars.ACCOUNT_TYPE, CalendarContract.ACCOUNT_TYPE_LOCAL)
+        .build()
     private const val CAL_NAME = "格新校园"
 
     data class CourseEvent(
@@ -39,6 +46,46 @@ object CalendarExporter {
     )
 
     internal data class CalendarRow(val event: CourseEvent, val start: Long, val rule: String?)
+    internal fun interface WriteEvent { fun write(calendarId: Long, row: CalendarRow): Boolean }
+    internal fun interface ChangeCalendar { fun change(calendarId: Long): Boolean }
+    internal fun interface DiscardCalendar { fun discard(calendarId: Long) }
+
+    /** Stage all new events before publishing the calendar and retiring the old one. */
+    @VisibleForTesting
+    internal fun replaceCalendar(
+        rows: List<CalendarRow>,
+        createCalendar: () -> Long?,
+        writeEvent: WriteEvent,
+        publishCalendar: ChangeCalendar,
+        removePreviousCalendars: ChangeCalendar,
+        discardNewCalendar: DiscardCalendar,
+    ): Int {
+        if (rows.isEmpty()) return 0
+        val newId = try { createCalendar() } catch (e: Exception) {
+            null
+        } ?: return -2
+        try {
+            for (row in rows) {
+                if (!writeEvent.write(newId, row)) {
+                    discardNewCalendar.discard(newId)
+                    return -2
+                }
+            }
+            if (!publishCalendar.change(newId)) {
+                discardNewCalendar.discard(newId)
+                return -2
+            }
+            // The replacement is now live. Cleanup failure can leave duplicates,
+            // but removing the valid replacement could lose all exported events.
+            runCatching { removePreviousCalendars.change(newId) }
+            return rows.size
+        } catch (e: Exception) {
+            try { discardNewCalendar.discard(newId) } catch (cleanup: Exception) {
+                // The next successful export also removes unfinished calendars.
+            }
+            return -2
+        }
+    }
 
     // firstStartMillis corresponds to the earliest week. Use local calendar days
     // so each occurrence keeps its wall-clock time across offset changes.
@@ -78,85 +125,87 @@ object CalendarExporter {
         val entries = events.flatMap { rows(it, zone) }
         if (entries.isEmpty()) return 0
         val resolver = context.contentResolver
-        deleteOurCalendar(context)
-
-        // 1. 创建日历
         val tz = zone.id
-        val calValues = ContentValues().apply {
-            put(CalendarContract.Calendars.ACCOUNT_NAME, ACCOUNT)
+        val metadata = ContentValues().apply {
+            put(CalendarContract.Calendars.ACCOUNT_NAME, account(context))
             put(CalendarContract.Calendars.ACCOUNT_TYPE, CalendarContract.ACCOUNT_TYPE_LOCAL)
             put(CalendarContract.Calendars.NAME, CAL_NAME)
             put(CalendarContract.Calendars.CALENDAR_DISPLAY_NAME, CAL_NAME)
             put(CalendarContract.Calendars.CALENDAR_COLOR, 0xFF4C8DFF.toInt())
             put(CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL,
                 CalendarContract.Calendars.CAL_ACCESS_OWNER)
-            put(CalendarContract.Calendars.OWNER_ACCOUNT, ACCOUNT)
+            put(CalendarContract.Calendars.OWNER_ACCOUNT, account(context))
             put(CalendarContract.Calendars.CALENDAR_TIME_ZONE, tz)
-            put(CalendarContract.Calendars.VISIBLE, 1)
-            put(CalendarContract.Calendars.SYNC_EVENTS, 1)
+            put(CalendarContract.Calendars.VISIBLE, 0)
+            put(CalendarContract.Calendars.SYNC_EVENTS, 0)
         }
-
-        val calUri = try {
-            resolver.insert(CalendarContract.Calendars.CONTENT_URI, calValues)
-        } catch (e: SecurityException) {
-            Log.w(TAG, "创建日历失败", e); null
-        } ?: return 0
-
-        val calId = ContentUris.parseId(calUri)
-
-        // 2. 写入事件
-        var written = 0
-        for ((ev, start, rrule) in entries) {
-            val values = ContentValues().apply {
-                put(CalendarContract.Events.CALENDAR_ID, calId)
-                put(CalendarContract.Events.TITLE, ev.courseName)
-                put(CalendarContract.Events.DTSTART, start)
-                if (rrule == null) {
-                    put(CalendarContract.Events.DTEND, start + ev.durationMinutes * 60_000L)
-                } else {
-                    put(CalendarContract.Events.DURATION, "PT${ev.durationMinutes}M")
-                    put(CalendarContract.Events.RRULE, rrule)
+        return replaceCalendar(
+            rows = entries,
+            createCalendar = {
+                val uri = resolver.insert(calendars(context), metadata)
+                uri?.let(ContentUris::parseId)
+            },
+            writeEvent = WriteEvent { calendarId, row ->
+                val ev = row.event
+                val values = ContentValues().apply {
+                    put(CalendarContract.Events.CALENDAR_ID, calendarId)
+                    put(CalendarContract.Events.TITLE, ev.courseName)
+                    put(CalendarContract.Events.DTSTART, row.start)
+                    if (row.rule == null) {
+                        put(CalendarContract.Events.DTEND, row.start + ev.durationMinutes * 60_000L)
+                    } else {
+                        put(CalendarContract.Events.DURATION, "PT${ev.durationMinutes}M")
+                        put(CalendarContract.Events.RRULE, row.rule)
+                    }
+                    put(CalendarContract.Events.EVENT_TIMEZONE, tz)
+                    put(CalendarContract.Events.EVENT_LOCATION, ev.location ?: "")
+                    put(CalendarContract.Events.DESCRIPTION, ev.teacher?.let { "教师：$it" } ?: "")
+                    put(CalendarContract.Events.HAS_ALARM, 0)
                 }
-                put(CalendarContract.Events.EVENT_TIMEZONE, tz)
-                put(CalendarContract.Events.EVENT_LOCATION, ev.location ?: "")
-                put(CalendarContract.Events.DESCRIPTION,
-                    ev.teacher?.let { "教师：$it" } ?: "")
-                put(CalendarContract.Events.HAS_ALARM, 0)
-            }
-            try {
-                if (resolver.insert(CalendarContract.Events.CONTENT_URI, values) != null) {
-                    written++
+                try {
+                    resolver.insert(CalendarContract.Events.CONTENT_URI, values) != null
+                } catch (e: Exception) {
+                    Log.w(TAG, "写入事件失败", e); false
                 }
-            } catch (e: Exception) {
-                Log.w(TAG, "写入事件失败: ${ev.courseName}", e)
-            }
-        }
-        return if (written == entries.size) written else -2
+            },
+            publishCalendar = ChangeCalendar { calendarId ->
+                resolver.update(
+                    ContentUris.withAppendedId(calendars(context), calendarId),
+                    ContentValues().apply {
+                        put(CalendarContract.Calendars.NAME, CAL_NAME)
+                        put(CalendarContract.Calendars.CALENDAR_DISPLAY_NAME, CAL_NAME)
+                        put(CalendarContract.Calendars.VISIBLE, 1)
+                        put(CalendarContract.Calendars.SYNC_EVENTS, 1)
+                    }, null, null,
+                ) == 1
+            },
+            removePreviousCalendars = ChangeCalendar { keepId -> deleteOurCalendar(context, keepId) },
+            discardNewCalendar = DiscardCalendar { id ->
+                resolver.delete(ContentUris.withAppendedId(calendars(context), id), null, null)
+            },
+        )
     }
 
     /** 删除我们自己创建的日历（连带全部事件）。 */
-    fun deleteOurCalendar(context: Context): Boolean {
+    fun deleteOurCalendar(context: Context, exceptId: Long? = null): Boolean {
         if (!hasPermission(context)) return false
         val resolver = context.contentResolver
         return try {
-            val cursor = resolver.query(
-                CalendarContract.Calendars.CONTENT_URI,
-                arrayOf(CalendarContract.Calendars._ID),
-                "${CalendarContract.Calendars.ACCOUNT_NAME} = ?",
-                arrayOf(ACCOUNT),
-                null
-            )
+            val filter = "${CalendarContract.Calendars.ACCOUNT_NAME} = ? AND " +
+                "${CalendarContract.Calendars.ACCOUNT_TYPE} = ? AND ${CalendarContract.Calendars.NAME} = ?" +
+                if (exceptId != null) " AND ${CalendarContract.Calendars._ID} != ?" else ""
+            val args = mutableListOf(account(context), CalendarContract.ACCOUNT_TYPE_LOCAL, CAL_NAME)
+            if (exceptId != null) args += exceptId.toString()
             val ids = mutableListOf<Long>()
-            cursor?.use {
-                while (it.moveToNext()) ids.add(it.getLong(0))
-            }
+            resolver.query(
+                calendars(context), arrayOf(CalendarContract.Calendars._ID), filter, args.toTypedArray(), null,
+            )?.use { cursor -> while (cursor.moveToNext()) ids += cursor.getLong(0) }
+            var succeeded = true
             for (id in ids) {
-                resolver.delete(
-                    ContentUris.withAppendedId(CalendarContract.Calendars.CONTENT_URI, id),
-                    null, null
-                )
+                val removed = resolver.delete(ContentUris.withAppendedId(calendars(context), id), null, null) > 0
+                if (!removed) succeeded = false
             }
-            ids.isNotEmpty()
+            succeeded
         } catch (e: Exception) {
             Log.w(TAG, "删除旧日历失败", e)
             false

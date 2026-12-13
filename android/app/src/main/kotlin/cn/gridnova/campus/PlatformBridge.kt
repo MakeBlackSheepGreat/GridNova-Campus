@@ -35,6 +35,7 @@ class PlatformBridge(private val activity: MainActivity) : MethodChannel.MethodC
     }
 
     private val ctx: Context get() = activity
+    private val calendarWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         try {
@@ -85,7 +86,10 @@ class PlatformBridge(private val activity: MainActivity) : MethodChannel.MethodC
                 // ── 日历 ──────────────────────────────────
                 "calendarExport" -> calendarExport(call, result)
                 "calendarClear" -> {
-                    result.success(CalendarExporter.deleteOurCalendar(ctx))
+                    calendarWorker.execute {
+                        val cleared = CalendarExporter.deleteOurCalendar(ctx)
+                        activity.runOnUiThread { result.success(cleared) }
+                    }
                 }
 
                 // ── 实时活动 ──────────────────────────────
@@ -242,8 +246,13 @@ class PlatformBridge(private val activity: MainActivity) : MethodChannel.MethodC
         if (!CalendarExporter.hasPermission(ctx)) {
             result.success(-1); return
         }
-        val events = CalendarExporter.parseEvents(json)
-        result.success(CalendarExporter.export(ctx, events))
+        calendarWorker.execute {
+            val value = runCatching {
+                val events = CalendarExporter.parseEvents(json)
+                if (events.isEmpty()) -2 else CalendarExporter.export(ctx, events)
+            }.getOrDefault(-2)
+            activity.runOnUiThread { result.success(value) }
+        }
     }
 
     /**

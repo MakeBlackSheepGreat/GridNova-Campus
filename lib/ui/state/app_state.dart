@@ -28,6 +28,7 @@ import '../../fetch/registry.dart';
 import '../../net/session.dart';
 import '../../sync/sync_engine.dart';
 import '../../sync/reminder_service.dart';
+import '../../sync/calendar_sync.dart';
 import '../../data/schedule_resolver.dart';
 import '../../platform/platform_bridge.dart';
 
@@ -59,7 +60,55 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  AppState({Vault? vault}) : _vault = vault;
+  AppState({Vault? vault, CalendarSync? calendarSync})
+    : _vault = vault,
+      _calendarSync = calendarSync ?? CalendarSync();
+  final CalendarSync _calendarSync;
+  String? calendarWarning;
+
+  Future<int> exportCalendar({required bool enabled}) async {
+    final repo = _repository;
+    if (repo == null) return -2;
+    final id = repo.activeSemester?.id;
+    final result = enabled
+        ? await _calendarSync.export(repo, id)
+        : (await _calendarSync.clear() ? 1 : -1);
+    if (!identical(repo.document, _repository?.document)) return -2;
+    if (result > 0 || !enabled) {
+      final previous = repo.document.settings;
+      repo.document.settings = previous.copyWith(
+        calendarExportEnabled: enabled,
+        calendarSemesterId: id,
+      );
+      try {
+        await _vault?.save();
+        calendarWarning = null;
+      } catch (_) {
+        repo.document.settings = previous;
+        calendarWarning = '系统日历已更改，保存偏好失败，请重试';
+        notifyListeners();
+        return -3;
+      }
+      notifyListeners();
+    }
+    return result;
+  }
+
+  Future<void> _refreshCalendar() async {
+    final repo = _repository;
+    if (repo == null ||
+        !repo.document.settings.calendarExportEnabled ||
+        repo.document.settings.calendarSemesterId == null) {
+      return;
+    }
+    final n = await _calendarSync.export(
+      repo,
+      repo.document.settings.calendarSemesterId,
+      allowEmpty: true,
+    );
+    if (!identical(repo.document, _repository?.document)) return;
+    calendarWarning = n < 0 ? (n == -1 ? '日历权限已失效，请重新授权' : '日历更新失败，请重试') : null;
+  }
 
   Vault? _vault;
   Vault? get vault => _vault;
@@ -734,6 +783,7 @@ class AppState extends ChangeNotifier {
     repo.invalidateIndex();
     await _vault?.save();
     await rescheduleReminders();
+    await _refreshCalendar();
     notifyListeners();
   }
 
@@ -771,6 +821,7 @@ class AppState extends ChangeNotifier {
     repo.invalidateIndex();
     await _vault?.save();
     await rescheduleReminders();
+    await _refreshCalendar();
     notifyListeners();
   }
 
@@ -1156,6 +1207,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     await _vault?.save();
     await rescheduleReminders();
+    await _refreshCalendar();
     return true;
   }
 
@@ -1168,6 +1220,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     await _vault?.save();
     await rescheduleReminders();
+    await _refreshCalendar();
     return true;
   }
 
@@ -1686,6 +1739,7 @@ class AppState extends ChangeNotifier {
     repo.invalidateIndex();
     await _vault?.save();
     await rescheduleReminders();
+    await _refreshCalendar();
     notifyListeners();
   }
 
@@ -1695,6 +1749,7 @@ class AppState extends ChangeNotifier {
     repo.updateSettings(settings);
     await _vault?.save();
     await rescheduleReminders();
+    await _refreshCalendar();
     notifyListeners();
   }
 
@@ -1888,6 +1943,7 @@ class AppState extends ChangeNotifier {
     repo.removeSource(id);
     await _vault?.save();
     await rescheduleReminders();
+    await _refreshCalendar();
     notifyListeners();
   }
 
@@ -1911,6 +1967,7 @@ class AppState extends ChangeNotifier {
     repo.upsertSource(s);
     await _vault?.save();
     await rescheduleReminders();
+    await _refreshCalendar();
     notifyListeners();
   }
 
@@ -1951,6 +2008,7 @@ class AppState extends ChangeNotifier {
       _lastSync = outcome;
       _repository = Repository(repo.document);
       await rescheduleReminders();
+      if (outcome.allOk) await _refreshCalendar();
       _statusMessage = outcome.summary;
       return outcome;
     } catch (e) {
@@ -1997,6 +2055,7 @@ class AppState extends ChangeNotifier {
       _lastSync = SyncOutcome([result]);
       _repository = Repository(repo.document);
       await rescheduleReminders();
+      if (result.ok) await _refreshCalendar();
       _statusMessage = result.ok
           ? '${result.sourceLabel}：${result.message ?? "完成"}'
           : '${result.sourceLabel}：${result.message}';

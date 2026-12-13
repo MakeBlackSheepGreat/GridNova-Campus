@@ -381,10 +381,19 @@ class _BodyState extends State<_Body> {
             _Switch(
               icon: Icons.calendar_month_outlined,
               title: '导出课程到日历',
-              desc: '把本学期课表写进系统日历，在其他日历应用里也能看到',
+              desc:
+                  s.calendarWarning ??
+                  (s.settings.calendarSemesterId == null
+                      ? '导出当前学期，调课或同步后自动更新'
+                      : '自动更新 ${s.semesters.where((e) => e.id == s.settings.calendarSemesterId).firstOrNull?.name ?? '已选学期'}'),
               value: s.calendarExportEnabled,
               onChanged: (v) => _exportCalendar(context, v),
             ),
+            if (s.calendarExportEnabled)
+              TextButton(
+                onPressed: () => _exportCalendar(context, true),
+                child: const Text('用当前学期重新导出'),
+              ),
           ],
         ),
         const SizedBox(height: 10),
@@ -408,7 +417,7 @@ class _BodyState extends State<_Body> {
                 child: Text(
                   '导出会创建一条名为「格新校园」的日历，'
                   '重复规则按上课周次生成。'
-                  '重新同步课表后需要再导出一次才能更新。',
+                  '重新导出会替换该日历中的内容，其他日历保持不变。',
                   style: AppTheme.caption.copyWith(
                     fontSize: 11,
                     height: 1.65,
@@ -426,16 +435,8 @@ class _BodyState extends State<_Body> {
   Future<void> _exportCalendar(BuildContext context, bool enabled) async {
     final s = context.read<AppState>();
 
-    if (!enabled) {
-      await PlatformBridge.clearCalendar();
-      await s.updateInteraction(calendarExportEnabled: false);
-      if (!context.mounted) return;
-      _toast(context, '已从日历移除课程');
-      return;
-    }
-
-    // 先要日历权限
-    if (!_perm.calendar) {
+    // 关闭自动更新即使权限撤回也应可用。系统日历中的旧内容会保留，直到重新授权清理。
+    if (enabled && !_perm.calendar) {
       await PlatformBridge.requestCalendar();
       await _refreshPermissions();
       if (!context.mounted) return;
@@ -445,73 +446,21 @@ class _BodyState extends State<_Body> {
       }
     }
 
-    final repo = s.repository;
-    final sem = s.semester;
-    if (repo == null || sem == null) {
-      if (!context.mounted) return;
-      _toast(context, '还没有学期数据');
-      return;
-    }
-
-    // 把课表转成日历事件：每个「课程+星期+节次」一条，
-    // 用 RRULE 按周重复（连续周）或逐周写入（不连续周）。
-    final events = <CalendarEventSpec>[];
-    for (final session in repo.effectiveSessions(sem.id)) {
-      final course = repo.courseById(session.courseId);
-      if (course == null) continue;
-
-      final slot = repo.document.settings.schedule.slotAt(session.startSlot);
-      final endSlot = repo.document.settings.schedule.slotAt(session.endSlot);
-      final parts = slot.start.split(':');
-      if (parts.length < 2) continue;
-      final h = int.tryParse(parts[0]) ?? 0;
-      final m = int.tryParse(parts[1]) ?? 0;
-
-      // 第一周对应的那天
-      final firstWeek = session.weeks.isEmpty
-          ? 1
-          : (session.weeks.toList()..sort()).first;
-      final day = sem.dateOf(firstWeek, session.weekday);
-      final start = DateTime(day.year, day.month, day.day, h, m);
-
-      final minutes = _minutesBetween(slot.start, endSlot.end);
-      events.add(
-        CalendarEventSpec(
-          name: course.name,
-          start: start,
-          minutes: minutes,
-          weeks: session.weeks.isEmpty
-              ? List.generate(sem.totalWeeks, (i) => i + 1)
-              : session.weeks.toList(),
-          location: session.location,
-          teacher: course.teacher,
-        ),
-      );
-    }
-
-    final n = await PlatformBridge.exportCalendar(events);
+    final n = await s.exportCalendar(enabled: enabled);
     if (!context.mounted) return;
-    if (n <= 0) {
-      _toast(context, switch (n) {
-        -1 => '没有日历权限，无法导出',
-        -2 => '部分日历事件写入失败，请检查系统日历并重试',
-        _ => events.isEmpty ? '当前学期没有可导出的课程' : '日历未写入，请检查系统日历',
-      });
-      return;
-    }
-    await s.updateInteraction(calendarExportEnabled: true);
-    if (!context.mounted) return;
-    _toast(context, '已写入 $n 条日历事件');
-  }
-
-  /// 两个 HH:mm 之间差多少分钟。
-  int _minutesBetween(String a, String b) {
-    final pa = a.split(':');
-    final pb = b.split(':');
-    if (pa.length < 2 || pb.length < 2) return 45;
-    final ma = (int.tryParse(pa[0]) ?? 0) * 60 + (int.tryParse(pa[1]) ?? 0);
-    final mb = (int.tryParse(pb[0]) ?? 0) * 60 + (int.tryParse(pb[1]) ?? 0);
-    return (mb - ma).clamp(15, 240);
+    _toast(context, switch (n) {
+      -1 when enabled => '没有日历权限，无法导出',
+      -3 => '日历已更改，偏好保存失败，请重试',
+      -2 => '日历更新失败，请检查系统日历并重试',
+      -1 => '已关闭自动更新，系统日历中的旧课程暂时保留',
+      0 => '当前学期没有可导出的课程',
+      _ =>
+        enabled
+            ? '已写入 $n 条日历事件'
+            : n < 0
+            ? '已关闭自动更新，系统日历中的旧课程暂时保留'
+            : '已从日历移除课程',
+    });
   }
 
   void _toast(BuildContext context, String msg) {
