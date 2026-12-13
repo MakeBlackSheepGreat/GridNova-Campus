@@ -7,6 +7,7 @@
 ///     符合 SWUST「五讲次、每讲次两节」的实际节奏。
 library;
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show ImageFilter;
 
@@ -35,6 +36,7 @@ import 'widgets/home_intent.dart';
 import 'widgets/timetable_settings_page.dart';
 import 'timetable_cards.dart';
 import 'timetable_grid.dart';
+import 'timetable_clock.dart';
 import 'widgets/week_header.dart';
 import 'session_edit_sheet.dart';
 
@@ -79,10 +81,14 @@ class _TimetablePageState extends State<TimetablePage>
   /// 用这个值反向平移即可把它固定在左边，
   /// 不需要改动 Row/Expanded 的嵌套（那样容易把布局搞乱）。
   final ValueNotifier<double> _pageShift = ValueNotifier<double>(0);
+  Timer? _clockTimer;
 
   @override
   void initState() {
     super.initState();
+    _clockTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
     _pageController = PageController();
     _displayWeek = ValueNotifier<int>(1);
     // 时间栏反向补偿用：记录 PageView 的连续位移。
@@ -128,6 +134,7 @@ class _TimetablePageState extends State<TimetablePage>
 
   @override
   void dispose() {
+    _clockTimer?.cancel();
     // 先摘监听器再 dispose controller，避免回调里用到已释放的 notifier
     _pageController.removeListener(_onPageScroll);
     _pageController.dispose();
@@ -194,7 +201,14 @@ class _TimetablePageState extends State<TimetablePage>
     final schedule = state.schedule;
     final semester = state.semester;
     final showWeekend = state.showWeekendInGrid;
-    final days = showWeekend ? 7 : 5;
+    final viewMode = state.timetableViewMode;
+    final firstWeekday = viewMode == 'day' ? state.selectedTimetableDay : 1;
+    final visibleWeekdays = switch (viewMode) {
+      'day' => [firstWeekday],
+      'compactWeek' => [1, 2, 3, 4, 5, 6, 7],
+      _ => List.generate(showWeekend ? 7 : 5, (index) => index + 1),
+    };
+    final days = visibleWeekdays.length;
 
     // 三种情况都需要把 PageView 对齐到当前周：
     //   1. selectedWeek 变了（用户点周次条、或同步后重新推算）
@@ -411,6 +425,7 @@ class _TimetablePageState extends State<TimetablePage>
                         week: week,
                         semester: semester,
                         days: days,
+                        startWeekday: firstWeekday,
                         today: DateTime.now(),
                         gutterWidth: 0,
                         // 不传固定列宽，让 7 个 Expanded 均分。
@@ -519,12 +534,13 @@ class _TimetablePageState extends State<TimetablePage>
                       bgOpacity: state.backgroundImageOpacity,
                       bgBlur: state.backgroundImageBlur,
                       showWeekend: showWeekend,
-                      todayColumn: _todayColumn(showWeekend),
+                      todayColumn: _todayColumn(visibleWeekdays),
                       onToday: () => _goToToday(state),
                       buildBlocks: (w, sh, wd) => _buildBlocks(
                         state: state,
                         schedule: schedule,
                         days: days,
+                        weekdays: visibleWeekdays,
                         slotHeight: sh,
                         bandGap: bandGap,
                         totalWidth: wd,
@@ -643,11 +659,10 @@ class _TimetablePageState extends State<TimetablePage>
     }
   }
 
-  int? _todayColumn(bool showWeekend) {
+  int? _todayColumn(List<int> visibleWeekdays) {
     final now = DateTime.now();
-    final wd = now.weekday; // 1..7
-    if (!showWeekend && wd > 5) return null;
-    return wd - 1;
+    final index = visibleWeekdays.indexOf(now.weekday);
+    return index < 0 ? null : index;
   }
 
   List<CourseSession> _visibleSessions(AppState state, int week, int day) {
@@ -666,6 +681,7 @@ class _TimetablePageState extends State<TimetablePage>
     required AppState state,
     required Schedule schedule,
     required int days,
+    required List<int> weekdays,
     required double slotHeight,
     required double bandGap,
     required double totalWidth,
@@ -673,7 +689,8 @@ class _TimetablePageState extends State<TimetablePage>
   }) {
     final blocks = <Widget>[];
     final colWidth = totalWidth / days;
-    for (var day = 1; day <= days; day++) {
+    for (var column = 0; column < days; column++) {
+      final day = weekdays[column];
       final sessions = _visibleSessions(state, week, day);
       // 同一格多门课时横向切分。
       final grouped = _groupBySlot(sessions);
@@ -723,7 +740,7 @@ class _TimetablePageState extends State<TimetablePage>
           schedule,
           group.sessions,
         );
-        final left = (day - 1) * colWidth + gap;
+        final left = column * colWidth + gap;
         final width = colWidth - gap * 2;
         final height = clash ? fullHeight / 2 - 1 : fullHeight;
 
@@ -761,6 +778,7 @@ class _TimetablePageState extends State<TimetablePage>
                         session: first,
                         course: items.first.$1,
                         displayName: state.displayCourseName(items.first.$1),
+                        isInProgress: state.isSessionInProgress(first),
                         dense: height < 52,
                         nameFontSize: state.courseFontSize,
                         locationFontSize: state.locationFontSize,
@@ -799,6 +817,7 @@ class _TimetablePageState extends State<TimetablePage>
           schedule: schedule,
           week: week,
           days: days,
+          weekdays: weekdays,
           slotHeight: slotHeight,
           bandGap: bandGap,
           colWidth: colWidth,
@@ -815,7 +834,8 @@ class _TimetablePageState extends State<TimetablePage>
     // 事情更需要被看见，哪怕和某节课时间重叠。
     final sem = state.semester;
     if (sem != null) {
-      for (var day = 1; day <= days; day++) {
+      for (var column = 0; column < days; column++) {
+        final day = weekdays[column];
         final dayDate = sem.dateOf(week, day);
         for (final ev in state.calendarEvents) {
           if (ev.startAt.year != dayDate.year ||
@@ -861,7 +881,7 @@ class _TimetablePageState extends State<TimetablePage>
           // 演进过程：一律整列宽 → 把课程完全盖住；改成左右各半 →
           // 半宽只剩约 46px，中文被压成竖排还报 RIGHT OVERFLOWED。
           // 现在上下分栏，宽度不损失，两块都能看清、都能点。
-          final fullLeft = (day - 1) * colWidth + gap;
+          final fullLeft = column * colWidth + gap;
           final fullWidth = colWidth - gap * 2;
           final spanHeight = bottom - top;
           final halfHeight = spanHeight / 2;
@@ -932,6 +952,7 @@ class _TimetablePageState extends State<TimetablePage>
     required Schedule schedule,
     required int week,
     required int days,
+    required List<int> weekdays,
     required double slotHeight,
     required double bandGap,
     required double colWidth,
@@ -950,7 +971,8 @@ class _TimetablePageState extends State<TimetablePage>
       if (sem.weekOf(start) != week) continue;
 
       final day = start.weekday;
-      if (day < 1 || day > days) continue;
+      final column = weekdays.indexOf(day);
+      if (column < 0) continue;
 
       final slot = _slotAtTime(schedule, start);
       if (slot == null) continue;
@@ -969,7 +991,7 @@ class _TimetablePageState extends State<TimetablePage>
       final gap = state.columnGap;
       out.add(
         Positioned(
-          left: (day - 1) * colWidth + gap,
+          left: column * colWidth + gap,
           top: top,
           width: colWidth - gap * 2,
           height: bottom - top,
@@ -1352,6 +1374,9 @@ class _WeekPage extends StatelessWidget {
         // 所以 realWidth 必须用同一个值，否则又会对不齐。
         final realWidth = (box.maxWidth - gutterWidth - kTimetableRightInset)
             .clamp(0.0, 1e6);
+        final currentTimeOffset = todayColumn == null
+            ? null
+            : _currentTimeOffset(schedule, h, state, week);
 
         return Padding(
           // 右侧留白：给整块课表留出 2px，周日列不贴屏幕边缘。
@@ -1410,6 +1435,7 @@ class _WeekPage extends StatelessWidget {
                             todayColumn: todayColumn,
                             week: week,
                             currentWeek: state.realWeekInActiveSemester ?? 0,
+                            currentTimeOffset: currentTimeOffset,
                           ),
                         ),
                         // buildBlocks 现在拿到的是真实宽度（见上面 realWidth）
@@ -1425,6 +1451,22 @@ class _WeekPage extends StatelessWidget {
       },
     );
   }
+}
+
+double? _currentTimeOffset(
+  Schedule schedule,
+  double slotHeight,
+  AppState state,
+  int week,
+) {
+  final now = DateTime.now();
+  final semester = state.repository?.semesterOf(now);
+  if (semester == null ||
+      semester.id != state.semester?.id ||
+      semester.weekOf(now) != week) {
+    return null;
+  }
+  return timetableClockOffset(schedule, slotHeight, now);
 }
 
 /// 课表背景图。

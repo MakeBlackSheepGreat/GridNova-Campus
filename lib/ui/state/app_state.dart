@@ -539,6 +539,40 @@ class AppState extends ChangeNotifier {
   int get totalWeeks => semester?.totalWeeks ?? 20;
 
   bool get showWeekend => _repository?.document.settings.showWeekend ?? true;
+  bool isSessionInProgress(CourseSession session, {DateTime? now}) {
+    final repo = repository;
+    if (repo == null) return false;
+    final at = now ?? DateTime.now();
+    final semester = repo.semesterOf(at);
+    if (semester == null ||
+        semester.id != session.semesterId ||
+        session.weekday != at.weekday ||
+        !session.inWeek(semester.weekOf(at))) {
+      return false;
+    }
+    final start = repo.startOfSession(at, session);
+    if (start == null) return false;
+    final endSlot = schedule.slotAt(session.endSlot);
+    final endTime = endSlot.endTime;
+    final end = DateTime(
+      at.year,
+      at.month,
+      at.day,
+      endTime.hour,
+      endTime.minute,
+    );
+    return !at.isBefore(start) && at.isBefore(end);
+  }
+
+  String get timetableViewMode =>
+      _repository?.document.settings.timetableViewMode ?? 'comfortable';
+  int get selectedTimetableDay => _scheduleUi.selectedDay;
+  void selectTimetableDay(int day) {
+    if (day < 1 || day > 7 || day == _scheduleUi.selectedDay) return;
+    _scheduleUi.selectedDay = day;
+    notifyListeners();
+  }
+
   bool get smartWeekend => _repository?.document.settings.smartWeekend ?? false;
 
   bool get showWeekendInGrid {
@@ -1409,6 +1443,7 @@ class AppState extends ChangeNotifier {
     bool? longTableMode,
     bool? showCustomCoursesOnly,
     bool? smartWeekend,
+    String? timetableViewMode,
   }) async {
     final repo = _repository;
     if (repo == null) return;
@@ -1432,6 +1467,7 @@ class AppState extends ChangeNotifier {
       longTableMode: longTableMode,
       showCustomCoursesOnly: showCustomCoursesOnly,
       smartWeekend: smartWeekend,
+      timetableViewMode: timetableViewMode,
     );
     notifyListeners();
     await _vault?.save();

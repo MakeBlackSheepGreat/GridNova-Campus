@@ -113,6 +113,7 @@ class AppSettings {
     // 周末本来就有课，默认显示更符合预期。
     this.showWeekend = true,
     this.smartWeekend = false,
+    this.timetableViewMode = 'comfortable',
     this.courseAliases = const {},
     this.themeMode = 'light',
     this.schedule = Schedule.swust,
@@ -206,6 +207,9 @@ class AppSettings {
   /// 课表是否显示周末两列。
   final bool showWeekend;
   final bool smartWeekend;
+
+  /// comfortableWeek, compactWeek, or day.
+  final String timetableViewMode;
 
   /// Per-course display labels. Official course names remain unchanged.
   final Map<String, String> courseAliases;
@@ -458,6 +462,7 @@ class AppSettings {
     bool clearManualWeek = false,
     bool? showWeekend,
     bool? smartWeekend,
+    String? timetableViewMode,
     Map<String, String>? courseAliases,
     String? themeMode,
     Schedule? schedule,
@@ -534,6 +539,7 @@ class AppSettings {
     manualWeek: clearManualWeek ? null : (manualWeek ?? this.manualWeek),
     showWeekend: showWeekend ?? this.showWeekend,
     smartWeekend: smartWeekend ?? this.smartWeekend,
+    timetableViewMode: timetableViewMode ?? this.timetableViewMode,
     courseAliases: courseAliases ?? this.courseAliases,
     themeMode: themeMode ?? this.themeMode,
     schedule: schedule ?? this.schedule,
@@ -620,6 +626,7 @@ class AppSettings {
     'manualWeek': manualWeek,
     'showWeekend': showWeekend,
     'smartWeekend': smartWeekend,
+    'timetableViewMode': timetableViewMode,
     'courseAliases': courseAliases,
     'themeMode': themeMode,
     'schedule': schedule.toJson(),
@@ -696,6 +703,11 @@ class AppSettings {
     manualWeek: (json['manualWeek'] as num?)?.toInt(),
     showWeekend: json['showWeekend'] as bool? ?? true,
     smartWeekend: json['smartWeekend'] as bool? ?? false,
+    timetableViewMode: switch (json['timetableViewMode']) {
+      'compactWeek' => 'compactWeek',
+      'day' => 'day',
+      _ => 'comfortable',
+    },
     courseAliases: json['courseAliases'] is Map
         ? (json['courseAliases'] as Map).map(
             (key, value) => MapEntry(key.toString(), value.toString()),

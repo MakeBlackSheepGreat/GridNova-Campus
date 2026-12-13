@@ -228,6 +228,7 @@ class CourseBlock extends StatelessWidget {
     this.borderWidth = 1.3,
     this.onLongPress,
     this.displayName,
+    this.isInProgress = false,
   });
 
   final CourseSession session;
@@ -251,6 +252,7 @@ class CourseBlock extends StatelessWidget {
   /// 长按回调（由「交互 → 长按快捷菜单」控制是否传入）。
   final VoidCallback? onLongPress;
   final String? displayName;
+  final bool isInProgress;
 
   @override
   Widget build(BuildContext context) {
@@ -269,8 +271,11 @@ class CourseBlock extends StatelessWidget {
                 ? colors.soft
                 : colors.soft.withValues(alpha: opacity),
             borderRadius: BorderRadius.circular(9),
-            border: borderWidth > 0
-                ? Border.all(color: colors.border, width: borderWidth)
+            border: borderWidth > 0 || isInProgress
+                ? Border.all(
+                    color: isInProgress ? AppTheme.danger : colors.border,
+                    width: isInProgress ? 2.2 : borderWidth,
+                  )
                 : null,
           ),
           child: ClipRRect(

@@ -178,6 +178,46 @@ class _TimetableStyleSheet extends StatelessWidget {
                 value: state.smartWeekend,
                 onChanged: (v) => state.updateAppearance(smartWeekend: v),
               ),
+              const SizedBox(height: 10),
+              const _GroupLabel('课表视图'),
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(
+                    value: 'comfortable',
+                    icon: Icon(Icons.view_week_outlined),
+                    label: Text('舒适周'),
+                  ),
+                  ButtonSegment(
+                    value: 'compactWeek',
+                    icon: Icon(Icons.grid_view_outlined),
+                    label: Text('紧凑周'),
+                  ),
+                  ButtonSegment(
+                    value: 'day',
+                    icon: Icon(Icons.today_outlined),
+                    label: Text('单日'),
+                  ),
+                ],
+                selected: {state.timetableViewMode},
+                onSelectionChanged: (selection) {
+                  final mode = selection.first;
+                  state.updateAppearance(timetableViewMode: mode);
+                },
+              ),
+              if (state.timetableViewMode == 'day') ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 4,
+                  children: [
+                    for (var day = 1; day <= 7; day++)
+                      ChoiceChip(
+                        label: Text('周${'一二三四五六日'[day - 1]}'),
+                        selected: state.selectedTimetableDay == day,
+                        onSelected: (_) => state.selectTimetableDay(day),
+                      ),
+                  ],
+                ),
+              ],
 
               // ── 课程卡片 ─────────────────────────────
               const _GroupLabel('课程卡片'),

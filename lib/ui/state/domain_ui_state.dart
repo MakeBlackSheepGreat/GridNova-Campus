@@ -6,6 +6,7 @@ import 'browsing_state.dart';
 class ScheduleUiState {
   BrowsingState browsing = BrowsingState();
   int selectedWeek = 1;
+  int selectedDay = DateTime.now().weekday;
 }
 
 /// In-flight activity and its latest result for sync and account operations.

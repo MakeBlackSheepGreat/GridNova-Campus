@@ -17,6 +17,7 @@ class WeekdayBar extends StatelessWidget {
     required this.week,
     required this.semester,
     required this.days,
+    this.startWeekday = 1,
     required this.today,
     required this.gutterWidth,
     this.columnWidth,
@@ -29,6 +30,7 @@ class WeekdayBar extends StatelessWidget {
   final int week;
   final Semester? semester;
   final int days;
+  final int startWeekday;
   final DateTime today;
   final double gutterWidth;
 
@@ -48,9 +50,9 @@ class WeekdayBar extends StatelessWidget {
             if (columnWidth == null)
               Expanded(
                 child: DayCell(
-                  label: _names[i],
+                  label: _names[(startWeekday - 1 + i) % 7],
                   showDate: showDate,
-                  date: semester?.dateOf(week, i + 1),
+                  date: semester?.dateOf(week, (startWeekday + i - 1) % 7 + 1),
                   today: today,
                 ),
               )
@@ -58,9 +60,9 @@ class WeekdayBar extends StatelessWidget {
               SizedBox(
                 width: columnWidth,
                 child: DayCell(
-                  label: _names[i],
+                  label: _names[(startWeekday - 1 + i) % 7],
                   showDate: showDate,
-                  date: semester?.dateOf(week, i + 1),
+                  date: semester?.dateOf(week, (startWeekday + i - 1) % 7 + 1),
                   today: today,
                 ),
               ),
@@ -264,6 +266,7 @@ class GridBackground extends StatelessWidget {
     required this.todayColumn,
     required this.week,
     required this.currentWeek,
+    this.currentTimeOffset,
   });
 
   final int dayCount;
@@ -273,6 +276,7 @@ class GridBackground extends StatelessWidget {
   final int? todayColumn;
   final int week;
   final int currentWeek;
+  final double? currentTimeOffset;
 
   @override
   Widget build(BuildContext context) {
@@ -293,6 +297,24 @@ class GridBackground extends StatelessWidget {
                 child: Container(
                   decoration: BoxDecoration(
                     color: AppTheme.accent.withValues(alpha: 0.06),
+                  ),
+                ),
+              ),
+            if (currentTimeOffset != null && week == currentWeek)
+              Positioned(
+                left: 0,
+                right: 0,
+                top: currentTimeOffset! - 1,
+                height: 2,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppTheme.danger,
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppTheme.danger.withValues(alpha: 0.35),
+                        blurRadius: 4,
+                      ),
+                    ],
                   ),
                 ),
               ),
