@@ -1231,6 +1231,8 @@ class CalendarEvent {
     this.location,
     this.remindBeforeMinutes,
     this.note,
+    this.relatedExamId,
+    this.completed = false,
   });
 
   final String id;
@@ -1250,6 +1252,8 @@ class CalendarEvent {
   final String? location;
 
   final String? note;
+  final String? relatedExamId;
+  final bool completed;
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -1259,6 +1263,8 @@ class CalendarEvent {
     if (location != null) 'location': location,
     if (remindBeforeMinutes != null) 'remindBeforeMinutes': remindBeforeMinutes,
     if (note != null) 'note': note,
+    if (relatedExamId != null) 'relatedExamId': relatedExamId,
+    if (completed) 'completed': completed,
   };
 
   factory CalendarEvent.fromJson(Map<String, dynamic> j) => CalendarEvent(
@@ -1269,5 +1275,7 @@ class CalendarEvent {
     location: j['location'] as String?,
     remindBeforeMinutes: (j['remindBeforeMinutes'] as num?)?.toInt(),
     note: j['note'] as String?,
+    relatedExamId: j['relatedExamId'] as String?,
+    completed: j['completed'] as bool? ?? false,
   );
 }

@@ -124,7 +124,13 @@ class _EventListBody extends StatelessWidget {
                 ],
               ),
             ),
-            for (final e in groups[k]!) _EventRow(event: e),
+            for (final e in groups[k]!)
+              _EventRow(
+                event: e,
+                onCompletedChanged: (value) => context
+                    .read<AppState>()
+                    .setCalendarEventCompleted(e.id, value),
+              ),
             const SizedBox(height: 8),
           ],
         ],
@@ -143,9 +149,10 @@ class _EventListBody extends StatelessWidget {
 }
 
 class _EventRow extends StatelessWidget {
-  const _EventRow({required this.event});
+  const _EventRow({required this.event, required this.onCompletedChanged});
 
   final CalendarEvent event;
+  final ValueChanged<bool> onCompletedChanged;
 
   String get _timeRange {
     String two(int v) => v.toString().padLeft(2, '0');
@@ -281,6 +288,21 @@ class _EventRow extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (event.relatedExamId != null)
+                    IconButton(
+                      tooltip: event.completed ? '标记未完成' : '标记完成',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => onCompletedChanged(!event.completed),
+                      icon: Icon(
+                        event.completed
+                            ? Icons.check_circle
+                            : Icons.circle_outlined,
+                        color: event.completed
+                            ? AppTheme.success
+                            : AppTheme.textTertiary,
+                        size: 19,
+                      ),
+                    ),
                   Icon(
                     Icons.chevron_right_rounded,
                     size: 17,

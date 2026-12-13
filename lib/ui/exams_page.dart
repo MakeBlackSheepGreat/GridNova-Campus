@@ -61,6 +61,59 @@ class _ExamsBodyState extends State<ExamsBody> {
 
   Timer? _clock;
 
+  Future<void> _planReview(AppState state, ExamRecord exam) async {
+    final examDate = exam.examDate;
+    if (examDate == null) return;
+    final initial = examDate.subtract(const Duration(days: 3));
+    final today = DateTime.now();
+    final first = DateTime(today.year, today.month, today.day);
+    final last = DateTime(examDate.year, examDate.month, examDate.day);
+    if (first.isAfter(last)) return;
+    final date = await showDatePicker(
+      context: context,
+      initialDate: initial.isBefore(first) ? first : initial,
+      firstDate: first,
+      lastDate: last,
+      helpText: '选择复习日期',
+    );
+    if (date == null || !mounted) return;
+    final duplicate = state.calendarEvents.any((event) {
+      final sameDate =
+          event.startAt.year == date.year &&
+          event.startAt.month == date.month &&
+          event.startAt.day == date.day;
+      return event.relatedExamId == exam.id && sameDate && !event.completed;
+    });
+    if (duplicate) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('这场考试当天已有待完成的复习任务')));
+      return;
+    }
+    final startTime = await showTimePicker(
+      context: context,
+      initialTime: const TimeOfDay(hour: 19, minute: 0),
+    );
+    if (startTime == null || !mounted) return;
+    final start = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      startTime.hour,
+      startTime.minute,
+    );
+    final saved = await state.addCalendarEvent(
+      title: '${exam.courseName}复习',
+      startAt: start,
+      endAt: start.add(const Duration(minutes: 90)),
+      relatedExamId: exam.id,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(saved ? '复习任务已添加' : '保存失败，请检查所选时间')));
+  }
+
   @override
   void initState() {
     super.initState();
@@ -166,6 +219,10 @@ class _ExamsBodyState extends State<ExamsBody> {
               exam: nextExam,
               now: now,
               semester: _semOf(state, nextExam),
+              reviewTasks: state.calendarEvents
+                  .where((event) => event.relatedExamId == nextExam.id)
+                  .toList(),
+              onAddReview: () => _planReview(state, nextExam),
             ),
             const SizedBox(height: 8),
           ],
@@ -187,11 +244,19 @@ class _ExamsBodyState extends State<ExamsBody> {
 }
 
 class _NextExamCard extends StatelessWidget {
-  const _NextExamCard({required this.exam, required this.now, this.semester});
+  const _NextExamCard({
+    required this.exam,
+    required this.now,
+    required this.reviewTasks,
+    required this.onAddReview,
+    this.semester,
+  });
 
   final ExamRecord exam;
   final DateTime now;
   final Semester? semester;
+  final List<CalendarEvent> reviewTasks;
+  final VoidCallback onAddReview;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -232,6 +297,36 @@ class _NextExamCard extends StatelessWidget {
               '${semester!.name} · 第 ${semester!.weekOf(exam.examDate!)} 周',
               style: AppTheme.caption,
             ),
+          const SizedBox(height: 8),
+          for (final task in reviewTasks)
+            Row(
+              children: [
+                Icon(
+                  task.completed
+                      ? Icons.check_circle
+                      : Icons.menu_book_outlined,
+                  size: 16,
+                ),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    '${task.title} · ${task.startAt.month}/${task.startAt.day} '
+                    '${task.startAt.hour.toString().padLeft(2, '0')}:'
+                    '${task.startAt.minute.toString().padLeft(2, '0')}',
+                  ),
+                ),
+                if (!task.completed)
+                  const Text('待完成', style: TextStyle(fontSize: 11)),
+              ],
+            ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: onAddReview,
+              icon: const Icon(Icons.add_task_rounded, size: 17),
+              label: Text(reviewTasks.isEmpty ? '安排复习' : '再加一项'),
+            ),
+          ),
         ],
       ),
     ),

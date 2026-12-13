@@ -33,4 +33,18 @@ void main() {
       expect(nearestUpcomingExam(const [], now), isNull);
     },
   );
+
+  test('exam-linked review metadata survives serialization', () {
+    final event = CalendarEvent(
+      id: 'review',
+      title: 'Calculus review',
+      startAt: DateTime(2026, 12, 13, 19),
+      endAt: DateTime(2026, 12, 13, 20, 30),
+      relatedExamId: 'exam-1',
+      completed: true,
+    );
+    final restored = CalendarEvent.fromJson(event.toJson());
+    expect(restored.relatedExamId, 'exam-1');
+    expect(restored.completed, isTrue);
+  });
 }

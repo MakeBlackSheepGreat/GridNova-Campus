@@ -1607,6 +1607,8 @@ class AppState extends ChangeNotifier {
     required DateTime endAt,
     String? location,
     int? remindBeforeMinutes,
+    String? relatedExamId,
+    bool? completed,
   }) async {
     final repo = _repository;
     if (repo == null || title.trim().isEmpty || !endAt.isAfter(startAt)) {
@@ -1626,6 +1628,8 @@ class AppState extends ChangeNotifier {
           ? null
           : location.trim(),
       remindBeforeMinutes: remindBeforeMinutes,
+      relatedExamId: relatedExamId ?? old?.relatedExamId,
+      completed: completed ?? old?.completed ?? false,
     );
     if (index < 0) {
       list.add(event);
@@ -1650,6 +1654,21 @@ class AppState extends ChangeNotifier {
       await rescheduleReminders();
     }
     return true;
+  }
+
+  Future<bool> setCalendarEventCompleted(String id, bool completed) async {
+    final event = calendarEvents.where((item) => item.id == id).firstOrNull;
+    if (event == null) return false;
+    return addCalendarEvent(
+      existingId: event.id,
+      title: event.title,
+      startAt: event.startAt,
+      endAt: event.endAt,
+      location: event.location,
+      remindBeforeMinutes: event.remindBeforeMinutes,
+      relatedExamId: event.relatedExamId,
+      completed: completed,
+    );
   }
 
   /// 删除一个自建日历事件。
