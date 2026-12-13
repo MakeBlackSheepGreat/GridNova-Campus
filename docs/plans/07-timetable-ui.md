@@ -49,5 +49,5 @@
 - 周次按钮调整后 `flutter analyze --no-pub`、`flutter test --no-pub test/campus_actions_test.dart --reporter expanded`：通过，窄屏周次目标高度与既有操作可用性通过。
 - 智能周末 `smart_weekend_test.dart`：通过，课程、考试、自建日程均能触发；空周末保持收起。
 - 当前阶段累计 `flutter test --no-pub --reporter expanded`：通过，408 项。`flutter build apk --debug --no-pub`：通过。
-- 已通过 Actions：`49067400569`（课程简称提交）。本轮最新代码 Actions 尚待完成。
+- 已通过 Actions：`49067400569`（课程简称提交）、`49069347787`（周次触控与智能周末）。
 - 剩余任务：智能周末、紧凑周/舒适周/单日切换、真实作息时间线、文字缩放与对比度通查、多尺寸设备验收。
