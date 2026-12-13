@@ -36,4 +36,5 @@
 - `flutter analyze --no-pub`：通过，无提示。
 - `flutter test --no-pub --reporter expanded`：通过，421 项，包括分布边界、学期汇总、绩点来源说明、试算不可达与原成绩不变。
 - `flutter build apk --debug --no-pub`：通过。
+- GitHub Actions `Campus Checks` run `49077392200`：通过。
 - 完整课程列表的搜索文字本身由用户输入，隐藏状态下不展示任何匹配条目和计数。隐私仅维持应用进程内，设备锁屏/系统截屏策略未纳入。
