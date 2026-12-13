@@ -37,7 +37,7 @@
 
 ## 验收记录
 
-首批课程简称功能与自动化测试完成。阶段整体尚未关闭，其他课表视图、周末、时间线、可访问性和设备组合验证待做。
+首批课程简称功能与自动化测试完成。代码提交 `49ae88c`，GitHub Actions `49067400569` 通过。阶段整体尚未关闭，其他课表视图、周末、时间线、可访问性和设备组合验证待做。
 
 - `flutter analyze --no-pub`：通过，无提示。
 - `flutter test --no-pub test/course_alias_test.dart test/timetable_grid_test.dart --reporter expanded`：通过，2 项。验证简称设置往返和课表网格既有隐藏日期行为。
