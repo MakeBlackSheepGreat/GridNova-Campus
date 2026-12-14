@@ -34,6 +34,6 @@ hooks:
 '''
 native = root / 'third_party/llamadart_native/android-arm64'
 if native.is_dir():
-    text += f'      llamadart_native_path: "{native.as_posix()}"\n'
+    text += f'      llamadart_native_path: "{native.as_uri()}"\n'
 spec.write_text(text, encoding='utf-8')
 print(out)
