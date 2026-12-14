@@ -16,11 +16,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../data/course_location.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
 
 import '../core/campus_time.dart';
 import 'state/app_state.dart';
+import '../fetch/adapter.dart' show SyncScope;
 import 'breakpoints.dart';
 import 'immersive.dart';
 import 'theme.dart';
@@ -197,7 +199,28 @@ class _TimetablePageState extends State<TimetablePage>
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
+    final state = context.read<AppState>();
+    context.select(
+      (AppState s) => (
+        s.repository,
+        s.settings,
+        s.semester,
+        s.selectedWeek,
+        s.selectedTimetableDay,
+        s.immersive,
+        s.busy,
+        s.isAuthenticated,
+      ),
+    );
+    // 同一仓库内也会增删课程或调课，选择列表快照以捕获原地更新。
+    context.select((AppState s) => s.sources.toList(growable: false));
+    context.select((AppState s) => s.semesters.toList(growable: false));
+    context.select((AppState s) => s.courses.toList(growable: false));
+    context.select((AppState s) => s.sessions.toList(growable: false));
+    context.select(
+      (AppState s) => s.repository?.document.exams.toList(growable: false),
+    );
+    context.select((AppState s) => s.calendarEvents.toList(growable: false));
     final schedule = state.schedule;
     final semester = state.semester;
     final showWeekend = state.showWeekendInGrid;
@@ -390,7 +413,9 @@ class _TimetablePageState extends State<TimetablePage>
                     onWeekSelected: (w) => _jumpTo(w, state),
                     onPrev: () => _jumpTo(week - 1, state),
                     onNext: () => _jumpTo(week + 1, state),
-                    onToday: () => _goToToday(state),
+                    onToday: state.canReturnToToday(week)
+                        ? () => _goToToday(state)
+                        : null,
                     semesters: state.semesters,
                     onSemesterSelected: state.selectSemester,
                     onOpenStyle: () => showTimetableSettingsPage(context),
@@ -407,18 +432,8 @@ class _TimetablePageState extends State<TimetablePage>
                 height: 34,
                 child: Row(
                   children: [
-                    // 星期栏左侧这块（宽 = gutterWidth）原本是空的，
-                    // 正好放「本周」——不占新空间，也不影响下方节次的时间对齐。
-                    //
-                    // 注意不能放进 SlotGutter 内部：那会让第 1 节整体下移，
-                    // 和右侧网格错位（这个坑踩过一次）。
-                    SizedBox(
-                      width: gutterWidth,
-                      child: _TodayChip(
-                        show: state.canReturnToToday(week),
-                        onTap: () => _goToToday(state),
-                      ),
-                    ),
+                    // 与下方节次时间栏对齐。
+                    SizedBox(width: gutterWidth),
                     Expanded(
                       child: WeekdayBar(
                         showDate: state.showDateInWeekRow,
@@ -535,7 +550,6 @@ class _TimetablePageState extends State<TimetablePage>
                       bgBlur: state.backgroundImageBlur,
                       showWeekend: showWeekend,
                       todayColumn: _todayColumn(visibleWeekdays),
-                      onToday: () => _goToToday(state),
                       buildBlocks: (w, sh, wd) => _buildBlocks(
                         state: state,
                         schedule: schedule,
@@ -604,7 +618,7 @@ class _TimetablePageState extends State<TimetablePage>
                 '${item.startsAt.year} 年 ${item.startsAt.month} 月 ${item.startsAt.day} 日  周${'一二三四五六日'[item.startsAt.weekday - 1]}  ·  第 ${item.week} 周',
               ),
               Text(
-                '${repo.schedule.rangeOf(item.session.startSlot, item.session.endSlot)}  ·  ${item.session.location ?? '教室待定'}',
+                '${repo.schedule.rangeOf(item.session.startSlot, item.session.endSlot)}  ·  ${item.session.displayLocation ?? '教室待定'}',
               ),
               if ((item.session.teacher ?? item.course.teacher)
                   case final teacher?)
@@ -621,7 +635,7 @@ class _TimetablePageState extends State<TimetablePage>
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
-                  '${repo.schedule.slotAt(item.session.startSlot).start}  ${item.course.name} · ${item.session.location ?? '教室待定'}',
+                  '${repo.schedule.slotAt(item.session.startSlot).start}  ${item.course.name} · ${item.session.displayLocation ?? '教室待定'}',
                 ),
               ),
             const SizedBox(height: 12),
@@ -648,6 +662,7 @@ class _TimetablePageState extends State<TimetablePage>
 
   Future<void> _syncNow(BuildContext context, AppState state) async {
     final outcome = await state.sync(
+      scope: state.recommendedFull ? SyncScope.full : SyncScope.weekly,
       onCaptcha: (challenge) => showCaptchaDialog(context, challenge),
     );
     if (!context.mounted) return;
@@ -1081,7 +1096,8 @@ class _TimetablePageState extends State<TimetablePage>
             Text(
               [
                 if (course.teacher != null) course.teacher!,
-                if (session.location != null) '@${session.location}',
+                if (session.displayLocation != null)
+                  '@${session.displayLocation}',
               ].join(' · '),
               style: AppTheme.caption.copyWith(
                 fontSize: 11.5,
@@ -1109,18 +1125,22 @@ class _TimetablePageState extends State<TimetablePage>
             ),
             _QuickAction(
               icon: Icons.place_outlined,
-              label: session.location == null
+              label: session.displayLocation == null
                   ? '无地点信息'
-                  : '复制地点「${session.location}」',
-              enabled: session.location != null,
+                  : '复制地点「${session.displayLocation}」',
+              enabled: session.displayLocation != null,
               onTap: () {
                 Navigator.of(ctx).pop();
-                if (session.location != null) {
-                  Clipboard.setData(ClipboardData(text: session.location!));
+                if (session.displayLocation != null) {
+                  Clipboard.setData(
+                    ClipboardData(text: session.displayLocation!),
+                  );
                   ScaffoldMessenger.of(context)
                     ..hideCurrentSnackBar()
                     ..showSnackBar(
-                      SnackBar(content: Text('已复制「${session.location}」')),
+                      SnackBar(
+                        content: Text('已复制「${session.displayLocation}」'),
+                      ),
                     );
                 }
               },
@@ -1297,7 +1317,6 @@ class _WeekPage extends StatelessWidget {
     required this.showWeekend,
     required this.buildBlocks,
     required this.todayColumn,
-    this.onToday,
   });
 
   final AppState state;
@@ -1324,9 +1343,6 @@ class _WeekPage extends StatelessWidget {
   final List<Widget> Function(int week, double slotHeight, double width)
   buildBlocks;
   final int? todayColumn;
-
-  /// 点时间栏顶部「本周」时回到当前周。
-  final VoidCallback? onToday;
 
   /// 浮动底栏占用空间，包含系统手势区与少量网格间距。
   double _bottomNavReserved(BuildContext context) => bottomNavPadding(context);
@@ -1539,65 +1555,6 @@ class _QuickAction extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// 星期栏左侧的「本周」小字。
-///
-/// 只有当前不在本周时显示——在本周时它是废话。
-class _TodayChip extends StatelessWidget {
-  const _TodayChip({required this.show, required this.onTap});
-
-  final bool show;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!show) return const SizedBox.shrink();
-    // 撑满时间栏那 34px 宽的区域，别再缩成一小块。
-    //
-    // 之前是 padding 4/2 + 字号 9，实际渲染只有 23×11 逻辑像素
-    // （720px 屏上是 46×22 物理），既看不清也难点。现在整块占满，
-    // 点击区域从 253 平方逻辑像素涨到 850。
-    return SizedBox.expand(
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: Center(
-          child: Container(
-            // 只留垂直边距：横向空间本来就窄（时间栏 34px），
-            // 再减左右 margin 会把「本周」挤成「本」。
-            margin: const EdgeInsets.symmetric(vertical: 3),
-            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
-            decoration: BoxDecoration(
-              color: AppTheme.accent.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(7),
-              // 加一圈同色描边，边界更清楚
-              border: Border.all(
-                color: AppTheme.accent.withValues(alpha: 0.28),
-              ),
-            ),
-            // FittedBox 兜底：万一某个字号下两字放不下，
-            // 等比缩一点而不是截成「本」。
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                '本周',
-                maxLines: 1,
-                softWrap: false,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 10,
-                  height: 1.15,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.accent,
-                ),
-              ),
-            ),
-          ),
         ),
       ),
     );

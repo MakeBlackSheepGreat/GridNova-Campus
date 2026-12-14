@@ -349,15 +349,11 @@ class GlassSheet extends StatelessWidget {
     //
     // 之前两个表单各自把键盘高度加进 GlassSheet 的 padding，等于把
     // 「可用高度」和「内容高度」混在一起算，反而更容易溢出。
-    final insets = MediaQuery.viewInsetsOf(context).bottom;
-    if (insets > 0) {
-      content = Padding(
-        padding: EdgeInsets.only(bottom: insets),
-        child: content,
-      );
-    }
-
-    return content;
+    // 始终保留同一层 Padding。键盘出现时插入新父节点会卸载输入框并丢失焦点。
+    return Padding(
+      padding: EdgeInsets.only(bottom: mq.viewInsets.bottom),
+      child: content,
+    );
   }
 }
 

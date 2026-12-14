@@ -9,6 +9,20 @@ import 'dart:typed_data';
 import '../data/models.dart';
 import '../net/session.dart';
 
+/// 控制实际发起的请求，避免局部刷新触发全量抓取。
+enum SyncScope {
+  full,
+  weekly,
+  grades,
+  exams;
+
+  bool includes(SourceKind kind) => switch (this) {
+    full => true,
+    weekly => kind == SourceKind.jwglxt || kind == SourceKind.aexp,
+    grades || exams => kind == SourceKind.jwglxt,
+  };
+}
+
 /// 适配器能提供的数据种类。
 enum FetchCapability {
   timetable('课表'),
@@ -105,6 +119,7 @@ class FetchBundle {
     List<PlanCourse>? planCourses,
     List<PlanRequirement>? planRequirements,
     this.profile,
+    this.confirmedEmpty = false,
     List<String>? warnings,
   }) : semesters = List.of(semesters ?? const []),
        courses = List.of(courses ?? const []),
@@ -127,6 +142,9 @@ class FetchBundle {
   /// 学分要求节点（学年 / 必修 / 选修 等分组）。
   final List<PlanRequirement> planRequirements;
   StudentProfile? profile;
+
+  /// 已识别正常响应并确认无记录，允许保留缓存并记录本次成功。
+  bool confirmedEmpty;
 
   /// 非致命问题（某个板块解析失败等），展示在数据源详情里。
   final List<String> warnings;
@@ -224,17 +242,11 @@ abstract class AcademicAdapter {
   /// 判断当前会话是否仍然有效（Cookie 是否过期）。
   Future<bool> isSessionAlive(AcademicSession session, Uri baseUrl);
 
-  /// 抓取全部数据。[semester] 为 null 时抓取默认（当前）学期。
-  ///
-  /// 调用前必须已通过统一身份认证建立会话，本方法不再负责登录。
-  /// 抓取全部数据。
-  ///
-  /// [full] 为 true 时遍历所有历史学期（首次同步、或用户手动全量）；
-  /// 为 false 时只抓当前学期，够日常刷新用，也快得多。
+  /// 已认证后按范围抓取，未指定学期时使用当前学期。
   Future<FetchBundle> fetchAll(
     FetchContext ctx, {
     Semester? semester,
-    bool full = true,
+    SyncScope scope = SyncScope.full,
   });
 
   /// 当前学期标识，用于首次配置时预填。

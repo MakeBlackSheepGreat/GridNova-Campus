@@ -53,4 +53,27 @@ void main() {
 
     expect(find.textContaining('没有找到'), findsOneWidget);
   });
+
+  testWidgets('同学期同号近似名称展示原表明细，不合并不同代码或改算学分', (tester) async {
+    DegreeCourseCatalog.replaceForTest([
+      const DegreeCoursePlan(
+        major: '测试',
+        allCourses: [
+          DegreeCourse(code: 'A', name: '体育—基础', credit: 1, semester: 1),
+          DegreeCourse(code: 'A', name: '体育-基础', credit: 0.25, semester: 1),
+          DegreeCourse(code: 'B', name: '体育—基础', credit: 1, semester: 1),
+        ],
+      ),
+    ]);
+    addTearDown(DegreeCourseCatalog.resetForTest);
+    await tester.pumpWidget(
+      ChangeNotifierProvider(
+        create: (_) => AppState(),
+        child: const MaterialApp(home: PlanPage(overrideMajor: '测试')),
+      ),
+    );
+    expect(find.text('体育—基础'), findsNWidgets(2));
+    expect(find.textContaining('原表 2 条'), findsOneWidget);
+    expect(find.text('3 条 · 2.25 学分'), findsOneWidget);
+  });
 }

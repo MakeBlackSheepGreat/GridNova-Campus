@@ -97,11 +97,6 @@ class SwustSchool extends SchoolProfile {
       url: 'https://www.swust.edu.cn/11130/list.htm',
     ),
     CampusLink(
-      title: '校园地图',
-      subtitle: '查看校区分布与楼栋位置',
-      url: 'https://gis.swust.edu.cn/',
-    ),
-    CampusLink(
       title: '新教务系统',
       subtitle: '正方 jwglxt · 课表 / 成绩 / 考试',
       url: 'https://jwxt.swust.edu.cn/',

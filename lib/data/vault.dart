@@ -451,7 +451,7 @@ class AppSettings {
   /// 导出到的日历 id。
   final String? calendarId;
 
-  /// 上次自动后台同步时的「学年-周」标识，例如 `2026-2027-1:14`。
+  /// 本地自然周周一的日期，记录已发起的自动同步。
   ///
   /// 用来判断这一周是否已经自动同步过——每周只在首次启动时跑一次，
   /// 避免频繁请求学校服务器。
@@ -855,6 +855,7 @@ class AppSettings {
 class VaultDocument {
   VaultDocument({
     this.schemaVersion = 2,
+    this.lastSuccessfulSyncAt,
     this.profile = const StudentProfile(),
     this.campus = const CampusAccount(),
     List<SourceAccount>? sources,
@@ -881,6 +882,7 @@ class VaultDocument {
        settings = settings ?? const AppSettings();
 
   final int schemaVersion;
+  DateTime? lastSuccessfulSyncAt;
   StudentProfile profile;
 
   /// 学校统一身份：一个手机号 + 一份会话，覆盖全部业务系统。
@@ -926,6 +928,7 @@ class VaultDocument {
 
   Map<String, dynamic> toJson() => {
     'schemaVersion': schemaVersion,
+    'lastSuccessfulSyncAt': lastSuccessfulSyncAt?.toIso8601String(),
     'profile': profile.toJson(),
     'campus': campus.toJson(),
     'sources': sources.map((e) => e.toJson()).toList(),
@@ -941,48 +944,69 @@ class VaultDocument {
     'settings': settings.toJson(),
   };
 
-  factory VaultDocument.fromJson(Map<String, dynamic> json) => VaultDocument(
-    schemaVersion: (json['schemaVersion'] as num?)?.toInt() ?? 1,
-    profile: json['profile'] == null
-        ? const StudentProfile()
-        : StudentProfile.fromJson(
-            (json['profile'] as Map).cast<String, dynamic>(),
-          ),
-    campus: json['campus'] == null
-        ? const CampusAccount()
-        : CampusAccount.fromJson(
-            (json['campus'] as Map).cast<String, dynamic>(),
-          ),
-    sources: _list(
-      json['sources'],
-    ).map((e) => SourceAccount.fromJson(e)).toList(),
-    semesters: _list(
-      json['semesters'],
-    ).map((e) => Semester.fromJson(e)).toList(),
-    courses: _list(json['courses']).map((e) => Course.fromJson(e)).toList(),
-    sessions: _list(
-      json['sessions'],
-    ).map((e) => CourseSession.fromJson(e)).toList(),
-    adjustmentHistory: _list(
-      json['adjustmentHistory'],
-    ).map((e) => AdjustmentHistoryEntry.fromJson(e)).toList(),
-    grades: _list(json['grades']).map((e) => GradeRecord.fromJson(e)).toList(),
-    exams: _list(json['exams']).map((e) => ExamRecord.fromJson(e)).toList(),
-    planCourses: _list(
-      json['planCourses'],
-    ).map((e) => PlanCourse.fromJson(e)).toList(),
-    planRequirements: _list(
-      json['planRequirements'],
-    ).map((e) => PlanRequirement.fromJson(e)).toList(),
-    calendarEvents: _list(
-      json['calendarEvents'],
-    ).map((e) => CalendarEvent.fromJson(e)).toList(),
-    settings: json['settings'] == null
-        ? const AppSettings()
-        : AppSettings.fromJson(
-            (json['settings'] as Map).cast<String, dynamic>(),
-          ),
-  );
+  factory VaultDocument.fromJson(Map<String, dynamic> json) {
+    final doc = VaultDocument(
+      lastSuccessfulSyncAt: DateTime.tryParse(
+        json['lastSuccessfulSyncAt'] as String? ?? '',
+      ),
+      schemaVersion: (json['schemaVersion'] as num?)?.toInt() ?? 1,
+      profile: json['profile'] == null
+          ? const StudentProfile()
+          : StudentProfile.fromJson(
+              (json['profile'] as Map).cast<String, dynamic>(),
+            ),
+      campus: json['campus'] == null
+          ? const CampusAccount()
+          : CampusAccount.fromJson(
+              (json['campus'] as Map).cast<String, dynamic>(),
+            ),
+      sources: _list(
+        json['sources'],
+      ).map((e) => SourceAccount.fromJson(e)).toList(),
+      semesters: _list(
+        json['semesters'],
+      ).map((e) => Semester.fromJson(e)).toList(),
+      courses: _list(json['courses']).map((e) => Course.fromJson(e)).toList(),
+      sessions: _list(
+        json['sessions'],
+      ).map((e) => CourseSession.fromJson(e)).toList(),
+      adjustmentHistory: _list(
+        json['adjustmentHistory'],
+      ).map((e) => AdjustmentHistoryEntry.fromJson(e)).toList(),
+      grades: _list(
+        json['grades'],
+      ).map((e) => GradeRecord.fromJson(e)).toList(),
+      exams: _list(json['exams']).map((e) => ExamRecord.fromJson(e)).toList(),
+      planCourses: _list(
+        json['planCourses'],
+      ).map((e) => PlanCourse.fromJson(e)).toList(),
+      planRequirements: _list(
+        json['planRequirements'],
+      ).map((e) => PlanRequirement.fromJson(e)).toList(),
+      calendarEvents: _list(
+        json['calendarEvents'],
+      ).map((e) => CalendarEvent.fromJson(e)).toList(),
+      settings: json['settings'] == null
+          ? const AppSettings()
+          : AppSettings.fromJson(
+              (json['settings'] as Map).cast<String, dynamic>(),
+            ),
+    );
+
+    // 只对旧格式推断一次。新格式显式保存 null，单项刷新不会推进整轮成功时间。
+    if (!json.containsKey('lastSuccessfulSyncAt')) {
+      final active = doc.sources.where((s) => s.enabled);
+      if (active.isNotEmpty &&
+          active.every(
+            (s) => s.status == SyncStatus.success && s.lastSyncAt != null,
+          )) {
+        doc.lastSuccessfulSyncAt = active
+            .map((s) => s.lastSyncAt!)
+            .reduce((a, b) => a.isAfter(b) ? a : b);
+      }
+    }
+    return doc;
+  }
 
   static List<Map<String, dynamic>> _list(dynamic raw) {
     if (raw is! List) return const [];
@@ -1160,6 +1184,7 @@ class Vault {
 
   /// 首次创建保险库：生成设备密钥并写入空文档。
   Future<VaultDocument> create() async {
+    if (_pendingImport != null) await _waitForImports();
     final raw = await keyStore.ensure();
     final key = _crypto.keyFromRaw(raw);
     final doc = VaultDocument();
@@ -1173,6 +1198,7 @@ class Vault {
 
   /// 自动打开保险库（无需口令）。
   Future<OpenResult> open() async {
+    await _waitForImports();
     final pendingWrite = _pendingWrite;
     if (pendingWrite != null) await pendingWrite;
     if (!await exists()) {
@@ -1239,6 +1265,11 @@ class Vault {
 
   /// 保存（需要已解锁）。
   Future<void> save() async {
+    // 导入尚未落盘时先等待它结束，避免把未提交的新文档快照排进写入队列；
+    // 若导入失败回滚，随后保存的才会是回滚后的原文档。
+    if (_pendingImport != null) {
+      await _waitForImports();
+    }
     if (_key == null || _document == null) {
       throw StateError('保险库未解锁');
     }
@@ -1247,6 +1278,43 @@ class Vault {
 
   // 同一实例的所有写入共享一个临时文件，按提交顺序轮转备份。
   Future<void>? _pendingWrite;
+
+  // 文档替换类操作（导入）串行执行；等待期间新到的导入会排在队尾。
+  Future<void>? _pendingImport;
+
+  Future<void> _waitForImports() async {
+    while (_pendingImport != null) {
+      final pending = _pendingImport!;
+      try {
+        await pending;
+      } catch (_) {
+        // 单个导入的失败由导入调用方自行处理。
+      }
+    }
+  }
+
+  Future<T> _serializeImport<T>(Future<T> Function() action) {
+    final previous = _pendingImport;
+    final done = Completer<void>();
+    _pendingImport = done.future;
+    Future<T> run() async {
+      try {
+        if (previous != null) {
+          try {
+            await previous;
+          } catch (_) {
+            // 前一个导入已经结束（无论成败），继续执行本次导入。
+          }
+        }
+        return await action();
+      } finally {
+        done.complete();
+        if (identical(_pendingImport, done.future)) _pendingImport = null;
+      }
+    }
+
+    return run();
+  }
 
   Future<void> _persist() {
     final key = _key;
@@ -1351,31 +1419,36 @@ class Vault {
   ///
   /// 走这条路径的是「用户从系统文件选择器挑了一个备份」——Android 上
   /// 那是个 content:// URI，拿不到真实路径，只能先读成字符串。
-  Future<bool> importPlaintextText(String text) async {
-    final original = _document;
-    VaultDocument? incoming;
-    try {
-      incoming = VaultDocument.parseBackup(text);
-      // Device-specific calendar integration requires fresh consent on restore.
-      incoming.settings = incoming.settings.copyWith(
-        calendarExportEnabled: false,
-      );
-      if (_key == null) {
-        final raw = await keyStore.ensure();
-        _key = _crypto.keyFromRaw(raw);
+  Future<bool> importPlaintextText(String text) {
+    return _serializeImport(() async {
+      VaultDocument? original;
+      VaultDocument? incoming;
+      try {
+        incoming = VaultDocument.parseBackup(text);
+        // Device-specific calendar integration requires fresh consent on restore.
+        incoming.settings = incoming.settings.copyWith(
+          calendarExportEnabled: false,
+        );
+        if (_key == null) {
+          final raw = await keyStore.ensure();
+          _key = _crypto.keyFromRaw(raw);
+        }
+        // 等密钥准备完再取回滚基准，避免异步等待期间文档已切换时
+        // 把旧文档写回当前保险库。
+        original = _document;
+        _document = incoming;
+        await _persist();
+        if (!identical(_document, incoming)) return false;
+        _state = VaultState.unlocked;
+        _emit();
+        return true;
+      } catch (_) {
+        if (incoming != null && identical(_document, incoming)) {
+          _document = original;
+        }
+        return false;
       }
-      _document = incoming;
-      await _persist();
-      if (!identical(_document, incoming)) return false;
-      _state = VaultState.unlocked;
-      _emit();
-      return true;
-    } catch (_) {
-      if (incoming != null && identical(_document, incoming)) {
-        _document = original;
-      }
-      return false;
-    }
+    });
   }
 
   Future<Uint8List?> exportMigrationBytes(String password) async {
@@ -1410,7 +1483,6 @@ class Vault {
     String password,
   ) async {
     if (password.length < 12) return null;
-    final original = _document;
     try {
       final payload = VaultFormat.decode(bytes);
       if (payload.params.kdf != KdfAlgorithm.pbkdf2Sha256 ||
@@ -1436,7 +1508,6 @@ class Vault {
         key.wipe();
       }
     } catch (_) {
-      _document = original;
       return null;
     }
   }
@@ -1444,30 +1515,34 @@ class Vault {
   Future<bool> importMigrationBytes(Uint8List bytes, String password) async {
     final incoming = await previewMigrationBytes(bytes, password);
     if (incoming == null) return false;
-    final original = _document;
-    try {
-      // Keep the destination device's own authenticated session. Credentials
-      // are deliberately excluded from migration packages.
-      incoming.campus = original?.campus ?? const CampusAccount();
-      incoming.settings = incoming.settings.copyWith(
-        calendarExportEnabled: false,
-        clearCalendarIntegration: true,
-      );
-      _document = incoming;
-      await _persist();
-      if (!identical(_document, incoming)) return false;
-      _state = VaultState.unlocked;
-      _emit();
-      return true;
-    } catch (_) {
-      if (identical(_document, incoming)) _document = original;
-      return false;
-    }
+    return _serializeImport(() async {
+      VaultDocument? original;
+      try {
+        original = _document;
+        // Keep the destination device's own authenticated session. Credentials
+        // are deliberately excluded from migration packages.
+        incoming.campus = original?.campus ?? const CampusAccount();
+        incoming.settings = incoming.settings.copyWith(
+          calendarExportEnabled: false,
+          clearCalendarIntegration: true,
+        );
+        _document = incoming;
+        await _persist();
+        if (!identical(_document, incoming)) return false;
+        _state = VaultState.unlocked;
+        _emit();
+        return true;
+      } catch (_) {
+        if (identical(_document, incoming)) _document = original;
+        return false;
+      }
+    });
   }
 
   /// 导出加密文件（只在本机可解）。
   Future<bool> exportSealed(String targetPath) async {
     try {
+      await _waitForImports();
       final pendingWrite = _pendingWrite;
       if (pendingWrite != null) await pendingWrite;
       if (!await exists()) return false;
@@ -1480,6 +1555,7 @@ class Vault {
 
   /// 彻底删除保险库与设备密钥（危险操作，调用方需二次确认）。
   Future<void> destroy() async {
+    if (_pendingImport != null) await _waitForImports();
     lock();
     final pendingWrite = _pendingWrite;
     if (pendingWrite != null) await pendingWrite;

@@ -12,6 +12,7 @@ library;
 
 import 'package:flutter/foundation.dart';
 
+import '../data/course_location.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
 import '../platform/platform_bridge.dart';
@@ -140,7 +141,7 @@ class ReminderService {
               channel: 'class',
               title: '${course.name} · $beforeMinutes 分钟后上课',
               body: [
-                if (session.location != null) session.location!,
+                if (session.displayLocation != null) session.displayLocation!,
                 if (course.teacher != null) course.teacher!,
                 _slotText(repo, session),
               ].where((e) => e.isNotEmpty).join(' · '),

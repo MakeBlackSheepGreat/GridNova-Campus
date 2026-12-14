@@ -187,14 +187,14 @@ class _WelcomePageState extends State<WelcomePage> {
                     const _Section(
                       title: '这是什么',
                       body:
-                          '面向西南科技大学的本地校园数据管理工具。以课表为中心，'
-                          '同时整理成绩、考试与实验安排。',
+                          '以课表为中心，'
+                          '在本机整理课程、成绩、考试与实验安排。',
                     ),
                     const _Section(
                       title: '数据在哪',
                       body:
-                          '全部存在你的手机里。不上传、不同步云端、不采集任何使用数据。'
-                          '抓取时直连学校系统，不经过任何第三方服务器。',
+                          '教务数据和打开次数仅保存在本机，不上传统计信息。'
+                          '同步课表时直连教务系统，不经过任何第三方服务器。',
                     ),
                     const _Section(
                       title: '密钥与备份',
@@ -207,8 +207,8 @@ class _WelcomePageState extends State<WelcomePage> {
                     const _Section(
                       title: '数据不是实时的',
                       body:
-                          '内容来自你上次点同步时的抓取结果。教务系统改了之后，'
-                          '需要再同步一次才会更新。以教务系统原始页面为准。',
+                          '首次登录同步全部数据，每周首次打开时自动更新本学期安排。'
+                          '也可以手动同步。请以教务系统原始页面为准。',
                     ),
                     const _Section(
                       title: '免费与开源',
@@ -219,8 +219,8 @@ class _WelcomePageState extends State<WelcomePage> {
                     const _Section(
                       title: '免责',
                       body:
-                          '本项目与西南科技大学官方无关，未获授权，也不代表校方立场。'
-                          '抓取的是你自己账号本来就能看到的数据，不绕过任何权限控制。\n\n'
+                          '本项目与任何学校官方无关，未获授权，也不代表校方立场。'
+                          '同步的只是你自己账号本来就能看到的数据，不绕过任何权限控制。\n\n'
                           '使用前请自行确认是否符合学校的信息系统使用规定。',
                     ),
 
@@ -492,7 +492,7 @@ class _Logo extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          '西南科技大学 · 本地校园管理中心',
+          '本地校园管理中心',
           style: AppTheme.caption.copyWith(color: AppTheme.textTertiary),
         ),
       ],

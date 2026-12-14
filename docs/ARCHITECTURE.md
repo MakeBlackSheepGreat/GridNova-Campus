@@ -87,7 +87,7 @@ class XxSchool extends SchoolProfile {
 
   // 常用入口
   @override
-  List<CampusLink> get campusLinks => /* 教务处、图书馆、校园地图 */;
+  List<CampusLink> get campusLinks => /* 教务处、图书馆 */;
 }
 ```
 

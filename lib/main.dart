@@ -1,7 +1,7 @@
 /// GridNova Campus 入口。
 ///
 /// 完全本地运行：不注册任何网络监听、不上报任何遥测。
-/// 唯一的外联发生在用户主动点击「同步」时，且只发往用户自己配置的教务系统域名。
+/// 登录、手动刷新和每周首次打开时会同步已启用的教务数据。
 library;
 
 import 'package:flutter/material.dart';
@@ -59,70 +59,81 @@ class GridNovaApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<AppState>(
-      builder: (context, state, _) {
-        final mode = switch (state.themeMode) {
-          'light' => ThemeMode.light,
-          'system' => ThemeMode.system,
-          _ => ThemeMode.dark,
-        };
+    context.select(
+      (AppState s) => (
+        s.themeMode,
+        s.md3Theme,
+        s.customSeedColorValue,
+        s.currentCustomTheme,
+        s.predictiveBack,
+        s.bounceEffect,
+        s.fontScale,
+        s.pageTransition,
+        s.animationSpeed,
+        s.showScrollIndicator,
+      ),
+    );
+    final state = context.read<AppState>();
+    final mode = switch (state.themeMode) {
+      'light' => ThemeMode.light,
+      'system' => ThemeMode.system,
+      _ => ThemeMode.dark,
+    };
 
-        // 调色板必须在这里同步：AppTheme 的颜色是可变静态字段，
-        // 切换主题时先按实际生效的亮度写进去，再让下面的 builder 重建。
-        //
-        // 除了亮度，还得把「用哪个种子色」也同步过来。这三个是顶层变量，
-        // 之前只在「打开防护库」那一条路径里写过一次：
-        //
-        //     app_state.dart  activeMd3Theme = Md3Theme.fromName(...)
-        //
-        // 设备绑定解锁走的是另一条路径，没执行那段，于是冷启动时
-        // activeMd3Theme 一直是默认的蓝色——用户看到的就是「清后台后
-        // 颜色回归默认蓝，要再点一下主题才恢复」（收集表 #17）。
-        //
-        // 这里每次重建都同步一次，写的是同一个值，代价可以忽略。
-        activeMd3Theme = state.md3Theme;
-        final seedValue = state.customSeedColorValue;
-        customSeedColor = seedValue;
-        activeCustomTheme = state.currentCustomTheme;
+    // 调色板必须在这里同步：AppTheme 的颜色是可变静态字段，
+    // 切换主题时先按实际生效的亮度写进去，再让下面的 builder 重建。
+    //
+    // 除了亮度，还得把「用哪个种子色」也同步过来。这三个是顶层变量，
+    // 之前只在「打开防护库」那一条路径里写过一次：
+    //
+    //     app_state.dart  activeMd3Theme = Md3Theme.fromName(...)
+    //
+    // 设备绑定解锁走的是另一条路径，没执行那段，于是冷启动时
+    // activeMd3Theme 一直是默认的蓝色——用户看到的就是「清后台后
+    // 颜色回归默认蓝，要再点一下主题才恢复」（收集表 #17）。
+    //
+    // 这里每次重建都同步一次，写的是同一个值，代价可以忽略。
+    activeMd3Theme = state.md3Theme;
+    final seedValue = state.customSeedColorValue;
+    customSeedColor = seedValue;
+    activeCustomTheme = state.currentCustomTheme;
 
-        final effective = mode == ThemeMode.system
-            ? MediaQuery.platformBrightnessOf(context)
-            : (mode == ThemeMode.light ? Brightness.light : Brightness.dark);
-        AppTheme.apply(effective);
+    final effective = mode == ThemeMode.system
+        ? MediaQuery.platformBrightnessOf(context)
+        : (mode == ThemeMode.light ? Brightness.light : Brightness.dark);
+    AppTheme.apply(effective);
 
-        // 不再传 accentColor：颜色由 MD3 色板统一决定，
-        // 传旧字段会把角色色覆盖掉，导致 Scaffold 走 MD3、
-        // 底栏却还是旧蓝色，两套配色并存。
-        return MaterialApp(
-          // 这里曾经用 key 绑定主题状态来强制整棵树重建，
-          // 但换 key 会把 Navigator 的路由栈一起重置——
-          // 用户在设置页切换主题，会被弹回课表页。
-          //
-          // 现在改成让页面读 Theme.of(context)（见各页 Scaffold），
-          // Flutter 的 InheritedWidget 机制会自动重建，
-          // 既不用重置路由，也能拿到新配色。
-          title: 'GridNova Campus',
-          debugShowCheckedModeBanner: false,
-          themeMode: mode,
-          darkTheme: AppTheme.dark(predictiveBack: state.predictiveBack),
-          theme: AppTheme.light(predictiveBack: state.predictiveBack),
-          home: const _Root(),
-          // 边界回弹：关闭时用 ClampingScrollPhysics，
-          // 滚到头就停住，没有 iOS 那种橡皮筋效果。
-          scrollBehavior: state.bounceEffect
-              ? null
-              : const _ClampingScrollBehavior(),
-          builder: (context, child) {
-            // 字号缩放：用户设置值 × 系统无障碍缩放，相乘后再夹紧，
-            // 避免超大字号撕裂课表网格。
-            final mq = MediaQuery.of(context);
-            final system = mq.textScaler.scale(14) / 14;
-            final factor = (state.fontScale * system).clamp(0.85, 1.4);
-            return MediaQuery(
-              data: mq.copyWith(textScaler: TextScaler.linear(factor)),
-              child: child ?? const SizedBox.shrink(),
-            );
-          },
+    // 不再传 accentColor：颜色由 MD3 色板统一决定，
+    // 传旧字段会把角色色覆盖掉，导致 Scaffold 走 MD3、
+    // 底栏却还是旧蓝色，两套配色并存。
+    return MaterialApp(
+      // 这里曾经用 key 绑定主题状态来强制整棵树重建，
+      // 但换 key 会把 Navigator 的路由栈一起重置——
+      // 用户在设置页切换主题，会被弹回课表页。
+      //
+      // 现在改成让页面读 Theme.of(context)（见各页 Scaffold），
+      // Flutter 的 InheritedWidget 机制会自动重建，
+      // 既不用重置路由，也能拿到新配色。
+      title: 'GridNova Campus',
+      debugShowCheckedModeBanner: false,
+      themeMode: mode,
+      darkTheme: AppTheme.dark(predictiveBack: state.predictiveBack),
+      theme: AppTheme.light(predictiveBack: state.predictiveBack),
+      home: const _Root(),
+      // 边界回弹：关闭时用 ClampingScrollPhysics，
+      // 滚到头就停住，没有 iOS 那种橡皮筋效果。
+      scrollBehavior: state.bounceEffect
+          ? null
+          : const _ClampingScrollBehavior(),
+      builder: (context, child) {
+        // 字号缩放：用户设置值 × 系统无障碍缩放，相乘后再夹紧，
+        // 避免超大字号撕裂课表网格。
+        final mq = MediaQuery.of(context);
+        final system = mq.textScaler.scale(14) / 14;
+        final factor = (state.fontScale * system).clamp(0.85, 1.4);
+        return MediaQuery(
+          data: mq.copyWith(textScaler: TextScaler.linear(factor)),
+          child: child ?? const SizedBox.shrink(),
         );
       },
     );
@@ -136,13 +147,47 @@ class _Root extends StatefulWidget {
   State<_Root> createState() => _RootState();
 }
 
-class _RootState extends State<_Root> {
+class _RootState extends State<_Root> with WidgetsBindingObserver {
+  bool _background = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused) {
+      _background = true;
+    } else if (state == AppLifecycleState.resumed && _background) {
+      _background = false;
+      context.read<AppState>().onForeground();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
   /// 已经自动重开过一次就不再重试，避免设备密钥缺失时无限循环。
   bool _autoReopenTried = false;
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
+    context.select(
+      (AppState s) => (
+        s.initialized,
+        s.vaultState,
+        s.browsing,
+        s.vaultState == VaultState.locked && s.busy,
+        s.vaultState == VaultState.locked ? s.statusMessage : null,
+      ),
+    );
+    final state = context.read<AppState>();
 
     if (!state.initialized) {
       return Scaffold(
@@ -179,7 +224,11 @@ class _RootState extends State<_Root> {
         !state.busy) {
       _autoReopenTried = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) state.openVault();
+        if (!mounted || state.vaultState != VaultState.locked) return;
+        state.openVault().whenComplete(() {
+          // 同一帧内失败时 busy 可能已恢复初值，仍需离开加载界面。
+          if (mounted && state.vaultState == VaultState.locked) setState(() {});
+        });
       });
       return Scaffold(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,

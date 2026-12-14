@@ -5,11 +5,72 @@
 /// 楼栋还会认错——用户点开详情也看不回原文。
 library;
 
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:gridnova_campus/ui/timetable_cards.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:gridnova_campus/fetch/aexp.dart';
+import 'package:gridnova_campus/data/course_location.dart';
+import 'package:gridnova_campus/data/models.dart';
 
 void main() {
+  CourseSession lab(String location, {String id = 'aes-1'}) => CourseSession(
+    id: id,
+    courseId: 'c',
+    semesterId: 'fall',
+    weekday: 1,
+    startSlot: 1,
+    endSlot: 2,
+    weeks: {1},
+    location: location,
+  );
+  testWidgets('窄课表中的精简房号不省略末位', (tester) async {
+    final session = lab('东区东9综合实验楼东区综合实验楼3-48微机原理及单片机技术实验室');
+    const course = Course(id: 'c', semesterId: 'fall', name: '实验');
+    for (final card in [
+      CourseBlock(session: session, course: course, dense: true, onTap: () {}),
+      MiniBlock(
+        session: session,
+        course: course,
+        showDivider: false,
+        nameFontSize: 9,
+        locationFontSize: 9,
+      ),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: SizedBox(width: 38, height: 84, child: card)),
+        ),
+      );
+      final room = find.text('@东9 3-48');
+      final paragraph = tester.renderObject<RenderParagraph>(room);
+      expect(paragraph.didExceedMaxLines, isFalse);
+      expect(tester.getTopRight(room).dx, lessThanOrEqualTo(38));
+    }
+  });
+  test('新旧实验课按楼栋和房号精简，详情保留实验室名称', () {
+    final cases = {
+      '东区东6教学楼C东6C座302光学实验室2': '东6C 302',
+      '东6C东6C座302光学实验室2': '东6C 302',
+      '东区东9综合实验楼东区综合实验楼3-48微机原理及单片机技术实验室': '东9 3-48',
+      '西区西九综合楼西九3-10激光加工工坊（二）': '西九 3-10',
+    };
+    for (final entry in cases.entries) {
+      final item = lab(entry.key);
+      expect(item.compactLocation, entry.value);
+      expect(
+        item.displayLocation,
+        endsWith(entry.key.substring(entry.key.length - 4)),
+      );
+      expect(cleanLabPlace(item.displayLocation), item.displayLocation);
+      expect(lab(entry.key, id: 'custom').compactLocation, entry.key);
+    }
+  });
+  test('不拆分含糊数字或压缩重复数字房号', () {
+    for (final value in ['东3312', '东9-348', '东11A区东11栋3D打印实训室A3-04', '东2020']) {
+      expect(lab(value).compactLocation, value);
+    }
+  });
   group('实验课地点清洗', () {
     // 用反射拿不到私有函数，这里通过公开入口间接验证；
     // 但清洗逻辑足够独立，直接测文本来钉住行为更稳。

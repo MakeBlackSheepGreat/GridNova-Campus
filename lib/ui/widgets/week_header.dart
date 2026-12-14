@@ -1,10 +1,4 @@
-/// 课表页顶部：周次导航 + 学期切换 + 页面动作。
-///
-/// 布局只有两行，尽量不占垂直空间：
-///   1. 「第 14 周」+ 学期下拉 + 样式/同步按钮（38）
-///   2. 细周次选择条（32）
-///
-/// 课表页没有 AppBar，所以样式与同步按钮放在第一行右侧。
+/// 第一行切换学期和操作课表，第二行选择周次。
 library;
 
 import 'package:flutter/material.dart';
@@ -40,7 +34,9 @@ class WeekHeader extends StatefulWidget {
   final ValueChanged<int> onWeekSelected;
   final VoidCallback onPrev;
   final VoidCallback onNext;
-  final VoidCallback onToday;
+
+  /// 当前已在本周或没有可返回的学期时传 null。
+  final VoidCallback? onToday;
 
   /// 可选的历史学期列表。
   final List<Semester> semesters;
@@ -68,27 +64,37 @@ class WeekHeader extends StatefulWidget {
 class _WeekHeaderState extends State<WeekHeader> {
   final ScrollController _chips = ScrollController();
 
-  @override
-  void didUpdateWidget(WeekHeader oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.week != widget.week) _scrollToSelected();
-  }
+  (double, int, int)? _lastLayout;
 
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToSelected());
-  }
-
-  void _scrollToSelected() {
-    if (!_chips.hasClients) return;
-    const itemExtent = 38.0;
-    final target = (widget.week - 1) * itemExtent - 100;
-    _chips.animateTo(
-      target.clamp(0.0, _chips.position.maxScrollExtent),
-      duration: const Duration(milliseconds: 240),
-      curve: Curves.easeOutCubic,
-    );
+  double _layoutWeeks(double width) {
+    // 每屏显示整数个周次，靠近学期边界时以首周或末周对齐。
+    final visible = (width / 48).floor().clamp(1, 99);
+    final extent = width / visible;
+    final layout = (width, widget.week, widget.totalWeeks);
+    if (_lastLayout == layout) return extent;
+    final animate = _lastLayout?.$1 == width;
+    _lastLayout = layout;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_chips.hasClients || layout != _lastLayout) return;
+      final first = (widget.week - 1 - visible ~/ 2).clamp(
+        0,
+        widget.totalWeeks,
+      );
+      final target = (first * extent).clamp(
+        0.0,
+        _chips.position.maxScrollExtent,
+      );
+      if (animate) {
+        _chips.animateTo(
+          target,
+          duration: const Duration(milliseconds: 240),
+          curve: Curves.easeOutCubic,
+        );
+      } else {
+        _chips.jumpTo(target);
+      }
+    });
+    return extent;
   }
 
   @override
@@ -137,11 +143,6 @@ class _WeekHeaderState extends State<WeekHeader> {
                 ),
 
                 const SizedBox(width: 4),
-                // 「回到本周」已移到时间栏顶部（见 SlotGutter.topInset）——
-                // 那里原本是一块空白，放小字既不占新空间，也比图标更直白。
-                //
-                // 新建日程放右上角最右：它是这一屏唯一的「写入」动作，
-                // 和 tune（调整课表外观）性质不同，排在前面更显眼。
                 if (widget.onNextClass != null)
                   TextButton(
                     onPressed: widget.onNextClass,
@@ -174,11 +175,7 @@ class _WeekHeaderState extends State<WeekHeader> {
           ),
         ),
 
-        // ── 第二行：周次标题 + 细周次条（合并到一行）──────────
-        //
-        // 「第 N 周」原来独占一行，加上周次条、星期栏，顶部要吃掉
-        // 38 + 32 + 44 = 114px。把标题并进周次条这行省下 38px，
-        // 一周能多露出将近一节课的高度。
+        // 数字块保持紧凑，整格仍可点击。返回入口固定在滚动区域右侧。
         SizedBox(
           height: 48,
           child: Row(
@@ -188,111 +185,138 @@ class _WeekHeaderState extends State<WeekHeader> {
                 child: Text(
                   '第 ${widget.week} 周',
                   style: AppTheme.titleLarge.copyWith(
-                    fontSize: 15,
+                    fontSize: 14,
                     height: 1.1,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
               Expanded(
-                child: ListView.builder(
-                  controller: _chips,
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.only(right: 10),
-                  itemCount: widget.totalWeeks,
-                  itemBuilder: (context, index) {
-                    final w = index + 1;
-                    final selected = w == widget.week;
-                    final current = w == widget.currentWeek;
-                    return Semantics(
-                      button: true,
-                      selected: selected,
-                      label: '第 $w 周${current ? '，本周' : ''}',
-                      child: GestureDetector(
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          widget.onWeekSelected(w);
-                        },
-                        child: Container(
-                          width: 44,
-                          height: 48,
-                          margin: const EdgeInsets.symmetric(horizontal: 2),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: selected
-                                ? AppTheme.accent
-                                : (current
-                                      ? AppTheme.accent.withValues(alpha: 0.1)
-                                      : Colors.transparent),
-                            borderRadius: BorderRadius.circular(7),
-                            border: current && !selected
-                                ? Border.all(
-                                    color: AppTheme.accent.withValues(
-                                      alpha: 0.4,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    return ListView.builder(
+                      controller: _chips,
+                      itemExtent: _layoutWeeks(constraints.maxWidth),
+                      scrollDirection: Axis.horizontal,
+                      padding: EdgeInsets.zero,
+                      itemCount: widget.totalWeeks,
+                      itemBuilder: (context, index) {
+                        final w = index + 1;
+                        final selected = w == widget.week;
+                        final current = w == widget.currentWeek;
+                        return Semantics(
+                          button: true,
+                          selected: selected,
+                          label: '第 $w 周${current ? '，本周' : ''}',
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              widget.onWeekSelected(w);
+                            },
+                            child: Center(
+                              child: Container(
+                                width: 36,
+                                height: 32,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: selected
+                                      ? AppTheme.accent
+                                      : (current
+                                            ? AppTheme.accent.withValues(
+                                                alpha: 0.1,
+                                              )
+                                            : Colors.transparent),
+                                  borderRadius: BorderRadius.circular(7),
+                                  border: current && !selected
+                                      ? Border.all(
+                                          color: AppTheme.accent.withValues(
+                                            alpha: 0.4,
+                                          ),
+                                        )
+                                      : null,
+                                ),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    MediaQuery.withClampedTextScaling(
+                                      maxScaleFactor: 1.4,
+                                      child: Text(
+                                        '$w',
+                                        maxLines: 1,
+                                        softWrap: false,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          height: 1.05,
+                                          fontWeight: selected
+                                              ? FontWeight.w700
+                                              : FontWeight.w500,
+                                          color: selected
+                                              ? Colors.white
+                                              : (current
+                                                    ? AppTheme.accent
+                                                    : AppTheme.textTertiary),
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                      ),
                                     ),
-                                  )
-                                : null,
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              // 周次数字**不跟随全局字号**。
-                              //
-                              // chip 宽度写死 34px，如果字号跟着「全局字号」缩放，
-                              // 130% 时两位数就折成「1」在上、「2」在下，整条周次
-                              // 条看着像坏了。
-                              //
-                              // 试过 FittedBox(scaleDown) 兜底，实测压不住——它只在
-                              // 子级拿到约束后才缩放，而这里 Text 在 Column 里先按
-                              // 无约束测量、自己换了行，缩放就无从谈起。
-                              //
-                              // 所以直接从根上关掉缩放：周次条是紧凑的导航元素，
-                              // 放大字号只会把更多周次挤到屏幕外，对可读性没帮助。
-                              // 「第 N 周」那个标题仍然跟随全局字号——它是标题。
-                              MediaQuery.withNoTextScaling(
-                                child: Text(
-                                  '$w',
-                                  maxLines: 1,
-                                  softWrap: false,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    height: 1.05,
-                                    fontWeight: selected
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                    color: selected
-                                        ? Colors.white
-                                        : (current
-                                              ? AppTheme.accent
-                                              : AppTheme.textTertiary),
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
+                                    // 当前周加个小圆点，没选中也能一眼找到
+                                    if (current)
+                                      Container(
+                                        width: 3,
+                                        height: 3,
+                                        margin: const EdgeInsets.only(top: 1),
+                                        decoration: BoxDecoration(
+                                          color: selected
+                                              ? Colors.white
+                                              : AppTheme.accent,
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
-                              // 当前周加个小圆点，没选中也能一眼找到
-                              if (current)
-                                Container(
-                                  width: 3,
-                                  height: 3,
-                                  margin: const EdgeInsets.only(top: 1),
-                                  decoration: BoxDecoration(
-                                    color: selected
-                                        ? Colors.white
-                                        : AppTheme.accent,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                            ],
+                            ),
                           ),
-                        ),
-                      ),
+                        );
+                      },
                     );
                   },
                 ),
               ),
+              if (widget.onToday != null)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: Tooltip(
+                    message: '回到本周',
+                    child: TextButton(
+                      onPressed: widget.onToday,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 32),
+                        tapTargetSize: MaterialTapTargetSize.padded,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        backgroundColor: AppTheme.accent.withValues(alpha: 0.1),
+                        foregroundColor: AppTheme.accent,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                      ),
+                      child: MediaQuery.withClampedTextScaling(
+                        maxScaleFactor: 1.4,
+                        child: const Text(
+                          '本周',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),

@@ -7,7 +7,7 @@ import 'device_acceptance_guard.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  requireDeviceAcceptanceBuild();
+  setUpAll(requireDeviceAcceptanceBuild);
 
   testWidgets(
     '真实日历 Provider 与 AlarmManager 通知送达',
@@ -67,19 +67,21 @@ void main() {
 
       final trigger = DateTime.now().add(const Duration(seconds: 20));
       final scheduled = await PlatformBridge.scheduleReminders([
-        ReminderSpec(
-          id: DateTime.now().millisecondsSinceEpoch.remainder(2000000000),
-          triggerAt: trigger,
-          channel: 'event',
-          title: 'GridNova 设备验收提醒',
-          body: 'AlarmManager 真实送达测试',
-        ),
+        for (var i = 0; i < 49; i++)
+          ReminderSpec(
+            id: 50000 + i,
+            triggerAt: trigger.add(Duration(hours: i)),
+            channel: 'event',
+            title: 'GridNova 设备验收提醒',
+            body: 'AlarmManager 真实送达测试',
+          ),
       ]);
-      expect(scheduled, 1, reason: '系统应登记一条验收提醒');
+      expect(scheduled, 48, reason: '系统应登记首批 48 条提醒');
       final before = await PlatformBridge.reminderStatus();
       expect(before.known, isTrue);
-      expect(before.candidateCount, 1);
-      expect(before.registeredCount, 1);
+      expect(before.candidateCount, 49);
+      expect(before.waitingCount, 1);
+      expect(before.registeredCount, 48);
       print(
         '[device-acceptance] alarm scheduled at ${trigger.toIso8601String()}',
       );
@@ -90,7 +92,11 @@ void main() {
         for (var attempt = 0; attempt < 240; attempt++) {
           await Future<void>.delayed(const Duration(seconds: 2));
           final status = await PlatformBridge.reminderStatus();
-          if (status.known && status.registeredCount == 0) {
+          if (status.known &&
+              status.candidateCount == 48 &&
+              status.registeredCount == 48 &&
+              status.waitingCount == 0 &&
+              status.expiredCount == 0) {
             delivered = true;
             deliveredAt = DateTime.now();
             break;
@@ -105,9 +111,10 @@ void main() {
       );
 
       await PlatformBridge.cancelReminders();
+      expect((await PlatformBridge.reminderStatus()).candidateCount, 0);
       print(
         '[device-acceptance] calendar=inserted-twice-and-cleared '
-        'alarm=registered-and-drained notification=${trigger.toIso8601String()}',
+        'alarm=window-refilled-and-cleared notification=${trigger.toIso8601String()}',
       );
     },
     timeout: const Timeout(Duration(minutes: 9)),

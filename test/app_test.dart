@@ -65,6 +65,39 @@ void main() {
     await settle(tester);
   }
 
+  testWidgets('无关通知不重建应用与主导航，主题和成绩分段仍然更新', (tester) async {
+    sizePhone(tester);
+    final state = buildState();
+    await tester.runAsync(() async {
+      await state.init();
+      await state.createVault();
+    });
+    await mount(tester, state);
+    final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    final tabs = tester.widget<IndexedStack>(find.byType(IndexedStack).first);
+    state.refreshUi();
+    await tester.pump();
+    expect(tester.widget<MaterialApp>(find.byType(MaterialApp)), same(app));
+    expect(
+      tester.widget<IndexedStack>(find.byType(IndexedStack).first),
+      same(tabs),
+    );
+    state.browsing.tab = 1;
+    state.selectGradesSegment(1);
+    await settle(tester);
+    expect(
+      tester.widget<IndexedStack>(find.byType(IndexedStack).first).index,
+      1,
+    );
+    expect(find.text('考试'), findsWidgets);
+    await tester.runAsync(() => state.setThemeMode('dark'));
+    await settle(tester);
+    expect(
+      tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+      ThemeMode.dark,
+    );
+  });
+
   testWidgets('首次启动阅读说明后可创建数据或恢复备份', (tester) async {
     sizePhone(tester);
     final state = buildState();
@@ -76,6 +109,13 @@ void main() {
     expect(find.text('开始前请读完这份说明，它关系到你的数据安全'), findsOneWidget);
     expect(find.text('不需要密码'), findsOneWidget);
     expect(find.text('这是什么'), findsOneWidget);
+    expect(
+      find.textContaining(
+        RegExp(r'西南科技大学|西南科大|西科大|SWUST', caseSensitive: false),
+        findRichText: true,
+      ),
+      findsNothing,
+    );
     final restore = find.widgetWithText(TextButton, '从备份恢复');
     expect(tester.widget<TextButton>(restore).enabled, isFalse);
     await tester.drag(

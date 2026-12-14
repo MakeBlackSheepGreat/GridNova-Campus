@@ -11,6 +11,7 @@ import 'package:provider/provider.dart';
 
 import '../data/models.dart';
 import 'state/app_state.dart';
+import '../fetch/adapter.dart' show SyncScope;
 import 'theme.dart';
 import 'widgets/captcha_dialog.dart';
 import 'widgets/sync_changes_sheet.dart';
@@ -48,6 +49,7 @@ class SourcesBody extends StatelessWidget {
     final state = context.watch<AppState>();
     final sources = state.sources;
     final auth = state.campus;
+    final lastSuccess = state.lastSuccessfulSyncAt?.toLocal();
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
@@ -58,6 +60,13 @@ class SourcesBody extends StatelessWidget {
         const _CampusNetworkNotice(),
         const SizedBox(height: 14),
         _IdentityCard(account: auth, state: state),
+        const SizedBox(height: 10),
+        Text(
+          lastSuccess == null
+              ? '暂无成功同步记录'
+              : '上次同步成功  ${lastSuccess.toString().substring(0, 16)}',
+          style: AppTheme.caption,
+        ),
         const SizedBox(height: 20),
         Padding(
           padding: const EdgeInsets.only(left: 4, bottom: 10),
@@ -218,7 +227,7 @@ class _SyncActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final busy = state.busy || state.syncProgress != null;
+    final busy = state.busy || state.syncing;
     final recommendFull = state.recommendedFull;
 
     return Column(
@@ -231,7 +240,7 @@ class _SyncActions extends StatelessWidget {
               flex: 3,
               child: FilledButton.icon(
                 onPressed: busy ? null : () => _run(context, full: false),
-                icon: busy
+                icon: state.syncProgress != null
                     ? const SizedBox(
                         width: 15,
                         height: 15,
@@ -266,7 +275,9 @@ class _SyncActions extends StatelessWidget {
         ),
         const SizedBox(height: 7),
         Text(
-          recommendFull ? '首次使用请点「全量」：会抓取全部历史学期的课表' : '轻量只刷新当前学期的课表、成绩、考试、实验',
+          recommendFull
+              ? '首次登录自动全量同步。若未取到数据，可点「全量」重试。'
+              : '轻量同步只更新本学期课表、考试和已启用的实验课。成绩可在成绩页下拉刷新。',
           style: AppTheme.caption.copyWith(
             fontSize: 10.5,
             color: recommendFull ? AppTheme.accent : AppTheme.textTertiary,
@@ -278,7 +289,7 @@ class _SyncActions extends StatelessWidget {
 
   Future<void> _run(BuildContext context, {required bool full}) async {
     final outcome = await state.sync(
-      full: full,
+      scope: full ? SyncScope.full : SyncScope.weekly,
       onCaptcha: (challenge) => showCaptchaDialog(context, challenge),
     );
     if (!context.mounted) return;
@@ -363,6 +374,8 @@ class _IdentityCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final expired = state.needsReauthentication;
+    final statusColor = expired ? AppTheme.warning : AppTheme.success;
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
       decoration: BoxDecoration(
@@ -396,16 +409,18 @@ class _IdentityCard extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: (_loggedIn ? AppTheme.success : AppTheme.textTertiary)
+                  color: (_loggedIn ? statusColor : AppTheme.textTertiary)
                       .withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(11),
                 ),
                 child: Icon(
                   _loggedIn
-                      ? Icons.verified_user_rounded
+                      ? (expired
+                            ? Icons.warning_amber_rounded
+                            : Icons.verified_user_rounded)
                       : Icons.person_off_outlined,
                   size: 20,
-                  color: _loggedIn ? AppTheme.success : AppTheme.textTertiary,
+                  color: _loggedIn ? statusColor : AppTheme.textTertiary,
                 ),
               ),
               const SizedBox(width: 13),
@@ -439,15 +454,15 @@ class _IdentityCard extends StatelessWidget {
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: AppTheme.success.withValues(alpha: 0.14),
+                    color: statusColor.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
-                    '已登录',
+                    expired ? '需重新验证' : '已登录',
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
-                      color: AppTheme.success,
+                      color: statusColor,
                     ),
                   ),
                 ),
@@ -485,7 +500,7 @@ class _IdentityCard extends StatelessWidget {
   }
 
   static String _maskPhone(String phone) {
-    if (phone.length != 11) return phone.isEmpty ? '已登录' : phone;
+    if (phone.length != 11) return phone.isEmpty ? '校园账号' : phone;
     return '${phone.substring(0, 3)}****${phone.substring(7)}';
   }
 
@@ -551,7 +566,7 @@ class _SourceCard extends StatelessWidget {
     final state = context.watch<AppState>();
     final a = account;
     final enabled = a?.enabled ?? false;
-    final syncing = state.syncProgress?.sourceId == a?.id;
+    final syncing = a != null && state.syncProgress?.sourceId == a.id;
     final needsLogin = state.campus.hasSession == false;
 
     final statusColor = switch (a?.status) {
@@ -662,7 +677,8 @@ class _SourceCard extends StatelessWidget {
                   color: AppTheme.danger,
                 ),
               ),
-            ] else if (a?.lastSyncAt != null) ...[
+            ],
+            if (a?.lastSyncAt != null) ...[
               const SizedBox(height: 8),
               Row(
                 children: [
@@ -673,7 +689,7 @@ class _SourceCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 5),
                   Text(
-                    '上次同步 ${_ago(a!.lastSyncAt!)}',
+                    '上次成功 ${_ago(a!.lastSyncAt!)}',
                     style: AppTheme.caption.copyWith(
                       fontSize: 10.5,
                       color: AppTheme.textTertiary,
@@ -784,12 +800,10 @@ class _LoginSheetState extends State<_LoginSheet> {
     if (!mounted) return;
 
     if (result.ok) {
+      final messenger = ScaffoldMessenger.of(context);
+      final text = state.statusMessage ?? '登录成功';
       Navigator.of(context).pop();
-      // 登录成功立刻抓一次，用户登录完直接就能看到课表。
-      final synced = await state.sync();
-      if (!mounted) return;
-      final text = synced?.summary ?? '登录成功，点右上角同步按钮开始抓取';
-      ScaffoldMessenger.of(context)
+      messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(text)));
     } else {
@@ -978,8 +992,7 @@ class _LoginSheetState extends State<_LoginSheet> {
               ),
             ],
 
-            if (state.syncProgress != null &&
-                state.syncProgress!.sourceId == 'auth') ...[
+            if (_submitting && state.syncProgress != null) ...[
               const SizedBox(height: 14),
               ClipRRect(
                 borderRadius: BorderRadius.circular(3),

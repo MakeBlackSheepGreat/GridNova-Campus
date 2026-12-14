@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 
 import '../data/models.dart';
 import 'state/app_state.dart';
+import '../fetch/adapter.dart' show SyncScope;
 import 'breakpoints.dart';
 import 'theme.dart';
 import 'widgets/glass.dart';
@@ -204,7 +205,16 @@ class _ExamsBodyState extends State<ExamsBody> {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
+    final state = context.read<AppState>();
+    context.select(
+      (AppState s) => (s.browsing.examScope, s.pullToRefresh, s.repository),
+    );
+    // 列表在原文档中原地更新，保留快照供 Provider 逐项比较。
+    context.select((AppState s) => s.semesters.toList(growable: false));
+    context.select(
+      (AppState s) => s.repository?.document.exams.toList(growable: false),
+    );
+    context.select((AppState s) => s.calendarEvents.toList(growable: false));
     final all = state.repository?.document.exams ?? const <ExamRecord>[];
 
     if (all.isEmpty) {
@@ -269,7 +279,7 @@ class _ExamsBodyState extends State<ExamsBody> {
       onRefresh: () async {
         if (!state.pullToRefresh) return;
         await state.sync(
-          full: false,
+          scope: SyncScope.exams,
           onCaptcha: (c) => showCaptchaDialog(context, c),
         );
       },

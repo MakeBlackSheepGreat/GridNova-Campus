@@ -13,6 +13,10 @@ class SyncDocumentCheckpoint {
       );
 
   void restore(VaultDocument document) {
+    document.lastSuccessfulSyncAt = _snapshot.lastSuccessfulSyncAt;
+    document.adjustmentHistory
+      ..clear()
+      ..addAll(_snapshot.adjustmentHistory);
     document.profile = _snapshot.profile;
     document.campus = _snapshot.campus;
     document.sources

@@ -36,6 +36,37 @@ class _DelayedCrypto extends CryptoService {
   }
 }
 
+class _ControlledSealCrypto extends CryptoService {
+  final Set<int> pauseAt = {};
+  final Set<int> failAt = {};
+  final release = Completer<void>();
+  int _count = 0;
+
+  @override
+  Future<SealedPayload> seal(Uint8List plainText, MasterKey key) async {
+    final sequence = ++_count;
+    if (pauseAt.contains(sequence)) await release.future;
+    if (failAt.contains(sequence)) throw StateError('模拟保存失败');
+    return super.seal(plainText, key);
+  }
+}
+
+class _PausedUnsealCrypto extends CryptoService {
+  final entered = Completer<void>();
+  final release = Completer<void>();
+  bool _paused = false;
+
+  @override
+  Future<Uint8List> unseal(SealedPayload payload, MasterKey key) async {
+    if (!_paused) {
+      _paused = true;
+      entered.complete();
+      await release.future;
+    }
+    return super.unseal(payload, key);
+  }
+}
+
 void main() {
   late Directory dir;
   late InMemoryKeyStore keyStore;
@@ -281,5 +312,100 @@ void main() {
     expect(await vault.exportSealed(target.path), isTrue);
     await save;
     expect(await target.readAsBytes(), await master().readAsBytes());
+  });
+
+  test('导入失败回滚时不会把导入期间排队的保存落成新数据', () async {
+    final crypto = _ControlledSealCrypto();
+    final vault = Vault(directory: dir, keyStore: keyStore, crypto: crypto);
+    final original = await vault.create();
+    original.courses.add(Course(id: 'old', semesterId: 's', name: '原课程'));
+    await vault.save();
+
+    final imported = VaultDocument()
+      ..courses.add(Course(id: 'imported', semesterId: 's', name: '导入课程'));
+    crypto.pauseAt.add(3);
+    crypto.failAt.add(3);
+    final importing = vault.importPlaintextText(jsonEncode(imported.toJson()));
+    await Future<void>.delayed(Duration.zero);
+    final saving = vault.save();
+    crypto.release.complete();
+
+    expect(await importing, isFalse);
+    await saving;
+    expect(vault.document, same(original));
+    expect(original.courses.single.id, 'old');
+    final fresh = make();
+    expect(await fresh.init(), VaultState.unlocked);
+    expect(fresh.document!.courses.single.id, 'old');
+  });
+
+  test('重叠的导入都失败时回滚到原文档并与磁盘保持一致', () async {
+    final crypto = _ControlledSealCrypto();
+    final vault = Vault(directory: dir, keyStore: keyStore, crypto: crypto);
+    final original = await vault.create();
+    original.courses.add(Course(id: 'old', semesterId: 's', name: '原课程'));
+    await vault.save();
+
+    crypto.pauseAt.addAll({3, 4});
+    crypto.failAt.addAll({3, 4});
+    final firstDoc = VaultDocument()
+      ..courses.add(Course(id: 'first', semesterId: 's', name: '第一次'));
+    final secondDoc = VaultDocument()
+      ..courses.add(Course(id: 'second', semesterId: 's', name: '第二次'));
+    final first = vault.importPlaintextText(jsonEncode(firstDoc.toJson()));
+    final second = vault.importPlaintextText(jsonEncode(secondDoc.toJson()));
+    await Future<void>.delayed(Duration.zero);
+    crypto.release.complete();
+
+    expect(await first, isFalse);
+    expect(await second, isFalse);
+    expect(vault.document, same(original));
+    expect(original.courses.single.id, 'old');
+    final fresh = make();
+    expect(await fresh.init(), VaultState.unlocked);
+    expect(fresh.document!.courses.single.id, 'old');
+  });
+
+  test('过期预览失败不会把旧文档写回新导入的保险库', () async {
+    const password = 'secure-migration-passphrase';
+    final source = make();
+    await source.create();
+    source.document!.courses.add(
+      Course(id: 'from-source', semesterId: 's', name: '迁移课程'),
+    );
+    final bytes = await source.exportMigrationBytes(password);
+    expect(bytes, isNotNull);
+
+    final targetDir = await Directory.systemTemp.createTemp(
+      'gridnova_preview_target_',
+    );
+    addTearDown(() async {
+      if (await targetDir.exists()) await targetDir.delete(recursive: true);
+    });
+    final crypto = _PausedUnsealCrypto();
+    final target = Vault(
+      directory: targetDir,
+      keyStore: InMemoryKeyStore(),
+      crypto: crypto,
+    );
+    await target.create();
+    target.document!.courses.add(
+      Course(id: 'old', semesterId: 's', name: '原课程'),
+    );
+    final preview = target.previewMigrationBytes(bytes!, 'incorrect-password');
+    await crypto.entered.future;
+
+    final local = VaultDocument()
+      ..courses.add(Course(id: 'local-new', semesterId: 's', name: '新导入'));
+    expect(
+      await target.importPlaintextText(jsonEncode(local.toJson())),
+      isTrue,
+    );
+    final importedDoc = target.document!;
+    crypto.release.complete();
+
+    expect(await preview, isNull);
+    expect(target.document, same(importedDoc));
+    expect(target.document!.courses.single.id, 'local-new');
   });
 }

@@ -39,18 +39,42 @@ internal object ReminderQueue {
         }
     }
 
+    fun acceptsTrigger(
+        candidates: List<ReminderScheduler.Reminder>,
+        registeredIds: Set<Int>,
+        firedId: Int,
+        windowSize: Int = DEFAULT_WINDOW,
+        triggerAtMillis: Long? = null,
+    ): Boolean {
+        require(windowSize > 0)
+        return firedId in registeredIds && candidates.take(windowSize).any {
+            it.id == firedId && (triggerAtMillis == null || it.triggerAtMillis == triggerAtMillis)
+        }
+    }
+
     fun advance(
         candidates: List<ReminderScheduler.Reminder>,
         registeredIds: Set<Int>,
         firedId: Int,
         windowSize: Int = DEFAULT_WINDOW,
+        nowMillis: Long? = null,
     ): Advance? {
-        require(windowSize > 0)
-        if (firedId !in registeredIds || candidates.take(windowSize).none { it.id == firedId }) {
+        if (!acceptsTrigger(candidates, registeredIds, firedId, windowSize)) {
             return null
         }
+        val stillRegistered = registeredIds - firedId
         val remaining = candidates.filterNot { it.id == firedId }
-        return Advance(remaining, remaining.take(windowSize))
+        // Overdue candidates that were never registered (for example while
+        // waiting behind a full window during a delayed alarm burst) can no
+        // longer be scheduled and must not keep occupying the rolling window.
+        // Overdue registered reminders are kept: a Doze-delayed broadcast can
+        // still arrive after its trigger time.
+        val live = if (nowMillis == null) {
+            remaining
+        } else {
+            remaining.filter { it.triggerAtMillis > nowMillis || it.id in stillRegistered }
+        }
+        return Advance(live, live.take(windowSize))
     }
 
     fun snapshot(

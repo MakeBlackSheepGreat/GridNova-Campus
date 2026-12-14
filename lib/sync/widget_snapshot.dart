@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../data/course_location.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
 
@@ -51,7 +52,7 @@ class WidgetSnapshot {
       'startAt': item.startsAt.millisecondsSinceEpoch,
       'week': item.week,
       'weekday': item.session.weekday,
-      'location': item.session.location ?? '',
+      'location': item.session.compactLocation ?? '',
       'endSlot': item.session.endSlot,
     };
 

@@ -173,10 +173,6 @@ class SlotGutter extends StatelessWidget {
     required this.slotHeight,
     required this.bandGap,
     this.showTime = true,
-    this.topInset = 0,
-    this.onToday,
-    this.week,
-    this.currentWeek,
   });
 
   final Schedule schedule;
@@ -185,20 +181,6 @@ class SlotGutter extends StatelessWidget {
 
   /// 是否显示每节的起止时间（08:00 / 08:45）。
   final bool showTime;
-
-  /// 顶部留白（与星期栏同高），用来放「本周」小字。
-  ///
-  /// 这块原本是空的——星期栏占 34px，时间栏从第 1 节才开始画，
-  /// 上方留出一块死白。把「回到本周」塞进去，既省了标题栏的图标，
-  /// 又填掉了这块空白。
-  final double topInset;
-
-  /// 点「本周」时回到当前周。null 表示不显示。
-  final VoidCallback? onToday;
-
-  /// 当前查看的周、真实的本周。
-  final int? week;
-  final int? currentWeek;
 
   @override
   Widget build(BuildContext context) {

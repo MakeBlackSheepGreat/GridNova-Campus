@@ -8,6 +8,7 @@ import '../data/models.dart';
 import '../data/repository.dart';
 import '../school/degree_courses.dart';
 import 'state/app_state.dart';
+import '../fetch/adapter.dart' show SyncScope;
 import 'exams_page.dart';
 import 'credit_model.dart';
 import 'grade_analytics.dart';
@@ -100,7 +101,16 @@ class _GradesPageState extends State<GradesPage> {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
+    final state = context.read<AppState>();
+    context.select(
+      (AppState s) => (s.browsing.segment, s.pullToRefresh, s.repository),
+    );
+    // 列表在原文档中原地更新，保留快照供 Provider 逐项比较。
+    context.select((AppState s) => s.semesters.toList(growable: false));
+    context.select(
+      (AppState s) => s.repository?.document.grades.toList(growable: false),
+    );
+    context.select((AppState s) => s.planCourses.toList(growable: false));
 
     // 考试分段：直接复用 ExamsBody，底部不留底栏（嵌在成绩页里）。
     if (_view.segment == 1) {
@@ -193,7 +203,7 @@ class _GradesPageState extends State<GradesPage> {
             onRefresh: () async {
               if (!state.pullToRefresh) return;
               await state.sync(
-                full: false,
+                scope: SyncScope.grades,
                 onCaptcha: (c) => showCaptchaDialog(context, c),
               );
             },
@@ -424,7 +434,17 @@ class _GradeAnalyticsPanel extends StatelessWidget {
     );
     final trend = semesterGradeTrend(allGrades);
     return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: AppTheme.outline),
+      ),
       child: ExpansionTile(
+        // 展开状态与外层列表的滚动偏移必须使用不同的存储路径。
+        key: const PageStorageKey('grade-analytics'),
+        shape: const RoundedRectangleBorder(),
+        collapsedShape: const RoundedRectangleBorder(),
         title: const Text('成绩分析'),
         subtitle: const Text('分布、学期变化与计算口径'),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),

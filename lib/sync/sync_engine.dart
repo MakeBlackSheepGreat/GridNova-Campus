@@ -195,21 +195,37 @@ class SyncEngine {
     void Function(SyncProgress)? onProgress,
     int index = 0,
     int total = 1,
-    bool full = true,
+    SyncScope scope = SyncScope.full,
   }) async {
     final label = account.label;
     void report(double p, String msg) {
-      onProgress?.call(
-        SyncProgress(
-          sourceId: account.id,
-          sourceLabel: label,
-          progress: p.clamp(0, 1),
-          message: msg,
-          index: index,
-          total: total,
-        ),
-      );
+      try {
+        onProgress?.call(
+          SyncProgress(
+            sourceId: account.id,
+            sourceLabel: label,
+            progress: p.clamp(0, 1),
+            message: msg,
+            index: index,
+            total: total,
+          ),
+        );
+      } catch (e) {
+        // 进度回调属于界面通知，失败不应中断同步或把已保存结果标成失败。
+        assert(() {
+          // ignore: avoid_print
+          print('[sync] 进度回调失败: $e');
+          return true;
+        }());
+      }
     }
+
+    SourceSyncResult stale() => SourceSyncResult(
+      sourceId: account.id,
+      sourceLabel: label,
+      ok: false,
+      message: '本地数据已切换，请重新同步',
+    );
 
     final repository = repo;
     if (repository == null) {
@@ -223,6 +239,7 @@ class SyncEngine {
 
     final activeSession = session ?? sessionFrom(repository.document.campus);
     final ownSession = session == null;
+    SyncDocumentCheckpoint? pendingMerge;
 
     try {
       final adapter = _registry.create(account.kind);
@@ -230,6 +247,9 @@ class SyncEngine {
       report(0.05, '校验统一身份认证');
       final auth = UnifiedAuthService(session: activeSession);
       final ensured = await auth.ensureService(adapter.casService);
+      if (!identical(vault.document, repository.document)) {
+        return stale();
+      }
       if (!ensured.ok) {
         // 网络不通时不要引导用户重新登录——重登也没用，
         // 只会白费一条短信验证码。给一条能直接解决问题的提示。
@@ -242,6 +262,16 @@ class SyncEngine {
             message: ensured.message ?? '连不上学校服务器，请检查校园网',
           );
         }
+        // 认证失败发生在抓取前，也要更新旧的成功标记。保留历史成功时间。
+        repository.upsertSource(
+          account.copyWith(
+            status: SyncStatus.authRequired,
+            lastError: '需要重新验证手机号',
+          ),
+        );
+        final saved = await _saveOrWarn([], context: '保存认证状态');
+        if (!saved) repository.upsertSource(account);
+        if (!identical(vault.document, repository.document)) return stale();
         report(1.0, '需要重新登录');
         return SourceSyncResult(
           sourceId: account.id,
@@ -262,21 +292,16 @@ class SyncEngine {
       final bundle = await adapter.fetchAll(
         ctx,
         semester: semester,
-        full: full,
+        scope: scope,
       );
 
       report(0.92, '合并数据');
 
       // 等待网络期间可能已经锁定或导入了另一份数据。
       if (!identical(vault.document, repository.document)) {
-        return SourceSyncResult(
-          sourceId: account.id,
-          sourceLabel: label,
-          ok: false,
-          message: '本地数据已切换，请重新同步',
-        );
+        return stale();
       }
-      if (bundle.isEmpty) {
+      if (bundle.isEmpty && !bundle.confirmedEmpty) {
         final checkpoint = SyncDocumentCheckpoint.capture(repository.document);
         repository.upsertSource(
           account.copyWith(
@@ -285,9 +310,12 @@ class SyncEngine {
           ),
         );
         final saved = await _saveOrWarn([], context: '保存同步状态');
-        if (!saved) {
+        if (!saved || !identical(vault.document, repository.document)) {
           checkpoint.restore(repository.document);
           repository.invalidateIndex();
+        }
+        if (!identical(vault.document, repository.document)) {
+          return stale();
         }
         report(1.0, '未取到新数据');
         return SourceSyncResult(
@@ -299,9 +327,17 @@ class SyncEngine {
         );
       }
 
+      // 轻量抓取没有取校历，推算日期不能覆盖本地校历或用户设置。
+      if (scope != SyncScope.full || account.kind == SourceKind.aexp) {
+        final known = repository.document.semesters.map((s) => s.id).toSet();
+        bundle.semesters.removeWhere((s) => known.contains(s.id));
+      }
       final checkpoint = SyncDocumentCheckpoint.capture(repository.document);
+      pendingMerge = checkpoint;
       final before = SyncSnapshot.capture(repository.document, account.id);
-      final mergeReport = repository.merge(bundle, sourceId: account.id);
+      final mergeReport = bundle.isEmpty
+          ? null
+          : repository.merge(bundle, sourceId: account.id);
       final changes = before.changesTo(
         SyncSnapshot.capture(repository.document, account.id),
       );
@@ -309,7 +345,7 @@ class SyncEngine {
       repository.upsertSource(
         account.copyWith(
           status: partial ? SyncStatus.partial : SyncStatus.success,
-          lastSyncAt: DateTime.now(),
+          lastSyncAt: partial ? null : DateTime.now(),
           lastError: partial ? '部分数据未取到，请查看同步详情' : null,
           clearError: !partial,
         ),
@@ -319,12 +355,16 @@ class SyncEngine {
       final doc = vault.document!;
       doc.campus = doc.campus.copyWith(cookies: activeSession.jar.toJson());
       final saved = await _saveOrWarn(bundle.warnings, context: '保存同步结果');
+      pendingMerge = null;
 
+      if (!identical(vault.document, repository.document)) {
+        checkpoint.restore(repository.document);
+        repository.invalidateIndex();
+        return stale();
+      }
       if (!saved) {
         checkpoint.restore(repository.document);
         repository.invalidateIndex();
-      }
-      if (!saved && identical(vault.document, repository.document)) {
         repository.upsertSource(
           account.copyWith(
             status: SyncStatus.failed,
@@ -349,14 +389,27 @@ class SyncEngine {
       final needsLogin =
           e is FetchException &&
           (e.kind == FetchErrorKind.forbidden || e.kind == FetchErrorKind.auth);
+      final rollback = pendingMerge;
+      pendingMerge = null;
+      if (rollback != null) {
+        rollback.restore(repository.document);
+        repository.invalidateIndex();
+      }
       if (identical(vault.document, repository.document)) {
+        final statusCheckpoint = SyncDocumentCheckpoint.capture(
+          repository.document,
+        );
         repository.upsertSource(
           account.copyWith(
             status: needsLogin ? SyncStatus.authRequired : SyncStatus.failed,
             lastError: message,
           ),
         );
-        await _saveOrWarn([], context: '保存失败状态');
+        final saved = await _saveOrWarn([], context: '保存失败状态');
+        if (!saved || !identical(vault.document, repository.document)) {
+          statusCheckpoint.restore(repository.document);
+          repository.invalidateIndex();
+        }
       }
       return SourceSyncResult(
         sourceId: account.id,
@@ -375,9 +428,7 @@ class SyncEngine {
     Semester? semester,
     CaptchaPrompt? onCaptcha,
     void Function(SyncProgress)? onProgress,
-
-    /// true = 全量（遍历历史学期），false = 轻量（只抓当前学期）。
-    bool full = true,
+    SyncScope scope = SyncScope.full,
   }) async {
     // 每轮同步换一组随机浏览器标识。
     //
@@ -398,7 +449,7 @@ class SyncEngine {
     }
 
     final targets = repository.document.sources
-        .where((s) => s.enabled)
+        .where((s) => s.enabled && scope.includes(s.kind))
         .toList();
     if (targets.isEmpty) return SyncOutcome(const []);
 
@@ -406,6 +457,7 @@ class SyncEngine {
     final results = <SourceSyncResult>[];
     try {
       for (var i = 0; i < targets.length; i++) {
+        if (!identical(vault.document, repository.document)) break;
         final result = await syncSource(
           targets[i],
           semester: semester,
@@ -414,7 +466,7 @@ class SyncEngine {
           onProgress: onProgress,
           index: i,
           total: targets.length,
-          full: full,
+          scope: scope,
         );
         results.add(result);
         if (!identical(vault.document, repository.document)) break;
@@ -424,8 +476,12 @@ class SyncEngine {
       if (identical(vault.document, repository.document)) {
         final doc = vault.document;
         if (doc != null) {
+          final previousCampus = doc.campus;
           doc.campus = doc.campus.copyWith(cookies: session.jar.toJson());
-          await _saveOrWarn([], context: '保存会话');
+          final saved = await _saveOrWarn([], context: '保存会话');
+          if (!saved && identical(vault.document, repository.document)) {
+            doc.campus = previousCampus;
+          }
         }
       }
       session.close();

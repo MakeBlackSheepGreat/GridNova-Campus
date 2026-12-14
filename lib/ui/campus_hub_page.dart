@@ -2,7 +2,7 @@
 ///
 /// 原来这一格是「数据源」，但它本质是配置页，和「设置」同类。
 /// 数据源已移到设置页的二级页面，这里改放不需要登录就能看的内容：
-/// 校历、校园地图、常用链接。
+/// 校历、常用链接。
 ///
 /// 这些内容即使没登录、没同步也能用，所以不依赖 AppState 的业务数据。
 library;
@@ -34,13 +34,6 @@ _campusLinks = [
   // 但上面已经有一个「查看完整校历」的内置入口，两者在同一个分组里
   // 上下紧挨着，用户看到的是两个「校历」，点进去一个在应用内、一个
   // 跳到浏览器。删掉外链这条，内置的覆盖了同样的信息且能交互。
-  (
-    title: '校园地图',
-    subtitle: '查看校区分布与楼栋位置',
-    icon: Icons.map_outlined,
-    url: 'https://gis.swust.edu.cn/',
-    intranet: false,
-  ),
   (
     title: '新教务系统',
     subtitle: '正方 jwglxt · 课表 / 成绩 / 考试',
@@ -196,82 +189,148 @@ class CampusHubPage extends StatelessWidget {
     final result = await showDialog<AppSettings>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('管理综合页入口'),
-          content: SizedBox(
-            width: 420,
-            height: 390,
-            child: Column(
-              children: [
-                const Text('拖动排序，固定常用入口，或隐藏暂时不用的内容。'),
-                const SizedBox(height: 8),
-                Expanded(
-                  child: ReorderableListView.builder(
-                    itemCount: ordered.length,
-                    onReorder: (oldIndex, newIndex) {
-                      setDialogState(() {
-                        if (newIndex > oldIndex) newIndex--;
-                        final item = ordered.removeAt(oldIndex);
-                        ordered.insert(newIndex, item);
-                      });
-                    },
-                    itemBuilder: (context, index) {
-                      final id = ordered[index];
-                      return ListTile(
-                        key: ValueKey(id),
-                        leading: const Icon(Icons.drag_handle_rounded),
-                        title: Text(labels[id]!),
-                        subtitle: Row(
-                          children: [
-                            TextButton(
-                              onPressed: () => setDialogState(() {
-                                if (!pinned.add(id)) pinned.remove(id);
-                              }),
-                              child: Text(pinned.contains(id) ? '已固定' : '固定'),
-                            ),
-                            TextButton(
-                              onPressed: () => setDialogState(() {
-                                if (!hidden.add(id)) hidden.remove(id);
-                              }),
-                              child: Text(hidden.contains(id) ? '已隐藏' : '显示'),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            insetPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 12,
+            ),
+            titlePadding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+            title: const Text('管理综合页入口'),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+            actionsPadding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
+            content: SizedBox(
+              width: 420,
+              height: 310,
+              child: ReorderableListView.builder(
+                header: Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
+                  child: Text(
+                    '拖动左侧手柄排序，点图钉固定入口，点眼睛切换显示。',
+                    style: AppTheme.caption,
                   ),
                 ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => setDialogState(() {
-                ordered
-                  ..clear()
-                  ..addAll(labels.keys);
-                hidden.clear();
-                pinned.clear();
-              }),
-              child: const Text('恢复默认'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('取消'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(
-                dialogContext,
-                settings.copyWith(
-                  hubItemOrder: ordered,
-                  hubHiddenItems: hidden.toList(),
-                  hubPinnedItems: pinned.toList(),
-                ),
+                buildDefaultDragHandles: false,
+                padding: EdgeInsets.zero,
+                itemCount: ordered.length,
+                onReorder: (oldIndex, newIndex) {
+                  setDialogState(() {
+                    if (newIndex > oldIndex) newIndex--;
+                    final item = ordered.removeAt(oldIndex);
+                    ordered.insert(newIndex, item);
+                  });
+                },
+                itemBuilder: (context, index) {
+                  final id = ordered[index];
+                  final isPinned = pinned.contains(id);
+                  final isHidden = hidden.contains(id);
+                  return Column(
+                    key: ValueKey(id),
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          Semantics(
+                            button: true,
+                            label: '拖动排序 ${labels[id]}',
+                            child: ReorderableDragStartListener(
+                              index: index,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 12,
+                                ),
+                                child: Icon(
+                                  Icons.drag_handle_rounded,
+                                  size: 20,
+                                  color: AppTheme.textTertiary,
+                                ),
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              labels[id]!,
+                              // 标题可换行：窄屏或大字号下不截断。
+                              softWrap: true,
+                              style: AppTheme.body.copyWith(
+                                fontSize: 14,
+                                height: 1.35,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            iconSize: 20,
+                            tooltip: isPinned ? '取消固定' : '固定',
+                            onPressed: () => setDialogState(() {
+                              if (!pinned.add(id)) pinned.remove(id);
+                            }),
+                            icon: Icon(
+                              isPinned
+                                  ? Icons.push_pin
+                                  : Icons.push_pin_outlined,
+                              color: isPinned
+                                  ? AppTheme.accent
+                                  : AppTheme.textTertiary,
+                            ),
+                          ),
+                          IconButton(
+                            iconSize: 20,
+                            tooltip: isHidden ? '显示入口' : '隐藏入口',
+                            onPressed: () => setDialogState(() {
+                              if (!hidden.add(id)) hidden.remove(id);
+                            }),
+                            icon: Icon(
+                              isHidden
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                              color: isHidden
+                                  ? AppTheme.textTertiary
+                                  : AppTheme.accent,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (index < ordered.length - 1)
+                        Divider(
+                          height: 1,
+                          thickness: 0.5,
+                          color: AppTheme.outline,
+                        ),
+                    ],
+                  );
+                },
               ),
-              child: const Text('保存'),
             ),
-          ],
-        ),
+            actions: [
+              TextButton(
+                onPressed: () => setDialogState(() {
+                  ordered
+                    ..clear()
+                    ..addAll(labels.keys);
+                  hidden.clear();
+                  pinned.clear();
+                }),
+                child: const Text('恢复默认'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('取消'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(
+                  dialogContext,
+                  settings.copyWith(
+                    hubItemOrder: ordered,
+                    hubHiddenItems: hidden.toList(),
+                    hubPinnedItems: pinned.toList(),
+                  ),
+                ),
+                child: const Text('保存'),
+              ),
+            ],
+          );
+        },
       ),
     );
     if (result != null && context.mounted) {
@@ -841,8 +900,7 @@ class _AtrustBanner extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '校历和校园档案离线可用。教务系统需连接校园网或先登录 aTrust，'
-                  '校园地图会打开外部网站。',
+                  '校历和校园档案离线可用。教务系统需连接校园网或先登录 aTrust。',
                   style: AppTheme.caption.copyWith(
                     fontSize: 10.5,
                     height: 1.55,

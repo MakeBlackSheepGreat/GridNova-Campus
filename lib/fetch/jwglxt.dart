@@ -121,7 +121,7 @@ class JwglxtAdapter implements AcademicAdapter {
   Future<FetchBundle> fetchAll(
     FetchContext ctx, {
     Semester? semester,
-    bool full = true,
+    SyncScope scope = SyncScope.full,
   }) async {
     final bundle = FetchBundle();
     final base = ctx.account.baseUrl.replaceAll(RegExp(r'/+$'), '');
@@ -130,33 +130,42 @@ class JwglxtAdapter implements AcademicAdapter {
     ctx.report(0.1, '读取当前学期');
     final term = await _resolveTerm(ctx, base, semester);
 
-    // 校历：拿各学期的真实开学日。
-    // 拿不到就退回 _guessSemester 的推算值，不影响主流程。
-    ctx.report(0.15, '读取校历');
-    final calendar = await _fetchCalendar(ctx, base, now);
-    if (calendar.isNotEmpty) _calendar = calendar;
+    if (scope == SyncScope.grades) {
+      ctx.report(0.5, '读取成绩');
+      return _fetchGrades(ctx, base, term, now, semester);
+    }
+    if (scope == SyncScope.exams) {
+      ctx.report(0.5, '读取本学期考试安排');
+      return _fetchExams(ctx, base, term, now, semester, currentOnly: true);
+    }
+    if (scope == SyncScope.full) {
+      // 校历：拿各学期的真实开学日。
+      // 拿不到就退回 _guessSemester 的推算值，不影响主流程。
+      ctx.report(0.15, '读取校历');
+      final calendar = await _fetchCalendar(ctx, base, now);
+      if (calendar.isNotEmpty) _calendar = calendar;
 
-    // 学籍
-    try {
-      ctx.report(0.2, '读取学籍信息');
-      final profile = await _fetchProfile(ctx, base, now);
-      if (profile != null) {
-        bundle.merge(FetchBundle(profile: profile));
+      // 学籍
+      try {
+        ctx.report(0.2, '读取学籍信息');
+        final profile = await _fetchProfile(ctx, base, now);
+        if (profile != null) {
+          bundle.merge(FetchBundle(profile: profile));
+        }
+      } catch (e) {
+        bundle.addWarning('学籍信息未取到：${_msg(e)}');
       }
-    } catch (e) {
-      bundle.addWarning('学籍信息未取到：${_msg(e)}');
-    }
 
-    // 培养方案（学业情况）：拿全部课程与学分要求
-    try {
-      ctx.report(0.3, '读取培养方案');
-      final plan = await _fetchPlan(ctx, base, bundle.profile);
-      bundle.planRequirements.addAll(plan.$1);
-      bundle.planCourses.addAll(plan.$2);
-    } catch (e) {
-      bundle.addWarning('培养方案未取到：${_msg(e)}');
+      // 培养方案（学业情况）：拿全部课程与学分要求
+      try {
+        ctx.report(0.3, '读取培养方案');
+        final plan = await _fetchPlan(ctx, base, bundle.profile);
+        bundle.planRequirements.addAll(plan.$1);
+        bundle.planCourses.addAll(plan.$2);
+      } catch (e) {
+        bundle.addWarning('培养方案未取到：${_msg(e)}');
+      }
     }
-
     // 课表：遍历所有可选学期，把历史课表也抓回来。
     //
     // 正方课表页的学年/学期是两个下拉，笛卡尔积就是全部可查学期。
@@ -166,8 +175,10 @@ class JwglxtAdapter implements AcademicAdapter {
       // 课表接口只返回 JSON，页面里没有学年/学期下拉，
       // 所以按入学年份到当前年份枚举。
       //
-      // full = false（轻量同步）时只抓当前学期，省掉 6~8 次请求。
-      final terms = full ? _enumerateTerms(term, ctx, now) : [term];
+      // 日常同步只取当前学期。
+      final terms = scope == SyncScope.full
+          ? _enumerateTerms(term, ctx, now)
+          : [term];
       var done = 0;
       for (final t in terms) {
         done++;
@@ -186,19 +197,27 @@ class JwglxtAdapter implements AcademicAdapter {
       bundle.addWarning('课表未取到：${_msg(e)}');
     }
 
-    // 成绩
-    try {
-      ctx.report(0.65, '读取成绩');
-      final g = await _fetchGrades(ctx, base, term, now, semester);
-      bundle.merge(g);
-    } catch (e) {
-      bundle.addWarning('成绩未取到：${_msg(e)}');
+    if (scope == SyncScope.full) {
+      // 成绩
+      try {
+        ctx.report(0.65, '读取成绩');
+        final g = await _fetchGrades(ctx, base, term, now, semester);
+        bundle.merge(g);
+      } catch (e) {
+        bundle.addWarning('成绩未取到：${_msg(e)}');
+      }
     }
-
     // 考试
     try {
       ctx.report(0.85, '读取考试安排');
-      final ex = await _fetchExams(ctx, base, term, now, semester);
+      final ex = await _fetchExams(
+        ctx,
+        base,
+        term,
+        now,
+        semester,
+        currentOnly: scope != SyncScope.full,
+      );
       bundle.merge(ex);
     } catch (e) {
       bundle.addWarning('考试安排未取到：${_msg(e)}');
@@ -1190,7 +1209,14 @@ class JwglxtAdapter implements AcademicAdapter {
       'semesters': grades.map((g) => g.semesterId).toSet().toList(),
     });
 
-    if (grades.isEmpty) return FetchBundle();
+    if (grades.isEmpty) {
+      if (json is Map &&
+          json['items'] is List &&
+          (json['items'] as List).isEmpty) {
+        return FetchBundle(confirmedEmpty: true);
+      }
+      throw FetchException('未识别成绩数据', kind: FetchErrorKind.layout);
+    }
 
     final semIds = grades.map((g) => g.semesterId).toSet();
     return FetchBundle(
@@ -1254,8 +1280,9 @@ class JwglxtAdapter implements AcademicAdapter {
     String base,
     (String, String) term,
     DateTime now,
-    Semester? semester,
-  ) async {
+    Semester? semester, {
+    required bool currentOnly,
+  }) async {
     final fallbackSemId =
         semester?.id ??
         '${term.$1}-${int.parse(term.$1) + 1}-${_xqmToSemesterIndex(int.parse(term.$2))}';
@@ -1267,7 +1294,7 @@ class JwglxtAdapter implements AcademicAdapter {
     // 模块号在不同部署下不一致（N358105 / N105515），两个都试一遍。
     final attempts = <(String, String)>[
       (term.$1, term.$2),
-      (term.$1, term.$2 == '3' ? '12' : '3'),
+      if (!currentOnly) (term.$1, term.$2 == '3' ? '12' : '3'),
     ];
     final mods = [_modExams, _modExamsAlt];
 
@@ -1437,7 +1464,14 @@ class JwglxtAdapter implements AcademicAdapter {
       ...report,
     });
 
-    if (exams.isEmpty) return FetchBundle();
+    if (exams.isEmpty) {
+      if (json is Map &&
+          json['items'] is List &&
+          (json['items'] as List).isEmpty) {
+        return FetchBundle(confirmedEmpty: true);
+      }
+      throw FetchException('未识别考试数据', kind: FetchErrorKind.layout);
+    }
 
     final semIds = exams.map((e) => e.semesterId).toSet();
     return FetchBundle(

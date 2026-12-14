@@ -39,7 +39,18 @@ class SettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
+    final state = context.read<AppState>();
+    context.select(
+      (AppState s) => (
+        s.settings,
+        s.profile,
+        s.campus.phone,
+        s.isAuthenticated,
+        s.needsReauthentication,
+        s.lastSuccessfulSyncAt,
+        s.openCount,
+      ),
+    );
     final settings = state.repository?.document.settings ?? const AppSettings();
 
     return ListView(
@@ -58,11 +69,16 @@ class SettingsPage extends StatelessWidget {
         // 注意不能放进下面的 profile 判空块——那是学籍信息，
         // 首次使用还没同步过时为空，账号入口会跟着消失。
         const SectionLabel('账号与同步'),
+        // 账号入口和下面的学籍信息属于同一件事（「我」是谁），
+        // 共用一个卡片、用内部的分隔线切开。之前是两张独立卡片且中间
+        // 没有间距，滚动时看着像两块贴在一起的砖。
         _Card(
           children: [
             _Tile(
               icon: Icons.hub_outlined,
-              title: state.profile.name?.isNotEmpty == true
+              title: state.needsReauthentication
+                  ? '需重新验证手机号'
+                  : state.profile.name?.isNotEmpty == true
                   ? state.profile.name!
                   : (state.isAuthenticated ? '已登录' : '未登录'),
               subtitle: _syncSubtitle(state),
@@ -70,26 +86,33 @@ class SettingsPage extends StatelessWidget {
                 MaterialPageRoute<void>(builder: (_) => const SourcesPage()),
               ),
             ),
+
+            // 学业信息
+            if (!state.profile.isEmpty) ...[
+              _Divider(),
+              Padding(
+                // 和 _Tile / _Divider 用同一套 16 的左右内边距；
+                // 之前 InfoRow 直接贴着卡片边缘，字看起来是「挤」出去的。
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (state.profile.name != null)
+                      InfoRow(label: '姓名', value: state.profile.name!),
+                    if (state.profile.studentNo != null)
+                      InfoRow(label: '学号', value: state.profile.studentNo!),
+                    if (state.profile.college != null)
+                      InfoRow(label: '学院', value: state.profile.college!),
+                    if (state.profile.major != null)
+                      InfoRow(label: '专业', value: state.profile.major!),
+                    if (state.profile.className != null)
+                      InfoRow(label: '班级', value: state.profile.className!),
+                  ],
+                ),
+              ),
+            ],
           ],
         ),
-
-        // 学业信息
-        if (!state.profile.isEmpty) ...[
-          _Card(
-            children: [
-              if (state.profile.name != null)
-                InfoRow(label: '姓名', value: state.profile.name!),
-              if (state.profile.studentNo != null)
-                InfoRow(label: '学号', value: state.profile.studentNo!),
-              if (state.profile.college != null)
-                InfoRow(label: '学院', value: state.profile.college!),
-              if (state.profile.major != null)
-                InfoRow(label: '专业', value: state.profile.major!),
-              if (state.profile.className != null)
-                InfoRow(label: '班级', value: state.profile.className!),
-            ],
-          ),
-        ],
 
         // 学期配置（当前学期/开学日期/总周数/当前周）已移到
         // 课表页设置里——它直接决定课表怎么排，和课表是一体的。
@@ -101,6 +124,9 @@ class SettingsPage extends StatelessWidget {
         // 开关得先猜它归哪类。
         //
         // 现在按性质拆开：外观只管视觉，交互/通知/AI 各归各位。
+        //
+        // 分组名下面的所有条目共用一个卡片（用分隔线切开）。之前「全局字号」
+        // 和「手势与触感」是两张卡片、中间没有间距，贴成一条缝。
         const SectionLabel('外观与交互'),
         _Card(
           children: [
@@ -139,58 +165,13 @@ class SettingsPage extends StatelessWidget {
               onTap: () => showMotionPage(context),
             ),
             _Divider(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.format_size_rounded,
-                        size: 19,
-                        color: AppTheme.textSecondary,
-                      ),
-                      const SizedBox(width: 14),
-                      Text('全局字号', style: AppTheme.body.copyWith(fontSize: 14)),
-                      const Spacer(),
-                      Text(
-                        '${(settings.fontScale * 100).round()}%',
-                        style: AppTheme.body.copyWith(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.accent,
-                        ),
-                      ),
-                    ],
-                  ),
-                  SliderTheme(
-                    data: SliderTheme.of(context).copyWith(
-                      trackHeight: 3,
-                      thumbShape: const RoundSliderThumbShape(
-                        enabledThumbRadius: 7,
-                      ),
-                      overlayShape: const RoundSliderOverlayShape(
-                        overlayRadius: 14,
-                      ),
-                    ),
-                    child: Slider(
-                      value: settings.fontScale.clamp(0.85, 1.30),
-                      min: 0.85,
-                      max: 1.30,
-                      divisions: 9,
-                      onChanged: (v) => state.updateAppearance(fontScale: v),
-                    ),
-                  ),
-                ],
-              ),
+            _FontScaleRow(
+              value: settings.fontScale,
+              onChanged: (v) => state.updateAppearance(fontScale: v),
             ),
-          ],
-        ),
 
-        // ── 交互：手势、点击响应、动效 ────────────────────
-        _Card(
-          children: [
+            // ── 交互：手势、点击响应、动效 ────────────────────
+            _Divider(),
             _Tile(
               icon: Icons.touch_app_outlined,
               // 动效和玻璃搬走之后，这页只剩手势行为和触感。
@@ -214,6 +195,8 @@ class SettingsPage extends StatelessWidget {
         // 培养方案单独放一页：课程表按学期铺开，几十门课，塞进设置页会
         // 把这一屏撑爆。这里只放入口，显示专业名和课程数。
         const SectionLabel('课表与通知'),
+        // 培养方案和提醒同属这一组，共用一张卡片：之前两张卡上下紧贴，
+        // 还各自带一组内边距，看起来像被压扁的双层抽屉。
         _Card(
           children: [
             _Tile(
@@ -224,12 +207,9 @@ class SettingsPage extends StatelessWidget {
                 context,
               ).push(MaterialPageRoute<void>(builder: (_) => const PlanPage())),
             ),
-          ],
-        ),
 
-        // ── 通知 ──────────────────────────────────────────
-        _Card(
-          children: [
+            // ── 通知 ──────────────────────────────────────────
+            _Divider(),
             _Tile(
               icon: Icons.notifications_none_rounded,
               title: '提醒',
@@ -387,6 +367,13 @@ class SettingsPage extends StatelessWidget {
             ),
           ],
         ),
+        const SizedBox(height: 18),
+        Center(
+          child: Text(
+            '本机累计打开 ${state.openCount} 次',
+            style: AppTheme.caption.copyWith(color: AppTheme.textTertiary),
+          ),
+        ),
       ],
     );
   }
@@ -398,13 +385,8 @@ class SettingsPage extends StatelessWidget {
         ? '${phone.substring(0, 3)}****${phone.substring(phone.length - 4)}'
         : phone;
 
-    final times = state.sources
-        .map((s) => s.lastSyncAt)
-        .whereType<DateTime>()
-        .toList();
-    if (times.isEmpty) return '$masked · 尚未同步';
-    times.sort((a, b) => b.compareTo(a));
-    final d = times.first;
+    final d = state.lastSuccessfulSyncAt;
+    if (d == null) return masked.isEmpty ? '暂无成功同步记录' : '$masked · 暂无成功同步记录';
     final diff = DateTime.now().difference(d);
     final ago = diff.inMinutes < 1
         ? '刚刚'
@@ -413,7 +395,7 @@ class SettingsPage extends StatelessWidget {
         : diff.inDays < 1
         ? '${diff.inHours} 小时前'
         : '${diff.inDays} 天前';
-    return '$masked · 上次同步 $ago';
+    return '${masked.isEmpty ? '' : '$masked · '}上次同步成功 $ago';
   }
 
   /// 明暗模式的中文名。
@@ -427,7 +409,7 @@ class SettingsPage extends StatelessWidget {
     if (plan == null) return '$major · 暂无官方方案';
     final v = plan.version;
     final n = plan.allCourses.length;
-    return v == null ? '$major · $n 门课' : '$major · $v 版 · $n 门课';
+    return v == null ? '$major · $n 条课程记录' : '$major · $v 版 · $n 条课程记录';
   }
 
   String _themeLabel(String mode) => switch (mode) {
@@ -753,7 +735,8 @@ class _Tile extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
+        // 与 _Divider 的 16 indent 对齐，卡片内所有行共用同一套内边距。
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
           children: [
             Icon(
@@ -768,20 +751,25 @@ class _Tile extends StatelessWidget {
                 children: [
                   Text(
                     title,
+                    // 窄屏 + 大字号时允许标题换行，不截断。
+                    softWrap: true,
                     style: AppTheme.body.copyWith(
                       fontSize: 14,
+                      height: 1.35,
                       color: danger ? AppTheme.danger : AppTheme.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
+                    // 不再限制 2 行：副标题本来就长，限制行数会把关键信息
+                    // （绑定方式、同步状态）截掉，反而更难读。
+                    softWrap: true,
                     style: AppTheme.caption.copyWith(
                       fontSize: 10.5,
+                      height: 1.45,
                       color: AppTheme.textTertiary,
                     ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ],
               ),
@@ -795,6 +783,70 @@ class _Tile extends StatelessWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// 全局字号滑块。
+///
+/// 标签行用 Expanded 包住文字：窄屏把系统字号调大之后，
+/// 固定的 Spacer 布局会把百分比挤出屏幕，改成可换行的弹性布局。
+class _FontScaleRow extends StatelessWidget {
+  const _FontScaleRow({required this.value, required this.onChanged});
+
+  final double value;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.format_size_rounded,
+                size: 19,
+                color: AppTheme.textSecondary,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  '全局字号',
+                  softWrap: true,
+                  style: AppTheme.body.copyWith(fontSize: 14, height: 1.35),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '${(value * 100).round()}%',
+                style: AppTheme.body.copyWith(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.accent,
+                ),
+              ),
+            ],
+          ),
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              trackHeight: 3,
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+              overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+            ),
+            child: Slider(
+              value: value.clamp(0.85, 1.30),
+              min: 0.85,
+              max: 1.30,
+              divisions: 9,
+              onChanged: onChanged,
+            ),
+          ),
+        ],
       ),
     );
   }

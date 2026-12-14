@@ -6,8 +6,30 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../data/course_location.dart';
 import '../data/models.dart';
 import 'theme.dart';
+
+// 短房号按实际字宽缩放，先加省略号会让 FittedBox 拿到已经截断的文字。
+class _RoomLabel extends StatelessWidget {
+  const _RoomLabel(this.text, this.style);
+
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = Text(
+      text,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.ellipsis,
+      style: style,
+    );
+    if (text.runes.length > 11) return label;
+    return FittedBox(fit: BoxFit.scaleDown, child: label);
+  }
+}
 
 class StackedBlock extends StatelessWidget {
   const StackedBlock({
@@ -166,6 +188,7 @@ class MiniBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = CourseColors(colorForSeed(course.colorSeed));
+    final place = session.compactLocation;
     return Container(
       decoration: BoxDecoration(
         border: showDivider
@@ -193,14 +216,10 @@ class MiniBlock extends StatelessWidget {
               color: colors.text,
             ),
           ),
-          if (showLocation &&
-              session.location != null &&
-              session.location!.isNotEmpty)
-            Text(
-              '@${session.location!}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
+          if (showLocation && place != null && place.isNotEmpty)
+            _RoomLabel(
+              '@$place',
+              TextStyle(
                 fontSize: locationFontSize,
                 height: 1.2,
                 color: colors.text,
@@ -289,17 +308,16 @@ class CourseBlock extends StatelessWidget {
                     // ── 显示优先级：地点 > 课程名 ──────────────────
                     //
                     // 地点决定「去哪上课」，缺了没法上；课程名能猜，地点不能猜。
-                    //   1. 地点独占一行，字号按宽度反推，保证整条放得下
+                    //   1. 地点独占一行，短教室号优先完整显示
                     //   2. 剩下的高度全给课程名
                     //   3. 实验项目（topic）不在格子里显示，只在详情弹窗给
                     // 文本可用宽度。扣掉左右 padding（4 + 2）再留 2px 余量。
                     final usable = constraints.maxWidth - 8;
 
+                    final place = session.compactLocation;
                     final hasLoc =
-                        showLocation &&
-                        session.location != null &&
-                        session.location!.isNotEmpty;
-                    final locText = hasLoc ? '@${session.location!}' : '';
+                        showLocation && place != null && place.isNotEmpty;
+                    final locText = hasLoc ? '@$place' : '';
 
                     // 按字符宽度反推字号。
                     //
@@ -321,14 +339,7 @@ class CourseBlock extends StatelessWidget {
                       return (usable / units).clamp(minSize, maxSize);
                     }
 
-                    // 地点字号：下限 6.5，保证长地点（如「@东6教学楼E5-07
-                    // 软件项目开发与实践实验室」）也能一行放全。
-                    // 不换行、不省略——地点是必须看全的信息。
-                    // 地点字号的下限跟随用户设置，不再写死 6.5。
-                    //
-                    // 之前写死 6.5，用户把地点字号调到 7 以下时会被强制
-                    // 拉回 6.5，看起来「调小到一定程度就不变了」；
-                    // 加上 FittedBox 的缩放，小字号时内容会缩到看不清。
+                    // 只做有限缩放，过长的地点可在课程详情查看。
                     final locSize = hasLoc
                         ? fitFontSize(
                             locText,
@@ -416,11 +427,9 @@ class CourseBlock extends StatelessWidget {
                             ),
                           ),
                           if (showLoc && !locationOnOwnLine)
-                            Text(
-                              ' $locText',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
+                            _RoomLabel(
+                              locText,
+                              TextStyle(
                                 fontSize: nameSize * 0.85,
                                 height: 1.25,
                                 color: colors.text,
@@ -428,26 +437,16 @@ class CourseBlock extends StatelessWidget {
                             ),
                           if (showLoc && locationOnOwnLine) ...[
                             const SizedBox(height: 2),
-                            // 地点强制单行，用 FittedBox 兜底缩放。
-                            //
-                            // fitFontSize 只是估算，字体度量、字距、
-                            // 系统字体缩放都会让实际宽度和估算有偏差。
-                            // FittedBox 保证「无论如何都在一行里放全」，
-                            // 既不截断也不换行。
+                            // 限制缩放幅度，短教室号完整显示，长地点保留可读字号。
                             SizedBox(
                               width: double.infinity,
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.center,
-                                child: Text(
-                                  locText,
-                                  maxLines: 1,
-                                  softWrap: false,
-                                  style: TextStyle(
-                                    fontSize: locSize,
-                                    height: 1.25,
-                                    color: colors.text,
-                                  ),
+                              height: locSize * 1.3,
+                              child: _RoomLabel(
+                                locText,
+                                TextStyle(
+                                  fontSize: locSize,
+                                  height: 1.25,
+                                  color: colors.text,
                                 ),
                               ),
                             ),

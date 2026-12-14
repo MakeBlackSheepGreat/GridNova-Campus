@@ -63,6 +63,7 @@ object ReminderScheduler {
         val registeredIds: Set<Int>,
         val lastUpdatedAtMillis: Long,
         val failureReason: String?,
+        val valid: Boolean = true,
     )
 
     private data class RegistrationResult(
@@ -80,6 +81,21 @@ object ReminderScheduler {
             val body = intent.getStringExtra("body") ?: ""
             val subText = intent.getStringExtra("subText")
             val id = intent.getIntExtra("id", 0)
+
+            // A broadcast can be delivered again or can already be stale after
+            // a reschedule. Only consume ids that are still registered in the
+            // active window; otherwise a duplicate broadcast would show the
+            // same notification twice. If the payload itself is unreadable,
+            // keep delivering so a corrupted state file cannot lose alarms.
+            val state = loadPayload(context)
+            val active = ReminderQueue.acceptsTrigger(
+                state.candidates, state.registeredIds, id, WINDOW,
+                triggerAtMillis = if (intent.hasExtra("triggerAt")) intent.getLongExtra("triggerAt", 0L) else null,
+            )
+            if (state.valid && !active) {
+                android.util.Log.i("GridNova", "Ignoring stale or duplicate reminder $id")
+                return
+            }
 
             try {
                 NotifyChannels.ensure(context)
@@ -127,6 +143,7 @@ object ReminderScheduler {
         val state = loadPayload(context)
         val advanced = ReminderQueue.advance(
             state.candidates, state.registeredIds, id,
+            nowMillis = System.currentTimeMillis(),
         )
             ?: return
         val stillRegistered = state.registeredIds - id
@@ -161,9 +178,20 @@ object ReminderScheduler {
             try {
                 if (canExact) {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        am.setExactAndAllowWhileIdle(
-                            AlarmManager.RTC_WAKEUP, r.triggerAtMillis, pi
-                        )
+                        try {
+                            am.setExactAndAllowWhileIdle(
+                                AlarmManager.RTC_WAKEUP, r.triggerAtMillis, pi
+                            )
+                        } catch (e: SecurityException) {
+                            // Exact-alarm access may be revoked between the
+                            // capability check and this call. Fall back to the
+                            // inexact idle-safe alarm that is still permitted
+                            // instead of dropping this and later reminders.
+                            failureReason = "alarm_registration_denied"
+                            am.setAndAllowWhileIdle(
+                                AlarmManager.RTC_WAKEUP, r.triggerAtMillis, pi
+                            )
+                        }
                     } else {
                         am.setExact(AlarmManager.RTC_WAKEUP, r.triggerAtMillis, pi)
                     }
@@ -223,6 +251,7 @@ object ReminderScheduler {
     private fun pendingIntent(context: Context, r: Reminder): PendingIntent {
         val intent = Intent(context, Receiver::class.java).apply {
             putExtra("id", r.id)
+            putExtra("triggerAt", r.triggerAtMillis)
             putExtra("channel", r.channel)
             putExtra("title", r.title)
             putExtra("body", r.body)
@@ -305,7 +334,7 @@ object ReminderScheduler {
                     )
                 }
                 QueueState(candidates, candidates.take(WINDOW).map { it.id }.toSet(), 0L, "legacy_payload")
-            }.getOrDefault(QueueState(emptyList(), emptySet(), 0L, "invalid_payload"))
+            }.getOrDefault(QueueState(emptyList(), emptySet(), 0L, "invalid_payload", valid = false))
         }
     }
 

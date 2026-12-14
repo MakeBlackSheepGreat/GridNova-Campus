@@ -181,7 +181,23 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
+    final state = context.read<AppState>();
+    context.select(
+      (AppState s) => (
+        s.glassEffect,
+        s.glassBlur,
+        s.glassOpacity,
+        s.showAiOrb,
+        s.immersive,
+        s.browsing.segment,
+        s.browsing.tab,
+        s.animationSpeed,
+        s.profile.name,
+        s.profile.className,
+        s.profile.major,
+      ),
+    );
+    _tab = state.browsing.tab;
     final bp = Breakpoint.of(context);
 
     // 内容区（不含底栏）
@@ -201,8 +217,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               children: [
                 IndexedStack(
                   index: _tab,
-                  children: [
-                    const TimetablePage(),
+                  children: const [
+                    TimetablePage(),
                     GradesPage(),
                     CampusHubPage(),
                     SettingsPage(),
@@ -234,8 +250,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               16,
               0,
               16,
-              // 底部抬起：手势条高度 + 6，留一点悬浮感但不浪费空间
-              MediaQuery.paddingOf(context).bottom + 6,
+              MediaQuery.paddingOf(context).bottom + kBottomNavGap,
             ),
             child: DecoratedBox(
               decoration: BoxDecoration(

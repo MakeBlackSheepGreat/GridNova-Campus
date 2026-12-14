@@ -27,6 +27,7 @@ Future<void> showSessionEditSheet(
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
+    useSafeArea: true,
     builder: (_) => _SessionEditSheet(course: course, session: session),
   );
 }
@@ -410,6 +411,7 @@ class _SessionEditSheetState extends State<_SessionEditSheet> {
             const _Label('地点'),
             TextField(
               controller: _loc,
+              scrollPadding: const EdgeInsets.only(bottom: 92),
               style: AppTheme.body.copyWith(fontSize: 13),
               decoration: InputDecoration(
                 isDense: true,

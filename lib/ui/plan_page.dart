@@ -67,7 +67,7 @@ class _Empty extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              '已内置 $total 份方案。其余学院还没抓到，详见 tools/swust_plans。',
+              '当前已内置 $total 份方案。',
               textAlign: TextAlign.center,
               style: AppTheme.caption.copyWith(color: AppTheme.textTertiary),
             ),
@@ -118,8 +118,9 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassContainer(
-      enabled: GlassContainer.blurSupported,
+    return GlassCard(
+      padding: EdgeInsets.zero,
+      radius: 16,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -135,15 +136,16 @@ class _Header extends StatelessWidget {
               style: AppTheme.caption.copyWith(color: AppTheme.textTertiary),
             ),
             const SizedBox(height: 12),
-            Row(
+            Wrap(
+              spacing: 24,
+              runSpacing: 8,
               children: [
-                _Stat(label: '课程', value: '${plan.allCourses.length} 门'),
-                const SizedBox(width: 24),
+                _Stat(label: '课程记录', value: '${plan.allCourses.length} 条'),
                 _Stat(
                   label: '总学分',
                   value: plan.totalCredits == null
                       ? '—'
-                      : plan.totalCredits!.toStringAsFixed(1),
+                      : _credit(plan.totalCredits!),
                 ),
               ],
             ),
@@ -185,60 +187,74 @@ class _SemesterBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final credits = courses.fold<double>(0, (s, c) => s + (c.credit ?? 0));
-    return GlassContainer(
-      enabled: GlassContainer.blurSupported,
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Text(
-                  '第 $term 学期',
-                  style: AppTheme.title.copyWith(fontSize: 15),
-                ),
-                const Spacer(),
-                Text(
-                  '${courses.length} 门 · ${credits.toStringAsFixed(1)} 学分',
-                  style: AppTheme.caption.copyWith(
-                    color: AppTheme.textTertiary,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            for (final c in courses)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        c.name,
-                        style: AppTheme.body.copyWith(fontSize: 13),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      c.credit == null
-                          ? '—'
-                          : c.credit!
-                                .toStringAsFixed(2)
-                                .replaceAll(RegExp(r'\.?0+$'), ''),
-                      style: AppTheme.caption.copyWith(
-                        color: AppTheme.textTertiary,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ],
-                ),
+    // 只合并显示同学期的同一课程，汇总仍按原始记录计算。
+    final groups = <(String?, String), List<DegreeCourse>>{};
+    for (final c in courses) {
+      final name = c.name
+          .replaceAll(RegExp(r'\s+'), '')
+          .replaceAll(RegExp('[—–－]'), '-');
+      (groups[(c.code, name)] ??= []).add(c);
+    }
+    return GlassCard(
+      radius: 16,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            children: [
+              Text('第 $term 学期', style: AppTheme.title.copyWith(fontSize: 15)),
+              Text(
+                '${courses.length} 条 · ${_credit(credits)} 学分',
+                style: AppTheme.caption.copyWith(color: AppTheme.textTertiary),
               ),
-          ],
-        ),
+            ],
+          ),
+          Divider(height: 20, color: AppTheme.outline),
+          for (final group in groups.values)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          group.first.name,
+                          style: AppTheme.body.copyWith(fontSize: 13),
+                        ),
+                        if (group.length > 1)
+                          Text(
+                            '原表 ${group.length} 条 · ${group.map((c) => '${_credit(c.credit)} 学分${c.hours == null ? '' : '（${c.hours} 学时）'}').join('、')}',
+                            style: AppTheme.caption.copyWith(
+                              color: AppTheme.textTertiary,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    group.length == 1 ? _credit(group.first.credit) : '待核对',
+                    style: AppTheme.caption.copyWith(
+                      color: group.length == 1
+                          ? AppTheme.textSecondary
+                          : AppTheme.accent,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }
 }
+
+String _credit(double? value) =>
+    value?.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '') ?? '—';

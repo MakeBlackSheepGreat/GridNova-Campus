@@ -213,6 +213,8 @@ jobs:
     # 留着它是因为它确实有价值：v4.11.1 那次它抓到了真机的屏幕尺寸差异。
     # 按需 `gh workflow run release.yml` 触发即可，别让它拖慢每次发版。
     if: github.event_name == 'workflow_dispatch'
+    env:
+      GRIDNOVA_DEVICE_ACCEPTANCE: "true"
     # 模拟器要 KVM，只有 ubuntu runner 有。
     #
     # ⚠️ 这条腿暂时**不阻塞发版**（continue-on-error）。原因写在下面的
@@ -248,7 +250,9 @@ jobs:
       #
       # 编译归编译、跑测试归跑测试，两者别抢同一段时间。
       - name: 预构建测试 APK
-        run: flutter build apk --debug --target-platform android-x64
+        run: |
+          flutter build apk --debug --target-platform android-x64 --dart-define=GRIDNOVA_DEVICE_ACCEPTANCE=true
+          test "$(apkanalyzer manifest application-id build/app/outputs/flutter-apk/app-debug.apk)" = cn.gridnova.campus.deviceAcceptance
       # 单元测试跑在 Dart VM 上，永远碰不到真实渲染管线。
       # 「玻璃顶栏黑乎乎」「切深色崩了」这类问题只有真跑起来才暴露。
       - name: 在模拟器上跑运行时测试
@@ -270,7 +274,7 @@ jobs:
           emulator-options: >-
             -no-snapshot-save -no-window -gpu swiftshader_indirect
             -noaudio -no-boot-anim -memory 4096 -no-metrics
-          script: flutter test integration_test/app_runtime_test.dart -d emulator-5554
+          script: flutter test integration_test/app_runtime_test.dart -d emulator-5554 --dart-define=GRIDNOVA_DEVICE_ACCEPTANCE=true
       # 失败时把 logcat 和界面留下，下次不用猜是模拟器挂了还是代码挂了。
       - name: 收集诊断
         if: failure()

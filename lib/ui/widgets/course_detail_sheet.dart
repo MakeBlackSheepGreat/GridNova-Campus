@@ -5,17 +5,12 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/campus_time.dart';
+import '../../data/course_location.dart';
 import '../../data/models.dart';
 import '../theme.dart';
 import 'empty_state.dart';
-
-Uri campusMapUri(String location) => Uri.https('uri.amap.com', '/search', {
-  'keyword': '西南科技大学 $location',
-  'city': '绵阳',
-});
 
 class CourseDetailSheet extends StatelessWidget {
   const CourseDetailSheet({
@@ -217,7 +212,6 @@ class CourseDetailSheet extends StatelessWidget {
               const SizedBox(height: 22),
 
               _DetailBlock(
-                mapLocation: session.location,
                 rows: [
                   (
                     Icons.schedule_rounded,
@@ -227,8 +221,9 @@ class CourseDetailSheet extends StatelessWidget {
                         ' · ${schedule.rangeOf(session.startSlot, session.endSlot)}',
                   ),
                   if (topic != null) (Icons.science_outlined, '内容', topic),
-                  if (session.location != null && session.location!.isNotEmpty)
-                    (Icons.place_outlined, '地点', session.location!),
+                  if (session.displayLocation != null &&
+                      session.displayLocation!.isNotEmpty)
+                    (Icons.place_outlined, '地点', session.displayLocation!),
                   if (session.teacher != null && session.teacher!.isNotEmpty)
                     (Icons.person_outline_rounded, '教师', session.teacher!),
                   (
@@ -412,28 +407,9 @@ class _Tag extends StatelessWidget {
 }
 
 class _DetailBlock extends StatelessWidget {
-  const _DetailBlock({required this.rows, this.mapLocation});
+  const _DetailBlock({required this.rows});
 
   final List<(IconData, String, String)> rows;
-  final String? mapLocation;
-
-  Future<void> _openMap(BuildContext context, String location) async {
-    final uri = campusMapUri(location);
-    try {
-      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (opened || !context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('无法打开地图，地点信息保留为：$location')));
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('无法打开地图，地点信息保留为：$location')));
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -446,15 +422,7 @@ class _DetailBlock extends StatelessWidget {
       child: Column(
         children: rows
             .map(
-              (r) => InfoRow(
-                icon: r.$1,
-                label: r.$2,
-                value: r.$3,
-                dense: true,
-                onTap: r.$2 == '地点' && mapLocation?.isNotEmpty == true
-                    ? () => _openMap(context, mapLocation!)
-                    : null,
-              ),
+              (r) => InfoRow(icon: r.$1, label: r.$2, value: r.$3, dense: true),
             )
             .toList(),
       ),
@@ -610,9 +578,9 @@ class _OtherSessionRow extends StatelessWidget {
                 Text(
                   [
                     schedule.rangeOf(session.startSlot, session.endSlot),
-                    if (session.location != null &&
-                        session.location!.isNotEmpty)
-                      session.location!,
+                    if (session.displayLocation != null &&
+                        session.displayLocation!.isNotEmpty)
+                      session.displayLocation!,
                     if (session.teacher != null && session.teacher!.isNotEmpty)
                       session.teacher!,
                   ].join(' · '),

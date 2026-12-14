@@ -101,7 +101,7 @@ class _AboutDialog extends StatelessWidget {
                   _Section(
                     title: '数据在哪',
                     body:
-                        '全部存在你的手机里。不上传、不同步云端、不采集任何使用数据。'
+                        '教务数据和打开次数仅保存在本机，不上传统计信息。'
                         '抓取时直连学校系统，不经过任何第三方服务器。',
                   ),
                   _Section(
@@ -115,8 +115,8 @@ class _AboutDialog extends StatelessWidget {
                   _Section(
                     title: '数据不是实时的',
                     body:
-                        '内容来自你上次点同步时的抓取结果。教务系统改了之后，'
-                        '需要再同步一次才会更新。以教务系统原始页面为准。',
+                        '首次登录同步全部数据，每周首次打开时自动更新本学期安排。'
+                        '也可以手动同步。请以教务系统原始页面为准。',
                   ),
                   _Section(
                     title: '免费与开源',

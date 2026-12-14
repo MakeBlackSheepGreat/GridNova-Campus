@@ -1,9 +1,9 @@
 name: gridnova_campus
-description: 格新校园 · 西南科技大学本地校园管理中心
+description: 格新校园 · 本地优先的校园日程与学习管理应用
 repository: https://github.com/MakeBlackSheepGreat/GridNova-Campus
 issue_tracker: https://github.com/MakeBlackSheepGreat/GridNova-Campus/issues
 publish_to: 'none'
-version: 5.0.0+97
+version: 5.0.1+98
 
 environment:
   sdk: ^3.11.0

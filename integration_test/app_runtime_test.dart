@@ -9,7 +9,7 @@
 /// 这个文件补的就是那一段：真的 runApp，真的布局，真的切 tab。
 ///
 /// 跑法：
-///   flutter test integration_test/app_runtime_test.dart -d <设备>
+///   pwsh -File tool/android_acceptance.ps1 -Device <设备>
 ///
 /// 不依赖本地模型（468MB 不适合每次 CI 都下）。模型链路另有
 /// `llm_inference_test.dart`，按需手动跑。
@@ -31,7 +31,7 @@ import 'device_acceptance_guard.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  requireDeviceAcceptanceBuild();
+  setUpAll(requireDeviceAcceptanceBuild);
 
   /// 等界面稳定。
   ///

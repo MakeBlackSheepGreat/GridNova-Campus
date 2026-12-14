@@ -29,10 +29,13 @@ library;
 import '../auth/unified_auth.dart';
 import '../core/campus_time.dart';
 import '../data/models.dart';
+import '../data/course_location.dart';
 import '../debug/debug_recorder.dart';
 import '../net/session.dart';
 import 'adapter.dart';
 import 'parsers.dart';
+
+export '../data/course_location.dart' show cleanLabPlace;
 
 class AexpAdapter implements AcademicAdapter {
   @override
@@ -108,7 +111,7 @@ class AexpAdapter implements AcademicAdapter {
   Future<FetchBundle> fetchAll(
     FetchContext ctx, {
     Semester? semester,
-    bool full = true,
+    SyncScope scope = SyncScope.full,
   }) async {
     final bundle = FetchBundle();
     final origin = _origin(ctx.account.baseUrl);
@@ -118,7 +121,9 @@ class AexpAdapter implements AcademicAdapter {
     );
     final baseSemId = semester?.id ?? _guessSemesterId();
     // 轻量同步只抓当前学期。
-    final terms = full ? _enumerateTerms(baseSemId) : [baseSemId];
+    final terms = scope == SyncScope.full
+        ? _enumerateTerms(baseSemId)
+        : [baseSemId];
 
     // 建立 AEXP 会话需要走完整的一串，缺一步 /teachn/ 就报「越权访问」：
     //
@@ -207,6 +212,7 @@ class AexpAdapter implements AcademicAdapter {
           throw FetchException('实验教务会话已失效（登录超时）', kind: FetchErrorKind.auth);
         }
         if (body.contains('越权访问')) {
+          bundle.addWarning('实验课表访问失败，已保留本地记录');
           // 越权通常是初始化没做好；把上下文写进报告便于定位。
           pages.add({
             'page': page,
@@ -218,6 +224,7 @@ class AexpAdapter implements AcademicAdapter {
           break;
         }
         if (!res.isOk) {
+          bundle.addWarning('实验课表请求失败，已保留本地记录');
           pages.add({
             'page': page,
             'url': uri.toString(),
@@ -232,6 +239,22 @@ class AexpAdapter implements AcademicAdapter {
         }
 
         final parsed = _parseTimetable(body, term, province);
+        if (parsed.$2.isEmpty) {
+          final table = parseHtml(body).querySelector('table.tablelist');
+          final headers =
+              table?.querySelectorAll('th').map((th) => th.text).join() ?? '';
+          final empty =
+              headers.contains('课程') &&
+              headers.contains('时间') &&
+              table!
+                  .querySelectorAll('td')
+                  .every(
+                    (td) =>
+                        td.text.trim().isEmpty ||
+                        RegExp(r'^(暂无数据|暂无记录|没有记录)$').hasMatch(td.text.trim()),
+                  );
+          if (!empty) bundle.addWarning('实验课表解析失败，已保留本地记录');
+        }
         var added = 0;
         for (final co in parsed.$1) {
           if (courses.putIfAbsent(co.id, () => co) == co) added++;
@@ -266,9 +289,7 @@ class AexpAdapter implements AcademicAdapter {
       },
     });
 
-    if (bundle.sessions.isEmpty) {
-      bundle.addWarning('本学期暂无实验安排（教务系统未排实验课）');
-    }
+    bundle.confirmedEmpty = bundle.sessions.isEmpty && bundle.warnings.isEmpty;
 
     // 只登记**真的抓到数据**的学期。
     //
@@ -416,7 +437,7 @@ class AexpAdapter implements AcademicAdapter {
             startSlot: slot.$2,
             endSlot: slot.$3,
             weeks: {slot.$4},
-            location: _cleanLabPlace(place),
+            location: cleanLabPlace(place),
             teacher: teacher.isEmpty ? null : teacher,
             // 实验项目名就是这次课的具体内容，弹窗里要单独显示。
             topic: project.isEmpty ? null : project,
@@ -429,35 +450,6 @@ class AexpAdapter implements AcademicAdapter {
 
     return (courses.values.toList(), sessions);
   }
-
-  /// 清洗实验课地点。
-  ///
-  /// 教务系统返回的是层层拼接的全称：
-  ///   `东区东9综合实验楼东区综合实验楼3-48微机原理及单片机技术实验室`
-  /// 课表格子只有几十像素宽，必须压成能看的形式：
-  ///   `东9 3-48`
-  /// 清洗实验课地点。
-  ///
-  /// 教务系统返回的是层层拼接的全称，例如：
-  ///   `东区东9综合实验楼东区综合实验楼3-48微机原理及单片机技术实验室`
-  /// 课表格子只有几十像素宽，必须压成能看的形式：`东9 3-48`
-  ///
-  /// ## 设计原则：不写死学校专有词
-  ///
-  /// 这套清洗逻辑要能给别人用，所以**不能出现「东区」「西区」这类
-  /// 只对某所学校成立的字符串**。改成三条通用规则：
-  ///
-  ///   1. **折叠重复片段**：教务系统普遍会把「XX楼」拼两次，
-  ///      这条与学校无关，用正则可以稳定识别。
-  ///   2. **提取结构化编号**：楼栋号（字母 + 数字）与房间号
-  ///      （`3-48` / `302`），这是全国教务系统的通用格式。
-  ///   3. **丢弃描述性后缀**：「XX实验室」「XX教室」对定位没有帮助，
-  ///      用户看楼栋和房间号就够了。
-  ///
-  /// 如果一条都匹配不到，退化为「截断」而不是硬造一个错的短名——
-  /// 宁可显示原文前 12 字，也不能把 `A楼` 错配成 `B楼`。
-
-  String? _cleanLabPlace(String? raw) => cleanLabPlace(raw);
 
   /// 解析 `3周星期三7-8节` → (星期, 起始节, 结束节, 周次)。
   ///
@@ -564,68 +556,4 @@ class AexpAdapter implements AcademicAdapter {
       totalWeeks: 20,
     );
   }
-}
-
-/// 清洗实验课地点：只做去噪，不做压缩。
-///
-/// 群反馈 #21 报的「工程实训地点不对，并且没有精确到教室」的根因
-/// 就在这里——旧实现会把地点「提取成楼栋 + 房间号」：
-///
-///   西区西九综合楼西九3-10激光加工工坊（二） → 九3
-///   西区西九201车间铁艺实训区             → 九20
-///   东区东11A区东11栋3D打印实训室A3-04    → A3 3-04
-///
-/// 房间名（激光加工工坊 / 铁艺实训区 / 电子工艺实训室）全丢，
-/// 楼栋还会认错（东11A 被认成 A3）。而且数据层一压，用户点开
-/// 详情也看不回原文了。
-///
-/// 误区在于「怕格子放不下所以先在数据层压短」。课表格子本来就有
-/// ellipsis，压短该发生在渲染层。现在只做两件事：去方位前缀、
-/// 折叠拼接产生的重复片段。
-String? cleanLabPlace(String? raw) {
-  if (raw == null) return null;
-  var t = normalizeText(raw);
-  if (t.isEmpty) return null;
-
-  // ── 只清洗，不压缩 ──────────────────────────────────────
-  //
-  // 这里以前会把地点「提取成楼栋 + 房间号」，比如
-  //   西区西九综合楼西九3-10激光加工工坊（二） → 九3
-  //   西区西九201车间铁艺实训区             → 九20
-  //   东区东11A区东11栋3D打印实训室A3-04    → A3 3-04
-  //
-  // 用户报的「工程实训地点不对，并且没有精确到教室」就是它——
-  // 房间名（激光加工工坊 / 铁艺实训区 / 电子工艺实训室）全被丢了，
-  // 楼栋还会认错（东11A 被认成 A3）。
-  //
-  // 根子上的误区是「怕格子放不下所以先在数据层压短」。但课表格子
-  // 本来就有 ellipsis，压短该发生在渲染层，不该发生在数据层——
-  // 数据层一压，用户点开详情也看不回原文了。
-  //
-  // 所以现在只做两件事：折叠拼接产生的重复片段、去掉方位前缀。
-  // 宁可格子里显示得长一点被截断，也不要显示一个错的短名。
-
-  // 去掉方位前缀。「西区西九…」的「西区」对认路没有帮助，
-  // 楼栋名（西九）本身已经带方位了。
-  t = t.replaceFirst(RegExp(r'^[东南西北中]区'), '');
-
-  // 去掉紧跟在楼栋后面的冗余「综合楼 / 教学楼 / 实验楼」——
-  // 「西九综合楼西九3-10」说了两遍西九，读起来像结巴。
-  t = t.replaceAll(RegExp(r'(综合楼|教学楼|实验楼)(?=[\u4e00-\u9fa5]*\d)'), '');
-
-  // 最后再折叠一遍重复——上一步去掉「综合楼」之后可能露出
-  // 「西九西九3-10」这种相邻重复。
-  //
-  // 折叠放在最后而不是最前，是因为前面的清洗会制造新的重复：
-  //   西区西九综合楼西九3-10… → 去「西区」→ 西九综合楼西九3-10…
-  //   → 去「综合楼」→ 西九西九3-10… → 折叠 → 西九3-10…
-  // 顺序反过来的话最后会留下「西九西九」。
-  final dup = RegExp(r'(.{2,}?)\1');
-  for (var i = 0; i < 4; i++) {
-    final next = t.replaceAllMapped(dup, (m) => m.group(1)!);
-    if (next == t) break;
-    t = next;
-  }
-
-  return t.isEmpty ? null : t;
 }

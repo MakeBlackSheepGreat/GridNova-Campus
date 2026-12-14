@@ -128,7 +128,8 @@ class ContentClamp extends StatelessWidget {
 /// 自己留出这块高度，否则列表最后一项会被盖住。
 ///
 /// 浮动胶囊的高度与离屏幕边缘的间距，不含系统安全区。
-const double kBottomNavHeight = 72;
+const double kBottomNavGap = 12;
+const double kBottomNavHeight = 66 + kBottomNavGap;
 
 /// 页面列表在胶囊底栏下方留出的空间。大屏侧栏模式无需为底栏让位。
 double bottomNavPadding(BuildContext context) {

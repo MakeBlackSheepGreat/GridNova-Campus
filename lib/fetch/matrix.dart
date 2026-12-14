@@ -99,7 +99,7 @@ class MatrixAdapter implements AcademicAdapter {
   Future<FetchBundle> fetchAll(
     FetchContext ctx, {
     Semester? semester,
-    bool full = true,
+    SyncScope scope = SyncScope.full,
   }) async {
     final bundle = FetchBundle();
     final baseUrl = _root(ctx.account.baseUrl);

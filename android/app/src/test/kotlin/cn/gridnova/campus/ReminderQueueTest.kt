@@ -1,7 +1,9 @@
 package cn.gridnova.campus
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReminderQueueTest {
@@ -14,6 +16,14 @@ class ReminderQueueTest {
             body = "",
             subText = null,
         )
+    }
+
+    @Test
+    fun `同一编号重新排程后拒绝旧时间的广播`() {
+        val queue = reminders(1)
+        val time = queue.single().triggerAtMillis
+        assertTrue(ReminderQueue.acceptsTrigger(queue, setOf(0), 0, triggerAtMillis = time))
+        assertFalse(ReminderQueue.acceptsTrigger(queue, setOf(0), 0, triggerAtMillis = time - 1))
     }
 
     @Test
@@ -63,6 +73,96 @@ class ReminderQueueTest {
         val resolved = ReminderQueue.candidates(list, 0)
         assertEquals(2, resolved.size)
         assertEquals(2, resolved.map { it.id }.toSet().size)
+    }
+
+    @Test
+    fun `窗口第 48 条触发后补排第 49 条且保留延迟的已登记提醒`() {
+        val queue = ReminderQueue.candidates(reminders(49), 0)
+        val active = queue.take(48).map { it.id }.toSet()
+
+        assertTrue(ReminderQueue.acceptsTrigger(queue, active, 47))
+        val advance = ReminderQueue.advance(
+            queue, active, 47, nowMillis = 10_047L,
+        )!!
+
+        assertEquals(48, advance.candidates.size)
+        assertEquals(48, advance.nextWindow.size)
+        assertEquals(48, advance.nextWindow.last().id)
+        assertEquals(47, advance.candidates.indexOfFirst { it.id == 48 })
+        assertEquals((0..46).toList(), advance.nextWindow.dropLast(1).map { it.id })
+        assertEquals(listOf(48), advance.missingFrom(active - 47).map { it.id })
+        assertFalse(ReminderQueue.acceptsTrigger(advance.candidates, active - 47, 47))
+    }
+
+    @Test
+    fun `Doze 延迟的已登记提醒仍被接受而重复广播不再触发`() {
+        val queue = ReminderQueue.candidates(reminders(49), 0)
+        val active = queue.take(48).map { it.id }.toSet()
+        val delayedNow = 10_030L
+
+        assertTrue(ReminderQueue.acceptsTrigger(queue, active, 0))
+        val advance = ReminderQueue.advance(
+            queue, active, 0, nowMillis = delayedNow,
+        )!!
+
+        // 已过期但系统仍持有闹钟的 id 1..29 不能被清理；未来项 30..48 照常推进。
+        assertEquals((1..48).toList(), advance.candidates.map { it.id })
+        assertEquals(48, advance.nextWindow.size)
+        assertEquals(listOf(48), advance.missingFrom(active - 0).map { it.id })
+        assertFalse(ReminderQueue.acceptsTrigger(advance.candidates, active - 0, 0))
+        assertNull(ReminderQueue.advance(advance.candidates, active - 0, 0, nowMillis = delayedNow))
+    }
+
+    @Test
+    fun `已过期但从未登记的候补在推进时清理并让出窗口`() {
+        val queue = ReminderQueue.candidates(reminders(51), 0)
+        val active = queue.take(48).map { it.id }.toSet()
+
+        // id 48 在等待期间过期且从未登记，id 49/50 仍是未来项。
+        val advance = ReminderQueue.advance(
+            queue, active, 0, nowMillis = 10_048L,
+        )!!
+
+        assertEquals((1..47).toList() + listOf(49, 50), advance.candidates.map { it.id })
+        assertEquals(48, advance.nextWindow.size)
+        assertTrue(advance.nextWindow.any { it.id == 49 })
+        assertTrue(advance.nextWindow.none { it.id == 48 })
+        assertEquals(listOf(49), advance.missingFrom(active - 0).map { it.id })
+    }
+
+    @Test
+    fun `重启补排跨日过滤过期项并保持 48 条窗口与候补推进`() {
+        val dayMillis = 86_400_000L
+        val midnight = (1_800_000_000_000L / dayMillis) * dayMillis
+        val base = midnight - 3 * 3_600_000L
+        val saved = (0 until 54).map { index ->
+            ReminderScheduler.Reminder(
+                id = index,
+                triggerAtMillis = base + index * 3_600_000L,
+                channel = "class",
+                title = "Course $index",
+                body = "",
+                subText = null,
+            )
+        }
+        val nowAfterRestart = base + 4 * 3_600_000L + 1L
+
+        val restored = ReminderQueue.candidates(saved, nowAfterRestart)
+
+        // 重启前已过期 5 条，剩余 49 条跨越多个自然日且按绝对时间排序。
+        assertEquals(49, restored.size)
+        assertEquals((5..53).toList(), restored.map { it.id })
+        assertTrue(restored.all { it.triggerAtMillis > nowAfterRestart })
+        assertTrue(restored.map { it.triggerAtMillis / dayMillis }.toSet().size >= 3)
+
+        val active = restored.take(48).map { it.id }.toSet()
+        assertEquals((5..52).toList(), active.sorted())
+        val advance = ReminderQueue.advance(
+            restored, active, 5, nowMillis = nowAfterRestart,
+        )!!
+        assertEquals(48, advance.nextWindow.size)
+        assertTrue(advance.nextWindow.any { it.id == 53 })
+        assertEquals(listOf(53), advance.missingFrom(active - 5).map { it.id })
     }
 
     @Test

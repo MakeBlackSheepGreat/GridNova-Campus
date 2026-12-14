@@ -1,3 +1,4 @@
+import '../data/course_location.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
 import '../platform/platform_bridge.dart';
@@ -106,7 +107,7 @@ List<CalendarEventSpec> buildCalendarEvents(
         start: start,
         minutes: minutes,
         weeks: weeks,
-        location: session.location,
+        location: session.displayLocation,
         teacher: session.teacher ?? course.teacher,
       ),
     );

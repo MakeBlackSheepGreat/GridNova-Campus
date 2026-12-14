@@ -34,9 +34,19 @@ import '../../data/schedule_resolver.dart';
 import '../../platform/platform_bridge.dart';
 import '../../sync/widget_snapshot.dart';
 import 'browsing_state.dart';
+import 'course_queries.dart';
 import 'domain_ui_state.dart';
+import 'grade_exam_queries.dart';
+import 'next_class_queries.dart';
+import 'today_schedule_queries.dart';
+import 'timetable_commands.dart';
 
 export 'browsing_state.dart';
+export 'course_queries.dart';
+export 'grade_exam_queries.dart';
+export 'next_class_queries.dart';
+export 'today_schedule_queries.dart';
+export 'timetable_commands.dart';
 
 class AppState extends ChangeNotifier {
   final ScheduleUiState _scheduleUi = ScheduleUiState();
@@ -45,6 +55,37 @@ class AppState extends ChangeNotifier {
   final CalendarUiState _calendarUi = CalendarUiState();
   final AccountUiState _accountUi = AccountUiState();
   final AppearanceUiState _appearanceUi = AppearanceUiState();
+
+  late final GradeExamQueries _gradeExamQueries = GradeExamQueries(
+    repository: () => repository,
+    activeSemester: () => semester,
+  );
+  late final TodayScheduleQueries _todayScheduleQueries = TodayScheduleQueries(
+    repository: () => repository,
+  );
+  late final NextClassQueries _nextClassQueries = NextClassQueries(
+    repository: () => repository,
+  );
+  late final CourseQueries _courseQueries = CourseQueries(
+    repository: () => repository,
+    activeSemester: () => semester,
+    selectedWeek: () => selectedWeek,
+    schedule: () => schedule,
+    showWeekend: () => showWeekend,
+    smartWeekend: () => smartWeekend,
+  );
+  late final TimetableCommands _timetableCommands = TimetableCommands(
+    selectedWeek: () => selectedWeek,
+    setSelectedWeek: (week) => _selectedWeek = week,
+    totalWeeks: () => totalWeeks,
+    notify: () => notifyListeners(),
+  );
+
+  GradeExamQueries get gradeExamQueries => _gradeExamQueries;
+  TodayScheduleQueries get todayScheduleQueries => _todayScheduleQueries;
+  NextClassQueries get nextClassQueries => _nextClassQueries;
+  CourseQueries get courseQueries => _courseQueries;
+  TimetableCommands get timetableCommands => _timetableCommands;
 
   BrowsingState get browsing => _scheduleUi.browsing;
   set browsing(BrowsingState value) => _scheduleUi.browsing = value;
@@ -68,6 +109,12 @@ class AppState extends ChangeNotifier {
   set _immersive(bool value) => _appearanceUi.immersive = value;
 
   Timer? _startupTimer;
+  Timer? _autoSyncTimer;
+  bool _silentSync = false;
+  bool get syncing => _syncProgress != null;
+  int _openCount = 0;
+  int get openCount => _openCount;
+  Future<void>? _counterWrite;
   Timer? _widgetUpdateTimer;
 
   void refreshHomeWidgets() {
@@ -157,11 +204,10 @@ class AppState extends ChangeNotifier {
   /// 全部课程（含自定义）。
   ///
   /// 导出和统计要用；页面层一般不直接读它，走 sessionsAt / courseOf。
-  List<Course> get courses => _repository?.document.courses ?? const [];
+  List<Course> get courses => _courseQueries.courses;
 
   /// 全部时段。
-  List<CourseSession> get sessions =>
-      _repository?.document.sessions ?? const [];
+  List<CourseSession> get sessions => _courseQueries.sessions;
 
   bool get busy => _busy;
 
@@ -175,7 +221,7 @@ class AppState extends ChangeNotifier {
 
   /// 同步进度。
   SyncOutcome? get lastSync => _lastSync;
-  SyncProgress? get syncProgress => _syncProgress;
+  SyncProgress? get syncProgress => _silentSync ? null : _syncProgress;
 
   Directory? _dataDir;
   Directory? get dataDir => _dataDir;
@@ -195,6 +241,7 @@ class AppState extends ChangeNotifier {
       _vault = Vault(directory: _dataDir!);
     }
     _vaultState = await _vault!.init();
+    await _recordOpen();
     _vaultState = _vault!.state;
 
     // 关键：保险库能自动打开时，必须在这里把文档接进状态层，
@@ -217,18 +264,12 @@ class AppState extends ChangeNotifier {
     _initialized = true;
     notifyListeners();
 
-    // 每周首次启动做一次静默轻量同步。
-    //
-    // 延后 3 秒而不是首帧后立刻跑：
-    //   1. 不阻塞首屏渲染与用户操作
-    //   2. 避免和测试里临时目录的创建/清理竞争
-    // 失败静默——用户没有主动触发，不该弹错误。
+    _scheduleWeeklySync();
     _startupTimer = Timer(const Duration(seconds: 3), () {
       if (!_initialized) return;
       // 启动就重排提醒：系统重启会清空所有 alarm，
       // 每次启动重排一遍最省心。
       rescheduleReminders();
-      _maybeAutoSync();
     });
   }
 
@@ -259,38 +300,62 @@ class AppState extends ChangeNotifier {
     return reminderScheduleStatus;
   }
 
-  /// 每周首次启动的静默轻量同步。
-  ///
-  /// 只在「这一周还没自动同步过」时跑一次，避免频繁请求学校服务器。
-  /// 失败静默——用户没有主动触发，不该弹错误。
-  Future<void> _maybeAutoSync() async {
-    final repo = _repository;
-    if (repo == null) return;
-    if (!isAuthenticated) return; // 没登录就不必尝试
-    if (busy || _syncProgress != null) return;
-
-    final now = DateTime.now();
-    final sem = repo.semesterOf(now);
-    if (sem == null) return;
-
-    final marker = '${sem.id}:${sem.weekOf(now)}';
-    if (repo.document.settings.lastAutoSyncWeek == marker) {
-      // 这一周已经同步过
-      return;
-    }
-
-    // 先记录标记再同步：即使同步失败，也不要在这一周反复重试，
-    // 否则每次启动都打一轮请求，反而增加服务器压力。
-    repo.document.settings = repo.document.settings.copyWith(
-      lastAutoSyncWeek: marker,
-    );
+  // 仅在本机记录，备份、跨设备迁移和切换账号都不带走这个数字。
+  Future<void> _recordOpen() async {
+    final file = File('${_vault!.directory.path}/open_count');
     try {
-      await _vault?.save();
-      if (!identical(repo, _repository)) return;
-      await sync(full: false); // 轻量：只刷当前学期
-    } catch (e) {
-      debugPrint('[auto-sync] 静默同步失败: $e');
+      if (_openCount == 0 && await file.exists()) {
+        final saved = int.tryParse(await file.readAsString());
+        if (saved != null && saved > 0) _openCount = saved;
+      }
+    } on IOException {
+      /* 统计不可用时仍允许进入应用。 */
     }
+    final count = ++_openCount;
+    final previous = _counterWrite;
+    _counterWrite = () async {
+      if (previous != null) await previous;
+      try {
+        final pending = File('${file.path}.tmp');
+        await pending.writeAsString('$count', flush: true);
+        await pending.rename(file.path);
+      } on FileSystemException {
+        /* 保留本次进程内的计数。 */
+      }
+    }();
+    await _counterWrite;
+  }
+
+  void onForeground() {
+    if (!_initialized) return;
+    unawaited(_recordOpen());
+    notifyListeners();
+    _scheduleWeeklySync();
+  }
+
+  void _scheduleWeeklySync() {
+    _autoSyncTimer?.cancel();
+    _autoSyncTimer = Timer(
+      const Duration(seconds: 3),
+      () => syncOnOpen(DateTime.now()),
+    );
+  }
+
+  static String weekMarker(DateTime date) {
+    final local = date.toLocal();
+    final monday = DateTime(
+      local.year,
+      local.month,
+      local.day - local.weekday + 1,
+    );
+    return monday.toIso8601String().substring(0, 10);
+  }
+
+  Future<void> syncOnOpen(DateTime now) async {
+    final repo = _repository;
+    if (repo == null || !isAuthenticated || busy || syncing) return;
+    if (repo.document.settings.lastAutoSyncWeek == weekMarker(now)) return;
+    await sync(scope: SyncScope.weekly, silent: true, openedAt: now);
   }
 
   Future<Directory> _resolveDir() async {
@@ -366,6 +431,7 @@ class AppState extends ChangeNotifier {
         _repository = Repository(v.document!);
         _vaultState = VaultState.unlocked;
         _ensureDefaults();
+        _scheduleWeeklySync();
         final sem = semester;
         _selectedWeek = sem != null && sem.id == browsing.semesterId
             ? _selectedWeek.clamp(1, sem.totalWeeks)
@@ -382,6 +448,7 @@ class AppState extends ChangeNotifier {
 
   void lock() {
     if (_vaultState != VaultState.unlocked) return;
+    _autoSyncTimer?.cancel();
     browsing.semesterId = semester?.id;
     _vault?.lock();
     _vaultState = VaultState.locked;
@@ -540,45 +607,11 @@ class AppState extends ChangeNotifier {
   int get totalWeeks => semester?.totalWeeks ?? 20;
 
   bool get showWeekend => _repository?.document.settings.showWeekend ?? true;
-  List<AdjustmentHistoryEntry> adjustmentHistoryFor(CourseSession session) {
-    final repo = _repository;
-    if (repo == null) return const [];
-    final source =
-        parseAdjustment(session.adjustedFrom)?.source ?? session.slotKey;
-    return repo.document.adjustmentHistory
-        .where(
-          (entry) =>
-              entry.semesterId == session.semesterId &&
-              entry.sourceSlotKey == source,
-        )
-        .toList()
-      ..sort((a, b) => b.changedAt.compareTo(a.changedAt));
-  }
+  List<AdjustmentHistoryEntry> adjustmentHistoryFor(CourseSession session) =>
+      _courseQueries.adjustmentHistoryFor(session);
 
-  bool isSessionInProgress(CourseSession session, {DateTime? now}) {
-    final repo = repository;
-    if (repo == null) return false;
-    final at = now ?? DateTime.now();
-    final semester = repo.semesterOf(at);
-    if (semester == null ||
-        semester.id != session.semesterId ||
-        session.weekday != at.weekday ||
-        !session.inWeek(semester.weekOf(at))) {
-      return false;
-    }
-    final start = repo.startOfSession(at, session);
-    if (start == null) return false;
-    final endSlot = schedule.slotAt(session.endSlot);
-    final endTime = endSlot.endTime;
-    final end = DateTime(
-      at.year,
-      at.month,
-      at.day,
-      endTime.hour,
-      endTime.minute,
-    );
-    return !at.isBefore(start) && at.isBefore(end);
-  }
+  bool isSessionInProgress(CourseSession session, {DateTime? now}) =>
+      _courseQueries.isSessionInProgress(session, now: now);
 
   String get timetableViewMode =>
       _repository?.document.settings.timetableViewMode ?? 'comfortable';
@@ -591,46 +624,10 @@ class AppState extends ChangeNotifier {
 
   bool get smartWeekend => _repository?.document.settings.smartWeekend ?? false;
 
-  bool get showWeekendInGrid {
-    final repo = repository;
-    final sem = semester;
-    if (repo == null || sem == null || !smartWeekend) return showWeekend;
-    for (final day in [6, 7]) {
-      if (repo
-          .effectiveSessions(sem.id)
-          .any(
-            (session) => session.weekday == day && session.inWeek(selectedWeek),
-          )) {
-        return true;
-      }
-      final date = sem.dateOf(selectedWeek, day);
-      if (repo.document.exams.any((exam) {
-        final examDate = exam.examDate;
-        return examDate != null &&
-            examDate.year == date.year &&
-            examDate.month == date.month &&
-            examDate.day == date.day;
-      })) {
-        return true;
-      }
-      if (repo.document.calendarEvents.any((event) {
-        return event.startAt.year == date.year &&
-            event.startAt.month == date.month &&
-            event.startAt.day == date.day;
-      })) {
-        return true;
-      }
-    }
-    return false;
-  }
+  bool get showWeekendInGrid => _courseQueries.showWeekendInGrid;
 
   String displayCourseName(Course course) =>
-      _repository?.document.settings.courseAliases[course.id]
-              ?.trim()
-              .isNotEmpty ==
-          true
-      ? _repository!.document.settings.courseAliases[course.id]!.trim()
-      : course.name;
+      _courseQueries.displayCourseName(course);
 
   Future<void> setCourseAlias(Course course, String? alias) async {
     final repo = _repository;
@@ -988,25 +985,8 @@ class AppState extends ChangeNotifier {
   ///
   /// 返回 (原星期, 原始节, 原结束节, 起始周, 是否该周及之后)。
   /// 不是调课记录或格式对不上时返回 null。
-  (int, int, int, int, bool)? originOfAdjusted(CourseSession session) {
-    final af = session.adjustedFrom;
-    if (af == null) return null;
-    final parsed = parseAdjustment(af);
-    if (parsed == null) return null;
-    final slotKey = parsed.source;
-    final from = parsed.week;
-    final open = parsed.recurring;
-    // slotKey 形如 `courseId|weekday|startSlot|endSlot`。
-    // courseId 本身可能含 `|`，所以从右往左切三段。
-    final parts = slotKey.split('|');
-    if (parts.length < 4) return null;
-    final tail = parts.sublist(parts.length - 3);
-    final weekday = int.tryParse(tail[0]);
-    final startSlot = int.tryParse(tail[1]);
-    final endSlot = int.tryParse(tail[2]);
-    if (weekday == null || startSlot == null || endSlot == null) return null;
-    return (weekday, startSlot, endSlot, from, open);
-  }
+  (int, int, int, int, bool)? originOfAdjusted(CourseSession session) =>
+      _courseQueries.originOfAdjusted(session);
 
   /// 撤销某条调课记录。
   Future<void> removeAdjustment(CourseSession adjusted) async {
@@ -1517,12 +1497,7 @@ class AppState extends ChangeNotifier {
   }
 
   /// 当前学期的自定义课程。
-  List<Course> get customCourses {
-    final repo = _repository;
-    final sem = semester;
-    if (repo == null || sem == null) return const [];
-    return repo.customCoursesOf(sem.id);
-  }
+  List<Course> get customCourses => _courseQueries.customCourses;
 
   /// 保存设置到保险库。
   Future<void> persistSettings() async {
@@ -1598,7 +1573,7 @@ class AppState extends ChangeNotifier {
       _repository?.document.calendarEvents ?? const [];
 
   /// 是否有任何考试数据。
-  bool get hasAnyExam => (_repository?.document.exams ?? const []).isNotEmpty;
+  bool get hasAnyExam => _gradeExamQueries.hasAnyExam;
 
   /// 新建一个日历事件。
   Future<bool> addCalendarEvent({
@@ -1773,236 +1748,72 @@ class AppState extends ChangeNotifier {
 
   List<SourceAccount> get sources => _repository?.document.sources ?? const [];
 
-  bool get hasTimetable =>
-      (_repository?.sessionsOf(semester?.id ?? '').isNotEmpty) ?? false;
+  bool get hasTimetable => _courseQueries.hasTimetable;
 
   /// 某周某天的课程，已按节次排序。
   /// 指定周次的某天课程。
   ///
   /// 翻页动画需要同时渲染相邻两周，所以不能只读 _selectedWeek。
-  List<CourseSession> sessionsAtWeek(int week, int weekday) {
-    final sem = semester;
-    final repo = _repository;
-    if (sem == null || repo == null) return const [];
+  List<CourseSession> sessionsAtWeek(int week, int weekday) =>
+      _courseQueries.sessionsAtWeek(week, weekday);
 
-    return repo.sessionsAt(sem.id, week, weekday);
-  }
+  List<CourseSession> sessionsAt(int weekday) =>
+      _courseQueries.sessionsAt(weekday);
 
-  List<CourseSession> sessionsAt(int weekday) {
-    final sem = semester;
-    if (sem == null) return const [];
-    return _repository?.sessionsAt(sem.id, _selectedWeek, weekday) ?? const [];
-  }
+  List<CourseSession> get todaySessions => _todayScheduleQueries.todaySessions;
 
-  List<CourseSession> get todaySessions =>
-      repository?.sessionsOn(DateTime.now()) ?? const [];
+  List<UpcomingClass> remainingClassesToday(DateTime now) =>
+      _todayScheduleQueries.remainingClassesToday(now);
 
-  List<UpcomingClass> remainingClassesToday(DateTime now) {
-    final repo = repository;
-    final sem = repo?.semesterOf(now);
-    if (repo == null || sem == null) return const [];
-    final result = <UpcomingClass>[];
-    for (final session in repo.sessionsOn(now)) {
-      final course = repo.courseById(session.courseId);
-      final start = repo.startOfSession(now, session);
-      if (course == null || start == null || !start.isAfter(now)) continue;
-      result.add((
-        course: course,
-        session: session,
-        semester: sem,
-        week: sem.weekOf(now),
-        startsAt: start,
-      ));
-    }
-    return result..sort((a, b) => a.startsAt.compareTo(b.startsAt));
-  }
-
-  Course? courseOf(CourseSession session) =>
-      _repository?.courseById(session.courseId);
+  Course? courseOf(CourseSession session) => _courseQueries.courseOf(session);
 
   /// 从所有已缓存学期找最近一次开课，同一时间的冲突课一起展示。
-  List<UpcomingClass> nextClasses({DateTime? now}) {
-    final repo = repository;
-    if (repo == null) return const [];
-    final current = now ?? DateTime.now();
-    final next = <UpcomingClass>[];
-    for (final sem in repo.semesters) {
-      final currentWeek = sem.weekOf(current);
-      if (sem.totalWeeks < 1 || currentWeek > sem.totalWeeks) continue;
-      final from = currentWeek == 0 ? 1 : currentWeek;
-      for (final session in repo.effectiveSessions(sem.id)) {
-        final course = repo.courseById(session.courseId);
-        if (course == null) continue;
-        for (var week = from; week <= sem.totalWeeks; week++) {
-          if (!session.inWeek(week)) continue;
-          final day = sem.dateOf(week, session.weekday);
-          if (repo.semesterOf(day)?.id != sem.id) continue;
-          final start = repo.startOfSession(day, session);
-          if (start == null || !start.isAfter(current)) continue;
-          if (next.isEmpty || start.isBefore(next.first.startsAt)) next.clear();
-          if (next.isEmpty || start == next.first.startsAt) {
-            next.add((
-              course: course,
-              session: session,
-              semester: sem,
-              week: week,
-              startsAt: start,
-            ));
-          }
-          break;
-        }
-      }
-    }
-    return next;
-  }
+  List<UpcomingClass> nextClasses({DateTime? now}) =>
+      _nextClassQueries.nextClasses(now: now);
 
   List<Semester> get semesters => _repository?.semesters ?? const [];
 
-  AcademicStats get currentStats {
-    final sem = semester;
-    if (sem == null) {
-      return const AcademicStats(
-        courseCount: 0,
-        totalCredit: 0,
-        earnedCredit: 0,
-        gpa: 0,
-        weightedAverage: 0,
-        failedCount: 0,
-      );
-    }
-    return _repository?.statsOf(sem.id) ??
-        const AcademicStats(
-          courseCount: 0,
-          totalCredit: 0,
-          earnedCredit: 0,
-          gpa: 0,
-          weightedAverage: 0,
-          failedCount: 0,
-        );
-  }
+  AcademicStats get currentStats => _gradeExamQueries.currentStats;
 
-  AcademicStats get cumulativeStats =>
-      _repository?.cumulativeStats() ??
-      const AcademicStats(
-        courseCount: 0,
-        totalCredit: 0,
-        earnedCredit: 0,
-        gpa: 0,
-        weightedAverage: 0,
-        failedCount: 0,
-      );
+  AcademicStats get cumulativeStats => _gradeExamQueries.cumulativeStats;
 
   /// 按学期取统计。[semesterId] 为 null 表示全部修读记录。
-  AcademicStats statsFor(String? semesterId) {
-    final repo = _repository;
-    if (repo == null) {
-      return const AcademicStats(
-        courseCount: 0,
-        totalCredit: 0,
-        earnedCredit: 0,
-        gpa: 0,
-        weightedAverage: 0,
-        failedCount: 0,
-      );
-    }
-    if (semesterId == null) return repo.cumulativeStats();
-    return repo.statsOf(semesterId);
-  }
+  AcademicStats statsFor(String? semesterId) =>
+      _gradeExamQueries.statsFor(semesterId);
 
   /// 按学期取成绩列表。[semesterId] 为 null 表示全部。
-  List<GradeRecord> gradesFor(String? semesterId) {
-    final repo = _repository;
-    if (repo == null) return const [];
-    if (semesterId == null) return repo.document.grades;
-    return repo.gradesOf(semesterId);
-  }
+  List<GradeRecord> gradesFor(String? semesterId) =>
+      _gradeExamQueries.gradesFor(semesterId);
 
   /// 所有**真的有成绩**的学期，按时间倒序。用于成绩页的学期下拉。
-  List<Semester> get semestersWithGrades {
-    final repo = _repository;
-    if (repo == null) return const [];
-    final ids = repo.document.grades.map((g) => g.semesterId).toSet();
-    final list = repo.document.semesters
-        .where((s) => ids.contains(s.id))
-        .toList();
-    list.sort((a, b) => b.startDate.compareTo(a.startDate));
-    return list;
-  }
+  List<Semester> get semestersWithGrades =>
+      _gradeExamQueries.semestersWithGrades;
 
   /// 按学期取考试。[semesterId] 为 null 表示全部。
-  List<ExamRecord> examsFor(String? semesterId) {
-    final repo = _repository;
-    if (repo == null) return const [];
-    if (semesterId == null) return repo.document.exams;
-    return repo.document.exams
-        .where((e) => e.semesterId == semesterId)
-        .toList();
-  }
+  List<ExamRecord> examsFor(String? semesterId) =>
+      _gradeExamQueries.examsFor(semesterId);
 
   /// 所有**真的有考试**的学期，按时间倒序。
-  List<Semester> get semestersWithExams {
-    final repo = _repository;
-    if (repo == null) return const [];
-    final ids = repo.document.exams.map((e) => e.semesterId).toSet();
-    final list = repo.document.semesters
-        .where((s) => ids.contains(s.id))
-        .toList();
-    list.sort((a, b) => b.startDate.compareTo(a.startDate));
-    return list;
-  }
+  List<Semester> get semestersWithExams => _gradeExamQueries.semestersWithExams;
 
-  List<GradeRecord> get grades {
-    final sem = semester;
-    if (sem == null) return const [];
-    return _repository?.gradesOf(sem.id) ?? const [];
-  }
+  List<GradeRecord> get grades => _gradeExamQueries.grades;
 
-  List<ExamRecord> get exams {
-    final sem = semester;
-    if (sem == null) return const [];
-    final list = _repository?.examsOf(sem.id) ?? const <ExamRecord>[];
-    return [...list]..sort((a, b) {
-      final ad = a.startsAt;
-      final bd = b.startsAt;
-      if (ad == null && bd == null) return 0;
-      if (ad == null) return 1;
-      if (bd == null) return -1;
-      return ad.compareTo(bd);
-    });
-  }
+  List<ExamRecord> get exams => _gradeExamQueries.exams;
 
   /// 未来 21 天及正在进行的考试。
-  List<ExamRecord> get upcomingExams {
-    final now = DateTime.now();
-    final limit = now.add(const Duration(days: 21));
-    return exams.where((e) {
-      final t = e.startsAt;
-      if (t == null) return false;
-      return t.isBefore(limit) &&
-          (t.isAfter(now) || e.phaseAt(now) == ExamPhase.ongoing);
-    }).toList();
-  }
+  List<ExamRecord> get upcomingExams => _gradeExamQueries.upcomingExams;
 
-  List<SessionConflict> get conflicts {
-    final sem = semester;
-    if (sem == null) return const [];
-    return _repository?.conflictsOf(sem.id) ?? const [];
-  }
+  List<SessionConflict> get conflicts => _courseQueries.conflicts;
 
   // ───────────────────────────────────────────────────────────
   // 操作
   // ───────────────────────────────────────────────────────────
 
-  void selectWeek(int week) {
-    final w = week.clamp(1, totalWeeks);
-    if (w == _selectedWeek) return;
-    _selectedWeek = w;
-    notifyListeners();
-  }
+  void selectWeek(int week) => _timetableCommands.selectWeek(week);
 
-  void nextWeek() => selectWeek(_selectedWeek + 1);
+  void nextWeek() => selectWeek(selectedWeek + 1);
 
-  void prevWeek() => selectWeek(_selectedWeek - 1);
+  void prevWeek() => selectWeek(selectedWeek - 1);
 
   /// 「今天」落在哪个学期里（可能没有）。
   ///
@@ -2130,16 +1941,35 @@ class AppState extends ChangeNotifier {
   CampusAccount get campus =>
       _repository?.document.campus ?? const CampusAccount();
 
-  /// 是否持有可用的会话 Cookie。
-  /// 是否已经成功同步过至少一次。
-  ///
-  /// 用来决定默认同步范围：首次必须全量（否则历史学期是空的），
-  /// 之后默认轻量（只刷当前学期，快得多）。
-  bool get hasSyncedBefore => sources.any((s) => s.lastSyncAt != null);
+  /// 默认学期、预置来源和本地日程都不能证明已同步过教务数据。
+  bool get recommendedFull {
+    final doc = repository?.document;
+    return doc == null ||
+        (doc.grades.isEmpty &&
+            !doc.exams.any((e) => !e.isCustom) &&
+            doc.planCourses.isEmpty &&
+            doc.planRequirements.isEmpty &&
+            !doc.sessions.any((s) => _fromAcademicSource(s.provenance)) &&
+            !doc.courses.any((c) => _fromAcademicSource(c.provenance)));
+  }
 
-  /// 推荐使用的同步范围。
-  bool get recommendedFull => !hasSyncedBefore;
+  bool _fromAcademicSource(Provenance? origin) =>
+      origin != null &&
+      origin.sourceId != Repository.customSourceId &&
+      sources.any((source) => source.id == origin.sourceId);
+
+  DateTime? get lastSuccessfulSyncAt =>
+      repository?.document.lastSuccessfulSyncAt;
+
   bool get isAuthenticated => campus.hasSession;
+
+  bool get needsReauthentication =>
+      campus.hasSession &&
+      (lastSync?.needsLogin == true ||
+          sources.any(
+            (source) =>
+                source.enabled && source.status == SyncStatus.authRequired,
+          ));
 
   /// 上次认证时间。
   DateTime? get lastAuthAt => campus.lastAuthAt;
@@ -2174,6 +2004,7 @@ class AppState extends ChangeNotifier {
       return UnifiedAuthResult.failure('保险库未解锁');
     }
 
+    if (busy || syncing) return UnifiedAuthResult.failure('正在同步，请稍后重试');
     _busy = true;
     _syncProgress = const SyncProgress(
       sourceId: 'auth',
@@ -2205,6 +2036,9 @@ class AppState extends ChangeNotifier {
       );
 
       if (result.ok) {
+        if (!identical(v.document, repo.document)) {
+          return UnifiedAuthResult.failure('本地数据已切换，请重新登录');
+        }
         repo.document.campus = CampusAccount(
           phone: phone.trim(),
           cookies: session.jar.toJson(),
@@ -2223,7 +2057,13 @@ class AppState extends ChangeNotifier {
           repo.upsertSource(jwxt.copyWith(enabled: true, clearError: true));
         }
         await v.save();
-        _statusMessage = '登录成功，可以开始同步了';
+        _lastSync = null;
+        _statusMessage = '登录成功';
+        if (identical(v.document, repo.document)) {
+          _busy = false;
+          _syncProgress = null;
+          await syncAfterLogin();
+        }
       } else {
         _statusMessage = result.message;
       }
@@ -2361,20 +2201,34 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 同步全部启用的数据源。
+  Future<SyncOutcome?> syncAfterLogin() => sync(
+    scope: recommendedFull ? SyncScope.full : SyncScope.weekly,
+    openedAt: DateTime.now(),
+  );
+
+  @protected
+  SyncEngine createSyncEngine(Vault vault) => SyncEngine(vault: vault);
+
+  /// 自动同步只占用并发锁，不向主界面发送进度和失败提示。
   Future<SyncOutcome?> sync({
     CaptchaPrompt? onCaptcha,
-    bool full = true,
+    required SyncScope scope,
+    bool silent = false,
+    DateTime? openedAt,
   }) async {
-    if (busy || _syncProgress != null) return null;
+    if (busy || syncing) return null;
     final v = _vault;
     final repo = _repository;
     if (v == null || repo == null || !v.isUnlocked) {
-      _statusMessage = '保险库未解锁';
-      notifyListeners();
+      if (!silent) {
+        _statusMessage = '保险库未解锁';
+        notifyListeners();
+      }
       return null;
     }
-
+    final doc = repo.document;
+    final now = openedAt ?? DateTime.now();
+    _silentSync = silent;
     _syncProgress = const SyncProgress(
       sourceId: '',
       sourceLabel: '',
@@ -2382,29 +2236,61 @@ class AppState extends ChangeNotifier {
       message: '准备同步',
     );
     notifyListeners();
-
     try {
-      final engine = SyncEngine(vault: v);
-      final outcome = await engine.syncAll(
-        semester: repo.semesterOf(DateTime.now()),
-        onCaptcha: onCaptcha,
-        full: full,
-        onProgress: (p) {
-          _syncProgress = p;
-          notifyListeners();
-        },
+      if (openedAt != null) {
+        // 先记录本周尝试，断网或认证失效时不会在每次打开时重试。
+        doc.settings = doc.settings.copyWith(lastAutoSyncWeek: weekMarker(now));
+        try {
+          await v.save();
+        } catch (_) {
+          // 写入失败也继续首次全量，后续同步写入仍可保存标记。
+        }
+        if (!identical(v.document, doc)) return null;
+      }
+      final outcome = await createSyncEngine(v).syncAll(
+        semester: repo.semesterOf(now),
+        onCaptcha: silent ? null : onCaptcha,
+        scope: scope,
+        onProgress: silent
+            ? null
+            : (p) {
+                _syncProgress = p;
+                notifyListeners();
+              },
       );
-      if (!identical(v.document, repo.document)) return null;
-      _lastSync = outcome;
-      _repository = Repository(repo.document);
-      await rescheduleReminders();
-      if (outcome.allOk) await _refreshCalendar();
-      _statusMessage = outcome.summary;
+      if (!identical(v.document, doc)) return null;
+      if (outcome.allOk &&
+          (scope == SyncScope.full || scope == SyncScope.weekly)) {
+        final previous = doc.lastSuccessfulSyncAt;
+        doc.lastSuccessfulSyncAt = DateTime.now();
+        try {
+          await v.save();
+        } catch (_) {
+          doc.lastSuccessfulSyncAt = previous;
+          rethrow;
+        }
+      }
+      if (!identical(v.document, doc)) return null;
+      if (outcome.anyOk) {
+        _repository = Repository(doc);
+        if (scope != SyncScope.grades) {
+          await rescheduleReminders();
+          if (outcome.allOk && identical(v.document, doc)) {
+            await _refreshCalendar();
+          }
+        }
+      }
+      if (!identical(v.document, doc)) return null;
+      // 只有整轮处理（含成功时间落盘）完成后才提交最近一次结果，
+      // 否则中途保存失败会留下「失败状态 + 成功结果」的矛盾状态。
+      if (!silent || outcome.allOk) _lastSync = outcome;
+      if (!silent) _statusMessage = outcome.summary;
       return outcome;
     } catch (e) {
-      _statusMessage = '同步失败：$e';
+      if (!silent) _statusMessage = '同步失败：$e';
       return null;
     } finally {
+      _silentSync = false;
       _syncProgress = null;
       notifyListeners();
     }
@@ -2517,16 +2403,15 @@ class AppState extends ChangeNotifier {
           ? (await _vault?.importPlaintextText(text)) ?? false
           : (await _vault?.importPlaintext(path!)) ?? false;
       if (ok) {
-        final v = _vault;
-        if (v != null && v.document != null) {
-          _repository = Repository(v.document!);
-          _vaultState = VaultState.unlocked;
-          _ensureDefaults();
-          _lastSync = null;
-          browsing = BrowsingState();
-          _selectedWeek = currentWeek;
-          await rescheduleReminders();
-        }
+        final document = _vault?.document;
+        if (document == null) return false;
+        _repository = Repository(document);
+        _vaultState = VaultState.unlocked;
+        _ensureDefaults();
+        _lastSync = null;
+        browsing = BrowsingState();
+        _selectedWeek = currentWeek;
+        await rescheduleReminders();
       }
       return ok;
     } finally {
@@ -2535,7 +2420,16 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> destroyVault() async {
+    _autoSyncTimer?.cancel();
     await _vault?.destroy();
+    await _counterWrite;
+    _openCount = 0;
+    if (_vault != null) {
+      for (final name in ['open_count', 'open_count.tmp']) {
+        final file = File('${_vault!.directory.path}/$name');
+        if (await file.exists()) await file.delete();
+      }
+    }
     browsing = BrowsingState();
     await PlatformBridge.cancelReminders();
     _vaultState = VaultState.empty;
@@ -2551,6 +2445,8 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     _startupTimer?.cancel();
+    _autoSyncTimer?.cancel();
+    _widgetUpdateTimer?.cancel();
     _vault?.dispose();
     super.dispose();
   }

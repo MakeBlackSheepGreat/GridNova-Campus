@@ -66,8 +66,10 @@ cd android && ./gradlew :app:testDebugUnitTest \
 flutter test test/aexp_test.dart test/calendar_test.dart test/parser_test.dart
 
 # 运行时（真机或模拟器）
-flutter test integration_test/app_runtime_test.dart -d <设备序列号>
+pwsh -File tool/android_acceptance.ps1 -Device <专用测试设备序列号>
 ```
+
+**设备数据保护**  Flutter 可能按构建前的旧 APK 包名卸载应用。请先阅读[隔离验收说明](plans/README.md#nx302j-隔离设备验收)，所有集成测试仅在无个人数据的专用设备运行。
 
 ## 几个必须知道的坑
 

@@ -22,6 +22,7 @@ import '../data/models.dart';
 import 'breakpoints.dart';
 import 'credit_model.dart';
 import 'state/app_state.dart';
+import '../fetch/adapter.dart' show SyncScope;
 import 'theme.dart';
 import 'widgets/captcha_dialog.dart';
 
@@ -1106,7 +1107,7 @@ class _StaleHintState extends State<_StaleHint> {
     final state = context.read<AppState>();
     setState(() => _busy = true);
     final outcome = await state.sync(
-      full: true,
+      scope: SyncScope.full,
       onCaptcha: (c) => showCaptchaDialog(context, c),
     );
     if (!mounted) return;

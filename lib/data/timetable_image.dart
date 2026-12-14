@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../core/campus_time.dart';
+import 'course_location.dart';
 import 'models.dart';
 
 Future<Uint8List> renderTimetableImage({
@@ -189,10 +190,10 @@ Future<Uint8List> renderTimetableImage({
           3;
     }
     if (showLocation &&
-        session.location?.trim().isNotEmpty == true &&
+        session.compactLocation?.trim().isNotEmpty == true &&
         textY + 17 <= contentBottom) {
       drawText(
-        session.location!.trim(),
+        session.compactLocation!.trim(),
         textX,
         textY,
         textWidth,
