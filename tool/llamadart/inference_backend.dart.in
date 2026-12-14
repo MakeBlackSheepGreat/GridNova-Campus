@@ -1,0 +1,25 @@
+import 'package:llamadart/llamadart.dart';
+
+class InferenceBackend {
+  static const supported = true;
+  InferenceBackend._(this._engine);
+  final LlamaEngine _engine;
+
+  static Future<InferenceBackend> load(String path) async {
+    final engine = LlamaEngine(LlamaBackend());
+    try {
+      await engine.setModel(LlamaModel(ModelSource.path(path)));
+      return InferenceBackend._(engine);
+    } catch (_) {
+      await engine.dispose();
+      rethrow;
+    }
+  }
+
+  Future<String> send(String systemPrompt, String message) async {
+    final session = ChatSession(_engine, systemPrompt: systemPrompt);
+    return (await session.send(message)).text;
+  }
+
+  Future<void> dispose() async => _engine.dispose();
+}
