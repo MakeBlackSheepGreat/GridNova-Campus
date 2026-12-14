@@ -34,6 +34,8 @@ dependencies:
   file_picker: ^13.5.0
   mcp_dart: ^2.4.5
   share_plus: 13.0.0
+  pdfrx_engine: ^0.4.5
+  pdfium_flutter: 0.2.3
 
 dev_dependencies:
   flutter_test:
@@ -44,11 +46,3 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-
-  assets:
-    # 各学院培养方案的学位课名单。目录为空时不加载，
-    # 成绩页也就不标「学位课」——详见 lib/school/degree_courses.dart。
-    - assets/plans/swust/
-    # 全部 77 个本科专业的清单与覆盖情况，培养方案页用来告诉用户
-    # 「哪些专业有、哪些还没有」。
-    - assets/plans/swust_majors.json

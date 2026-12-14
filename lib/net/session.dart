@@ -439,6 +439,28 @@ class AcademicSession {
     }
   }
 
+  /// PDF 响应按字节读取，不转为 HTML，也不交给文本调试记录器。
+  Future<Uint8List> downloadPdf(Uri url, {required int maxBytes}) async {
+    final request = await _http.getUrl(url).timeout(timeout);
+    request.followRedirects = false;
+    request.headers.set(HttpHeaders.acceptHeader, 'application/pdf');
+    final cookies = jar.headerFor(url);
+    if (cookies.isNotEmpty) {
+      request.headers.set(HttpHeaders.cookieHeader, cookies);
+    }
+    final response = await request.close().timeout(timeout);
+    final result = BytesBuilder(copy: false);
+    await for (final chunk in response.timeout(timeout)) {
+      if (response.statusCode != 200 ||
+          response.contentLength > maxBytes ||
+          result.length + chunk.length > maxBytes) {
+        throw const FormatException('无法获取培养方案 PDF');
+      }
+      result.add(chunk);
+    }
+    return result.takeBytes();
+  }
+
   Future<HttpResult> get(
     Uri url, {
     Map<String, String>? headers,

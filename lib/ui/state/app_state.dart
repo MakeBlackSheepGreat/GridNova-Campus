@@ -233,9 +233,6 @@ class AppState extends ChangeNotifier {
   Future<void> init() async {
     registerBuiltinSchools();
     registerBuiltinAdapters();
-    // 学位课名单是静态数据，读一次全局可用。没有内置文件时退化成空
-    // 目录，成绩页也就不标「学位课」——不猜。
-    await DegreeCourseCatalog.load();
     if (_vault == null) {
       _dataDir = await _resolveDir();
       _vault = Vault(directory: _dataDir!);
@@ -1558,6 +1555,9 @@ class AppState extends ChangeNotifier {
 
   // ── 培养方案 / 学分统计 ──────────────────────────────
 
+  DegreeCoursePlan? get pdfPlan => repository?.document.pdfPlan;
+  String? get pdfPlanIssue => repository?.document.pdfPlanIssue;
+
   /// 培养方案里的全部课程（含未修的）。
   List<PlanCourse> get planCourses =>
       _repository?.document.planCourses ?? const [];
@@ -2038,6 +2038,10 @@ class AppState extends ChangeNotifier {
       if (result.ok) {
         if (!identical(v.document, repo.document)) {
           return UnifiedAuthResult.failure('本地数据已切换，请重新登录');
+        }
+        if (repo.document.campus.phone != phone.trim()) {
+          repo.document.pdfPlan = null;
+          repo.document.pdfPlanIssue = null;
         }
         repo.document.campus = CampusAccount(
           phone: phone.trim(),

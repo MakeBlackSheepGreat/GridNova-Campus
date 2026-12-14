@@ -28,6 +28,7 @@ import '../data/models.dart';
 import '../net/session.dart';
 import 'adapter.dart';
 import 'parsers.dart';
+import 'plan_pdf.dart';
 
 class JwglxtAdapter implements AcademicAdapter {
   @override
@@ -159,10 +160,13 @@ class JwglxtAdapter implements AcademicAdapter {
       // 培养方案（学业情况）：拿全部课程与学分要求
       try {
         ctx.report(0.3, '读取培养方案');
-        final plan = await _fetchPlan(ctx, base, bundle.profile);
+        final plan = await _fetchPlan(ctx, base, bundle);
         bundle.planRequirements.addAll(plan.$1);
         bundle.planCourses.addAll(plan.$2);
       } catch (e) {
+        bundle.pdfPlanIssue ??= bundle.pdfPlan == null
+            ? '教务学业情况页面读取失败，请稍后全量同步'
+            : null;
         bundle.addWarning('培养方案未取到：${_msg(e)}');
       }
     }
@@ -247,8 +251,9 @@ class JwglxtAdapter implements AcademicAdapter {
   Future<(List<PlanRequirement>, List<PlanCourse>)> _fetchPlan(
     FetchContext ctx,
     String base,
-    StudentProfile? profile,
+    FetchBundle bundle,
   ) async {
+    final profile = bundle.profile;
     const mod = 'N105515';
     final reqs = <PlanRequirement>[];
     final courses = <PlanCourse>[];
@@ -260,6 +265,22 @@ class JwglxtAdapter implements AcademicAdapter {
     );
     final indexRes = await ctx.session.get(indexUri);
     final html = indexRes.body;
+    ctx.report(0.31, '获取并解析培养方案 PDF');
+    try {
+      final pdf = await fetchPlanPdf(
+        page: indexUri,
+        html: html,
+        profile: profile,
+        menu: _u(base, '/xtgl/index_initMenu.html'),
+        loadPage: (uri) async => (await ctx.session.get(uri)).body,
+        download: (uri) => ctx.session.downloadPdf(uri, maxBytes: maxPlanBytes),
+      );
+      bundle.pdfPlan = pdf.plan;
+      bundle.pdfPlanIssue = pdf.issue;
+    } catch (_) {
+      // 附件与学业情况表独立，附件获取异常时仍继续抓取学分要求。
+      bundle.pdfPlanIssue = '教务培养方案页面读取失败，请稍后全量同步';
+    }
 
     // 节点格式：
     //   xfyqjd_id='202531105zx1wfx' ... yxxf='14.0' yqzdxf='0' sftg='0'

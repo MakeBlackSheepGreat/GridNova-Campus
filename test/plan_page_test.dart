@@ -8,6 +8,12 @@ import 'package:gridnova_campus/school/degree_courses.dart';
 import 'package:gridnova_campus/ui/plan_page.dart';
 import 'package:gridnova_campus/ui/state/app_state.dart';
 
+class _PlanState extends AppState {
+  _PlanState(this.pdfPlan);
+  @override
+  final DegreeCoursePlan? pdfPlan;
+}
+
 void main() {
   testWidgets('有方案时按学期铺开课程', (tester) async {
     final plan = DegreeCoursePlan(
@@ -21,13 +27,11 @@ void main() {
         DegreeCourse(name: '编译原理', credit: 4, semester: 5),
       ],
     );
-    DegreeCourseCatalog.replaceForTest([plan]);
-    addTearDown(DegreeCourseCatalog.resetForTest);
 
     await tester.pumpWidget(
-      ChangeNotifierProvider(
-        create: (_) => AppState(),
-        child: const MaterialApp(home: PlanPage(overrideMajor: '计算机科学与技术')),
+      ChangeNotifierProvider<AppState>(
+        create: (_) => _PlanState(plan),
+        child: const MaterialApp(home: PlanPage()),
       ),
     );
     await tester.pump();
@@ -39,37 +43,31 @@ void main() {
     expect(find.text('编译原理'), findsOneWidget);
   });
 
-  testWidgets('没有方案时给空状态并说明已内置多少份', (tester) async {
-    DegreeCourseCatalog.replaceForTest([]);
-    addTearDown(DegreeCourseCatalog.resetForTest);
-
+  testWidgets('没有教务 PDF 时提示同步', (tester) async {
     await tester.pumpWidget(
-      ChangeNotifierProvider(
-        create: (_) => AppState(),
-        child: const MaterialApp(home: PlanPage(overrideMajor: '不存在的专业')),
+      ChangeNotifierProvider<AppState>(
+        create: (_) => _PlanState(null),
+        child: const MaterialApp(home: PlanPage()),
       ),
     );
     await tester.pump();
 
-    expect(find.textContaining('没有找到'), findsOneWidget);
+    expect(find.textContaining('尚未获取'), findsOneWidget);
   });
 
   testWidgets('同学期同号近似名称展示原表明细，不合并不同代码或改算学分', (tester) async {
-    DegreeCourseCatalog.replaceForTest([
-      const DegreeCoursePlan(
-        major: '测试',
-        allCourses: [
-          DegreeCourse(code: 'A', name: '体育—基础', credit: 1, semester: 1),
-          DegreeCourse(code: 'A', name: '体育-基础', credit: 0.25, semester: 1),
-          DegreeCourse(code: 'B', name: '体育—基础', credit: 1, semester: 1),
-        ],
-      ),
-    ]);
-    addTearDown(DegreeCourseCatalog.resetForTest);
+    const plan = DegreeCoursePlan(
+      major: '测试',
+      allCourses: [
+        DegreeCourse(code: 'A', name: '体育—基础', credit: 1, semester: 1),
+        DegreeCourse(code: 'A', name: '体育-基础', credit: 0.25, semester: 1),
+        DegreeCourse(code: 'B', name: '体育—基础', credit: 1, semester: 1),
+      ],
+    );
     await tester.pumpWidget(
-      ChangeNotifierProvider(
-        create: (_) => AppState(),
-        child: const MaterialApp(home: PlanPage(overrideMajor: '测试')),
+      ChangeNotifierProvider<AppState>(
+        create: (_) => _PlanState(plan),
+        child: const MaterialApp(home: PlanPage()),
       ),
     );
     expect(find.text('体育—基础'), findsNWidgets(2));

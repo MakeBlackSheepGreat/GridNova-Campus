@@ -44,6 +44,7 @@ void main() {
     });
 
     test('按课程代码命中', () {
+      expect(cat.isDegreeCourse(g('高等数学A[1]', code: 'CS9999')), isFalse);
       expect(cat.isDegreeCourse(g('高数（改名了）', code: 'CS1101')), isTrue);
     });
 

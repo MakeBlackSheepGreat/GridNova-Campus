@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import '../data/models.dart';
 import '../net/session.dart';
+import '../school/degree_courses.dart';
 
 /// 控制实际发起的请求，避免局部刷新触发全量抓取。
 enum SyncScope {
@@ -119,6 +120,8 @@ class FetchBundle {
     List<PlanCourse>? planCourses,
     List<PlanRequirement>? planRequirements,
     this.profile,
+    this.pdfPlan,
+    this.pdfPlanIssue,
     this.confirmedEmpty = false,
     List<String>? warnings,
   }) : semesters = List.of(semesters ?? const []),
@@ -142,6 +145,8 @@ class FetchBundle {
   /// 学分要求节点（学年 / 必修 / 选修 等分组）。
   final List<PlanRequirement> planRequirements;
   StudentProfile? profile;
+  DegreeCoursePlan? pdfPlan;
+  String? pdfPlanIssue;
 
   /// 已识别正常响应并确认无记录，允许保留缓存并记录本次成功。
   bool confirmedEmpty;
@@ -154,6 +159,7 @@ class FetchBundle {
       sessions.isEmpty &&
       grades.isEmpty &&
       exams.isEmpty &&
+      pdfPlan == null &&
       planCourses.isEmpty &&
       planRequirements.isEmpty &&
       (profile?.isEmpty ?? true);
@@ -163,6 +169,7 @@ class FetchBundle {
       sessions.length +
       grades.length +
       exams.length +
+      (pdfPlan?.allCourses.length ?? 0) +
       planCourses.length +
       planRequirements.length +
       ((profile?.isEmpty ?? true) ? 0 : 1);
@@ -177,6 +184,8 @@ class FetchBundle {
     sessions.addAll(other.sessions);
     grades.addAll(other.grades);
     exams.addAll(other.exams);
+    pdfPlan ??= other.pdfPlan;
+    pdfPlanIssue ??= other.pdfPlanIssue;
     planCourses.addAll(other.planCourses);
     planRequirements.addAll(other.planRequirements);
     final incoming = other.profile;

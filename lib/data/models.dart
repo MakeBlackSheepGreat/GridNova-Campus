@@ -764,7 +764,7 @@ class GradeRecord {
   // 标出来的「学位」标签比真实名单多得多。
   //
   // 教务系统本身没有学位课字段，官方名单只存在于各学院培养方案里。
-  // 所以判断改成由 DegreeCourseCatalog 查内置名单驱动（见
+  // 所以判断改成由 DegreeCourseCatalog 查询教务 PDF 记录（见
   // lib/school/degree_courses.dart），没有数据就不标。
 
   /// 是否通过。

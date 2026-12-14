@@ -1,8 +1,4 @@
-/// 培养方案页面：按学期看整份课程表。
-///
-/// 数据来自 assets/plans/swust/，是各学院官网发布的官方培养方案。
-/// 和学分页的区别：学分页算的是教务系统的计划课程，这里是**方案原文**——
-/// 学校要求修哪些课、各在第几学期、多少学分。
+/// 培养方案只显示当前保险库中从教务系统 PDF 提取的内容。
 library;
 
 import 'package:flutter/material.dart';
@@ -12,74 +8,65 @@ import '../school/degree_courses.dart';
 import 'breakpoints.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
+import 'sources_page.dart';
 import 'widgets/glass.dart';
 
 /// 培养方案页。
 class PlanPage extends StatelessWidget {
-  const PlanPage({super.key, this.overrideMajor});
-
-  /// 指定专业，绕过学籍信息。
-  ///
-  /// 只给测试和预览用：没同步学籍时页面只能显示空状态，而空状态看不
-  /// 出「有方案时长得对不对」。
-  final String? overrideMajor;
+  const PlanPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final catalog = DegreeCourseCatalog.instance;
     final state = context.watch<AppState>();
-    final major = overrideMajor ?? state.profile.major;
-    final plan = catalog.planFor(major);
-
+    final plan = state.pdfPlan;
+    final issue = state.pdfPlanIssue;
     return Scaffold(
       appBar: AppBar(title: const Text('培养方案')),
       body: plan == null
-          ? _Empty(major: major, total: catalog.plans.length)
-          : _PlanBody(plan: plan),
-    );
-  }
-}
-
-class _Empty extends StatelessWidget {
-  const _Empty({this.major, required this.total});
-
-  final String? major;
-  final int total;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.menu_book_outlined,
-              size: 48,
-              color: AppTheme.textTertiary,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              major == null ? '还没同步学籍信息' : '没有找到「$major」的培养方案',
-              textAlign: TextAlign.center,
-              style: AppTheme.body,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '当前已内置 $total 份方案。',
-              textAlign: TextAlign.center,
-              style: AppTheme.caption.copyWith(color: AppTheme.textTertiary),
-            ),
-          ],
-        ),
-      ),
+          ? Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(28),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.picture_as_pdf_outlined,
+                      size: 48,
+                      color: AppTheme.textTertiary,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      issue ?? '尚未获取培养方案 PDF',
+                      textAlign: TextAlign.center,
+                      style: AppTheme.title,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      '登录后执行全量同步，应用会自动从教务系统下载并解析你的培养方案。',
+                      textAlign: TextAlign.center,
+                      style: AppTheme.body,
+                    ),
+                    const SizedBox(height: 18),
+                    FilledButton(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const SourcesPage(),
+                        ),
+                      ),
+                      child: const Text('前往账号与同步'),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : _PlanBody(plan: plan, issue: issue),
     );
   }
 }
 
 class _PlanBody extends StatelessWidget {
-  const _PlanBody({required this.plan});
+  const _PlanBody({required this.plan, this.issue});
+  final String? issue;
 
   final DegreeCoursePlan plan;
 
@@ -92,6 +79,11 @@ class _PlanBody extends StatelessWidget {
     return ListView(
       padding: EdgeInsets.fromLTRB(pad, 8, pad, bottomNavPadding(context)),
       children: [
+        if (issue != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text('$issue，以下为上次成功解析的内容。'),
+          ),
         _Header(plan: plan),
         const SizedBox(height: 16),
         for (final t in terms) ...[
@@ -127,6 +119,13 @@ class _Header extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(plan.major, style: AppTheme.title),
+            const SizedBox(height: 6),
+            Text(
+              '教务系统 PDF · ${plan.fetchedAt?.toLocal().toString().substring(0, 16) ?? '已缓存'}',
+              style: AppTheme.caption,
+            ),
+            const SizedBox(height: 6),
+            Text('仅列出成功识别的课程，完整要求以教务原文为准。', style: AppTheme.caption),
             const SizedBox(height: 4),
             Text(
               [

@@ -18,6 +18,8 @@ class SyncDocumentCheckpoint {
       ..clear()
       ..addAll(_snapshot.adjustmentHistory);
     document.profile = _snapshot.profile;
+    document.pdfPlan = _snapshot.pdfPlan;
+    document.pdfPlanIssue = _snapshot.pdfPlanIssue;
     document.campus = _snapshot.campus;
     document.sources
       ..clear()

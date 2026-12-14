@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gridnova_campus/data/models.dart';
@@ -13,6 +14,12 @@ class _Session extends AcademicSession {
   String lab = '';
   int examStatus = 200;
   @override
+  Future<Uint8List> downloadPdf(Uri url, {required int maxBytes}) async {
+    requests.add(url);
+    return File('tools/swust_plans/raw/2024版软件工程专业培养方案.pdf').readAsBytes();
+  }
+
+  @override
   Future<HttpResult> send(
     String method,
     Uri url, {
@@ -27,6 +34,8 @@ class _Session extends AcademicSession {
     requests.add(url);
     if (form != null) terms.add('${form['xnm']}/${form['xqm']}');
     final body = switch (url.pathSegments.first) {
+      'xsxxxggl' => '<span id="zymc">软件工程</span><span id="xh">demo</span>',
+      'xsxy' => '<a href="/files/plan.pdf">培养方案</a>',
       'kbcx' => '{"kbList":[{"kcmc":"课程","xqj":"1","jc":"1-2","zcd":"1-16周"}]}',
       'cjcx' || 'kwgl' => '{"items":[]}',
       _ => lab,
@@ -62,6 +71,16 @@ void main() {
     );
   }
 
+  test('全量同步从当前学籍和教务附件生成方案', () async {
+    final result = await fetch(SyncScope.full);
+    expect(
+      session.requests.where((uri) => uri.path == '/files/plan.pdf'),
+      hasLength(1),
+    );
+    expect(result.pdfPlan?.major, '软件工程');
+    expect(result.pdfPlan?.allCourses, isNotEmpty);
+    expect(result.pdfPlanIssue, isNull);
+  });
   for (final entry in {
     SyncScope.weekly: ['kbcx', 'kwgl'],
     SyncScope.grades: ['cjcx'],

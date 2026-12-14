@@ -5,7 +5,8 @@
 ///
 ///   课表页设置
 ///     ├─ 课表样式   → 外观面板（字号、间距、配色、背景图…）
-///     └─ 课程列表   → 本学期全部课程，自定义课程可增删
+///     ├─ 课程列表   → 本学期全部课程，自定义课程可增删
+///     └─ 导出课表图片 → 独立预览、保存与分享（整学期 / 当前选中周）
 ///
 /// 与「设置 → 主题」一样做成二级页，方便以后继续往里加。
 library;
@@ -19,6 +20,7 @@ import '../../data/models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import 'course_list_page.dart';
+import 'timetable_image_export.dart';
 import 'timetable_style_sheet.dart';
 
 /// 打开课表页设置。
@@ -155,6 +157,14 @@ class _SettingsBody extends StatelessWidget {
                   : '共 $courseCount 门课'
                         '${customCount > 0 ? '，其中自定义 $customCount 门' : ''}',
               onTap: () => showCourseListPage(context),
+            ),
+            // 图片导出从「课表导入导出」面板独立出来：它只读课表、不改数据，
+            // 和 .ics 导入导出不是一类操作，放在课表页设置里更容易找到。
+            _Entry(
+              icon: Icons.image_outlined,
+              title: '导出课表图片',
+              subtitle: '预览后保存或分享 PNG，可切换整学期或第 ${state.selectedWeek} 周',
+              onTap: () => showTimetableImageExport(context),
             ),
           ],
         ),

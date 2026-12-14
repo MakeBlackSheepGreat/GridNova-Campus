@@ -111,6 +111,7 @@ class _GradesPageState extends State<GradesPage> {
       (AppState s) => s.repository?.document.grades.toList(growable: false),
     );
     context.select((AppState s) => s.planCourses.toList(growable: false));
+    context.select((AppState s) => s.pdfPlan);
 
     // 考试分段：直接复用 ExamsBody，底部不留底栏（嵌在成绩页里）。
     if (_view.segment == 1) {
@@ -1088,15 +1089,13 @@ class _GradeRow extends StatelessWidget {
                           color: AppTheme.textTertiary,
                         ),
                       ],
-                      // 学位课标识。只在内置了官方名单且命中时才标——
-                      // 教务系统给不出这个字段，靠「必修」猜会把普通必修
-                      // 也算进去。没有名单就不标，宁缺勿滥。
-                      if (DegreeCourseCatalog.instance.isDegreeCourse(
-                        grade,
-                      )) ...[
-                        const SizedBox(width: 6),
-                        _MiniTag(text: '学位课', color: AppTheme.accent),
-                      ],
+                      if (context.read<AppState>().pdfPlan case final plan?)
+                        if (DegreeCourseCatalog.fromPlans([
+                          plan,
+                        ]).isDegreeCourse(grade)) ...[
+                          const SizedBox(width: 6),
+                          _MiniTag(text: '学位课', color: AppTheme.accent),
+                        ],
                     ],
                   ),
                   const SizedBox(height: 5),

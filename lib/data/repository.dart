@@ -410,7 +410,18 @@ class Repository {
     // 学籍
     final profile = bundle.profile;
     if (profile != null && !profile.isEmpty) {
-      _doc.profile = _doc.profile.merge(profile);
+      final old = _doc.profile;
+      _doc.profile = old.merge(profile);
+      if (old.studentNo != _doc.profile.studentNo ||
+          old.major != _doc.profile.major ||
+          old.grade != _doc.profile.grade) {
+        _doc.pdfPlan = null;
+        _doc.pdfPlanIssue = null;
+      }
+    }
+    if (bundle.pdfPlan != null || bundle.pdfPlanIssue != null) {
+      _doc.pdfPlan = bundle.pdfPlan ?? _doc.pdfPlan;
+      _doc.pdfPlanIssue = bundle.pdfPlanIssue;
     }
 
     // 清理「三无」学期：没有课表、没有成绩、也没有考试。

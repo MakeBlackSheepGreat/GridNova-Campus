@@ -17,6 +17,7 @@ import 'package:flutter/foundation.dart';
 
 import '../core/campus_time.dart';
 import '../school/school.dart';
+import '../school/degree_courses.dart';
 import '../school/swust_school.dart';
 import 'crypto.dart';
 import 'device_key_store.dart';
@@ -857,6 +858,8 @@ class VaultDocument {
     this.schemaVersion = 2,
     this.lastSuccessfulSyncAt,
     this.profile = const StudentProfile(),
+    this.pdfPlan,
+    this.pdfPlanIssue,
     this.campus = const CampusAccount(),
     List<SourceAccount>? sources,
     List<Semester>? semesters,
@@ -884,6 +887,8 @@ class VaultDocument {
   final int schemaVersion;
   DateTime? lastSuccessfulSyncAt;
   StudentProfile profile;
+  DegreeCoursePlan? pdfPlan;
+  String? pdfPlanIssue;
 
   /// 学校统一身份：一个手机号 + 一份会话，覆盖全部业务系统。
   CampusAccount campus;
@@ -930,6 +935,8 @@ class VaultDocument {
     'schemaVersion': schemaVersion,
     'lastSuccessfulSyncAt': lastSuccessfulSyncAt?.toIso8601String(),
     'profile': profile.toJson(),
+    if (pdfPlan != null) 'pdfPlan': pdfPlan!.toJson(),
+    if (pdfPlanIssue != null) 'pdfPlanIssue': pdfPlanIssue,
     'campus': campus.toJson(),
     'sources': sources.map((e) => e.toJson()).toList(),
     'semesters': semesters.map((e) => e.toJson()).toList(),
@@ -950,6 +957,10 @@ class VaultDocument {
         json['lastSuccessfulSyncAt'] as String? ?? '',
       ),
       schemaVersion: (json['schemaVersion'] as num?)?.toInt() ?? 1,
+      pdfPlan: json['pdfPlan'] is Map<String, dynamic>
+          ? DegreeCoursePlan.fromJson(json['pdfPlan'] as Map<String, dynamic>)
+          : null,
+      pdfPlanIssue: json['pdfPlanIssue'] as String?,
       profile: json['profile'] == null
           ? const StudentProfile()
           : StudentProfile.fromJson(
