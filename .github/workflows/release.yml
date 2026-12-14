@@ -655,7 +655,7 @@ jobs:
             {
               echo "## 格新校园 ${TAG}"
               echo ""
-              echo "西南科技大学本地校园管理中心。以课表为中心，辐射成绩、考试、实验安排。"
+              echo "格新校园提供课表、成绩、考试和实验安排管理。"
               echo ""
               echo "> 本版本没有单独的更新日志文件（\`$NOTES\`）。"
             } > "$OUT"
@@ -674,7 +674,7 @@ jobs:
           | Android | `*-android-armeabi-v7a.apk` | 老机型（32 位）选这个 |
           | Android | `*-android-x86_64.apk` | 模拟器 / x86 平板选这个 |
           | Android | `*-android-universal.apk` | 分不清架构就选它，体积最大但一定能跑 |
-          | iOS | `*-ios-unsigned.zip` | **未签名**，需要自备证书重签才能装真机 |
+          | iOS | `*-ios-unsigned.ipa` | **未签名**，需要自备证书重签才能装真机 |
           | Windows | `*-windows-x64.zip` | 解压后运行 `gridnova_campus.exe` |
           | Linux | `*-linux-x64.tar.gz` | 解压后运行 `bundle/gridnova_campus` |
           | macOS | `*-macos.zip` | 首次打开需在「系统设置 → 隐私与安全性」里放行 |
