@@ -29,8 +29,30 @@ void main() {
         return Uint8List(0);
       },
     );
-    expect(requests, ['/menu', '/details.html', '/files/123.pdf']);
+    expect(requests, [
+      '/menu',
+      '/details.html',
+      '/details.html',
+      '/files/123.pdf',
+    ]);
     expect(result.issue, contains('下载失败'));
+  });
+  test('培养方案详情地址直接返回 PDF 时按字节解析', () async {
+    final result = await fetchPlanPdf(
+      page: page,
+      html:
+          '<a href="/jxzxjhgl/jxzxjhxxwh_cxDyJxzxjhxx.html?jxzxjhxx_id=demo&amp;gnmkdm=N100801">我的培养方案</a>',
+      profile: profile,
+      loadPage: (_) async =>
+          throw StateError('direct PDF should not load as text'),
+      download: (uri) {
+        expect(uri.path, '/jxzxjhgl/jxzxjhxxwh_cxDyJxzxjhxx.html');
+        return File('tools/swust_plans/raw/2024版软件工程专业培养方案.pdf').readAsBytes();
+      },
+    );
+
+    expect(result.plan, isNotNull, reason: result.issue);
+    expect(result.plan!.allCourses.length, greaterThan(20));
   });
   test('年级和专业必须一致，未声明学位课列时不推断星号含义', () {
     const row = 'AB123456 测试课程 1 16 16 0 1 ★';

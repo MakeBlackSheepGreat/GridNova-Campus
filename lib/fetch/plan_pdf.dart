@@ -25,6 +25,7 @@ Future<PlanResult> fetchPlanPdf({
     return (plan: null, issue: '未获取到学籍专业，请重新全量同步');
   }
   final candidates = [...planPdfLinks(html, page, major: major)];
+  final detailPages = <String, Uri>{};
   if (candidates.isEmpty && loadPage != null) {
     final details = planDetailLinks(html, page).toSet();
     if (details.isEmpty && menu != null && menu.origin == page.origin) {
@@ -34,15 +35,33 @@ Future<PlanResult> fetchPlanPdf({
     }
     for (final detail in details.take(2)) {
       if (candidates.isNotEmpty) break;
-      final detailHtml = await loadPage(detail);
-      candidates.addAll(
-        planPdfLinks(detailHtml, detail, major: major, inPlanPage: true),
-      );
+      // 部分教务系统的 .html 详情地址直接返回 application/pdf。
+      // 先按字节请求一次。若它实际返回 HTML，再读取页面并继续找嵌入链接，
+      // 避免直接 PDF 的详情地址被文本接口重复请求和解码。
+      candidates.add(detail);
+      detailPages[detail.toString()] = detail;
     }
   }
   if (candidates.isEmpty) return (plan: null, issue: '教务页面未提供可识别的培养方案 PDF 链接');
   var issue = '培养方案 PDF 下载失败，请稍后重试';
-  for (final candidate in candidates.take(3)) {
+  Future<void> loadEmbeddedPlanLinks(Uri candidate) async {
+    final detail = detailPages[candidate.toString()];
+    if (detail == null || loadPage == null) return;
+    final detailHtml = await loadPage(detail);
+    for (final link in planPdfLinks(
+      detailHtml,
+      detail,
+      major: major,
+      inPlanPage: true,
+    )) {
+      if (!candidates.contains(link)) candidates.add(link);
+    }
+  }
+
+  var attempted = 0;
+  for (var index = 0; index < candidates.length && attempted < 3; index++) {
+    final candidate = candidates[index];
+    attempted++;
     try {
       var uri = candidate;
       final file = uri.queryParameters['file'];
@@ -54,6 +73,7 @@ Future<PlanResult> fetchPlanPdf({
       if (bytes.length < 5 ||
           bytes.length > maxPlanBytes ||
           String.fromCharCodes(bytes.take(5)) != '%PDF-') {
+        await loadEmbeddedPlanLinks(candidate);
         continue;
       }
       await pdfrxInitialize(tmpPath: Directory.systemTemp.path);
@@ -75,6 +95,11 @@ Future<PlanResult> fetchPlanPdf({
       }
     } catch (_) {
       // 单个附件失败不影响其他附件及原有教务成绩、学分同步。
+      try {
+        await loadEmbeddedPlanLinks(candidate);
+      } catch (_) {
+        // 详情页与附件都失败时继续尝试其余候选。
+      }
     }
   }
   return (plan: null, issue: issue);

@@ -21,6 +21,8 @@ class Fixture extends AppState {
   @override
   Repository get repository => repo;
   @override
+  List<CalendarEvent> get calendarEvents => repo.document.calendarEvents;
+  @override
   Semester get semester => repo.document.semesters.first;
   @override
   int get selectedWeek => 6;
@@ -150,6 +152,31 @@ void main() {
     expect(state.remainingClassesToday(day), hasLength(1));
     expect(state.nextClasses(now: day), hasLength(1));
     expect(plan.length, ui.length);
+  });
+  testWidgets('课表中较矮的日程块仍显示已有地点', (tester) async {
+    tester.view.physicalSize = const Size(360, 806);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final day = sem.dateOf(6, 3);
+    final repo = Repository(
+      VaultDocument(
+        semesters: [sem],
+        calendarEvents: [
+          CalendarEvent(
+            id: 'event-with-location',
+            title: '图书馆学习',
+            startAt: DateTime(day.year, day.month, day.day, 10),
+            endAt: DateTime(day.year, day.month, day.day, 10, 40),
+            location: '图书馆三楼',
+          ),
+        ],
+      ),
+    );
+
+    await tester.pumpWidget(mount(repo, const TimetablePage()));
+    await tester.pumpAndSettle();
+    expect(find.text('图书馆学习'), findsOneWidget);
+    expect(find.text('@图书馆三楼'), findsOneWidget);
   });
   testWidgets('showCustomCoursesOnly applied on real timetable', (
     tester,

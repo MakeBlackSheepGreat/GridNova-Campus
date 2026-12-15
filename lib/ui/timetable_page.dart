@@ -1655,6 +1655,39 @@ class _EventBlock extends StatelessWidget {
               // 让子项按固有尺寸排，Text 拿不到父级的可用宽度。
               // 这里单独返回 Text，宽度由 Positioned 直接约束。
               if (short) {
+                if (loc != null && loc.isNotEmpty && box.maxHeight >= 32) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          event.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 9.5,
+                            height: 1.2,
+                            fontWeight: FontWeight.w600,
+                            color: fg,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        '@$loc',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 8,
+                          height: 1.1,
+                          color: fg.withValues(alpha: 0.72),
+                        ),
+                      ),
+                    ],
+                  );
+                }
                 return Text(
                   event.title,
                   maxLines: 2,
