@@ -4,7 +4,7 @@
 
 | 文件 | 内容 |
 |---|---|
-| `raw/` | 抓回来的原始材料：33 个方案 PDF（72.9 MB）+ 页面 HTML |
+| `raw/` | 本地抓取的原始材料，运行抓取脚本后生成，已从 Git 跟踪中排除 |
 | `courses.json` | **19 份培养方案的结构化课程表** |
 | `majors.json` | 17 个学院、77 个本科专业 |
 | `innovation_classes.json` | 交叉班 25 个（应用已内置） |
@@ -42,6 +42,8 @@ s.trust_env = False   # 关键：不看 HTTP_PROXY / HTTPS_PROXY / ALL_PROXY
 ```bash
 python tools/swust_plans/fetch.py --out tools/swust_plans/raw
 ```
+
+原始抓取文件和页面快照仅用于本地解析，仓库不再保存完整抓取副本。自动化测试使用精简 PDF 样本 `test/fixtures/software_engineering_curriculum.pdf`。
 
 ## 解析：学院自己发的 PDF 文本是好的
 

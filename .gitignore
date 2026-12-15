@@ -27,6 +27,8 @@ migrate_working_dir/
 **/doc/api/
 **/ios/Flutter/.last_build_id
 .dart_tool/
+.flutter
+.flutter_tool_state
 .flutter-plugins-dependencies
 .pub-cache/
 .pub/
@@ -95,6 +97,10 @@ commit_msg.txt
 
 # 临时分析目录
 qqdoc/
+
+# 培养方案抓取原始资料，仅本地解析使用
+tools/swust_plans/raw/
+tools/swust_plans/raw_html/
 
 # SLU 训练产物（权重、ONNX、大语料）
 tools/slu/out/

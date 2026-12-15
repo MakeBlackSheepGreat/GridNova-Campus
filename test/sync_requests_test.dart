@@ -16,7 +16,9 @@ class _Session extends AcademicSession {
   @override
   Future<Uint8List> downloadPdf(Uri url, {required int maxBytes}) async {
     requests.add(url);
-    return File('tools/swust_plans/raw/2024版软件工程专业培养方案.pdf').readAsBytes();
+    return File(
+      'test/fixtures/software_engineering_curriculum.pdf',
+    ).readAsBytes();
   }
 
   @override

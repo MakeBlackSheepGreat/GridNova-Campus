@@ -47,7 +47,9 @@ void main() {
           throw StateError('direct PDF should not load as text'),
       download: (uri) {
         expect(uri.path, '/jxzxjhgl/jxzxjhxxwh_cxDyJxzxjhxx.html');
-        return File('tools/swust_plans/raw/2024版软件工程专业培养方案.pdf').readAsBytes();
+        return File(
+          'test/fixtures/software_engineering_curriculum.pdf',
+        ).readAsBytes();
       },
     );
 
@@ -80,7 +82,9 @@ void main() {
       profile: profile,
       download: (uri) {
         expect(uri.toString(), 'https://example.edu/files/plan.pdf');
-        return File('tools/swust_plans/raw/2024版软件工程专业培养方案.pdf').readAsBytes();
+        return File(
+          'test/fixtures/software_engineering_curriculum.pdf',
+        ).readAsBytes();
       },
     );
     final plan = result.plan;
