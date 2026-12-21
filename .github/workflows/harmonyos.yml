@@ -46,7 +46,7 @@ jobs:
           echo '=== sdk-pkg ==='; cat "$DEVECO_SDK_HOME/default/sdk-pkg.json" 2>/dev/null | head -c 800
           echo; which hvigorw ohpm node
           hvigorw -v 2>&1 | head -n 6
-          node -v
+          node -v || true
 
       - name: Install host build tools
         shell: bash
