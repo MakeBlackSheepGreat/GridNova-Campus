@@ -2,17 +2,9 @@
 ///
 /// 这个应用不需要密码：数据密钥托管在系统密钥库里，启动即可读。
 /// 所以这一页不是"解锁"，而是：
-///   * 第一次用 → 完整说明数据模型，读到底才能开始；
+///   * 第一次用 → 一句话说清是什么，两条关键说明（无需登录也能用、数据只存本机），
+///     点「开始使用」直接进入自定义课表；
 ///   * 打不开 → 说清是哪种情况（换机 / 损坏 / 有空备份），给出对应出路。
-///
-/// ## 为什么说明放在页面里而不是弹窗
-///
-/// 之前是「页面 + 首次启动强制阅读弹窗」两处，用户要点两次、
-/// 内容还有重叠。现在合并成一页：说明在页面里滚完才能创建，
-/// 之后不再弹窗。
-///
-/// 强制读到底不是为了刁难——这份说明里写了「数据只在本机、
-/// 换设备解不开」这类会直接影响数据安全的事实，用户得真的看到。
 library;
 
 import 'package:flutter/material.dart';
@@ -22,9 +14,6 @@ import '../data/vault.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
 import 'widgets/restore_backup.dart';
-
-/// 欢迎页里「读到底」的容差像素。
-const double _kBottomTolerance = 32;
 
 class WelcomePage extends StatefulWidget {
   const WelcomePage({super.key});
@@ -36,41 +25,6 @@ class WelcomePage extends StatefulWidget {
 class _WelcomePageState extends State<WelcomePage> {
   bool _busy = false;
   String? _error;
-
-  /// 是否已经读到说明底部。内容不足一屏时首帧就置 true。
-  bool _readToBottom = false;
-  final _scroll = ScrollController();
-
-  @override
-  void initState() {
-    super.initState();
-    _scroll.addListener(_checkBottom);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _checkBottom());
-  }
-
-  @override
-  void dispose() {
-    _scroll.removeListener(_checkBottom);
-    _scroll.dispose();
-    super.dispose();
-  }
-
-  void _checkBottom() {
-    if (!mounted) return;
-    if (!_scroll.hasClients) {
-      // 还没挂上滚动视图（比如打不开分支），视为已读
-      if (!_readToBottom) setState(() => _readToBottom = true);
-      return;
-    }
-    final pos = _scroll.position;
-    // maxScrollExtent 为 0 说明内容不足一屏，直接算读完
-    final atBottom =
-        pos.maxScrollExtent <= 0 ||
-        pos.pixels >= pos.maxScrollExtent - _kBottomTolerance;
-    if (atBottom && !_readToBottom) {
-      setState(() => _readToBottom = true);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -106,211 +60,82 @@ class _WelcomePageState extends State<WelcomePage> {
   }
 
   // ── 首次使用 ────────────────────────────────────────────
+  /// 首次启动只保留「是什么 + 两条关键说明 + 开始」，不再强制读长文。
   Widget _buildFirstRun(BuildContext context, AppState state) {
-    return Column(
-      children: [
-        Expanded(
-          child: SingleChildScrollView(
-            controller: _scroll,
-            padding: const EdgeInsets.fromLTRB(28, 32, 28, 8),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 460),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const _Logo(),
-                    const SizedBox(height: 30),
-
-                    // ── 顶部提示：说明这是必读的 ──
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 13,
-                        vertical: 11,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppTheme.warning.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(11),
-                        border: Border.all(
-                          color: AppTheme.warning.withValues(alpha: 0.3),
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(28, 36, 28, 24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const _Logo(),
+              const SizedBox(height: 28),
+              Text(
+                '欢迎使用格新校园',
+                textAlign: TextAlign.center,
+                style: AppTheme.title.copyWith(fontSize: 20),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '课表、成绩、考试与日程，本机离线管理。',
+                textAlign: TextAlign.center,
+                style: AppTheme.caption.copyWith(fontSize: 12.5),
+              ),
+              const SizedBox(height: 30),
+              const _Point(
+                icon: Icons.edit_calendar_outlined,
+                title: '无需登录也能用',
+                body: '可直接添加自定义课程；登录教务账号后可自动同步。',
+              ),
+              const _Point(
+                icon: Icons.phonelink_lock_rounded,
+                title: '数据只存本机',
+                body: '密钥由系统密钥库托管，换机或卸载前请用备份恢复。',
+              ),
+              const SizedBox(height: 8),
+              if (_error != null) ...[
+                _ErrorBox(message: _error!),
+                const SizedBox(height: 12),
+              ],
+              FilledButton(
+                onPressed: _busy ? null : () => _create(state),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                ),
+                child: _busy
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
                         ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.info_outline_rounded,
-                            size: 15,
-                            color: AppTheme.warning,
-                          ),
-                          const SizedBox(width: 9),
-                          Expanded(
-                            child: Text(
-                              '开始前请读完这份说明，它关系到你的数据安全',
-                              style: AppTheme.caption.copyWith(
-                                fontSize: 11.5,
-                                height: 1.5,
-                                color: AppTheme.warning,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 26),
-
-                    // ── 三个关键点（图标 + 一句话）──
-                    const _Point(
-                      icon: Icons.phonelink_lock_rounded,
-                      title: '不需要密码',
-                      body: '数据密钥由本机系统密钥库托管，打开应用即可使用。',
-                    ),
-                    const _Point(
-                      icon: Icons.block_rounded,
-                      title: '拷走也解不开',
-                      body:
-                          '数据文件被复制到其他设备后无法解密——'
-                          '密钥只存在于这台设备的系统密钥库里。',
-                    ),
-                    const _Point(
-                      icon: Icons.warning_amber_rounded,
-                      title: '请自己留一份备份',
-                      body:
-                          '换手机、恢复出厂或卸载重装后，本机密钥会消失，'
-                          '届时需要用它恢复。',
-                    ),
-
-                    const SizedBox(height: 10),
-                    Divider(color: AppTheme.outline, height: 1),
-                    const SizedBox(height: 22),
-
-                    // ── 详细说明（原弹窗内容）──
-                    const _Section(
-                      title: '这是什么',
-                      body:
-                          '以课表为中心，'
-                          '在本机整理课程、成绩、考试与实验安排。',
-                    ),
-                    const _Section(
-                      title: '数据在哪',
-                      body:
-                          '教务数据和打开次数仅保存在本机，不上传统计信息。'
-                          '同步课表时直连教务系统，不经过任何第三方服务器。',
-                    ),
-                    const _Section(
-                      title: '密钥与备份',
-                      body:
-                          '数据用 AES-256-GCM 加密，密钥托管在系统密钥库。'
-                          '打开应用不需要密码，但把数据文件拷到别的设备也解不开。\n\n'
-                          '代价是：换手机、恢复出厂、卸载重装后，数据就打不开了。'
-                          '请定期用「导出备份」留一份。',
-                    ),
-                    const _Section(
-                      title: '数据不是实时的',
-                      body:
-                          '首次登录同步全部数据，每周首次打开时自动更新本学期安排。'
-                          '也可以手动同步。请以教务系统原始页面为准。',
-                    ),
-                    const _Section(
-                      title: '免费与开源',
-                      body:
-                          '完全免费，无广告、无内购、无会员。\n\n'
-                          '源码以 MIT 协议开源，欢迎查看、审计、改进。',
-                    ),
-                    const _Section(
-                      title: '免责',
-                      body:
-                          '本项目与任何学校官方无关，未获授权，也不代表校方立场。'
-                          '同步的只是你自己账号本来就能看到的数据，不绕过任何权限控制。\n\n'
-                          '使用前请自行确认是否符合学校的信息系统使用规定。',
-                    ),
-
-                    const SizedBox(height: 4),
-                    const _CryptoNote(),
-                    const SizedBox(height: 12),
-                  ],
+                      )
+                    : const Text('开始使用', style: TextStyle(fontSize: 15)),
+              ),
+              const SizedBox(height: 4),
+              TextButton(
+                onPressed: _busy ? null : () => _importBackup(state),
+                child: const Text('从备份恢复'),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'AES-256-GCM 加密 · 无云端 · 无遥测',
+                textAlign: TextAlign.center,
+                style: AppTheme.caption.copyWith(
+                  fontSize: 11,
+                  color: AppTheme.textTertiary,
                 ),
               ),
-            ),
+            ],
           ),
         ),
-
-        // ── 底部固定操作区 ──
-        Container(
-          padding: const EdgeInsets.fromLTRB(28, 12, 28, 20),
-          decoration: BoxDecoration(
-            color: Theme.of(context).scaffoldBackgroundColor,
-            border: Border(
-              top: BorderSide(color: AppTheme.outline, width: 0.5),
-            ),
-          ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (_error != null) ...[
-                    _ErrorBox(message: _error!),
-                    const SizedBox(height: 12),
-                  ],
-                  if (!_readToBottom) ...[
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.arrow_downward_rounded,
-                          size: 13,
-                          color: AppTheme.textTertiary,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          '请向下滑动读完说明',
-                          style: AppTheme.caption.copyWith(
-                            fontSize: 11,
-                            color: AppTheme.textTertiary,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  FilledButton(
-                    onPressed: (_busy || !_readToBottom)
-                        ? null
-                        : () => _create(state),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 48),
-                    ),
-                    child: _busy
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : Text(
-                            _readToBottom ? '我已读完，创建本地数据' : '请先读完说明',
-                            style: const TextStyle(fontSize: 14),
-                          ),
-                  ),
-                  TextButton(
-                    onPressed: (_busy || !_readToBottom)
-                        ? null
-                        : () => _importBackup(state),
-                    child: const Text('从备份恢复'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
-
   // ── 打不开 ─────────────────────────────────────────────
   Widget _buildCannotOpen(BuildContext context, AppState state) {
     final message = state.statusMessage ?? '数据无法打开';
@@ -551,39 +376,6 @@ class _Point extends StatelessWidget {
   }
 }
 
-/// 详细说明里的一段（原「关于」弹窗的内容）。
-class _Section extends StatelessWidget {
-  const _Section({required this.title, required this.body});
-
-  final String title;
-  final String body;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: AppTheme.body.copyWith(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: AppTheme.accent,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            body,
-            style: AppTheme.caption.copyWith(height: 1.75, fontSize: 12),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _ErrorBox extends StatelessWidget {
   const _ErrorBox({required this.message});
 
@@ -618,36 +410,3 @@ class _ErrorBox extends StatelessWidget {
   }
 }
 
-class _CryptoNote extends StatelessWidget {
-  const _CryptoNote();
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.shield_outlined, size: 13, color: AppTheme.textTertiary),
-            const SizedBox(width: 6),
-            Text(
-              'AES-256-GCM · 密钥由系统密钥库托管',
-              style: AppTheme.caption.copyWith(
-                color: AppTheme.textTertiary,
-                fontSize: 11,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Text(
-          '无云端 · 无遥测 · 数据只在本机',
-          style: AppTheme.caption.copyWith(
-            color: AppTheme.textTertiary,
-            fontSize: 11,
-          ),
-        ),
-      ],
-    );
-  }
-}

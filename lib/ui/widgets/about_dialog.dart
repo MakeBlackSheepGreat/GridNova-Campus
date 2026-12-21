@@ -16,8 +16,9 @@ import 'package:flutter/material.dart';
 import '../../core/app_version.dart';
 import '../theme.dart';
 
+/// 国内访问统一跳转 AtomGit 仓库。
 const String kRepoUrl =
-    'https://github.com/MakeBlackSheepGreat/GridNova-Campus';
+    'https://atomgit.com/MakeBlackSheepGreat/GridNova-Campus';
 const String kAuthor = 'LiteBlackSheep';
 
 /// 版本号现在从 AppVersion 读（唯一来源是 pubspec.yaml）。

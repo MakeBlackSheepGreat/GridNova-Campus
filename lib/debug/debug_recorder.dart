@@ -33,6 +33,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../net/session.dart';
+import '../plugins/app_plugins.dart';
 
 /// 单次记录的元信息。
 class DebugEntry {
@@ -65,8 +66,8 @@ class DebugEntry {
 class DebugRecorder {
   DebugRecorder._();
 
-  /// 仅 debug 构建启用。
-  static bool get enabled => kDebugMode;
+  /// 仅 debug 构建且插件 debug.fetchCapture 启用时才录制；默认隐藏。
+  static bool get enabled => kDebugMode && fetchCaptureEnabled;
 
   /// 单条记录最大保存字节数，防止把几百 KB 的页面全写进去。
   static const int maxBodyBytes = 512 * 1024;

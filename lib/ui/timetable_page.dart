@@ -28,6 +28,7 @@ import 'immersive.dart';
 import 'theme.dart';
 import 'widgets/captcha_dialog.dart';
 import 'widgets/course_detail_sheet.dart';
+import 'widgets/custom_course_sheet.dart';
 import 'widgets/glass.dart';
 import 'widgets/exam_detail_sheet.dart';
 import 'widgets/empty_state.dart';
@@ -317,14 +318,26 @@ class _TimetablePageState extends State<TimetablePage>
         );
       }
 
+      // 首次使用不先催登录：直接进入可编辑的自定义课表。
+      // 登录同步只是可选路径，放在次要按钮里。
       return EmptyState(
-        icon: Icons.person_outline_rounded,
-        title: '还没有登录',
+        icon: Icons.edit_calendar_outlined,
+        title: '自定义课表',
         message:
-            '学校所有教务系统共用同一套统一身份认证。\n\n'
-            '用手机号验证一次，之后课表、成绩、考试都能一起同步。',
-        actionLabel: '手机号登录',
-        onAction: () => _goToSources(context),
+            '还没有课程。\n\n'
+            '可以直接添加自己的课程和上课时间，课表会立刻显示在这里；\n'
+            '也可以之后登录学校账号，把教务课表自动同步下来。',
+        actionLabel: '添加自定义课程',
+        onAction: () async {
+          final ok = await showCustomCourseSheet(context);
+          if (ok == true && context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('已添加自定义课程')),
+            );
+          }
+        },
+        secondaryLabel: '登录教务账号同步',
+        onSecondary: () => _goToSources(context),
       );
     }
 
