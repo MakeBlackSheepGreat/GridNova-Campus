@@ -321,7 +321,11 @@ ReleaseInfo? parseAtomgitLatestRelease(Object? raw) {
         ReleaseAsset(
           name: name,
           url: url,
-          size: (link['size'] as num?)?.toInt(),
+          // v2 的 `size` 是取整后的 KB（例如 29,021,526 字节显示为 28341），
+          // 不能当作精确字节数做下载长度校验；`size_bytes` 在实测响应里为 null。
+          size: link['size_bytes'] is num
+              ? (link['size_bytes'] as num).toInt()
+              : null,
           sha256: _normalizeSha256(link['sha256']),
         ),
       );

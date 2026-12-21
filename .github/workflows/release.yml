@@ -816,8 +816,35 @@ jobs:
             echo "::error::没有找到可上传的发行产物"
             exit 1
           fi
+          # runner 到 AtomGit 对象存储的跨境单连接上行可能很慢，串行上传会让
+          # 整个任务拖到数十分钟。各附件并行上传，结束后逐项汇总退出码和日志。
+          upload_dir="$RUNNER_TEMP/atomgit_uploads"
+          mkdir -p "$upload_dir"
+          pids=()
           for file in "${files[@]}"; do
-            echo "上传 $(basename "$file")（$(du -h "$file" | cut -f1)）"
-            ag-cli release upload "$ATOMGIT_REPO" "$TAG" "$file" --overwrite --timeout 0
+            name="$(basename "$file")"
+            echo "开始上传 $name（$(du -h "$file" | cut -f1)）"
+            (
+              set +e
+              ag-cli release upload "$ATOMGIT_REPO" "$TAG" "$file" --overwrite --timeout 0 \
+                > "$upload_dir/$name.log" 2>&1
+              code=$?
+              echo "$code" > "$upload_dir/$name.exit"
+              exit "$code"
+            ) &
+            pids+=("$!")
           done
+          failed=0
+          for pid in "${pids[@]}"; do
+            wait "$pid" || failed=1
+          done
+          for file in "${files[@]}"; do
+            name="$(basename "$file")"
+            echo "--- $name（exit $(cat "$upload_dir/$name.exit" 2>/dev/null || echo unknown)）---"
+            cat "$upload_dir/$name.log" || true
+          done
+          if [ "$failed" -ne 0 ]; then
+            echo "::error::部分 AtomGit 发行附件上传失败，请查看上方日志"
+            exit 1
+          fi
           echo "AtomGit 发行版同步完成：${#files[@]} 个附件"

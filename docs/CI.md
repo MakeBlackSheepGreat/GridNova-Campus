@@ -37,7 +37,7 @@ test（analyze + test + 凭证扫描）
 
 ### 同步发行版到 AtomGit
 
-标签触发时，`release` 成功后会运行 `atomgit-release`：安装 `ag-cli`，用 `ATOMGIT_TOKEN` 登录，在 AtomGit 仓库创建或更新同名 Release，并逐个上传 APK、ZIP、tar.gz、IPA 附件。正文直接读取刚生成的 GitHub Release 正文。
+标签触发时，`release` 成功后会运行 `atomgit-release`：安装 `ag-cli`，用 `ATOMGIT_TOKEN` 登录，在 AtomGit 仓库创建或更新同名 Release，并并行上传 APK、ZIP、tar.gz、IPA 附件，最后逐项汇总退出码和日志。正文直接读取刚生成的 GitHub Release 正文。
 
 - 需要在 GitHub 仓库 Secrets 中配置 `ATOMGIT_TOKEN`：AtomGit 私人令牌，具备目标仓库写权限。缺少时该任务显式失败，不会静默跳过。
 - 标签需要已存在于 AtomGit。本地应使用包含 AtomGit 的 `origin` 多推送地址，并在发版时执行 `git push origin --tags` 或单独推送该标签。

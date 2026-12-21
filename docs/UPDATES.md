@@ -7,7 +7,7 @@
 | 渠道 | 读取方式 | 说明 |
 | --- | --- | --- |
 | GitHub | `api.github.com/repos/.../releases/latest` | 读取最新正式版；附件摘要来自 Release API 的 `digest` 字段 |
-| AtomGit | `web-api.atomgit.com/api/v2/projects/.../releases` | 读取公开仓库的 Release 列表，忽略预发布并挑选版本号最高的正式版；附件取 `assets.links`，摘要取 `sha256` |
+| AtomGit | `web-api.atomgit.com/api/v2/projects/.../releases` | 读取公开仓库的 Release 列表，忽略预发布并挑选版本号最高的正式版；附件取 `assets.links`，摘要取 `sha256`；其 `size` 字段是取整后的 KB，不用作字节长度，精确长度取下载响应的 Content-Length |
 
 AtomGit 走网页端使用的 v2 接口，是因为 `api.atomgit.com/api/v5` 的匿名请求会被归到共享机器人账号，实测触发过 429 限流。两个接口都只读公开发行版元数据；若平台调整接口或返回字段，更新会报「格式异常」并保留手动打开发行版页面的入口。
 
@@ -37,7 +37,7 @@ AtomGit 走网页端使用的 v2 接口，是因为 `api.atomgit.com/api/v5` 的
 ## 下载与安装安全
 
 - 只下载发行版 API 返回的 HTTPS 附件地址；下载到应用临时目录的 `updates/`，先写 `.part` 文件。
-- 校验响应/发行版声明的大小；平台提供 SHA-256 时逐块计算并比对，失败时删除临时文件并拒绝安装。
+- 校验下载响应声明的字节长度；平台提供 SHA-256 时逐块计算并比对（GitHub 的 `digest`、AtomGit 的 `sha256`），失败时删除临时文件并拒绝安装。
 - Android 原生桥接只接受 `cache/updates/` 下的 `.apk`，通过 `FileProvider` 临时授予系统安装程序读取权限；安装确认始终由 Android 系统完成，应用不做静默安装。
 - 首次需要「安装未知应用」权限时，原生侧打开当前应用的授权页，返回应用后点「继续安装」。正式包之间能否覆盖升级最终由 Android 的包名与签名校验决定。
 

@@ -84,7 +84,9 @@ Map<String, Object?> _atomJson({String tag = 'v5.1.0', int status = 2}) => {
             'name': _androidAssets[0],
             'url':
                 'https://gitcode.com/MakeBlackSheepGreat/GridNova-Campus/releases/download/$tag/arm64.apk',
-            'size': 4,
+            // AtomGit v2 的 size 是取整后的 KB；没有精确的 size_bytes。
+            'size': 28341,
+            'size_bytes': null,
             'sha256': _shaA,
           },
         ],
@@ -370,6 +372,7 @@ void main() {
       expect(r.tagName, 'v5.1.0');
       expect(r.assets.single.url.host, 'gitcode.com');
       expect(r.assets.single.sha256, _shaA);
+      expect(r.assets.single.size, isNull);
       expect(r.notes, contains('新增自动更新'));
       expect(r.assetFor(_device())!.name, _androidAssets[0]);
       expect(r.publishedAt?.toUtc().year, 2026);
