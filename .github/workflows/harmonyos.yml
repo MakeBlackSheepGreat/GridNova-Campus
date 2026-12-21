@@ -1,9 +1,10 @@
 name: HarmonyOS HAP
 
-# 手动触发，或在 harmony/** 分支上验证。构建未签名 HAP（arm64）。
-# 说明：GitHub 托管 runner 没有 HarmonyOS SDK，这里复用社区维护的
-# harmony-next-pipeline-docker 镜像（固定 digest），其中带命令行 SDK、
-# hvigor 与 ohpm；Flutter 使用 CPF-Flutter 的 ohos 分支。
+# 在 GitHub 托管 runner 上构建未签名的 HarmonyOS HAP（arm64）。
+# 工具链与 tdesign-flutter 的鸿蒙 CI 保持一致：
+#   - ErBWs/setup-ohos 下载 HarmonyOS 命令行工具 26.0.0.821
+#   - CPF-Flutter 的 3.44.9+ohos-1.0.0（commit fda3a43c）
+# 手动触发，或在 harmony/** 分支上验证。
 on:
   workflow_dispatch:
   push:
@@ -18,73 +19,64 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  PUB_HOSTED_URL: https://pub.flutter-io.cn
   OHOS_FLUTTER_COMMIT: fda3a43c32421c5cba9bcd5488b82903575e448d
-  OHOS_FLUTTER_TAG: 3.44.9+ohos-1.0.0
-  OHOS_FLUTTER_REPOSITORY: https://gitcode.com/CPF-Flutter/flutter_flutter.git
-  OHOS_FLUTTER_ROOT: /opt/flutter-ohos
-  HARMONY_COMMANDLINE_ROOT: /opt/harmonyos-tools/command-line-tools
-  DEVECO_SDK_HOME: /opt/harmonyos-tools/command-line-tools/sdk
 
 jobs:
   harmonyos:
     name: HarmonyOS HAP (arm64, unsigned)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 180
-    container:
-      image: ghcr.io/sanchuanhehe/harmony-next-pipeline-docker/harmonyos-ci-image@sha256:2836142b7b6ae8837ad0e36cacc650f00e8c88f55b4e9f34be66cc98a731c5da
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install host build tools
-        shell: bash
-        run: |
-          set -euo pipefail
-          apt-get update
-          apt-get install -y build-essential ca-certificates cmake curl git make nasm ninja-build pkg-config python3 unzip xz-utils zstd
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
 
-      - name: Setup OpenHarmony Flutter
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [ ! -d "$OHOS_FLUTTER_ROOT/.git" ]; then
-            mkdir -p "$OHOS_FLUTTER_ROOT"
-            git -C "$OHOS_FLUTTER_ROOT" init
-            git -C "$OHOS_FLUTTER_ROOT" remote add origin "$OHOS_FLUTTER_REPOSITORY"
-          fi
-          git -C "$OHOS_FLUTTER_ROOT" fetch --depth=16 origin "$OHOS_FLUTTER_COMMIT" "+refs/tags/$OHOS_FLUTTER_TAG:refs/tags/$OHOS_FLUTTER_TAG"
-          git -C "$OHOS_FLUTTER_ROOT" checkout --detach --force FETCH_HEAD
-          test "$(git -C "$OHOS_FLUTTER_ROOT" rev-parse HEAD)" = "$OHOS_FLUTTER_COMMIT"
-          {
-            echo "$OHOS_FLUTTER_ROOT/bin"
-            echo "$HARMONY_COMMANDLINE_ROOT/bin"
-            echo "$HARMONY_COMMANDLINE_ROOT/tool/node/bin"
-          } >> "$GITHUB_PATH"
-          {
-            echo "FLUTTER_ROOT=$OHOS_FLUTTER_ROOT"
-            echo "PUB_CACHE=$GITHUB_WORKSPACE/.pub-cache"
-            echo "NODE_HOME=$HARMONY_COMMANDLINE_ROOT/tool/node"
-            echo "PUB_HOSTED_URL=https://pub.flutter-io.cn"
-            echo "FLUTTER_STORAGE_BASE_URL=https://storage.flutter-io.cn"
-          } >> "$GITHUB_ENV"
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          git config --global --add safe.directory "$OHOS_FLUTTER_ROOT"
-          "$OHOS_FLUTTER_ROOT/bin/flutter" config --no-analytics
-          "$OHOS_FLUTTER_ROOT/bin/flutter" precache --ohos
-          "$OHOS_FLUTTER_ROOT/bin/flutter" --version
+      - name: Set up HarmonyOS command line tools
+        uses: ErBWs/setup-ohos@4dbb63025116eb6165ceac58a4bf47cbdc5ac721
+        with:
+          version: '26.0.0.821'
+          cache: true
 
-      - name: Flutter pub get
-        shell: bash
+      - name: Set up CPF Flutter OH
         run: |
-          set -euo pipefail
-          "$OHOS_FLUTTER_ROOT/bin/flutter" pub get
+          flutter_dir="$RUNNER_TEMP/flutter-ohos"
+          git clone --depth 1 --branch '3.44.9+ohos-1.0.0' https://gitcode.com/CPF-Flutter/flutter_flutter.git "$flutter_dir"
+          test "$(git -C "$flutter_dir" rev-parse HEAD)" = "$OHOS_FLUTTER_COMMIT"
+          echo "$flutter_dir/bin" >> "$GITHUB_PATH"
+          npm config set '@ohos:registry' https://repo.harmonyos.com/npm/
+
+      - name: Install dependencies
+        run: |
+          flutter config --no-analytics
+          flutter --version
+          flutter pub get
+
+      - name: Adapt build profile for command line tools 26.0.0
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          p = pathlib.Path('ohos/build-profile.json5')
+          s = p.read_text(encoding='utf-8')
+          s = s.replace('"compatibleSdkVersion": "5.0.5(17)"', '"compatibleSdkVersion": "5.0.0(12)",' + chr(10) + '        "compileSdkVersion": "26.0.0"')
+          s = s.replace('"targetSdkVersion": "26.0.0"', '"targetSdkVersion": "6.1.1(24)"')
+          p.write_text(s, encoding='utf-8')
+          print(s[:700])
+          PY
 
       - name: Build unsigned HAP (arm64)
-        shell: bash
         run: |
           set -euo pipefail
           mkdir -p dist
-          "$OHOS_FLUTTER_ROOT/bin/flutter" build hap --release --no-pub --no-codesign --target-platform ohos-arm64
+          flutter build hap --release --no-pub --no-codesign --target-platform ohos-arm64
           src=$(find ohos/entry/build -type f -name '*.hap' | head -n 1)
           test -s "$src"
           VERSION=$(awk '/^version:/ {print $2; exit}' pubspec.yaml)
