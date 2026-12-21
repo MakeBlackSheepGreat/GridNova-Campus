@@ -36,6 +36,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+
+      - name: Show toolchain versions
+        shell: bash
+        run: |
+          set +e
+          echo '=== commandline root ==='; ls "$HARMONY_COMMANDLINE_ROOT"
+          echo '=== sdk ==='; ls "$DEVECO_SDK_HOME"; ls "$DEVECO_SDK_HOME/default"
+          echo '=== sdk-pkg ==='; cat "$DEVECO_SDK_HOME/default/sdk-pkg.json" 2>/dev/null | head -c 800
+          echo; which hvigorw ohpm node
+          hvigorw -v 2>&1 | head -n 6
+          node -v
+
       - name: Install host build tools
         shell: bash
         run: |
