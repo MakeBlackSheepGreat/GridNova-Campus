@@ -16,6 +16,10 @@ import 'ui/state/app_state.dart';
 import 'ui/theme.dart';
 import 'ui/welcome_page.dart';
 import 'platform/platform_bridge.dart';
+import 'update/update_runtime.dart';
+import 'update/update_controller.dart';
+import 'update/update_models.dart';
+import 'ui/update_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -33,7 +37,8 @@ void main() async {
   await AppVersion.load();
   await DebugRecorder.init();
 
-  final state = AppState();
+  final updates = createLiveUpdateController();
+  final state = AppState(updates: updates);
   final initialRoute =
       WidgetsBinding.instance.platformDispatcher.defaultRouteName;
   if (initialRoute == '/campus') state.browsing.tab = 2;
@@ -149,11 +154,83 @@ class _Root extends StatefulWidget {
 
 class _RootState extends State<_Root> with WidgetsBindingObserver {
   bool _background = false;
+  AppUpdateController? _updates;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final next = context.read<AppState>().updates;
+    if (identical(next, _updates)) return;
+    _updates?.removeListener(_onUpdateChanged);
+    _updates = next;
+    _updates?.addListener(_onUpdateChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _onUpdateChanged());
+  }
+
+  void _onUpdateChanged() {
+    if (!mounted) return;
+    final updates = _updates;
+    if (updates == null || !updates.shouldPromptUpdate) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _showUpdatePrompt();
+    });
+  }
+
+  Future<void> _showUpdatePrompt() async {
+    if (!mounted) return;
+    final updates = _updates;
+    final prompt = updates?.takePrompt();
+    if (prompt == null || !mounted) return;
+    final view = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppTheme.surfaceHigh,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: AppTheme.outline),
+        ),
+        title: Row(
+          children: [
+            Icon(Icons.new_releases_rounded, color: AppTheme.accent, size: 22),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                '发现新版本 v${prompt.release.version}',
+                style: AppTheme.title.copyWith(fontSize: 17),
+              ),
+            ),
+          ],
+        ),
+        content: SizedBox(
+          width: 330,
+          child: Text(
+            '当前版本 v${prompt.currentVersion}。\n'
+            '已从 ${prompt.release.source.label} 检测到新版本，可以查看更新说明并下载。\n\n'
+            '升级不会清除本机的课表、成绩和加密保险库。',
+            style: AppTheme.body.copyWith(fontSize: 13, height: 1.65),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('稍后'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('查看更新'),
+          ),
+        ],
+      ),
+    );
+    if (view == true && mounted) {
+      await showUpdatePage(context);
+    }
   }
 
   @override
@@ -170,6 +247,7 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _updates?.removeListener(_onUpdateChanged);
     super.dispose();
   }
 

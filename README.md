@@ -33,6 +33,7 @@
 | 时间管理 | 空闲时间查询、考试周安排、调课记录与有限周次规则 |
 | 个性化 | 深浅主题、配色、课表背景、综合页快捷入口和桌面组件 |
 | 数据管理 | 加密备份与迁移、隐私显示控制 |
+| 应用更新 | 自动检查与手动检查新版本；按语言、时区和网络选择 AtomGit / GitHub 更新源；Android 正式版支持应用内下载、校验并交给系统安装 |
 | 多平台 | Android、iOS、Windows、macOS 和 Linux |
 
 不同平台的功能支持有所差异，详见[平台说明](docs/PLATFORMS.md)。
@@ -45,13 +46,16 @@
 
 - 本地保险库使用 AES-256-GCM 加密，解密密钥由设备密钥库保管。
 - 项目不提供云账户，也没有项目方的数据同步服务器或遥测服务。
+- 检查更新只读取 AtomGit 或 GitHub 上公开的发行版信息，不上传课表、账号、设备标识或使用统计；可在「设置 → 检查更新」关闭启动时自动检查。
 - 教务同步会连接用户配置的数据源。请仅在你信任的网络和设备上登录。
 - 卸载应用、重置设备或更换设备可能导致原设备密钥不可用。请提前使用应用的加密迁移功能保存副本，并妥善保管迁移口令。
 - 加密备份文件与迁移口令应分开保存。遗失口令可能无法恢复备份内容。
 
 ## 下载与安装
 
-前往 [GitHub Releases](https://github.com/MakeBlackSheepGreat/GridNova-Campus/releases/latest) 下载最新发行版。Android 手机通常选择 `android-arm64-v8a.apk`。
+前往 [GitHub Releases](https://github.com/MakeBlackSheepGreat/GridNova-Campus/releases/latest) 或 [AtomGit 发行版](https://atomgit.com/MakeBlackSheepGreat/GridNova-Campus/releases) 下载最新发行版。Android 手机通常选择 `android-arm64-v8a.apk`。
+
+应用内可在「设置 → 检查更新」手动检查，正式构建也会在启动后自动检查。中国网络环境优先从 AtomGit 发行版获取更新，国际网络环境优先使用 GitHub；综合判定不合适时可以在更新页手动切换更新源。Android 正式版下载并校验 APK 后会打开系统安装界面；桌面端和 iOS 打开对应发行版页面。
 
 | 平台 | 发行包 | 说明 |
 | --- | --- | --- |
@@ -94,7 +98,7 @@ flutter build apk --release --target-platform android-arm64
 ## 自动构建与发布
 
 - 向 `main` 推送提交会触发多平台 Release 工作流，构建并保存 CI 产物。
-- 推送 `v*` 格式的版本标签会运行检查与多平台构建，检查通过后创建 GitHub Release 并附上发行包。
+- 推送 `v*` 格式的版本标签会运行检查与多平台构建，检查通过后创建 GitHub Release，并把同一发行版说明和附件同步到 AtomGit Release（需要 `ATOMGIT_TOKEN` Secret）。
 - `codex/**` 分支会运行分析、测试和 Android Debug 构建。
 
 工作流详情见 [GitHub Actions 发布说明](docs/CI.md)。
@@ -129,6 +133,7 @@ test/           单元与界面测试
 | [构建说明](docs/BUILD_NOTES.md) | 开发环境和构建步骤 |
 | [平台支持](docs/PLATFORMS.md) | 各平台能力与限制 |
 | [CI 与发布](docs/CI.md) | GitHub Actions 和发版流程 |
+| [应用更新](docs/UPDATES.md) | 更新源判定、下载校验、平台差异与隐私说明 |
 | [实施计划](docs/plans/README.md) | 12 阶段实施与验收状态 |
 | [更新日志](changelog/README.md) | 各发行版本的变化 |
 

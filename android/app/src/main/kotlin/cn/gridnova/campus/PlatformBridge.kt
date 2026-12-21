@@ -11,6 +11,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
@@ -109,6 +110,10 @@ class PlatformBridge(private val activity: MainActivity) : MethodChannel.MethodC
                     result.success(true)
                 }
                 "liveUpdateSupported" -> result.success(LiveUpdates.isSupported(ctx))
+
+                // ── 应用更新 ──────────────────────────────
+                "updateDeviceInfo" -> result.success(updateDeviceInfo())
+                "installUpdate" -> installUpdate(call, result)
 
                 // ── 无级震动 ──────────────────────────
                 "hapticBuzz" -> {
@@ -322,5 +327,78 @@ class PlatformBridge(private val activity: MainActivity) : MethodChannel.MethodC
             ?: (startedAt + 45 * 60 * 1000)
 
         result.success(LiveUpdates.start(ctx, title, subtitle, startedAt, endsAt))
+    }
+
+    // ── 应用更新 ──────────────────────────────────────
+
+    private fun updateDeviceInfo(): Map<String, Any> = mapOf(
+        "abis" to Build.SUPPORTED_ABIS.toList(),
+        "timeZoneId" to java.util.TimeZone.getDefault().id,
+        "canRequestPackageInstalls" to canRequestPackageInstalls(),
+    )
+
+    private fun canRequestPackageInstalls(): Boolean {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+            ctx.packageManager.canRequestPackageInstalls()
+    }
+
+    /**
+     * 把已经下载并校验过的 APK 交给系统安装程序。
+     *
+     * 只允许安装应用自身缓存目录 updates/ 下的 .apk，避免这个通道被用来
+     * 打开任意文件。Android 8+ 没有「安装未知应用」授权时先引导用户到
+     * 对应系统设置页，返回 permission_required，由 Flutter 侧提示重试。
+     */
+    private fun installUpdate(call: MethodCall, result: MethodChannel.Result) {
+        val path = call.argument<String>("path")
+        if (path.isNullOrBlank()) {
+            result.error("invalid_path", "缺少更新包路径", null)
+            return
+        }
+        val file = java.io.File(path)
+        val allowedRoot = java.io.File(ctx.cacheDir, "updates").canonicalFile
+        val canonical = try {
+            file.canonicalFile
+        } catch (e: Exception) {
+            result.error("invalid_path", "更新包路径无效", null)
+            return
+        }
+        val inAllowedDir = canonical.parentFile?.path == allowedRoot.path
+        if (!inAllowedDir || !canonical.isFile ||
+            !canonical.name.endsWith(".apk", ignoreCase = true)) {
+            result.error("invalid_file", "更新安装包不存在或位置不正确", null)
+            return
+        }
+
+        if (!canRequestPackageInstalls()) {
+            try {
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${ctx.packageName}")
+                ).apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK }
+                ctx.startActivity(intent)
+            } catch (e: Exception) {
+                openAppSettings()
+            }
+            result.success("permission_required")
+            return
+        }
+
+        try {
+            val uri = FileProvider.getUriForFile(
+                ctx,
+                "${ctx.packageName}.updateprovider",
+                canonical
+            )
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            ctx.startActivity(intent)
+            result.success("started")
+        } catch (e: Exception) {
+            result.error("install_failed", e.message ?: "无法打开安装程序", null)
+        }
     }
 }

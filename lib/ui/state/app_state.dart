@@ -33,6 +33,8 @@ import '../../sync/calendar_sync.dart';
 import '../../data/schedule_resolver.dart';
 import '../../platform/platform_bridge.dart';
 import '../../sync/widget_snapshot.dart';
+import '../../update/update_controller.dart';
+import '../../update/update_models.dart';
 import 'browsing_state.dart';
 import 'course_queries.dart';
 import 'domain_ui_state.dart';
@@ -110,6 +112,7 @@ class AppState extends ChangeNotifier {
 
   Timer? _startupTimer;
   Timer? _autoSyncTimer;
+  Timer? _updateCheckTimer;
   bool _silentSync = false;
   bool get syncing => _syncProgress != null;
   int _openCount = 0;
@@ -137,10 +140,39 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  AppState({Vault? vault, CalendarSync? calendarSync})
-    : _vault = vault,
-      _calendarSync = calendarSync ?? CalendarSync();
+  AppState({
+    Vault? vault,
+    CalendarSync? calendarSync,
+    AppUpdateController? updates,
+  }) : _vault = vault,
+       _calendarSync = calendarSync ?? CalendarSync(),
+       _updates = updates;
   final CalendarSync _calendarSync;
+  final AppUpdateController? _updates;
+
+  /// 应用更新控制器；测试未注入时为 null，不发起任何网络请求。
+  AppUpdateController? get updates => _updates;
+
+  /// 解锁后延迟几秒在后台检查一次更新，不阻塞首屏和已有业务。
+  void _scheduleUpdateCheck() {
+    final updates = _updates;
+    final repo = _repository;
+    if (updates == null || repo == null) return;
+    _updateCheckTimer?.cancel();
+    _updateCheckTimer = Timer(const Duration(seconds: 4), () {
+      final current = _repository;
+      if (current == null || !identical(current, repo)) return;
+      final settings = current.document.settings;
+      if (!settings.autoCheckUpdates || busy || syncing) return;
+      unawaited(
+        updates.check(
+          preference: UpdateSourcePreference.fromStorage(settings.updateSource),
+          automatic: true,
+        ),
+      );
+    });
+  }
+
   Future<int> exportCalendar({required bool enabled}) async {
     final repo = _repository;
     if (repo == null) return -2;
@@ -262,6 +294,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
 
     _scheduleWeeklySync();
+    _scheduleUpdateCheck();
     _startupTimer = Timer(const Duration(seconds: 3), () {
       if (!_initialized) return;
       // 启动就重排提醒：系统重启会清空所有 alarm，
@@ -408,6 +441,7 @@ class AppState extends ChangeNotifier {
       _seedDefaultSources();
       await v.save();
       _selectedWeek = currentWeek;
+      _scheduleUpdateCheck();
       return true;
     } catch (e) {
       _statusMessage = '创建失败：$e';
@@ -429,6 +463,7 @@ class AppState extends ChangeNotifier {
         _vaultState = VaultState.unlocked;
         _ensureDefaults();
         _scheduleWeeklySync();
+        _scheduleUpdateCheck();
         final sem = semester;
         _selectedWeek = sem != null && sem.id == browsing.semesterId
             ? _selectedWeek.clamp(1, sem.totalWeeks)
@@ -446,6 +481,7 @@ class AppState extends ChangeNotifier {
   void lock() {
     if (_vaultState != VaultState.unlocked) return;
     _autoSyncTimer?.cancel();
+    _updateCheckTimer?.cancel();
     browsing.semesterId = semester?.id;
     _vault?.lock();
     _vaultState = VaultState.locked;
@@ -1911,6 +1947,31 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
+  /// 保存应用更新偏好。与学校数据无关，不触发提醒/日历重排。
+  Future<bool> updateUpdatePreferences({
+    bool? autoCheckUpdates,
+    String? updateSource,
+  }) async {
+    final repo = _repository;
+    if (repo == null) return false;
+    final previous = repo.document.settings;
+    repo.updateSettings(
+      previous.copyWith(
+        autoCheckUpdates: autoCheckUpdates,
+        updateSource: updateSource,
+      ),
+    );
+    try {
+      await _vault?.save();
+    } catch (_) {
+      repo.updateSettings(previous);
+      notifyListeners();
+      return false;
+    }
+    notifyListeners();
+    return true;
+  }
+
   Future<void> toggleWeekend(bool value) async {
     final repo = _repository;
     if (repo == null) return;
@@ -2381,6 +2442,7 @@ class AppState extends ChangeNotifier {
         _lastSync = null;
         browsing = BrowsingState();
         _selectedWeek = currentWeek;
+        _scheduleUpdateCheck();
         await rescheduleReminders();
       }
       return ok;
@@ -2415,6 +2477,7 @@ class AppState extends ChangeNotifier {
         _lastSync = null;
         browsing = BrowsingState();
         _selectedWeek = currentWeek;
+        _scheduleUpdateCheck();
         await rescheduleReminders();
       }
       return ok;
@@ -2425,6 +2488,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> destroyVault() async {
     _autoSyncTimer?.cancel();
+    _updateCheckTimer?.cancel();
     await _vault?.destroy();
     await _counterWrite;
     _openCount = 0;
@@ -2450,6 +2514,7 @@ class AppState extends ChangeNotifier {
   void dispose() {
     _startupTimer?.cancel();
     _autoSyncTimer?.cancel();
+    _updateCheckTimer?.cancel();
     _widgetUpdateTimer?.cancel();
     _vault?.dispose();
     super.dispose();

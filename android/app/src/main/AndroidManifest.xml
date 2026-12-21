@@ -16,6 +16,8 @@
     <uses-permission android:name="android.permission.WRITE_CALENDAR"/>
     <!-- AI 语音输入：用系统语音识别，音频不出设备 -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- 应用内更新：下载并校验 APK 后交由系统安装程序确认安装。 -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <!-- Android 11+ 需要声明才能查询语音识别服务 -->
     <queries>
         <intent>
@@ -77,6 +79,17 @@
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
+
+        <!-- 只把 cache/updates 下的更新 APK 临时授权给系统安装程序。 -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updateprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_file_paths" />
+        </provider>
 
         <activity
             android:name=".MainActivity"

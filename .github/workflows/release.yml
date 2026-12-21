@@ -735,3 +735,89 @@ jobs:
               dist/*.apk dist/*.zip dist/*.tar.gz dist/*.ipa
             echo "已创建 $TAG"
           fi
+
+  # ── 把同一个 GitHub 发行版及其附件同步到 AtomGit ────────────
+  #
+  # 中文环境下应用从 AtomGit 的发行版读取版本与安装包，所以只在 GitHub
+  # 建 Release 不够。这里复用刚构建好的全部产物，在 AtomGit 创建/更新同名
+  # 发行版并上传附件。需要仓库 Secret：ATOMGIT_TOKEN（有仓库写权限）。
+  #
+  # 标签本身由本地 `git push` 的多推送地址同时送到两个远端；CI 只负责
+  # 发行版页面和附件。缺少 Secret 时任务显式失败，不静默跳过。
+  atomgit-release:
+    name: Mirror Release to AtomGit
+    needs: [release]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      ATOMGIT_REPO: MakeBlackSheepGreat/GridNova-Campus
+      TAG: ${{ github.ref_name }}
+    steps:
+      - name: 安装 AtomGit CLI
+        run: npm install -g @hust-open-atom-club/atomgit-cli@0.7.5
+
+      - name: 下载全部发行产物
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: 检查标签已同步到 AtomGit
+        run: |
+          set -euo pipefail
+          if ! git ls-remote "https://atomgit.com/${ATOMGIT_REPO}.git" "refs/tags/${TAG}" | grep -q .; then
+            echo "::error::AtomGit 上还没有标签 ${TAG}。请确认推送标签时使用了包含 AtomGit 的 origin 推送地址。"
+            exit 1
+          fi
+
+      - name: 创建或更新 AtomGit 发行版并上传附件
+        env:
+          ATOMGIT_TOKEN: ${{ secrets.ATOMGIT_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ATOMGIT_TOKEN}" ]; then
+            echo "::error::缺少仓库 Secret ATOMGIT_TOKEN（AtomGit 私人令牌，需具备仓库写权限）。"
+            exit 1
+          fi
+          printf '%s' "$ATOMGIT_TOKEN" | ag-cli auth login --with-token
+          ag-cli version
+
+          # 正文直接取 GitHub 上刚生成的发行版说明（主题 + 更新日志 + 下载表）。
+          NOTES="$RUNNER_TEMP/atomgit_notes.md"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body -q .body > "$NOTES"
+          test -s "$NOTES"
+
+          if ag-cli release view "$ATOMGIT_REPO" "$TAG" >/dev/null 2>&1; then
+            if [[ "$TAG" == *-* ]]; then
+              ag-cli release edit "$ATOMGIT_REPO" "$TAG" \
+                --name "格新校园 $TAG" --body-file "$NOTES" --prerelease
+            else
+              ag-cli release edit "$ATOMGIT_REPO" "$TAG" \
+                --name "格新校园 $TAG" --body-file "$NOTES" --latest
+            fi
+            echo "已更新 AtomGit 发行版 $TAG 的说明"
+          else
+            if [[ "$TAG" == *-* ]]; then
+              ag-cli release create "$ATOMGIT_REPO" "$TAG" \
+                --name "格新校园 $TAG" --body-file "$NOTES" --prerelease
+            else
+              ag-cli release create "$ATOMGIT_REPO" "$TAG" \
+                --name "格新校园 $TAG" --body-file "$NOTES"
+            fi
+            echo "已创建 AtomGit 发行版 $TAG"
+          fi
+
+          shopt -s nullglob
+          files=(dist/*.apk dist/*.zip dist/*.tar.gz dist/*.ipa)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::没有找到可上传的发行产物"
+            exit 1
+          fi
+          for file in "${files[@]}"; do
+            echo "上传 $(basename "$file")（$(du -h "$file" | cut -f1)）"
+            ag-cli release upload "$ATOMGIT_REPO" "$TAG" "$file" --overwrite --timeout 0
+          done
+          echo "AtomGit 发行版同步完成：${#files[@]} 个附件"

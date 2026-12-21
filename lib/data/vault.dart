@@ -211,6 +211,9 @@ class AppSettings {
     ],
     this.hubHiddenItems = const [],
     this.hubPinnedItems = const [],
+    // ── 应用更新 ──
+    this.autoCheckUpdates = true,
+    this.updateSource = 'auto',
   });
 
   /// 当前展示的学期 id。
@@ -476,6 +479,12 @@ class AppSettings {
   /// 但个别机型（尤其国产 ROM）上可能与侧滑冲突，允许关掉。
   final bool predictiveBack;
 
+  /// 启动时是否自动检查新版本（只查公开发行版元数据，不上报数据）。
+  final bool autoCheckUpdates;
+
+  /// `auto` / `atomgit` / `github`，与 [UpdateSourcePreference] 对应。
+  final String updateSource;
+
   AppSettings copyWith({
     String? activeSemesterId,
     int? manualWeek,
@@ -558,6 +567,8 @@ class AppSettings {
     List<String>? hubItemOrder,
     List<String>? hubHiddenItems,
     List<String>? hubPinnedItems,
+    bool? autoCheckUpdates,
+    String? updateSource,
   }) => AppSettings(
     activeSemesterId: activeSemesterId ?? this.activeSemesterId,
     manualWeek: clearManualWeek ? null : (manualWeek ?? this.manualWeek),
@@ -647,6 +658,8 @@ class AppSettings {
     hubItemOrder: hubItemOrder ?? this.hubItemOrder,
     hubHiddenItems: hubHiddenItems ?? this.hubHiddenItems,
     hubPinnedItems: hubPinnedItems ?? this.hubPinnedItems,
+    autoCheckUpdates: autoCheckUpdates ?? this.autoCheckUpdates,
+    updateSource: updateSource ?? this.updateSource,
   );
 
   Map<String, dynamic> toJson() => {
@@ -727,6 +740,8 @@ class AppSettings {
     'hubItemOrder': hubItemOrder,
     'hubHiddenItems': hubHiddenItems,
     'hubPinnedItems': hubPinnedItems,
+    'autoCheckUpdates': autoCheckUpdates,
+    'updateSource': updateSource,
   };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -849,6 +864,12 @@ class AppSettings {
     ]),
     hubHiddenItems: _stringList(json['hubHiddenItems'], const []),
     hubPinnedItems: _stringList(json['hubPinnedItems'], const []),
+    autoCheckUpdates: json['autoCheckUpdates'] as bool? ?? true,
+    updateSource: switch (json['updateSource']) {
+      'atomgit' => 'atomgit',
+      'github' => 'github',
+      _ => 'auto',
+    },
   );
 }
 

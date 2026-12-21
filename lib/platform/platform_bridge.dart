@@ -13,6 +13,9 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+/// Android 上调用系统安装器的结果。
+enum ApkInstallStatus { started, permissionRequired, failed }
+
 /// 权限状态快照。
 class PlatformPermissions {
   const PlatformPermissions({
@@ -399,6 +402,44 @@ class PlatformBridge {
       return await _channel.invokeMethod<bool>('liveUpdateSupported') ?? false;
     } catch (e) {
       return false;
+    }
+  }
+
+  /// 更新判定需要的平台信息（Android 的 ABI 列表与 IANA 时区）。
+  ///
+  /// 其它平台返回 null，由 Dart 侧用 [DateTime] 和语言标签补齐。
+  static Future<Map<String, Object?>?> updateDeviceInfo() async {
+    if (!supported) return null;
+    try {
+      final result = await _channel.invokeMethod<Map<Object?, Object?>>(
+        'updateDeviceInfo',
+      );
+      if (result == null) return null;
+      return result.map((key, value) => MapEntry(key.toString(), value));
+    } catch (e) {
+      debugPrint('[platform] updateDeviceInfo 失败: $e');
+      return null;
+    }
+  }
+
+  /// 把已下载的 APK 交给 Android 系统安装程序。
+  ///
+  /// 未授予「安装未知应用」权限时，原生侧会打开对应系统设置页并返回
+  /// [ApkInstallStatus.permissionRequired]。
+  static Future<ApkInstallStatus> installUpdateApk(String path) async {
+    if (!supported) return ApkInstallStatus.failed;
+    try {
+      final result = await _channel.invokeMethod<String>('installUpdate', {
+        'path': path,
+      });
+      return switch (result) {
+        'started' => ApkInstallStatus.started,
+        'permission_required' => ApkInstallStatus.permissionRequired,
+        _ => ApkInstallStatus.failed,
+      };
+    } catch (e) {
+      debugPrint('[platform] installUpdate 失败: $e');
+      return ApkInstallStatus.failed;
     }
   }
 }
