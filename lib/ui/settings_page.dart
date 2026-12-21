@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../debug/debug_page.dart';
+import '../plugins/app_plugins.dart';
 import '../mcp/mcp_host.dart';
 import 'mcp_page.dart';
 import '../debug/debug_recorder.dart';
@@ -28,6 +29,7 @@ import '../core/app_version.dart';
 import 'theme.dart';
 import 'widgets/glass.dart';
 import 'widgets/restore_backup.dart';
+import 'widgets/oss_credits.dart';
 import 'widgets/timetable_transfer.dart';
 import 'widgets/about_dialog.dart';
 import 'widgets/empty_state.dart';
@@ -303,8 +305,8 @@ class SettingsPage extends StatelessWidget {
           ],
         ),
 
-        // 调试（仅 debug 版）
-        if (kDebugMode) ...[
+        // 调试（仅 debug 版；抓取信息由插件开关控制，默认隐藏）
+        if (kDebugMode && fetchCaptureEnabled) ...[
           const SectionLabel('调试工具'),
           _Card(
             children: [
@@ -342,14 +344,21 @@ class SettingsPage extends StatelessWidget {
             _Tile(
               icon: Icons.code_rounded,
               title: '开源项目',
-              subtitle: 'github.com/MakeBlackSheepGreat/GridNova-Campus',
+              subtitle: '国内访问：atomgit.com/MakeBlackSheepGreat/GridNova-Campus',
               onTap: () => _openRepo(context),
+            ),
+            _Divider(),
+            _Tile(
+              icon: Icons.favorite_rounded,
+              title: '开源鸣谢',
+              subtitle: '感谢所有开源项目与贡献者（点按查看链接）',
+              onTap: () => showOssCreditsDialog(context),
             ),
             _Divider(),
             _Tile(
               icon: Icons.feedback_outlined,
               title: '问题反馈',
-              subtitle: '在 GitHub Issues 报告问题或提出建议',
+              subtitle: '在 AtomGit Issues 报告问题或提出建议',
               onTap: () => _openFeedback(context),
             ),
             _Divider(),
@@ -608,10 +617,11 @@ class SettingsPage extends StatelessWidget {
     }
   }
 
+  /// 国内访问跳转 AtomGit 仓库（求 Star）。
   static const String _repoUrl =
-      'https://github.com/MakeBlackSheepGreat/GridNova-Campus';
+      'https://atomgit.com/MakeBlackSheepGreat/GridNova-Campus';
 
-  /// 打开 GitHub 仓库（求 Star）。
+  /// 打开 AtomGit 仓库。
   Future<void> _openRepo(BuildContext context) async {
     final uri = Uri.parse(_repoUrl);
     try {
@@ -625,7 +635,7 @@ class SettingsPage extends StatelessWidget {
   }
 
   Future<void> _openFeedback(BuildContext context) async {
-    const url = 'https://github.com/MakeBlackSheepGreat/GridNova-Campus/issues';
+    const url = 'https://atomgit.com/MakeBlackSheepGreat/GridNova-Campus/issues';
     try {
       final opened = await launchUrl(
         Uri.parse(url),
