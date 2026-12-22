@@ -275,6 +275,8 @@ void main() {
     expect(review, contains('考试复习建议'));
     final today = await tryLocalRulesCopilot('今天有什么课', registry, now: now);
     expect(today, contains('今日课程'));
+    final tomorrow = await tryLocalRulesCopilot('明天有空档吗', registry, now: now);
+    expect(tomorrow, contains('明天 08:00-22:00 的空档'));
     expect(await tryLocalRulesCopilot('完全无法识别的句子', registry, now: now), isNull);
   });
 

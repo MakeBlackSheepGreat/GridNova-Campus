@@ -12,7 +12,14 @@ Future<String?> tryLocalRulesCopilot(
   final text = input.trim();
   if (text.isEmpty) return null;
   final at = now ?? DateTime.now();
+  final dateWord = text.contains('后天')
+      ? '后天'
+      : (text.contains('明天') ? '明天' : '今天');
+  final target = at.add(
+    Duration(days: dateWord == '后天' ? 2 : (dateWord == '明天' ? 1 : 0)),
+  );
   bool has(List<String> words) => words.any(text.contains);
+  bool hasDateWord() => has(const ['今天', '今日', '明天', '后天']);
   try {
     if (has(const ['冲突', '重课'])) {
       final result = await registry['timetable.list_conflicts']?.call({});
@@ -28,9 +35,9 @@ Future<String?> tryLocalRulesCopilot(
           .join('\n');
       return '发现 ${rows.length} 处课表冲突：\n$lines';
     }
-    if (has(const ['空档', '空闲', '有空']) && has(const ['今天', '今日'])) {
+    if (has(const ['空档', '空闲', '有空']) && hasDateWord()) {
       final date =
-          '${at.year.toString().padLeft(4, '0')}-${at.month.toString().padLeft(2, '0')}-${at.day.toString().padLeft(2, '0')}';
+          '${target.year.toString().padLeft(4, '0')}-${target.month.toString().padLeft(2, '0')}-${target.day.toString().padLeft(2, '0')}';
       final result = await registry['timetable.find_free_slots']?.call({
         'date': date,
         'minMinutes': 30,
@@ -46,11 +53,11 @@ Future<String?> tryLocalRulesCopilot(
             : '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
       }
 
-      if (rows.isEmpty) return '今天 08:00-22:00 没有至少 30 分钟的空档。';
+      if (rows.isEmpty) return '$dateWord 08:00-22:00 没有至少 30 分钟的空档。';
       final spans = rows
           .map((row) => '${hm(row['start'])}-${hm(row['end'])}')
           .join('、');
-      return '今天 08:00-22:00 的空档：$spans（每段至少 30 分钟）。';
+      return '$dateWord 08:00-22:00 的空档：$spans（每段至少 30 分钟）。';
     }
     if (has(const ['考试']) &&
         has(const ['最近', '近期', '未来', '安排']) &&
@@ -100,22 +107,22 @@ Future<String?> tryLocalRulesCopilot(
       }
       return '考试复习建议（只读，不创建日程）：\n${lines.join('\n')}';
     }
-    if (has(const ['今天', '今日']) && has(const ['课', '上什么'])) {
+    if (hasDateWord() && has(const ['课', '上什么'])) {
       final result = await registry['timetable.list_sessions']?.call({});
       if (result is! Map) return null;
       final rows = (result['sessions'] as List? ?? const []).cast<Map>();
       final todayRows = rows
-          .where((row) => row['weekday'] == at.weekday)
+          .where((row) => row['weekday'] == target.weekday)
           .toList();
-      final dayName = '一二三四五六日'[at.weekday - 1];
-      if (todayRows.isEmpty) return '今天（星期$dayName）没有课。';
+      final dayName = '一二三四五六日'[target.weekday - 1];
+      if (todayRows.isEmpty) return '$dateWord（星期$dayName）没有课。';
       final lines = todayRows
           .map(
             (row) =>
                 '- ${row['courseName']}｜第${row['startSlot']}-${row['endSlot']}节 ${row['time'] ?? ''}${row['location'] == null ? '' : ' · ${row['location']}'}',
           )
           .join('\n');
-      return '今天（星期$dayName）共有 ${todayRows.length} 节课：\n$lines';
+      return '$dateWord（星期$dayName）共有 ${todayRows.length} 节课：\n$lines';
     }
   } catch (_) {
     return null;

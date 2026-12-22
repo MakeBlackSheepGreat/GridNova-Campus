@@ -265,4 +265,4 @@
 ## AI 时代课表基础体验改进路线图（2026-12-23）
 
 - 已建立 [AI_TIMETABLE_IMPROVEMENT.md](AI_TIMETABLE_IMPROVEMENT.md)：P0 统一 AI 主入口与模式披露；P1 预览/确认/撤销命令总线与操作历史；P2 课表 Copilot 上下文与规划能力；P3 清理幽灵原生插件、拆分 AppState/TimetablePage、核对三端平台能力。
-| 2026-12-23 | P2/P1 复习建议一键转日程 | 新增 `studyOrganizer.add_review_plan` 复用 `_reviewPlans`，确认弹窗显示拟写入日期时段；确认后使用 addCalendarEventsBatch 批量写「复习：课程名」并记录单条历史可一次撤销；新增测试通过 | 考试复习倒排到日程闭环完成 |
+| 2026-12-23 | 本地规则日期扩展 | `tryLocalRulesCopilot` 支持今天/明天/后天 的课程与空档问句，目标日期用于 find_free_slots 与 list_sessions 结果筛选；新增明天空档断言通过 | 本地规则日常查询更完整 |
