@@ -50,7 +50,8 @@
 - [x] 清理原生插件树未实现声明：先移除占位 browser 根及子项、appearance.immersive、update.source/install、debug.fetchCapture.directory；随后按用户要求新增真实核心原生插件 `browser`（WebView、外部按钮、默认内置/可设外部）并保留其他清理。
 - [x] AppState 拆分第一切片：把编辑历史栈/记录/撤销重做栈操作抽成独立 `ScheduleEditHistoryStore`。
 - [x] AppState 大区块拆分：将偏好更新、通知/交互设置、主题外观、自定义样式、背景图、课程色板、自定义课程与外观保存等迁入同库 `app_state_preferences_part.dart`（约487行 extension）；AppState 2398→约1914行；通过公开 notifyStateChanged 包装保留通知语义。
-- [ ] 继续拆分 AppState 其余职责为课表编辑/导入、日历规划等领域服务。
+- [x] AppState 自建日历拆分：`addCalendarEvent/setCalendarEventCompleted/addCalendarEventsBatch/removeCalendarEvent` 实现迁入 `app_state_calendar_part.dart`（约188行 extension）；getter 与 addCalendarEvent 保留真实类成员/转发以维持测试覆写；AppState 1917→1759行（日历 part 185行）。
+- [ ] 继续拆分 AppState 其余职责为导入、学期/提醒等领域服务。
 - [x] Vault 巨型文件拆分：将 `CustomThemeStyle`、`AppSettings`（约870行）从 vault.dart 独立到 `lib/data/app_settings.dart`；vault.dart 1649→783行，通过 import/export 保持既有调用兼容。
 - [x] TimetablePage 拆分第一切片：把时段分组（groupSessionsBySlot/TimetableSlotGroup）与调课来源提示（originHintFor）提取到 `lib/ui/timetable_view_models.dart`，页面从1725行降至1689行；新增纯分组测试。
 - [x] TimetablePage 第二次拆分：将周网格 `_WeekPage` 拆到 `lib/ui/timetable/week_page.dart`，将 `_TimetableBackground/_QuickAction/_EventBlock` 拆到 `timetable_widgets.dart`（part of 同库保留私有协作）；主页 1689→1202行，总文件更易维护。
