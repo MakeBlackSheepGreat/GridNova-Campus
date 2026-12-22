@@ -23,6 +23,7 @@ const Set<String> kFlowOperationsV2 = {
   'emit',
   'captcha',
   'map_records',
+  'set',
   'parse_table',
 };
 
@@ -372,21 +373,44 @@ class DeclarativeFlow {
           final spec = _requireObject(entry.value, 'map_records.field');
           _flowKeys(spec, const {
             'path',
+            'value',
             'type',
             'regex',
             'group',
             'default',
           }, 'map_records.field');
-          final path = _str(spec, 'path');
-          if (path.isEmpty ||
-              path.length > 512 ||
-              !RegExp(
-                r'^[A-Za-z0-9_$-]+(\.[A-Za-z0-9_$-]+)*$',
-              ).hasMatch(path)) {
+          final rawPath = spec['path'];
+          final rawValue = spec['value'];
+          if ((rawPath == null) == (rawValue == null)) {
             throw const PluginFailure(
               'FLOW_INVALID',
-              'map_records.field.path 无效',
+              'map_records.field 须且只能声明 path 或 value 之一',
             );
+          }
+          String? path;
+          String? valueTemplate;
+          if (rawPath != null) {
+            if (rawPath is! String ||
+                rawPath.isEmpty ||
+                rawPath.length > 512 ||
+                !RegExp(
+                  r'^[A-Za-z0-9_$-]+(\.[A-Za-z0-9_$-]+)*$',
+                ).hasMatch(rawPath)) {
+              throw const PluginFailure(
+                'FLOW_INVALID',
+                'map_records.field.path 无效',
+              );
+            }
+            path = rawPath;
+          } else {
+            if (rawValue is! String || rawValue.length > 512) {
+              throw const PluginFailure(
+                'FLOW_INVALID',
+                'map_records.field.value 无效',
+              );
+            }
+            _validateTemplateString(rawValue, 'map_records.field.value');
+            valueTemplate = rawValue;
           }
           final type = spec['type'] ?? 'auto';
           if (type is! String ||
@@ -396,6 +420,7 @@ class DeclarativeFlow {
                 'int',
                 'double',
                 'bool',
+                'weeks',
               }.contains(type)) {
             throw const PluginFailure(
               'FLOW_INVALID',
@@ -433,6 +458,7 @@ class DeclarativeFlow {
           }
           fields[key] = _MapFieldSpec(
             path: path,
+            valueTemplate: valueTemplate,
             type: type,
             regex: regex,
             group: group,
@@ -462,6 +488,12 @@ class DeclarativeFlow {
           throw const PluginFailure('FLOW_INVALID', 'captcha.hint 无效');
         }
         return _CaptchaStep(id, imageVar, saveName, rawHint);
+      case 'set':
+        _flowKeys(json, const {'id', 'op', 'value', 'saveAs'}, 'set');
+        final saveName = _variableName(json, 'saveAs', 'set');
+        final value = json['value'];
+        _validateTemplateValue(value, 'set.value');
+        return _SetStep(id, value, saveName);
       case 'emit':
         _flowKeys(json, const {'id', 'op', 'input', 'saveAs'}, 'emit');
         final inputName = _variableName(json, 'input', 'emit');
@@ -869,11 +901,15 @@ class DeclarativeFlow {
           final row = <String, Object?>{};
           for (final entry in step.fields.entries) {
             Object? raw;
-            try {
-              raw = _readJsonPath(item, entry.value.path);
-            } on PluginFailure {
-              if (!entry.value.hasDefault) rethrow;
-              raw = entry.value.defaultValue;
+            if (entry.value.valueTemplate != null) {
+              raw = _resolveV2(entry.value.valueTemplate, vars);
+            } else {
+              try {
+                raw = _readJsonPath(item, entry.value.path!);
+              } on PluginFailure {
+                if (!entry.value.hasDefault) rethrow;
+                raw = entry.value.defaultValue;
+              }
             }
             if (raw == null) {
               if (!entry.value.hasDefault) {
@@ -940,6 +976,9 @@ class DeclarativeFlow {
         }
         vars[step.saveAs] = answer;
         broker.record('captcha', {'step': step.id});
+      } else if (step is _SetStep) {
+        vars[step.saveAs] = _resolveV2(step.value, vars);
+        broker.record('set', {'step': step.id, 'name': step.saveAs});
       } else if (step is _EmitStep) {
         if (!vars.containsKey(step.input) || vars[step.input] == null) {
           throw const PluginFailure('FLOW_VARIABLE_MISSING', 'emit 输入变量不存在');
@@ -1215,16 +1254,24 @@ class _RequestStep extends _FlowStep {
   final String? saveUrlAs;
 }
 
+class _SetStep extends _FlowStep {
+  const _SetStep(super.id, this.value, this.saveAs);
+  final Object? value;
+  final String saveAs;
+}
+
 class _MapFieldSpec {
   const _MapFieldSpec({
-    required this.path,
+    this.path,
+    this.valueTemplate,
     required this.type,
     this.regex,
     this.group = 0,
     this.hasDefault = false,
     this.defaultValue,
   });
-  final String path;
+  final String? path;
+  final String? valueTemplate;
   final String type;
   final String? regex;
   final int group;
@@ -1469,6 +1516,78 @@ Object? _coerceMappedValue(Object? raw, String type, String field) {
     final v = raw is num ? raw.toDouble() : double.tryParse('$raw'.trim());
     if (v == null) throw PluginFailure('FLOW_MAP_INVALID', '字段 $field 无法转为数字');
     return v;
+  }
+  if (type == 'weeks') {
+    if (raw is List) {
+      final out = <int>[];
+      for (final item in raw) {
+        final v = item is int ? item : int.tryParse('$item');
+        if (v == null || v < 1 || v > 60) {
+          throw PluginFailure('FLOW_MAP_INVALID', '字段 $field 周次无效');
+        }
+        if (!out.contains(v)) out.add(v);
+      }
+      return out..sort();
+    }
+    final text = _scalarText(raw).replaceAll(RegExp(r'\s'), '');
+    final out = <int>{};
+    for (final part in text.split(RegExp(r'[,，]'))) {
+      if (part.isEmpty) continue;
+      final m = RegExp(
+        r'^(\d{1,2})(?:-(\d{1,2}))?周?(?:\(([单双])\))?$',
+      ).firstMatch(part);
+      if (m == null) {
+        throw PluginFailure('FLOW_MAP_INVALID', '字段 $field 周次格式无效');
+      }
+      final a = int.parse(m.group(1)!);
+      final b = int.parse(m.group(2) ?? m.group(1)!);
+      final parity = m.group(3);
+      if (a < 1 || b < a || b > 60) {
+        throw PluginFailure('FLOW_MAP_INVALID', '字段 $field 周次范围无效');
+      }
+      for (var w = a; w <= b; w++) {
+        if (parity == '单' && w.isEven) continue;
+        if (parity == '双' && w.isOdd) continue;
+        out.add(w);
+      }
+    }
+    return out.toList()..sort();
+  }
+  if (type == 'weeks') {
+    if (raw is List) {
+      final out = <int>[];
+      for (final item in raw) {
+        final v = item is int ? item : int.tryParse('$item');
+        if (v == null || v < 1 || v > 60) {
+          throw PluginFailure('FLOW_MAP_INVALID', '字段 $field 周次无效');
+        }
+        if (!out.contains(v)) out.add(v);
+      }
+      return out..sort();
+    }
+    final text = _scalarText(raw).replaceAll(RegExp(r'\s'), '');
+    final out = <int>{};
+    for (final part in text.split(RegExp(r'[,，]'))) {
+      if (part.isEmpty) continue;
+      final m = RegExp(
+        r'^(\d{1,2})(?:-(\d{1,2}))?周?(?:\(([单双])\))?$',
+      ).firstMatch(part);
+      if (m == null) {
+        throw PluginFailure('FLOW_MAP_INVALID', '字段 $field 周次格式无效');
+      }
+      final a = int.parse(m.group(1)!);
+      final b = int.parse(m.group(2) ?? m.group(1)!);
+      final parity = m.group(3);
+      if (a < 1 || b < a || b > 60) {
+        throw PluginFailure('FLOW_MAP_INVALID', '字段 $field 周次范围无效');
+      }
+      for (var w = a; w <= b; w++) {
+        if (parity == '单' && w.isEven) continue;
+        if (parity == '双' && w.isOdd) continue;
+        out.add(w);
+      }
+    }
+    return out.toList()..sort();
   }
   if (type == 'bool') {
     if (raw is bool) return raw;

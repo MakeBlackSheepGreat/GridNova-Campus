@@ -12,7 +12,7 @@ class _Transport implements NetworkTransport {
   ) async => const TransportResponse(
     status: 200,
     body:
-        '{"data":{"list":[{"name":"高等数学","credit":"3.5","slot":"1-2节","time":"周一 1-2"},{"name":"大学物理","credit":"4","slot":"3-4节","time":"周三 3-4"}]}}',
+        '{"data":{"list":[{"name":"高等数学","credit":"3.5","slot":"1-2节","time":"周一 1-2","weeks":"1-4周(双)"},{"name":"大学物理","credit":"4","slot":"3-4节","time":"周三 3-4","weeks":"1-3,5"}]}}',
   );
 }
 
@@ -81,6 +81,12 @@ void main() {
               'saveAs': 'api',
             },
             {
+              'id': 'semesterId',
+              'op': 'set',
+              'value': '2026-2027-1',
+              'saveAs': 'semesterId',
+            },
+            {
               'id': 'map',
               'op': 'map_records',
               'input': 'api',
@@ -88,6 +94,8 @@ void main() {
               'saveAs': 'rows',
               'fields': {
                 'courseName': {'path': 'name', 'type': 'string'},
+                'semesterId': {'value': '{{semesterId}}', 'type': 'string'},
+                'weeks': {'path': 'weeks', 'type': 'weeks'},
                 'credit': {'path': 'credit', 'type': 'double'},
                 'startSlot': {
                   'path': 'slot',
@@ -108,6 +116,8 @@ void main() {
     expect(out['rows'], [
       {
         'courseName': '高等数学',
+        'semesterId': '2026-2027-1',
+        'weeks': [2, 4],
         'credit': 3.5,
         'startSlot': 1,
         'time': '周一 1-2',
@@ -115,6 +125,8 @@ void main() {
       },
       {
         'courseName': '大学物理',
+        'semesterId': '2026-2027-1',
+        'weeks': [1, 2, 3, 5],
         'credit': 4.0,
         'startSlot': 3,
         'time': '周三 3-4',
@@ -137,6 +149,12 @@ void main() {
               'url': 'https://school.example/list',
               'responseType': 'json',
               'saveAs': 'api',
+            },
+            {
+              'id': 'semesterId',
+              'op': 'set',
+              'value': '2026-2027-1',
+              'saveAs': 'semesterId',
             },
             {
               'id': 'map',

@@ -51,7 +51,8 @@
                     "assert",
                     "emit",
                     "captcha",
-                    "map_records"
+                    "map_records",
+                    "set"
                   ]
                 },
                 "fields": {
@@ -179,10 +180,12 @@
                     "string",
                     "int",
                     "double",
-                    "bool"
+                    "bool",
+                    "weeks"
                   ]
                 },
-                "default": {}
+                "default": {},
+                "value": {}
               }
             }
           }
