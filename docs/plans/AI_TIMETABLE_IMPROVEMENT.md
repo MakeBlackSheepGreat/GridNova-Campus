@@ -52,7 +52,8 @@
 - [ ] 继续拆分 AppState 其余职责为课表编辑/导入、日历规划、设置持久化等领域服务。
 - [x] Vault 巨型文件拆分：将 `CustomThemeStyle`、`AppSettings`（约870行）从 vault.dart 独立到 `lib/data/app_settings.dart`；vault.dart 1649→783行，通过 import/export 保持既有调用兼容。
 - [x] TimetablePage 拆分第一切片：把时段分组（groupSessionsBySlot/TimetableSlotGroup）与调课来源提示（originHintFor）提取到 `lib/ui/timetable_view_models.dart`，页面从1725行降至1689行；新增纯分组测试。
-- [ ] 继续拆分 TimetablePage 为网格渲染、交互控制器、菜单/弹层协调器。
+- [x] TimetablePage 第二次拆分：将周网格 `_WeekPage` 拆到 `lib/ui/timetable/week_page.dart`，将 `_TimetableBackground/_QuickAction/_EventBlock` 拆到 `timetable_widgets.dart`（part of 同库保留私有协作）；主页 1689→1202行，总文件更易维护。
+- [ ] 后续可将交互/菜单协调器继续独立为明确接口的模块。
 - [x] 已核对并记录差异：见 `docs/PLATFORM_CAPABILITY_MATRIX.md`。Android 已有自有平台桥；iOS/HarmonyOS 自有源码未找到 MethodChannel 处理器、提醒/系统日历/桌面组件实现。
 - [x] 平台策略收敛（用户 2026-12-23 决定不强求）：当前环境无法可靠构建验证 iOS/HarmonyOS 原生桥，不写不可验证代码；保留缺口记录与安全降级，作为非阻塞后续项。
 

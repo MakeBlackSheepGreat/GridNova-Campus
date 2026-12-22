@@ -265,3 +265,4 @@
 ## AI 时代课表基础体验改进路线图（2026-12-23）
 
 - 已建立 [AI_TIMETABLE_IMPROVEMENT.md](AI_TIMETABLE_IMPROVEMENT.md)：P0 统一 AI 主入口与模式披露；P1 预览/确认/撤销命令总线与操作历史；P2 课表 Copilot 上下文与规划能力；P3 清理幽灵原生插件、拆分 AppState/TimetablePage、核对三端平台能力。
+| 2026-12-23 | P3 TimetablePage 第二次拆分 | `_WeekPage`（190行）移至 `lib/ui/timetable/week_page.dart`，背景/快捷项/事件块（300行）移至 `timetable_widgets.dart`，通过 part 共享私有协作；主页 1689→1202行；flutter analyze 无问题，全量测试通过 | 巨型课表页接近减半 |
