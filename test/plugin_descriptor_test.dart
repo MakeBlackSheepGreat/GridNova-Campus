@@ -20,7 +20,7 @@ void main() {
     }
 
     appPlugins.roots.forEach(visit);
-    expect(count, greaterThanOrEqualTo(23));
+    expect(count, greaterThanOrEqualTo(13));
     expect(undeclared, isEmpty);
     final byId = <String, GridPlugin>{};
     void index(GridPlugin p) {
@@ -35,6 +35,12 @@ void main() {
     expect(byId['timetable']!.category, PluginCategory.learning);
     expect(byId['appearance.glass']!.functionType, PluginFunctionType.settings);
     expect(byId['appearance.glass']!.category, PluginCategory.appearance);
+    expect(byId['aiAssistant']!.functionType, PluginFunctionType.integration);
+    // 未实现的原生占位声明不再进入生产插件树。
+    expect(byId.containsKey('browser'), isFalse);
+    expect(byId.containsKey('appearance.immersive'), isFalse);
+    expect(byId.containsKey('update.source'), isFalse);
+    expect(byId.containsKey('update.install'), isFalse);
   });
 
   test('外部清单解析自声明字段，旧清单缺字段兼容为未声明，未知或畸形值被拒绝', () {

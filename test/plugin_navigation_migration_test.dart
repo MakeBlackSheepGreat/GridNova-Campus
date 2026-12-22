@@ -8,6 +8,7 @@ import 'package:gridnova_campus/data/vault.dart';
 import 'package:gridnova_campus/plugins/app_plugins.dart';
 import 'package:gridnova_campus/plugins/plugin_kernel.dart';
 import 'package:gridnova_campus/plugins/ui_contracts.dart';
+import 'package:gridnova_campus/ui/agent_workbench_page.dart';
 import 'package:gridnova_campus/ui/home_page.dart';
 import 'package:gridnova_campus/ui/settings_page.dart';
 import 'package:gridnova_campus/ui/state/app_state.dart';
@@ -38,17 +39,17 @@ void main() {
     await appPlugins.detachStore();
   });
 
-  test('生产导航槽位默认只包含课表，综合与学业已外置，设置由宿主保留', () async {
+  test('生产导航槽位默认包含课表与统一 AI，综合与学业已外置，设置由宿主保留', () async {
     final navs = appPlugins.slot<NavTabContribution>(Slots.navTab)
       ..sort((a, b) => a.order.compareTo(b.order));
-    expect(navs.map((tab) => tab.id), ['timetable']);
-    expect(navs.map((tab) => tab.label), ['课表']);
+    expect(navs.map((tab) => tab.id), ['timetable', 'ai']);
+    expect(navs.map((tab) => tab.label), ['课表', 'AI']);
     expect(navs.any((tab) => tab.id == kSettingsTabId), isFalse);
 
     await appPlugins.setEnabled('timetable', false);
     expect(
       appPlugins.slot<NavTabContribution>(Slots.navTab).map((tab) => tab.id),
-      isEmpty,
+      ['ai'],
     );
     expect(
       appPlugins.slot<SettingsEntryContribution>(Slots.settingsEntry),
@@ -89,25 +90,26 @@ void main() {
       for (final child in stack().children)
         ((child as KeyedSubtree).child).runtimeType,
     ];
-    expect(pageTypes(), [TimetablePage, SettingsPage]);
+    expect(pageTypes(), [TimetablePage, AgentWorkbenchPage, SettingsPage]);
     expect(stack().index, 0);
     expect(state.browsing.tabId, 'timetable');
     expect(find.text('课表'), findsOneWidget);
+    expect(find.text('AI'), findsOneWidget);
     expect(find.text('设置'), findsOneWidget);
     expect(find.text('成绩'), findsNothing);
     expect(find.text('综合'), findsNothing);
 
     await tester.tap(find.text('设置'));
     await tester.pump();
-    expect(stack().index, 1);
-    expect(state.browsing.tab, 1);
+    expect(stack().index, 2);
+    expect(state.browsing.tab, 2);
     expect(state.browsing.tabId, kSettingsTabId);
 
     await tester.runAsync(() => appPlugins.setEnabled('timetable', false));
     await tester.pump();
     await tester.pump();
-    expect(pageTypes(), [SettingsPage]);
-    expect(stack().index, 0);
+    expect(pageTypes(), [AgentWorkbenchPage, SettingsPage]);
+    expect(stack().index, 1);
     expect(tester.takeException(), isNull);
 
     // 展开大屏切换到侧栏，停用课表后仍只有宿主设置页面可用。

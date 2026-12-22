@@ -261,4 +261,8 @@
 | 2026-12-22 | AI Agent 第2轮（通用动作桥与课表/日历动作） | 工具模型增加受控 mutatesState；新增 `agent_actions.dart` 参数 schema 校验、`campus_agent_actions.dart` 启用插件过滤与 AppState 执行桥；课表声明 list/adjust/update_course_time，学习组织声明 calendar list/add；临时默认市场改为单一「西南科技大学插件市场」AtomGit 源；插件仓库新增 `spec/` 标准、schema/template 与 `tools/validate_repo.py`（校验通过）；`flutter analyze` 无问题、全量 **524/524** 通过 | 动作层完成并真实落盘；SWUST 归档 Flutter 功能的可执行插件打包、插件自主安装服务与原生 Agent 工作台仍待继续 |
 | 2026-12-22 | AI Agent 第3轮（提案校验→本地签名→安装启用） | 新增 `AgentPluginInstaller`：声明式提案经宿主校验、应用私有目录本地发布者密钥签名、复用 `PluginStoreService.installOrUpdate` 安装并启用；默认拒绝带权限提案，显式放开后可安装；4 条安装服务测试通过 | 自主安装服务核心完成；AgentLoop 工具暴露、原生工作台与 SWUST 可执行插件功能仍待继续 |
 | 2026-12-22 | AI Agent 第4轮（AgentLoop 插件校验/安装工具与注入回归） | 新增 `agent_plugin_tools.dart`，向 AgentLoop 注册只读 `plugin.validate_proposal` 与宿主开关控制的写工具 `plugin.install_proposal`；模型不能自行放开权限；4 条工具集成测试覆盖校验→宿主签名安装启用、带权限拦截无残留、H4 不可信结果注入不触发写动作、关闭安装仅只读 | Agent 工具闭环进一步打通；原生工作台/真实 BYOK、SWUST 插件可执行功能、工作台验收仍待继续 |
-| 2026-12-23 | 插件目录 catalog@2 与 README 重写 | 插件仓库新增标准版本号、tags、channel、hostRange、supportedAppVersions 与必需归属标签 gridnova.campus.plugin；校验脚本与 catalog Schema 强化；应用商店解析并展示新元数据，下载验签校验 hostRange 一致；README 重写为万物皆插件、AI Agent、声明式运行时与标准插件生态说明；新增服务/界面测试通过，全量552/552 | 标准与文档完成；后续第三方插件按新规范提交 |
+
+## AI 时代课表基础体验改进路线图（2026-12-23）
+
+- 已建立 [AI_TIMETABLE_IMPROVEMENT.md](AI_TIMETABLE_IMPROVEMENT.md)：P0 统一 AI 主入口与模式披露；P1 预览/确认/撤销命令总线与操作历史；P2 课表 Copilot 上下文与规划能力；P3 清理幽灵原生插件、拆分 AppState/TimetablePage、核对三端平台能力。
+- 第一轮已完成：彻底删除 AI 精灵球与旧 AiSettingsPage、新增原生 AI 导航插件并接入统一 Agent 工作台、明确显示 BYOK 联网模式、清理未实现的原生插件占位声明。

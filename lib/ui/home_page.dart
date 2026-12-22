@@ -15,7 +15,6 @@ import 'theme.dart';
 import 'breakpoints.dart';
 import 'immersive.dart';
 import 'widgets/ambient_background.dart';
-import 'widgets/ai_orb.dart';
 import 'widgets/glass.dart';
 import 'widgets/home_intent.dart';
 
@@ -124,11 +123,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (index >= 0) _goToTab(index);
   }
 
-  /// 打开 AI 精灵球面板。
-  Future<void> _openAi() async {
-    await showAiOrbSheet(context);
-  }
-
   /// 底栏的一个普通格子。
   Widget _navItem(int index, List<NavTabContribution> tabs, int activeIndex) {
     final t = tabs[index];
@@ -219,7 +213,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         s.glassEffect,
         s.glassBlur,
         s.glassOpacity,
-        s.showAiOrb,
         s.immersive,
         s.browsing.segment,
         s.browsing.tab,
@@ -319,30 +312,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     height: 66,
                     child: Row(
                       children: [
-                        // 底栏格数跟着 AI 球开关走。
-                        //
-                        // 开着：课表 / 成绩 / [AI 球] / 综合 / 设置
-                        // 关着：课表 / 成绩 / 综合 / 设置
-                        //
-                        // 关掉后四格均分整个宽度，而不是给中间留一个
-                        // 空洞——那是「球被藏起来」的痕迹，不是设计。
-                        if (state.showAiOrb) ...[
-                          for (var i = 0; i < 2 && i < tabs.length; i++)
-                            Expanded(child: _navItem(i, tabs, activeIndex)),
-                          Expanded(
-                            child: AiOrb(
-                              onTap: _openAi,
-                              // 长按说完话，把识别结果带进面板并直接解析。
-                              onVoiceResult: (text) =>
-                                  showAiOrbSheet(context, initialText: text),
-                            ),
-                          ),
-                          for (var i = 2; i < tabs.length; i++)
-                            Expanded(child: _navItem(i, tabs, activeIndex)),
-                        ] else ...[
-                          for (var i = 0; i < tabs.length; i++)
-                            Expanded(child: _navItem(i, tabs, activeIndex)),
-                        ],
+                        // 导航完全由 NavTabContribution 决定；AI 助手与其他
+                        // 原生/第三方页面一样是普通入口，不再有悬浮球特例。
+                        for (var i = 0; i < tabs.length; i++)
+                          Expanded(child: _navItem(i, tabs, activeIndex)),
                       ],
                     ),
                   ),

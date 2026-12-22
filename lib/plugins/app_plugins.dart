@@ -4,6 +4,7 @@
 /// 抓取调试默认隐藏，需要时可通过 appPlugins.setEnabled(...) 打开。
 library;
 
+import 'modules/ai_assistant_plugin.dart';
 import 'modules/appearance_plugin.dart';
 import 'modules/debug_plugin.dart';
 import 'modules/study_organizer_plugin.dart';
@@ -22,6 +23,7 @@ const Map<String, bool> _defaultOverrides = {
 /// 已在设置或导航中承接真实贡献的节点；插件管理页只展示这些节点，避免无效开关。
 const Set<String> implementedPluginIds = {
   'timetable',
+  'aiAssistant',
   'studyOrganizer',
   'appearance',
   'update',
@@ -61,15 +63,16 @@ final PluginKernel appPlugins = PluginKernel(
           description: '调试面板：把抓取快照与会话导出，供 adb 拉取分析',
           install: installDebugPlugin,
         ),
-        gridFeature(
-          'debug.fetchCapture.directory',
-          '调试目录',
-          functionType: PluginFunctionType.developer,
-          category: PluginCategory.development,
-          requires: [fetchCapturePluginId],
-          description: '把调试录制目录地址显示在设置页',
-        ),
       ],
+    ),
+    gridModule(
+      aiAssistantPluginId,
+      'AI 助手',
+      functionType: PluginFunctionType.integration,
+      category: PluginCategory.tools,
+      group: '工具',
+      description: '统一 AI 工作台：BYOK 模型、插件创作/安装与受控校园动作',
+      install: installAiAssistantPlugin,
     ),
     gridModule(
       'studyOrganizer',
@@ -137,78 +140,7 @@ final PluginKernel appPlugins = PluginKernel(
           description: '长按菜单、下拉刷新与触感反馈',
           install: installAppearancePlugin,
         ),
-        gridFeature(
-          'appearance.immersive',
-          '沉浸式模式',
-          functionType: PluginFunctionType.settings,
-          category: PluginCategory.appearance,
-          description: '隐藏系统栏与底栏的沉浸浏览',
-        ),
       ],
-    ),
-    gridModule(
-      'browser',
-      '内置浏览器',
-      functionType: PluginFunctionType.integration,
-      category: PluginCategory.tools,
-      group: '工具',
-      description: '基于 WebView 的极简内置浏览器',
-      options: [
-        toggle('allowJs', '启用 JavaScript', defaultValue: true),
-        toggle('incognitoDefault', '默认无痕模式', defaultValue: false),
-        toggle('desktopMode', '桌面版网站', defaultValue: false, risky: true),
-      ],
-      children: [
-        gridFeature(
-          'browser.home',
-          '极简主页',
-          functionType: PluginFunctionType.page,
-          category: PluginCategory.tools,
-          requires: ['browser'],
-          description: '收藏入口与搜索框',
-        ),
-        gridFeature(
-          'browser.tabs',
-          '多标签页',
-          functionType: PluginFunctionType.page,
-          category: PluginCategory.tools,
-          requires: ['browser'],
-          description: '多标签切换与关闭',
-        ),
-        gridFeature(
-          'browser.history',
-          '历史与书签',
-          functionType: PluginFunctionType.page,
-          category: PluginCategory.tools,
-          requires: ['browser'],
-          description: '浏览历史与书签',
-        ),
-        gridFeature(
-          'browser.downloads',
-          '下载管理',
-          functionType: PluginFunctionType.page,
-          category: PluginCategory.tools,
-          requires: ['browser'],
-          description: '下载任务列表',
-        ),
-        gridFeature(
-          'browser.reader',
-          '阅读模式',
-          functionType: PluginFunctionType.page,
-          category: PluginCategory.tools,
-          requires: ['browser'],
-          description: '正文提取与沉浸阅读',
-        ),
-        gridFeature(
-          'browser.blocker',
-          '广告与元素拦截',
-          functionType: PluginFunctionType.page,
-          category: PluginCategory.tools,
-          requires: ['browser'],
-          description: '广告拦截规则与元素隐藏',
-        ),
-      ],
-      install: (i) => i.contribute(Slots.settingsSection, 'browser.settings'),
     ),
     gridModule(
       'update',
@@ -218,24 +150,6 @@ final PluginKernel appPlugins = PluginKernel(
       group: '系统',
       description: '检查、下载与安装新版本',
       options: [toggle('autoCheck', '启动时自动检查更新', defaultValue: true)],
-      children: [
-        gridFeature(
-          'update.source',
-          '更新源',
-          functionType: PluginFunctionType.integration,
-          category: PluginCategory.system,
-          requires: ['update'],
-          description: 'AtomGit / GitHub 更新源探测与切换',
-        ),
-        gridFeature(
-          'update.install',
-          '安装更新包',
-          functionType: PluginFunctionType.automation,
-          category: PluginCategory.system,
-          requires: ['update'],
-          description: '下载校验并调用系统安装',
-        ),
-      ],
       install: installUpdatePlugin,
     ),
   ],

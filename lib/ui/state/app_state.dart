@@ -1176,9 +1176,6 @@ class AppState extends ChangeNotifier {
   /// 绕过了 AppState 的正常写入路径，所以得手动通知一次。
   void refreshUi() => notifyListeners();
 
-  /// 底栏是否显示 AI 悬浮球。默认关闭。
-  bool get showAiOrb => _repository?.document.settings.showAiOrb ?? false;
-
   bool get longPressVoice =>
       _repository?.document.settings.longPressVoice ?? true;
 
@@ -1221,7 +1218,6 @@ class AppState extends ChangeNotifier {
     int? mcpPort,
     bool? mcpAllowLan,
     bool? longPressVoice,
-    bool? showAiOrb,
     bool? showScrollIndicator,
     bool? notificationsEnabled,
     int? notifyBeforeMinutes,
@@ -1257,7 +1253,6 @@ class AppState extends ChangeNotifier {
       mcpPort: mcpPort,
       mcpAllowLan: mcpAllowLan,
       longPressVoice: longPressVoice,
-      showAiOrb: showAiOrb,
       showScrollIndicator: showScrollIndicator,
       notificationsEnabled: notificationsEnabled,
       notifyBeforeMinutes: notifyBeforeMinutes,

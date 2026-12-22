@@ -1,0 +1,49 @@
+# AI 时代课表基础体验改进路线图
+
+> 建立日期：2026-12-23。总目标：把格新校园从“可离线使用的课表 + 分散 AI 入口”推进为“统一 AI 助手驱动、所有智能写操作可预览可撤销的 AI 时代大学生基础课表”。
+
+## 现状判断
+
+- 原生课表、加密保险库、提醒、空闲时间、ICS/图片导出和基础冲突提示已经可交付。
+- 旧 AI 精灵球只支持新建日程与查考试，且默认关闭；新的 BYOK Agent 工作台能力更强但藏在设置中，两套入口分裂。
+- 写操作缺少统一 diff 预览、确认与通用撤销；AI 能力与 UI 编辑没有共享命令总线。
+- 原生插件树存在未实现的 browser/update 子项/immersive 等幽灵声明；AppState 与 TimetablePage 体量偏大。
+
+## P0：AI 成为真正主入口
+
+- [x] 彻底删除 `lib/ui/widgets/ai_orb.dart` 与旧 `ai_settings_page.dart`；首页移除 AI 球渲染分支、语音球回调、showAiOrb 订阅。
+- [x] 新增原生 `aiAssistant` 插件贡献普通导航页「AI」，接入统一 `AgentWorkbenchPage`；不再有底栏特殊球位。
+- [x] 工作台显著展示当前模式「BYOK 联网模型」，明确输入、上下文与工具结果会发往模型提供商。
+- [ ] 统一会话与工具注册表：本地规则、本地模型、BYOK 联网模型在同一入口选择；未接线的本地模式必须显示真实不可用/回落，不得让用户误以为所有请求本地处理。
+- [ ] 工具：查询课表/空闲时间/冲突/考试；受控写动作统一走 P1 命令总线。
+
+## P1：安全写作环
+
+- [ ] 引入 `ScheduleCommand` / `ScheduleCommandBus`：所有手动与 AI 写操作（调课、修改课程时间、添加日程、批量规划）统一校验、生成 diff、确认、提交、失败回滚。
+- [ ] 最近操作历史与单步撤销/重做；AI 批量操作作为一条事务记录，可整体撤销。
+- [ ] 旧 `AiCommand.execute` 直接写路径停止新增使用；统一走预览确认规范（对齐 `DeclarativePluginRunner`）。
+- [ ] 验收：调课/改课/添加日程均先展示旧值→新值 diff，取消不落盘，确认后可撤销回原状态。
+
+## P2：课表 Copilot
+
+- [ ] 课表页内直接对话，自动带入当前周、选中课程、今天空档与最近考试上下文。
+- [ ] 自然语言查询：本周课程、空闲时段、冲突、考试倒计时、学分统计。
+- [ ] 规划：调课/改课、空闲时间安排学习任务、考试复习倒排、批量添加日程。
+- [ ] 可选插件能力：天气、校历、校园通知、同步源等由插件提供，主程序不硬编码学校。
+
+## P3：底座与平台一致性
+
+- [x] 清理原生插件树未实现声明：browser 根及其子项、appearance.immersive、update.source/install、debug.fetchCapture.directory。
+- [ ] 继续拆分 AppState（当前约 76KB）为课表编辑/导入、日历规划、AI 命令、设置持久化等领域服务。
+- [ ] 拆分 TimetablePage（当前约 68KB）为网格渲染、交互控制器、菜单/弹层协调器。
+- [ ] 核对 Android、iOS、HarmonyOS 的提醒、系统日历、桌面组件能力覆盖并记录差异。
+
+## 每轮验收门
+
+```bash
+dart format --output=none --set-exit-if-changed lib test integration_test
+flutter analyze --no-pub
+flutter test --no-pub
+```
+
+每轮完成后提交并 `git push origin main`（GitHub + AtomGit 双远端）。

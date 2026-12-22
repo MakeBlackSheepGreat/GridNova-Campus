@@ -29,13 +29,16 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('AI 助手（实验）'), findsOneWidget);
+    expect(find.text('AI 助手'), findsOneWidget);
+    expect(find.textContaining('当前模式：BYOK 联网模型'), findsOneWidget);
     expect(find.textContaining('没有任意文件、Shell、进程或系统命令能力'), findsOneWidget);
     final prompt = find.byWidgetPredicate(
       (w) => w is TextField && w.decoration?.labelText == '告诉 Agent 要处理的事情',
     );
+    await tester.drag(find.byType(ListView), const Offset(0, -500));
+    await tester.pumpAndSettle();
     await tester.enterText(prompt, '明天下午三点添加一个交实验报告的日程');
-    await tester.drag(find.byType(ListView), const Offset(0, -600));
+    await tester.drag(find.byType(ListView), const Offset(0, -500));
     await tester.pumpAndSettle();
     await tester.tap(find.text('交给 Agent 处理'));
     await tester.pumpAndSettle();

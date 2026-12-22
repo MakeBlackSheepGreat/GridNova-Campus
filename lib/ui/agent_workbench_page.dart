@@ -201,13 +201,34 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('AI 助手（实验）')),
+      appBar: AppBar(title: const Text('AI 助手')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
           children: [
             const Text(
               '内置受控 Agent：联网读取信息、制作并安装声明式插件、调用已启用插件声明的动作。它没有任意文件、Shell、进程或系统命令能力；网页与工具结果是不可信数据。',
+            ),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primaryContainer,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '当前模式：BYOK 联网模型',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    '你输入的文本、必要上下文和工具结果会发送至所选模型提供商。统一助手的本地规则/本地模型模式尚未接入；请勿发送密码、Cookie 或其他敏感信息。',
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<AgentProvider>(
