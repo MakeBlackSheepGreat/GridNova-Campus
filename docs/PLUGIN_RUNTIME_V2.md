@@ -1,6 +1,6 @@
 # 声明式 flow v2：认证会话、密码预处理、验证码与变量提取
 
-> 状态：2026-12-22 第2切片。v1 保持兼容；v2 已覆盖认证抓取前半段（会话 HTTP、密码预处理、验证码挑战、变量提取/断言）。数据映射写回、正式运行 UI 与西南科大纯 JSON 插件重写仍在后续切片。
+> 状态：2026-12-22 第3切片。v1 保持兼容；v2 已覆盖会话 HTTP、密码预处理、验证码挑战、变量提取/断言、数组字段映射以及中性结果到 AppState 的预览/写回/回滚。正式运行 UI 与西南科大纯 JSON 插件重写仍在后续切片。
 
 ## 已实现（schemaVersion: 2）
 
@@ -41,3 +41,31 @@
 - `test/declarative_flow_v2_auth_ops_test.dart`：HTML/JSON/正则提取、断言失败、RSA/AES 预处理、验证码回调/取消/无处理器。
 - `test/io_session_network_transport_test.dart`：真实回环 Cookie 隔离与重定向安全。
 - `test/external_runtime_probe_test.dart`：v1 全部兼容。
+
+## 第3切片：数据映射与通用写回
+
+### map_records
+
+- 输入为变量（对象/数组），可选 items 为数组所在点路径；不写 items 时输入本身须为数组；最多 5000 行。
+- fields 最多 32 项，每项声明 path（必填）、type（auto/string/int/double/bool）、可选 regex/group/default。缺字段、正则不匹配且无 default 时抛稳定提取错误。
+- 结果保存为私有变量，可用 emit 明确输出；broker trace 只记录步骤与行数，不含单元格值。
+
+### 中性标准 outputs 与宿主写回
+
+宿主 DeclarativeImportMapper.fromOutputs 只识别与学校无关的标准化记录数组：
+- semesters: id,name,startDate(ISO),totalWeeks
+- courses: id?,semesterId,name,code?,teacher?,credit?,hours?,courseType?,campus?,remark?
+- sessions: id?,courseId,semesterId,weekday(1..7),startSlot,endSlot(1..24),weeks(整数数组或 1-16,18 范围文本),location?,teacher?,topic?
+- grades: id?,semesterId,courseName,courseCode?,credit?,score?,scoreText?,gradePoint?,courseType?,nature?,examType?,remark?
+- exams: id?,semesterId,courseName,examDate?(ISO),startTime?,endTime?,location?,seatNo?,examType?,examBatch?,remark?
+
+宿主规则：
+- 缺省 id 由 sourceId+业务键经 stableId 生成；Provenance 写入 sourceId/fetchedAt；不保留任何学校字段名。
+- AppState.applyDeclarativeImport(sourceId, outputs, dryRun=true)：默认仅深拷贝试算返回新增计数，不改状态；dryRun=false 时 Repository.merge(bundle, sourceId) 按来源替换旧时段/考试并写回保险库。
+- 保存失败时恢复导入前的全部文档快照并抛 IMPORT_SAVE_FAILED；重复导入按来源替换，文档规模不增长。
+- 测试：test/declarative_flow_v2_map_records_test.dart（2 条）与 test/declarative_import_test.dart（3 条，包含故障注入回滚）。
+
+### 仍未接线
+
+- 声明式认证流程与宿主标准 outputs 的端到端“运行→预览→用户确认→写回”UI/服务编排；当前运行时、映射器和 AppState 方法均已具备，正式入口仍待实现。
+- 正式验证码图片弹窗；西南科技大学 CAS/教务纯 JSON 流程与签名发布。

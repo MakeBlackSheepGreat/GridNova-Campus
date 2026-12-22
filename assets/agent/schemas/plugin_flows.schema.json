@@ -50,11 +50,12 @@
                     "crypto",
                     "assert",
                     "emit",
-                    "captcha"
+                    "captcha",
+                    "map_records"
                   ]
                 },
                 "fields": {
-                  "type": "array"
+                  "type": "object"
                 },
                 "url": {
                   "type": "string"
@@ -168,7 +169,20 @@
                 },
                 "hint": {
                   "type": "string"
-                }
+                },
+                "items": {
+                  "type": "string"
+                },
+                "type": {
+                  "enum": [
+                    "auto",
+                    "string",
+                    "int",
+                    "double",
+                    "bool"
+                  ]
+                },
+                "default": {}
               }
             }
           }

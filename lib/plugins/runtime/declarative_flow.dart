@@ -22,6 +22,7 @@ const Set<String> kFlowOperationsV2 = {
   'assert',
   'emit',
   'captcha',
+  'map_records',
   'parse_table',
 };
 
@@ -326,6 +327,125 @@ class DeclarativeFlow {
           saveStatusAs: saveStatusAs,
           saveHeadersAs: saveHeadersAs,
           saveUrlAs: saveUrlAs,
+        );
+      case 'map_records':
+        _flowKeys(json, const {
+          'id',
+          'op',
+          'input',
+          'items',
+          'fields',
+          'saveAs',
+        }, 'map_records');
+        final inputName = _variableName(json, 'input', 'map_records');
+        final saveName = _variableName(json, 'saveAs', 'map_records');
+        final rawItems = json['items'];
+        String? itemsPath;
+        if (rawItems != null) {
+          if (rawItems is! String ||
+              rawItems.isEmpty ||
+              rawItems.length > 512 ||
+              !RegExp(
+                r'^[A-Za-z0-9_$-]+(\.[A-Za-z0-9_$-]+)*$',
+              ).hasMatch(rawItems)) {
+            throw const PluginFailure('FLOW_INVALID', 'map_records.items 路径无效');
+          }
+          itemsPath = rawItems;
+        }
+        final rawFields = json['fields'];
+        if (rawFields is! Map || rawFields.isEmpty || rawFields.length > 32) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'map_records.fields 须为 1..32 项对象',
+          );
+        }
+        final fields = <String, _MapFieldSpec>{};
+        for (final entry in rawFields.entries) {
+          final key = entry.key.toString();
+          if (!RegExp(r'^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$').hasMatch(key) ||
+              entry.value is! Map) {
+            throw const PluginFailure(
+              'FLOW_INVALID',
+              'map_records.fields 字段无效',
+            );
+          }
+          final spec = _requireObject(entry.value, 'map_records.field');
+          _flowKeys(spec, const {
+            'path',
+            'type',
+            'regex',
+            'group',
+            'default',
+          }, 'map_records.field');
+          final path = _str(spec, 'path');
+          if (path.isEmpty ||
+              path.length > 512 ||
+              !RegExp(
+                r'^[A-Za-z0-9_$-]+(\.[A-Za-z0-9_$-]+)*$',
+              ).hasMatch(path)) {
+            throw const PluginFailure(
+              'FLOW_INVALID',
+              'map_records.field.path 无效',
+            );
+          }
+          final type = spec['type'] ?? 'auto';
+          if (type is! String ||
+              !const {
+                'auto',
+                'string',
+                'int',
+                'double',
+                'bool',
+              }.contains(type)) {
+            throw const PluginFailure(
+              'FLOW_INVALID',
+              'map_records.field.type 无效',
+            );
+          }
+          String? regex;
+          var group = 0;
+          if (spec.containsKey('regex')) {
+            regex = _str(spec, 'regex');
+            if (regex.length > 256) {
+              throw const PluginFailure(
+                'FLOW_INVALID',
+                'map_records.field.regex 过长',
+              );
+            }
+            try {
+              RegExp(regex);
+            } on FormatException {
+              throw const PluginFailure(
+                'FLOW_INVALID',
+                'map_records.field.regex 无效',
+              );
+            }
+            final rawGroup = spec['group'];
+            if (rawGroup != null) {
+              if (rawGroup is! int || rawGroup < 0 || rawGroup > 9) {
+                throw const PluginFailure(
+                  'FLOW_INVALID',
+                  'map_records.field.group 无效',
+                );
+              }
+              group = rawGroup;
+            }
+          }
+          fields[key] = _MapFieldSpec(
+            path: path,
+            type: type,
+            regex: regex,
+            group: group,
+            hasDefault: spec.containsKey('default'),
+            defaultValue: spec['default'],
+          );
+        }
+        return _MapRecordsStep(
+          id,
+          inputName,
+          saveName,
+          itemsPath,
+          Map.unmodifiable(fields),
         );
       case 'captcha':
         _flowKeys(json, const {
@@ -727,6 +847,68 @@ class DeclarativeFlow {
                 .toString();
           }
         }
+      } else if (step is _MapRecordsStep) {
+        if (!vars.containsKey(step.input)) {
+          throw const PluginFailure(
+            'FLOW_VARIABLE_MISSING',
+            'map_records 输入变量不存在',
+          );
+        }
+        var itemsSource = vars[step.input];
+        if (step.itemsPath != null) {
+          itemsSource = _readJsonPath(itemsSource, step.itemsPath!);
+        }
+        if (itemsSource is! List) {
+          throw const PluginFailure('FLOW_MAP_INVALID', 'map_records 目标不是数组');
+        }
+        if (itemsSource.length > 5000) {
+          throw const PluginFailure('FLOW_MAP_INVALID', 'map_records 行数超过上限');
+        }
+        final rows = <Map<String, Object?>>[];
+        for (final item in itemsSource) {
+          final row = <String, Object?>{};
+          for (final entry in step.fields.entries) {
+            Object? raw;
+            try {
+              raw = _readJsonPath(item, entry.value.path);
+            } on PluginFailure {
+              if (!entry.value.hasDefault) rethrow;
+              raw = entry.value.defaultValue;
+            }
+            if (raw == null) {
+              if (!entry.value.hasDefault) {
+                throw PluginFailure(
+                  'FLOW_EXTRACT_NOT_FOUND',
+                  '字段 ${entry.key} 为空',
+                );
+              }
+              raw = entry.value.defaultValue;
+            }
+            if (entry.value.regex != null) {
+              final text = _scalarText(raw);
+              final match = RegExp(entry.value.regex!).firstMatch(text);
+              if (match == null || entry.value.group > match.groupCount) {
+                if (!entry.value.hasDefault) {
+                  throw PluginFailure(
+                    'FLOW_EXTRACT_NOT_FOUND',
+                    '字段 ${entry.key} 正则未匹配',
+                  );
+                }
+                raw = entry.value.defaultValue;
+              } else {
+                raw = match.group(entry.value.group);
+              }
+            }
+            row[entry.key] = _coerceMappedValue(
+              raw,
+              entry.value.type,
+              entry.key,
+            );
+          }
+          rows.add(row);
+        }
+        vars[step.saveAs] = rows;
+        broker.record('map_records', {'step': step.id, 'rows': rows.length});
       } else if (step is _CaptchaStep) {
         final raw = vars[step.image];
         if (raw is! String) {
@@ -1033,6 +1215,37 @@ class _RequestStep extends _FlowStep {
   final String? saveUrlAs;
 }
 
+class _MapFieldSpec {
+  const _MapFieldSpec({
+    required this.path,
+    required this.type,
+    this.regex,
+    this.group = 0,
+    this.hasDefault = false,
+    this.defaultValue,
+  });
+  final String path;
+  final String type;
+  final String? regex;
+  final int group;
+  final bool hasDefault;
+  final Object? defaultValue;
+}
+
+class _MapRecordsStep extends _FlowStep {
+  const _MapRecordsStep(
+    super.id,
+    this.input,
+    this.saveAs,
+    this.itemsPath,
+    this.fields,
+  );
+  final String input;
+  final String saveAs;
+  final String? itemsPath;
+  final Map<String, _MapFieldSpec> fields;
+}
+
 class FlowCaptchaChallenge {
   const FlowCaptchaChallenge({required this.imageBytes, required this.hint});
   final Uint8List imageBytes;
@@ -1219,6 +1432,52 @@ Object? _resolveV2(Object? template, Map<String, Object?> vars) {
     return [for (final item in template) _resolveV2(item, vars)];
   }
   return template;
+}
+
+Object? _readJsonPath(Object? source, String path) {
+  Object? current = source;
+  for (final segment in path.split('.')) {
+    if (current is Map) {
+      if (!current.containsKey(segment)) {
+        throw const PluginFailure('FLOW_EXTRACT_NOT_FOUND', 'JSON 路径不存在');
+      }
+      current = current[segment];
+    } else if (current is List) {
+      final index = int.tryParse(segment);
+      if (index == null || index < 0 || index >= current.length) {
+        throw const PluginFailure('FLOW_EXTRACT_NOT_FOUND', 'JSON 数组索引无效');
+      }
+      current = current[index];
+    } else {
+      throw const PluginFailure('FLOW_EXTRACT_NOT_FOUND', 'JSON 路径中间节点不是容器');
+    }
+  }
+  return current;
+}
+
+Object? _coerceMappedValue(Object? raw, String type, String field) {
+  if (type == 'auto' || raw == null) return raw;
+  if (type == 'string') return _scalarText(raw).trim();
+  if (type == 'int') {
+    if (raw is int) return raw;
+    if (raw is num && raw == raw.roundToDouble()) return raw.toInt();
+    final v = int.tryParse('$raw'.trim());
+    if (v == null) throw PluginFailure('FLOW_MAP_INVALID', '字段 $field 无法转为整数');
+    return v;
+  }
+  if (type == 'double') {
+    final v = raw is num ? raw.toDouble() : double.tryParse('$raw'.trim());
+    if (v == null) throw PluginFailure('FLOW_MAP_INVALID', '字段 $field 无法转为数字');
+    return v;
+  }
+  if (type == 'bool') {
+    if (raw is bool) return raw;
+    final s = '$raw'.trim().toLowerCase();
+    if (s == 'true' || s == '1') return true;
+    if (s == 'false' || s == '0') return false;
+    throw PluginFailure('FLOW_MAP_INVALID', '字段 $field 无法转为布尔值');
+  }
+  return raw;
 }
 
 String _variableName(Map<String, Object?> json, String key, String op) {

@@ -1,0 +1,326 @@
+/// 声明式插件抓取结果 → 通用 FetchBundle 的宿主映射与写回结果类型。
+///
+/// 插件只输出中性的 normalized JSON（semesters/courses/sessions/grades/exams）；
+/// 宿主不包含任何学校字段名或解析规则。
+library;
+
+import '../../data/models.dart';
+import '../../fetch/adapter.dart';
+
+class DeclarativeImportException implements Exception {
+  const DeclarativeImportException(this.code, this.message);
+  final String code;
+  final String message;
+  @override
+  String toString() => 'DeclarativeImportException($code): $message';
+}
+
+class DeclarativeWritebackResult {
+  const DeclarativeWritebackResult({
+    required this.addedCourses,
+    required this.addedSessions,
+    required this.addedGrades,
+    required this.addedExams,
+    required this.updated,
+    required this.dryRun,
+    required this.saved,
+  });
+  final int addedCourses;
+  final int addedSessions;
+  final int addedGrades;
+  final int addedExams;
+  final int updated;
+  final bool dryRun;
+  final bool saved;
+  int get totalAdded => addedCourses + addedSessions + addedGrades + addedExams;
+  Map<String, Object?> toJson() => {
+    'addedCourses': addedCourses,
+    'addedSessions': addedSessions,
+    'addedGrades': addedGrades,
+    'addedExams': addedExams,
+    'updated': updated,
+    'dryRun': dryRun,
+    'saved': saved,
+  };
+}
+
+class DeclarativeImportMapper {
+  const DeclarativeImportMapper._();
+  static const int maxRows = 5000;
+
+  static FetchBundle fromOutputs(
+    Map<String, Object?> outputs, {
+    required String sourceId,
+    DateTime? fetchedAt,
+  }) {
+    if (!RegExp(r'^[a-z][a-zA-Z0-9_.-]{1,63}$').hasMatch(sourceId)) {
+      throw const DeclarativeImportException(
+        'IMPORT_SOURCE_INVALID',
+        'sourceId 无效',
+      );
+    }
+    final at = fetchedAt ?? DateTime.now();
+    final provenance = Provenance(sourceId: sourceId, fetchedAt: at);
+    final semesters = <Semester>[];
+    for (final row in _rows(outputs, 'semesters')) {
+      final id = _required(row, 'id');
+      final name = _optional(row, 'name') ?? id;
+      final start = DateTime.tryParse(_required(row, 'startDate'));
+      if (start == null) {
+        throw const DeclarativeImportException(
+          'IMPORT_INVALID',
+          'semester.startDate 无效',
+        );
+      }
+      final weeks = _optionalInt(row, 'totalWeeks') ?? 20;
+      if (weeks < 1 || weeks > 60) {
+        throw const DeclarativeImportException(
+          'IMPORT_INVALID',
+          'semester.totalWeeks 越界',
+        );
+      }
+      semesters.add(
+        Semester(id: id, name: name, startDate: start, totalWeeks: weeks),
+      );
+    }
+    final courses = <Course>[];
+    for (final row in _rows(outputs, 'courses')) {
+      final semesterId = _required(row, 'semesterId');
+      final name = _required(row, 'name');
+      final id =
+          _optional(row, 'id') ??
+          'plugin-course-${stableId([sourceId, semesterId, name, _optional(row, 'code') ?? ''])}';
+      courses.add(
+        Course(
+          id: id,
+          semesterId: semesterId,
+          name: name,
+          code: _optional(row, 'code'),
+          teacher: _optional(row, 'teacher'),
+          credit: _optionalDouble(row, 'credit'),
+          hours: _optionalInt(row, 'hours'),
+          courseType: _optional(row, 'courseType'),
+          campus: _optional(row, 'campus'),
+          remark: _optional(row, 'remark'),
+          provenance: provenance,
+        ),
+      );
+    }
+    final sessions = <CourseSession>[];
+    for (final row in _rows(outputs, 'sessions')) {
+      final courseId = _required(row, 'courseId');
+      final semesterId = _required(row, 'semesterId');
+      final weekday = _requiredInt(row, 'weekday');
+      final startSlot = _requiredInt(row, 'startSlot');
+      final endSlot = _requiredInt(row, 'endSlot');
+      if (weekday < 1 ||
+          weekday > 7 ||
+          startSlot < 1 ||
+          endSlot < startSlot ||
+          endSlot > 24) {
+        throw const DeclarativeImportException(
+          'IMPORT_INVALID',
+          'session 时间范围无效',
+        );
+      }
+      final weeks = _weeks(row['weeks']);
+      final id =
+          _optional(row, 'id') ??
+          'plugin-session-${stableId([sourceId, courseId, '$weekday', '$startSlot', '$endSlot', weeks.join(',')])}';
+      sessions.add(
+        CourseSession(
+          id: id,
+          courseId: courseId,
+          semesterId: semesterId,
+          weekday: weekday,
+          startSlot: startSlot,
+          endSlot: endSlot,
+          weeks: weeks,
+          location: _optional(row, 'location'),
+          teacher: _optional(row, 'teacher'),
+          topic: _optional(row, 'topic'),
+          provenance: provenance,
+        ),
+      );
+    }
+    final grades = <GradeRecord>[];
+    for (final row in _rows(outputs, 'grades')) {
+      final semesterId = _required(row, 'semesterId');
+      final courseName = _required(row, 'courseName');
+      final id =
+          _optional(row, 'id') ??
+          'plugin-grade-${stableId([sourceId, semesterId, courseName, _optional(row, 'courseCode') ?? ''])}';
+      grades.add(
+        GradeRecord(
+          id: id,
+          semesterId: semesterId,
+          courseName: courseName,
+          courseCode: _optional(row, 'courseCode'),
+          credit: _optionalDouble(row, 'credit'),
+          score: _optionalDouble(row, 'score'),
+          scoreText: _optional(row, 'scoreText'),
+          gradePoint: _optionalDouble(row, 'gradePoint'),
+          courseType: _optional(row, 'courseType'),
+          nature: _optional(row, 'nature'),
+          examType: _optional(row, 'examType'),
+          remark: _optional(row, 'remark'),
+          provenance: provenance,
+        ),
+      );
+    }
+    final exams = <ExamRecord>[];
+    for (final row in _rows(outputs, 'exams')) {
+      final semesterId = _required(row, 'semesterId');
+      final courseName = _required(row, 'courseName');
+      final rawDate = _optional(row, 'examDate');
+      final date = rawDate == null ? null : DateTime.tryParse(rawDate);
+      if (rawDate != null && date == null) {
+        throw const DeclarativeImportException(
+          'IMPORT_INVALID',
+          'exam.examDate 无效',
+        );
+      }
+      final id =
+          _optional(row, 'id') ??
+          'plugin-exam-${stableId([sourceId, semesterId, courseName, rawDate ?? '', _optional(row, 'startTime') ?? ''])}';
+      exams.add(
+        ExamRecord(
+          id: id,
+          semesterId: semesterId,
+          courseName: courseName,
+          examDate: date,
+          startTime: _optional(row, 'startTime'),
+          endTime: _optional(row, 'endTime'),
+          location: _optional(row, 'location'),
+          seatNo: _optional(row, 'seatNo'),
+          examType: _optional(row, 'examType'),
+          examBatch: _optional(row, 'examBatch'),
+          remark: _optional(row, 'remark'),
+          provenance: provenance,
+        ),
+      );
+    }
+    final bundle = FetchBundle(
+      semesters: semesters,
+      courses: courses,
+      sessions: sessions,
+      grades: grades,
+      exams: exams,
+    );
+    if (semesters.isEmpty &&
+        courses.isEmpty &&
+        sessions.isEmpty &&
+        grades.isEmpty &&
+        exams.isEmpty) {
+      throw const DeclarativeImportException('IMPORT_EMPTY', '抓取结果没有可写回的标准化记录');
+    }
+    return bundle;
+  }
+
+  static List<Map<String, Object?>> _rows(
+    Map<String, Object?> outputs,
+    String key,
+  ) {
+    final raw = outputs[key];
+    if (raw == null) return const [];
+    if (raw is! List || raw.length > maxRows) {
+      throw DeclarativeImportException(
+        'IMPORT_INVALID',
+        '$key 须为不超过 $maxRows 项的数组',
+      );
+    }
+    final out = <Map<String, Object?>>[];
+    for (final item in raw) {
+      if (item is! Map) {
+        throw DeclarativeImportException('IMPORT_INVALID', '$key 每项须为对象');
+      }
+      out.add(item.map((k, v) => MapEntry(k.toString(), v)));
+    }
+    return out;
+  }
+
+  static String? _optional(Map<String, Object?> row, String key) {
+    final value = row[key];
+    if (value == null) return null;
+    if (value is! String) {
+      throw DeclarativeImportException('IMPORT_INVALID', '$key 须为文本');
+    }
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return null;
+    if (trimmed.length > 512) {
+      throw DeclarativeImportException('IMPORT_INVALID', '$key 过长');
+    }
+    return trimmed;
+  }
+
+  static String _required(Map<String, Object?> row, String key) =>
+      _optional(row, key) ??
+      (throw DeclarativeImportException('IMPORT_INVALID', '缺少必填字段 $key'));
+
+  static int? _optionalInt(Map<String, Object?> row, String key) {
+    final value = row[key];
+    if (value == null) return null;
+    if (value is int) return value;
+    if (value is num && value == value.roundToDouble()) return value.toInt();
+    if (value is String) return int.tryParse(value.trim());
+    throw DeclarativeImportException('IMPORT_INVALID', '$key 须为整数');
+  }
+
+  static int _requiredInt(Map<String, Object?> row, String key) =>
+      _optionalInt(row, key) ??
+      (throw DeclarativeImportException('IMPORT_INVALID', '缺少必填整数 $key'));
+
+  static double? _optionalDouble(Map<String, Object?> row, String key) {
+    final value = row[key];
+    if (value == null) return null;
+    if (value is num) return value.toDouble();
+    if (value is String) return double.tryParse(value.trim());
+    throw DeclarativeImportException('IMPORT_INVALID', '$key 须为数字');
+  }
+
+  static Set<int> _weeks(Object? raw) {
+    if (raw == null) return const {};
+    if (raw is List) {
+      final out = <int>{};
+      for (final item in raw) {
+        final v = item is int
+            ? item
+            : (item is num && item == item.roundToDouble()
+                  ? item.toInt()
+                  : int.tryParse('$item'));
+        if (v == null || v < 1 || v > 60) {
+          throw const DeclarativeImportException('IMPORT_INVALID', 'weeks 项越界');
+        }
+        out.add(v);
+      }
+      return out;
+    }
+    if (raw is String) {
+      final out = <int>{};
+      for (final part in raw.split(',')) {
+        final seg = part.trim();
+        if (seg.isEmpty) continue;
+        final m = RegExp(r'^(\d{1,2})(?:-(\d{1,2}))?$').firstMatch(seg);
+        if (m == null) {
+          throw const DeclarativeImportException(
+            'IMPORT_INVALID',
+            'weeks 格式无效',
+          );
+        }
+        final a = int.parse(m.group(1)!);
+        final b = int.parse(m.group(2) ?? m.group(1)!);
+        if (a < 1 || b < a || b > 60) {
+          throw const DeclarativeImportException(
+            'IMPORT_INVALID',
+            'weeks 范围无效',
+          );
+        }
+        for (var w = a; w <= b; w++) {
+          out.add(w);
+        }
+      }
+      return out;
+    }
+    throw const DeclarativeImportException('IMPORT_INVALID', 'weeks 须为数组或范围文本');
+  }
+}
