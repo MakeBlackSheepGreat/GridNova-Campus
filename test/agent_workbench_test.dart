@@ -144,6 +144,8 @@ void main() {
     await tester.tap(find.text('本地规则'));
     await tester.pumpAndSettle();
     expect(find.textContaining('当前模式：本地规则（离线）'), findsOneWidget);
+    expect(find.text('今天有什么课'), findsOneWidget);
+    expect(find.text('考试复习怎么安排'), findsOneWidget);
     final prompt = find.byWidgetPredicate(
       (w) => w is TextField && w.decoration?.labelText == '告诉 Agent 要处理的事情',
     );

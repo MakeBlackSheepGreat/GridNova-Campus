@@ -534,6 +534,28 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
+            if (_mode == _AssistantMode.rules)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    for (final phrase in const [
+                      '今天有什么课',
+                      '明天有空档吗',
+                      '近期有什么考试',
+                      '考试复习怎么安排',
+                    ])
+                      ActionChip(
+                        label: Text(phrase),
+                        onPressed: _busy
+                            ? null
+                            : () => setState(() => _prompt.text = phrase),
+                      ),
+                  ],
+                ),
+              ),
             const SizedBox(height: 8),
             TextField(
               controller: _prompt,

@@ -265,4 +265,4 @@
 ## AI 时代课表基础体验改进路线图（2026-12-23）
 
 - 已建立 [AI_TIMETABLE_IMPROVEMENT.md](AI_TIMETABLE_IMPROVEMENT.md)：P0 统一 AI 主入口与模式披露；P1 预览/确认/撤销命令总线与操作历史；P2 课表 Copilot 上下文与规划能力；P3 清理幽灵原生插件、拆分 AppState/TimetablePage、核对三端平台能力。
-| 2026-12-23 | P3 TimetablePage 拆分第一切片 | 新增 `timetable_view_models.dart`：抽出 `TimetableSlotGroup`/`groupSessionsBySlot` 与 `originHintFor`；TimetablePage 1725→1689行，旧辅助删除，调用替换；新增时段分组纯测试 | 纯展示逻辑已外移 |
+| 2026-12-23 | 本地规则模式快捷问句 | 工作台「本地规则」模式新增四个 ActionChip：今天有什么课/明天有空档吗/近期有什么考试/考试复习怎么安排，点击填入输入框；界面测试断言可见 | 降低本地能力发现成本 |
