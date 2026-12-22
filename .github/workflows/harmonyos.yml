@@ -7,6 +7,8 @@ name: HarmonyOS HAP
 # 手动触发，或在 harmony/** 分支上验证。
 on:
   workflow_dispatch:
+  # 作为 Release 工作流的可复用子工作流，在测试门通过后构建鸿蒙 HAP。
+  workflow_call:
   push:
     branches:
       - 'harmony/**'
@@ -79,8 +81,14 @@ jobs:
           flutter build hap --release --no-pub --no-codesign --target-platform ohos-arm64
           src=$(find ohos/entry/build -type f -name '*.hap' | head -n 1)
           test -s "$src"
-          VERSION=$(awk '/^version:/ {print $2; exit}' pubspec.yaml)
-          cp "$src" "dist/gridnova-campus-${VERSION}-harmonyos-arm64-unsigned.hap"
+          # Release 标签与其它平台共用 ARTIFACT_TAG 命名；分支/手动运行做文件名安全化。
+          REF_TAG="${GITHUB_REF_NAME//\//-}"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            ARTIFACT_TAG="${GITHUB_REF_NAME}"
+          else
+            ARTIFACT_TAG="${REF_TAG}-r${GITHUB_RUN_NUMBER}"
+          fi
+          cp "$src" "dist/gridnova-campus-${ARTIFACT_TAG}-harmonyos-arm64-unsigned.hap"
           ls -lh dist
 
       - name: Upload HAP artifact

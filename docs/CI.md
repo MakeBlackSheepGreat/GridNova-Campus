@@ -21,13 +21,27 @@ test（analyze + test + 凭证扫描）
   ├── ios      → 未签名 .app
   ├── windows  → zip
   ├── linux    → tar.gz
-  └── macos    → zip
+  ├── macos    → zip
+  └── harmonyos → 未签名 arm64 HAP（复用 harmonyos.yml）
         ↓
      release（汇总全部产物，创建 GitHub Release）
        └── atomgit-release（同步发行版说明与全部附件到 AtomGit）
 ```
 
-`test` 挂了后面五个平台都不会跑，避免浪费构建机时。
+`test` 挂了后面六个平台都不会跑，避免浪费构建机时。向 `main` 推送和手动触发会构建全部平台的 artifact，但默认不创建 Release。
+
+### 测试预发布（pre-release）
+
+使用带后缀的标签即可触发完整打包和预发布，例如：
+
+```bash
+git tag -a v5.2.0-pre.4 -m "v5.2.0-pre.4 test prerelease"
+git push origin v5.2.0-pre.4
+```
+
+- 标签名含 `-` 时，GitHub Release 使用 `--prerelease`，AtomGit 镜像同样以 `--prerelease` 创建/编辑发行版。
+- 自动更新只读取正式版：GitHub 走 `/releases/latest`（天然排除 prerelease），AtomGit 读取时跳过预发布 tag/状态条目；稳定版用户不会收到测试包。
+- 预发布说明文件按 `changelog/RELEASE_NOTES_<tag>.md` 读取，并在正文自动附加各平台下载表。
 
 ### 手动触发（只出 artifact）
 
@@ -37,7 +51,7 @@ test（analyze + test + 凭证扫描）
 
 ### 同步发行版到 AtomGit
 
-标签触发时，`release` 成功后会运行 `atomgit-release`：安装 `ag-cli`，用 `ATOMGIT_TOKEN` 登录，在 AtomGit 仓库创建或更新同名 Release，并并行上传 APK、ZIP、tar.gz、IPA 附件，最后逐项汇总退出码和日志。正文直接读取刚生成的 GitHub Release 正文。
+标签触发时，`release` 成功后会运行 `atomgit-release`：安装 `ag-cli`，用 `ATOMGIT_TOKEN` 登录，在 AtomGit 仓库创建或更新同名 Release，并并行上传 APK、ZIP、tar.gz、IPA、HAP 附件，最后逐项汇总退出码和日志。正文直接读取刚生成的 GitHub Release 正文。
 
 - 需要在 GitHub 仓库 Secrets 中配置 `ATOMGIT_TOKEN`：AtomGit 私人令牌，具备目标仓库写权限。缺少时该任务显式失败，不会静默跳过。
 - 标签需要已存在于 AtomGit。本地应使用包含 AtomGit 的 `origin` 多推送地址，并在发版时执行 `git push origin --tags` 或单独推送该标签。
@@ -71,6 +85,9 @@ test（analyze + test + 凭证扫描）
 | Windows | `xikexiaogezi-<tag>-windows.zip` | 解压运行 `gridnova_campus.exe` |
 | Linux | `xikexiaogezi-<tag>-linux.tar.gz` | 解压运行 `bundle/gridnova_campus` |
 | macOS | `xikexiaogezi-<tag>-macos.zip` | 首次打开需在隐私设置里放行 |
+| HarmonyOS | `gridnova-campus-<tag>-harmonyos-arm64-unsigned.hap` | **未签名** arm64 HAP；由 `harmonyos.yml` 使用 CPF Flutter OHOS + HarmonyOS 命令行工具构建，需用发布证书签名后安装 |
+
+鸿蒙端与其余平台共用 `test` 质量门：`release.yml` 的 `harmonyos` 任务通过 `workflow_call` 复用 `harmonyos.yml`，构建结果上传为 `harmonyos-hap`，随后由 Release 汇总到 `dist` 并同步到 AtomGit。
 
 ### 为什么 iOS 是未签名的
 

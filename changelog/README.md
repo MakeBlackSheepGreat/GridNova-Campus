@@ -8,6 +8,7 @@ CI 在打 tag 时按这个名字读取，作为 GitHub Release 的正文。
 
 | 版本 | 摘要 |
 |---|---|
+| [v5.2.0-pre.4](RELEASE_NOTES_v5.2.0-pre.4.md) | 测试预发布：Release 工作流接入 HarmonyOS HAP 自动打包与双平台发布。 |
 | [v5.2.0-pre.3](RELEASE_NOTES_v5.2.0-pre.3.md) | 测试预发布：插件管理页第三方置顶并展示子功能；官方插件 0.2.0。 |
 | [v5.2.0-pre.2](RELEASE_NOTES_v5.2.0-pre.2.md) | 测试预发布：插件商店只显示 AtomGit 单源；旧双源配置自动收敛。 |
 | [v5.2.0-pre.1](RELEASE_NOTES_v5.2.0-pre.1.md) | 测试预发布：默认核心去校本化收尾与发布流水线修复；不进入自动更新通道。 |

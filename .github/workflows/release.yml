@@ -281,6 +281,12 @@ jobs:
       - name: 全部通过
         run: echo '静态分析、分片单测、包健康、JVM 单测全部通过'
 
+  # HarmonyOS arm64 HAP（未签名，复用独立 HAP 工作流；测试门通过后才构建）
+  harmonyos:
+    name: HarmonyOS HAP (arm64, unsigned)
+    needs: test
+    uses: ./.github/workflows/harmonyos.yml
+
   android:
     name: Android APK
     needs: test
@@ -587,7 +593,7 @@ jobs:
   # ── 汇总所有平台产物，创建 Release ────────────────────────
   release:
     name: Create Release
-    needs: [android, ios, windows, linux, macos]
+    needs: [android, ios, windows, linux, macos, harmonyos]
     # tag 推送一定建 Release；手动触发要显式勾选
     if: |
       startsWith(github.ref, 'refs/tags/v') ||
@@ -657,6 +663,7 @@ jobs:
           | Windows | `*-windows-x64.zip` | 解压后运行 `gridnova_campus.exe` |
           | Linux | `*-linux-x64.tar.gz` | 解压后运行 `bundle/gridnova_campus` |
           | macOS | `*-macos.zip` | 首次打开需在「系统设置 → 隐私与安全性」里放行 |
+          | HarmonyOS | `*-harmonyos-arm64-unsigned.hap` | **未签名** arm64 HAP，需要用发布证书签名后安装到鸿蒙真机/模拟器 |
 
           ## 校验
 
@@ -689,19 +696,19 @@ jobs:
             # 删掉同名旧 asset 再传新的
             gh release view "$TAG" --json assets --jq '.assets[].name' | while read -r name; do
               case "$name" in
-                *.apk|*.zip|*.tar.gz)
+                *.apk|*.zip|*.tar.gz|*.ipa|*.hap)
                   gh release delete-asset "$TAG" "$name" --yes || true
                   ;;
               esac
             done
-            gh release upload "$TAG" dist/*.apk dist/*.zip dist/*.tar.gz dist/*.ipa --clobber
+            gh release upload "$TAG" dist/*.apk dist/*.zip dist/*.tar.gz dist/*.ipa dist/*.hap --clobber
             echo "已替换 $TAG 的产物"
           else
             gh release create "$TAG" \
               --title "格新校园 $TAG" \
               --notes-file "$RUNNER_TEMP/release_body.md" \
               $(if [[ "$TAG" == *-* ]]; then echo "--prerelease"; fi) \
-              dist/*.apk dist/*.zip dist/*.tar.gz dist/*.ipa
+              dist/*.apk dist/*.zip dist/*.tar.gz dist/*.ipa dist/*.hap
             echo "已创建 $TAG"
           fi
 
@@ -780,7 +787,7 @@ jobs:
           fi
 
           shopt -s nullglob
-          files=(dist/*.apk dist/*.zip dist/*.tar.gz dist/*.ipa)
+          files=(dist/*.apk dist/*.zip dist/*.tar.gz dist/*.ipa dist/*.hap)
           if [ "${#files[@]}" -eq 0 ]; then
             echo "::error::没有找到可上传的发行产物"
             exit 1

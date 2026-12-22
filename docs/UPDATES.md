@@ -49,7 +49,7 @@ AtomGit 走网页端使用的 v2 接口，是因为 `api.atomgit.com/api/v5` 的
 
 更新检查依赖两个平台的 Release 都已发布。发版时打 `v*` 标签并同时推送到 GitHub 与 AtomGit；GitHub Actions 的 `release` 任务创建 GitHub Release 后，`atomgit-release` 任务使用 `ATOMGIT_TOKEN` 在 AtomGit 创建同名发行版并上传全部发行附件。若 AtomGit 尚无可用 Release，中文用户检查更新会自动回退到 GitHub 并在更新页说明。
 
-**测试预发布**：tag 带预发布后缀（例如 `v5.2.0-pre.1`）时，发布流水线将 GitHub Release 与 AtomGit 发行版都标为预发布。自动更新不会读取这些版本：GitHub 只取 `/releases/latest` 的正式版，AtomGit 解析时跳过 `isPrerelease`/`prerelease` 条目；稳定版用户只会看到正式版。预发布安装包仅用于从发行版页面手动下载测试。
+**测试预发布**：tag 带预发布后缀（例如 `v5.2.0-pre.4`）时，发布流水线将 GitHub Release 与 AtomGit 发行版都标为预发布，并同样产出 HarmonyOS arm64 未签名 HAP、Android/iOS/Windows/Linux/macOS 附件。自动更新不会读取这些版本：GitHub 只取 `/releases/latest` 的正式版，AtomGit 解析时跳过 `isPrerelease`/`prerelease` 条目；稳定版用户只会看到正式版。预发布安装包仅用于从发行版页面手动下载测试。
 
 ## 验证边界
 
