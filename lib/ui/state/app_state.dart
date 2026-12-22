@@ -28,6 +28,7 @@ import '../../sync/widget_snapshot.dart';
 import '../../update/update_controller.dart';
 import '../../update/update_models.dart';
 import 'browsing_state.dart';
+import 'schedule_edit_history.dart';
 import 'course_queries.dart';
 import 'domain_ui_state.dart';
 import 'grade_exam_queries.dart';
@@ -851,6 +852,102 @@ class AppState extends ChangeNotifier {
   /// 假 sourceId 打标，调课记录就不会被同步冲掉。
   static const localAdjustSource = 'local-adjust';
 
+  // ── 安全写作环：最近编辑历史 / 撤销 / 重做 ─────────────────
+  static const int _maxEditHistory = 50;
+  final List<ScheduleEditEntry> _editUndoStack = [];
+  final List<ScheduleEditEntry> _editRedoStack = [];
+
+  List<ScheduleEditEntry> get recentEdits =>
+      List.unmodifiable(_editUndoStack.reversed);
+  bool get canUndoEdit => _editUndoStack.isNotEmpty;
+  bool get canRedoEdit => _editRedoStack.isNotEmpty;
+
+  void _recordEdit({
+    required ScheduleEditKind kind,
+    required String title,
+    required String detail,
+    required ScheduleEditSnapshot before,
+    required ScheduleEditSnapshot after,
+  }) {
+    _editUndoStack.add(
+      ScheduleEditEntry(
+        id: 'edit-${DateTime.now().microsecondsSinceEpoch}',
+        kind: kind,
+        title: title,
+        detail: detail,
+        timestamp: DateTime.now(),
+        before: before,
+        after: after,
+      ),
+    );
+    if (_editUndoStack.length > _maxEditHistory) _editUndoStack.removeAt(0);
+    _editRedoStack.clear();
+  }
+
+  void _restoreEditSnapshot(ScheduleEditSnapshot snapshot) {
+    final doc = _repository!.document;
+    doc.courses
+      ..clear()
+      ..addAll(snapshot.courses);
+    doc.sessions
+      ..clear()
+      ..addAll(snapshot.sessions);
+    doc.adjustmentHistory
+      ..clear()
+      ..addAll(snapshot.adjustmentHistory);
+    doc.calendarEvents
+      ..clear()
+      ..addAll(snapshot.calendarEvents);
+    _repository!.invalidateIndex();
+  }
+
+  Future<bool> _applyEditSnapshot(ScheduleEditSnapshot target) async {
+    final repo = _repository;
+    if (repo == null) return false;
+    final current = ScheduleEditSnapshot.capture(repo.document);
+    _restoreEditSnapshot(target);
+    notifyListeners();
+    try {
+      await _vault?.save();
+    } catch (_) {
+      _restoreEditSnapshot(current);
+      _repository = Repository(repo.document);
+      notifyListeners();
+      return false;
+    }
+    _repository = Repository(repo.document);
+    await rescheduleReminders();
+    await _refreshCalendar();
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> undoLastEdit() async {
+    if (_editUndoStack.isEmpty) return false;
+    final entry = _editUndoStack.removeLast();
+    final ok = await _applyEditSnapshot(entry.before);
+    if (!ok) {
+      _editUndoStack.add(entry);
+      return false;
+    }
+    _editRedoStack.add(entry);
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> redoLastEdit() async {
+    if (_editRedoStack.isEmpty) return false;
+    final entry = _editRedoStack.removeLast();
+    final ok = await _applyEditSnapshot(entry.after);
+    if (!ok) {
+      _editRedoStack.add(entry);
+      return false;
+    }
+    _editUndoStack.add(entry);
+    notifyListeners();
+    return true;
+  }
+
   /// 调课：把某一次课调整到别的时间 / 地点。
   ///
   /// 本地调课（如「本周三第 3-4 节改到周五第 5-6 节」）由用户手动记录。
@@ -916,6 +1013,7 @@ class AppState extends ChangeNotifier {
         if (repeatThroughWeek != null || originals.any((s) => s.inWeek(w))) w,
     };
     if (weeks.isEmpty) return false;
+    final historyBefore = ScheduleEditSnapshot.capture(doc);
 
     final previousSessions = List<CourseSession>.of(doc.sessions);
     final previousHistory = List<AdjustmentHistoryEntry>.of(
@@ -991,6 +1089,14 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       return false;
     }
+    _recordEdit(
+      kind: ScheduleEditKind.sessionAdjust,
+      title: '调课',
+      detail:
+          '${repo.courseById(session.courseId)?.name ?? session.courseId} · 第$week周 周${'一二三四五六日'[weekday - 1]} 第$startSlot-$endSlot节',
+      before: historyBefore,
+      after: ScheduleEditSnapshot.capture(doc),
+    );
     await rescheduleReminders();
     await _refreshCalendar();
     notifyListeners();
@@ -1557,6 +1663,7 @@ class AppState extends ChangeNotifier {
     final vault = _vault;
     if (repo == null || sem == null || vault == null) return false;
     if (name.trim().isEmpty) return false;
+    final historyBefore = ScheduleEditSnapshot.capture(repo.document);
 
     final courseId = repo.addCustomCourse(
       semesterId: sem.id,
@@ -1577,6 +1684,13 @@ class AppState extends ChangeNotifier {
       return false;
     }
     _repository = Repository(repo.document);
+    _recordEdit(
+      kind: ScheduleEditKind.customCourseAdd,
+      title: '添加自定义课程',
+      detail: name.trim(),
+      before: historyBefore,
+      after: ScheduleEditSnapshot.capture(repo.document),
+    );
     notifyListeners();
     await rescheduleReminders();
     await _refreshCalendar();
@@ -1596,6 +1710,7 @@ class AppState extends ChangeNotifier {
     final sessions = repo.document.sessions
         .where((s) => s.courseId == courseId)
         .toList();
+    final historyBefore = ScheduleEditSnapshot.capture(repo.document);
     if (!repo.removeCustomCourse(courseId)) return false;
     try {
       await vault.save();
@@ -1608,6 +1723,13 @@ class AppState extends ChangeNotifier {
       return false;
     }
     _repository = Repository(repo.document);
+    _recordEdit(
+      kind: ScheduleEditKind.customCourseRemove,
+      title: '删除自定义课程',
+      detail: course.name,
+      before: historyBefore,
+      after: ScheduleEditSnapshot.capture(repo.document),
+    );
     notifyListeners();
     await rescheduleReminders();
     await _refreshCalendar();
@@ -1720,6 +1842,7 @@ class AppState extends ChangeNotifier {
     if (repo == null || title.trim().isEmpty || !endAt.isAfter(startAt)) {
       return false;
     }
+    final historyBefore = ScheduleEditSnapshot.capture(repo.document);
     final list = repo.document.calendarEvents;
     final index = list.indexWhere((e) => e.id == existingId);
     if (existingId != null && index < 0) return false;
@@ -1756,6 +1879,15 @@ class AppState extends ChangeNotifier {
       }
       return false;
     }
+    _recordEdit(
+      kind: old == null
+          ? ScheduleEditKind.calendarAdd
+          : ScheduleEditKind.calendarUpdate,
+      title: old == null ? '添加日程' : '修改日程',
+      detail: '${event.title} · ${event.startAt.toIso8601String()}',
+      before: historyBefore,
+      after: ScheduleEditSnapshot.capture(repo.document),
+    );
     notifyListeners();
     if (remindBeforeMinutes != null || old?.remindBeforeMinutes != null) {
       await rescheduleReminders();
@@ -1783,6 +1915,7 @@ class AppState extends ChangeNotifier {
   Future<void> removeCalendarEvent(String id) async {
     final repo = _repository;
     if (repo == null) return;
+    final historyBefore = ScheduleEditSnapshot.capture(repo.document);
     final removed = repo.document.calendarEvents
         .where((e) => e.id == id)
         .map((e) => e.remindBeforeMinutes)
@@ -1797,6 +1930,15 @@ class AppState extends ChangeNotifier {
       repo.document.calendarEvents.addAll(previous);
       notifyListeners();
       return;
+    }
+    if (previous.isNotEmpty) {
+      _recordEdit(
+        kind: ScheduleEditKind.calendarRemove,
+        title: '删除日程',
+        detail: previous.first.title,
+        before: historyBefore,
+        after: ScheduleEditSnapshot.capture(repo.document),
+      );
     }
     notifyListeners();
     // 删掉的日程如果排过提醒，必须重排一次把它撤掉，

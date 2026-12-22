@@ -20,6 +20,7 @@ import 'theme.dart';
 import 'widgets/glass.dart';
 import 'widgets/plugin_slots.dart';
 import 'widgets/restore_backup.dart';
+import 'widgets/schedule_history_section.dart';
 import 'widgets/oss_credits.dart';
 import 'widgets/timetable_transfer.dart';
 import 'widgets/about_dialog.dart';
@@ -84,6 +85,8 @@ class SettingsPage extends StatelessWidget {
             ),
           ],
         ),
+
+        const ScheduleHistorySection(),
 
         // 默认纯核心只展示通用个人能力；扩展入口由第三方插件提供。
 
