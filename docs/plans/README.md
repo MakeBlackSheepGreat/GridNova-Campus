@@ -265,4 +265,4 @@
 ## AI 时代课表基础体验改进路线图（2026-12-23）
 
 - 已建立 [AI_TIMETABLE_IMPROVEMENT.md](AI_TIMETABLE_IMPROVEMENT.md)：P0 统一 AI 主入口与模式披露；P1 预览/确认/撤销命令总线与操作历史；P2 课表 Copilot 上下文与规划能力；P3 清理幽灵原生插件、拆分 AppState/TimetablePage、核对三端平台能力。
-| 2026-12-23 | P2 考试复习倒排建议 | 新增只读 `studyOrganizer.suggest_review_plan`（未来考试 + 空闲时段最多5建议）；本地规则新增「考试复习怎么安排」走共享结果；测试覆盖建议输出 | 仅建议不写日程；批量转日程仍待后续 |
+| 2026-12-23 | P1 批量日程事务第一切片 | 新增 `calendar.add_events_batch`（1..20条）和 `AppState.addCalendarEventsBatch`；一次确认（可读 diff）、一次保存、单条历史、一次 undoLastEdit 全部回滚；新增测试通过 | 批量事务闭环建立；复习建议转日程与调课批量仍待继续 |

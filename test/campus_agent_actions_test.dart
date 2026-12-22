@@ -278,6 +278,47 @@ void main() {
     expect(await tryLocalRulesCopilot('完全无法识别的句子', registry, now: now), isNull);
   });
 
+  test('批量日历工具一次确认、一次历史、一次撤销', () async {
+    var confirmCount = 0;
+    final previews = <String>[];
+    final guarded = CampusAgentActionBridge(
+      state: state,
+      confirmMutation: (spec, args, preview) async {
+        confirmCount++;
+        previews.add(preview);
+        return true;
+      },
+    );
+    final registry = guarded.buildRegistry();
+    final result =
+        await registry['calendar.add_events_batch']!.call({
+              'events': [
+                {
+                  'title': '复习数学',
+                  'startAt': '2026-12-24T10:00:00+08:00',
+                  'endAt': '2026-12-24T11:00:00+08:00',
+                },
+                {
+                  'title': '复习物理',
+                  'startAt': '2026-12-25T14:00:00+08:00',
+                  'endAt': '2026-12-25T15:00:00+08:00',
+                  'location': '图书馆',
+                },
+              ],
+            })
+            as Map;
+    expect(confirmCount, 1);
+    expect(previews.single, contains('批量添加 2 个日程'));
+    expect(previews.single, contains('复习数学'));
+    expect(result['count'], 2);
+    expect(state.calendarEvents, hasLength(2));
+    expect(state.recentEdits.first.title, '批量添加日程');
+    expect(await state.undoLastEdit(), isTrue);
+    expect(state.calendarEvents, isEmpty);
+    expect(await state.redoLastEdit(), isTrue);
+    expect(state.calendarEvents, hasLength(2));
+  });
+
   test('AI 写动作先展示可读 diff：拒绝不落盘，确认后写入并可撤销', () async {
     final previews = <String>[];
     var approved = false;

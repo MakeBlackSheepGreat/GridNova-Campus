@@ -52,6 +52,41 @@ const List<AgentActionSpec> studyOrganizerAgentActions = [
     },
   ),
   AgentActionSpec(
+    name: 'calendar.add_events_batch',
+    title: '批量添加日程',
+    description: '一次确认后批量添加多个本地日程（最多 20 条）；作为单条历史记录，可一次撤销。',
+    ownerPluginId: studyReminderPluginId,
+    mutatesState: true,
+    inputSchema: {
+      'type': 'object',
+      'additionalProperties': false,
+      'required': ['events'],
+      'properties': {
+        'events': {
+          'type': 'array',
+          'minItems': 1,
+          'maxItems': 20,
+          'items': {
+            'type': 'object',
+            'additionalProperties': false,
+            'required': ['title', 'startAt', 'endAt'],
+            'properties': {
+              'title': {'type': 'string', 'minLength': 1, 'maxLength': 100},
+              'startAt': {'type': 'string', 'minLength': 10, 'maxLength': 40},
+              'endAt': {'type': 'string', 'minLength': 10, 'maxLength': 40},
+              'location': {'type': 'string', 'maxLength': 80},
+              'remindBeforeMinutes': {
+                'type': 'integer',
+                'minimum': 0,
+                'maximum': 10080,
+              },
+            },
+          },
+        },
+      },
+    },
+  ),
+  AgentActionSpec(
     name: 'studyOrganizer.suggest_review_plan',
     title: '生成考试复习建议',
     description: '根据未来考试日期与当前空档，给出可安排的复习时间段建议；只读，不创建日程。',

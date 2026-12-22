@@ -1901,6 +1901,63 @@ class AppState extends ChangeNotifier {
     );
   }
 
+  /// 批量添加日程：一次保存、一条历史记录、一次撤销即可整体回滚。
+  Future<int> addCalendarEventsBatch(List<CalendarEventDraft> drafts) async {
+    final repo = _repository;
+    if (repo == null || drafts.isEmpty) return 0;
+    for (final d in drafts) {
+      if (d.title.trim().isEmpty || !d.endAt.isAfter(d.startAt)) return 0;
+    }
+    final doc = repo.document;
+    final before = ScheduleEditSnapshot.capture(doc);
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    for (var i = 0; i < drafts.length; i++) {
+      final d = drafts[i];
+      doc.calendarEvents.add(
+        CalendarEvent(
+          id: 'ce-$stamp-$i',
+          title: d.title.trim(),
+          startAt: d.startAt,
+          endAt: d.endAt,
+          location: d.location,
+          remindBeforeMinutes: d.remindBeforeMinutes,
+        ),
+      );
+    }
+    _repository = Repository(doc);
+    notifyListeners();
+    try {
+      await _vault?.save();
+    } catch (_) {
+      final current = _repository!.document;
+      current.courses
+        ..clear()
+        ..addAll(before.courses);
+      current.sessions
+        ..clear()
+        ..addAll(before.sessions);
+      current.adjustmentHistory
+        ..clear()
+        ..addAll(before.adjustmentHistory);
+      current.calendarEvents
+        ..clear()
+        ..addAll(before.calendarEvents);
+      _repository!.invalidateIndex();
+      notifyListeners();
+      return 0;
+    }
+    _recordEdit(
+      kind: ScheduleEditKind.calendarBatchAdd,
+      title: '批量添加日程',
+      detail:
+          '${drafts.length} 个日程：${drafts.take(3).map((d) => d.title).join('、')}${drafts.length > 3 ? ' …' : ''}',
+      before: before,
+      after: ScheduleEditSnapshot.capture(doc),
+    );
+    await rescheduleReminders();
+    return drafts.length;
+  }
+
   /// 删除一个自建日历事件。
   Future<void> removeCalendarEvent(String id) async {
     final repo = _repository;

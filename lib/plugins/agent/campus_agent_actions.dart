@@ -5,6 +5,7 @@ library;
 import '../../data/free_time.dart';
 import '../../data/models.dart';
 import '../../ui/state/app_state.dart';
+import '../../ui/state/schedule_edit_history.dart';
 import '../app_plugins.dart';
 import '../plugin_kernel.dart';
 import 'agent_actions.dart';
@@ -59,6 +60,7 @@ class CampusAgentActionBridge {
     'studyOrganizer.suggest_review_plan': _suggestReviewPlan,
     'calendar.list_events': _listEvents,
     'calendar.add_event': _addEvent,
+    'calendar.add_events_batch': _addEventsBatch,
     ..._extraExecutors,
   };
 
@@ -107,6 +109,18 @@ class CampusAgentActionBridge {
     final sem = state.semester;
     String day(int value) =>
         value >= 1 && value <= 7 ? '一二三四五六日'[value - 1] : '?';
+    if (action == 'calendar.add_events_batch') {
+      final events = (args['events'] as List? ?? const []).cast<Map>();
+      final lines = events
+          .asMap()
+          .entries
+          .map((e) {
+            final ev = e.value;
+            return '${e.key + 1}. ${ev['title']}  ${ev['startAt']} → ${ev['endAt']}${ev['location'] == null ? '' : ' · ${ev['location']}'}';
+          })
+          .join('\n');
+      return '批量添加 ${events.length} 个日程（确认后作为一条历史，可一次撤销）：\n$lines';
+    }
     if (action == 'calendar.add_event') {
       final title = '${args['title'] ?? ''}';
       return '添加日程：$title\n时间：${args['startAt']} → ${args['endAt']}'
@@ -451,6 +465,35 @@ class CampusAgentActionBridge {
       (a, b) => (a['startAt']! as String).compareTo(b['startAt']! as String),
     );
     return {'ok': true, 'events': rows};
+  }
+
+  Future<Object?> _addEventsBatch(Map<String, Object?> args) async {
+    final raw = (args['events']! as List).cast<Map>();
+    final drafts = <CalendarEventDraft>[];
+    for (final item in raw) {
+      final start = DateTime.tryParse(item['startAt']! as String);
+      final end = DateTime.tryParse(item['endAt']! as String);
+      if (start == null || end == null || !end.isAfter(start)) {
+        throw const AgentException(
+          'ACTION_ARGUMENT_INVALID',
+          'events 的时间格式无效或 endAt 不晚于 startAt',
+        );
+      }
+      drafts.add(
+        CalendarEventDraft(
+          title: item['title']! as String,
+          startAt: start,
+          endAt: end,
+          location: item['location'] as String?,
+          remindBeforeMinutes: item['remindBeforeMinutes'] as int?,
+        ),
+      );
+    }
+    final count = await state.addCalendarEventsBatch(drafts);
+    if (count == 0) {
+      throw const AgentException('ACTION_FAILED', '批量日程未写入；请检查输入或本地保存状态');
+    }
+    return {'ok': true, 'count': count};
   }
 
   Future<Object?> _addEvent(Map<String, Object?> args) async {

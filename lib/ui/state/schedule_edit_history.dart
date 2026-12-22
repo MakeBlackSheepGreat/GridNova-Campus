@@ -10,8 +10,24 @@ enum ScheduleEditKind {
   calendarAdd,
   calendarUpdate,
   calendarRemove,
+  calendarBatchAdd,
   customCourseAdd,
   customCourseRemove,
+}
+
+class CalendarEventDraft {
+  const CalendarEventDraft({
+    required this.title,
+    required this.startAt,
+    required this.endAt,
+    this.location,
+    this.remindBeforeMinutes,
+  });
+  final String title;
+  final DateTime startAt;
+  final DateTime endAt;
+  final String? location;
+  final int? remindBeforeMinutes;
 }
 
 class ScheduleEditSnapshot {
