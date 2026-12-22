@@ -13,7 +13,6 @@ import '../plugins/agent/agent_providers.dart';
 import '../plugins/agent/agent_security.dart';
 import '../plugins/agent/agent_types.dart';
 import '../plugins/agent/campus_agent_actions.dart';
-import '../plugins/modules/swust_legacy/swust_agent_actions.dart';
 import 'state/app_state.dart';
 
 class AgentWorkbenchPage extends StatefulWidget {
@@ -122,12 +121,7 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
     final tools = <AgentTool>[];
     try {
       final state = context.read<AppState>();
-      tools.addAll(
-        CampusAgentActionBridge(
-          state: state,
-          extraExecutors: swustLegacyAgentActionExecutors(state),
-        ).buildTools(),
-      );
+      tools.addAll(CampusAgentActionBridge(state: state).buildTools());
       final store = state.pluginStore;
       if (store != null) {
         tools.addAll(

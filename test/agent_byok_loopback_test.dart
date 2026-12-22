@@ -13,7 +13,6 @@ import 'package:gridnova_campus/plugins/agent/agent_security.dart';
 import 'package:gridnova_campus/plugins/agent/agent_types.dart';
 import 'package:gridnova_campus/plugins/agent/campus_agent_actions.dart';
 import 'package:gridnova_campus/plugins/app_plugins.dart';
-import 'package:gridnova_campus/plugins/modules/swust_legacy/swust_agent_actions.dart';
 import 'package:gridnova_campus/ui/state/app_state.dart';
 
 void main() {
@@ -49,7 +48,7 @@ void main() {
     if (await directory.exists()) await directory.delete(recursive: true);
   });
 
-  test('真实回环 BYOK 模型经 OpenAI 适配器调用已启用插件动作并返回最终答复', () async {
+  test('真实回环 BYOK 模型经 OpenAI 适配器调用已启用课表/日程动作并返回最终答复', () async {
     final bodies = <Map<String, Object?>>[];
     final authHeaders = <String?>[];
     server.listen((request) async {
@@ -62,7 +61,7 @@ void main() {
         (m) => m is Map && m['role'] == 'tool',
       );
       final message = hasToolResult
-          ? {'role': 'assistant', 'content': '2026-10-01 是国庆节。'}
+          ? {'role': 'assistant', 'content': '已为你添加 2026-12-23 10:00 交实验报告的日程。'}
           : {
               'role': 'assistant',
               'content': null,
@@ -71,8 +70,12 @@ void main() {
                   'id': 'call_1',
                   'type': 'function',
                   'function': {
-                    'name': 'swust.calendar_lookup',
-                    'arguments': '{"date":"2026-10-01"}',
+                    'name': 'calendar.add_event',
+                    'arguments': jsonEncode({
+                      'title': '交实验报告',
+                      'startAt': '2026-12-23T10:00:00+08:00',
+                      'endAt': '2026-12-23T11:00:00+08:00',
+                    }),
                   },
                 },
               ],
@@ -102,10 +105,7 @@ void main() {
       transport: transport,
       keys: VaultAgentApiKeyProvider(vault),
     );
-    final registry = CampusAgentActionBridge(
-      state: state,
-      extraExecutors: swustLegacyAgentActionExecutors(state),
-    ).buildRegistry();
+    final registry = CampusAgentActionBridge(state: state).buildRegistry();
     final loop = AgentLoop(
       client: client,
       tools: registry,
@@ -125,19 +125,20 @@ void main() {
           timeout: Duration(seconds: 15),
         ),
       ),
-      userInput: '帮我查一下 2026 年 10 月 1 日是不是节假日',
+      userInput: '帮我在 2026 年 12 月 23 日上午十点到十一点添加交实验报告的日程',
     );
     expect(result.status, AgentRunStatus.completed);
     expect(result.toolCalls, 1);
-    expect(result.finalText, contains('国庆节'));
+    expect(result.finalText, contains('交实验报告'));
+    expect(state.calendarEvents.single.title, '交实验报告');
     expect(bodies, hasLength(2));
     expect(authHeaders, everyElement('Bearer sk-local-loopback-test'));
-    expect(bodies.first['tools'].toString(), contains('swust.calendar_lookup'));
+    expect(bodies.first['tools'].toString(), contains('calendar.add_event'));
     expect(bodies.first['messages'].toString(), contains('内置校园 Agent'));
     final secondMessages = bodies.last['messages'] as List;
     final toolMessage = secondMessages.whereType<Map>().lastWhere(
       (m) => m['role'] == 'tool',
     );
-    expect(toolMessage['content'].toString(), contains('国庆节'));
+    expect(toolMessage['content'].toString(), contains('交实验报告'));
   });
 }

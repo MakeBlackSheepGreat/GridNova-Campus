@@ -7,7 +7,6 @@ library;
 import 'modules/appearance_plugin.dart';
 import 'modules/debug_plugin.dart';
 import 'modules/study_organizer_plugin.dart';
-import 'modules/swust_legacy/swust_legacy_plugin.dart';
 import 'modules/timetable_plugin.dart';
 import 'modules/update_plugin.dart';
 import 'plugin_kernel.dart';
@@ -23,7 +22,6 @@ const Map<String, bool> _defaultOverrides = {
 /// 已在设置或导航中承接真实贡献的节点；插件管理页只展示这些节点，避免无效开关。
 const Set<String> implementedPluginIds = {
   'timetable',
-  'swustLegacy',
   'studyOrganizer',
   'appearance',
   'update',
@@ -72,15 +70,6 @@ final PluginKernel appPlugins = PluginKernel(
           description: '把调试录制目录地址显示在设置页',
         ),
       ],
-    ),
-    gridModule(
-      swustLegacyPluginId,
-      '西南科技大学校本工具（临时内置）',
-      functionType: PluginFunctionType.settings,
-      category: PluginCategory.academics,
-      group: '学习',
-      description: '测试期临时内置的校本兼容功能：本地成绩分析；后续随插件运行时外置',
-      install: installSwustLegacyPlugin,
     ),
     gridModule(
       'studyOrganizer',
