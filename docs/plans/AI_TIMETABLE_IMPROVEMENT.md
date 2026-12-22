@@ -44,7 +44,7 @@
 - [ ] 继续拆分 AppState（当前约 76KB）为课表编辑/导入、日历规划、AI 命令、设置持久化等领域服务。
 - [ ] 拆分 TimetablePage（当前约 68KB）为网格渲染、交互控制器、菜单/弹层协调器。
 - [x] 已核对并记录差异：见 `docs/PLATFORM_CAPABILITY_MATRIX.md`。Android 已有自有平台桥；iOS/HarmonyOS 自有源码未找到 MethodChannel 处理器、提醒/系统日历/桌面组件实现。
-- [ ] 按矩阵实现 iOS/HarmonyOS 提醒与日历桥接，Dart 层对不支持平台明确降级；组件与实时活动随后对齐。
+- [x] 平台策略收敛（用户 2026-12-23 决定不强求）：当前环境无法可靠构建验证 iOS/HarmonyOS 原生桥，不写不可验证代码；保留缺口记录与安全降级，作为非阻塞后续项。
 
 ## 每轮验收门
 
