@@ -1,0 +1,346 @@
+/// 原生内置 AI Agent 工作台：BYOK、宿主安全管线、插件创作/安装流程与校园动作工具。
+library;
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../plugins/agent/agent_http_transport.dart';
+import '../plugins/agent/agent_key_vault.dart';
+import '../plugins/agent/agent_loop.dart';
+import '../plugins/agent/agent_plugin_installer.dart';
+import '../plugins/agent/agent_plugin_tools.dart';
+import '../plugins/agent/agent_providers.dart';
+import '../plugins/agent/agent_security.dart';
+import '../plugins/agent/agent_types.dart';
+import '../plugins/agent/campus_agent_actions.dart';
+import 'state/app_state.dart';
+
+class AgentWorkbenchPage extends StatefulWidget {
+  const AgentWorkbenchPage({
+    super.key,
+    this.client,
+    this.keyVault,
+    this.toolsOverride,
+    this.securityOverride,
+  });
+
+  /// 测试/宿主可注入模型与工具；生产为空时使用真实 BYOK 提供商与当前 AppState。
+  final AgentModelClient? client;
+  final AgentKeyVault? keyVault;
+  final AgentToolRegistry? toolsOverride;
+  final HostSecurityPipeline? securityOverride;
+
+  @override
+  State<AgentWorkbenchPage> createState() => _AgentWorkbenchPageState();
+}
+
+class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
+  late AgentKeyVault _vault;
+  final _model = TextEditingController(text: 'gpt-4o-mini');
+  final _key = TextEditingController();
+  final _prompt = TextEditingController();
+  AgentProvider _provider = AgentProvider.openai;
+  String _taskPreset = 'campus_actions';
+  bool _allowInstall = true;
+  bool _allowPermissioned = false;
+  bool _busy = false;
+  String? _result;
+  String? _error;
+  int _toolCalls = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _vault = widget.keyVault ?? DeviceAgentKeyVault();
+    _loadKey();
+  }
+
+  @override
+  void dispose() {
+    _model.dispose();
+    _key.dispose();
+    _prompt.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadKey() async {
+    final provider = _provider;
+    String? saved;
+    try {
+      saved = await _vault.read(provider);
+    } catch (_) {
+      saved = null;
+    }
+    if (!mounted || provider != _provider) return;
+    setState(() => _key.text = saved ?? '');
+  }
+
+  Future<void> _saveKey() async {
+    try {
+      await _vault.write(_provider, _key.text);
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('API Key 已保存到本机密钥存储')));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('API Key 保存失败，请稍后重试')));
+    }
+  }
+
+  void _switchProvider(AgentProvider? value) {
+    if (value == null || value == _provider) return;
+    setState(() {
+      _provider = value;
+      _model.text = value == AgentProvider.openai
+          ? 'gpt-4o-mini'
+          : 'claude-3-5-haiku-latest';
+      _key.clear();
+    });
+    _loadKey();
+  }
+
+  AgentModelClient _client() {
+    if (widget.client != null) return widget.client!;
+    return ProviderAgentClient(
+      adapter: _provider == AgentProvider.openai
+          ? const OpenAiChatAdapter()
+          : const AnthropicMessagesAdapter(),
+      transport: IoAgentHttpTransport(
+        timeout: const Duration(seconds: 60),
+        maxResponseBytes: 2 * 1024 * 1024,
+      ),
+      keys: VaultAgentApiKeyProvider(_vault),
+    );
+  }
+
+  AgentToolRegistry _registry() {
+    if (widget.toolsOverride != null) return widget.toolsOverride!;
+    final tools = <AgentTool>[];
+    try {
+      final state = context.read<AppState>();
+      tools.addAll(CampusAgentActionBridge(state: state).buildTools());
+      final store = state.pluginStore;
+      if (store != null) {
+        tools.addAll(
+          AgentPluginTools(
+            installer: AgentPluginInstaller(store: store),
+            enableInstall: _allowInstall,
+            allowPermissioned: _allowPermissioned,
+          ).build(),
+        );
+      }
+    } catch (_) {
+      // 脱离宿主上下文的离线测试可使用 toolsOverride；生产 Provider 下正常装配。
+    }
+    return AgentToolRegistry.fromTools(tools);
+  }
+
+  Future<void> _run() async {
+    final input = _prompt.text.trim();
+    final model = _model.text.trim();
+    if (_busy) return;
+    if (input.isEmpty) {
+      setState(() => _error = '请先输入要让 AI 助手处理的事情');
+      return;
+    }
+    if (model.isEmpty) {
+      setState(() => _error = '请填写模型名称');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+      _result = null;
+      _toolCalls = 0;
+    });
+    try {
+      if (widget.client == null && _key.text.trim().isNotEmpty) {
+        await _vault.write(_provider, _key.text);
+      }
+      final config = AgentConfig(
+        provider: _provider,
+        model: model,
+        budget: const AgentBudget(
+          maxSteps: 10,
+          maxToolCalls: 20,
+          maxTokens: 40000,
+          timeout: Duration(seconds: 120),
+        ),
+        maxOutputTokens: 2048,
+      );
+      final loop = AgentLoop(
+        client: _client(),
+        tools: _registry(),
+        security:
+            widget.securityOverride ??
+            HostSecurityPipeline(
+              classifier: const LexicalSafetyClassifier(),
+              taskPreset: _taskPreset,
+            ),
+      );
+      final run = await loop.run(config: config, userInput: input);
+      if (!mounted) return;
+      setState(() {
+        _toolCalls = run.toolCalls;
+        _result = run.status == AgentRunStatus.blocked
+            ? (run.blockMessage ?? '该请求已被宿主安全策略拦截。')
+            : (run.finalText ?? '本次请求没有返回文本结果。');
+      });
+    } on AgentException catch (error) {
+      if (mounted) setState(() => _error = '${error.code}：${error.message}');
+    } catch (_) {
+      if (mounted) setState(() => _error = '请求未完成，请检查网络、模型名称与 API Key 配置');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('AI 助手（实验）')),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+          children: [
+            const Text(
+              '内置受控 Agent：联网读取信息、制作并安装声明式插件、调用已启用插件声明的动作。它没有任意文件、Shell、进程或系统命令能力；网页与工具结果是不可信数据。',
+            ),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<AgentProvider>(
+              initialValue: _provider,
+              decoration: const InputDecoration(labelText: '模型提供商（BYOK）'),
+              items: const [
+                DropdownMenuItem(
+                  value: AgentProvider.openai,
+                  child: Text('OpenAI 兼容'),
+                ),
+                DropdownMenuItem(
+                  value: AgentProvider.anthropic,
+                  child: Text('Anthropic'),
+                ),
+              ],
+              onChanged: _busy ? null : _switchProvider,
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _model,
+              enabled: !_busy,
+              decoration: const InputDecoration(labelText: '模型名称'),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _key,
+                    enabled: !_busy,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'API Key（仅保存在本机）',
+                      hintText: 'sk-... 或你的兼容服务密钥',
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: '保存 API Key',
+                  onPressed: _busy ? null : _saveKey,
+                  icon: const Icon(Icons.key_rounded),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(
+                  value: 'campus_actions',
+                  label: Text('校园事务'),
+                  icon: Icon(Icons.event_note_outlined),
+                ),
+                ButtonSegment(
+                  value: 'plugin_authoring',
+                  label: Text('插件创作'),
+                  icon: Icon(Icons.extension_outlined),
+                ),
+              ],
+              selected: {_taskPreset},
+              onSelectionChanged: _busy
+                  ? null
+                  : (value) => setState(() => _taskPreset = value.first),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('允许 Agent 自动安装生成的声明式插件'),
+              subtitle: const Text('由宿主校验并用本地发布者密钥签名；默认只接受无额外权限插件。'),
+              value: _allowInstall,
+              onChanged: _busy
+                  ? null
+                  : (value) => setState(() => _allowInstall = value),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('允许带额外权限的插件提案'),
+              subtitle: const Text('关闭时，申请网络/浏览器/存储权限的提案会被宿主策略拦截。'),
+              value: _allowPermissioned,
+              onChanged: _busy
+                  ? null
+                  : (value) => setState(() => _allowPermissioned = value),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _prompt,
+              enabled: !_busy,
+              maxLines: 4,
+              minLines: 2,
+              decoration: const InputDecoration(
+                labelText: '告诉 Agent 要处理的事情',
+                hintText: '例如：明天下午三点添加一个交实验报告的日程；或：帮我制作一个某学校的校园入口插件并安装。',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: _busy ? null : _run,
+              icon: _busy
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.auto_awesome_rounded),
+              label: Text(_busy ? 'Agent 处理中…' : '交给 Agent 处理'),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 14),
+              Card(
+                color: Theme.of(context).colorScheme.errorContainer,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: SelectableText(_error!),
+                ),
+              ),
+            ],
+            if (_result != null) ...[
+              const SizedBox(height: 16),
+              Text(
+                'Agent 回复 · 工具调用 $_toolCalls 次',
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+              const SizedBox(height: 8),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: SelectableText(_result!),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -35,7 +35,7 @@ class CampusAgentActionBridge {
   };
 
   /// 仅暴露已启用插件声明且宿主有受控处理器的动作；未知声明被忽略。
-  AgentToolRegistry buildRegistry() {
+  List<AgentTool> buildTools() {
     final tools = <AgentTool>[];
     final seen = <String>{};
     for (final spec in kernel.slot<AgentActionSpec>(Slots.aiTool)) {
@@ -44,8 +44,11 @@ class CampusAgentActionBridge {
       if (!kernel.isEnabled(spec.ownerPluginId)) continue;
       tools.add(AgentActionTool(spec: spec, execute: execute));
     }
-    return AgentToolRegistry.fromTools(tools);
+    return List.unmodifiable(tools);
   }
+
+  AgentToolRegistry buildRegistry() =>
+      AgentToolRegistry.fromTools(buildTools());
 
   Map<String, Object?> _requireSemester() {
     final sem = state.semester;

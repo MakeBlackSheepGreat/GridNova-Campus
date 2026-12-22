@@ -13,6 +13,7 @@ import 'state/app_state.dart';
 import 'breakpoints.dart';
 import '../core/app_version.dart';
 import '../core/repo_links.dart';
+import 'agent_workbench_page.dart';
 import 'plugin_manager_page.dart';
 import 'plugin_store_page.dart';
 import 'theme.dart';
@@ -62,6 +63,22 @@ class SettingsPage extends StatelessWidget {
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => const PluginManagerPage(),
+                ),
+              ),
+            ),
+          ],
+        ),
+
+        const SectionLabel('AI 助手'),
+        _Card(
+          children: [
+            _Tile(
+              icon: Icons.auto_awesome_outlined,
+              title: 'AI 助手（实验）',
+              subtitle: 'BYOK 模型 · 受控校园动作与声明式插件创作',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const AgentWorkbenchPage(),
                 ),
               ),
             ),

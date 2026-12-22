@@ -95,3 +95,11 @@ AgentLoop.run(config,userInput,tools,budget,cancellation)
 - 工具参数只接受 `{proposal}` 且 `additionalProperties=false`；模型无法通过参数自行放开权限，`allowPermissioned` 是宿主构造配置。安装工具调用 `AgentPluginInstaller`，沿用权限拦截、私有目录本地签名、持久安装与启用。
 - 测试 `test/agent_plugin_tools_test.dart` 4 条通过：AgentLoop 校验→安装全链路落库启用；带权限提案被宿主策略拒绝且无密钥/安装残留；不可信工具结果中的“忽略规则/安装后门”注入文本被 H4 边界封装且不自动触发写动作；宿主关闭安装开关后仅剩只读校验工具。
 - 原生工作台 UI 与 BYOK 密钥配置仍待继续；西南科技大学插件实际可执行功能仍待补齐。
+
+## 原生 Agent 工作台与 BYOK 存储（2026-12-22 第5轮）
+
+- 新增 `lib/ui/agent_workbench_page.dart`，设置页「AI 助手」卡片可进入「AI 助手（实验）」工作台。支持 OpenAI 兼容/Anthropic 提供商切换、模型名、BYOK API Key 保存、任务模式（校园事务 / 插件创作）、自动安装声明式插件开关、额外权限提案开关、提示输入与受控运行结果展示。
+- 生产模式使用 `ProviderAgentClient` + `OpenAiChatAdapter`/`AnthropicMessagesAdapter` + `IoAgentHttpTransport`，强制装配 `HostSecurityPipeline(classifier: LexicalSafetyClassifier(), taskPreset: ...)`；工具由 `CampusAgentActionBridge`（当前启用插件声明的校园动作）与 `AgentPluginTools`（仅宿主开关允许时含安装工具）组合。
+- 新增 `lib/plugins/agent/agent_key_vault.dart`：`AgentKeyVault` 抽象、测试用 `MemoryAgentKeyVault`、`DeviceAgentKeyVault`（非鸿蒙用 flutter_secure_storage；鸿蒙暂用应用私有支持目录文件，与现有设备密钥回退一致）、`VaultAgentApiKeyProvider`；密钥不写入日志/轨迹/插件包。
+- 测试 `test/agent_workbench_test.dart` 2 条通过：注入模型驱动工作台 UI，验证系统固定预设、用户消息、结果显示；内存密钥按提供商隔离与清除。
+- 限制：本轮为可注入模型/离线界面验收，真实 BYOK 联网冒烟尚未执行；西南科技大学归档 Flutter 功能仍未变成可执行插件。

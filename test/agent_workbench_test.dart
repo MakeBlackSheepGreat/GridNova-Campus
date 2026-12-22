@@ -1,0 +1,68 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gridnova_campus/plugins/agent/agent_key_vault.dart';
+import 'package:gridnova_campus/plugins/agent/agent_security.dart';
+import 'package:gridnova_campus/plugins/agent/agent_types.dart';
+import 'package:gridnova_campus/ui/agent_workbench_page.dart';
+
+class _FakeModel implements AgentModelClient {
+  final List<AgentModelRequest> requests = [];
+  @override
+  Future<AgentModelResponse> complete(AgentModelRequest request) async {
+    requests.add(request);
+    return const AgentModelResponse(text: '已记录：明天下午三点交实验报告。');
+  }
+}
+
+void main() {
+  testWidgets('原生 Agent 工作台可 BYOK 注入模型并展示受控运行结果', (tester) async {
+    final client = _FakeModel();
+    final vault = MemoryAgentKeyVault();
+    await vault.write(AgentProvider.openai, 'sk-local-test-key');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AgentWorkbenchPage(
+          client: client,
+          keyVault: vault,
+          toolsOverride: AgentToolRegistry.empty,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('AI 助手（实验）'), findsOneWidget);
+    expect(find.textContaining('没有任意文件、Shell、进程或系统命令能力'), findsOneWidget);
+    final prompt = find.byWidgetPredicate(
+      (w) => w is TextField && w.decoration?.labelText == '告诉 Agent 要处理的事情',
+    );
+    await tester.enterText(prompt, '明天下午三点添加一个交实验报告的日程');
+    await tester.drag(find.byType(ListView), const Offset(0, -600));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('交给 Agent 处理'));
+    await tester.pumpAndSettle();
+    expect(client.requests, hasLength(1));
+    expect(
+      client.requests.single.config.systemPrompt,
+      startsWith(HostPromptPresets.basePolicy),
+    );
+    expect(
+      client.requests.single.messages.whereType<AgentUserMessage>().single.text,
+      contains('交实验报告'),
+    );
+    await tester.drag(find.byType(ListView), const Offset(0, -500));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('已记录：明天下午三点交实验报告'), findsOneWidget);
+    expect(find.textContaining('工具调用 0 次'), findsOneWidget);
+  });
+
+  test('内存密钥存储按提供商隔离并支持清除，API Key 提供器只返回对应 key', () async {
+    final vault = MemoryAgentKeyVault();
+    await vault.write(AgentProvider.openai, ' sk-openai ');
+    await vault.write(AgentProvider.anthropic, 'sk-anthropic');
+    final provider = VaultAgentApiKeyProvider(vault);
+    expect(await provider.keyFor(AgentProvider.openai), 'sk-openai');
+    expect(await provider.keyFor(AgentProvider.anthropic), 'sk-anthropic');
+    await vault.delete(AgentProvider.openai);
+    expect(await provider.keyFor(AgentProvider.openai), isNull);
+    expect(await provider.keyFor(AgentProvider.anthropic), 'sk-anthropic');
+  });
+}
