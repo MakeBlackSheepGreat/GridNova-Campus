@@ -33,7 +33,7 @@
 
 ## P3：底座与平台一致性
 
-- [x] 清理原生插件树未实现声明：browser 根及其子项、appearance.immersive、update.source/install、debug.fetchCapture.directory。
+- [x] 清理原生插件树未实现声明：先移除占位 browser 根及子项、appearance.immersive、update.source/install、debug.fetchCapture.directory；随后按用户要求新增真实核心原生插件 `browser`（WebView、外部按钮、默认内置/可设外部）并保留其他清理。
 - [ ] 继续拆分 AppState（当前约 76KB）为课表编辑/导入、日历规划、AI 命令、设置持久化等领域服务。
 - [ ] 拆分 TimetablePage（当前约 68KB）为网格渲染、交互控制器、菜单/弹层协调器。
 - [ ] 核对 Android、iOS、HarmonyOS 的提醒、系统日历、桌面组件能力覆盖并记录差异。

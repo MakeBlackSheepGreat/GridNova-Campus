@@ -2,8 +2,8 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
+import '../../plugins/browser/link_opener.dart';
 import '../theme.dart';
 
 class OssCredit {
@@ -168,17 +168,11 @@ Future<void> showOssCreditsDialog(BuildContext context) {
                       ),
                       onTap: () async {
                         final messenger = ScaffoldMessenger.maybeOf(context);
-                        try {
-                          final ok = await launchUrl(
-                            Uri.parse(c.url),
-                            mode: LaunchMode.externalApplication,
-                          );
-                          if (!ok) {
-                            messenger?.showSnackBar(
-                              SnackBar(content: Text('项目地址：${c.url}')),
-                            );
-                          }
-                        } catch (_) {
+                        final ok = await BrowserLinkLauncher.open(
+                          context,
+                          Uri.parse(c.url),
+                        );
+                        if (!ok) {
                           messenger?.showSnackBar(
                             SnackBar(content: Text('项目地址：${c.url}')),
                           );

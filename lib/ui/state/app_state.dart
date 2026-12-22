@@ -831,6 +831,16 @@ class AppState extends ChangeNotifier {
   /// AI 解析引擎名字（`rules` / `needle`）。
   String get aiEngine => _repository?.document.settings.aiEngine ?? 'rules';
 
+  /// 普通链接默认打开方式：builtIn（默认）或 external。
+  String get browserOpenMode =>
+      _repository?.document.settings.browserOpenMode ?? 'builtIn';
+
+  Future<bool> setBrowserOpenMode(String mode) async {
+    if (mode != 'builtIn' && mode != 'external') return false;
+    await updateInteraction(browserOpenMode: mode);
+    return browserOpenMode == mode;
+  }
+
   /// 选中的本地模型 id。空串表示用默认（FunctionGemma）。
   String get aiModelId => _repository?.document.settings.aiModel ?? '';
 
@@ -1215,6 +1225,7 @@ class AppState extends ChangeNotifier {
     bool? immersiveOnTap,
     String? aiEngine,
     String? aiModel,
+    String? browserOpenMode,
     int? mcpPort,
     bool? mcpAllowLan,
     bool? longPressVoice,
@@ -1250,6 +1261,7 @@ class AppState extends ChangeNotifier {
       immersiveOnTap: immersiveOnTap,
       aiEngine: aiEngine,
       aiModel: aiModel,
+      browserOpenMode: browserOpenMode,
       mcpPort: mcpPort,
       mcpAllowLan: mcpAllowLan,
       longPressVoice: longPressVoice,

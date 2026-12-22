@@ -265,4 +265,4 @@
 ## AI 时代课表基础体验改进路线图（2026-12-23）
 
 - 已建立 [AI_TIMETABLE_IMPROVEMENT.md](AI_TIMETABLE_IMPROVEMENT.md)：P0 统一 AI 主入口与模式披露；P1 预览/确认/撤销命令总线与操作历史；P2 课表 Copilot 上下文与规划能力；P3 清理幽灵原生插件、拆分 AppState/TimetablePage、核对三端平台能力。
-- 第一轮已完成：彻底删除 AI 精灵球与旧 AiSettingsPage、新增原生 AI 导航插件并接入统一 Agent 工作台、明确显示 BYOK 联网模式、清理未实现的原生插件占位声明。
+| 2026-12-23 | 内置浏览器核心原生插件 | 恢复真实 `browser` 根插件（`webview_flutter` 4.14.1，Android/iOS/macOS 内嵌，其他平台明确降级）；`InAppBrowserPage` 右上角外部浏览器按钮；统一 `BrowserLinkLauncher` 默认内置策略，单链接可 `preferBuiltIn`；`browserOpenMode` 持久化默认 builtIn，可设 external；仓库/反馈/发行版/开源许可链接已迁移；4 条浏览器测试通过，全量待跑 | 内置浏览器核心完成；Windows/Linux/HarmonyOS 原生 WebView 适配仍待后续 |

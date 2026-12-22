@@ -5,7 +5,6 @@ import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -13,6 +12,7 @@ import 'state/app_state.dart';
 import 'breakpoints.dart';
 import '../core/app_version.dart';
 import '../core/repo_links.dart';
+import '../plugins/browser/link_opener.dart';
 import 'agent_workbench_page.dart';
 import 'plugin_manager_page.dart';
 import 'plugin_store_page.dart';
@@ -421,28 +421,14 @@ class SettingsPage extends StatelessWidget {
   /// 打开仓库（求 Star）。国内环境自动跳 AtomGit，国际环境跳 GitHub。
   Future<void> _openRepo(BuildContext context) async {
     final url = RepoLinks.repoUrl();
-    try {
-      final ok = await launchUrl(
-        Uri.parse(url),
-        mode: LaunchMode.externalApplication,
-      );
-      if (!ok && context.mounted) _toast(context, '打不开浏览器，仓库地址：$url');
-    } catch (_) {
-      if (context.mounted) _toast(context, '仓库地址：$url');
-    }
+    final ok = await BrowserLinkLauncher.open(context, Uri.parse(url));
+    if (!ok && context.mounted) _toast(context, '打不开浏览器，仓库地址：$url');
   }
 
   Future<void> _openFeedback(BuildContext context) async {
     final url = RepoLinks.issuesUrl();
-    try {
-      final opened = await launchUrl(
-        Uri.parse(url),
-        mode: LaunchMode.externalApplication,
-      );
-      if (!opened && context.mounted) _toast(context, '无法打开反馈页面：$url');
-    } catch (_) {
-      if (context.mounted) _toast(context, '反馈页面：$url');
-    }
+    final opened = await BrowserLinkLauncher.open(context, Uri.parse(url));
+    if (!opened && context.mounted) _toast(context, '无法打开反馈页面：$url');
   }
 
   /// 显示完整说明。首次启动也会强制弹这个。

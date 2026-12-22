@@ -6,6 +6,7 @@ library;
 
 import 'modules/ai_assistant_plugin.dart';
 import 'modules/appearance_plugin.dart';
+import 'modules/browser_plugin.dart';
 import 'modules/debug_plugin.dart';
 import 'modules/study_organizer_plugin.dart';
 import 'modules/timetable_plugin.dart';
@@ -24,6 +25,7 @@ const Map<String, bool> _defaultOverrides = {
 const Set<String> implementedPluginIds = {
   'timetable',
   'aiAssistant',
+  'browser',
   'studyOrganizer',
   'appearance',
   'update',
@@ -64,6 +66,15 @@ final PluginKernel appPlugins = PluginKernel(
           install: installDebugPlugin,
         ),
       ],
+    ),
+    gridModule(
+      browserPluginId,
+      '内置浏览器',
+      functionType: PluginFunctionType.integration,
+      category: PluginCategory.tools,
+      group: '工具',
+      description: '核心原生插件：应用内 WebView 浏览器与默认链接打开策略',
+      install: installBrowserPlugin,
     ),
     gridModule(
       aiAssistantPluginId,

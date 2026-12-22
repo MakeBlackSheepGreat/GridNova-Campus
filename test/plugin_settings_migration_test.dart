@@ -54,8 +54,9 @@ void main() {
     expect(
       appPlugins
           .slot<SettingsSectionContribution>(Slots.settingsSection)
-          .whereType<SettingsSectionContribution>(),
-      isEmpty,
+          .whereType<SettingsSectionContribution>()
+          .map((e) => e.id),
+      ['browser.settings.section'],
     );
 
     await appPlugins.setEnabled('appearance.glass', false);
@@ -85,7 +86,10 @@ void main() {
           .slot<SettingsSectionContribution>(Slots.settingsSection)
           .whereType<SettingsSectionContribution>()
           .map((e) => e.id),
-      ['debug.fetchCapture.section'],
+      unorderedEquals([
+        'debug.fetchCapture.section',
+        'browser.settings.section',
+      ]),
     );
     await appPlugins.setEnabled(fetchCapturePluginId, false);
     await appPlugins.setEnabled('update', false);

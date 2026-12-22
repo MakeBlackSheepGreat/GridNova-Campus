@@ -166,6 +166,7 @@ class AppSettings {
     this.immersiveOnTap = false,
     this.aiEngine = 'rules',
     this.aiModel = '',
+    this.browserOpenMode = 'builtIn',
     this.mcpPort = 8765,
     this.mcpAllowLan = false,
     this.migrationVersion = 0,
@@ -385,6 +386,9 @@ class AppSettings {
   /// 「用哪个模型文件」。两者是独立的两级选择。
   final String aiModel;
 
+  /// 链接默认打开方式：`builtIn`（系统默认，内置浏览器）或 `external`（外部浏览器）。
+  final String browserOpenMode;
+
   /// MCP 服务端口。默认 8765。
   final int mcpPort;
 
@@ -540,6 +544,7 @@ class AppSettings {
     int? migrationVersion,
     String? aiEngine,
     String? aiModel,
+    String? browserOpenMode,
     int? mcpPort,
     bool? mcpAllowLan,
     bool? longPressVoice,
@@ -629,6 +634,7 @@ class AppSettings {
     migrationVersion: migrationVersion ?? this.migrationVersion,
     aiEngine: aiEngine ?? this.aiEngine,
     aiModel: aiModel ?? this.aiModel,
+    browserOpenMode: browserOpenMode ?? this.browserOpenMode,
     mcpPort: mcpPort ?? this.mcpPort,
     mcpAllowLan: mcpAllowLan ?? this.mcpAllowLan,
     longPressVoice: longPressVoice ?? this.longPressVoice,
@@ -717,6 +723,7 @@ class AppSettings {
     'migrationVersion': migrationVersion,
     'aiEngine': aiEngine,
     'aiModel': aiModel,
+    'browserOpenMode': browserOpenMode,
     'mcpPort': mcpPort,
     'mcpAllowLan': mcpAllowLan,
     'longPressVoice': longPressVoice,
@@ -823,6 +830,9 @@ class AppSettings {
     migrationVersion: json['migrationVersion'] as int? ?? 0,
     aiEngine: json['aiEngine'] as String? ?? 'rules',
     aiModel: json['aiModel'] as String? ?? '',
+    browserOpenMode: json['browserOpenMode'] == 'external'
+        ? 'external'
+        : 'builtIn',
     mcpPort: (json['mcpPort'] as num?)?.toInt() ?? 8765,
     mcpAllowLan: json['mcpAllowLan'] as bool? ?? false,
     longPressVoice: json['longPressVoice'] as bool? ?? true,

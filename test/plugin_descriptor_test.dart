@@ -36,8 +36,9 @@ void main() {
     expect(byId['appearance.glass']!.functionType, PluginFunctionType.settings);
     expect(byId['appearance.glass']!.category, PluginCategory.appearance);
     expect(byId['aiAssistant']!.functionType, PluginFunctionType.integration);
-    // 未实现的原生占位声明不再进入生产插件树。
-    expect(byId.containsKey('browser'), isFalse);
+    // 浏览器是真实核心原生插件；实现前的 browser.* 子功能占位声明不再存在。
+    expect(byId['browser']!.functionType, PluginFunctionType.integration);
+    expect(byId.containsKey('browser.home'), isFalse);
     expect(byId.containsKey('appearance.immersive'), isFalse);
     expect(byId.containsKey('update.source'), isFalse);
     expect(byId.containsKey('update.install'), isFalse);

@@ -4,9 +4,9 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../core/app_version.dart';
+import '../plugins/browser/link_opener.dart';
 import '../update/update_controller.dart';
 import '../update/update_models.dart';
 import '../update/region_resolver.dart';
@@ -358,12 +358,8 @@ class _UpdateBody extends StatelessWidget {
     Uri uri, {
     required String fallback,
   }) async {
-    try {
-      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!ok && context.mounted) _toast(context, '打不开浏览器，地址：$fallback');
-    } catch (_) {
-      if (context.mounted) _toast(context, '打不开浏览器，地址：$fallback');
-    }
+    final ok = await BrowserLinkLauncher.open(context, uri);
+    if (!ok && context.mounted) _toast(context, '打不开浏览器，地址：$fallback');
   }
 
   static void _toast(BuildContext context, String message) {
