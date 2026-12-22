@@ -65,4 +65,4 @@ flutter analyze --no-pub
 flutter test --no-pub
 ```
 
-每轮完成后提交并 `git push origin main`（GitHub + AtomGit 双远端）。- [x] Models 巨型文件拆分：`models.dart` 1250→672 行，把成绩/考试拆到 `models_academic.dart`（258行），把学籍/培养方案/日历事件拆到 `models_planning_calendar.dart`（325行）；通过 part 共享库内私有引用，所有既有 `models.dart` 导入不变。
+每轮完成后提交并 `git push origin main`（GitHub + AtomGit 双远端）。- [x] Models 巨型文件拆分：`models.dart` 1250→672 行，把成绩/考试拆到 `models_academic.dart`（258行），把学籍/培养方案/日历事件拆到 `models_planning_calendar.dart`（325行）；通过 part 共享库内私有引用，所有既有 `models.dart` 导入不变。- [x] Theme 巨型文件拆分：`theme.dart` 1122→689 行；课程色板 `coursePalette/CoursePalette/CourseColors` 及亮暗板拆到 `theme_course_colors.dart`（334行），四种页面转场 Builder 拆到 `theme_transitions.dart`（104行）；part of 保持库内私有协作。
