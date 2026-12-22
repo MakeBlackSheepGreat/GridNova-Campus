@@ -265,4 +265,4 @@
 ## AI 时代课表基础体验改进路线图（2026-12-23）
 
 - 已建立 [AI_TIMETABLE_IMPROVEMENT.md](AI_TIMETABLE_IMPROVEMENT.md)：P0 统一 AI 主入口与模式披露；P1 预览/确认/撤销命令总线与操作历史；P2 课表 Copilot 上下文与规划能力；P3 清理幽灵原生插件、拆分 AppState/TimetablePage、核对三端平台能力。
-| 2026-12-23 | P0 本地日报新建日程迁入共享写工具 | 本地规则 createEvent 不再用旧 `_confirmLocalCommand`/AiCommand.execute，改调共享 `calendar.add_event`（统一 confirmMutation diff、历史）；删除旧专用确认方法；界面测试改验证「添加日程」确认、取消不写、确认写入 | 本地规则写路径统一完成 |
+| 2026-12-23 | P3 TimetablePage 拆分第一切片 | 新增 `timetable_view_models.dart`：抽出 `TimetableSlotGroup`/`groupSessionsBySlot` 与 `originHintFor`；TimetablePage 1725→1689行，旧辅助删除，调用替换；新增时段分组纯测试 | 纯展示逻辑已外移 |

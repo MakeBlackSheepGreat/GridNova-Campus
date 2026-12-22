@@ -26,6 +26,7 @@ import 'agent_workbench_page.dart';
 import 'breakpoints.dart';
 import 'immersive.dart';
 import 'theme.dart';
+import 'timetable_view_models.dart';
 import 'widgets/course_detail_sheet.dart';
 import 'widgets/custom_course_sheet.dart';
 import 'widgets/glass.dart';
@@ -627,7 +628,7 @@ class _TimetablePageState extends State<TimetablePage>
       final day = weekdays[column];
       final sessions = _visibleSessions(state, week, day);
       // 同一格多门课时横向切分。
-      final grouped = _groupBySlot(sessions);
+      final grouped = groupSessionsBySlot(sessions);
       for (final group in grouped) {
         // 同一时间格有多门课时，不再横向切成几条窄缝——那样课程名只能竖排。
         // 参考成熟课程表 App 的做法：占满整格，内部纵向堆叠，
@@ -1080,20 +1081,6 @@ class _TimetablePageState extends State<TimetablePage>
     );
   }
 
-  /// 「这节是从哪调来的」文案。普通格子返回 null。
-  String? _originHint(AppState state, CourseSession session) {
-    final origin = state.originOfAdjusted(session);
-    if (origin == null) return null;
-    final (weekday, startSlot, endSlot, from, open) = origin;
-    const names = ['一', '二', '三', '四', '五', '六', '日'];
-    final slotText = endSlot > startSlot
-        ? '第 $startSlot-$endSlot 节'
-        : '第 $startSlot 节';
-    final rangeText = open ? '第 $from 周起' : '第 $from 周';
-    return '这节是调课来的：原为周${names[weekday - 1]} $slotText，'
-        '$rangeText 那次改到了这里';
-  }
-
   void _openDetail(
     BuildContext context,
     AppState state,
@@ -1133,7 +1120,7 @@ class _TimetablePageState extends State<TimetablePage>
         },
         // 调课记录要和普通格子区分开：用户改过之后得能一眼看出来，
         // 否则分不清「导入的原始安排」和「本地手动调整」。
-        originHint: _originHint(state, session),
+        originHint: originHintFor(state, session),
         onEditAlias: () async {
           final controller = TextEditingController(
             text: state.displayCourseName(course) == course.name
@@ -1205,30 +1192,7 @@ class _TimetablePageState extends State<TimetablePage>
     );
   }
 
-  /// 把同一节次的多个时段分组，用于横向切分显示。
-  List<_SlotGroup> _groupBySlot(List<CourseSession> sessions) {
-    final map = <String, List<CourseSession>>{};
-    for (final s in sessions) {
-      final key = '${s.startSlot}-${s.endSlot}';
-      map.putIfAbsent(key, () => []).add(s);
-    }
-    final groups = <_SlotGroup>[];
-    for (final entry in map.entries) {
-      final list = entry.value
-        ..sort((a, b) => a.startSlot.compareTo(b.startSlot));
-      groups.add(_SlotGroup(list));
-    }
-    groups.sort((a, b) => a.startSlot.compareTo(b.startSlot));
-    return groups;
-  }
-
   /// 第 slot 节的顶部偏移（slot 从 1 开始；slot = slotCount+1 表示底部）。
-}
-
-class _SlotGroup {
-  _SlotGroup(this.sessions);
-  final List<CourseSession> sessions;
-  int get startSlot => sessions.first.startSlot;
 }
 
 // ─────────────────────────────────────────────────────────────

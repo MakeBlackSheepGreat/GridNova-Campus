@@ -50,7 +50,8 @@
 - [x] 清理原生插件树未实现声明：先移除占位 browser 根及子项、appearance.immersive、update.source/install、debug.fetchCapture.directory；随后按用户要求新增真实核心原生插件 `browser`（WebView、外部按钮、默认内置/可设外部）并保留其他清理。
 - [x] AppState 拆分第一切片：把编辑历史栈/记录/撤销重做栈操作抽成独立 `ScheduleEditHistoryStore`，AppState 仅保留快照应用与持久化编排；行为测试通过。
 - [ ] 继续拆分 AppState 其余职责为课表编辑/导入、日历规划、设置持久化等领域服务。
-- [ ] 拆分 TimetablePage（当前约 68KB）为网格渲染、交互控制器、菜单/弹层协调器。
+- [x] TimetablePage 拆分第一切片：把时段分组（groupSessionsBySlot/TimetableSlotGroup）与调课来源提示（originHintFor）提取到 `lib/ui/timetable_view_models.dart`，页面从1725行降至1689行；新增纯分组测试。
+- [ ] 继续拆分 TimetablePage 为网格渲染、交互控制器、菜单/弹层协调器。
 - [x] 已核对并记录差异：见 `docs/PLATFORM_CAPABILITY_MATRIX.md`。Android 已有自有平台桥；iOS/HarmonyOS 自有源码未找到 MethodChannel 处理器、提醒/系统日历/桌面组件实现。
 - [x] 平台策略收敛（用户 2026-12-23 决定不强求）：当前环境无法可靠构建验证 iOS/HarmonyOS 原生桥，不写不可验证代码；保留缺口记录与安全降级，作为非阻塞后续项。
 
