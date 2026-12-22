@@ -319,6 +319,48 @@ void main() {
     expect(state.calendarEvents, hasLength(2));
   });
 
+  test('一键安排考试复习：一次确认、批量写入、一条历史、一次撤销', () async {
+    state.repository!.document.exams.add(
+      ExamRecord(
+        id: 'exam-review',
+        semesterId: state.semester!.id,
+        courseName: '大学化学',
+        examDate: DateTime.now().add(const Duration(days: 2)),
+        startTime: '09:00',
+        endTime: '10:00',
+      ),
+    );
+    var confirmCount = 0;
+    final previews = <String>[];
+    final guarded = CampusAgentActionBridge(
+      state: state,
+      confirmMutation: (spec, args, preview) async {
+        confirmCount++;
+        previews.add(preview);
+        return true;
+      },
+    );
+    final registry = guarded.buildRegistry();
+    final plans =
+        await registry['studyOrganizer.suggest_review_plan']!.call({'days': 3})
+            as Map;
+    final examId = ((plans['plans'] as List).first as Map)['examId'] as String;
+    final result =
+        await registry['studyOrganizer.add_review_plan']!.call({
+              'examId': examId,
+              'maxSessions': 2,
+            })
+            as Map;
+    expect(confirmCount, 1);
+    expect(previews.single, contains('安排考试复习：大学化学'));
+    expect(previews.single, contains('复习：大学化学'));
+    expect(result['count'], greaterThan(0));
+    expect(state.calendarEvents.every((e) => e.title == '复习：大学化学'), isTrue);
+    expect(state.recentEdits.first.title, '安排考试复习：大学化学');
+    expect(await state.undoLastEdit(), isTrue);
+    expect(state.calendarEvents, isEmpty);
+  });
+
   test('AI 写动作先展示可读 diff：拒绝不落盘，确认后写入并可撤销', () async {
     final previews = <String>[];
     var approved = false;

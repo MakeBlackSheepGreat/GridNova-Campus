@@ -58,6 +58,7 @@ class CampusAgentActionBridge {
     'timetable.list_conflicts': _listConflicts,
     'studyOrganizer.list_upcoming_exams': _listUpcomingExams,
     'studyOrganizer.suggest_review_plan': _suggestReviewPlan,
+    'studyOrganizer.add_review_plan': _addReviewPlan,
     'calendar.list_events': _listEvents,
     'calendar.add_event': _addEvent,
     'calendar.add_events_batch': _addEventsBatch,
@@ -154,6 +155,33 @@ class CampusAgentActionBridge {
       return '${session == null ? '修改课程时间' : '调课'}：$name\n$oldPart\n新安排：$newTime$range'
           '${args['location'] == null ? '' : ' · ${args['location']}'}';
     }
+    if (action == 'studyOrganizer.add_review_plan') {
+      final examId = args['examId'];
+      final plans = _reviewPlans(
+        days: 21,
+        sessionMinutes: args['sessionMinutes'] as int? ?? 60,
+      );
+      final match = plans.where((p) => p['examId'] == examId).toList();
+      if (match.isEmpty) return '安排考试复习：未找到对应考试';
+      final p = match.first;
+      final suggestions = (p['suggestions'] as List)
+          .cast<Map>()
+          .take(args['maxSessions'] as int? ?? 3)
+          .toList();
+      final lines = suggestions
+          .asMap()
+          .entries
+          .map((e) {
+            final s = e.value;
+            final st = DateTime.parse(s['start'] as String);
+            final et = DateTime.parse(s['end'] as String);
+            String hm(DateTime d) =>
+                '${d.month}/${d.day} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+            return '${e.key + 1}. ${hm(st)}-${hm(et)}';
+          })
+          .join('\n');
+      return '安排考试复习：${p['courseName']}\n确认后批量写入 ${suggestions.length} 个「复习：${p['courseName']}」日程（一条历史，可一次撤销）：\n$lines';
+    }
     return '将修改本地排程数据：${action.replaceAll('_', ' ')}';
   }
 
@@ -231,21 +259,23 @@ class CampusAgentActionBridge {
     };
   }
 
-  Future<Object?> _suggestReviewPlan(Map<String, Object?> args) async {
+  List<Map<String, Object?>> _reviewPlans({
+    int days = 21,
+    int sessionMinutes = 60,
+    DateTime? now,
+  }) {
     final repo = state.repository;
-    if (repo == null) throw const AgentException('NOT_READY', '课表数据尚未加载');
-    final now = DateTime.now();
-    final days = args['days'] as int? ?? 21;
-    final sessionMinutes = args['sessionMinutes'] as int? ?? 60;
-    final limit = now.add(Duration(days: days));
+    if (repo == null) return const [];
+    final at = now ?? DateTime.now();
+    final limit = at.add(Duration(days: days));
     final plans = <Map<String, Object?>>[];
-    for (final exam in state.gradeExamQueries.upcomingExamsAt(now)) {
+    for (final exam in state.gradeExamQueries.upcomingExamsAt(at)) {
       final startsAt = exam.startsAt;
       if (startsAt == null || startsAt.isAfter(limit)) continue;
       final examDay = DateTime(startsAt.year, startsAt.month, startsAt.day);
       final suggestions = <Map<String, Object?>>[];
       for (
-        var d = DateTime(now.year, now.month, now.day);
+        var d = DateTime(at.year, at.month, at.day);
         d.isBefore(examDay) && suggestions.length < 5;
         d = d.add(const Duration(days: 1))
       ) {
@@ -275,12 +305,54 @@ class CampusAgentActionBridge {
         'suggestions': suggestions,
       });
     }
+    return plans;
+  }
+
+  Future<Object?> _suggestReviewPlan(Map<String, Object?> args) async {
+    if (state.repository == null) {
+      throw const AgentException('NOT_READY', '课表数据尚未加载');
+    }
+    final days = args['days'] as int? ?? 21;
+    final sessionMinutes = args['sessionMinutes'] as int? ?? 60;
     return {
       'ok': true,
       'days': days,
       'sessionMinutes': sessionMinutes,
-      'plans': plans,
+      'plans': _reviewPlans(days: days, sessionMinutes: sessionMinutes),
     };
+  }
+
+  Future<Object?> _addReviewPlan(Map<String, Object?> args) async {
+    final examId = args['examId']! as String;
+    final maxSessions = args['maxSessions'] as int? ?? 3;
+    final sessionMinutes = args['sessionMinutes'] as int? ?? 60;
+    final plans = _reviewPlans(days: 21, sessionMinutes: sessionMinutes);
+    final match = plans.where((p) => p['examId'] == examId).toList();
+    if (match.isEmpty) {
+      throw const AgentException('EXAM_NOT_FOUND', '近期没有该 examId 的考试');
+    }
+    final plan = match.first;
+    final suggestions = (plan['suggestions'] as List)
+        .cast<Map>()
+        .take(maxSessions)
+        .toList();
+    if (suggestions.isEmpty) {
+      throw const AgentException('NO_FREE_SLOT', '考试前没有可用的复习空档');
+    }
+    final drafts = [
+      for (final s in suggestions)
+        CalendarEventDraft(
+          title: '复习：${plan['courseName']}',
+          startAt: DateTime.parse(s['start']! as String),
+          endAt: DateTime.parse(s['end']! as String),
+        ),
+    ];
+    final count = await state.addCalendarEventsBatch(
+      drafts,
+      historyTitle: '安排考试复习：${plan['courseName']}',
+    );
+    if (count == 0) throw const AgentException('ACTION_FAILED', '复习日程未写入');
+    return {'ok': true, 'count': count, 'examId': examId};
   }
 
   Future<Object?> _listUpcomingExams(Map<String, Object?> args) async {

@@ -87,6 +87,23 @@ const List<AgentActionSpec> studyOrganizerAgentActions = [
     },
   ),
   AgentActionSpec(
+    name: 'studyOrganizer.add_review_plan',
+    title: '安排考试复习',
+    description: '把某场近期考试的空档建议转为批量复习日程；必须经用户确认，作为一条历史可一次撤销。',
+    ownerPluginId: studyReminderPluginId,
+    mutatesState: true,
+    inputSchema: {
+      'type': 'object',
+      'additionalProperties': false,
+      'required': ['examId'],
+      'properties': {
+        'examId': {'type': 'string', 'minLength': 1, 'maxLength': 120},
+        'maxSessions': {'type': 'integer', 'minimum': 1, 'maximum': 5},
+        'sessionMinutes': {'type': 'integer', 'minimum': 30, 'maximum': 180},
+      },
+    },
+  ),
+  AgentActionSpec(
     name: 'studyOrganizer.suggest_review_plan',
     title: '生成考试复习建议',
     description: '根据未来考试日期与当前空档，给出可安排的复习时间段建议；只读，不创建日程。',

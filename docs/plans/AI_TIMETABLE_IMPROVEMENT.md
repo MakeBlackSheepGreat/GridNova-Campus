@@ -26,7 +26,8 @@
 - [x] 第一切片：AppState 记录调课、日程增改删、自定义课程增删的快照历史，支持 `undoLastEdit` / `redoLastEdit`、新操作清空重做栈；设置页「最近操作」可查看最近 5 条并撤销/重做。
 - [x] AI 写动作确认：`CampusAgentActionBridge.confirmMutation` 在写前生成可读 diff；工作台弹出确认对话框，取消抛 `ACTION_REJECTED` 且不落盘，确认后才执行并进入最近操作历史可撤销。
 - [x] 批量规划第一切片：新增 `calendar.add_events_batch`（1..20 条）与 `AppState.addCalendarEventsBatch`；一次确认、一次保存、一条「批量添加日程」历史、`undoLastEdit` 一次回滚全部；未确认不落盘。
-- [ ] 将复习建议转日程的自动批量提案、调课批量事务及其他插件写动作继续纳入同一规范。
+- [x] 复习建议转日程：新增 `studyOrganizer.add_review_plan`（examId + maxSessions/sessionMinutes），确认后调用批量日程事务写入「复习：课程名」，一条历史可一次撤销，预览展示具体日期时段。
+- [ ] 调课批量事务及其他插件写动作继续纳入同一规范。
 - [ ] 旧 `AiCommand.execute` 直接写路径停止新增使用；统一走预览确认规范（对齐 `DeclarativePluginRunner`）。注：旧 AI 精灵球 UI 已删除，规则引擎仅保留给未来本地模式。
 - [ ] 验收：调课/改课/添加日程均先展示旧值→新值 diff，取消不落盘，确认后可撤销回原状态。
 
@@ -39,7 +40,8 @@
 - [x] 第一切片：新增只读 Copilot 工具 `timetable.find_free_slots`（课程/考试/本地日程外的空闲时间）、`timetable.list_conflicts`（冲突课程与周次）、`studyOrganizer.list_upcoming_exams`（指定天数内近期考试），Agent 可通过统一受控工具调用；非法日期严格拒绝。
 - [ ] 继续补本周课程查询、倒计时/学分等自然语言封装与课表页内上下文对话。
 - [x] 考试复习倒排建议第一切片：新增只读 `studyOrganizer.suggest_review_plan`，按未来考试日期与 queryFreeTime 空档给出最多 5 个建议时段（仅建议，不写日程）；本地规则可识别「考试复习怎么安排」。
-- [ ] 仍待：把建议转为日程的批量规划事务、调课/改课自然语言规划。
+- [x] 一键安排考试复习已实现：`studyOrganizer.add_review_plan` 用确认对话框展示拟写入日期时段，确认后批量创建复习日程并可一次撤销。
+- [ ] 仍待：调课/改课自然语言规划与更自由的学习任务规划。
 - [ ] 可选插件能力：天气、校历、校园通知、同步源等由插件提供，主程序不硬编码学校。
 
 ## P3：底座与平台一致性

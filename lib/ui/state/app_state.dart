@@ -1902,7 +1902,10 @@ class AppState extends ChangeNotifier {
   }
 
   /// 批量添加日程：一次保存、一条历史记录、一次撤销即可整体回滚。
-  Future<int> addCalendarEventsBatch(List<CalendarEventDraft> drafts) async {
+  Future<int> addCalendarEventsBatch(
+    List<CalendarEventDraft> drafts, {
+    String historyTitle = '批量添加日程',
+  }) async {
     final repo = _repository;
     if (repo == null || drafts.isEmpty) return 0;
     for (final d in drafts) {
@@ -1948,7 +1951,7 @@ class AppState extends ChangeNotifier {
     }
     _recordEdit(
       kind: ScheduleEditKind.calendarBatchAdd,
-      title: '批量添加日程',
+      title: historyTitle,
       detail:
           '${drafts.length} 个日程：${drafts.take(3).map((d) => d.title).join('、')}${drafts.length > 3 ? ' …' : ''}',
       before: before,
