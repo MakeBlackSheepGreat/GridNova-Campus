@@ -51,11 +51,12 @@ void main() {
       entries.where((e) => e.section == 'studyOrganizer').map((e) => e.id),
       [studyReminderPluginId],
     );
+    // 测试期临时内置的校本兼容插件是唯一完整设置分组；后续会随插件外置移除。
     expect(
       appPlugins
           .slot<SettingsSectionContribution>(Slots.settingsSection)
-          .whereType<SettingsSectionContribution>(),
-      isEmpty,
+          .map((e) => e.id),
+      ['swustLegacy'],
     );
 
     await appPlugins.setEnabled('appearance.glass', false);
@@ -85,7 +86,7 @@ void main() {
           .slot<SettingsSectionContribution>(Slots.settingsSection)
           .whereType<SettingsSectionContribution>()
           .map((e) => e.id),
-      ['debug.fetchCapture.section'],
+      ['debug.fetchCapture.section', 'swustLegacy'],
     );
     await appPlugins.setEnabled(fetchCapturePluginId, false);
     await appPlugins.setEnabled('update', false);
