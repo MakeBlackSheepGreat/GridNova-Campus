@@ -13,80 +13,8 @@ import '../sdk/plugin_package.dart';
 import '../sdk/plugin_signing.dart';
 import '../sdk/plugin_source.dart';
 
-class MarketException implements Exception {
-  const MarketException(this.code, this.message);
-  final String code;
-  final String message;
-  @override
-  String toString() => 'MarketException($code): $message';
-}
-
-class InstalledPlugin {
-  const InstalledPlugin({
-    required this.pluginId,
-    required this.activeVersion,
-    required this.enabled,
-    required this.versions,
-    required this.previousVersion,
-    required this.source,
-  });
-  final String pluginId;
-  final String activeVersion;
-  final bool enabled;
-  final List<String> versions;
-  final String? previousVersion;
-  final String? source;
-
-  Map<String, Object?> toJson() => {
-    'activeVersion': activeVersion,
-    'enabled': enabled,
-    'versions': versions,
-    'previousVersion': previousVersion,
-    'source': source,
-  };
-
-  static InstalledPlugin fromJson(String id, Object? raw) {
-    if (raw is! Map) {
-      throw const MarketException('REGISTRY_INVALID', '插件登记项须为对象');
-    }
-    final active = raw['activeVersion'];
-    final enabled = raw['enabled'];
-    final versionsRaw = raw['versions'];
-    final previous = raw['previousVersion'];
-    final source = raw['source'];
-    if (active is! String ||
-        SemVer.tryParse(active) == null ||
-        enabled is! bool ||
-        versionsRaw is! List ||
-        versionsRaw.any(
-          (item) => item is! String || SemVer.tryParse(item) == null,
-        ) ||
-        (previous != null &&
-            (previous is! String || !versionsRaw.contains(previous))) ||
-        (source != null && source is! String)) {
-      throw const MarketException('REGISTRY_INVALID', '插件登记字段无效');
-    }
-    final versions = List<String>.unmodifiable(versionsRaw.cast<String>());
-    if (!versions.contains(active)) {
-      throw const MarketException('REGISTRY_INVALID', '活跃版本不在已安装版本集合');
-    }
-    return InstalledPlugin(
-      pluginId: id,
-      activeVersion: active,
-      enabled: enabled,
-      versions: versions,
-      previousVersion: previous as String?,
-      source: source as String?,
-    );
-  }
-
-  Map<String, Object?> withoutActive() => {
-    'enabled': enabled,
-    'versions': versions,
-    'previousVersion': previousVersion,
-    'source': source,
-  };
-}
+part 'plugin_marketplace_models.dart';
+part 'plugin_marketplace_storage.dart';
 
 class PluginMarketplace {
   PluginMarketplace({
@@ -601,55 +529,5 @@ class PluginMarketplace {
     } catch (_) {
       throw const MarketException('MARKET_CORRUPT', '已安装插件完整性校验失败');
     }
-  }
-}
-
-class _StoredPackage {
-  const _StoredPackage(
-    this.package,
-    this.signature,
-    this.publisher, {
-    this.manifest,
-  });
-  final PluginPackage package;
-  final PluginSignature signature;
-  final PublisherPublicKey publisher;
-  final ExternalPluginManifest? manifest;
-}
-
-Future<String> _readBoundedText(
-  File file,
-  int maxBytes,
-  String code,
-  String message,
-) async {
-  if (!await file.exists()) throw MarketException(code, '市场数据文件缺失');
-  final bytes = <int>[];
-  await for (final chunk in file.openRead()) {
-    if (bytes.length + chunk.length > maxBytes) {
-      throw MarketException(code, message);
-    }
-    bytes.addAll(chunk);
-  }
-  try {
-    return utf8.decode(bytes);
-  } on FormatException {
-    throw MarketException(code, '市场数据文件不是有效 UTF-8');
-  }
-}
-
-Map<String, dynamic> _decodeObject(String source, String code) {
-  try {
-    final Object? value = jsonDecode(source);
-    if (value is Map<String, dynamic>) return value;
-  } on FormatException {
-    // 统一转换为稳定市场错误码。
-  }
-  throw MarketException(code, '市场登记文件不是有效对象');
-}
-
-void _validateId(String id) {
-  if (!RegExp(r'^[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*){2,}$').hasMatch(id)) {
-    throw const MarketException('MARKET_ID_INVALID', '插件 id 无效');
   }
 }
