@@ -14,6 +14,7 @@ import '../../plugin_kernel.dart';
 import '../../ui_contracts.dart';
 import 'swust_agent_actions.dart';
 import 'swust_calendar_page.dart';
+import 'swust_credit_page.dart';
 import 'swust_grade_analytics_page.dart';
 
 const String swustLegacyPluginId = 'swustLegacy';
@@ -45,6 +46,17 @@ void installSwustLegacyPlugin(PluginInstaller i) {
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => const SwustGradeAnalyticsPage(),
+                    ),
+                  ),
+                ),
+                const SettingsDivider(),
+                SettingsTile(
+                  icon: Icons.fact_check_outlined,
+                  title: '学分进度（本地）',
+                  subtitle: '培养计划总览、通识要求与学期进度',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const SwustCreditPage(),
                     ),
                   ),
                 ),

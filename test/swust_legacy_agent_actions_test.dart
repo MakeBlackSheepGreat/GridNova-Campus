@@ -41,11 +41,15 @@ void main() {
   test('临时内置西南科大插件的只读 Agent 动作经启用插件声明并自动撤下', () async {
     final registry = bridge.buildRegistry();
     expect(registry.contains('swust.grade_summary'), isTrue);
+    expect(registry.contains('swust.credit_summary'), isTrue);
     expect(registry.contains('swust.calendar_lookup'), isTrue);
     final summary = await registry['swust.grade_summary']!.call({}) as Map;
     expect(summary['ok'], isTrue);
     expect(summary['recordCount'], 0);
     expect(summary['gpa'], 0.0);
+    final credit = await registry['swust.credit_summary']!.call({}) as Map;
+    expect(credit['ok'], isTrue);
+    expect(credit['requiredTotal'], 0.0);
     final holiday =
         await registry['swust.calendar_lookup']!.call({
               'date': '2026-10-01',
@@ -57,6 +61,7 @@ void main() {
     await appPlugins.setEnabled('swustLegacy', false);
     final after = bridge.buildRegistry();
     expect(after.contains('swust.grade_summary'), isFalse);
+    expect(after.contains('swust.credit_summary'), isFalse);
     expect(after.contains('swust.calendar_lookup'), isFalse);
   });
 }

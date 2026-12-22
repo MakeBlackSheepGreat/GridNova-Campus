@@ -5,13 +5,27 @@ import '../../../ui/state/app_state.dart';
 import '../../agent/agent_actions.dart';
 import '../../agent/campus_agent_actions.dart';
 import 'campus_time_swust.dart';
+import 'credit_model.dart';
 import 'grade_analytics.dart';
+import 'swust_general_requirements.dart';
 
 const List<AgentActionSpec> swustLegacyAgentActions = [
   AgentActionSpec(
     name: 'swust.grade_summary',
     title: '查询校本成绩概况',
     description: '基于本机已保存成绩计算总体学分、加权平均绩点、加权平均分、学期趋势与成绩分布；只读，不联网。',
+    ownerPluginId: 'swustLegacy',
+    mutatesState: false,
+    inputSchema: {
+      'type': 'object',
+      'additionalProperties': false,
+      'properties': {},
+    },
+  ),
+  AgentActionSpec(
+    name: 'swust.credit_summary',
+    title: '查询校本学分进度',
+    description: '基于本机已保存培养计划计算计划总学分、已修/在修/未修、通识要求达成情况；只读，不联网。',
     ownerPluginId: 'swustLegacy',
     mutatesState: false,
     inputSchema: {
@@ -79,6 +93,37 @@ Map<String, AgentActionExecutor> swustLegacyAgentActionExecutors(
       'distribution': [
         for (final b in gradeDistribution(grades))
           {'label': b.label, 'count': b.count},
+      ],
+    };
+  },
+  'swust.credit_summary': (args) async {
+    final courses = state.planCourses;
+    final summary = CreditSummary.from(courses);
+    return {
+      'ok': true,
+      'planCourseCount': courses.length,
+      'earned': summary.earned,
+      'ongoing': summary.ongoing,
+      'pending': summary.pending,
+      'requiredTotal': summary.requiredTotal,
+      'planEarned': summary.planEarned,
+      'requiredEarned': summary.requiredEarned,
+      'electiveEarned': summary.electiveEarned,
+      'electiveTotal': summary.electiveTotal,
+      'remaining': summary.remaining,
+      'ratio': summary.ratio,
+      'general': [
+        for (final g in evaluateGeneralRequirements(
+          swustGeneralRequirements,
+          courses,
+        ))
+          {
+            'name': g.name,
+            'required': g.required,
+            'earned': g.earned,
+            'satisfied': g.satisfied,
+            'matchedCourses': g.matchedCourses,
+          },
       ],
     };
   },
