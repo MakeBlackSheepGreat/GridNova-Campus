@@ -44,3 +44,11 @@
 - `GridNova-Campus-SWUST-Plugins/spec/README.md` 给出可复制到任意学校/社区仓库的标准：catalog 条目字段、不可变版本目录、manifest/flows/views 白名单、精确 HTTPS 权限、无私有代码/私钥、SemVer 升级与回滚。
 - `spec/schemas/` 提供 manifest/flows/views/proposal/action JSON Schema，`spec/templates/school_plugin.template.json` 使用 `[SCHOOL_*]` 占位符。
 - `tools/validate_repo.py` 仅用 Python 标准库校验：目录/清单/权限/features 与 catalog 一致、附件存在且 sizeBytes/SHA-256 匹配、拒绝提交 signing-key.json；本仓库运行结果为 `OK catalog plugins=1 validated`。
+
+## catalog@2 标准化元数据（2026-12-23）
+
+- 插件仓库目录标准升级为 gridnova-plugin-catalog@2：每个插件条目必填 version（当前插件版本 SemVer）、channel（stable/beta/experimental）、hostRange（插件协议兼容范围，须与 manifest 一致）、supportedAppVersions（基础软件版本范围）与 tags。
+- tags 为 1..12 个不重复小写标签；强制包含归属标签 gridnova.campus.plugin，官方自维护插件可加 gridnova.official。
+- 同一插件 id 在 catalog 只登记一个当前版本，历史版本目录保持不可变用于回滚。
+- 应用端 PluginCatalogEntry 解析这些字段并在商店卡片与安装确认弹窗展示插件版本、渠道、基础软件兼容范围、标签；只要声明 tags 就必须包含归属标签。下载验签后额外比较 catalog.hostRange 与制品 manifest.hostRange，不一致以 CATALOG_HOST_RANGE_MISMATCH 拒绝。
+- 旧目录缺省 tags/hostRange 等字段继续兼容解析；官方仓库 tools/validate_repo.py 严格拒绝缺失或不合规的新提交，并校验单 id 当前版本唯一、SemVer、标签、渠道与清单一致性。

@@ -226,6 +226,9 @@ class _PluginStorePageState extends State<PluginStorePage> {
                 Text(
                   '版本 ${prepared.package.version} · 来自 ${entry.sourceName.isEmpty ? '发现仓库' : entry.sourceName}',
                 ),
+                if (entry.supportedAppVersions.isNotEmpty)
+                  Text('支持基础软件 ${entry.supportedAppVersions}'),
+                if (entry.tags.isNotEmpty) Text('标签：${entry.tags.join(' · ')}'),
                 const SizedBox(height: 8),
                 Text('发布者 ${prepared.publisher.keyId}'),
                 Text(trusted ? '该发布者已被你信任' : '首次信任该发布者：请核对指纹后再确认'),
@@ -431,6 +434,12 @@ class _PluginStorePageState extends State<PluginStorePage> {
     final features = (p['features'] is List)
         ? (p['features'] as List).join(' · ')
         : '';
+    final tags = (p['tags'] is List)
+        ? (p['tags'] as List).whereType<String>().toList()
+        : const <String>[];
+    final hostRange = p['hostRange']?.toString() ?? '';
+    final supportedAppVersions = p['supportedAppVersions']?.toString() ?? '';
+    final channel = p['channel']?.toString() ?? 'stable';
     final privacy = p['privacy'] is Map ? p['privacy'] as Map : const {};
     final size = p['sizeBytes'] is int
         ? '${((p['sizeBytes'] as int) / 1024).toStringAsFixed(1)} KiB'
@@ -480,8 +489,17 @@ class _PluginStorePageState extends State<PluginStorePage> {
             ),
             const SizedBox(height: 10),
             Text(
-              '版本 ${p['version'] ?? '-'} · ${p['functionType'] ?? ''} / ${p['category'] ?? ''}',
+              '插件版本 ${p['version'] ?? '-'} · $channel · ${p['functionType'] ?? ''} / ${p['category'] ?? ''}',
             ),
+            Text(
+              '支持基础软件 ${supportedAppVersions.isEmpty ? '未声明' : supportedAppVersions} · 插件协议 ${hostRange.isEmpty ? '未声明' : hostRange}',
+              style: AppTheme.caption.copyWith(height: 1.5),
+            ),
+            if (tags.isNotEmpty)
+              Text(
+                '标签：${tags.join(' · ')}',
+                style: AppTheme.caption.copyWith(height: 1.5),
+              ),
             Text(
               '安装包 $size · 权限 ${(p['permissions'] is List && (p['permissions'] as List).isEmpty) ? '无' : '需宿主确认'}',
             ),

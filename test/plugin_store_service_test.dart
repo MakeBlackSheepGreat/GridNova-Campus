@@ -289,4 +289,57 @@ void main() {
     expect(PluginCatalogEntry.tryParse({...raw, 'paths': absolute}), isNull);
     expect(good.origins, isNotEmpty);
   });
+
+  test('catalog@2 元数据解析标签/基础软件范围/渠道并拒绝不合规或 hostRange 不一致制品', () async {
+    final package = await _package();
+    final raw = await fixture.publish(package, key);
+    final enriched = {
+      ...raw,
+      'tags': ['gridnova.campus.plugin', 'sync'],
+      'hostRange': '>=1.0.0 <2.0.0',
+      'supportedAppVersions': '>=5.2.0-pre.1 <6.0.0',
+      'channel': 'beta',
+    };
+    final parsed = PluginCatalogEntry.tryParse(enriched)!;
+    expect(parsed.tags, ['gridnova.campus.plugin', 'sync']);
+    expect(parsed.supportedAppVersions, '>=5.2.0-pre.1 <6.0.0');
+    expect(parsed.channel, 'beta');
+    expect(parsed.hostRange, '>=1.0.0 <2.0.0');
+    expect(
+      PluginCatalogEntry.tryParse({
+        ...enriched,
+        'tags': ['Bad Tag'],
+      }),
+      isNull,
+    );
+    expect(
+      PluginCatalogEntry.tryParse({
+        ...enriched,
+        'tags': ['sync'],
+      }),
+      isNull,
+    );
+    expect(
+      PluginCatalogEntry.tryParse({...enriched, 'channel': 'nightly'}),
+      isNull,
+    );
+    expect(
+      PluginCatalogEntry.tryParse({...enriched, 'supportedAppVersions': 3}),
+      isNull,
+    );
+    final mismatch = PluginCatalogEntry.tryParse({
+      ...enriched,
+      'hostRange': '>=2.0.0 <3.0.0',
+    })!;
+    await expectLater(
+      fixture.service.downloadAndVerify(mismatch),
+      throwsA(
+        isA<PluginSdkException>().having(
+          (e) => e.code,
+          'code',
+          'CATALOG_HOST_RANGE_MISMATCH',
+        ),
+      ),
+    );
+  });
 }

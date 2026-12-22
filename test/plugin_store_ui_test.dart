@@ -153,6 +153,10 @@ Future<_UiFixture> _fixtureUi() async {
         'name': '演示商店插件',
         'summary': '合成安装界面测试插件',
         'version': '0.1.0',
+        'channel': 'beta',
+        'hostRange': '>=1.0.0 <2.0.0',
+        'supportedAppVersions': '>=5.2.0-pre.1 <6.0.0',
+        'tags': ['gridnova.campus.plugin', 'tools', 'demo'],
         'functionType': 'page',
         'category': 'tools',
         'sizeBytes': package.bytes.length,
@@ -223,11 +227,22 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('演示商店插件'), findsOneWidget);
+    expect(find.textContaining('插件版本 0.1.0 · beta'), findsOneWidget);
+    expect(find.textContaining('支持基础软件 >=5.2.0-pre.1 <6.0.0'), findsOneWidget);
+    expect(
+      find.textContaining('标签：gridnova.campus.plugin · tools · demo'),
+      findsOneWidget,
+    );
     expect(find.widgetWithText(FilledButton, '安装'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(FilledButton, '安装'));
     await _waitForText(tester, '确认安装 演示商店插件');
     expect(find.text('确认安装 演示商店插件'), findsOneWidget);
+    expect(find.textContaining('支持基础软件 >=5.2.0-pre.1 <6.0.0'), findsWidgets);
+    expect(
+      find.textContaining('标签：gridnova.campus.plugin · tools · demo'),
+      findsWidgets,
+    );
     expect(find.textContaining('首次信任该发布者'), findsOneWidget);
     expect(find.textContaining(fixture.keyId), findsWidgets);
     await tester.tap(find.widgetWithText(TextButton, '取消'));

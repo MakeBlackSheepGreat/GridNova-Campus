@@ -2,9 +2,9 @@
 
 # 格新校园 · GridNova Campus
 
-**面向大学生的本地校园日程与学习管理应用**
+**万物皆插件的新一代大学生课表与校园日程应用**
 
-集中查看课表、成绩、考试与日程。数据加密保存在本机，支持多平台使用。
+原生课表 · 内置 AI Agent · 声明式插件市场 · 本地加密优先 · 多平台
 
 [![Release](https://img.shields.io/github/v/release/MakeBlackSheepGreat/GridNova-Campus?style=flat-square&color=4C8DFF)](https://github.com/MakeBlackSheepGreat/GridNova-Campus/releases)
 [![Flutter](https://img.shields.io/badge/Flutter-3.41.5-02569B?style=flat-square&logo=flutter)](https://flutter.dev)
@@ -17,144 +17,206 @@
 
 ---
 
-## 项目简介
+## 我们想做什么
 
-格新校园将学习安排和校园日程汇集到一个应用中。你可以查看每周课程、跟进考试和成绩、规划空闲时间，也可以管理提醒、导出日历或备份迁移本地数据。
+传统校园 App 把所有学校、所有功能都写进一个越来越臃肿的客户端。格新校园选择另一条路：
 
-应用采用本地优先设计。个人数据存放在设备上的加密保险库中，不依赖项目方服务器账户。连接并同步教务数据时，应用会直接访问你所配置的数据源，认证信息用于对应系统的登录与请求。
+> **课表是原生核心，其余能力尽可能成为插件。**
 
-## 功能一览
+基础应用只维护稳定、通用的课表引擎、本地数据、AI Agent 与插件运行时。学校适配、教务同步、校历规则、校园服务、数据源、AI 工具以及更多个性化能力，都可以由官方或社区以插件形式创造、发布、安装和停用。
+
+你可以只为自己的学校写一个插件，也可以把它发布给其他人；可以扩展课表外观，也可以为 AI Agent 增加新的受控能力。插件让应用持续生长，而不必让核心无限膨胀。
+
+## 当前已实现
 
 | 模块 | 能力 |
 | --- | --- |
-| 课表 | 周视图、课程详情、自定义课程、个人课程别名、课程筛选与显示设置、整学期或单周图片导出 |
-| 学习规划 | 成绩统计、绩点模拟、学分进度、教务培养方案 PDF 解析、考试状态与复习任务 |
-| 日程提醒 | 本地日程、系统日历导入导出、考试和课程提醒 |
-| 时间管理 | 空闲时间查询、考试周安排、调课记录与有限周次规则 |
-| 个性化 | 深浅主题、配色、课表背景、综合页快捷入口和桌面组件 |
-| 数据管理 | 加密备份与迁移、隐私显示控制 |
-| 应用更新 | 自动检查与手动检查新版本；按语言、时区和网络选择 AtomGit / GitHub 更新源；Android 正式版支持应用内下载、校验并交给系统安装 |
-| 多平台 | Android、iOS、Windows、macOS 和 Linux |
+| **原生课表** | 周视图、学期与周次切换、自定义课程、个人调课、冲突角标、课程详情、空闲时间查询、ICS 导入导出、课表图片导出、提醒与桌面组件快照 |
+| **内置 AI Agent（实验）** | BYOK OpenAI 兼容 / Anthropic 模型、任务模式、动态表单、验证码图片挑战、受控工具调用、插件提案创作与宿主签名安装、写回预览与确认 |
+| **插件系统** | 内置插件树、第三方插件发现、SHA-256 与 Ed25519 验签、首次信任发布者、安装/更新/回滚/停用/卸载、子功能声明、插件管理与运行页面 |
+| **声明式认证抓取运行时（进行中）** | flow v2：宿主 Cookie 会话、通用 HTTP 表单/JSON/请求头/重定向、验证码回调、RSA/AES 密码预处理、HTML/JSON/正则提取、断言、`map_records`、中性数据映射与事务写回 |
+| **本地优先** | AES-256-GCM 加密保险库、系统密钥库、明文/加密备份与迁移、旧保险库字段兼容 |
+| **日程与规划** | 本地日程、考试/课程提醒、系统日历导入导出、成绩/绩点/学分等通用统计能力 |
+| **外观与平台** | 主题、配色、字号、动效、玻璃效果、手势；Android、iOS、Windows、macOS、Linux、HarmonyOS |
 
-不同平台的功能支持有所差异，详见[平台说明](docs/PLATFORMS.md)。
+> AI Agent、声明式认证抓取与部分平台能力仍处于实验或持续完善阶段；界面与文档会明确区分“已可用”和“实验/待接入”。
 
-在「课表 → 课表页设置 → 导出课表图片」中，可预览、保存或分享整学期或选中周的 PNG。教师和地点默认隐藏。
+## AI 时代的大学生课表
 
-全量同步时，应用会查找教务系统提供的培养方案 PDF，在本机解析并缓存课程记录。每周轻量同步跳过此项。未提供附件、文件为纯扫描件或表格未能识别时，可在「设置 → 培养方案」查看原因。课程和学分要求以教务原文为准。
+### 1. 内置 AI Agent，而不是外挂聊天框
 
-## 隐私与数据安全
+应用内置原生 Agent 工作台（设置 → AI 助手），支持：
 
-- 本地保险库使用 AES-256-GCM 加密，解密密钥由设备密钥库保管。
-- 项目未提供云账户，也没有项目方的数据同步服务器或遥测服务。
-- 检查更新只读取 AtomGit 或 GitHub 上公开的发行版信息，不上传课表、账号、设备标识或使用统计；可在「设置 → 检查更新」关闭启动时自动检查。
-- 教务同步会连接用户配置的数据源。请仅在你信任的网络和设备上登录。
-- 卸载应用、重置设备或更换设备可能导致原设备密钥不可用。请提前使用应用的加密迁移功能保存副本，并妥善保管迁移口令。
-- 加密备份文件与迁移口令应分开保存。遗失口令可能未能恢复备份内容。
+- **BYOK 模型**：OpenAI 兼容接口或 Anthropic；密钥只保存在本机，不进入日志、插件包或会话轨迹。
+- **内置 skills 与 JSON 结构化文件**：`plugin_author`、`plugin_install`、`campus_actions`，指导 Agent 生成符合标准的声明式插件。
+- **插件自主安装闭环**：Agent 输出 `{manifest, flows, views}` 提案 → 宿主校验 → 本地发布者密钥签名 → 安装并启用 → 调用插件声明动作。
+- **受控校园动作**：查询课表、单次/持续调课、修改课程时间、查询/添加本地日程。只有当前启用插件声明的动作才会暴露给 Agent。
+- **安全边界**：Agent 没有任意文件、Shell、进程或系统命令能力；网页、插件返回值和工具输出全部视为不可信数据；带权限插件默认需要宿主用户确认。
 
-## 下载与安装
+### 2. 数据写回先预览、再确认
 
-前往 [GitHub Releases](https://github.com/MakeBlackSheepGreat/GridNova-Campus/releases/latest) 或 [AtomGit 发行版](https://atomgit.com/MakeBlackSheepGreat/GridNova-Campus/releases) 下载最新发行版。Android 手机通常选择 `android-arm64-v8a.apk`。
+声明式插件运行或 Agent 写操作先生成可核对的结果：
 
-应用内可在「设置 → 检查更新」手动检查，正式构建也会在启动后自动检查。中国网络环境优先从 AtomGit 发行版获取更新，国际网络环境优先使用 GitHub；综合判定不合适时可以在更新页手动切换更新源。Android 正式版下载并校验 APK 后会打开系统安装界面；桌面端和 iOS 打开对应发行版页面。
+1. 用户确认权限范围与精确 HTTPS origins；
+2. 动态表单收集插件所需信息，验证码以图片挑战交给宿主；
+3. 运行后先生成课程/时段/成绩/考试的新增与更新预览；
+4. 用户显式确认后才事务式写入本地保险库；保存失败自动回滚；
+5. 过期预览、未确认提交、未知参数和越权请求会被宿主拒绝。
 
-| 平台 | 发行包 | 说明 |
-| --- | --- | --- |
-| Android | `*-android-arm64-v8a.apk` | 推荐用于大多数较新的手机和平板 |
-| Android | `*-android-armeabi-v7a.apk` | 适用于 32 位 ARM 设备 |
-| Android | `*-android-x86_64.apk` | 适用于 x86_64 模拟器或设备 |
-| Android | `*-android-universal.apk` | 通用包，体积较大，适合不确定设备架构时使用 |
-| iOS | `*-ios-unsigned.ipa` | 未签名构建，安装到设备前需要自行签名 |
-| Windows | `*-windows-x64.zip` | 解压后运行 `gridnova_campus.exe` |
-| Linux | `*-linux-x64.tar.gz` | 解压后运行 `bundle/gridnova_campus` |
-| macOS | `*-macos.zip` | 首次打开可能需要在系统隐私与安全设置中确认 |
+### 3. 社区可以持续为课表增加能力
 
-需要记录下载文件的 SHA-256 时，可在 Linux 或 macOS 上运行：
+未来你可以通过插件为格新校园增加：更多学校的教务适配、校历与节假日、考试/成绩视图、空闲时间规划、AI 工具、主题与组件等。基础软件保持学校无关，校本知识留在独立插件仓库中。
 
-```bash
-sha256sum <下载的文件>
+## 万物皆插件：架构
+
+```text
+┌────────────────────────────────────────────────────────────┐
+│                      GridNova Campus                       │
+│  原生课表 · 日程提醒 · AI Agent 工作台 · 插件市场/管理 UI      │
+├────────────────────────────────────────────────────────────┤
+│ 插件内核 / 槽位 / 生命周期 / 命令 / 权限 / 开关               │
+├──────────────────────────────┬─────────────────────────────┤
+│ 原生内置插件                  │ 第三方声明式插件              │
+│ 课表、提醒、外观、更新…        │ .gnplugin = manifest + flows  │
+│ Dart 实现，随应用编译          │ + views 纯 JSON，经签名安装    │
+├──────────────────────────────┴─────────────────────────────┤
+│ 加密保险库 · 通用课表/成绩模型 · AI 动作桥 · flow v2 运行时    │
+└────────────────────────────────────────────────────────────┘
 ```
 
-首次使用时，可在应用中按提示添加数据源并完成登录。数据源的网络可达性、认证方式和可提供的数据范围取决于对应服务。
+- **薄主干**：只保留通用数据模型、保险库、课表/日程、插件生命周期、AI 安全边界与声明式运行时。
+- **原生内置插件**：课表、学习组织/提醒、外观与交互、应用更新等由插件树装配；原生课表始终可用，不依赖网络或账号。
+- **第三方声明式插件**：`.gnplugin` 只包含清单、流程和视图 JSON，不含任意原生代码；支持 Ed25519 签名、摘要校验、权限声明、依赖检查、更新与回滚。
+- **学校无关**：学校名称、域名、认证规则和教务抓取属于独立插件仓库，不进入基础应用核心。
 
-## 开发与构建
+## 插件市场与仓库标准
 
-### 环境要求
+插件仓库采用 `gridnova-plugin-catalog@2` 标准，防止不同作者各自发明不兼容字段：
 
-- Flutter 3.41.5，Dart 3.11 或兼容版本
-- Android 构建需要 Android SDK 与 JDK 17–24
-- 其他目标平台需要对应平台的 Flutter 构建工具
+### 每个插件条目的标准元数据
 
-### 常用命令
+| 字段 | 说明 |
+| --- | --- |
+| `id` | 稳定反向域名标识，至少三段小写，例如 `org.example.timetable` |
+| `name` / `summary` / `description` | 面向用户的中文名称、短摘要与详细说明 |
+| `version` | **当前插件版本**，SemVer；必须与 manifest 及签名制品一致 |
+| `channel` | 发布渠道：`stable` / `beta` / `experimental` |
+| `hostRange` | 支持的**插件协议/宿主契约版本范围**，必须与 manifest 一致 |
+| `supportedAppVersions` | 支持的**格新校园基础软件版本范围**，例如 `>=5.2.0-pre.1 <6.0.0` |
+| `tags` | 1..12 个标准化小写标签；用于检索、归属和分类 |
+| `functionType` / `category` | 功能类型与所属分类 |
+| `features` | 面向用户的子功能列表；未接入能力必须标注“待接入” |
+| `permissions` / `privacy` | 最小权限、精确 HTTPS origins 与隐私声明 |
+| `paths` / `sizeBytes` / `sha256` / `publisherKeyId` | 制品、签名、发布者与完整性校验信息 |
+
+### 标签约定
+
+- 标签格式：小写字母/数字开头，可含 `. _ -`，最多 32 字符；同一插件不重复，最多 12 个。
+- **`gridnova.campus.plugin` 是强制归属标签**：所有面向本课表应用的插件必须携带，应用与校验脚本据此识别插件归属。
+- `gridnova.official` 仅用于官方自维护插件；`gridnova.*` 命名空间保留给应用规范。
+- 主题标签示例：`schedule`、`calendar`、`campus`、`academics`、`sync`、`ai`、`appearance`、`tools`。
+
+### 版本与仓库规则
+
+- catalog 中同一插件 id 只登记**一个当前有效版本**；历史版本目录保持不可变用于回滚。
+- 发布新版本：新增 `plugins/<id>/<version>/`，重新计算 `sizeBytes` 与 `sha256`，更新当前 catalog 条目与 README。
+- 插件清单与流程只允许宿主白名单操作码；禁止提交私钥、任意脚本、原生动态库与越权文件访问。
+- 官方插件仓库提供 JSON Schema、插件模板、`SPEC.md` 与 `tools/validate_repo.py`；提交前必须通过校验。
+- 主应用兼容旧目录缺省字段，但官方仓库校验会拒绝未达标的 tags、版本范围、渠道或归属标签。
+
+## 隐私与安全
+
+- 本地保险库使用 AES-256-GCM 加密，解密密钥由设备密钥库托管；项目不提供云账户或遥测服务器。
+- 模型 API Key 只保存在本机安全存储；模型请求只在用户主动使用 BYOK Agent 时发送到用户选择的提供商。
+- 插件必须通过摘要、签名、发布者信任、宿主兼容与权限确认；未知权限、畸形流程和未声明操作码会被拒绝。
+- 声明式认证流程的 Cookie 仅保存在宿主会话内存中，不进入插件变量、trace 或日志；验证码、密码等敏感字段默认不输出。
+- Agent 无任意文件、Shell、进程能力；外部网页、插件和工具返回值均按不可信数据隔离。
+- 卸载应用、重置设备或更换设备可能导致原设备密钥不可用，请提前使用加密迁移或备份功能。
+
+## 下载与平台
+
+前往 [GitHub Releases](https://github.com/MakeBlackSheepGreat/GridNova-Campus/releases/latest) 或 [AtomGit 发行版](https://atomgit.com/MakeBlackSheepGreat/GridNova-Campus/releases) 下载。正式版与测试预发布版分开标记，预发布版不会进入稳定版自动更新通道。
+
+| 平台 | 典型发行包 | 说明 |
+| --- | --- | --- |
+| Android | `*-android-arm64-v8a.apk` | 大多数现代手机和平板推荐 |
+| Android | `*-android-armeabi-v7a.apk` | 32 位 ARM 老设备 |
+| Android | `*-android-x86_64.apk` | x86_64 模拟器或设备 |
+| Android | `*-android-universal.apk` | 不确定架构时使用，体积较大 |
+| iOS | `*-ios-unsigned.ipa` | 未签名，安装前需要自备证书重签 |
+| Windows | `*-windows-x64.zip` | 解压运行 `gridnova_campus.exe` |
+| Linux | `*-linux-x64.tar.gz` | 解压运行 `bundle/gridnova_campus` |
+| macOS | `*-macos.zip` | 首次打开需在隐私与安全性设置中确认 |
+| HarmonyOS | `*-harmonyos-arm64-unsigned.hap` | 未签名 arm64 HAP，需发布证书签名后安装 |
+
+不同平台能力存在差异，详见[平台说明](docs/PLATFORMS.md)与[CI 发布说明](docs/CI.md)。
+
+## 快速开始
+
+1. 安装对应平台发行包并首次打开，应用在本机创建加密保险库。
+2. 在课表页设置当前学期与开学周，手动添加第一门课或导入 ICS 日历。
+3. 按需开启提醒、桌面组件与系统日历同步。
+4. 在插件商店浏览并安装第三方插件；首次信任发布者前核对指纹、权限与来源。
+5. 在设置 → AI 助手配置 BYOK 模型与技能，先使用只读查询，再按需允许插件安装或写操作。
+
+## 开发
 
 ```bash
 flutter pub get
-flutter analyze
-flutter test --reporter expanded
+flutter analyze --no-pub
+flutter test --no-pub
+dart format --output=none --set-exit-if-changed lib test integration_test
 flutter build apk --release --target-platform android-arm64
 ```
 
-更多构建步骤、签名说明与平台限制见[构建说明](docs/BUILD_NOTES.md)和[平台支持表](docs/PLATFORMS.md)。
-
-## 自动构建与发布
-
-- 向 `main` 推送提交会触发多平台 Release 工作流，构建并保存 CI 产物。
-- 推送 `v*` 格式的版本标签会运行检查与多平台构建，检查通过后创建 GitHub Release，并把同一发行版说明和附件同步到 AtomGit Release（需要 `ATOMGIT_TOKEN` Secret）。
-- `codex/**` 分支会运行分析、测试和 Android Debug 构建。
-
-工作流详情见 [GitHub Actions 发布说明](docs/CI.md)。
-
-## 项目结构
+主要目录：
 
 ```text
 lib/
-├── auth/       数据源认证
-├── core/       时间、学期等核心规则
-├── data/       数据模型、加密保险库与仓储
-├── fetch/      数据源适配和解析
-├── net/        网络会话与协议工具
-├── platform/   Android 等平台能力桥接
-├── school/     校历和课程规则数据
-├── sync/       同步、恢复和组件数据投影
-└── ui/         页面、状态与界面组件
-
-android/        Android 原生能力与桌面组件
-docs/           架构、构建、平台和验收文档
-integration_test/ 设备端集成测试
-test/           单元与界面测试
+├── core/                 时间、学期、应用版本等通用核心
+├── data/                 模型、Repository、加密保险库、空闲时间、ICS、课表图片
+├── sync/                 提醒、系统日历、组件快照与变更检查点
+├── platform/             原生平台桥接
+├── plugins/
+│   ├── agent/            BYOK 模型适配、Agent 循环、安全管线、动作桥、插件安装器、skills
+│   ├── marketplace/      发现源、受信安装、更新/回滚、商店服务
+│   ├── runtime/          插件清单、声明式 flow v1/v2、会话 HTTP、导入映射、Runner、运行页面
+│   ├── sdk/              .gnplugin 打包/验签/来源传输
+│   ├── modules/          原生内置插件（课表、提醒、外观、更新、调试）
+│   └── contracts/        宿主与插件契约
+└── ui/                   课表、日程、设置、插件市场、Agent 工作台等界面
+assets/agent/             内置 skills、JSON Schema 与模板
+android/ ios/ ohos/ windows/ linux/ macos/  各平台工程
+test/ integration_test/  单元、界面、合成回环与设备测试
+docs/                    架构、插件、Agent、安全、构建与验收文档
 ```
 
 ## 文档
 
 | 文档 | 内容 |
 | --- | --- |
-| [架构说明](docs/ARCHITECTURE.md) | 模块分层与关键设计 |
-| [数据源适配](docs/ADAPTERS.md) | 数据源适配器和解析记录 |
-| [认证流程](docs/AUTH.md) | 数据源认证实现说明 |
-| [构建说明](docs/BUILD_NOTES.md) | 开发环境和构建步骤 |
-| [平台支持](docs/PLATFORMS.md) | 各平台能力与限制 |
-| [CI 与发布](docs/CI.md) | GitHub Actions 和发版流程 |
-| [应用更新](docs/UPDATES.md) | 更新源判定、下载校验、平台差异与隐私说明 |
-| [插件化架构](docs/PLUGIN_ARCHITECTURE.md) | 已有插件内核与目标宿主边界 |
-| [重构总计划](docs/plans/README.md) | 插件市场、AI 插件设计、内置浏览器与鸿蒙适配的阶段和验收门 |
-| [架构决策与威胁模型](docs/adr/README.md) | 外部插件运行时、清单协议、ArkWeb 实测与安全边界 |
-| [插件 SDK 与发布来源](docs/PLUGIN_SDK.md) | 声明式插件确定性打包、Ed25519 签名、CLI 与仓库链接规范 |
-| [插件市场本地核心](docs/PLUGIN_MARKETPLACE.md) | 受信安装、依赖、更新回滚、启停与数据保留（P5 离线检查点） |
-| [Agent 运行时](docs/AGENT_RUNTIME.md) | BYOK 模型适配、预算循环与只读工具边界（P6 离线检查点） |
-| [数据升级兼容约束](docs/DATA_COMPATIBILITY.md) | 旧版保险库、设置、密钥与插件数据升级不丢失的门禁和回归 |
-| [Agent 安全钩子](docs/AGENT_SECURITY.md) | 固定提示词预设、违法内容闸门、脱敏与工具数据隔离（P7 检查点） |
-| [PTC 沙箱](docs/PTC_SANDBOX.md) | 受限 JSON 指令程序、只读工具执行、预算取消与脱敏基础（P9 检查点） |
-| [浏览器配置与受控 CDP 基础](docs/BROWSER_CDP.md) | 离线 BrowserProfile 与仅回环 WebSocket CDP 客户端（P8 检查点） |
-| [更新日志](changelog/README.md) | 各发行版本的变化 |
+| [插件化架构](docs/PLUGIN_ARCHITECTURE.md) | 插件内核、槽位、宿主边界与目标架构 |
+| [插件 SDK](docs/PLUGIN_SDK.md) | `.gnplugin` 格式、Ed25519 签名、CLI 与来源规范 |
+| [插件市场](docs/PLUGIN_MARKETPLACE.md) | 发现源、验签安装、信任、更新、回滚与仓库标准 |
+| [声明式 flow v2](docs/PLUGIN_RUNTIME_V2.md) | 会话 HTTP、验证码、密码预处理、提取断言、数据映射、Runner 与运行页 |
+| [Agent 运行时](docs/AGENT_RUNTIME.md) | BYOK 模型适配、技能资产、动作桥、插件安装与工作台 |
+| [Agent 安全](docs/AGENT_SECURITY.md) | 固定提示词预设、不可信数据隔离、写动作与权限边界 |
+| [CI 与发布](docs/CI.md) | 多平台构建、预发布、GitHub Release 与 AtomGit 同步 |
+| [应用更新](docs/UPDATES.md) | 更新源、校验、平台差异与预发布隔离 |
+| [平台支持](docs/PLATFORMS.md) | Android/iOS/桌面/HarmonyOS 能力差异 |
+| [数据兼容](docs/DATA_COMPATIBILITY.md) | 旧保险库、设置与插件数据升级门禁 |
+| [总计划](docs/plans/README.md) | 插件生态、AI Agent、声明式运行时与发布演进记录 |
 
-## 贡献
+## 参与贡献
 
-欢迎通过 [Issues](https://github.com/MakeBlackSheepGreat/GridNova-Campus/issues) 报告问题或提交建议，也欢迎提交 Pull Request。提交前请运行静态分析和相关测试。
-
-请勿提交真实账号、密码、Cookie、验证码、个人课程截图或含个人信息的备份文件。调试快照也可能含课程和成绩等个人内容，分享前请先检查并脱敏。
+- 基础软件、AI Agent、原生课表与声明式运行时的改进提交到本仓库。
+- 学校适配、校历规则、教务认证抓取、校园服务等放入独立插件仓库，以标准 `.gnplugin` 发布。
+- 提交插件前运行仓库 `tools/validate_repo.py`，确保 catalog@2 元数据、标签、版本、权限、摘要与签名完整。
+- 请勿提交真实账号、密码、Cookie、验证码、个人课表/成绩、私有截图或签名私钥。
 
 ## 免责声明
 
-本项目为独立开发的非官方软件，与任何学校、教务机构或教育服务提供方均无隶属关系。项目不代表相关机构的观点，也不保证第三方数据源持续可用或数据始终完整准确。请遵守数据源服务条款和所在地适用规定，并自行核对重要学业信息。
+本项目为独立开发的开源软件，与任何学校、教务机构或第三方服务提供方无隶属关系。第三方插件和教务数据源的可用性、准确性与合规性由相应作者和使用者负责；请遵守所在地规定与数据源服务条款，重要学业信息以学校正式系统为准。
 
 ## 许可
 
@@ -162,8 +224,8 @@ test/           单元与界面测试
 
 <div align="center">
 
-**Made by [LiteBlackSheep](https://github.com/MakeBlackSheepGreat)**
+**万物皆插件，让每个人都能为自己的课表创造能力。**
 
-如果这个项目对你有帮助，欢迎点 ⭐ 支持。
+Made by [LiteBlackSheep](https://github.com/MakeBlackSheepGreat) · 如果这个项目对你有帮助，欢迎点 ⭐ 支持。
 
 </div>

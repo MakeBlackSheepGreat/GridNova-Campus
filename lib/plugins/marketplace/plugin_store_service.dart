@@ -99,6 +99,10 @@ class PluginCatalogEntry {
     required this.publisherPath,
     required this.origins,
     required this.sourceName,
+    this.tags = const [],
+    this.hostRange = '',
+    this.supportedAppVersions = '',
+    this.channel = 'stable',
   });
   final String id;
   final String version;
@@ -113,6 +117,16 @@ class PluginCatalogEntry {
   final String publisherPath;
   final List<CatalogOrigin> origins;
   final String sourceName;
+
+  /// 标准化发现元数据：标签用于检索/归属，hostRange 为插件协议兼容范围，
+  /// supportedAppVersions 为应用版本范围声明，channel 为 stable/beta/experimental。
+  final List<String> tags;
+  final String hostRange;
+  final String supportedAppVersions;
+  final String channel;
+
+  static bool isStandardTag(String tag) =>
+      RegExp(r'^[a-z0-9][a-z0-9._-]{0,31}$').hasMatch(tag);
 
   static String _relativePath(Object? raw, String field) {
     if (raw is! String || raw.isEmpty || raw.length > 256) {
@@ -165,6 +179,39 @@ class PluginCatalogEntry {
             if (p is String) p,
       ];
       final size = raw['sizeBytes'];
+      final rawTags = raw['tags'];
+      final tags = <String>[];
+      if (rawTags != null) {
+        if (rawTags is! List || rawTags.length > 12) return null;
+        for (final item in rawTags) {
+          if (item is! String || !isStandardTag(item) || tags.contains(item)) {
+            return null;
+          }
+          tags.add(item);
+        }
+        // 只要声明了标签，就必须带应用归属标签；缺省 tags 仅兼容旧目录。
+        if (!tags.contains('gridnova.campus.plugin')) return null;
+      }
+      final hostRange = raw['hostRange'];
+      if (hostRange != null &&
+          (hostRange is! String ||
+              hostRange.isEmpty ||
+              hostRange.length > 80)) {
+        return null;
+      }
+      final supportedAppVersions = raw['supportedAppVersions'];
+      if (supportedAppVersions != null &&
+          (supportedAppVersions is! String ||
+              supportedAppVersions.isEmpty ||
+              supportedAppVersions.length > 80)) {
+        return null;
+      }
+      final channel = raw['channel'];
+      if (channel != null && channel is! String ||
+          channel != null &&
+              !const {'stable', 'beta', 'experimental'}.contains(channel)) {
+        return null;
+      }
       return PluginCatalogEntry(
         id: id,
         version: version,
@@ -180,6 +227,10 @@ class PluginCatalogEntry {
         publisherPath: _relativePath(paths['publisher'], 'publisher'),
         origins: List.unmodifiable(origins),
         sourceName: raw['_sourceName']?.toString() ?? '',
+        tags: List.unmodifiable(tags),
+        hostRange: hostRange as String? ?? '',
+        supportedAppVersions: supportedAppVersions as String? ?? '',
+        channel: channel as String? ?? 'stable',
       );
     } catch (_) {
       return null;
@@ -366,6 +417,12 @@ class PluginStoreService {
       throw const PluginSdkException(
         'ARTIFACT_IDENTITY_MISMATCH',
         '制品身份与目录登记不一致',
+      );
+    }
+    if (entry.hostRange.isNotEmpty && package.hostRange != entry.hostRange) {
+      throw const PluginSdkException(
+        'CATALOG_HOST_RANGE_MISMATCH',
+        '目录声明的支持基础版本与制品清单不一致',
       );
     }
     final signatureDoc = await _transport.get(
