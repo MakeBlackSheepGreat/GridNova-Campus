@@ -73,3 +73,11 @@ AgentLoop.run(config,userInput,tools,budget,cancellation)
 - JSON schema/模板：`plugin_manifest`、`plugin_flows`、`plugin_views`、`plugin_proposal`、`plugin_action`、`agent_action`、`agent_action_response` 与 `school_plugin.template.json`；模板用 `[SCHOOL_*]` 占位符保持多学校通用，无任何学校硬编码。
 - `BuiltinAgentAssets.validateCatalog()` 是资产完整性门禁：全部 skills、引用 schema 与模板必须存在且为合法 JSON；测试见 `test/agent_skills_test.dart`。
 - 当前已完成资产层与宿主固定预设（`plugin_authoring` / `plugin_install` / `campus_actions`）；动作执行桥、插件自主安装服务和原生工作台将在后续轮次接入。
+
+## 插件声明动作桥（2026-12-22 第2轮）
+
+- `lib/plugins/agent/agent_actions.dart`：`AgentActionSpec` + `AgentActionTool`，支持 ToolDefinition `mutatesState` 标记和 JSON Schema 参数严格校验（object/string/integer/boolean/array、required、enum、上下限、additionalProperties=false 等），不通过抛 `TOOL_ARGUMENT_INVALID`。
+- `lib/plugins/modules/timetable_plugin.dart` 声明 3 个动作：`timetable.list_sessions`（只读）、`timetable.adjust_session`（单次/持续调课）、`timetable.update_course_time`（固定时间修改）。
+- `lib/plugins/modules/study_organizer_plugin.dart` 声明 `calendar.list_events`（只读）与 `calendar.add_event`（写本地日历）。这些动作通过插件 `Slots.aiTool` 贡献，插件停用后立即从 Agent 注册表撤下。
+- `lib/plugins/agent/campus_agent_actions.dart`：`CampusAgentActionBridge` 只收集当前启用插件声明且宿主有受控处理器的动作，并映射到真实 AppState 方法；`AppState.adjustSession` 改为返回 bool 便于动作报告真实成功/失败。
+- 测试 `test/campus_agent_actions_test.dart` 覆盖停用撤下、查询课表、单次调课/固定修改写回、添加/查询日程、缺字段/未知字段/非法时间拒绝（4 条通过）。

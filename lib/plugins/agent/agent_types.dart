@@ -1,7 +1,7 @@
-/// BYOK Agent 基础循环的规范化模型、只读工具与预算结果类型。
+/// BYOK Agent 基础循环的规范化模型、受控工具与预算结果类型。
 ///
 /// 该库刻意不导入 dart:io、进程或文件 API；Agent 只能调用宿主显式
-/// 注册的只读工具，资源写入与安装属于宿主其他流程。
+/// 注册的读工具与插件声明动作，所有写副作用由宿主执行并受安全管线约束。
 library;
 
 import 'dart:async';
@@ -63,31 +63,40 @@ class AgentToolDefinition {
     required this.name,
     required this.description,
     required this.inputSchema,
+    this.mutatesState = false,
   });
   final String name;
   final String description;
   final Map<String, Object?> inputSchema;
 
+  /// 是否会修改用户数据。写动作仍必须由宿主插件注册并经过安全管线授权。
+  final bool mutatesState;
+
   Map<String, Object?> toJson() => {
     'name': name,
     'description': description,
     'inputSchema': inputSchema,
+    if (mutatesState) 'mutatesState': true,
   };
 }
 
-/// 唯一可注册的工具接口：语义上只读，无文件、Shell、安装或进程入口。
-abstract interface class ReadOnlyAgentTool {
+/// 宿主可注册的受控工具：没有任意文件、Shell、安装或进程入口。
+/// 读工具使用 [ReadOnlyAgentTool]；写动作通过插件声明与宿主动作桥提供。
+abstract interface class AgentTool {
   AgentToolDefinition get definition;
   Future<Object?> call(Map<String, Object?> arguments);
 }
 
+/// 只读工具语义标记；实现必须没有用户数据写副作用。
+abstract interface class ReadOnlyAgentTool implements AgentTool {}
+
 class AgentToolRegistry {
   AgentToolRegistry._(this._tools);
 
-  final Map<String, ReadOnlyAgentTool> _tools;
+  final Map<String, AgentTool> _tools;
 
-  factory AgentToolRegistry.fromTools(Iterable<ReadOnlyAgentTool> tools) {
-    final map = <String, ReadOnlyAgentTool>{};
+  factory AgentToolRegistry.fromTools(Iterable<AgentTool> tools) {
+    final map = <String, AgentTool>{};
     final namePattern = RegExp(r'^[a-z][a-zA-Z0-9_.-]{0,63}$');
     for (final tool in tools) {
       final name = tool.definition.name;
@@ -103,7 +112,7 @@ class AgentToolRegistry {
 
   List<AgentToolDefinition> get definitions =>
       List.unmodifiable(_tools.values.map((tool) => tool.definition));
-  ReadOnlyAgentTool? operator [](String name) => _tools[name];
+  AgentTool? operator [](String name) => _tools[name];
   bool contains(String name) => _tools.containsKey(name);
   int get length => _tools.length;
 }

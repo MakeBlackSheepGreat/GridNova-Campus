@@ -10,7 +10,7 @@ void main() {
     expect(old.pluginMarketConfig, '{}');
     final config = PluginMarketplaceConfig.decode(old.pluginMarketConfig);
     expect(config.repositories.map((r) => r.id), ['official-atomgit']);
-    expect(config.repositories.single.name, '官方社区源（AtomGit）');
+    expect(config.repositories.single.name, '西南科技大学插件市场');
     expect(config.repositories.single.catalogUrl, contains('api.atomgit.com'));
     expect(config.repositories.every((r) => r.enabled), isTrue);
     expect(config.autoCheckEnabled, isTrue);
@@ -94,7 +94,7 @@ void main() {
       'official-atomgit',
       'custom-1',
     ]);
-    expect(config.repositories.first.name, '官方社区源（AtomGit）');
+    expect(config.repositories.first.name, '西南科技大学插件市场');
     expect(config.repositories.first.catalogUrl, contains('api.atomgit.com'));
     expect(config.repositories.last.name, '社区扩展源');
   });

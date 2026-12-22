@@ -1,4 +1,4 @@
-/// 学习组织插件：仅保留通用提醒设置入口；培养方案由第三方校本插件提供。
+/// 学习组织插件：通用提醒设置入口，并声明日历事件的受控 Agent 动作。
 library;
 
 import 'package:flutter/material.dart';
@@ -6,10 +6,53 @@ import 'package:provider/provider.dart';
 import '../../ui/notification_page.dart';
 import '../../ui/state/app_state.dart';
 import '../../ui/widgets/settings_kit.dart';
+import '../agent/agent_actions.dart';
 import '../plugin_kernel.dart';
 import '../ui_contracts.dart';
 
 const String studyReminderPluginId = 'studyOrganizer.reminder';
+
+const List<AgentActionSpec> studyOrganizerAgentActions = [
+  AgentActionSpec(
+    name: 'calendar.list_events',
+    title: '查询日程',
+    description: '列出本地日历事件；可按 ISO-8601 起止时间过滤，返回 id、标题、起止、地点与提醒分钟数。',
+    ownerPluginId: studyReminderPluginId,
+    mutatesState: false,
+    inputSchema: {
+      'type': 'object',
+      'additionalProperties': false,
+      'properties': {
+        'from': {'type': 'string', 'maxLength': 40},
+        'to': {'type': 'string', 'maxLength': 40},
+      },
+    },
+  ),
+  AgentActionSpec(
+    name: 'calendar.add_event',
+    title: '添加日程',
+    description: '在本地日历新建一条日程；时间使用带时区的 ISO-8601，endAt 必须晚于 startAt。',
+    ownerPluginId: studyReminderPluginId,
+    mutatesState: true,
+    inputSchema: {
+      'type': 'object',
+      'additionalProperties': false,
+      'required': ['title', 'startAt', 'endAt'],
+      'properties': {
+        'title': {'type': 'string', 'minLength': 1, 'maxLength': 100},
+        'startAt': {'type': 'string', 'minLength': 10, 'maxLength': 40},
+        'endAt': {'type': 'string', 'minLength': 10, 'maxLength': 40},
+        'location': {'type': 'string', 'maxLength': 80},
+        'remindBeforeMinutes': {
+          'type': 'integer',
+          'minimum': 0,
+          'maximum': 10080,
+        },
+      },
+    },
+  ),
+];
+
 void installStudyOrganizerPlugin(PluginInstaller i) {
   switch (i.pluginId) {
     case studyReminderPluginId:
@@ -32,5 +75,8 @@ void installStudyOrganizerPlugin(PluginInstaller i) {
           },
         ),
       );
+      for (final action in studyOrganizerAgentActions) {
+        i.contribute(Slots.aiTool, action);
+      }
   }
 }

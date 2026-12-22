@@ -2,6 +2,9 @@
 ///
 /// 插件发布以 GitHub 为主仓库、AtomGit 自动同步；用户端只默认展示 AtomGit 单源。
 /// 旧版本保存的双官方源配置会在解码时自动收敛为 AtomGit 单源。
+///
+/// 2026-12-22 临时测试策略：默认展示一个内置的「西南科技大学插件市场」AtomGit 源，
+/// 方便当前测试；后续移除此默认预置即可恢复通用空市场/用户自配置。
 library;
 
 import 'dart:convert';
@@ -38,7 +41,7 @@ class PluginMarketplaceConfig {
   final DateTime? lastCheckedAt;
   static const officialAtomgit = PluginDiscoveryRepository(
     id: 'official-atomgit',
-    name: '官方社区源（AtomGit）',
+    name: '西南科技大学插件市场',
     catalogUrl:
         'https://api.atomgit.com/api/v5/repos/MakeBlackSheepGreat/GridNova-Campus-SWUST-Plugins/raw/catalog.json?ref=main',
   );

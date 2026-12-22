@@ -855,7 +855,7 @@ class AppState extends ChangeNotifier {
   ///
   /// [onlyThisWeek] 为 true 时只影响 [week] 这一周，为 false 时该周
   /// 及之后都按新时间。
-  Future<void> adjustSession({
+  Future<bool> adjustSession({
     required CourseSession session,
     required int week,
     required bool onlyThisWeek,
@@ -867,7 +867,14 @@ class AppState extends ChangeNotifier {
   }) async {
     final repo = _repository;
     final sem = semester;
-    if (repo == null || sem == null) return;
+    if (repo == null || sem == null) return false;
+    if (weekday < 1 ||
+        weekday > 7 ||
+        startSlot < 1 ||
+        endSlot < startSlot ||
+        endSlot > schedule.slotCount) {
+      return false;
+    }
     final doc = repo.document;
 
     // 键里用 slotKey（不含 weeks），同步重建后仍能对上。
@@ -882,9 +889,11 @@ class AppState extends ChangeNotifier {
     final originals = repo
         .sessionsOf(sem.id)
         .where((s) => s.adjustedFrom == null && s.slotKey == source);
-    if (repeatThroughWeek != null &&
-        (repeatThroughWeek < week || repeatThroughWeek > sem.totalWeeks)) {
-      return;
+    if (week < 1 ||
+        week > sem.totalWeeks ||
+        (repeatThroughWeek != null &&
+            (repeatThroughWeek < week || repeatThroughWeek > sem.totalWeeks))) {
+      return false;
     }
     final weeks = <int>{
       for (
@@ -894,7 +903,7 @@ class AppState extends ChangeNotifier {
       )
         if (repeatThroughWeek != null || originals.any((s) => s.inWeek(w))) w,
     };
-    if (weeks.isEmpty) return;
+    if (weeks.isEmpty) return false;
 
     final previousSessions = List<CourseSession>.of(doc.sessions);
     final previousHistory = List<AdjustmentHistoryEntry>.of(
@@ -968,11 +977,12 @@ class AppState extends ChangeNotifier {
       repo.invalidateIndex();
       _repository = Repository(doc);
       notifyListeners();
-      return;
+      return false;
     }
     await rescheduleReminders();
     await _refreshCalendar();
     notifyListeners();
+    return true;
   }
 
   /// 调课记录的原时间，用于在详情里说明「这节是从哪调来的」。
