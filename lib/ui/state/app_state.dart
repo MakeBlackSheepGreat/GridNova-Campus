@@ -54,6 +54,8 @@ part 'app_state_ui_getters_part.dart';
 part 'app_state_lifecycle_part.dart';
 part 'app_state_backup_part.dart';
 part 'app_state_adjustments_part.dart';
+part 'app_state_mcp_part.dart';
+part 'app_state_semester_part.dart';
 
 class AppState extends ChangeNotifier {
   final ScheduleUiState _scheduleUi = ScheduleUiState();
@@ -381,47 +383,6 @@ class AppState extends ChangeNotifier {
   /// 当前设置。没有库时给一份默认值，界面不用到处判空。
   AppSettings get settings =>
       _repository?.document.settings ?? const AppSettings();
-
-  // ───────────────────────────────────────────────────────────
-  // MCP（把日程能力外接给应用外的 AI）
-  // ───────────────────────────────────────────────────────────
-
-  /// 启动 MCP 服务。
-  ///
-  /// 数据读写直接走当前的 Repository——外部 AI 建完日程，
-  /// 这边的界面立刻能看到，不用重新同步。
-  Future<McpSession?> startMcp({int port = 8765, bool lan = false}) async {
-    final repo = _repository;
-    if (repo == null) return null;
-    return McpHost.instance.start(
-      port: port,
-      lan: lan,
-      buildServer: () => CalendarMcpServer(
-        repository: () => repo,
-        schedule: () => repo.document.settings.schedule,
-        onChanged: () async {
-          notifyListeners();
-          await _vault?.save();
-          await rescheduleReminders();
-        },
-      ),
-    );
-  }
-
-  Future<void> stopMcp() async {
-    await McpHost.instance.stop();
-    notifyListeners();
-  }
-
-  /// 普通链接默认打开方式：builtIn（默认）或 external。
-  String get browserOpenMode =>
-      _repository?.document.settings.browserOpenMode ?? 'builtIn';
-
-  Future<bool> setBrowserOpenMode(String mode) async {
-    if (mode != 'builtIn' && mode != 'external') return false;
-    await updateInteraction(browserOpenMode: mode);
-    return browserOpenMode == mode;
-  }
 
   /// 长按 AI 球是否直接开始语音输入。
   /// 本地调课记录的来源标识。
@@ -861,62 +822,6 @@ class AppState extends ChangeNotifier {
     final today = _semesterOfToday;
     return today != null &&
         (today.id != semester?.id || week != realWeekInActiveSemester);
-  }
-
-  /// 回到「本周」。
-  ///
-  /// 如果当前查看的不是今天所在的学期，先切回那个学期再跳周次——
-  /// 否则在历史学期点「回本周」会落到那个学期的最后一周
-  /// （因为 currentWeek 会把超范围的周次 clamp 到 totalWeeks）。
-  Future<void> goToCurrentWeek() async {
-    final repo = _repository;
-    final today = _semesterOfToday;
-
-    if (repo != null && today != null && today.id != semester?.id) {
-      await setActiveSemester(today.id);
-      // setActiveSemester 已经把 _selectedWeek 设成新学期的当前周
-      return;
-    }
-
-    selectWeek(currentWeek);
-  }
-
-  Future<void> setActiveSemester(String id) async {
-    final repo = _repository;
-    if (repo == null) return;
-    repo.setActiveSemester(id);
-    _selectedWeek = repo.currentWeek();
-    await _vault?.save();
-    notifyListeners();
-  }
-
-  Future<void> updateSemester(Semester updated) async {
-    final repo = _repository;
-    if (repo == null) return;
-    final list = repo.document.semesters;
-    final idx = list.indexWhere((e) => e.id == updated.id);
-    final previous = idx >= 0 ? list[idx] : null;
-    if (idx >= 0) {
-      list[idx] = updated;
-    } else {
-      list.add(updated);
-    }
-    repo.invalidateIndex();
-    try {
-      await _vault?.save();
-    } catch (_) {
-      if (previous == null) {
-        list.removeWhere((item) => item.id == updated.id);
-      } else {
-        list[idx] = previous;
-      }
-      repo.invalidateIndex();
-      notifyListeners();
-      return;
-    }
-    await rescheduleReminders();
-    await _refreshCalendar();
-    notifyListeners();
   }
 
   @override
