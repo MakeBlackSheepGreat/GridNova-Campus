@@ -48,7 +48,7 @@ campus  「校园」
   ├─ notifications             通知中心
 assistant  「智能助手」
   ├─ ai.command                AI 指令解析
-  ├─ ai.local.model            本地模型
+  ├─ ai.local.model            （已退役：本地模型支持已移除）
   ├─ ai.voice                  语音输入（依赖平台语音能力）
   ├─ ai.mcp                    MCP 服务
   └─ ai.settings               模型与提示词设置

@@ -829,9 +829,6 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// AI 解析引擎名字（`rules` / `needle`）。
-  String get aiEngine => _repository?.document.settings.aiEngine ?? 'rules';
-
   /// 普通链接默认打开方式：builtIn（默认）或 external。
   String get browserOpenMode =>
       _repository?.document.settings.browserOpenMode ?? 'builtIn';
@@ -841,9 +838,6 @@ class AppState extends ChangeNotifier {
     await updateInteraction(browserOpenMode: mode);
     return browserOpenMode == mode;
   }
-
-  /// 选中的本地模型 id。空串表示用默认（FunctionGemma）。
-  String get aiModelId => _repository?.document.settings.aiModel ?? '';
 
   /// 长按 AI 球是否直接开始语音输入。
   /// 本地调课记录的来源标识。
@@ -1329,8 +1323,6 @@ class AppState extends ChangeNotifier {
     bool? longPressMenu,
     bool? pullToRefresh,
     bool? immersiveOnTap,
-    String? aiEngine,
-    String? aiModel,
     String? browserOpenMode,
     int? mcpPort,
     bool? mcpAllowLan,
@@ -1365,8 +1357,6 @@ class AppState extends ChangeNotifier {
       longPressMenu: longPressMenu,
       pullToRefresh: pullToRefresh,
       immersiveOnTap: immersiveOnTap,
-      aiEngine: aiEngine,
-      aiModel: aiModel,
       browserOpenMode: browserOpenMode,
       mcpPort: mcpPort,
       mcpAllowLan: mcpAllowLan,

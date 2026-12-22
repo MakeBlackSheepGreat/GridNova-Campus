@@ -16,10 +16,9 @@ import '../plugins/agent/agent_types.dart';
 import '../plugins/agent/campus_agent_actions.dart';
 import '../plugins/agent/campus_context.dart';
 import 'ai_command.dart';
-import 'ai_engine.dart';
 import 'state/app_state.dart';
 
-enum _AssistantMode { byok, rules, local }
+enum _AssistantMode { byok, rules }
 
 class AgentWorkbenchPage extends StatefulWidget {
   const AgentWorkbenchPage({
@@ -238,22 +237,7 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
     });
     final state = context.read<AppState>();
     try {
-      final AiEngine engine = _mode == _AssistantMode.rules
-          ? AiEngines.rules
-          : AiEngines.local;
-      if (engine is LocalLlmEngine) {
-        final ready = await engine.refreshAndCheck();
-        if (!ready) {
-          if (mounted) {
-            setState(
-              () => _error =
-                  '本地模型不可用：${engine.unavailableReason}。请先下载本地模型，或切换到本地规则 / BYOK。',
-            );
-          }
-          return;
-        }
-      }
-      final command = await engine.parse(input);
+      final command = AiCommand.parse(input);
       if (!mounted) return;
       if (command.kind == AiKind.unknown) {
         setState(() => _result = command.hint);
@@ -291,7 +275,7 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
         }
       }
     } catch (_) {
-      if (mounted) setState(() => _error = '本地处理失败，请换一种说法或检查本地模型状态');
+      if (mounted) setState(() => _error = '本地规则处理失败，请换一种说法');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -379,15 +363,12 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
     final modeTitle = switch (_mode) {
       _AssistantMode.byok => '当前模式：BYOK 联网模型',
       _AssistantMode.rules => '当前模式：本地规则（离线）',
-      _AssistantMode.local => '当前模式：本地模型（设备端推理）',
     };
     final modeDesc = switch (_mode) {
       _AssistantMode.byok =>
         '你输入的文本、必要上下文和工具结果会发送至所选模型提供商；请勿发送密码、Cookie 或其他敏感信息。',
       _AssistantMode.rules =>
         '使用设备内确定性规则，不联网、不调用模型。当前支持新建日程、查考试等固定句式；写前仍会确认并可撤销。',
-      _AssistantMode.local =>
-        '使用本机已下载的本地模型推理，不发送到云端。模型未下载或平台不支持时会明确报错，不静默切换到联网模式。',
     };
     return Scaffold(
       appBar: AppBar(title: const Text('AI 助手')),
@@ -402,7 +383,6 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
             SegmentedButton<_AssistantMode>(
               segments: const [
                 ButtonSegment(value: _AssistantMode.rules, label: Text('本地规则')),
-                ButtonSegment(value: _AssistantMode.local, label: Text('本地模型')),
                 ButtonSegment(
                   value: _AssistantMode.byok,
                   label: Text('BYOK 联网'),
@@ -546,13 +526,11 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
                     : (value) => setState(() => _allowPermissioned = value),
               ),
             ],
-            if (_mode != _AssistantMode.byok)
+            if (_mode == _AssistantMode.rules)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
                 child: Text(
-                  _mode == _AssistantMode.rules
-                      ? '本地规则模式不读取 API Key，不调用联网工具。'
-                      : '本地模型模式需要先在本地模型管理中下载可用模型；当前不读取 API Key。',
+                  '本地规则模式不读取 API Key，不调用联网模型或联网工具。',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),

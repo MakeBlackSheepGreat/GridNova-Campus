@@ -77,7 +77,7 @@ pwsh -File tool/android_acceptance.ps1 -Device <专用测试设备序列号>
 
 Android JVM 单测只需要 Kotlin 类，不需要把 Flutter 那一坨（含 llama.cpp
 的 native 构建）编一遍。不跳过的话要白等十几分钟，还会和其它任务抢
-`.dart_tool/hooks_runner/shared/llamadart/.lock`，直接卡死。
+本地模型推理依赖已移除，不再需要清理 llamadart 构建缓存。
 
 ### `pumpAndSettle` 在运行时测试里不得用
 

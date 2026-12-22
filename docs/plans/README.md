@@ -27,7 +27,7 @@
 | 主干形态 | Flutter 应用；`ohos/` 使用 `FlutterPage` 承载；构建配置为 compatible SDK 5.0.5(17)、target SDK 26.0.0 | 鸿蒙端是必须保持的主目标之一，WebView 嵌入方式要在 P1 探针确认 |
 | 插件内核 | `lib/plugins/plugin_kernel.dart` 有 `GridPlugin`、两级开关、`Slots`、内存 FlagStore、孤立安装失败等基础 | 这是**编译期内嵌声明内核**；尚无版本协商、权限清单、沙箱和持久安装，尚不足以充当市场运行时 |
 | 主干树 | `lib/plugins/app_plugins.dart` 已开始登记调试、外观、浏览器、更新节点；部分页面或设置仅为占位贡献 | 登记不等于业务已迁出；现有 UI 与数据层仍大量直接相连 |
-| 现有 AI | `lib/ai/` 有本地模型、指令解析与引擎；另有 MCP 页面 | 与新的 BYOK Agent 循环是不同能力，后续按插件边界整理 |
+| 现有 AI | `lib/ui/ai_command.dart` 保留离线规则解析；本地模型已于 2026-12-23 按用户决定移除；另有 MCP 页面 | 与新的 BYOK Agent 循环是不同能力，后续按插件边界整理 |
 | 鸿蒙验证环境 | 本机有 DevEco Studio、`hdc`、Flutter OHOS；`127.0.0.1:10100` 在线，Emulator 清单确认 HVD 为 Mate XT2 triplefold；`hdc shell param` 的 emulator/phone 是通用模拟器属性 | 三折叠设备可用于后续双形态验收；页面截图和最终 UI 结论仍待 P11 |
 | 测试基础 | `test/plugin_kernel_test.dart`、页面/布局/状态单测与 Android 工具脚本存在 | 本轮只做规划与清理，未重跑测试；后续每个阶段的测试结果单独记录 |
 
@@ -60,7 +60,7 @@
 | 外观与交互 | `appearance` | 主题、字号、动效、毛玻璃、液态玻璃、沉浸模式 | 液态玻璃应成为独立可开关子插件，组件和着色器资源随插件打包 |
 | 日程与提醒 | `planner` | 系统日历导出、事件、空闲时间、通知中心、提醒规则 | 原生提醒与日历能力由宿主平台服务提供，权限申请统一走宿主 |
 | 同步与数据 | `sync` | 同步编排、备份恢复、迁移、变更比对、同步策略 | 保险库主文件与原子写入属于宿主；同步步骤可扩展，但不得绕过事务边界 |
-| 智能助手 | `assistant` | 原指令解析、本地模型、MCP、语音与模型设置 | 与 `pluginStudio` 分开；共享的只有宿主模型网关与密钥服务 |
+| 智能助手 | `assistant` | 原指令解析、MCP、语音与模型设置；本地模型支持已移除 | 与 `pluginStudio` 分开；共享的只有宿主模型网关与密钥服务 |
 | 平台集成、更新、调试 | `platform`、`update`、`debug` | 小组件、实况窗、更新源与安装、调试工具 | 平台权限与更新验签为宿主级能力；调试采集默认关闭 |
 | 插件设计工作台 | `pluginStudio` | BYOK 设置、Agent 对话与轨迹、浏览器取数、插件提案预览、安全提示 | 只产出提案；工程写入、签名、安装都由宿主独立流程完成 |
 | 内置浏览器 | `browser` | 地址栏、标签、前进后退、历史书签、下载、无痕会话、工具栏扩展 | WebView 引擎与 CDP 服务归宿主；插件只拿作用域内的浏览能力 |
@@ -265,4 +265,4 @@
 ## AI 时代课表基础体验改进路线图（2026-12-23）
 
 - 已建立 [AI_TIMETABLE_IMPROVEMENT.md](AI_TIMETABLE_IMPROVEMENT.md)：P0 统一 AI 主入口与模式披露；P1 预览/确认/撤销命令总线与操作历史；P2 课表 Copilot 上下文与规划能力；P3 清理幽灵原生插件、拆分 AppState/TimetablePage、核对三端平台能力。
-| 2026-12-23 | 内置浏览器改用/补齐系统 WebView | 明确 Android 使用系统 WebView、iOS/macOS 使用 WKWebView；新增 `webview_flutter_windows` 1.3.2，为 Windows 接入系统 WebView2（需 WebView2 Runtime），失败明确报错并可外部打开；Linux/HarmonyOS 仍为待接入系统 WebView 的降级路径；浏览器测试通过 | 四个目标系统 WebView 已接入；Linux/HarmonyOS 尚未嵌入 |
+| 2026-12-23 | 彻底移除本地模型 | 统一 AI 工作台只保留本地规则与 BYOK 两种模式；删除 `lib/ui/ai_engine.dart`、`lib/ai/llm_engine.dart`、`local_model.dart`、`inference_backend.dart` 与旧引擎测试；移除 AppState 的 aiEngine/aiModel 入口；旧保险库字段只保留历史兼容不再使用；文档同步改为两模式 | 本地模型不再属于产品范围 |
