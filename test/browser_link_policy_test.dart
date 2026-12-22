@@ -64,6 +64,7 @@ void main() {
       MaterialApp(
         home: InAppBrowserPage(
           initialUri: Uri.parse('https://github.com/example/project'),
+          embeddedSupportedOverride: false,
           externalLauncher: (uri) async {
             external = uri;
             return true;

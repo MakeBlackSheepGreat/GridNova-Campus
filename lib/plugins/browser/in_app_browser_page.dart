@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_windows/webview_windows.dart' as win;
 
 typedef ExternalBrowserLauncher = Future<bool> Function(Uri uri);
 
@@ -17,11 +18,15 @@ class InAppBrowserPage extends StatefulWidget {
     required this.initialUri,
     this.embeddedBuilder,
     this.externalLauncher,
+    this.embeddedSupportedOverride,
   });
 
   final Uri initialUri;
   final WidgetBuilder? embeddedBuilder;
   final ExternalBrowserLauncher? externalLauncher;
+
+  /// 测试可显式模拟无系统 WebView 的平台；生产保持为空。
+  final bool? embeddedSupportedOverride;
 
   @override
   State<InAppBrowserPage> createState() => _InAppBrowserPageState();
@@ -29,6 +34,8 @@ class InAppBrowserPage extends StatefulWidget {
 
 class _InAppBrowserPageState extends State<InAppBrowserPage> {
   WebViewController? _controller;
+  win.WebviewController? _windowsController;
+  final List<StreamSubscription<dynamic>> _winSubs = [];
   late Uri _currentUri = widget.initialUri;
   String _title = '';
   int _progress = 0;
@@ -37,17 +44,88 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
 
   bool get _hasTestBuilder => widget.embeddedBuilder != null;
   bool get _embeddedSupported {
+    if (widget.embeddedSupportedOverride != null) {
+      return widget.embeddedSupportedOverride!;
+    }
     if (_hasTestBuilder) return true;
     if (kIsWeb) return false;
-    // 官方 webview_flutter 当前覆盖 Android / iOS / macOS；其他平台使用明确降级页。
-    return Platform.isAndroid || Platform.isIOS || Platform.isMacOS;
+    // 各平台使用系统 WebView：Android WebView、iOS/macOS WKWebView、Windows WebView2。
+    return Platform.isAndroid ||
+        Platform.isIOS ||
+        Platform.isMacOS ||
+        Platform.isWindows;
   }
 
   @override
   void initState() {
     super.initState();
     _title = widget.initialUri.host;
-    if (_embeddedSupported && !_hasTestBuilder) _initController();
+    if (_embeddedSupported && !_hasTestBuilder) {
+      if (Platform.isWindows) {
+        _initWindowsController();
+      } else {
+        _initController();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final sub in _winSubs) {
+      sub.cancel();
+    }
+    _windowsController?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _initWindowsController() async {
+    final controller = win.WebviewController();
+    _windowsController = controller;
+    _winSubs.add(
+      controller.url.listen((url) {
+        if (!mounted) return;
+        final parsed = Uri.tryParse(url);
+        if (parsed != null) setState(() => _currentUri = parsed);
+      }),
+    );
+    _winSubs.add(
+      controller.title.listen((value) {
+        if (mounted && value.trim().isNotEmpty) {
+          setState(() => _title = value.trim());
+        }
+      }),
+    );
+    _winSubs.add(
+      controller.loadingState.listen((state) {
+        if (!mounted) return;
+        setState(() {
+          _loading = state == win.LoadingState.loading;
+          if (state == win.LoadingState.navigationCompleted) _progress = 100;
+        });
+      }),
+    );
+    _winSubs.add(
+      controller.onLoadError.listen((status) {
+        if (mounted) {
+          setState(() {
+            _loading = false;
+            _error = 'WebView2 加载失败：$status';
+          });
+        }
+      }),
+    );
+    try {
+      await controller.initialize();
+      await controller.loadUrl(widget.initialUri.toString());
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error =
+              'Windows WebView2 不可用：请确认已安装 Microsoft Edge WebView2 Runtime';
+        });
+      }
+    }
   }
 
   void _initController() {
@@ -121,13 +199,17 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
   }
 
   Future<void> _retry() async {
-    if (_controller == null) return;
+    if (_controller == null && _windowsController == null) return;
     setState(() {
       _loading = true;
       _error = null;
       _progress = 0;
     });
-    await _controller!.loadRequest(_currentUri);
+    if (_windowsController != null) {
+      await _windowsController!.loadUrl(_currentUri.toString());
+    } else {
+      await _controller!.loadRequest(_currentUri);
+    }
   }
 
   @override
@@ -215,6 +297,9 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
           ),
         ),
       );
+    }
+    if (_windowsController != null) {
+      return win.Webview(_windowsController!);
     }
     return WebViewWidget(controller: _controller!);
   }

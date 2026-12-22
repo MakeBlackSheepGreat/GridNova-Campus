@@ -10,7 +10,8 @@ Android 是当前唯一完整实现自有平台桥的目标；iOS 与 HarmonyOS 
 | --- | --- | --- | --- | --- |
 | 课表、调课、冲突、空闲查询、ICS/图片导出 | 已实现（Dart 共享） | 已实现（Dart 共享） | 已实现（Dart 共享） | `lib/data`、`lib/ui` 与平台无关 |
 | 本地加密保险库/备份 | 共享 + 各平台密钥存储 | 共享 + 各平台密钥存储 | 共享 + 各平台密钥存储 | `lib/data/crypto.dart`、`device_key_store.dart` 与插件 |
-| AI BYOK / 统一工作台 / 插件市场 / 内置浏览器策略 | Dart 共享；WebView Android 已接入 | Dart 共享；WebView iOS 已接入 | Dart 共享；WebView 暂降级外部打开 | `lib/ui/agent_workbench_page.dart`、`lib/plugins/browser/*` |
+| AI BYOK / 统一工作台 / 插件市场 / 内置浏览器策略 | Dart 共享；系统 WebView 已接入 | Dart 共享；系统 WKWebView 已接入 | Dart 共享；ArkWeb 暂降级外部打开 | `lib/ui/agent_workbench_page.dart`、`lib/plugins/browser/*` |
+| 内置浏览器系统 WebView | Android WebView 已接入 | iOS/macOS WKWebView 已接入（macOS 同列） | 未接入 ArkWeb，降级外部打开 | Windows 桌面另有 WebView2；Linux 尚未接入 WebKitGTK |
 | 平台桥 `cn.gridnova.campus/platform` | 已注册并处理 | 本次源码核对未找到自有处理器 | 本次源码核对未找到自有处理器 | `PlatformBridge.kt`；`ios/Runner` 仅见 App/Scene Delegate；`ohos/entry/src/main/ets` 仅见 EntryAbility/Index/插件注册 |
 | 通知权限、本地/定时提醒、精确闹钟、开机重排、电池优化白名单 | 已实现 | 未在自有源码找到实现 | 未在自有源码找到实现 | Android `ReminderScheduler/ReminderQueue` 与 Manifest 权限 |
 | 系统日历导出/清空/权限 | 已实现 | 未在自有源码找到实现 | 未在自有源码找到实现 | Android `CalendarExporter.kt` |

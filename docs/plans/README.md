@@ -265,4 +265,4 @@
 ## AI 时代课表基础体验改进路线图（2026-12-23）
 
 - 已建立 [AI_TIMETABLE_IMPROVEMENT.md](AI_TIMETABLE_IMPROVEMENT.md)：P0 统一 AI 主入口与模式披露；P1 预览/确认/撤销命令总线与操作历史；P2 课表 Copilot 上下文与规划能力；P3 清理幽灵原生插件、拆分 AppState/TimetablePage、核对三端平台能力。
-| 2026-12-23 | P3 平台能力核对 | 新增 `docs/PLATFORM_CAPABILITY_MATRIX.md`：核对 Android/iOS/HarmonyOS 的共享能力、平台桥、提醒、系统日历、桌面组件、实时活动与安装更新；确认 Android 自有实现完整，iOS/HarmonyOS 存在缺口，列入后续实现门禁；同步 PLATFORMS、README、路线图 | 差异已记录并明确不夸大；iOS/HarmonyOS 提醒/日历/组件实现仍待后续 |
+| 2026-12-23 | 内置浏览器改用/补齐系统 WebView | 明确 Android 使用系统 WebView、iOS/macOS 使用 WKWebView；新增 `webview_flutter_windows` 1.3.2，为 Windows 接入系统 WebView2（需 WebView2 Runtime），失败明确报错并可外部打开；Linux/HarmonyOS 仍为待接入系统 WebView 的降级路径；浏览器测试通过 | 四个目标系统 WebView 已接入；Linux/HarmonyOS 尚未嵌入 |

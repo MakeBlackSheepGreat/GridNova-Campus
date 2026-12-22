@@ -13,10 +13,10 @@
 
 ## 实现与平台
 
-- 页面：`lib/plugins/browser/in_app_browser_page.dart`，使用 `webview_flutter` 4.14.1。
+- 页面：`lib/plugins/browser/in_app_browser_page.dart`。
 - 原生插件：`lib/plugins/modules/browser_plugin.dart` 注册根插件 `browser` 并贡献设置分组。
-- 当前内置 WebView 支持：Android、iOS、macOS。
-- 其他平台（含当前 Windows/Linux/HarmonyOS 尚未接入嵌入式 WebView 的平台）打开内置浏览器时显示明确降级页，保留地址与外部浏览器按钮；不会静默假装已完成嵌入。后续可分别接入 WebView2/CEF/ArkWeb 适配。
+- **使用系统 WebView**：Android 使用系统 `android.webkit.WebView`（`webview_flutter` 4.14.1）；iOS/macOS 使用系统 `WKWebView`（`webview_flutter_wkwebview`）；Windows 使用系统 Microsoft Edge WebView2（`webview_flutter_windows` 1.3.2，需要系统已安装 WebView2 Runtime）。
+- Linux（WebKitGTK）与 HarmonyOS（ArkWeb）尚未接入嵌入式系统 WebView；当前这两个平台打开内置浏览器时显示明确降级页，保留地址与外部浏览器按钮；不会静默假装已完成嵌入。Windows WebView2 初始化失败时同样显示错误并可切换外部浏览器。
 - WebView 只导航 http/https；file/content/javascript 等 scheme 被拦截，可由系统处理的 scheme 尝试交外部应用。
 
 ## 验证
