@@ -273,9 +273,11 @@ class IoSessionNetworkTransport implements NetworkTransport {
             safe[lower] = values.join(', ');
           }
         });
+        final raw = builder.takeBytes();
         return TransportResponse(
           status: status,
-          body: utf8.decode(builder.takeBytes(), allowMalformed: true),
+          body: utf8.decode(raw, allowMalformed: true),
+          bodyBytes: raw,
           headers: Map.unmodifiable(safe),
           finalUri: current,
         );

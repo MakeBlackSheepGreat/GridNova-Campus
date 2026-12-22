@@ -1,6 +1,8 @@
 /// P1 宿主能力代理：权限检查、会话隔离、脱敏轨迹。
 library;
 
+import 'dart:typed_data';
+
 import 'plugin_manifest.dart';
 
 /// 传输层只看到宿主生成的不透明会话键，不向插件暴露 Cookie。
@@ -30,11 +32,15 @@ class TransportResponse {
   const TransportResponse({
     required this.status,
     required this.body,
+    this.bodyBytes,
     this.headers = const {},
     this.finalUri,
   });
   final int status;
   final String body;
+
+  /// 原始响应字节（用于验证码图片等二进制资源；文本接口可继续只设置 body）。
+  final Uint8List? bodyBytes;
 
   /// 宿主清洗后的响应头（不得包含 Set-Cookie 等会话秘密）。
   final Map<String, String> headers;

@@ -45,7 +45,12 @@
                   "enum": [
                     "prompt",
                     "request",
-                    "parse_table"
+                    "parse_table",
+                    "extract",
+                    "crypto",
+                    "assert",
+                    "emit",
+                    "captcha"
                   ]
                 },
                 "fields": {
@@ -76,7 +81,8 @@
                   "enum": [
                     "json",
                     "html",
-                    "text"
+                    "text",
+                    "base64"
                   ]
                 },
                 "saveAs": {
@@ -98,6 +104,69 @@
                   "type": "object"
                 },
                 "input": {
+                  "type": "string"
+                },
+                "format": {
+                  "enum": [
+                    "html",
+                    "json",
+                    "regex"
+                  ]
+                },
+                "selector": {
+                  "type": "string"
+                },
+                "attribute": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "pattern": {
+                  "type": "string"
+                },
+                "group": {
+                  "type": "integer"
+                },
+                "algorithm": {
+                  "enum": [
+                    "rsa_pkcs1_v1_5",
+                    "aes_128_cbc_pkcs7"
+                  ]
+                },
+                "modulus": {
+                  "type": "string"
+                },
+                "exponent": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "iv": {
+                  "type": "string"
+                },
+                "encoding": {
+                  "enum": [
+                    "base64",
+                    "hex"
+                  ]
+                },
+                "equals": {},
+                "notEquals": {},
+                "contains": {
+                  "type": "string"
+                },
+                "notContains": {
+                  "type": "string"
+                },
+                "matches": {
+                  "type": "string"
+                },
+                "image": {
+                  "type": "string"
+                },
+                "hint": {
                   "type": "string"
                 }
               }

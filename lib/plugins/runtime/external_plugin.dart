@@ -101,6 +101,7 @@ class ExternalPlugin {
     required String slot,
     required HostBroker broker,
     required PromptHandler prompts,
+    CaptchaHandler? captcha,
     int maxRequests = 16,
   }) async {
     final contribution = contributionFor(slot);
@@ -109,6 +110,7 @@ class ExternalPlugin {
       broker: broker,
       pluginId: manifest.id,
       prompts: prompts,
+      captcha: captcha,
       maxRequests: maxRequests,
     );
     return PluginPageResult(
