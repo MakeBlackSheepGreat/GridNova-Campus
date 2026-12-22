@@ -1,4 +1,7 @@
-/// 插件市场发现仓库与自动检查策略；旧保险库缺字段时回退到官方双源与每日检查。
+/// 插件市场发现仓库与自动检查策略；旧保险库缺字段时回退到官方 AtomGit 源与每日检查。
+///
+/// 插件发布以 GitHub 为主仓库、AtomGit 自动同步；用户端只默认展示 AtomGit 单源。
+/// 旧版本保存的双官方源配置会在解码时自动收敛为 AtomGit 单源。
 library;
 
 import 'dart:convert';
@@ -33,12 +36,6 @@ class PluginMarketplaceConfig {
   final bool autoCheckEnabled;
   final int intervalMinutes;
   final DateTime? lastCheckedAt;
-  static const officialGithub = PluginDiscoveryRepository(
-    id: 'official-github',
-    name: '官方社区源（GitHub）',
-    catalogUrl:
-        'https://raw.githubusercontent.com/MakeBlackSheepGreat/GridNova-Campus-SWUST-Plugins/main/catalog.json',
-  );
   static const officialAtomgit = PluginDiscoveryRepository(
     id: 'official-atomgit',
     name: '官方社区源（AtomGit）',
@@ -46,8 +43,11 @@ class PluginMarketplaceConfig {
         'https://api.atomgit.com/api/v5/repos/MakeBlackSheepGreat/GridNova-Campus-SWUST-Plugins/raw/catalog.json?ref=main',
   );
   static const defaults = PluginMarketplaceConfig(
-    repositories: [officialGithub, officialAtomgit],
+    repositories: [officialAtomgit],
   );
+
+  static const String _legacyOfficialGithubUrl =
+      'https://raw.githubusercontent.com/MakeBlackSheepGreat/GridNova-Campus-SWUST-Plugins/main/catalog.json';
   static const allowedIntervals = [360, 720, 1440, 4320, 10080];
   static String validateCatalogUrl(String raw) {
     final uri = Uri.tryParse(raw.trim());
@@ -144,6 +144,7 @@ class PluginMarketplaceConfig {
       if (j is! Map) return defaults;
       final list = j['repositories'];
       final repos = <PluginDiscoveryRepository>[];
+      var hasOfficialAtomgit = false;
       if (list is List) {
         for (final item in list) {
           if (item is! Map) continue;
@@ -158,14 +159,37 @@ class PluginMarketplaceConfig {
               ),
               enabled: item['enabled'] != false,
             );
+            // 旧版本默认同时写入 GitHub 与 AtomGit 两个官方源；统一迁移为 AtomGit 单源。
+            if (r.id == 'official-github' ||
+                r.catalogUrl == _legacyOfficialGithubUrl) {
+              continue;
+            }
+            if (r.id == 'official-atomgit' ||
+                r.catalogUrl == officialAtomgit.catalogUrl) {
+              if (!hasOfficialAtomgit) {
+                repos.add(
+                  PluginDiscoveryRepository(
+                    id: officialAtomgit.id,
+                    name: officialAtomgit.name,
+                    catalogUrl: officialAtomgit.catalogUrl,
+                    enabled: r.enabled,
+                  ),
+                );
+                hasOfficialAtomgit = true;
+              }
+              continue;
+            }
             repos.add(r);
           } catch (_) {}
         }
       }
+      if (!hasOfficialAtomgit) {
+        repos.insert(0, officialAtomgit);
+      }
       final interval = j['intervalMinutes'];
       final okInterval = interval is int && allowedIntervals.contains(interval);
       return PluginMarketplaceConfig(
-        repositories: repos.isEmpty ? defaults.repositories : repos,
+        repositories: repos,
         autoCheckEnabled: j['autoCheckEnabled'] is bool
             ? j['autoCheckEnabled'] as bool
             : true,

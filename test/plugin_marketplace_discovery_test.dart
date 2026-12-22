@@ -1,16 +1,17 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gridnova_campus/data/vault.dart';
 import 'package:gridnova_campus/plugins/marketplace/marketplace_discovery.dart';
 
 void main() {
-  test('旧设置缺 pluginMarketConfig 时回退官方双发现源、开启每日自动检查', () {
+  test('旧设置缺 pluginMarketConfig 时回退官方 AtomGit 单源、开启每日自动检查', () {
     final old = AppSettings.fromJson(const {'manualWeek': 3});
     expect(old.pluginMarketConfig, '{}');
     final config = PluginMarketplaceConfig.decode(old.pluginMarketConfig);
-    expect(config.repositories.map((r) => r.id), [
-      'official-github',
-      'official-atomgit',
-    ]);
+    expect(config.repositories.map((r) => r.id), ['official-atomgit']);
+    expect(config.repositories.single.name, '官方社区源（AtomGit）');
+    expect(config.repositories.single.catalogUrl, contains('api.atomgit.com'));
     expect(config.repositories.every((r) => r.enabled), isTrue);
     expect(config.autoCheckEnabled, isTrue);
     expect(config.intervalMinutes, 1440);
@@ -24,7 +25,7 @@ void main() {
       '社区扩展源',
       'https://raw.githubusercontent.com/example/plugins/main/catalog.json',
     );
-    expect(c.repositories, hasLength(3));
+    expect(c.repositories, hasLength(2));
     expect(c.repositories.last.name, '社区扩展源');
     expect(
       () => c.add(
@@ -53,14 +54,49 @@ void main() {
     c = c.setEnabled(custom, false);
     expect(c.repositories.last.enabled, isFalse);
     final round = PluginMarketplaceConfig.decode(c.encode());
-    expect(round.repositories.length, 3);
+    expect(round.repositories.length, 2);
     expect(round.repositories.last.enabled, isFalse);
     expect(round.repositories.last.catalogUrl, c.repositories.last.catalogUrl);
     c = c.remove(custom);
-    expect(c.repositories.map((r) => r.id), [
-      'official-github',
+    expect(c.repositories.map((r) => r.id), ['official-atomgit']);
+  });
+
+  test('旧版双官方源保存的配置自动收敛为 AtomGit 单源，同时保留自定义仓库', () {
+    final legacy = jsonEncode({
+      'repositories': [
+        {
+          'id': 'official-github',
+          'name': '西南科技大学校本市场（GitHub）',
+          'catalogUrl':
+              'https://raw.githubusercontent.com/MakeBlackSheepGreat/GridNova-Campus-SWUST-Plugins/main/catalog.json',
+          'enabled': true,
+        },
+        {
+          'id': 'official-atomgit',
+          'name': '西南科技大学校本市场（AtomGit）',
+          'catalogUrl':
+              'https://api.atomgit.com/api/v5/repos/MakeBlackSheepGreat/GridNova-Campus-SWUST-Plugins/raw/catalog.json?ref=main',
+          'enabled': true,
+        },
+        {
+          'id': 'custom-1',
+          'name': '社区扩展源',
+          'catalogUrl':
+              'https://raw.githubusercontent.com/example/plugins/main/catalog.json',
+          'enabled': true,
+        },
+      ],
+      'autoCheckEnabled': true,
+      'intervalMinutes': 1440,
+    });
+    final config = PluginMarketplaceConfig.decode(legacy);
+    expect(config.repositories.map((r) => r.id), [
       'official-atomgit',
+      'custom-1',
     ]);
+    expect(config.repositories.first.name, '官方社区源（AtomGit）');
+    expect(config.repositories.first.catalogUrl, contains('api.atomgit.com'));
+    expect(config.repositories.last.name, '社区扩展源');
   });
 
   test('自动检查受开关、启用仓库、检查间隔与上次检查时间约束', () {

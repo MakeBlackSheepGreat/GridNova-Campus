@@ -2,8 +2,8 @@
   "app": {
     "bundleName": "cn.gridnova.campus",
     "vendor": "gridnova",
-    "versionCode": 104,
-    "versionName": "5.2.0-pre.1",
+    "versionCode": 105,
+    "versionName": "5.2.0-pre.2",
     "icon": "$media:app_icon",
     "label": "$string:app_name"
   }

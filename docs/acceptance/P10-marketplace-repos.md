@@ -34,3 +34,9 @@
 - debug HAP 重构建并保留数据安装到127.0.0.1:5555：Hvigor约17s，161,705,635字节后清理市场入口学校品牌重建成功。实机主界面截图 build/verification/gridnova_r56_core_home.jpeg：展开屏侧栏仅“课表/设置”，旧合成课程 UpgradeCompatTest 保留。
 - 初版设置截图发现插件商店副标题仍出现具体学校名称，已改为“浏览可选第三方插件 · 功能、权限与隐私声明”。最终 build/verification/gridnova_r56_core_clean_settings.jpeg：插件商店/管理、外观交互、课表与通知（仅提醒）可见；无账号与同步、无培养方案、无AI/MCP入口、入口无学校品牌字样。
 - 仅核对默认界面；lib底层校本源码仍在，第三方动态装载与打包未完成。
+
+## 2026-12-22 后续调整：用户端只展示 AtomGit 单源
+
+- 发布仍以 GitHub 仓库为主、同步到 AtomGit；应用内插件商店只默认展示 `official-atomgit` 一个官方社区源，不再把 GitHub 镜像源列为第二个发现仓库。
+- `PluginMarketplaceConfig.decode` 对旧版保存的 `official-github` + `official-atomgit` 双源配置自动收敛为单个 `official-atomgit`（显示名统一为「官方社区源（AtomGit）」，保留原启停状态），自定义来源保留；缺失配置时回退到该单源。
+- 本段取代上方“官方 GitHub/AtomGit 两个发现源默认启用”的旧行为描述，其他历史记录保持原样。
