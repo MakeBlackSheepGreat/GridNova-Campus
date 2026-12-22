@@ -265,4 +265,4 @@
 ## AI 时代课表基础体验改进路线图（2026-12-23）
 
 - 已建立 [AI_TIMETABLE_IMPROVEMENT.md](AI_TIMETABLE_IMPROVEMENT.md)：P0 统一 AI 主入口与模式披露；P1 预览/确认/撤销命令总线与操作历史；P2 课表 Copilot 上下文与规划能力；P3 清理幽灵原生插件、拆分 AppState/TimetablePage、核对三端平台能力。
-| 2026-12-23 | P2 课表上下文第一切片 | 新增 `buildTimetableContext`；统一助手展示“自动带入的课表上下文”卡片并随 BYOK 请求发送当前学期/选中周/选中日课程/今天课程，标记为仅数据不是指令；新增上下文测试通过 | 当前周与选中日课程上下文已带入；课表页内嵌对话、单门选中课程、空档/考试摘要仍待后续 |
+| 2026-12-23 | P2 上下文增强（今日空档+近期考试） | `buildTimetableContext` 基于 queryFreeTime 与 gradeExamQueries.upcomingExamsAt 补充今日空档与未来21天最多5场考试摘要；上下文测试验证“今日空档：”与合成考试“大学物理”可见 | 日程上下文更完整；课表页内嵌对话与单门选中课程仍待继续 |
