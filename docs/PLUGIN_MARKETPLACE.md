@@ -2,6 +2,7 @@
 
 - 状态：P5 进行中。本地安装事务、信任/批准门禁、依赖检查、更新回滚、启停与保留数据卸载已实现；**2026-12-22 新增真实商店安装与管理垂直切片**：`PluginStoreService` 从发现目录解析来源，下载制品/签名/公钥，校验大小、SHA-256、包身份、发布者指纹与 Ed25519，持久化用户信任，再经市场核心安装/更新；商店页显示确认弹窗与已安装状态，插件管理页管理第三方插件。实机已从官方 GitHub 安装 `cn.swust.campus-index` 并验证停用持久化、启停、保留数据卸载与重装；真实双版本更新/回滚实机、AtomGit 制品实机、权限升级确认与声明式页面运行入口仍待完成。
 - 实现：`lib/plugins/marketplace/plugin_marketplace.dart`、`plugin_store_service.dart`、`marketplace_discovery.dart`、`lib/ui/plugin_store_page.dart`、`lib/ui/plugin_manager_page.dart`；测试 `test/plugin_marketplace_test.dart`、`test/plugin_store_service_test.dart`（4 条）、`test/plugin_store_ui_test.dart`（2 条）。证据：[垂直切片验收](acceptance/P5-store-install-vertical-slice.md)。依赖 P1 运行时、P4 制品/签名/候选模型。
+- 插件管理页与子功能（2026-12-22）：管理页把第三方插件区域放在最上方；第三方卡片读取已安装制品清单的 `features` 字段展示子功能列表，停用插件也通过 `describeActive` 保留元数据展示。清单 v1 的可选 `features` 是 1..20 项、每项 1..80 字的字符串数组，旧清单缺字段时为空。正式版 `cn.swust.campus-index@0.2.0` 更名为「西南科技大学校本助手」，声明校园入口索引与教务系统同步等待接入项（明确标注待接入，不计为当前可执行能力）。
 - 发现源约定（2026-12-22 调整）：发布链路以 GitHub 为主仓库、AtomGit 自动同步；用户端插件商店默认只展示一个 **官方社区源（AtomGit）**。旧版本保存的官方 GitHub + AtomGit 双源配置在解码时自动迁移为 AtomGit 单源（保留启停状态与用户自定义仓库），不再显示两个官方源。
 
 ## 1. 数据布局

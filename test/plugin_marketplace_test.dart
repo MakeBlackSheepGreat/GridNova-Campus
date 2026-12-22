@@ -262,6 +262,10 @@ void main() {
       market.loadActive('org.demo.timetable'),
       _fails('PLUGIN_DISABLED'),
     );
+    expect(
+      (await market.describeActive('org.demo.timetable')).manifest.id,
+      'org.demo.timetable',
+    );
     final reopened = PluginMarketplace(
       rootDirectory: root,
       trustedPublishers: {key.keyId},

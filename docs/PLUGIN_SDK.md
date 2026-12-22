@@ -83,3 +83,7 @@ dart run tool/plugin_sdk.dart help
 - 新增 RetryingPluginSourceTransport 包装 PluginSourceTransport：默认 maxAttempts=3、baseDelay=250ms（可注入 sleep 供测试与宿主调度）。仅对 SOURCE_NETWORK_ERROR、SOURCE_HTTP_429、500/502/503/504 重试，重试之间按 baseDelay × 已失败次数线性退避；安全拒绝、3xx、404/400、响应超限等确定性错误立即抛出、不重试。尝试耗尽后返回最后一次错误。
 - test/plugin_source_retry_test.dart 3/3：网络/429 后第三次成功核对调用3次与100ms、200ms退避；五类确定性错误仅1次且无延迟；持续503三次后返回最后错误、仅2次退避。与传输3条及SDK8条合并14/14通过、定向分析干净。
 - 仍属本地合成策略验证；没有真实GitHub/AtomGit在线故障演练，也未接入镜像回退、限流响应头 Retry-After、缓存或 P5 生产来源选择；默认不重试超时/连接失败以外的无法判定错误，生产调用需显式包装。
+
+## 清单可选子功能
+
+`manifest.json` 可包含可选字段 `features`：1..20 项不重复字符串，每项 1..80 字（超过时校验失败）；用于插件管理页展示子功能名称。旧版清单不含该字段时兼容为空列表。`features` 仅作为展示元数据，不授予任何宿主权限，也不改变执行能力；未接入的能力应显式标注「待接入」。

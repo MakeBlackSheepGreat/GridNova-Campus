@@ -7,6 +7,7 @@ import '../plugins/app_plugins.dart';
 import '../plugins/marketplace/plugin_marketplace.dart';
 import '../plugins/marketplace/plugin_store_service.dart';
 import '../plugins/plugin_kernel.dart';
+import '../plugins/runtime/plugin_manifest.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
 
@@ -24,6 +25,7 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
   final Set<String> _thirdBusy = {};
   PluginStoreService? _store;
   List<InstalledPlugin> _thirdParty = const [];
+  final Map<String, ExternalPluginManifest> _thirdManifests = {};
   bool _thirdLoaded = false;
   String? _thirdError;
 
@@ -49,9 +51,22 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
     if (store == null) return;
     try {
       final items = await store.listInstalled();
+      final manifests = <String, ExternalPluginManifest>{};
+      for (final item in items) {
+        try {
+          manifests[item.pluginId] = (await store.describeInstalled(
+            item.pluginId,
+          )).manifest;
+        } catch (_) {
+          // 旧版插件或损坏包缺少可读清单时仍保留安装与管理能力。
+        }
+      }
       if (!mounted) return;
       setState(() {
         _thirdParty = items;
+        _thirdManifests
+          ..clear()
+          ..addAll(manifests);
         _thirdLoaded = true;
         _thirdError = null;
       });
@@ -199,26 +214,9 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
             children: [
-              Text(
-                '当前启停管理已经迁入插件外壳的模块与入口。分组与类型来自插件自身声明；标注为迁移中的业务仍由宿主执行，停用只撤对应入口或页面。',
-                style: AppTheme.caption.copyWith(height: 1.5),
-              ),
-              const SizedBox(height: 12),
-              for (final group in categories.entries) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 10, 4, 8),
-                  child: Text(
-                    '${group.key.label} · ${group.value.length}',
-                    style: AppTheme.caption.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                for (final root in group.value) _buildModule(root),
-              ],
               if (_store != null) ...[
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
                   child: Text(
                     '第三方插件 · ${_thirdParty.length}',
                     style: AppTheme.caption.copyWith(
@@ -249,6 +247,26 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
                     ),
                   ),
                 for (final plugin in _thirdParty) _buildThirdParty(plugin),
+                const SizedBox(height: 14),
+              ],
+              Text('内置模块', style: AppTheme.title),
+              const SizedBox(height: 6),
+              Text(
+                '当前启停管理已经迁入插件外壳的内置模块与入口。分组与类型来自插件自身声明；停用只撤对应入口或页面。',
+                style: AppTheme.caption.copyWith(height: 1.5),
+              ),
+              const SizedBox(height: 12),
+              for (final group in categories.entries) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 10, 4, 8),
+                  child: Text(
+                    '${group.key.label} · ${group.value.length}',
+                    style: AppTheme.caption.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                for (final root in group.value) _buildModule(root),
               ],
             ],
           );
@@ -259,17 +277,27 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
 
   Widget _buildThirdParty(InstalledPlugin plugin) {
     final busy = _thirdBusy.contains(plugin.pluginId);
+    final manifest = _thirdManifests[plugin.pluginId];
+    final features = manifest?.features ?? const <String>[];
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
           SwitchListTile(
-            title: Text(plugin.pluginId),
-            subtitle: Text(
-              'v${plugin.activeVersion} · ${plugin.enabled ? '已启用' : '已停用'}'
-              '${plugin.previousVersion == null ? '' : ' · 可回滚到 ${plugin.previousVersion}'}'
-              '${plugin.source == null ? '' : '\n来源 ${plugin.source}'}',
+            title: Text(manifest?.name ?? plugin.pluginId),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (manifest != null)
+                  Text(plugin.pluginId, style: AppTheme.caption),
+                Text(
+                  'v${plugin.activeVersion} · ${plugin.enabled ? '已启用' : '已停用'}'
+                  '${plugin.previousVersion == null ? '' : ' · 可回滚到 ${plugin.previousVersion}'}'
+                  '${plugin.source == null ? '' : '\n来源 ${plugin.source}'}',
+                  style: AppTheme.caption,
+                ),
+              ],
             ),
             value: plugin.enabled,
             onChanged: busy
@@ -278,6 +306,20 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
                     await _store!.setEnabled(plugin.pluginId, value);
                   }),
           ),
+          if (features.isNotEmpty) ...[
+            const Divider(height: 1),
+            for (final feature in features)
+              ListTile(
+                enabled: plugin.enabled,
+                dense: true,
+                contentPadding: const EdgeInsets.only(left: 28, right: 16),
+                leading: const Icon(
+                  Icons.subdirectory_arrow_right_rounded,
+                  size: 18,
+                ),
+                title: Text(feature),
+              ),
+          ],
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [

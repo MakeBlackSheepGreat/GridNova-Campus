@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gridnova_campus/plugins/marketplace/plugin_marketplace.dart';
 import 'package:gridnova_campus/plugins/marketplace/plugin_store_service.dart';
+import 'package:gridnova_campus/plugins/runtime/external_plugin.dart';
 import 'package:gridnova_campus/plugins/sdk/plugin_package.dart';
 import 'package:gridnova_campus/plugins/sdk/plugin_signing.dart';
 import 'package:gridnova_campus/plugins/sdk/plugin_source.dart';
@@ -37,6 +38,10 @@ class _FakeStore extends PluginStoreService {
 
   @override
   Future<InstalledPlugin?> installed(String pluginId) async => items[pluginId];
+
+  @override
+  Future<ExternalPlugin> describeInstalled(String pluginId) async =>
+      prepared.package.toExternalPlugin();
 
   @override
   Future<List<InstalledPlugin>> listInstalled() async {
@@ -126,6 +131,7 @@ Future<_UiFixture> _fixtureUi() async {
       'name': '演示商店插件',
       'version': '0.1.0',
       'hostRange': '>=1.0.0 <2.0.0',
+      'features': ['教务系统同步', '成绩与考试'],
     },
     flows: _fixture('flows.json'),
     views: _fixture('views.json'),
@@ -255,6 +261,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('第三方插件 · 1'), findsOneWidget);
     expect(find.text('org.demo.store'), findsOneWidget);
+    expect(find.text('教务系统同步'), findsOneWidget);
+    expect(find.text('成绩与考试'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('第三方插件 · 1')).dy,
+      lessThan(tester.getTopLeft(find.text('内置模块')).dy),
+    );
     final card = find.ancestor(
       of: find.text('org.demo.store'),
       matching: find.byType(Card),

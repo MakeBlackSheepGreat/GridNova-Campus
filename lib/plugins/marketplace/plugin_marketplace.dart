@@ -349,6 +349,20 @@ class PluginMarketplace {
           ..addAll(next);
       });
 
+  /// 读取已安装插件的已验证清单元数据；插件停用时也可用于管理页展示。
+  Future<ExternalPlugin> describeActive(String pluginId) => _enqueue(() async {
+    final existing = _plugins[pluginId];
+    if (existing == null) {
+      throw const MarketException('PLUGIN_NOT_INSTALLED', '插件尚未安装');
+    }
+    final entry = await _readVerifiedPackage(pluginId, existing.activeVersion);
+    try {
+      return entry.package.toExternalPlugin(hostVersion: hostVersion);
+    } on PluginSdkException catch (error) {
+      throw MarketException(error.code, '已安装插件与目标宿主不兼容');
+    }
+  });
+
   Future<ExternalPlugin> loadActive(String pluginId) => _enqueue(() async {
     final existing = _plugins[pluginId];
     if (existing == null) {

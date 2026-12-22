@@ -57,6 +57,7 @@ class ExternalPluginManifest {
     required this.flowsEntry,
     required this.viewsEntry,
     required this.contributes,
+    this.features = const [],
   });
 
   final String id;
@@ -72,6 +73,9 @@ class ExternalPluginManifest {
   final String flowsEntry;
   final String viewsEntry;
   final List<PluginContribution> contributes;
+
+  /// 插件向用户展示的子功能列表；只影响管理界面展示，不替代宿主权限检查。
+  final List<String> features;
 
   static ExternalPluginManifest parse(Object? input) {
     final json = _object(input, 'manifest');
@@ -89,6 +93,7 @@ class ExternalPluginManifest {
       'dependencies',
       'entry',
       'contributes',
+      'features',
     }, 'manifest');
     if (json['schemaVersion'] != 1) {
       throw const PluginFailure(
@@ -242,6 +247,30 @@ class ExternalPluginManifest {
       );
     }
 
+    final rawFeatures = json['features'];
+    final features = <String>[];
+    if (rawFeatures != null) {
+      if (rawFeatures is! List || rawFeatures.length > 20) {
+        throw const PluginFailure(
+          'MANIFEST_INVALID',
+          'features 须为不超过 20 项的功能名称数组',
+        );
+      }
+      for (final raw in rawFeatures) {
+        if (raw is! String) {
+          throw const PluginFailure('MANIFEST_INVALID', 'features 每项须为文本');
+        }
+        final text = raw.trim();
+        if (text.isEmpty || text.length > 80) {
+          throw const PluginFailure(
+            'MANIFEST_INVALID',
+            'features 每项须为 1..80 字的功能名称',
+          );
+        }
+        if (!features.contains(text)) features.add(text);
+      }
+    }
+
     return ExternalPluginManifest(
       id: id,
       name: name,
@@ -256,6 +285,7 @@ class ExternalPluginManifest {
       flowsEntry: flowsEntry,
       viewsEntry: viewsEntry,
       contributes: List.unmodifiable(contributions),
+      features: List.unmodifiable(features),
     );
   }
 
@@ -283,6 +313,7 @@ class ExternalPluginManifest {
     'dependencies': [for (final d in dependencies) d.toJson()],
     'entry': {'flows': flowsEntry, 'views': viewsEntry},
     'contributes': [for (final c in contributes) c.toJson()],
+    if (features.isNotEmpty) 'features': features,
   };
 }
 

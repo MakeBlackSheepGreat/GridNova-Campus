@@ -305,6 +305,10 @@ class PluginStoreService {
   Future<ExternalPlugin> loadActive(String pluginId) =>
       _serial(() async => _marketplace!.loadActive(pluginId));
 
+  /// 读取已安装插件的清单元数据（包含停用插件），供管理页展示名称与子功能。
+  Future<ExternalPlugin> describeInstalled(String pluginId) =>
+      _serial(() async => _marketplace!.describeActive(pluginId));
+
   /// 从目录条目声明的镜像依次下载并完整校验；全部失败时抛出最后一个错误。
   Future<ResolvedPluginCandidate> downloadAndVerify(
     PluginCatalogEntry entry,

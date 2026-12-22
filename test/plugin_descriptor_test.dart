@@ -78,4 +78,33 @@ void main() {
       );
     }
   });
+
+  test('清单可选子功能列表兼容旧版并按上限校验', () {
+    Map<String, Object?> fixture() =>
+        (jsonDecode(
+                  File(
+                    'prototypes/p1_runtime/fixtures/demo_school/manifest.json',
+                  ).readAsStringSync(),
+                )
+                as Map)
+            .cast<String, Object?>();
+    expect(ExternalPluginManifest.parse(fixture()).features, isEmpty);
+    final withFeatures = fixture()
+      ..['features'] = ['教务系统同步', '成绩与考试', '教务系统同步'];
+    final parsed = ExternalPluginManifest.parse(withFeatures);
+    expect(parsed.features, ['教务系统同步', '成绩与考试']);
+    expect(parsed.toJson()['features'], parsed.features);
+    for (final bad in [
+      'not-a-list',
+      [''],
+      [1],
+      List.generate(21, (i) => 'f$i'),
+    ]) {
+      expect(
+        () => ExternalPluginManifest.parse({...fixture(), 'features': bad}),
+        throwsA(isA<PluginFailure>()),
+        reason: '$bad',
+      );
+    }
+  });
 }
