@@ -5,6 +5,7 @@ import '../../../ui/state/app_state.dart';
 import '../../agent/agent_actions.dart';
 import '../../agent/campus_agent_actions.dart';
 import 'campus_time_swust.dart';
+import 'swust_campus_info.dart';
 import 'credit_model.dart';
 import 'grade_analytics.dart';
 import 'swust_general_requirements.dart';
@@ -26,6 +27,18 @@ const List<AgentActionSpec> swustLegacyAgentActions = [
     name: 'swust.credit_summary',
     title: '查询校本学分进度',
     description: '基于本机已保存培养计划计算计划总学分、已修/在修/未修、通识要求达成情况；只读，不联网。',
+    ownerPluginId: 'swustLegacy',
+    mutatesState: false,
+    inputSchema: {
+      'type': 'object',
+      'additionalProperties': false,
+      'properties': {},
+    },
+  ),
+  AgentActionSpec(
+    name: 'swust.campus_services',
+    title: '查询校本校园服务信息',
+    description: '返回已核实的西南科技大学常用入口、联系电话、校车时刻与校园设施信息；只读，不联网。',
     ownerPluginId: 'swustLegacy',
     mutatesState: false,
     inputSchema: {
@@ -126,6 +139,35 @@ Map<String, AgentActionExecutor> swustLegacyAgentActionExecutors(
           },
       ],
     };
+  },
+  'swust.campus_services': (args) async => {
+    'ok': true,
+    'links': [
+      for (final l in swustCampusLinks)
+        {
+          'title': l.title,
+          'subtitle': l.subtitle,
+          'url': l.url,
+          'needsCampusNetwork': l.needsCampusNetwork,
+        },
+    ],
+    'contacts': [
+      for (final c in swustContacts)
+        {
+          'name': c.name,
+          'phone': c.phone,
+          'note': c.note,
+          'emergency': c.emergency,
+        },
+    ],
+    'shuttles': [
+      for (final s in swustShuttles)
+        {'from': s.from, 'to': s.to, 'times': s.times, 'note': s.note},
+    ],
+    'facilities': [
+      for (final f in swustFacilities)
+        {'name': f.name, 'detail': f.detail, 'note': f.note},
+    ],
   },
   'swust.calendar_lookup': (args) async {
     final result = <String, Object?>{'ok': true};

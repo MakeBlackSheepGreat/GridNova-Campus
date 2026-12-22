@@ -14,6 +14,7 @@ import '../../plugin_kernel.dart';
 import '../../ui_contracts.dart';
 import 'swust_agent_actions.dart';
 import 'swust_calendar_page.dart';
+import 'swust_campus_services_page.dart';
 import 'swust_credit_page.dart';
 import 'swust_grade_analytics_page.dart';
 
@@ -57,6 +58,17 @@ void installSwustLegacyPlugin(PluginInstaller i) {
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => const SwustCreditPage(),
+                    ),
+                  ),
+                ),
+                const SettingsDivider(),
+                SettingsTile(
+                  icon: Icons.store_mall_directory_outlined,
+                  title: '校园服务与实用信息',
+                  subtitle: '常用入口、联系电话、校车时刻与设施',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const SwustCampusServicesPage(),
                     ),
                   ),
                 ),
