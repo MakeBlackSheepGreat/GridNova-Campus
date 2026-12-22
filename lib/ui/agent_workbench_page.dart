@@ -15,6 +15,7 @@ import '../plugins/agent/agent_security.dart';
 import '../plugins/agent/agent_types.dart';
 import '../plugins/agent/campus_agent_actions.dart';
 import '../plugins/agent/campus_context.dart';
+import '../plugins/agent/local_rules_copilot.dart';
 import 'ai_command.dart';
 import 'state/app_state.dart';
 
@@ -237,6 +238,12 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
     });
     final state = context.read<AppState>();
     try {
+      final localReply = await tryLocalRulesCopilot(input, _registry());
+      if (!mounted) return;
+      if (localReply != null) {
+        setState(() => _result = localReply);
+        return;
+      }
       final command = AiCommand.parse(input);
       if (!mounted) return;
       if (command.kind == AiKind.unknown) {

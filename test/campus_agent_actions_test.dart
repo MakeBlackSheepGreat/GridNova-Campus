@@ -7,6 +7,7 @@ import 'package:gridnova_campus/data/models.dart';
 import 'package:gridnova_campus/data/vault.dart';
 import 'package:gridnova_campus/plugins/agent/agent_types.dart';
 import 'package:gridnova_campus/plugins/agent/campus_agent_actions.dart';
+import 'package:gridnova_campus/plugins/agent/local_rules_copilot.dart';
 import 'package:gridnova_campus/plugins/app_plugins.dart';
 import 'package:gridnova_campus/ui/state/app_state.dart';
 
@@ -231,6 +232,37 @@ void main() {
     final exams = upcoming['exams'] as List;
     expect(exams.any((e) => (e as Map)['courseName'] == '高等数学'), isTrue);
     expect((exams.first as Map)['location'], 'A101');
+  });
+
+  test('本地规则模式复用共享只读工具回答冲突/空档/考试/今日课程', () async {
+    final now = DateTime.now();
+    await state.addCustomCourse(
+      name: '今日课程',
+      weekday: now.weekday,
+      startSlot: 5,
+      endSlot: 6,
+      weeks: {},
+    );
+    final registry = bridge.buildRegistry();
+    final conflicts = await tryLocalRulesCopilot('今天有冲突吗', registry, now: now);
+    expect(conflicts, contains('课表冲突'));
+    final free = await tryLocalRulesCopilot('今天有空档吗', registry, now: now);
+    expect(free, contains('今天 08:00-22:00 的空档'));
+    state.repository!.document.exams.add(
+      ExamRecord(
+        id: 'e-local',
+        semesterId: state.semester!.id,
+        courseName: '大学化学',
+        examDate: now.add(const Duration(days: 2)),
+        startTime: '09:00',
+        endTime: '10:00',
+      ),
+    );
+    final exams = await tryLocalRulesCopilot('近期有什么考试', registry, now: now);
+    expect(exams, contains('大学化学'));
+    final today = await tryLocalRulesCopilot('今天有什么课', registry, now: now);
+    expect(today, contains('今日课程'));
+    expect(await tryLocalRulesCopilot('完全无法识别的句子', registry, now: now), isNull);
   });
 
   test('AI 写动作先展示可读 diff：拒绝不落盘，确认后写入并可撤销', () async {

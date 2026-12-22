@@ -265,4 +265,4 @@
 ## AI 时代课表基础体验改进路线图（2026-12-23）
 
 - 已建立 [AI_TIMETABLE_IMPROVEMENT.md](AI_TIMETABLE_IMPROVEMENT.md)：P0 统一 AI 主入口与模式披露；P1 预览/确认/撤销命令总线与操作历史；P2 课表 Copilot 上下文与规划能力；P3 清理幽灵原生插件、拆分 AppState/TimetablePage、核对三端平台能力。
-| 2026-12-23 | 平台缺口范围收敛 | 按用户“能做就做，不能做就算了，不强求”：Android 既有平台桥、系统 WebView（Android/iOS/macOS/Windows）保留；iOS/HarmonyOS 提醒/日历/组件因当前环境无法编译验证，不写未验证原生代码，缺口记录为非阻塞后续项，Dart 安全降级 | 不再以 iOS/HarmonyOS 原生桥作为强行验收项 |
+| 2026-12-23 | P0 本地规则接入共享只读工具注册表 | 新增 `local_rules_copilot.dart`：本地规则模式不联网即可识别今日课程、今日空档、冲突、近期考试四类问句，并通过同一 AgentToolRegistry 调用共享只读工具；未命中回退 AiCommand 新建日程/查考试；新增测试通过 | 本地规则与 BYOK 共用只读工具；本地写路径/自然语言规划仍待继续 |
