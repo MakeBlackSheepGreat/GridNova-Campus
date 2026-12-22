@@ -49,6 +49,8 @@ AtomGit 走网页端使用的 v2 接口，是因为 `api.atomgit.com/api/v5` 的
 
 更新检查依赖两个平台的 Release 都已发布。发版时打 `v*` 标签并同时推送到 GitHub 与 AtomGit；GitHub Actions 的 `release` 任务创建 GitHub Release 后，`atomgit-release` 任务使用 `ATOMGIT_TOKEN` 在 AtomGit 创建同名发行版并上传全部发行附件。若 AtomGit 尚无可用 Release，中文用户检查更新会自动回退到 GitHub 并在更新页说明。
 
+**测试预发布**：tag 带预发布后缀（例如 `v5.2.0-pre.1`）时，发布流水线将 GitHub Release 与 AtomGit 发行版都标为预发布。自动更新不会读取这些版本：GitHub 只取 `/releases/latest` 的正式版，AtomGit 解析时跳过 `isPrerelease`/`prerelease` 条目；稳定版用户只会看到正式版。预发布安装包仅用于从发行版页面手动下载测试。
+
 ## 验证边界
 
 自动化测试 `test/update_test.dart` 使用模拟 HTTP 响应和临时目录，覆盖版本比较、ABI 选包、综合判定、两源解析、回退、下载摘要/大小校验与安装触发状态机。Android 系统安装界面、真实网络环境判定和 AtomGit 生产线附件同步仍需在正式构建/真机上验收。

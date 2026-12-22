@@ -14,13 +14,13 @@ abstract final class RepoLinks {
   static const String githubBase = 'https://github.com/$repoPath';
 
   static UpdateDevice _device() => UpdateDevice(
-        platform: UpdatePlatform.other,
-        localeTags: [Platform.localeName.replaceAll('_', '-')],
-        timeZoneName: DateTime.now().timeZoneName,
-        utcOffsetMinutes: DateTime.now().timeZoneOffset.inMinutes,
-        isDebug: false,
-        currentVersion: '',
-      );
+    platform: UpdatePlatform.other,
+    localeTags: [Platform.localeName.replaceAll('_', '-')],
+    timeZoneName: DateTime.now().timeZoneName,
+    utcOffsetMinutes: DateTime.now().timeZoneOffset.inMinutes,
+    isDebug: false,
+    currentVersion: '',
+  );
 
   /// 当前网络环境下应打开的仓库主页。
   static String repoUrl() {
@@ -35,5 +35,6 @@ abstract final class RepoLinks {
   static String issuesUrl() => '${repoUrl()}/issues';
 
   /// 给界面展示的简短主机名。
-  static String hostLabel() => repoUrl().contains('atomgit.com') ? 'AtomGit' : 'GitHub';
+  static String hostLabel() =>
+      repoUrl().contains('atomgit.com') ? 'AtomGit' : 'GitHub';
 }

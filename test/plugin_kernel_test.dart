@@ -63,7 +63,11 @@ void main() {
     });
 
     test('依赖缺失或安装抛错的插件被隔离，不影响其它插件', () {
-      final bad = gridFeature('bad', '坏插件', install: (_) => throw StateError('boom'));
+      final bad = gridFeature(
+        'bad',
+        '坏插件',
+        install: (_) => throw StateError('boom'),
+      );
       final needs = gridFeature('needs', '缺依赖', requires: ['not.there']);
       final good = gridFeature(
         'good',
@@ -86,17 +90,26 @@ void main() {
       k.dispose();
       final k2 = PluginKernel(
         roots: [
-          gridModule('timetable', '课表',
-              options: [toggle('showWeekend', '显示周末')]),
+          gridModule(
+            'timetable',
+            '课表',
+            options: [toggle('showWeekend', '显示周末')],
+          ),
         ],
         store: store,
       );
       await k2.setOption('timetable', 'showWeekend', false);
-      expect(store.read()[FlagKeys.option('timetable', 'showWeekend')], isFalse);
+      expect(
+        store.read()[FlagKeys.option('timetable', 'showWeekend')],
+        isFalse,
+      );
       final k3 = PluginKernel(
         roots: [
-          gridModule('timetable', '课表',
-              options: [toggle('showWeekend', '显示周末')]),
+          gridModule(
+            'timetable',
+            '课表',
+            options: [toggle('showWeekend', '显示周末')],
+          ),
         ],
         store: store,
       );
@@ -107,10 +120,9 @@ void main() {
 
     test('重复插件 id 直接报错', () {
       expect(
-        () => PluginKernel(roots: [
-          gridFeature('dup', 'A'),
-          gridFeature('dup', 'B'),
-        ]),
+        () => PluginKernel(
+          roots: [gridFeature('dup', 'A'), gridFeature('dup', 'B')],
+        ),
         throwsArgumentError,
       );
     });

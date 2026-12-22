@@ -8,6 +8,7 @@ CI 在打 tag 时按这个名字读取，作为 GitHub Release 的正文。
 
 | 版本 | 摘要 |
 |---|---|
+| [v5.2.0-pre.1](RELEASE_NOTES_v5.2.0-pre.1.md) | 测试预发布：默认核心去校本化收尾与发布流水线修复；不进入自动更新通道。 |
 | [v5.1.1](RELEASE_NOTES_v5.1.1.md) | 修复 AtomGit 发行版附件大小单位（KB）导致的下载长度校验失败。 |
 | [v5.1.0](RELEASE_NOTES_v5.1.0.md) | 新增应用内更新与检查版本：按语言、时区和网络自动选择 AtomGit / GitHub 更新源，Android 支持下载校验后交给系统安装。 |
 | [v5.0.3](RELEASE_NOTES_v5.0.3.md) | 修复日程地点显示、教务培养方案 PDF 解析及平台路径问题。 |

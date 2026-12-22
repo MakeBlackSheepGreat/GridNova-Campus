@@ -102,9 +102,7 @@ class _WelcomePageState extends State<WelcomePage> {
               ],
               FilledButton(
                 onPressed: _busy ? null : () => _create(state),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 48),
-                ),
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
                 child: _busy
                     ? const SizedBox(
                         width: 18,
@@ -136,6 +134,7 @@ class _WelcomePageState extends State<WelcomePage> {
       ),
     );
   }
+
   // ── 打不开 ─────────────────────────────────────────────
   Widget _buildCannotOpen(BuildContext context, AppState state) {
     final message = state.statusMessage ?? '数据无法打开';
@@ -409,4 +408,3 @@ class _ErrorBox extends StatelessWidget {
     );
   }
 }
-
