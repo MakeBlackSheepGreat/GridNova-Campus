@@ -1,0 +1,600 @@
+part of 'declarative_flow.dart';
+
+_FlowStep _parseFlowStep(Object? raw, int version) {
+  final json = _requireObject(raw, 'flow.step');
+  final id = _str(json, 'id');
+  final op = _str(json, 'op');
+  if (!RegExp(r'^[a-z][a-zA-Z0-9]*$').hasMatch(id)) {
+    throw const PluginFailure('FLOW_INVALID', '步骤 id 无效');
+  }
+  final supported = version == 2 ? kFlowOperationsV2 : kFlowOperationsV1;
+  if (!supported.contains(op)) {
+    throw PluginFailure('FLOW_UNKNOWN_OP', '未知操作码：$op');
+  }
+  switch (op) {
+    case 'prompt':
+      _flowKeys(json, const {'id', 'op', 'fields'}, 'prompt');
+      final rawFields = json['fields'];
+      if (rawFields is! List || rawFields.isEmpty || rawFields.length > 8) {
+        throw const PluginFailure('FLOW_INVALID', 'prompt.fields 须为 1..8 项数组');
+      }
+      final fields = <PromptFieldSpec>[];
+      final names = <String>{};
+      for (final fieldRaw in rawFields) {
+        final f = _requireObject(fieldRaw, 'prompt.field');
+        _flowKeys(f, const {'name', 'label', 'secret', 'kind'}, 'prompt.field');
+        final name = _str(f, 'name');
+        if (!RegExp(r'^[a-z][a-zA-Z0-9]*$').hasMatch(name) ||
+            !names.add(name)) {
+          throw const PluginFailure('FLOW_INVALID', 'prompt 字段名无效或重复');
+        }
+        final kind = f['kind'] ?? 'text';
+        if (kind is! String || !const {'text', 'phone', 'otp'}.contains(kind)) {
+          throw const PluginFailure('FLOW_INVALID', 'prompt 字段 kind 无效');
+        }
+        final secret = f['secret'];
+        if (secret is! bool) {
+          throw const PluginFailure('FLOW_INVALID', 'prompt 字段 secret 须为布尔值');
+        }
+        final label = _str(f, 'label');
+        if (label.length > 32) {
+          throw const PluginFailure('FLOW_INVALID', 'prompt 标签过长');
+        }
+        fields.add(
+          PromptFieldSpec(name: name, label: label, secret: secret, kind: kind),
+        );
+      }
+      return _PromptStep(id, fields);
+    case 'request':
+      if (version == 1) {
+        _flowKeys(json, const {
+          'id',
+          'op',
+          'method',
+          'url',
+          'json',
+          'responseType',
+          'saveAs',
+        }, 'request');
+        final method = _str(json, 'method');
+        if (!const {'GET', 'POST'}.contains(method)) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'request.method 仅支持 GET/POST',
+          );
+        }
+        final url = Uri.tryParse(_str(json, 'url'));
+        if (url == null) {
+          throw const PluginFailure('FLOW_INVALID', 'request.url 无效');
+        }
+        originOf(url);
+        final responseType = _str(json, 'responseType');
+        if (!const {'json', 'html'}.contains(responseType)) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'request.responseType 仅支持 json/html',
+          );
+        }
+        final saveAs = _str(json, 'saveAs');
+        if (!RegExp(r'^[a-z][a-zA-Z0-9]*$').hasMatch(saveAs)) {
+          throw const PluginFailure('FLOW_INVALID', 'request.saveAs 无效');
+        }
+        final rawBody = json['json'];
+        if (method == 'GET' && rawBody != null) {
+          throw const PluginFailure('FLOW_INVALID', 'GET 请求不接受 json 体');
+        }
+        if (method == 'POST' && rawBody is! Map) {
+          throw const PluginFailure('FLOW_INVALID', 'POST 请求须提供对象体');
+        }
+        if (responseType == 'html' && rawBody != null) {
+          throw const PluginFailure('FLOW_INVALID', '探针只支持无请求体的 HTML 文档 GET');
+        }
+        final body = rawBody == null
+            ? null
+            : _requireObject(rawBody, 'request.json');
+        _validateBodyTemplate(body, 'request.json');
+        return _RequestStep(
+          id,
+          method,
+          _str(json, 'url'),
+          body,
+          responseType,
+          saveAs,
+        );
+      }
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'method',
+        'url',
+        'headers',
+        'json',
+        'form',
+        'responseType',
+        'saveAs',
+        'saveStatusAs',
+        'saveHeadersAs',
+        'saveUrlAs',
+      }, 'request');
+      final method = _str(json, 'method');
+      if (!const {'GET', 'POST'}.contains(method)) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'request.method 仅支持 GET/POST',
+        );
+      }
+      final rawUrl = _str(json, 'url');
+      if (rawUrl.length > 2048) {
+        throw const PluginFailure('FLOW_INVALID', 'request.url 过长');
+      }
+      _validateTemplateString(rawUrl, 'request.url');
+      final responseType = _str(json, 'responseType');
+      if (!const {'json', 'html', 'text', 'base64'}.contains(responseType)) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'request.responseType 仅支持 json/html/text/base64',
+        );
+      }
+      final saveAs = _str(json, 'saveAs');
+      if (!RegExp(r'^[a-z][a-zA-Z0-9]*$').hasMatch(saveAs)) {
+        throw const PluginFailure('FLOW_INVALID', 'request.saveAs 无效');
+      }
+      String? optionalName(String key) {
+        final value = json[key];
+        if (value == null) return null;
+        if (value is! String ||
+            !RegExp(r'^[a-z][a-zA-Z0-9]*$').hasMatch(value)) {
+          throw PluginFailure('FLOW_INVALID', 'request.$key 无效');
+        }
+        return value;
+      }
+      final saveStatusAs = optionalName('saveStatusAs');
+      final saveHeadersAs = optionalName('saveHeadersAs');
+      final saveUrlAs = optionalName('saveUrlAs');
+      final rawJson = json['json'];
+      final rawForm = json['form'];
+      if (rawJson != null && rawForm != null) {
+        throw const PluginFailure('FLOW_INVALID', 'json 与 form 只能选择一个');
+      }
+      if (method == 'GET' && (rawJson != null || rawForm != null)) {
+        throw const PluginFailure('FLOW_INVALID', 'GET 请求不接受请求体');
+      }
+      if (method == 'POST' && rawJson == null && rawForm == null) {
+        throw const PluginFailure('FLOW_INVALID', 'POST 请求须提供 json 或 form');
+      }
+      final Map<String, Object?>? body = rawJson == null
+          ? null
+          : _requireObject(rawJson, 'request.json');
+      if (body != null) _validateTemplateValue(body, 'request.json');
+      final form = <String, String>{};
+      if (rawForm != null) {
+        if (rawForm is! Map || rawForm.isEmpty || rawForm.length > 64) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'request.form 须为 1..64 项对象',
+          );
+        }
+        for (final entry in rawForm.entries) {
+          final key = entry.key.toString();
+          if (!RegExp(r'^[A-Za-z0-9_.-]{1,80}$').hasMatch(key) ||
+              entry.value is! String) {
+            throw const PluginFailure('FLOW_INVALID', 'request.form 字段无效');
+          }
+          _validateTemplateString(entry.value as String, 'request.form.$key');
+          form[key] = entry.value as String;
+        }
+      }
+      final headers = <String, String>{};
+      final rawHeaders = json['headers'];
+      if (rawHeaders != null) {
+        if (rawHeaders is! Map || rawHeaders.length > 32) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'request.headers 须为不超过 32 项对象',
+          );
+        }
+        for (final entry in rawHeaders.entries) {
+          final key = entry.key.toString();
+          if (!RegExp(r"^[A-Za-z0-9!#$%&'*+.^_\x60|~-]{1,64}$").hasMatch(key) ||
+              entry.value is! String) {
+            throw const PluginFailure('FLOW_INVALID', 'request.headers 字段无效');
+          }
+          _validateTemplateString(
+            entry.value as String,
+            'request.headers.$key',
+          );
+          headers[key] = entry.value as String;
+        }
+      }
+      return _RequestStep(
+        id,
+        method,
+        rawUrl,
+        body,
+        responseType,
+        saveAs,
+        headers: headers,
+        formBody: form.isEmpty ? null : form,
+        saveStatusAs: saveStatusAs,
+        saveHeadersAs: saveHeadersAs,
+        saveUrlAs: saveUrlAs,
+      );
+    case 'map_records':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'items',
+        'fields',
+        'saveAs',
+      }, 'map_records');
+      final inputName = _variableName(json, 'input', 'map_records');
+      final saveName = _variableName(json, 'saveAs', 'map_records');
+      final rawItems = json['items'];
+      String? itemsPath;
+      if (rawItems != null) {
+        if (rawItems is! String ||
+            rawItems.isEmpty ||
+            rawItems.length > 512 ||
+            !RegExp(
+              r'^[A-Za-z0-9_$-]+(\.[A-Za-z0-9_$-]+)*$',
+            ).hasMatch(rawItems)) {
+          throw const PluginFailure('FLOW_INVALID', 'map_records.items 路径无效');
+        }
+        itemsPath = rawItems;
+      }
+      final rawFields = json['fields'];
+      if (rawFields is! Map || rawFields.isEmpty || rawFields.length > 32) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'map_records.fields 须为 1..32 项对象',
+        );
+      }
+      final fields = <String, _MapFieldSpec>{};
+      for (final entry in rawFields.entries) {
+        final key = entry.key.toString();
+        if (!RegExp(r'^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$').hasMatch(key) ||
+            entry.value is! Map) {
+          throw const PluginFailure('FLOW_INVALID', 'map_records.fields 字段无效');
+        }
+        final spec = _requireObject(entry.value, 'map_records.field');
+        _flowKeys(spec, const {
+          'path',
+          'value',
+          'type',
+          'regex',
+          'group',
+          'default',
+        }, 'map_records.field');
+        final rawPath = spec['path'];
+        final rawValue = spec['value'];
+        if ((rawPath == null) == (rawValue == null)) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'map_records.field 须且只能声明 path 或 value 之一',
+          );
+        }
+        String? path;
+        String? valueTemplate;
+        if (rawPath != null) {
+          if (rawPath is! String ||
+              rawPath.isEmpty ||
+              rawPath.length > 512 ||
+              !RegExp(
+                r'^[A-Za-z0-9_$-]+(\.[A-Za-z0-9_$-]+)*$',
+              ).hasMatch(rawPath)) {
+            throw const PluginFailure(
+              'FLOW_INVALID',
+              'map_records.field.path 无效',
+            );
+          }
+          path = rawPath;
+        } else {
+          if (rawValue is! String || rawValue.length > 512) {
+            throw const PluginFailure(
+              'FLOW_INVALID',
+              'map_records.field.value 无效',
+            );
+          }
+          _validateTemplateString(rawValue, 'map_records.field.value');
+          valueTemplate = rawValue;
+        }
+        final type = spec['type'] ?? 'auto';
+        if (type is! String ||
+            !const {
+              'auto',
+              'string',
+              'int',
+              'double',
+              'bool',
+              'weeks',
+            }.contains(type)) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'map_records.field.type 无效',
+          );
+        }
+        String? regex;
+        var group = 0;
+        if (spec.containsKey('regex')) {
+          regex = _str(spec, 'regex');
+          if (regex.length > 256) {
+            throw const PluginFailure(
+              'FLOW_INVALID',
+              'map_records.field.regex 过长',
+            );
+          }
+          try {
+            RegExp(regex);
+          } on FormatException {
+            throw const PluginFailure(
+              'FLOW_INVALID',
+              'map_records.field.regex 无效',
+            );
+          }
+          final rawGroup = spec['group'];
+          if (rawGroup != null) {
+            if (rawGroup is! int || rawGroup < 0 || rawGroup > 9) {
+              throw const PluginFailure(
+                'FLOW_INVALID',
+                'map_records.field.group 无效',
+              );
+            }
+            group = rawGroup;
+          }
+        }
+        fields[key] = _MapFieldSpec(
+          path: path,
+          valueTemplate: valueTemplate,
+          type: type,
+          regex: regex,
+          group: group,
+          hasDefault: spec.containsKey('default'),
+          defaultValue: spec['default'],
+        );
+      }
+      return _MapRecordsStep(
+        id,
+        inputName,
+        saveName,
+        itemsPath,
+        Map.unmodifiable(fields),
+      );
+    case 'captcha':
+      _flowKeys(json, const {'id', 'op', 'image', 'hint', 'saveAs'}, 'captcha');
+      final imageVar = _variableName(json, 'image', 'captcha');
+      final saveName = _variableName(json, 'saveAs', 'captcha');
+      final rawHint = json['hint'] ?? '请输入图中验证码';
+      if (rawHint is! String || rawHint.isEmpty || rawHint.length > 64) {
+        throw const PluginFailure('FLOW_INVALID', 'captcha.hint 无效');
+      }
+      return _CaptchaStep(id, imageVar, saveName, rawHint);
+    case 'set':
+      _flowKeys(json, const {'id', 'op', 'value', 'saveAs'}, 'set');
+      final saveName = _variableName(json, 'saveAs', 'set');
+      final value = json['value'];
+      _validateTemplateValue(value, 'set.value');
+      return _SetStep(id, value, saveName);
+    case 'emit':
+      _flowKeys(json, const {'id', 'op', 'input', 'saveAs'}, 'emit');
+      final inputName = _variableName(json, 'input', 'emit');
+      final saveName = _variableName(json, 'saveAs', 'emit');
+      return _EmitStep(id, inputName, saveName);
+    case 'assert':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'equals',
+        'notEquals',
+        'contains',
+        'notContains',
+        'matches',
+      }, 'assert');
+      final inputName = _variableName(json, 'input', 'assert');
+      if (!json.containsKey('equals') &&
+          !json.containsKey('notEquals') &&
+          !json.containsKey('contains') &&
+          !json.containsKey('notContains') &&
+          !json.containsKey('matches')) {
+        throw const PluginFailure('FLOW_INVALID', 'assert 须至少声明一种断言');
+      }
+      String? stringRule(String key) {
+        final value = json[key];
+        if (value == null) return null;
+        if (value is! String || value.length > 1024) {
+          throw PluginFailure('FLOW_INVALID', 'assert.$key 无效');
+        }
+        return value;
+      }
+      final matches = stringRule('matches');
+      if (matches != null) {
+        try {
+          RegExp(matches);
+        } on FormatException {
+          throw const PluginFailure('FLOW_INVALID', 'assert.matches 正则无效');
+        }
+      }
+      return _AssertStep(
+        id,
+        inputName,
+        hasEquals: json.containsKey('equals'),
+        equals: json['equals'],
+        hasNotEquals: json.containsKey('notEquals'),
+        notEquals: json['notEquals'],
+        contains: stringRule('contains'),
+        notContains: stringRule('notContains'),
+        matches: matches,
+      );
+    case 'extract':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'format',
+        'selector',
+        'attribute',
+        'path',
+        'pattern',
+        'group',
+        'saveAs',
+      }, 'extract');
+      final inputName = _variableName(json, 'input', 'extract');
+      final saveName = _variableName(json, 'saveAs', 'extract');
+      final format = _str(json, 'format');
+      if (!const {'html', 'json', 'regex'}.contains(format)) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'extract.format 仅支持 html/json/regex',
+        );
+      }
+      String? selector;
+      String? attribute;
+      String? path;
+      String? pattern;
+      var group = 0;
+      if (format == 'html') {
+        selector = _str(json, 'selector');
+        if (selector.length > 256) {
+          throw const PluginFailure('FLOW_INVALID', 'extract.selector 过长');
+        }
+        final rawAttr = json['attribute'];
+        if (rawAttr != null) {
+          if (rawAttr is! String ||
+              !RegExp(r'^[a-zA-Z_:][a-zA-Z0-9_.:-]{0,63}$').hasMatch(rawAttr)) {
+            throw const PluginFailure('FLOW_INVALID', 'extract.attribute 无效');
+          }
+          attribute = rawAttr;
+        }
+      } else if (format == 'json') {
+        path = _str(json, 'path');
+        if (path.length > 512 ||
+            !RegExp(r'^[A-Za-z0-9_$-]+(\.[A-Za-z0-9_$-]+)*$').hasMatch(path)) {
+          throw const PluginFailure('FLOW_INVALID', 'extract.path 无效');
+        }
+      } else {
+        pattern = _str(json, 'pattern');
+        if (pattern.length > 512) {
+          throw const PluginFailure('FLOW_INVALID', 'extract.pattern 过长');
+        }
+        try {
+          RegExp(pattern);
+        } on FormatException {
+          throw const PluginFailure('FLOW_INVALID', 'extract.pattern 正则无效');
+        }
+        final rawGroup = json['group'];
+        if (rawGroup != null) {
+          if (rawGroup is! int || rawGroup < 0 || rawGroup > 9) {
+            throw const PluginFailure('FLOW_INVALID', 'extract.group 须为 0..9');
+          }
+          group = rawGroup;
+        }
+      }
+      return _ExtractStep(
+        id,
+        inputName,
+        format,
+        saveAs: saveName,
+        selector: selector,
+        attribute: attribute,
+        path: path,
+        pattern: pattern,
+        group: group,
+      );
+    case 'crypto':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'algorithm',
+        'input',
+        'modulus',
+        'exponent',
+        'key',
+        'iv',
+        'encoding',
+        'saveAs',
+      }, 'crypto');
+      final algorithm = _str(json, 'algorithm');
+      if (!const {'rsa_pkcs1_v1_5', 'aes_128_cbc_pkcs7'}.contains(algorithm)) {
+        throw const PluginFailure('FLOW_INVALID', 'crypto.algorithm 不支持');
+      }
+      final input = _str(json, 'input');
+      final encoding = _str(json, 'encoding');
+      if (!const {'base64', 'hex'}.contains(encoding)) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'crypto.encoding 仅支持 base64/hex',
+        );
+      }
+      String? field(String name, {required bool required}) {
+        final value = json[name];
+        if (value == null) {
+          if (required) {
+            throw PluginFailure('FLOW_INVALID', 'crypto 缺少 $name');
+          }
+          return null;
+        }
+        if (value is! String || value.length > 4096) {
+          throw PluginFailure('FLOW_INVALID', 'crypto.$name 无效');
+        }
+        _validateTemplateString(value, 'crypto.$name');
+        return value;
+      }
+      final modulus = field('modulus', required: algorithm == 'rsa_pkcs1_v1_5');
+      final exponent = field(
+        'exponent',
+        required: algorithm == 'rsa_pkcs1_v1_5',
+      );
+      final key = field('key', required: algorithm == 'aes_128_cbc_pkcs7');
+      final iv = field('iv', required: algorithm == 'aes_128_cbc_pkcs7');
+      _validateTemplateString(input, 'crypto.input');
+      return _CryptoStep(
+        id,
+        algorithm,
+        input,
+        encoding,
+        _variableName(json, 'saveAs', 'crypto'),
+        modulus: modulus,
+        exponent: exponent,
+        key: key,
+        iv: iv,
+      );
+    case 'parse_table':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'tableSelector',
+        'columns',
+        'saveAs',
+      }, 'parse_table');
+      final selector = _str(json, 'tableSelector');
+      if (selector.length > 128) {
+        throw const PluginFailure('FLOW_INVALID', 'tableSelector 过长');
+      }
+      final rawColumns = json['columns'];
+      if (rawColumns is! Map || rawColumns.isEmpty || rawColumns.length > 16) {
+        throw const PluginFailure('FLOW_INVALID', 'parse_table.columns 须为非空对象');
+      }
+      final columns = <String, String>{};
+      for (final entry in rawColumns.entries) {
+        final key = entry.key.toString();
+        final header = entry.value;
+        if (!RegExp(r'^[a-z][a-zA-Z0-9]*$').hasMatch(key) ||
+            header is! String ||
+            header.isEmpty ||
+            header.length > 64) {
+          throw const PluginFailure('FLOW_INVALID', 'parse_table 列映射无效');
+        }
+        columns[key] = header;
+      }
+      return _ParseTableStep(
+        id,
+        _str(json, 'input'),
+        selector,
+        Map.unmodifiable(columns),
+        _str(json, 'saveAs'),
+      );
+  }
+  throw PluginFailure('FLOW_UNKNOWN_OP', '未知操作码：$op');
+}
