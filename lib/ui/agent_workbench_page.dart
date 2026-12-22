@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../plugins/agent/agent_actions.dart';
 import '../plugins/agent/agent_http_transport.dart';
 import '../plugins/agent/agent_key_vault.dart';
 import '../plugins/agent/agent_loop.dart';
@@ -121,7 +122,12 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
     final tools = <AgentTool>[];
     try {
       final state = context.read<AppState>();
-      tools.addAll(CampusAgentActionBridge(state: state).buildTools());
+      tools.addAll(
+        CampusAgentActionBridge(
+          state: state,
+          confirmMutation: _confirmMutation,
+        ).buildTools(),
+      );
       final store = state.pluginStore;
       if (store != null) {
         tools.addAll(
@@ -136,6 +142,45 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
       // 脱离宿主上下文的离线测试可使用 toolsOverride；生产 Provider 下正常装配。
     }
     return AgentToolRegistry.fromTools(tools);
+  }
+
+  Future<bool> _confirmMutation(
+    AgentActionSpec spec,
+    Map<String, Object?> arguments,
+    String preview,
+  ) async {
+    final approved = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('确认执行「${spec.title}」？'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SelectableText(preview),
+              const SizedBox(height: 12),
+              const Text(
+                '确认后才会写入本地排程；可在「设置 → 最近操作」中撤销。',
+                style: TextStyle(fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('确认执行'),
+          ),
+        ],
+      ),
+    );
+    return approved == true;
   }
 
   Future<void> _run() async {

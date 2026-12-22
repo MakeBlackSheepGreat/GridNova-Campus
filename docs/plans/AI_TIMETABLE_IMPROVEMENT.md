@@ -21,7 +21,8 @@
 
 - [ ] 引入 `ScheduleCommand` / `ScheduleCommandBus`：所有手动与 AI 写操作（调课、修改课程时间、添加日程、批量规划）统一校验、生成 diff、确认、提交、失败回滚。
 - [x] 第一切片：AppState 记录调课、日程增改删、自定义课程增删的快照历史，支持 `undoLastEdit` / `redoLastEdit`、新操作清空重做栈；设置页「最近操作」可查看最近 5 条并撤销/重做。
-- [ ] 将全部 AI 工具与批量规划统一接入命令总线并作为单条事务记录，支持 diff 预览后再确认。
+- [x] AI 写动作确认：`CampusAgentActionBridge.confirmMutation` 在写前生成可读 diff；工作台弹出确认对话框，取消抛 `ACTION_REJECTED` 且不落盘，确认后才执行并进入最近操作历史可撤销。
+- [ ] 将批量规划统一为单条事务记录并补全所有插件写动作的确认规范。
 - [ ] 旧 `AiCommand.execute` 直接写路径停止新增使用；统一走预览确认规范（对齐 `DeclarativePluginRunner`）。注：旧 AI 精灵球 UI 已删除，规则引擎仅保留给未来本地模式。
 - [ ] 验收：调课/改课/添加日程均先展示旧值→新值 diff，取消不落盘，确认后可撤销回原状态。
 

@@ -164,6 +164,65 @@ void main() {
     expect(defs.mutatesState, isTrue);
     expect(specName(add), 'calendar.add_event');
   });
+
+  test('AI 写动作先展示可读 diff：拒绝不落盘，确认后写入并可撤销', () async {
+    final previews = <String>[];
+    var approved = false;
+    final guarded = CampusAgentActionBridge(
+      state: state,
+      confirmMutation: (spec, args, preview) async {
+        previews.add(preview);
+        return approved;
+      },
+    );
+    final registry = guarded.buildRegistry();
+    final addArgs = {
+      'title': '交实验报告',
+      'startAt': '2026-12-23T10:00:00+08:00',
+      'endAt': '2026-12-23T11:00:00+08:00',
+      'location': '图书馆',
+    };
+    await expectLater(
+      registry['calendar.add_event']!.call(addArgs),
+      throwsA(
+        isA<AgentException>().having((e) => e.code, 'code', 'ACTION_REJECTED'),
+      ),
+    );
+    expect(previews.single, contains('添加日程：交实验报告'));
+    expect(previews.single, contains('图书馆'));
+    expect(state.calendarEvents, isEmpty);
+    approved = true;
+    final added = await registry['calendar.add_event']!.call(addArgs) as Map;
+    expect(added['ok'], isTrue);
+    expect(state.calendarEvents.single.title, '交实验报告');
+    expect(state.recentEdits.first.title, '添加日程');
+    expect(await state.undoLastEdit(), isTrue);
+    expect(state.calendarEvents, isEmpty);
+
+    final session = state.sessionsAtWeek(1, 1).single;
+    previews.clear();
+    approved = false;
+    final adjustArgs = {
+      'sessionId': session.id,
+      'week': 1,
+      'weekday': 3,
+      'startSlot': 3,
+      'endSlot': 4,
+      'onlyThisWeek': true,
+    };
+    await expectLater(
+      registry['timetable.adjust_session']!.call(adjustArgs),
+      throwsA(
+        isA<AgentException>().having((e) => e.code, 'code', 'ACTION_REJECTED'),
+      ),
+    );
+    expect(previews.single, contains('调课：高等数学'));
+    expect(previews.single, contains('原安排：周一 第1-2节'));
+    expect(previews.single, contains('新安排：周三 第3-4节'));
+    expect(previews.single, contains('仅第 1 周'));
+    expect(state.sessionsAtWeek(1, 1), hasLength(1));
+    expect(state.sessionsAtWeek(1, 3), isEmpty);
+  });
 }
 
 String specName(AgentTool tool) => tool.definition.name;

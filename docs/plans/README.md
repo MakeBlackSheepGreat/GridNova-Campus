@@ -265,4 +265,4 @@
 ## AI 时代课表基础体验改进路线图（2026-12-23）
 
 - 已建立 [AI_TIMETABLE_IMPROVEMENT.md](AI_TIMETABLE_IMPROVEMENT.md)：P0 统一 AI 主入口与模式披露；P1 预览/确认/撤销命令总线与操作历史；P2 课表 Copilot 上下文与规划能力；P3 清理幽灵原生插件、拆分 AppState/TimetablePage、核对三端平台能力。
-| 2026-12-23 | P1 安全写作环第一切片（操作历史 + 撤销/重做） | 新增 `ScheduleEditSnapshot/Entry`；AppState 为调课、日程添加/修改/删除、自定义课程添加/删除记录前后快照，支持 undoLastEdit/redoLastEdit、redo 清空、保存失败恢复；设置页新增「最近操作」卡片展示最近 5 条与撤销/重做按钮；新增 3 条历史核心测试通过 | 排程编辑可撤销/重做核心完成；AI diff 预览确认与批量事务仍待继续 |
+| 2026-12-23 | P1 第二切片（AI 写前 diff 确认） | `CampusAgentActionBridge` 新增 `confirmMutation` 与 `describeMutation`，为添加日程/调课/修改课程时间生成旧新安排摘要；工作台确认对话框后执行，取消返回 ACTION_REJECTED 不落盘；确认后写入进入历史可撤销；新增1条动作桥确认测试通过 | AI 单步写动作确认闭环完成；批量规划事务、全工具覆盖与模式统一仍待继续 |

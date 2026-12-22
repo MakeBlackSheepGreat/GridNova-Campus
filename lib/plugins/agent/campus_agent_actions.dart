@@ -11,17 +11,29 @@ import 'agent_types.dart';
 typedef AgentActionExecutor =
     Future<Object?> Function(Map<String, Object?> args);
 
+/// 写动作确权回调：宿主必须向用户展示 [preview]，返回 true 才允许执行。
+typedef AgentActionConfirmation =
+    Future<bool> Function(
+      AgentActionSpec spec,
+      Map<String, Object?> arguments,
+      String preview,
+    );
+
 class CampusAgentActionBridge {
   CampusAgentActionBridge({
     required this.state,
     PluginKernel? kernel,
     Map<String, AgentActionExecutor> extraExecutors = const {},
+    this.confirmMutation,
   }) : kernel = kernel ?? appPlugins,
        _extraExecutors = Map.unmodifiable(extraExecutors);
 
   final AppState state;
   final PluginKernel kernel;
   final Map<String, AgentActionExecutor> _extraExecutors;
+
+  /// 为空时用于离线测试/显式受控调用；应用内工作台必须注入真实确认对话框。
+  final AgentActionConfirmation? confirmMutation;
 
   static const Set<String> supportedActionNames = {
     'timetable.list_sessions',
@@ -50,13 +62,78 @@ class CampusAgentActionBridge {
       final execute = _executors[spec.name];
       if (execute == null || !seen.add(spec.name)) continue;
       if (!kernel.isEnabled(spec.ownerPluginId)) continue;
-      tools.add(AgentActionTool(spec: spec, execute: execute));
+      tools.add(
+        AgentActionTool(
+          spec: spec,
+          execute: (args) => _runAction(spec, execute, args),
+        ),
+      );
     }
     return List.unmodifiable(tools);
   }
 
   AgentToolRegistry buildRegistry() =>
       AgentToolRegistry.fromTools(buildTools());
+
+  Future<Object?> _runAction(
+    AgentActionSpec spec,
+    AgentActionExecutor execute,
+    Map<String, Object?> args,
+  ) async {
+    if (spec.mutatesState && confirmMutation != null) {
+      final preview = describeMutation(spec.name, args);
+      final approved = await confirmMutation!(
+        spec,
+        Map.unmodifiable(args),
+        preview,
+      );
+      if (!approved) {
+        throw const AgentException('ACTION_REJECTED', '用户取消了该操作，未写入任何数据');
+      }
+    }
+    return execute(args);
+  }
+
+  /// 生成人类可读的写前差异/摘要；只读动作返回空串。
+  String describeMutation(String action, Map<String, Object?> args) {
+    final sem = state.semester;
+    String day(int value) =>
+        value >= 1 && value <= 7 ? '一二三四五六日'[value - 1] : '?';
+    if (action == 'calendar.add_event') {
+      final title = '${args['title'] ?? ''}';
+      return '添加日程：$title\n时间：${args['startAt']} → ${args['endAt']}'
+          '${args['location'] == null ? '' : '\n地点：${args['location']}'}'
+          '${args['remindBeforeMinutes'] == null ? '' : '\n提前 ${args['remindBeforeMinutes']} 分钟提醒'}';
+    }
+    if (action == 'timetable.adjust_session' ||
+        action == 'timetable.update_course_time') {
+      final id = args['sessionId'];
+      final session = state.sessions
+          .where((s) => s.id == id && s.semesterId == sem?.id)
+          .firstOrNull;
+      final name = session == null
+          ? '课程'
+          : (state.repository?.courseById(session.courseId)?.name ??
+                session.courseId);
+      final oldPart = session == null
+          ? '原安排：按 sessionId 定位'
+          : '原安排：周${day(session.weekday)} 第${session.startSlot}-${session.endSlot}节${session.location == null ? '' : ' · ${session.location}'}';
+      final only =
+          args['onlyThisWeek'] == true ||
+          (action == 'timetable.adjust_session' &&
+              args['onlyThisWeek'] is! bool);
+      final range =
+          action == 'timetable.update_course_time' &&
+              args['repeatThroughWeek'] != null
+          ? '持续到第 ${args['repeatThroughWeek']} 周'
+          : (only ? '仅第 ${args['week']} 周' : '自第 ${args['week']} 周起');
+      final newTime =
+          '周${day(args['weekday'] as int? ?? 0)} 第${args['startSlot']}-${args['endSlot']}节';
+      return '${session == null ? '修改课程时间' : '调课'}：$name\n$oldPart\n新安排：$newTime$range'
+          '${args['location'] == null ? '' : ' · ${args['location']}'}';
+    }
+    return '将修改本地排程数据：${action.replaceAll('_', ' ')}';
+  }
 
   Map<String, Object?> _requireSemester() {
     final sem = state.semester;
