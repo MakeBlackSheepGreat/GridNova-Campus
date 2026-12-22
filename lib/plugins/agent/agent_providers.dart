@@ -1,0 +1,411 @@
+/// OpenAI Chat Completions 与 Anthropic Messages 的请求/响应规范化适配。
+library;
+
+import 'dart:convert';
+
+import 'agent_types.dart';
+
+abstract interface class AgentProviderAdapter {
+  AgentProvider get provider;
+  Uri get endpoint;
+  AgentApiRequest buildRequest({
+    required AgentConfig config,
+    required List<AgentMessage> messages,
+    required List<AgentToolDefinition> tools,
+    required String apiKey,
+  });
+  AgentModelResponse parseResponse(AgentApiResponse response);
+}
+
+String _toolContent(Object? content) =>
+    content is String ? content : jsonEncode(content);
+
+Map<String, Object?> _jsonObject(Object? value, String code) {
+  if (value is Map<String, Object?>) return value;
+  if (value is Map) {
+    return value.map((key, item) => MapEntry(key.toString(), item));
+  }
+  throw AgentException(code, '模型工具参数不是 JSON 对象');
+}
+
+class OpenAiChatAdapter implements AgentProviderAdapter {
+  const OpenAiChatAdapter({
+    this.baseUrl = 'https://api.openai.com/v1/chat/completions',
+  });
+  final String baseUrl;
+
+  @override
+  AgentProvider get provider => AgentProvider.openai;
+  @override
+  Uri get endpoint => Uri.parse(baseUrl);
+
+  @override
+  AgentApiRequest buildRequest({
+    required AgentConfig config,
+    required List<AgentMessage> messages,
+    required List<AgentToolDefinition> tools,
+    required String apiKey,
+  }) {
+    final outMessages = <Map<String, Object?>>[];
+    if (config.systemPrompt.isNotEmpty) {
+      outMessages.add({'role': 'system', 'content': config.systemPrompt});
+    }
+    for (final message in messages) {
+      if (message is AgentUserMessage) {
+        outMessages.add({'role': 'user', 'content': message.text});
+      } else if (message is AgentAssistantMessage) {
+        outMessages.add({
+          'role': 'assistant',
+          'content': message.text.isEmpty && message.toolCalls.isNotEmpty
+              ? null
+              : message.text,
+          if (message.toolCalls.isNotEmpty)
+            'tool_calls': [
+              for (final call in message.toolCalls)
+                {
+                  'id': call.id,
+                  'type': 'function',
+                  'function': {
+                    'name': call.name,
+                    'arguments': jsonEncode(call.arguments),
+                  },
+                },
+            ],
+        });
+      } else if (message is AgentToolResultMessage) {
+        outMessages.add({
+          'role': 'tool',
+          'tool_call_id': message.callId,
+          'name': message.name,
+          'content': _toolContent(message.content),
+        });
+      }
+    }
+    return AgentApiRequest(
+      uri: endpoint,
+      headers: {
+        'Authorization': 'Bearer $apiKey',
+        'Content-Type': 'application/json',
+      },
+      body: {
+        'model': config.model,
+        'messages': outMessages,
+        'max_tokens': config.maxOutputTokens,
+        if (tools.isNotEmpty)
+          'tools': [
+            for (final tool in tools)
+              {
+                'type': 'function',
+                'function': {
+                  'name': tool.name,
+                  'description': tool.description,
+                  'parameters': tool.inputSchema,
+                },
+              },
+          ],
+      },
+    );
+  }
+
+  @override
+  AgentModelResponse parseResponse(AgentApiResponse response) {
+    final choices = response.body['choices'];
+    if (choices is! List || choices.isEmpty) {
+      throw const AgentException(
+        'MODEL_RESPONSE_INVALID',
+        'OpenAI 响应缺少 choices',
+      );
+    }
+    final choice = choices.first;
+    if (choice is! Map) {
+      throw const AgentException('MODEL_RESPONSE_INVALID', 'OpenAI choice 无效');
+    }
+    final message = choice['message'];
+    if (message is! Map) {
+      throw const AgentException('MODEL_RESPONSE_INVALID', 'OpenAI message 无效');
+    }
+    final rawContent = message['content'];
+    final String text;
+    if (rawContent == null) {
+      text = '';
+    } else if (rawContent is String) {
+      text = rawContent;
+    } else {
+      throw const AgentException(
+        'MODEL_RESPONSE_INVALID',
+        'OpenAI content 类型不受支持',
+      );
+    }
+    final calls = <AgentToolCall>[];
+    final rawCalls = message['tool_calls'];
+    if (rawCalls is List) {
+      for (final raw in rawCalls) {
+        if (raw is! Map) {
+          throw const AgentException(
+            'MODEL_RESPONSE_INVALID',
+            'OpenAI tool_call 无效',
+          );
+        }
+        final id = raw['id'];
+        final function = raw['function'];
+        if (id is! String ||
+            id.isEmpty ||
+            function is! Map ||
+            function['name'] is! String ||
+            (function['name'] as String).isEmpty) {
+          throw const AgentException(
+            'MODEL_RESPONSE_INVALID',
+            'OpenAI tool_call 缺少 id/function',
+          );
+        }
+        final argumentsSource = function['arguments'];
+        if (argumentsSource is! String) {
+          throw const AgentException(
+            'MODEL_RESPONSE_INVALID',
+            'OpenAI 工具参数须为 JSON 字符串',
+          );
+        }
+        Object? decoded;
+        try {
+          decoded = jsonDecode(argumentsSource);
+        } on FormatException {
+          throw const AgentException(
+            'MODEL_INVALID_TOOL_CALL',
+            'OpenAI 工具参数不是有效 JSON',
+          );
+        }
+        calls.add(
+          AgentToolCall(
+            id: id,
+            name: function['name'] as String,
+            arguments: _jsonObject(decoded, 'MODEL_INVALID_TOOL_CALL'),
+          ),
+        );
+      }
+    }
+    final usage = response.body['usage'];
+    var inputTokens = 0;
+    var outputTokens = 0;
+    if (usage is Map) {
+      if (usage['prompt_tokens'] is int) {
+        inputTokens = usage['prompt_tokens'] as int;
+      }
+      if (usage['completion_tokens'] is int) {
+        outputTokens = usage['completion_tokens'] as int;
+      }
+    }
+    return AgentModelResponse(
+      text: text,
+      toolCalls: List.unmodifiable(calls),
+      usage: AgentUsage(inputTokens: inputTokens, outputTokens: outputTokens),
+      stopReason: choice['finish_reason'] is String
+          ? choice['finish_reason'] as String
+          : '',
+    );
+  }
+}
+
+class AnthropicMessagesAdapter implements AgentProviderAdapter {
+  const AnthropicMessagesAdapter({
+    this.baseUrl = 'https://api.anthropic.com/v1/messages',
+  });
+  final String baseUrl;
+  static const String _apiVersion = '2023-06-01';
+
+  @override
+  AgentProvider get provider => AgentProvider.anthropic;
+  @override
+  Uri get endpoint => Uri.parse(baseUrl);
+
+  @override
+  AgentApiRequest buildRequest({
+    required AgentConfig config,
+    required List<AgentMessage> messages,
+    required List<AgentToolDefinition> tools,
+    required String apiKey,
+  }) {
+    final outMessages = <Map<String, Object?>>[];
+    var pendingToolResults = <Map<String, Object?>>[];
+    void flushToolResults() {
+      if (pendingToolResults.isEmpty) return;
+      outMessages.add({'role': 'user', 'content': pendingToolResults});
+      pendingToolResults = [];
+    }
+
+    for (final message in messages) {
+      if (message is AgentToolResultMessage) {
+        pendingToolResults.add({
+          'type': 'tool_result',
+          'tool_use_id': message.callId,
+          'content': _toolContent(message.content),
+          'is_error': message.isError,
+        });
+        continue;
+      }
+      flushToolResults();
+      if (message is AgentUserMessage) {
+        outMessages.add({'role': 'user', 'content': message.text});
+      } else if (message is AgentAssistantMessage) {
+        final blocks = <Map<String, Object?>>[
+          if (message.text.isNotEmpty) {'type': 'text', 'text': message.text},
+          for (final call in message.toolCalls)
+            {
+              'type': 'tool_use',
+              'id': call.id,
+              'name': call.name,
+              'input': call.arguments,
+            },
+        ];
+        if (blocks.isNotEmpty) {
+          outMessages.add({'role': 'assistant', 'content': blocks});
+        }
+      }
+    }
+    flushToolResults();
+    return AgentApiRequest(
+      uri: endpoint,
+      headers: {
+        'x-api-key': apiKey,
+        'anthropic-version': _apiVersion,
+        'Content-Type': 'application/json',
+      },
+      body: {
+        'model': config.model,
+        'max_tokens': config.maxOutputTokens,
+        if (config.systemPrompt.isNotEmpty) 'system': config.systemPrompt,
+        'messages': outMessages,
+        if (tools.isNotEmpty)
+          'tools': [
+            for (final tool in tools)
+              {
+                'name': tool.name,
+                'description': tool.description,
+                'input_schema': tool.inputSchema,
+              },
+          ],
+      },
+    );
+  }
+
+  @override
+  AgentModelResponse parseResponse(AgentApiResponse response) {
+    final content = response.body['content'];
+    if (content is! List) {
+      throw const AgentException(
+        'MODEL_RESPONSE_INVALID',
+        'Anthropic 响应缺少 content',
+      );
+    }
+    final text = StringBuffer();
+    final calls = <AgentToolCall>[];
+    for (final raw in content) {
+      if (raw is! Map) continue;
+      if (raw['type'] == 'text') {
+        final value = raw['text'];
+        if (value is String) text.write(value);
+      } else if (raw['type'] == 'tool_use') {
+        final id = raw['id'];
+        final name = raw['name'];
+        if (id is! String || id.isEmpty || name is! String || name.isEmpty) {
+          throw const AgentException(
+            'MODEL_RESPONSE_INVALID',
+            'Anthropic tool_use 缺少 id/name',
+          );
+        }
+        calls.add(
+          AgentToolCall(
+            id: id,
+            name: name,
+            arguments: _jsonObject(raw['input'], 'MODEL_INVALID_TOOL_CALL'),
+          ),
+        );
+      }
+    }
+    final usage = response.body['usage'];
+    var inputTokens = 0;
+    var outputTokens = 0;
+    if (usage is Map) {
+      if (usage['input_tokens'] is int) {
+        inputTokens = usage['input_tokens'] as int;
+      }
+      if (usage['output_tokens'] is int) {
+        outputTokens = usage['output_tokens'] as int;
+      }
+    }
+    return AgentModelResponse(
+      text: text.toString(),
+      toolCalls: List.unmodifiable(calls),
+      usage: AgentUsage(inputTokens: inputTokens, outputTokens: outputTokens),
+      stopReason: response.body['stop_reason'] is String
+          ? response.body['stop_reason'] as String
+          : '',
+    );
+  }
+}
+
+class ProviderAgentClient implements AgentModelClient {
+  ProviderAgentClient({
+    required this.adapter,
+    required this.transport,
+    required this.keys,
+  });
+  final AgentProviderAdapter adapter;
+  final AgentHttpTransport transport;
+  final AgentApiKeyProvider keys;
+
+  @override
+  Future<AgentModelResponse> complete(AgentModelRequest request) async {
+    if (request.config.provider != adapter.provider) {
+      throw const AgentException('PROVIDER_CONFIG_MISMATCH', '模型供应商与适配器不一致');
+    }
+    final key = await keys.keyFor(adapter.provider);
+    if (key == null || key.trim().isEmpty) {
+      throw const AgentException('API_KEY_MISSING', '尚未配置该提供商的 API Key');
+    }
+    final apiRequest = adapter.buildRequest(
+      config: request.config,
+      messages: request.messages,
+      tools: request.tools,
+      apiKey: key,
+    );
+    AgentApiResponse response;
+    try {
+      response = await transport.send(apiRequest);
+    } catch (error) {
+      throw AgentException(
+        'PROVIDER_TRANSPORT_ERROR',
+        redactProviderError(error.toString(), key),
+      );
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw AgentException(
+        'PROVIDER_HTTP_${response.statusCode}',
+        redactProviderError(
+          'HTTP ${response.statusCode}: ${jsonEncode(response.body)}',
+          key,
+        ),
+      );
+    }
+    try {
+      return adapter.parseResponse(response);
+    } on AgentException {
+      rethrow;
+    } catch (error) {
+      throw AgentException(
+        'MODEL_RESPONSE_INVALID',
+        redactProviderError(error.toString(), key),
+      );
+    }
+  }
+}
+
+/// 对外错误只保留受限长度的脱敏摘要，避免提供商回显密钥进入日志/UI。
+String redactProviderError(String source, String secret) {
+  var clean = secret.isEmpty ? source : source.replaceAll(secret, '[REDACTED]');
+  clean = clean.replaceAll(
+    RegExp(r'Bearer\s+[A-Za-z0-9._\-]+'),
+    'Bearer [REDACTED]',
+  );
+  if (clean.length > 300) clean = clean.substring(0, 300);
+  return clean;
+}

@@ -214,6 +214,8 @@ class AppSettings {
     // ── 应用更新 ──
     this.autoCheckUpdates = true,
     this.updateSource = 'auto',
+    this.pluginMarketConfig = '{}',
+    this.pluginFlags = const {},
   });
 
   /// 当前展示的学期 id。
@@ -485,6 +487,13 @@ class AppSettings {
   /// `auto` / `atomgit` / `github`，与 [UpdateSourcePreference] 对应。
   final String updateSource;
 
+  /// 插件发现仓库与自动更新检查策略的 JSON；缺省为空对象，由市场模型提供兼容默认值。
+  final String pluginMarketConfig;
+
+  /// 插件启用与选项覆盖，键由 [FlagKeys] 生成；只保存显式用户覆盖。
+  /// 缺省为空，由内核 defaults 与 ToggleSpec.defaultValue 提供默认行为。
+  final Map<String, bool> pluginFlags;
+
   AppSettings copyWith({
     String? activeSemesterId,
     int? manualWeek,
@@ -569,6 +578,8 @@ class AppSettings {
     List<String>? hubPinnedItems,
     bool? autoCheckUpdates,
     String? updateSource,
+    String? pluginMarketConfig,
+    Map<String, bool>? pluginFlags,
   }) => AppSettings(
     activeSemesterId: activeSemesterId ?? this.activeSemesterId,
     manualWeek: clearManualWeek ? null : (manualWeek ?? this.manualWeek),
@@ -660,6 +671,8 @@ class AppSettings {
     hubPinnedItems: hubPinnedItems ?? this.hubPinnedItems,
     autoCheckUpdates: autoCheckUpdates ?? this.autoCheckUpdates,
     updateSource: updateSource ?? this.updateSource,
+    pluginMarketConfig: pluginMarketConfig ?? this.pluginMarketConfig,
+    pluginFlags: pluginFlags ?? this.pluginFlags,
   );
 
   Map<String, dynamic> toJson() => {
@@ -742,6 +755,8 @@ class AppSettings {
     'hubPinnedItems': hubPinnedItems,
     'autoCheckUpdates': autoCheckUpdates,
     'updateSource': updateSource,
+    'pluginMarketConfig': pluginMarketConfig,
+    'pluginFlags': pluginFlags,
   };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -865,11 +880,21 @@ class AppSettings {
     hubHiddenItems: _stringList(json['hubHiddenItems'], const []),
     hubPinnedItems: _stringList(json['hubPinnedItems'], const []),
     autoCheckUpdates: json['autoCheckUpdates'] as bool? ?? true,
+    pluginMarketConfig: json['pluginMarketConfig'] is String
+        ? json['pluginMarketConfig'] as String
+        : '{}',
     updateSource: switch (json['updateSource']) {
       'atomgit' => 'atomgit',
       'github' => 'github',
       _ => 'auto',
     },
+    pluginFlags: json['pluginFlags'] is Map
+        ? {
+            for (final entry in (json['pluginFlags'] as Map).entries)
+              if (entry.key is String && entry.value is bool)
+                entry.key as String: entry.value as bool,
+          }
+        : const {},
   );
 }
 

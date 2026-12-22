@@ -1,5 +1,7 @@
 # 架构
 
+> 2026-12-22 说明：本文描述插件化重构前的 Flutter 单体结构与当时的数据流，保留作迁移对照，不是目标架构或完成声明。新目标、宿主边界与阶段见[插件化架构](PLUGIN_ARCHITECTURE.md)和[重构总计划](plans/README.md)；迁移业务时同步更新本文的现状描述。
+>
 > 这份文档回答一个问题：**想把格新校园搬到另一所学校，要改哪些地方？**
 
 ---
@@ -56,7 +58,7 @@ class XxSchool extends SchoolProfile {
   const XxSchool();
 
   @override
-  String get id => 'xx';                 // 稳定 id，存进数据文件，之后不能改
+  String get id => 'xx';                 // 稳定 id，存进数据文件，之后不得改
   @override
   String get name => 'XX大学';
   @override

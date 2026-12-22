@@ -3,12 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gridnova_campus/data/models.dart';
 import 'package:gridnova_campus/data/repository.dart';
 import 'package:gridnova_campus/data/vault.dart';
-import 'package:gridnova_campus/ui/campus_hub_page.dart';
 import 'package:gridnova_campus/ui/settings_page.dart';
 import 'package:gridnova_campus/ui/widgets/glass.dart';
 import 'package:gridnova_campus/ui/widgets/week_header.dart';
 import 'package:gridnova_campus/school/swust_school.dart';
-import 'package:gridnova_campus/ui/grades_page.dart';
 import 'package:gridnova_campus/ui/session_edit_sheet.dart';
 import 'package:gridnova_campus/ui/state/app_state.dart';
 import 'package:provider/provider.dart';
@@ -43,34 +41,6 @@ Widget _app(Widget child) => ChangeNotifierProvider<AppState>(
 
 void main() {
   registerBuiltinSchools();
-  testWidgets('成绩列表滚动后切换考试再返回，分析展开状态与滚动位置独立', (tester) async {
-    await tester.pumpWidget(_app(const GradesPage()));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('成绩分析'));
-    await tester.pumpAndSettle();
-    await tester.drag(find.byType(ListView), const Offset(0, -155));
-    await tester.pumpAndSettle();
-    double offset() => tester
-        .state<ScrollableState>(
-          find
-              .descendant(
-                of: find.byType(ListView),
-                matching: find.byType(Scrollable),
-              )
-              .first,
-        )
-        .position
-        .pixels;
-    final before = offset();
-    expect(before, greaterThan(0));
-    await tester.tap(find.text('考试'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('成绩'));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    expect(offset(), closeTo(before, 1));
-    expect(find.text('各学期绩点趋势'), findsOneWidget);
-  });
   testWidgets('调课地点在键盘逐帧打开和关闭时保留输入焦点与内容', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 740);
@@ -206,48 +176,22 @@ void main() {
       }
     }
   });
-  testWidgets('设置页资料留出边距，同组项目位于同一卡片中', (tester) async {
+  testWidgets('默认设置页不再显示账号学籍，同组核心入口位于同一卡片中', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(320, 1250);
     addTearDown(tester.view.reset);
     await tester.pumpWidget(_app(const SettingsPage()));
     Finder card(String label) =>
         find.ancestor(of: find.text(label), matching: find.byType(GlassCard));
-    expect(
-      tester.getTopLeft(find.text('姓名')).dx - tester.getTopLeft(card('姓名')).dx,
-      greaterThanOrEqualTo(16),
-    );
+    expect(find.text('姓名'), findsNothing);
+    expect(find.text('账号与同步'), findsNothing);
+    expect(find.text('未登录'), findsNothing);
     expect(
       card('全局字号').evaluate().single,
       same(card('手势与触感').evaluate().single),
     );
-    expect(card('培养方案').evaluate().single, same(card('提醒').evaluate().single));
+    expect(find.text('培养方案'), findsNothing);
+    expect(card('提醒'), findsOneWidget);
     expect(tester.takeException(), isNull);
-  });
-  testWidgets('综合入口在窄屏和横屏大字号下能切换状态、恢复默认和取消', (tester) async {
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    for (final size in [const Size(320, 640), const Size(640, 320)]) {
-      tester.view.physicalSize = size;
-      await tester.pumpWidget(_app(const CampusHubPage()));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('管理综合页'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('固定').first);
-      await tester.pumpAndSettle();
-      expect(find.byTooltip('取消固定'), findsOneWidget);
-      await tester.tap(find.byTooltip('隐藏入口').first);
-      await tester.pumpAndSettle();
-      expect(find.byTooltip('显示入口'), findsOneWidget);
-      await tester.tap(find.text('恢复默认'));
-      await tester.pumpAndSettle();
-      expect(find.byTooltip('显示入口'), findsNothing);
-      await tester.tap(find.text('取消'));
-      await tester.pumpAndSettle();
-      expect(find.text('管理综合页入口'), findsNothing);
-      expect(tester.takeException(), isNull);
-    }
   });
 }

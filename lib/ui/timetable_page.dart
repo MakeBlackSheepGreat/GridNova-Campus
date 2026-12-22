@@ -325,19 +325,16 @@ class _TimetablePageState extends State<TimetablePage>
         title: '自定义课表',
         message:
             '还没有课程。\n\n'
-            '可以直接添加自己的课程和上课时间，课表会立刻显示在这里；\n'
-            '也可以之后登录学校账号，把教务课表自动同步下来。',
+            '添加自己的课程和上课时间，课表会立刻显示在这里。',
         actionLabel: '添加自定义课程',
         onAction: () async {
           final ok = await showCustomCourseSheet(context);
           if (ok == true && context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('已添加自定义课程')),
-            );
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(const SnackBar(content: Text('已添加自定义课程')));
           }
         },
-        secondaryLabel: '登录教务账号同步',
-        onSecondary: () => _goToSources(context),
       );
     }
 
@@ -589,7 +586,7 @@ class _TimetablePageState extends State<TimetablePage>
     //
     // tab 顺序：0 课表 / 1 成绩 / 2 考试 / 3 综合 / 4 设置
     // 之前这里写的是 3，点「手机号登录」会跳到综合页。
-    HomePageIntent.of(context)?.goToTab(kSettingsTab);
+    HomePageIntent.of(context)?.goToTabId(kSettingsTabId);
   }
 
   /// 查看下一次上课安排，确认后才跳转到对应周。

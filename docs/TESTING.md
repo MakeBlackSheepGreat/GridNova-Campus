@@ -69,7 +69,7 @@ flutter test test/aexp_test.dart test/calendar_test.dart test/parser_test.dart
 pwsh -File tool/android_acceptance.ps1 -Device <专用测试设备序列号>
 ```
 
-**设备数据保护**  Flutter 可能按构建前的旧 APK 包名卸载应用。请先阅读[隔离验收说明](plans/README.md#nx302j-隔离设备验收)，所有集成测试仅在无个人数据的专用设备运行。
+**设备数据保护**  Flutter 可能按构建前的旧 APK 包名卸载应用。Android 历史隔离验收说明见[归档的 12 阶段计划](archive/campus-remediation-2026-12/plans/README.md#nx302j-隔离设备验收)，所有集成测试仅在无个人数据的专用设备或隔离模拟器运行。鸿蒙三折叠与平板验收按[当前总计划](plans/README.md)执行。
 
 ## 几个必须知道的坑
 
@@ -79,7 +79,7 @@ Android JVM 单测只需要 Kotlin 类，不需要把 Flutter 那一坨（含 ll
 的 native 构建）编一遍。不跳过的话要白等十几分钟，还会和其它任务抢
 `.dart_tool/hooks_runner/shared/llamadart/.lock`，直接卡死。
 
-### `pumpAndSettle` 在运行时测试里不能用
+### `pumpAndSettle` 在运行时测试里不得用
 
 主页有持续的玻璃光斑和 AI 球动画，永远等不到「静止」。
 `pumpAndSettle` 会一路等到超时——第一版每个用例卡满 3 分钟然后失败。

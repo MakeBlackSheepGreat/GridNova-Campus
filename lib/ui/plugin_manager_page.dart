@@ -1,0 +1,347 @@
+/// 内置插件管理：仅展示已经通过插件树贡献入口或页面的模块，避免给出无效开关。
+library;
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../plugins/app_plugins.dart';
+import '../plugins/marketplace/plugin_marketplace.dart';
+import '../plugins/marketplace/plugin_store_service.dart';
+import '../plugins/plugin_kernel.dart';
+import 'state/app_state.dart';
+import 'theme.dart';
+
+class PluginManagerPage extends StatefulWidget {
+  const PluginManagerPage({super.key, this.store});
+
+  /// 测试注入；生产为空时使用 AppState 持有的真实安装服务。
+  final PluginStoreService? store;
+  @override
+  State<PluginManagerPage> createState() => _PluginManagerPageState();
+}
+
+class _PluginManagerPageState extends State<PluginManagerPage> {
+  final Set<String> _busy = {};
+  final Set<String> _thirdBusy = {};
+  PluginStoreService? _store;
+  List<InstalledPlugin> _thirdParty = const [];
+  bool _thirdLoaded = false;
+  String? _thirdError;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_store == null) {
+      PluginStoreService? resolved = widget.store;
+      if (resolved == null) {
+        try {
+          resolved = context.read<AppState>().pluginStore;
+        } catch (_) {
+          resolved = null;
+        }
+      }
+      _store = resolved;
+      if (resolved != null) _loadThirdParty();
+    }
+  }
+
+  Future<void> _loadThirdParty() async {
+    final store = _store;
+    if (store == null) return;
+    try {
+      final items = await store.listInstalled();
+      if (!mounted) return;
+      setState(() {
+        _thirdParty = items;
+        _thirdLoaded = true;
+        _thirdError = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _thirdLoaded = true;
+        _thirdError = error is MarketException ? error.message : '第三方插件列表读取失败';
+      });
+    }
+  }
+
+  String _errorText(Object error) =>
+      error is MarketException ? error.message : '操作未完成，请稍后重试';
+
+  Future<void> _runThird(String id, Future<void> Function() action) async {
+    if (_thirdBusy.contains(id)) return;
+    setState(() => _thirdBusy.add(id));
+    try {
+      await action();
+      await _loadThirdParty();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('操作失败：${_errorText(error)}')));
+      }
+    } finally {
+      if (mounted) setState(() => _thirdBusy.remove(id));
+    }
+  }
+
+  Future<void> _uninstallThird(InstalledPlugin plugin) async {
+    final purge = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('卸载 ${plugin.pluginId}？'),
+        content: const Text('默认保留该插件的私有数据，重新安装后可继续使用。选择“清除数据并卸载”会同时删除其私有数据。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(null),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('保留数据卸载'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('清除数据并卸载'),
+          ),
+        ],
+      ),
+    );
+    if (purge == null || !mounted) return;
+    await _runThird(plugin.pluginId, () async {
+      await _store!.uninstall(plugin.pluginId, purgeData: purge);
+    });
+  }
+
+  Future<void> _toggle(GridPlugin plugin, bool value) async {
+    if (_busy.contains(plugin.id)) return;
+    setState(() => _busy.add(plugin.id));
+    try {
+      await appPlugins.setEnabled(plugin.id, value);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('插件状态保存失败，已保留原状态')));
+      }
+    } finally {
+      if (mounted) setState(() => _busy.remove(plugin.id));
+    }
+  }
+
+  Future<void> _resetDefaults() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('恢复插件默认状态？'),
+        content: const Text('只清除所有插件的启停/选项覆盖与设置入口排序，不删除课程、成绩、插件业务数据或其他设置。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('恢复默认'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await appPlugins.resetOverrides();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('恢复默认失败，已保留原插件状态')));
+      }
+    }
+  }
+
+  bool _requirementsMet(GridPlugin plugin) =>
+      plugin.requires.every(appPlugins.isEnabled);
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('插件管理'),
+        actions: [
+          ListenableBuilder(
+            listenable: appPlugins,
+            builder: (context, _) => TextButton(
+              onPressed: _busy.isEmpty && appPlugins.flagOverrides.isNotEmpty
+                  ? _resetDefaults
+                  : null,
+              child: const Text('恢复默认'),
+            ),
+          ),
+        ],
+      ),
+      body: ListenableBuilder(
+        listenable: appPlugins,
+        builder: (context, _) {
+          final roots =
+              appPlugins.roots
+                  .where((root) => implementedPluginIds.contains(root.id))
+                  .toList()
+                ..sort((a, b) {
+                  final byCategory = a.category.index.compareTo(
+                    b.category.index,
+                  );
+                  return byCategory != 0
+                      ? byCategory
+                      : a.title.compareTo(b.title);
+                });
+          final categories = <PluginCategory, List<GridPlugin>>{};
+          for (final root in roots) {
+            categories.putIfAbsent(root.category, () => []).add(root);
+          }
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+            children: [
+              Text(
+                '当前启停管理已经迁入插件外壳的模块与入口。分组与类型来自插件自身声明；标注为迁移中的业务仍由宿主执行，停用只撤对应入口或页面。',
+                style: AppTheme.caption.copyWith(height: 1.5),
+              ),
+              const SizedBox(height: 12),
+              for (final group in categories.entries) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 10, 4, 8),
+                  child: Text(
+                    '${group.key.label} · ${group.value.length}',
+                    style: AppTheme.caption.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                for (final root in group.value) _buildModule(root),
+              ],
+              if (_store != null) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+                  child: Text(
+                    '第三方插件 · ${_thirdParty.length}',
+                    style: AppTheme.caption.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                if (!_thirdLoaded)
+                  const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                if (_thirdError != null)
+                  Card(
+                    child: ListTile(
+                      title: Text(_thirdError!),
+                      trailing: TextButton(
+                        onPressed: _loadThirdParty,
+                        child: const Text('重试'),
+                      ),
+                    ),
+                  ),
+                if (_thirdLoaded && _thirdError == null && _thirdParty.isEmpty)
+                  const Card(
+                    child: ListTile(
+                      title: Text('尚未安装第三方插件'),
+                      subtitle: Text('在插件商店中选择插件，核对发布者与权限后安装。'),
+                    ),
+                  ),
+                for (final plugin in _thirdParty) _buildThirdParty(plugin),
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildThirdParty(InstalledPlugin plugin) {
+    final busy = _thirdBusy.contains(plugin.pluginId);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          SwitchListTile(
+            title: Text(plugin.pluginId),
+            subtitle: Text(
+              'v${plugin.activeVersion} · ${plugin.enabled ? '已启用' : '已停用'}'
+              '${plugin.previousVersion == null ? '' : ' · 可回滚到 ${plugin.previousVersion}'}'
+              '${plugin.source == null ? '' : '\n来源 ${plugin.source}'}',
+            ),
+            value: plugin.enabled,
+            onChanged: busy
+                ? null
+                : (value) => _runThird(plugin.pluginId, () async {
+                    await _store!.setEnabled(plugin.pluginId, value);
+                  }),
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              if (plugin.previousVersion != null)
+                TextButton(
+                  onPressed: busy
+                      ? null
+                      : () => _runThird(plugin.pluginId, () async {
+                          await _store!.rollback(plugin.pluginId);
+                        }),
+                  child: Text('回滚到 ${plugin.previousVersion}'),
+                ),
+              TextButton(
+                onPressed: busy ? null : () => _uninstallThird(plugin),
+                child: const Text('卸载'),
+              ),
+              const SizedBox(width: 4),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildModule(GridPlugin root) {
+    final rootEnabled = appPlugins.isEnabled(root.id);
+    final children = root.children
+        .where((child) => implementedPluginIds.contains(child.id))
+        .toList();
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          SwitchListTile(
+            title: Text(root.title),
+            subtitle: Text(
+              '${root.functionType.label} · ${root.description.isEmpty ? root.category.label : root.description}',
+            ),
+            value: rootEnabled,
+            onChanged: _busy.contains(root.id)
+                ? null
+                : (value) => _toggle(root, value),
+          ),
+          for (final child in children) ...[
+            const Divider(height: 1),
+            SwitchListTile(
+              title: Text(child.title),
+              subtitle: Text(
+                rootEnabled
+                    ? '${child.functionType.label} · ${child.description.isEmpty ? '迁移中，停用只撤当前入口' : child.description}'
+                    : '所属模块已停用；重新启用模块后生效',
+              ),
+              value: appPlugins.isEnabled(child.id),
+              onChanged:
+                  _busy.contains(child.id) ||
+                      !rootEnabled ||
+                      !_requirementsMet(child)
+                  ? null
+                  : (value) => _toggle(child, value),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

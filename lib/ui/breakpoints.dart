@@ -141,7 +141,7 @@ double bottomNavPadding(BuildContext context) {
 ///
 /// 和 [kToolbarHeight] 不同：玻璃顶栏比标准工具栏高 20px，
 /// 多出来的是渐变淡出区。改这里要同步改 `_GlassTopBar._extraFadeHeight`。
-const double kTopBarExtraFade = 20;
+const double kTopBarExtraFade = 8;
 
 /// 内容需要从顶部让开的距离。
 ///

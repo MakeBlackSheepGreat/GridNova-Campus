@@ -41,11 +41,23 @@ void main() async {
   final state = AppState(updates: updates);
   final initialRoute =
       WidgetsBinding.instance.platformDispatcher.defaultRouteName;
-  if (initialRoute == '/campus') state.browsing.tab = 2;
-  if (initialRoute == '/timetable') state.browsing.tab = 0;
+  if (initialRoute == '/campus') {
+    state.browsing.tab = 2;
+    state.browsing.tabId = 'hub';
+  }
+  if (initialRoute == '/timetable') {
+    state.browsing.tab = 0;
+    state.browsing.tabId = 'timetable';
+  }
   PlatformBridge.listenForWidgetNavigation((route) {
-    if (route == '/campus') state.browsing.tab = 2;
-    if (route == '/timetable') state.browsing.tab = 0;
+    if (route == '/campus') {
+      state.browsing.tab = 2;
+      state.browsing.tabId = 'hub';
+    }
+    if (route == '/timetable') {
+      state.browsing.tab = 0;
+      state.browsing.tabId = 'timetable';
+    }
     state.refreshUi();
   });
   state.addListener(state.refreshHomeWidgets);

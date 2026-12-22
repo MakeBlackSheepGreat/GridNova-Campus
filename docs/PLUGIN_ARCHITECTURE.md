@@ -1,13 +1,14 @@
 # 插件化架构（Plugin Architecture）
 
-> 目标：格新校园的每个功能都是一个插件；主干只负责挂载、开关、依赖与槽位。
-> 状态：Phase 0 —— 内核 `lib/plugins/plugin_kernel.dart` 与 5 条单元测试已落地，业务迁移分阶段进行。
+> 2026-12-22 状态：P1 已接受外部声明式运行时基线，`lib/plugins/runtime/` 为尚未接入主流程的探针实现，见 [ADR-002](adr/0002-plugin-manifest-v1.md)；P2 已把内置内核升级为依赖图、串行异步增量生命周期、类型化命令/事件/能力目录，并将开关持久化到保险库 `pluginFlags`，见 [ADR-004](adr/0004-plugin-kernel-p2.md) 与 [P2 验收记录](acceptance/P2-kernel.md)。**P3 进行中**：外观、更新、调试已通过类型化设置槽位贡献（[设置检查点](acceptance/P3-settings-plugins.md)），课表、学业、综合页已由各自大插件通过类型化导航槽位贡献、主壳动态渲染（[导航检查点](acceptance/P3-navigation-pages.md)）；页面内部业务服务、状态与其他大插件继续迁移。**P4 进行中**：确定性制品、Ed25519 签名、CLI 与 GitHub/AtomGit 来源解析模型已离线通过，见 [插件 SDK](PLUGIN_SDK.md) 与 [P4 检查点](acceptance/P4-sdk-source-checkpoint.md)；真实模板仓库/在线拉取与市场安装仍待完成。 **P6 进行中（离线核心）**：OpenAI/Anthropic 非流式适配、预算循环与只读工具边界已实现，见 [Agent 运行时](AGENT_RUNTIME.md) 与 [P6 检查点](acceptance/P6-agent-loop-checkpoint.md)；UI、安全存储、P7 钩子、P9 PTC 与真实联网待完成。 **P7 进行中（离线核心）**：H0–H5 宿主安全管线、固定提示词预设、违法内容闸门、脱敏与工具数据隔离已接入可选流程，见 [Agent 安全](AGENT_SECURITY.md) 与 [P7 检查点](acceptance/P7-security-hooks-checkpoint.md)；生产语义分类器/流式输出/持久审计/H6/UI 与真实联网待完成。 **P9 进行中（PTC 核心与合成闭环）**：受限程序沙箱、宿主提案校验/待确认内存草稿、脚本模型输出程序→合成只读工具→提案的协议闭环已实现，见 [PTC 沙箱](PTC_SANDBOX.md) 与 [P9 检查点](acceptance/P9-ptc-checkpoint.md)；真实模型/浏览器工具、UI 预览确认与完整校务端到端待完成。 **P5 进行中（本地核心）**：受信安装、依赖、更新回滚、启停、数据保留与落盘完整性重验已实现，见 [市场核心](PLUGIN_MARKETPLACE.md) 与 [P5 检查点](acceptance/P5-marketplace-checkpoint.md)；真实远端/市场 UI/鸿蒙实机与生产接线待完成。市场、Agent 与正式浏览器仍是后续阶段；总目标见[重构总计划](plans/README.md)。本文第 1–8 节保留早期内核语义作为对照，已被 P2 替代之处以 ADR-004 为准。
+
+> 目标：格新校园的业务功能以插件组织；主干只负责挂载、开关、依赖、宿主能力、安全与槽位。
 
 ---
 
 ## 1. 三层模型
 
-```
+```text
 主干（Trunk / PluginKernel）
   └─ 大插件（gridModule）        ← 一个板块，如「课表」「学业」「AI」
        ├─ 小开关（ToggleSpec）   ← 大插件自己的 option
@@ -15,14 +16,14 @@
             └─ 贡献 → 槽位（Slots.*）
 ```
 
-- **主干**：`PluginKernel`。不做业务，只做四件事：解析树、算开关有效值、收集槽位贡献、隔离故障。
+- **主干**：`PluginKernel`。当前不承载业务，只做解析树、算开关有效值、收集槽位贡献和隔离安装故障。
 - **大插件**：一个业务板块，等同 `gridModule(...)`，可带 `options`、`children`。
 - **小插件**：板块内的一个功能，`gridFeature(...)`，可以继续嵌套。
 - **槽位**：主干定义的扩展点。插件只能「往槽位里放东西」，主干界面只读槽位，互相不 import。
 
 ## 2. 主干树草案（按现有界面盘点）
 
-```
+```text
 timetable  「课表」
   options: showWeekend / showEvening / compact
   ├─ timetable.grid            课表网格
@@ -38,13 +39,13 @@ academics  「学业」
   ├─ credit.progress           学分进度/培养方案
   ├─ exams                     考试安排
   ├─ plan                      学业规划
-  └─ innovation.classes        创新学分课程
+  ├─ innovation.classes        创新学分课程
 campus  「校园」
   ├─ events                    校园活动/日程
   ├─ free.time                 空闲时间
   ├─ calendar.export           导出到系统日历
   ├─ calendar.sync             系统日历同步
-  └─ notifications             通知中心
+  ├─ notifications             通知中心
 assistant  「智能助手」
   ├─ ai.command                AI 指令解析
   ├─ ai.local.model            本地模型
@@ -69,19 +70,19 @@ platform  「系统集成」
 update  「应用更新」
   ├─ update.check              启动检查更新
   ├─ update.download           下载/校验
-  └─ update.atomgit            AtomGit 更新源
+  ├─ update.atomgit            AtomGit 更新源
 appearance  「外观与交互」
   ├─ theme                     主题与配色
   ├─ font.scale                字号缩放
   ├─ motion                    动效/动画速度
   ├─ glass                     玻璃效果
-  └─ immersive                 沉浸式模式
+  ├─ immersive                 沉浸式模式
 debug  「调试」
   ├─ debug.recorder            调试录制器
-  └─ debug.console             调试控制台
+  ├─ debug.console             调试控制台
 ```
 
-说明：以上 id 为草案，迁移时以各功能模块的最终 id 为准；发布后不改名。
+说明：以上是早期界面盘点草案，不是迁移完成清单。最终 id 在 P1/P3 冻结；发布后名称保持稳定。新的边界表以[总计划](plans/README.md)第 4 节为准。
 
 ## 3. 插件接口（`GridPlugin`）
 
@@ -101,11 +102,11 @@ abstract class GridPlugin {
 ```
 
 生命周期：`install → onEnabled(首次挂载后的后续启用)`；停用/重挂时先调 `onDisabled → onDispose`，再按新开关重建。
-`install` 只能做轻量注册；网络连接、Timer、StreamSubscription 等放在 `onEnabled/onDisabled`。
+`install` 只做轻量注册；网络连接、Timer、StreamSubscription 等放在 `onEnabled/onDisabled` 或异步版本。P2 已补齐依赖图、串行异步销毁与宿主能力授权，见 [ADR-004](adr/0004-plugin-kernel-p2.md)。
 
 ## 4. 槽位与贡献
 
-`Slots` 常量目前包括：`navTab`、`route`、`settingsSection`、`homeCard`、`timetableOverlay`、`aiTool`、`syncStep`、`migration`、`startupTask`、`platformAction`。
+`Slots` 常量目前包括：`navTab`、`route`、`settingsSection`、`homeCard`、`timetableOverlay`、`aiTool`、`syncStep`、`migration`、`startupTask`、`platformAction`，以及工作区已开始增加的浏览器工具栏与菜单槽位。
 
 ```dart
 gridFeature('timetable.clock', '课表时钟', install: (i) {
@@ -113,7 +114,7 @@ gridFeature('timetable.clock', '课表时钟', install: (i) {
 });
 ```
 
-- 贡献是**声明式**的：开关变化后内核整体重建贡献，界面用 `kernel.slot<T>(Slots.x)` 读取并监听 `kernel`（`ChangeNotifier`）重建。
+- 贡献是声明式的：开关变化后内核整体重建贡献，界面用 `kernel.slot<T>(Slots.x)` 读取并监听 `kernel`（`ChangeNotifier`）重建。
 - 需要可变状态或资源的，放插件实例的 `State`/服务里，由 `onEnabled` 创建、`onDisabled` 释放，而不是塞进贡献值。
 - 槽位类型安全：`slot<T>` 按类型过滤，错类型的贡献会被忽略。
 
@@ -126,7 +127,7 @@ gridFeature('timetable.clock', '课表时钟', install: (i) {
 
 有效值规则：
 
-```
+```text
 isEnabled(id) = 祖先链所有 enabled != false
               && 自身 enabled != false
               && requires 中每个依赖 isEnabled
@@ -137,61 +138,56 @@ option(id, o) = isEnabled(id) && (用户覆盖值 ?? 声明默认值)
 - 关掉大插件 → 其下所有小插件、小开关一律无效。
 - 小开关的覆盖值会保存；重新打开大插件后恢复用户上次选择。
 - 带 `risky: true` 的选项在设置 UI 上应有二次确认/提示。
-- 持久化通过 `FlagStore` 接口：生产实现写入保险库文档的 `settings.plugins` 或独立偏好文件；测试用 `MemoryFlagStore`。
+- 持久化通过 `FlagStore` 接口：P2 已将生产 `appPlugins` 绑定到加密保险库的 `settings.pluginFlags`，`defaults` 提供宿主默认值（如抓取调试关闭），测试可用 `MemoryFlagStore`。详见 [ADR-004](adr/0004-plugin-kernel-p2.md)。
 
 ## 6. 语法糖
 
 ```dart
-final timetable = gridModule(
+gridModule(
   'timetable', '课表',
   group: '学习', description: '课表网格、时钟、导出',
   options: [toggle('showWeekend', '显示周末', defaultValue: true)],
-  children: [
-    gridFeature('timetable.clock', '课表时钟',
-      install: (i) => i.contribute(Slots.timetableOverlay, const ClockOverlay())),
-    gridFeature('timetable.exportImage', '课表长图',
-      requires: ['timetable'],
-      install: (i) => i.contribute(Slots.settingsSection, exportSection)),
-  ],
-  install: (i) {
-    i.contribute(Slots.navTab, navTabTimetable);
-    if (i.option('showWeekend')) {
-      i.contribute(Slots.homeCard, weekendCard);
-    }
-  },
+  children: [gridFeature('timetable.clock', '课表时钟', install: (i) => i.contribute(Slots.timetableOverlay, const ClockOverlay()))],
 );
 ```
 
-- `gridModule`（大插件）与 `gridFeature`（小插件）是同一个声明式构造的别名。
-- 安装期句柄提供：`contribute(slot, value)`、`option(id)`、`onDispose(fn)`。
-- 新功能接入 = 写一个 `gridFeature` 并挂到对应大插件下，不需要改主干或其它板块。
-- 关闭/卸载插件不需要改代码：开关、依赖、贡献由内核管。
+- `gridModule` 与 `gridFeature` 是同一个声明式构造的别名。
+- `PluginInstaller.onDispose/onAsyncDispose` 登记的清理函数按插件归属保存，在停用、重装、失败回滚或关闭时撤销；命令与事件订阅同样随插件作用域清理。
+- 新内置功能接入 = 写一个 `gridFeature` 并挂到对应大插件下；外部插件接入走 P1 之后的市场运行时，不使用这个闭包入口。
 
-## 7. 故障隔离
+## 7. 故障隔离现状
 
-- `install()` 抛异常 → 该插件记入 `kernel.failures`、`isEnabled` 为 false，已贡献的槽位内容回滚，其它插件不受影响。
-- `requires` 指向不存在的 id 或缺失依赖 → 该插件视为不可用并记录原因。
-- `onEnabled/onDisabled/onDispose` 的异常计入 `kernel.warnings`，不传播。
+- `install()` 抛异常会让该插件记入 `kernel.failures`，并回滚它已贡献的槽位、命令、监听与 disposer。
+- `requires` 缺失、自依赖、依赖环或依赖失效时阻断依赖者；原因见 `failures/blockedReasons/unavailableReason`。
+- 异步启用失败会撤销安装结果并阻断依赖者；停用/disposer 异常计入 `warnings` 后继续清理。写入持久存储失败时内存覆盖与贡献保持旧值。
 - 插件 id 重复在构造时直接 `ArgumentError`。
-- 找不到槽位内容（插件全关）时界面必须能退回空态，不假设某插件存在。
+- 这些是进程内异常隔离，不是安全沙箱；外部包和插件代码执行边界的约束见总计划。
 
-## 8. 迁移路线（每步可单独验收）
+## 8. 早期迁移顺序（已被新路线替代）
 
-| 阶段 | 内容 | 验收 |
-| --- | --- | --- |
-| 0（本次） | 内核 + 语法糖 + FlagStore + 单元测试 | `flutter test test/plugin_kernel_test.dart` 通过；本文档 |
-| 1 | 在 `main.dart`/`AppState` 旁建立 `AppPluginRegistry`（生产主干树），先只注册「外观」「调试」「更新」三个已较独立的板块 | 应用启动无回归；开关关闭对应功能后界面/行为消失 |
-| 2 | 抽离平台能力为 `platform.*` 插件，Android 端 18 个通道方法迁到 `PlatformPlugin` 内；鸿蒙 ArkTS 实现注册到同一组槽位 | Android 全量测试 + 鸿蒙模拟器冒烟 |
-| 3 | 迁移「课表」「学业」「校园」到槽位导航、设置分组、首页卡片；`AppState` 只保留数据门面，业务算法下沉到插件服务 | 全量 `flutter test` + 关键页面黄金路径 |
-| 4 | 迁移「AI」「同步/数据」「备份」；允许单独关闭 AI 或同步插件，验证不影响课表展示 | 开关矩阵测试 |
-| 5 | 把开关 UI 做成自动生成（遍历树：大插件开关 + options + 子插件），接入保险库持久化；旧用户默认全部开启 | 设置页快照对比 |
+早期文档曾规划「内核、平台、课表、学业、AI、自动设置页」六步。它只描述内嵌模块的演化，没有覆盖外部仓库、插件市场、BYOK Agent 与跨端浏览器，故由[总计划](plans/README.md)的 P0–P11 取代，本节不再作为验收依据。
 
-原则：**不要一次性大爆炸式重写**。每阶段先用内核壳包住旧实现（旧函数/旧 Widget 原样贡献到槽位），行为不变；再逐步搬迁内部。
+## 9. 目标扩展：外部插件运行时与市场
 
-## 9. 约定
+本节是待 P1 ADR 定稿的设计基线，不表示已实现。
 
-1. 插件 id 用点分层级：`<大板块>.<子功能>`，如 `timetable.clock`；大插件自身用板块名。
-2. 插件之间不直接引用彼此的状态；跨插件通信用槽位或内核事件/共享服务接口。
-3. 开关默认值必须保证「全部默认 → 与当前版本功能一致」。
-4. 任何新功能默认以插件方式接入；主干只加槽位定义，不加 if 分支。
-5. 测试：内核已有单元测试；每个迁移阶段补一个「关掉 X 后 Y 仍可用」的开关测试。
+- **两种来源**：内置大插件随主包编译；市场大插件由独立仓库发布声明式包。两者共享稳定 id 和权限词表，但安装路径与信任级别分开。
+- **声明式包建议布局**：`manifest.json`（身份、版本、兼容范围、权限、依赖、贡献点、入口）、页面/流程描述、解析与校验规则、资源与文案、许可证和制品签名。具体 Schema 在 P1 冻结。
+- **执行**：宿主解释声明式页面与流程，调用自己的能力代理；外部包没有任意 Dart、ArkTS、原生动态库或通用脚本入口。浏览器会话、密钥、网络限制由宿主掌握。
+- **市场核心归宿主**：解析 GitHub/AtomGit 链接、校验签名和摘要、隔离暂存后原子安装、依赖和兼容求解、版本回滚、权限升级确认。插件 UI 只能调用受控市场 API，无权批准自身。
+- **权限与数据**：按域名范围和会话授予网络能力；按命名空间隔离设置与数据；卸载默认保留数据；关闭插件立即撤销订阅、计时器和授权。
+
+## 10. 目标扩展：Agent 与浏览器
+
+- **BYOK Agent**：OpenAI / Anthropic 适配器放在宿主；密钥进系统安全存储，主模型只看到脱敏上下文与工具结果。
+- **PTC 基础循环**：模型在受限解释器中生成只调用白名单工具的程序，由宿主校验并执行。工具围绕浏览、取数、解析、校验和输出提案；Agent 没有文件、Shell、进程能力，也不直接安装插件。
+- **强制钩子**：输入闸门、上下文封装、工具授权、结果脱敏、输出校验与安装前审核由宿主固定执行；安全规则不可由提示词或插件覆盖。违法内容在入口与出口严格阻断并保留可测试的审计证据。
+- **极简 WebView**：系统 ArkWeb/WebView 经宿主桥接，站点会话隔离；受控 CDP 子集把导航、DOM、网络响应与交互能力暴露给 Agent，而非直接开放原始调试端口。
+- **BrowserProfile**：按手机/平板/桌面模板生成一致的 UA、Client Hints、语言、视口、时区与触控配置，用于学校站点兼容；验证码由用户输入，标识配置不以规避站点风控为目标。
+
+## 11. 下一步阅读
+
+- [重构总计划与 P0–P11 验收门](plans/README.md)
+- [项目架构现状](ARCHITECTURE.md)（描述重构前的 Flutter 单体，迁移时同步标注）
+- [布局规则](layout-rules.md)
+- [测试与设备验收边界](TESTING.md)

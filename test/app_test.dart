@@ -65,7 +65,7 @@ void main() {
     await settle(tester);
   }
 
-  testWidgets('无关通知不重建应用与主导航，主题和成绩分段仍然更新', (tester) async {
+  testWidgets('无关通知不重建应用与主导航，主题仍然更新且已外置学业不复活', (tester) async {
     sizePhone(tester);
     final state = buildState();
     await tester.runAsync(() async {
@@ -82,14 +82,14 @@ void main() {
       tester.widget<IndexedStack>(find.byType(IndexedStack).first),
       same(tabs),
     );
+    // 旧数值 tab=1 指向已外置的学业页：回落到课表，不重新挂回成绩/考试。
     state.browsing.tab = 1;
-    state.selectGradesSegment(1);
     await settle(tester);
     expect(
       tester.widget<IndexedStack>(find.byType(IndexedStack).first).index,
-      1,
+      0,
     );
-    expect(find.text('考试'), findsWidgets);
+    expect(find.text('考试'), findsNothing);
     await tester.runAsync(() => state.setThemeMode('dark'));
     await settle(tester);
     expect(
@@ -98,17 +98,18 @@ void main() {
     );
   });
 
-  testWidgets('首次启动阅读说明后可创建数据或恢复备份', (tester) async {
+  testWidgets('首次启动展示精简欢迎页并可开始使用或恢复备份', (tester) async {
     sizePhone(tester);
     final state = buildState();
     await tester.runAsync(() => state.init());
 
     await mount(tester, state);
 
-    // 首次使用页现在合并了「关于」弹窗的说明，标题是必读提示。
-    expect(find.text('开始前请读完这份说明，它关系到你的数据安全'), findsOneWidget);
-    expect(find.text('不需要密码'), findsOneWidget);
-    expect(find.text('这是什么'), findsOneWidget);
+    // 首次使用页只保留「是什么 + 两条关键说明 + 开始或恢复」。
+    expect(find.text('欢迎使用格新校园'), findsOneWidget);
+    expect(find.text('无需登录也能用'), findsOneWidget);
+    expect(find.text('数据只存本机'), findsOneWidget);
+    expect(find.textContaining('课表、成绩、考试与日程'), findsOneWidget);
     expect(
       find.textContaining(
         RegExp(r'西南科技大学|西南科大|西科大|SWUST', caseSensitive: false),
@@ -116,13 +117,9 @@ void main() {
       ),
       findsNothing,
     );
+    final start = find.widgetWithText(FilledButton, '开始使用');
+    expect(tester.widget<FilledButton>(start).enabled, isTrue);
     final restore = find.widgetWithText(TextButton, '从备份恢复');
-    expect(tester.widget<TextButton>(restore).enabled, isFalse);
-    await tester.drag(
-      find.byType(SingleChildScrollView),
-      const Offset(0, -2200),
-    );
-    await settle(tester);
     expect(tester.widget<TextButton>(restore).enabled, isTrue);
   });
 
@@ -172,17 +169,16 @@ void main() {
     await tester.runAsync(() => state.init());
 
     await mount(tester, state);
-    expect(find.text('开始前请读完这份说明，它关系到你的数据安全'), findsOneWidget);
+    expect(find.text('欢迎使用格新校园'), findsOneWidget);
 
     // 直接走 AppState（真实 IO 放在 runAsync 里），再验证 UI 反应。
     await tester.runAsync(() => state.createVault());
     await settle(tester);
 
-    // 底栏 4 格：考试页并进了成绩页（用分段切换），
-    // 中间腾出的位置给 AI 精灵球。
+    // 综合页与学业页校本模块已撤出默认应用；默认底栏只保留课表与设置。
     expect(find.text('课表'), findsOneWidget);
-    expect(find.text('成绩'), findsOneWidget);
-    expect(find.text('综合'), findsOneWidget);
+    expect(find.text('成绩'), findsNothing);
+    expect(find.text('综合'), findsNothing);
     expect(find.text('设置'), findsOneWidget);
     // AI 球默认不显示——见 Settings.showAiOrb。
     //
@@ -191,7 +187,8 @@ void main() {
     expect(find.byIcon(Icons.auto_awesome_rounded), findsNothing);
 
     // 无数据时应显示引导，而不是空白页。
-    expect(find.text('还没有登录'), findsOneWidget);
+    expect(find.text('自定义课表'), findsOneWidget);
+    expect(find.textContaining('还没有课程。'), findsOneWidget);
   });
 
   testWidgets('横屏下未登录操作可滚动到悬浮底栏上方', (tester) async {
@@ -206,7 +203,7 @@ void main() {
     await mount(tester, state);
     await settle(tester);
 
-    final action = find.widgetWithText(FilledButton, '手机号登录');
+    final action = find.widgetWithText(FilledButton, '添加自定义课程');
     await tester.ensureVisible(action);
     await settle(tester);
 

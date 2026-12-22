@@ -42,6 +42,10 @@ import 'grade_exam_queries.dart';
 import 'next_class_queries.dart';
 import 'today_schedule_queries.dart';
 import 'timetable_commands.dart';
+import '../../plugins/app_plugins.dart';
+import '../../plugins/marketplace/plugin_store_service.dart';
+import '../../plugins/contracts/update_contracts.dart';
+import '../../plugins/plugin_kernel.dart' show FlagStore;
 
 export 'browsing_state.dart';
 export 'course_queries.dart';
@@ -160,17 +164,39 @@ class AppState extends ChangeNotifier {
     if (updates == null || repo == null) return;
     _updateCheckTimer?.cancel();
     _updateCheckTimer = Timer(const Duration(seconds: 4), () {
-      final current = _repository;
-      if (current == null || !identical(current, repo)) return;
-      final settings = current.document.settings;
-      if (!settings.autoCheckUpdates || busy || syncing) return;
-      unawaited(
-        updates.check(
-          preference: UpdateSourcePreference.fromStorage(settings.updateSource),
-          automatic: true,
-        ),
-      );
+      unawaited(_runAutomaticUpdateCheck(updates, repo));
     });
+  }
+
+  /// 自动更新策略由已激活的更新插件通过命令应答；宿主只执行检查。
+  Future<void> _runAutomaticUpdateCheck(
+    AppUpdateController updates,
+    Repository repo,
+  ) async {
+    final bool allowed;
+    try {
+      allowed = await appPlugins.invokeCommand<bool>(
+        UpdatePluginContract.autoCheckAllowed,
+      );
+    } on StateError {
+      return; // 更新插件关闭或启动失败：不发起自动检查。
+    }
+    final current = _repository;
+    if (!allowed ||
+        current == null ||
+        !identical(current, repo) ||
+        busy ||
+        syncing) {
+      return;
+    }
+    final settings = current.document.settings;
+    if (!settings.autoCheckUpdates) return;
+    unawaited(
+      updates.check(
+        preference: UpdateSourcePreference.fromStorage(settings.updateSource),
+        automatic: true,
+      ),
+    );
   }
 
   Future<int> exportCalendar({required bool enabled}) async {
@@ -258,13 +284,51 @@ class AppState extends ChangeNotifier {
   Directory? _dataDir;
   Directory? get dataDir => _dataDir;
 
+  PluginStoreService? _pluginStore;
+
+  /// 插件商店的真实安装/管理服务；随首个可用数据目录懒加载，不阻塞首屏。
+  PluginStoreService? get pluginStore {
+    final dir = _dataDir ?? _vault?.directory;
+    if (dir == null) return null;
+    return _pluginStore ??= PluginStoreService(
+      rootDirectory: Directory(
+        '${dir.path}${Platform.pathSeparator}plugin_store',
+      ),
+    );
+  }
+
   // ───────────────────────────────────────────────────────────
   // 生命周期
   // ───────────────────────────────────────────────────────────
 
+  Future<void> _bindPluginFlags() async {
+    if (_repository == null) return;
+    await appPlugins.useStore(_VaultPluginFlagStore(this));
+  }
+
+  Future<bool> _savePluginFlags(Map<String, bool> flags) async {
+    final repo = _repository;
+    if (repo == null) return false;
+    final previous = repo.document.settings;
+    repo.updateSettings(
+      previous.copyWith(pluginFlags: Map.unmodifiable(flags)),
+    );
+    try {
+      await _vault?.save();
+    } catch (_) {
+      repo.updateSettings(previous);
+      notifyListeners();
+      return false;
+    }
+    return true;
+  }
+
   Future<void> init() async {
-    registerBuiltinSchools();
-    registerBuiltinAdapters();
+    // 默认核心不加载校本插件注册表；由第三方插件装载阶段显式注册。
+    if (schoolSyncPluginInstalled) {
+      registerBuiltinSchools();
+      registerBuiltinAdapters();
+    }
     if (_vault == null) {
       _dataDir = await _resolveDir();
       _vault = Vault(directory: _dataDir!);
@@ -278,6 +342,7 @@ class AppState extends ChangeNotifier {
     if (_vaultState == VaultState.unlocked && _vault!.document != null) {
       _repository = Repository(_vault!.document!);
       final cleaned = _ensureDefaults();
+      await _bindPluginFlags();
       _selectedWeek = currentWeek;
       if (cleaned) {
         // 启动时补默认值后回写。失败不阻塞启动，但要留痕——
@@ -363,8 +428,12 @@ class AppState extends ChangeNotifier {
     _scheduleWeeklySync();
   }
 
+  /// 默认纯核心不自动登录或同步；只有已装载并授权的第三方校本插件可置为 true。
+  bool schoolSyncPluginInstalled = false;
+
   void _scheduleWeeklySync() {
     _autoSyncTimer?.cancel();
+    if (!schoolSyncPluginInstalled) return;
     _autoSyncTimer = Timer(
       const Duration(seconds: 3),
       () => syncOnOpen(DateTime.now()),
@@ -439,6 +508,7 @@ class AppState extends ChangeNotifier {
       }
       _vaultState = VaultState.unlocked;
       _seedDefaultSources();
+      await _bindPluginFlags();
       await v.save();
       _selectedWeek = currentWeek;
       _scheduleUpdateCheck();
@@ -462,6 +532,7 @@ class AppState extends ChangeNotifier {
         _repository = Repository(v.document!);
         _vaultState = VaultState.unlocked;
         _ensureDefaults();
+        await _bindPluginFlags();
         _scheduleWeeklySync();
         _scheduleUpdateCheck();
         final sem = semester;
@@ -1539,6 +1610,17 @@ class AppState extends ChangeNotifier {
   }
 
   /// 更新外观设置。
+  /// 保存插件发现仓库与自动检查策略；只改插件市场配置，不触碰业务数据。
+  Future<void> updatePluginMarketConfig(String encoded) async {
+    final repo = _repository;
+    if (repo == null) return;
+    repo.document.settings = repo.document.settings.copyWith(
+      pluginMarketConfig: encoded,
+    );
+    notifyListeners();
+    await _vault?.save();
+  }
+
   Future<void> updateAppearance({
     String? themeMode,
     double? fontScale,
@@ -2439,6 +2521,7 @@ class AppState extends ChangeNotifier {
         _repository = Repository(document);
         _vaultState = VaultState.unlocked;
         _ensureDefaults();
+        await _bindPluginFlags();
         _lastSync = null;
         browsing = BrowsingState();
         _selectedWeek = currentWeek;
@@ -2474,6 +2557,7 @@ class AppState extends ChangeNotifier {
         _repository = Repository(document);
         _vaultState = VaultState.unlocked;
         _ensureDefaults();
+        await _bindPluginFlags();
         _lastSync = null;
         browsing = BrowsingState();
         _selectedWeek = currentWeek;
@@ -2502,6 +2586,7 @@ class AppState extends ChangeNotifier {
     await PlatformBridge.cancelReminders();
     _vaultState = VaultState.empty;
     _repository = null;
+    await appPlugins.detachStore();
     _lastSync = null;
     notifyListeners();
   }
@@ -2516,7 +2601,25 @@ class AppState extends ChangeNotifier {
     _autoSyncTimer?.cancel();
     _updateCheckTimer?.cancel();
     _widgetUpdateTimer?.cancel();
+    _pluginStore?.close();
     _vault?.dispose();
     super.dispose();
+  }
+}
+
+/// 把内核开关覆盖写入加密保险库设置，保存失败以异常交回内核回滚。
+class _VaultPluginFlagStore implements FlagStore {
+  _VaultPluginFlagStore(this._state);
+
+  final AppState _state;
+
+  @override
+  Map<String, bool> read() =>
+      Map.of(_state._repository?.document.settings.pluginFlags ?? const {});
+
+  @override
+  Future<void> write(Map<String, bool> overrides) async {
+    final saved = await _state._savePluginFlags(overrides);
+    if (!saved) throw StateError('插件开关保存失败');
   }
 }

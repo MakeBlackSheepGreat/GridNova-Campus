@@ -1,0 +1,67 @@
+# BYOK Agent 基础运行时（P6 检查点）
+
+- 状态：P6 进行中。规范化模型、OpenAI/Anthropic 适配、API Key 脱敏客户端、有限循环和只读工具接口已离线实现；新增可注入 `IoAgentHttpTransport`（仅 HTTPS、无重定向、限时限长与请求头约束，仅在显式回环测试开关下允许本地 HTTP）；P7 检查点新增可选 `HostSecurityPipeline`（固定预设、输入/工具/输出闸门与失败关闭，见 [安全规范](AGENT_SECURITY.md)）。尚未接入应用 UI、真实网络、系统安全存储、生产语义分类器/流式输出/H6、PTC 沙箱或插件设计流水线。
+- 代码：`lib/plugins/agent/agent_types.dart`、`agent_providers.dart`、`agent_loop.dart`、`agent_security.dart`、`agent_http_transport.dart`；测试 `test/agent_loop_test.dart`、`test/agent_security_test.dart`、`test/agent_http_transport_test.dart`。
+- 风险与阶段依据：[威胁模型](security/threat-model.md) TM-06/07/08/09/17、[总计划](plans/README.md) P6/P7/P9。
+
+## 1. 当前结构
+
+```text
+宿主（尚未接线）
+  ├─ AgentApiKeyProvider  ← 测试用 Memory 实现；生产必须接系统安全存储
+  ├─ AgentHttpTransport   ← 仅接口；未内置真实 HTTP 实现
+  └─ AgentModelClient（ProviderAgentClient）
+         ├─ OpenAiChatAdapter      /v1/chat/completions
+         └─ AnthropicMessagesAdapter /v1/messages
+                 │
+AgentLoop.run(config,userInput,tools,budget,cancellation)
+  → 规范化消息历史 → 模型响应/工具调用 → 只读注册表执行 → 工具结果 → 下一轮
+  → completed / stepLimit / toolLimit / tokenLimit / timeout / cancelled
+```
+
+### 规范化消息与工具
+
+- 消息：`AgentUserMessage`、`AgentAssistantMessage(text, toolCalls)`、`AgentToolResultMessage(callId,name,content,isError)`；工具调用 ID、工具名、JSON 对象参数与失败标记是提供商无关的。
+- 唯一工具接口 `ReadOnlyAgentTool(definition, call)`；`AgentToolRegistry.fromTools` 校验工具名合法且唯一。该层没有文件读写、Shell、进程、安装或项目写入工具，也没有通用“任意函数”入口。
+- 工具名未注册（如 `fs.writeFile`）不会执行任何处理器，只生成 `Tool not available: ...` 错误结果交回模型继续；工具抛异常只返回 `Tool execution failed`，AgentException 只返回脱敏的 code/message。
+
+### 提供商适配
+
+| 项 | OpenAI Chat Completions | Anthropic Messages |
+| --- | --- | --- |
+| 默认端点 | `https://api.openai.com/v1/chat/completions` | `https://api.anthropic.com/v1/messages` |
+| 鉴权头 | `Authorization: Bearer <key>` | `x-api-key: <key>` |
+| 版本头 | 无 | `anthropic-version: 2023-06-01` |
+| system | 首条 system 消息 | 顶层 `system` 字段 |
+| 工具声明 | `tools[].function.{name,description,parameters}` | `tools[].{name,description,input_schema}` |
+| 模型工具调用 | assistant `tool_calls[].function.arguments` JSON 字符串 | assistant content `tool_use` 对象 `input` |
+| 工具结果 | role=tool + tool_call_id + content 文本/JSON | user content `tool_result` 块，可合并连续结果 |
+| 用量 | prompt_tokens/completion_tokens | input_tokens/output_tokens |
+
+- `ProviderAgentClient` 每次从 `AgentApiKeyProvider.keyFor(provider)` 取密钥，只写入对应鉴权头；请求体不包含 Key。未配置返回 `API_KEY_MISSING`。
+- HTTP 非 2xx 与传输异常均生成脱敏摘要：原样密钥替换为 `[REDACTED]`，Bearer 片段替换，截断到 300 字符；解析错误使用确定 `AgentException.code`，不把原始响应对象或密钥输出给调用方。
+- 模型工具参数不是 JSON 对象、缺少字段或响应结构异常返回 `MODEL_INVALID_TOOL_CALL / MODEL_RESPONSE_INVALID`。P6 当前仅非流式响应，流式事件归后续。
+
+### 循环与预算
+
+- 每次用户运行产生规范化事件列表：`modelRequest`（provider/model/step/消息数与工具数）、`modelResponse`（文本长度/工具名/用量）、`toolResult`（工具名/是否错误）；事件不记录工具参数、结果正文或 API Key。
+- 单次运行按顺序执行模型步骤：检查取消/步数/剩余时间 → 请求模型 → 累加用量 → 保存 assistant 消息 → token 预算检查 → 无工具调用则完成 → 步数/工具预算检查 → 逐个执行只读工具并追加结果。
+- `AgentBudget`：`maxSteps` 默认 8、`maxToolCalls` 默认 16、`maxTokens` 默认 32000、`timeout` 默认 90 秒。达到上限返回对应状态并保留已有 transcript，不继续请求/执行额外工具。
+- `AgentCancellation` 可在模型请求或工具等待期间触发；循环通过 Future 竞争返回 cancelled，底层未完成 Future 由传输实现负责取消/超时资源回收。超时返回 timeout。
+- 返回 `AgentRunResult(status,messages,usage,steps,toolCalls,events)`；`finalText` 取最后一条非空 assistant 文本。P6 不持久化会话，不会写草稿文件。
+
+## 2. 验证
+
+`flutter test --no-pub test/agent_loop_test.dart --reporter expanded --timeout 30s`：**8/8 通过**。
+
+覆盖：OpenAI 工具调用往返、请求头与 body 不含 key、messages 规范化、用量合计；Anthropic system/tool_use/tool_result 往返与用量；缺失 Key、HTTP 401 回显 Key、传输异常回显 Bearer 的脱敏；供应商/适配器不匹配；畸形工具参数与响应；只读工具注册、未知文件工具只生成错误结果；maxSteps/maxToolCalls/token/timeout/cancel；工具异常不泄露内部消息；源码检查核心三文件不导入 `dart:io`、无 Process.run/writeAsString/apply_patch 等文件执行入口。
+
+`flutter analyze --no-pub lib/plugins/agent test/agent_loop_test.dart`：无问题。
+
+## 3. 尚未完成与启用前置
+
+- **无生产接线**：Agent 尚未出现在应用 UI，也未配置任何真实 API Key；`MemoryAgentApiKeyProvider` 仅用于测试注入，不代表生产密钥存储。
+- **P6 余项**：鸿蒙系统安全存储（当前 WIP 的私有目录设备密钥方案不足以托管 API Key）、正式认证密钥配置页、连接测试、流式响应、持久会话/恢复、真实应用内装配。实现前需先选定平台安全存储接口并验证生命周期。
+- **P7 安全前置**：H0–H5 核心已实现为可选 `HostSecurityPipeline` 并接入循环，覆盖固定预设、违法内容输入/输出闸门、脱敏、工具授权与结果不可信边界；生产语义分类器校准、流式逐块输出闸门、持久审计与 H6 草稿/安装审核仍待完成。生产装配必须强制注入安全管线，当前没有正式联网入口。
+- **P9 PTC**：受限 JSON 指令程序解析与沙箱核心已实现（见 [PTC 沙箱](PTC_SANDBOX.md)、[P9 检查点](acceptance/P9-ptc-checkpoint.md)）；真实浏览器只读工具、解析/校验/提案工具、模型程序生成闭环、合成校务端到端与提案 UI 尚未实现。
+- 真实 OpenAI/Anthropic 手工冒烟须等安全存储与 P7 完成，并使用用户自有 Key；CI 只允许假传输合成响应，不放真实密钥。

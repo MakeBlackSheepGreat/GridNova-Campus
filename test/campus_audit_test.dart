@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import 'package:gridnova_campus/ui/state/app_state.dart';
 import 'package:gridnova_campus/ui/timetable_page.dart';
 import 'package:gridnova_campus/ui/timetable_cards.dart';
-import 'package:gridnova_campus/ui/credit_page.dart';
 import 'package:gridnova_campus/school/swust_school.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,7 +11,6 @@ import 'package:gridnova_campus/data/models.dart';
 import 'package:gridnova_campus/data/repository.dart';
 import 'package:gridnova_campus/data/vault.dart';
 import 'package:gridnova_campus/sync/reminder_service.dart';
-import 'package:gridnova_campus/ui/credit_model.dart';
 import 'package:gridnova_campus/ui/theme.dart';
 
 class Fixture extends AppState {
@@ -71,39 +69,6 @@ void main() {
         expect(ratio(color.text, color.soft), greaterThanOrEqualTo(4.5));
       }
     }
-  });
-  testWidgets('计划外已修学分不抵扣计划内缺口', (tester) async {
-    const input = [
-      PlanCourse(
-        courseName: 'required',
-        courseType: '必修',
-        credit: 3,
-        status: '3',
-      ),
-      PlanCourse(
-        courseName: 'extra',
-        inPlan: false,
-        credit: 3,
-        status: '4',
-        score: 85,
-      ),
-    ];
-    final c = CreditSummary.from(input);
-    await tester.pumpWidget(
-      mount(Repository(VaultDocument(planCourses: input)), const CreditPage()),
-    );
-    await tester.pumpAndSettle();
-    final row = find
-        .ancestor(of: find.text('还差'), matching: find.byType(Row))
-        .first;
-    expect(
-      find.descendant(of: row, matching: find.text('3.0')),
-      findsOneWidget,
-    );
-    expect(c.earned, 3);
-    expect(c.planEarned, 0);
-    expect(c.ratio, 0);
-    expect(c.remaining, 3);
   });
   final sem = Semester(
     id: 'a',

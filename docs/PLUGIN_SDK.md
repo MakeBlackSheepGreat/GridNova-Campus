@@ -1,0 +1,85 @@
+# 插件 SDK 与发布来源（P4 检查点）
+
+- 状态：P4 进行中。规范化打包、Ed25519 签名验签、CLI 与 GitHub/AtomGit 来源解析模型已实现并通过离线测试；真实远端仓库发布与拉取冒烟、模板仓库、信任策略接入尚未完成。
+- 范围：外部声明式插件制品。内置 `GridPlugin` 随主包编译，不使用此制品格式。
+- 实现：`lib/plugins/sdk/plugin_package.dart`、`plugin_signing.dart`、`plugin_source.dart`、`plugin_cli.dart`、`tool/plugin_sdk.dart`；测试 `test/plugin_sdk_test.dart`。
+
+## 1. .gnplugin 制品 v1
+
+制品是 UTF-8 canonical JSON（键递归按字典序排序、无多余空白、数组保序），扩展名约定 `.gnplugin`：
+
+```json
+{
+  "digest": "<64位小写hex>",
+  "files": {
+    "flows.json": "<规范化 JSON 文本的 Base64>",
+    "manifest.json": "<规范化 JSON 文本的 Base64>",
+    "views.json": "<规范化 JSON 文本的 Base64>"
+  },
+  "format": "gridnova.plugin",
+  "formatVersion": 1
+}
+```
+
+- 目录输入必须恰好包含 `manifest.json` 与其 `entry.flows`、`entry.views` 两个普通文件；符号链接、目录、缺文件、入口重叠与不合法 JSON 失败。多余源码文件不进入制品。
+- 先以 P1 的 `ExternalPlugin` 验证清单、流程、视图与宿主范围，再计算 digest。摘要计算对象只有 `format`、`formatVersion`、`files` 三个字段的 canonical JSON；`digest` 字段本身不参与。制品解析重新计算摘要并要求每个内嵌文件本身是 canonical JSON，任何空白再格式化都会被识别。
+- 单个内嵌 JSON 上限 2 MiB，制品上限 6 MiB；路径只允许单层安全 JSON 文件名，拦截 `../`、绝对路径、额外顶层字段与未知格式版本。
+- 同一语义、不同缩进或键顺序的目录输入产生完全相同的字节与摘要。`toExternalPlugin()` 可交给 P1 宿主运行时按目标 hostVersion 再校验。
+
+## 2. 发布者密钥与签名
+
+- 算法 `ed25519`；`keyId = "ed25519:" + sha256(publicKeyBytes).hex.substring(0,16)`，公钥 32 字节，种子 32 字节，签名 64 字节。采用 root 已依赖的 `cryptography` 纯 Dart 实现。
+- 公钥描述 `publisher.json`：`format:"gridnova.publisher", formatVersion:1, algorithm:"ed25519", keyId, publicKey(Base64)`；解析时校验 keyId 与公钥指纹。
+- 私钥文件 `signing-key.json`：`format:"gridnova.private-key", formatVersion:1, algorithm:"ed25519", keyId, seed(Base64)`。CLI 只在 keygen 指定新目录生成，不把种子输出到标准输出。私钥属于离线/受控签名材料，应放在版本库外并使用最小文件权限；本轮未创建任何生产密钥。
+- 分离签名 `*.sig.json`：`format:"gridnova.signature", formatVersion:1, algorithm:"ed25519", keyId, artifactDigest, signature(Base64)`。签名消息是制品规范化字节；验签检查 keyId 对应发布者公钥、artifactDigest 等于制品 digest、Ed25519 数学验签成功。改制品、改摘要、改签名位、换错公钥均以确定错误码失败。
+- 这是完整性/来源认证原语；信任哪个发布者、首次信任、密钥轮换与吊销属于 P5 市场策略。当前发布描述内嵌公钥只证明“与所给公钥匹配”，尚未绑定用户信任库。
+
+## 3. CLI
+
+```powershell
+dart run tool/plugin_sdk.dart keygen --out <keys-directory>
+dart run tool/plugin_sdk.dart validate <plugin-directory>
+dart run tool/plugin_sdk.dart pack <plugin-directory> --key <keys-directory>/signing-key.json --out <dist>/<plugin>.gnplugin
+dart run tool/plugin_sdk.dart verify <dist>/<plugin>.gnplugin --signature <dist>/<plugin>.gnplugin.sig.json --publisher <keys-directory>/publisher.json
+dart run tool/plugin_sdk.dart help
+```
+
+实测 `dart run tool/plugin_sdk.dart validate prototypes/p1_runtime/fixtures/demo_school` 退出码 0，输出插件 id/version/digest；`pack` 默认把签名写到 `<artifact>.sig.json`，`--signature` 可覆盖。CLI 失败返回非零并输出 `ERROR <code>: ...`；用法错误 64，协议/IO 错误 2。`runPluginSdkCli(args,out:,err:)` 可直接在测试中调用。
+
+## 4. 仓库链接与发布描述
+
+支持的链接（仅 https，不接受 userinfo、query、fragment、点段遍历、其他路由）：
+
+- `https://github.com/<owner>/<repo>[.git]`
+- `https://atomgit.com/<owner>/<repo>[.git]`
+- `https://<host>/<owner>/<repo>/tree/<ref>[/<subdir>/...]`（ref 单段）
+- `https://<host>/<owner>/<repo>/releases/tag/<tag>`
+
+规范化来源以 `PluginSourceRef(provider,owner,repo,ref,subdirectory)` 表示。仓库根或省略 ref 时：GitHub 读取 `https://raw.githubusercontent.com/<owner>/<repo>/HEAD/<path>/gridnova-release.json`；AtomGit 使用公开文档的 raw API `https://api.atomgit.com/api/v5/repos/<owner>/<repo>/raw/<path>/gridnova-release.json`，带 ref 时加 `?ref=<ref>`。AtomGit raw 接口格式依据 atomgit-api-doc《获取 raw 文件》，本机尚无真实仓库联网验证。
+
+发布描述 `gridnova-release.json`（`schemaVersion: 1`）：
+
+```json
+{
+  "schemaVersion": 1,
+  "artifact": {"path": "dist/demo.gnplugin", "sha256": "<制品文件原始字节的 sha256>"},
+  "signature": {"path": "dist/demo.gnplugin.sig.json"},
+  "publisher": {"format": "gridnova.publisher", "formatVersion": 1, "algorithm": "ed25519", "keyId": "ed25519:...", "publicKey": "..."}
+}
+```
+
+- 相对路径只允许包内安全段，禁止绝对路径、`..`、反斜杠、冒号；解析时保留平台 raw API 的 ref 查询参数。
+- `PluginSourceResolver(transport).resolve(ref)` 顺序读取描述、制品、签名：先比文件原始字节 sha256 与描述，再解析制品内部 digest，最后用描述内发布者公钥验签。任一环节错误对应 `RELEASE_DIGEST_MISMATCH`、`ARTIFACT_*`、`SIGNATURE_*` 等确定错误码。
+- 传输接口 `PluginSourceTransport.get(uri,maxBytes)` 可注入；`HttpPluginSourceTransport` 改为 `dart:io HttpClient` 流式查询：默认只允许无凭据、无片段的 HTTPS，20 秒超时；关闭自动重定向（`followRedirects=false`、`maxRedirects=0`），3xx 返回 `SOURCE_HTTP_3xx` 且不访问目标；响应分块累计，超过调用方 `maxBytes` 立即报 `SOURCE_RESPONSE_TOO_LARGE`，不先载入整包；网络/TLS 错误固定为 `SOURCE_NETWORK_ERROR`，不回显底层异常。`allowInsecureLoopback` 仅供本地回环测试。未实现重试/镜像回退、GitHub API 限流头处理、真实远端验证或缓存，这些仍归 P4/P5 余项。
+
+## 5. 本轮验证与边界
+
+- `test/plugin_sdk_test.dart` 8/8 通过：规范输入字节稳定/重排等价、内容变化摘要变化、缺文件；摘要篡改/非规范内嵌 JSON/额外字段/非法路径/未知版本拦截；Ed25519 密钥重建与签名正反例；CLI keygen→pack→verify 闭环与种子不泄露；两平台 URL/tree/tag/raw 地址映射与非法链接拦截；两平台离线发布描述解析到同一候选包、文件摘要与签名防篡改、越界路径拦截。
+- 定向 `flutter analyze --no-pub lib/plugins/sdk tool/plugin_sdk.dart` 无问题；真实 CLI `validate` 冒烟通过。
+- **未完成**：创建并推送真实 GitHub/AtomGit 插件模板仓库和 CI；对两平台真实 raw/release URL 拉取制品冒烟；镜像一致性、限流、离线缓存与发布者信任绑定。P4 保持 active，市场安装/更新/授权仍归 P5。
+
+### 只读来源有限重试（2026-12-22 增补）
+
+- 新增 RetryingPluginSourceTransport 包装 PluginSourceTransport：默认 maxAttempts=3、baseDelay=250ms（可注入 sleep 供测试与宿主调度）。仅对 SOURCE_NETWORK_ERROR、SOURCE_HTTP_429、500/502/503/504 重试，重试之间按 baseDelay × 已失败次数线性退避；安全拒绝、3xx、404/400、响应超限等确定性错误立即抛出、不重试。尝试耗尽后返回最后一次错误。
+- test/plugin_source_retry_test.dart 3/3：网络/429 后第三次成功核对调用3次与100ms、200ms退避；五类确定性错误仅1次且无延迟；持续503三次后返回最后错误、仅2次退避。与传输3条及SDK8条合并14/14通过、定向分析干净。
+- 仍属本地合成策略验证；没有真实GitHub/AtomGit在线故障演练，也未接入镜像回退、限流响应头 Retry-After、缓存或 P5 生产来源选择；默认不重试超时/连接失败以外的无法判定错误，生产调用需显式包装。

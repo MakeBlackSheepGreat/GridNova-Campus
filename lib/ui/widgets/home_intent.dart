@@ -7,11 +7,15 @@ class HomePageIntent extends InheritedWidget {
   const HomePageIntent({
     super.key,
     required this.goToTab,
+    required this.goToTabId,
     required super.child,
   });
 
-  /// 切换底部导航：0 课表 / 1 成绩 / 2 考试 / 3 数据源 / 4 设置。
+  /// 兼容旧调用方的可见页序号；新代码优先按稳定 id 导航。
   final void Function(int index) goToTab;
+
+  /// 按插件导航贡献的稳定 id 切换，隐藏/重排其他标签页不影响目标。
+  final void Function(String id) goToTabId;
 
   static HomePageIntent? of(BuildContext context) {
     return context.dependOnInheritedWidgetOfExactType<HomePageIntent>();
@@ -19,5 +23,5 @@ class HomePageIntent extends InheritedWidget {
 
   @override
   bool updateShouldNotify(HomePageIntent oldWidget) =>
-      goToTab != oldWidget.goToTab;
+      goToTab != oldWidget.goToTab || goToTabId != oldWidget.goToTabId;
 }

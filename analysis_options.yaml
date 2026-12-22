@@ -9,6 +9,12 @@
 # packages, and plugins designed to encourage good coding practices.
 include: package:flutter_lints/flutter.yaml
 
+# 已撤出主干的校本 Flutter 源码与独立实验包各自维护构建，不在主干质量门范围内；
+# 主干仍对 lib/、test/ 等全部代码启用 flutter_lints。独立包迁入各自仓库/工程后单独分析。
+analyzer:
+  exclude:
+    - third_party/**
+
 linter:
   # The lint rules applied to this project can be customized in the
   # section below to disable rules from the `package:flutter_lints/flutter.yaml`

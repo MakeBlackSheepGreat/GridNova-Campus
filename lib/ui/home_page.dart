@@ -6,13 +6,13 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../plugins/app_plugins.dart';
+import '../plugins/plugin_kernel.dart';
+import '../plugins/ui_contracts.dart';
 import '../sync/sync_engine.dart';
-import 'grades_page.dart';
 import 'settings_page.dart';
-import 'campus_hub_page.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
-import 'timetable_page.dart';
 import 'breakpoints.dart';
 import 'immersive.dart';
 import 'widgets/ambient_background.dart';
@@ -20,13 +20,11 @@ import 'widgets/ai_orb.dart';
 import 'widgets/glass.dart';
 import 'widgets/home_intent.dart';
 
-/// 「设置」页的索引——数据源、账号登录都在这一页。
-///
-/// 抽成顶层常量是因为之前有多处硬编码 `goToTab(3)`，
-/// 而 3 是「综合」页，点「手机号登录」会跳到错误的地方。
-///
-/// tab 顺序：0 课表 / 1 成绩 / 2 考试 / 3 综合 / 4 设置
+/// 旧版设置页序号（兼容历史调用）；新代码使用 [kSettingsTabId]。
 const int kSettingsTab = 3;
+
+/// 宿主保留的设置页稳定 id：由主干提供，不随业务插件停用而消失。
+const String kSettingsTabId = 'settings';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -36,44 +34,67 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
-  int _tab = 0;
-
-  /// 底栏 4 格。
-  ///
-  /// 考试页并进了成绩页（用分段切换），腾出的位置给 AI 精灵球。
-  /// 顺序：课表 / 成绩 / [AI] / 综合 / 设置，AI 插在中间。
-  static const _tabs = [
-    (
-      label: '课表',
-      icon: Icons.calendar_view_week_outlined,
-      active: Icons.calendar_view_week_rounded,
-    ),
-    (
-      label: '成绩',
-      icon: Icons.insights_outlined,
-      active: Icons.insights_rounded,
-    ),
-    (label: '综合', icon: Icons.apps_outlined, active: Icons.apps_rounded),
-    (
-      label: '设置',
-      icon: Icons.settings_outlined,
-      active: Icons.settings_rounded,
-    ),
-  ];
+  static final NavTabContribution _settingsTab = NavTabContribution(
+    id: kSettingsTabId,
+    label: '设置',
+    icon: Icons.settings_outlined,
+    activeIcon: Icons.settings_rounded,
+    order: 1000,
+    builder: (_) => const SettingsPage(),
+  );
 
   @override
   void initState() {
     super.initState();
-    _tab = context.read<AppState>().browsing.tab;
     WidgetsBinding.instance.addObserver(this);
+    appPlugins.addListener(_onPluginsChanged);
     // 不再弹「首次使用说明」弹窗：那份内容已经合并进 WelcomePage，
     // 用户在创建本地数据之前就滚完了。这里什么都不用做。
   }
 
   @override
   void dispose() {
+    appPlugins.removeListener(_onPluginsChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  void _onPluginsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// 业务页面完全由导航槽位决定；宿主仅保留设置壳并置于末位。
+  List<NavTabContribution> _availableTabs() {
+    final contributed =
+        appPlugins.slot<NavTabContribution>(Slots.navTab).toList()
+          ..sort((a, b) {
+            final byOrder = a.order.compareTo(b.order);
+            return byOrder != 0 ? byOrder : a.id.compareTo(b.id);
+          });
+    final tabs = <NavTabContribution>[];
+    final seen = <String>{kSettingsTabId};
+    for (final tab in contributed) {
+      if (seen.add(tab.id)) tabs.add(tab);
+    }
+    tabs.add(_settingsTab);
+    return tabs;
+  }
+
+  int _resolveTabIndex(List<NavTabContribution> tabs, BrowsingState browsing) {
+    final explicit = browsing.tabId;
+    if (explicit != null) {
+      final index = tabs.indexWhere((tab) => tab.id == explicit);
+      if (index >= 0) return index;
+      return 0; // 当前插件被停用：回到首个可用业务页或宿主设置。
+    }
+    const legacyIds = ['timetable', 'academics', 'hub', 'settings'];
+    final legacy = browsing.tab;
+    if (legacy >= 0 && legacy < legacyIds.length) {
+      final index = tabs.indexWhere((tab) => tab.id == legacyIds[legacy]);
+      if (index >= 0) return index;
+    }
+    if (legacy >= 0 && legacy < tabs.length) return legacy;
+    return 0;
   }
 
   @override
@@ -86,7 +107,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   void _goToTab(int index) {
-    if (index < 0 || index >= _tabs.length) return;
+    final tabs = _availableTabs();
+    if (index < 0 || index >= tabs.length) return;
     // 切页就退出沉浸——用户换了页面，不该还看不到底栏。
     final s = context.read<AppState>();
     if (s.immersive) {
@@ -94,7 +116,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       applyImmersiveSystemUi(false);
     }
     s.browsing.tab = index;
-    setState(() => _tab = index);
+    s.browsing.tabId = tabs[index].id;
+    setState(() {});
+  }
+
+  void _goToTabId(String id) {
+    final index = _availableTabs().indexWhere((tab) => tab.id == id);
+    if (index >= 0) _goToTab(index);
   }
 
   /// 打开 AI 精灵球面板。
@@ -103,9 +131,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   /// 底栏的一个普通格子。
-  Widget _navItem(int index) {
-    final t = _tabs[index];
-    final active = _tab == index;
+  Widget _navItem(int index, List<NavTabContribution> tabs, int activeIndex) {
+    final t = tabs[index];
+    final active = activeIndex == index;
     return GestureDetector(
       onTap: () => _goToTab(index),
       behavior: HitTestBehavior.opaque,
@@ -113,7 +141,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(
-            active ? t.active : t.icon,
+            active ? t.activeIcon : t.icon,
             size: 22,
             color: active ? AppTheme.accent : AppTheme.textSecondary,
           ),
@@ -142,13 +170,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   /// 展开模式显示图标 + 文字，紧凑模式只显示图标。
   /// 宽度按断点决定：expanded 用 NavigationRail 默认宽，
   /// large 以上展开成带文字的宽栏。
-  Widget _buildRail(AppState state, Breakpoint bp) {
+  Widget _buildRail(
+    AppState state,
+    Breakpoint bp,
+    List<NavTabContribution> tabs,
+    int activeIndex,
+  ) {
     return GlassContainer(
       enabled: state.glassEffect,
       blur: state.glassBlur,
       opacity: state.glassOpacity,
       child: NavigationRail(
-        selectedIndex: _tab,
+        selectedIndex: activeIndex,
         onDestinationSelected: _goToTab,
         extended: bp.railExtended,
         labelType: bp.railExtended
@@ -168,10 +201,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 child: Icon(Icons.school_rounded, size: 22),
               ),
         destinations: [
-          for (final t in _tabs)
+          for (final t in tabs)
             NavigationRailDestination(
               icon: Icon(t.icon),
-              selectedIcon: Icon(t.active),
+              selectedIcon: Icon(t.activeIcon),
               label: Text(t.label),
             ),
         ],
@@ -197,7 +230,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         s.profile.major,
       ),
     );
-    _tab = state.browsing.tab;
+    final tabs = _availableTabs();
+    final activeIndex = _resolveTabIndex(tabs, state.browsing);
+    final activeTab = tabs[activeIndex];
+    final browsing = state.browsing;
+    if (browsing.tab != activeIndex || browsing.tabId != activeTab.id) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final current = context.read<AppState>();
+        current.browsing.tab = activeIndex;
+        current.browsing.tabId = activeTab.id;
+      });
+    }
     final bp = Breakpoint.of(context);
 
     // 内容区（不含底栏）
@@ -207,21 +251,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       // 之前沉浸把 top 置 false，课表第一个节次顶到前置摄像头开孔和
       // 屏幕圆角下面，被切掉一截——用户反馈「沉浸后反而信息被遮挡」
       // 就是这个。摄像头和圆角是物理限制，藏状态栏解决不了。
-      top: _tab == 0,
+      top: activeTab.useTopSafeArea,
       bottom: false,
       child: Row(
         children: [
-          if (bp.useSideRail) _buildRail(state, bp),
+          if (bp.useSideRail) _buildRail(state, bp, tabs, activeIndex),
           Expanded(
             child: Stack(
               children: [
                 IndexedStack(
-                  index: _tab,
-                  children: const [
-                    TimetablePage(),
-                    GradesPage(),
-                    CampusHubPage(),
-                    SettingsPage(),
+                  index: activeIndex,
+                  children: [
+                    for (final tab in tabs)
+                      KeyedSubtree(
+                        key: ValueKey('plugin-tab-${tab.id}'),
+                        child: tab.builder(context),
+                      ),
                   ],
                 ),
                 // 有没有进度由它自己判断，这里无条件放进去。
@@ -285,8 +330,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         // 关掉后四格均分整个宽度，而不是给中间留一个
                         // 空洞——那是「球被藏起来」的痕迹，不是设计。
                         if (state.showAiOrb) ...[
-                          for (var i = 0; i < 2; i++)
-                            Expanded(child: _navItem(i)),
+                          for (var i = 0; i < 2 && i < tabs.length; i++)
+                            Expanded(child: _navItem(i, tabs, activeIndex)),
                           Expanded(
                             child: AiOrb(
                               onTap: _openAi,
@@ -295,11 +340,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                   showAiOrbSheet(context, initialText: text),
                             ),
                           ),
-                          for (var i = 2; i < _tabs.length; i++)
-                            Expanded(child: _navItem(i)),
+                          for (var i = 2; i < tabs.length; i++)
+                            Expanded(child: _navItem(i, tabs, activeIndex)),
                         ] else ...[
-                          for (var i = 0; i < _tabs.length; i++)
-                            Expanded(child: _navItem(i)),
+                          for (var i = 0; i < tabs.length; i++)
+                            Expanded(child: _navItem(i, tabs, activeIndex)),
                         ],
                       ],
                     ),
@@ -311,6 +356,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
     return HomePageIntent(
       goToTab: _goToTab,
+      goToTabId: _goToTabId,
       child: Scaffold(
         backgroundColor: Colors.transparent,
         // 键盘弹出时不压缩 body。
@@ -326,7 +372,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         // 模糊出来就是一片灰黑——用户看到的「黑乎乎」正是这么来的。
         // 背景铺到顶栏后面，模糊才有内容可采。
         extendBodyBehindAppBar: true,
-        appBar: _tab == 0 ? null : _GlassTopBar(state: state, tab: _tab),
+        appBar: activeTab.showAppBar
+            ? _GlassTopBar(
+                state: state,
+                title:
+                    activeTab.headerBuilder?.call(context) ??
+                    Text(activeTab.label),
+              )
+            : null,
         body: AmbientBackground(
           child: Stack(
             children: [
@@ -442,32 +495,34 @@ class _ProgressiveGlass extends StatelessWidget {
 /// 顶栏要的是另一种东西：**上浓下淡的渐进模糊**——顶部完全不透明保证
 /// 文字可读，越往下越透，直到和内容自然融合。这就是 iOS 导航栏的做法。
 class _GlassTopBar extends StatelessWidget implements PreferredSizeWidget {
-  const _GlassTopBar({required this.state, required this.tab});
+  const _GlassTopBar({required this.state, required this.title});
 
   final AppState state;
-  final int tab;
+  final Widget title;
 
   /// 比标准工具栏高 20px。
   ///
   /// 多出来的部分是给渐变用的：模糊和底色在最后 44px 里淡出，
   /// 内容滚上来是「慢慢化掉」而不是「被一刀切」。高度就是
   /// kToolbarHeight 的话过渡区只有 26px，肉眼几乎看不出渐变。
-  static const double _extraFadeHeight = 20;
+  static const double _toolbarHeight = 48;
+  static const double _extraFadeHeight = kTopBarExtraFade;
 
   @override
   Size get preferredSize =>
-      const Size.fromHeight(kToolbarHeight + _extraFadeHeight);
+      const Size.fromHeight(_toolbarHeight + _extraFadeHeight);
 
   @override
   Widget build(BuildContext context) {
     final appBar = AppBar(
+      toolbarHeight: _toolbarHeight,
       titleSpacing: 18,
       elevation: 0,
       scrolledUnderElevation: 0,
       // 玻璃模式下 AppBar 自己完全透明，底色和模糊由下面那层画。
       backgroundColor: state.glassEffect ? Colors.transparent : AppTheme.bg,
       surfaceTintColor: Colors.transparent,
-      title: _HeaderTitle(tab: tab, state: state),
+      title: title,
       // 同步入口统一收在「设置 → 数据源」，各页标题栏不再放重复按钮。
       actions: const [SizedBox(width: 8)],
     );
@@ -488,50 +543,6 @@ class _GlassTopBar extends StatelessWidget implements PreferredSizeWidget {
 /// 用 [ShaderMask] + `BlendMode.dstIn` 把模糊层按竖直渐变裁掉：
 /// 顶部 alpha 1（完整模糊 + 底色），底部 alpha 0（完全透）。
 /// 这样顶栏底边没有硬边界，列表滚上去是慢慢化掉的。
-class _HeaderTitle extends StatelessWidget {
-  const _HeaderTitle({required this.tab, required this.state});
-
-  final int tab;
-  final AppState state;
-
-  @override
-  Widget build(BuildContext context) {
-    if (tab == 0) {
-      final profile = state.profile;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            profile.name?.isNotEmpty == true ? profile.name! : '课程表',
-            style: AppTheme.titleLarge.copyWith(fontSize: 21),
-          ),
-          if (profile.className?.isNotEmpty == true ||
-              profile.major?.isNotEmpty == true)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(
-                [
-                  profile.className,
-                  profile.major,
-                ].where((e) => e != null && e.isNotEmpty).join(' · '),
-                style: AppTheme.caption.copyWith(
-                  fontSize: 11,
-                  color: AppTheme.textTertiary,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-        ],
-      );
-    }
-    // 4 格：课表(0) 无 AppBar，其余按顺序。
-    if (tab == 1 && state.browsing.segment == 1) {
-      return const Text('考试');
-    }
-    return Text(['', '成绩', '综合', '设置'][tab]);
-  }
-}
 
 /// 同步进度条。
 ///

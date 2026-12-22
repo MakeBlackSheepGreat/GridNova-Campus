@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "org.demo.timetable",
+  "name": "演示教务课表",
+  "description": "合成校务系统课表探针，仅用于 P1 测试",
+  "functionType": "dataSource",
+  "category": "academics",
+  "version": "0.1.0",
+  "hostRange": ">=1.0.0 <2.0.0",
+  "license": "MIT",
+  "permissions": [
+    {
+      "capability": "network.request",
+      "origins": [
+        "https://jw.demo.invalid"
+      ]
+    }
+  ],
+  "dependencies": [],
+  "entry": {
+    "flows": "flows.json",
+    "views": "views.json"
+  },
+  "contributes": [
+    {
+      "slot": "source.adapter",
+      "flow": "loginAndFetch",
+      "view": "timetable"
+    }
+  ]
+}

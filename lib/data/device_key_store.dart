@@ -27,9 +27,11 @@ library;
 
 import 'dart:convert';
 import 'dart:math';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:path_provider/path_provider.dart';
 
 /// 密钥存取接口。抽出来是为了让测试能注入内存实现，
 /// 从而验证「换设备解不开」这个核心安全属性。
@@ -67,8 +69,26 @@ class DeviceKeyStore implements KeyStore {
 
   static final Random _random = Random.secure();
 
+  bool get _isOhos => Platform.operatingSystem == 'ohos';
+
+  /// 鸿蒙端暂未接入安全存储插件：密钥文件放在应用私有支持目录。
+  Future<File> _ohosKeyFile() async {
+    final dir = await getApplicationSupportDirectory();
+    final d = Directory('${dir.path}${Platform.pathSeparator}gridnova_campus');
+    if (!await d.exists()) await d.create(recursive: true);
+    return File('${d.path}${Platform.pathSeparator}device_key.b64');
+  }
+
   @override
   Future<bool> exists() async {
+    if (_isOhos) {
+      try {
+        final f = await _ohosKeyFile();
+        return await f.exists() && (await f.length()) > 0;
+      } catch (_) {
+        return false;
+      }
+    }
     try {
       return await _storage.containsKey(key: storageKey);
     } catch (_) {
@@ -79,7 +99,13 @@ class DeviceKeyStore implements KeyStore {
   @override
   Future<Uint8List?> read() async {
     try {
-      final raw = await _storage.read(key: storageKey);
+      final String? raw;
+      if (_isOhos) {
+        final f = await _ohosKeyFile();
+        raw = await f.exists() ? (await f.readAsString()).trim() : null;
+      } else {
+        raw = await _storage.read(key: storageKey);
+      }
       if (raw == null || raw.isEmpty) return null;
       final bytes = base64Decode(raw);
       if (bytes.length != 32) return null;
@@ -94,19 +120,29 @@ class DeviceKeyStore implements KeyStore {
     final existing = await read();
     if (existing != null) return existing;
     final fresh = generateKey();
-    await _storage.write(key: storageKey, value: base64Encode(fresh));
+    await write(fresh);
     return fresh;
   }
 
   @override
   Future<void> write(Uint8List raw) async {
     if (raw.length != 32) throw ArgumentError('设备密钥必须是 32 字节');
+    if (_isOhos) {
+      final f = await _ohosKeyFile();
+      await f.writeAsString(base64Encode(raw), flush: true);
+      return;
+    }
     await _storage.write(key: storageKey, value: base64Encode(raw));
   }
 
   @override
   Future<void> delete() async {
     try {
+      if (_isOhos) {
+        final f = await _ohosKeyFile();
+        if (await f.exists()) await f.delete();
+        return;
+      }
       await _storage.delete(key: storageKey);
     } catch (_) {
       // 最佳努力：删密钥失败时保留旧值，下次启动还能用，忽略。

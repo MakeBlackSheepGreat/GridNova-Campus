@@ -1,0 +1,290 @@
+/// P1 声明式视图模型：仅允许宿主实现的有限节点与字段绑定。
+library;
+
+import 'plugin_manifest.dart';
+
+sealed class ViewNode {
+  const ViewNode();
+}
+
+class ValueRef {
+  const ValueRef.literal(this.literal) : field = null;
+  const ValueRef.field(this.field) : literal = null;
+  final String? literal;
+  final String? field;
+
+  String resolve([Map<String, Object?>? row]) {
+    if (literal != null) return literal!;
+    final value = row?[field];
+    if (value == null) return '';
+    return value is String || value is num || value is bool
+        ? value.toString()
+        : '';
+  }
+}
+
+class ListViewSpec extends ViewNode {
+  const ListViewSpec({
+    required this.bind,
+    required this.emptyText,
+    required this.item,
+  });
+  final String bind;
+  final String emptyText;
+  final ViewNode item;
+}
+
+class CardSpec extends ViewNode {
+  const CardSpec({required this.title, this.subtitle, this.trailing});
+  final ValueRef title;
+  final ValueRef? subtitle;
+  final ValueRef? trailing;
+}
+
+class TextSpec extends ViewNode {
+  const TextSpec(this.value);
+  final ValueRef value;
+}
+
+/// 一级菜单分组；items 是二级菜单项。整数 order 越小越靠前，同值保持声明顺序。
+class MenuGroupSpec {
+  const MenuGroupSpec({
+    required this.title,
+    required this.order,
+    required this.items,
+  });
+  final String title;
+  final int order;
+  final List<String> items;
+}
+
+class MenuSpec extends ViewNode {
+  const MenuSpec({required this.title, required this.groups});
+  final String title;
+  final List<MenuGroupSpec> groups;
+}
+
+class PageDefinition {
+  const PageDefinition({
+    required this.id,
+    required this.title,
+    required this.root,
+  });
+  final String id;
+  final String title;
+  final ViewNode root;
+}
+
+class DeclarativeViews {
+  const DeclarativeViews._(this._pages);
+  final Map<String, PageDefinition> _pages;
+
+  PageDefinition? page(String id) => _pages[id];
+  Iterable<String> get pageIds => _pages.keys;
+
+  static DeclarativeViews parse(Object? input) {
+    final doc = _obj(input, 'views');
+    _keys(doc, const {'schemaVersion', 'pages'}, 'views');
+    if (doc['schemaVersion'] != 1) {
+      throw const PluginFailure('VIEW_SCHEMA_UNSUPPORTED', '视图版本须为 1');
+    }
+    final rawPages = doc['pages'];
+    if (rawPages is! Map || rawPages.isEmpty) {
+      throw const PluginFailure('VIEW_INVALID', 'pages 须为非空对象');
+    }
+    final pages = <String, PageDefinition>{};
+    for (final entry in rawPages.entries) {
+      final id = entry.key.toString();
+      if (!RegExp(r'^[a-z][a-zA-Z0-9]*$').hasMatch(id)) {
+        throw const PluginFailure('VIEW_INVALID', '页面 id 无效');
+      }
+      final obj = _obj(entry.value, 'pages.$id');
+      _keys(obj, const {'title', 'root'}, 'pages.$id');
+      final title = obj['title'];
+      if (title is! String || title.isEmpty || title.length > 64) {
+        throw const PluginFailure('VIEW_INVALID', '页面标题无效');
+      }
+      var count = 0;
+      final root = _node(obj['root'], 'pages.$id.root', 0, () => ++count);
+      pages[id] = PageDefinition(id: id, title: title, root: root);
+    }
+    return DeclarativeViews._(Map.unmodifiable(pages));
+  }
+
+  static ViewNode _node(
+    Object? input,
+    String path,
+    int depth,
+    int Function() count,
+  ) {
+    if (depth > 12 || count() > 2048) {
+      throw const PluginFailure('VIEW_LIMIT_EXCEEDED', '视图嵌套或节点超过上限');
+    }
+    final node = _obj(input, path);
+    final type = node['type'];
+    switch (type) {
+      case 'list':
+        _keys(node, const {'type', 'bind', 'emptyText', 'item'}, path);
+        return ListViewSpec(
+          bind: _identifier(node['bind'], '$path.bind'),
+          emptyText: _textOr(node['emptyText'], '', '$path.emptyText'),
+          item: _node(node['item'], '$path.item', depth + 1, count),
+        );
+      case 'card':
+        _keys(node, const {'type', 'title', 'subtitle', 'trailing'}, path);
+        return CardSpec(
+          title: _valueRef(node['title'], '$path.title', required: true)!,
+          subtitle: _valueRef(
+            node['subtitle'],
+            '$path.subtitle',
+            required: false,
+          ),
+          trailing: _valueRef(
+            node['trailing'],
+            '$path.trailing',
+            required: false,
+          ),
+        );
+      case 'menu':
+        _keys(node, const {'type', 'title', 'groups'}, path);
+        final title = _textOr(node['title'], '', '$path.title');
+        final rawGroups = node['groups'];
+        if (rawGroups is! List || rawGroups.isEmpty || rawGroups.length > 32) {
+          throw PluginFailure('VIEW_INVALID', '$path.groups 须为 1..32 项数组');
+        }
+        final groups = <MenuGroupSpec>[];
+        for (var gi = 0; gi < rawGroups.length; gi++) {
+          final group = _obj(rawGroups[gi], '$path.groups.$gi');
+          _keys(group, const {'title', 'order', 'items'}, '$path.groups.$gi');
+          final groupTitle = _textOr(
+            group['title'],
+            '',
+            '$path.groups.$gi.title',
+          );
+          if (groupTitle.isEmpty) {
+            throw PluginFailure('VIEW_INVALID', '$path.groups.$gi.title 必填');
+          }
+          final order = group['order'] ?? 0;
+          if (order is! int || order < -10000 || order > 10000) {
+            throw PluginFailure('VIEW_INVALID', '$path.groups.$gi.order 须为整数');
+          }
+          final rawItems = group['items'];
+          if (rawItems is! List || rawItems.isEmpty || rawItems.length > 64) {
+            throw PluginFailure(
+              'VIEW_INVALID',
+              '$path.groups.$gi.items 须为 1..64 项数组',
+            );
+          }
+          final ordered = <({int order, int seq, String label})>[];
+          for (var ii = 0; ii < rawItems.length; ii++) {
+            final Object? raw = rawItems[ii];
+            String label;
+            int itemOrder = 0;
+            if (raw is String) {
+              label = _textOr(raw, '', '$path.groups.$gi.items.$ii');
+            } else {
+              final item = _obj(raw, '$path.groups.$gi.items.$ii');
+              _keys(item, const {
+                'label',
+                'order',
+              }, '$path.groups.$gi.items.$ii');
+              label = _textOr(
+                item['label'],
+                '',
+                '$path.groups.$gi.items.$ii.label',
+              );
+              final rawOrder = item['order'] ?? 0;
+              if (rawOrder is! int || rawOrder < -10000 || rawOrder > 10000) {
+                throw PluginFailure(
+                  'VIEW_INVALID',
+                  '$path.groups.$gi.items.$ii.order 须为整数',
+                );
+              }
+              itemOrder = rawOrder;
+            }
+            if (label.isEmpty) {
+              throw PluginFailure(
+                'VIEW_INVALID',
+                '$path.groups.$gi.items.$ii 文本必填',
+              );
+            }
+            ordered.add((order: itemOrder, seq: ii, label: label));
+          }
+          ordered.sort((a, b) {
+            final by = a.order.compareTo(b.order);
+            return by != 0 ? by : a.seq.compareTo(b.seq);
+          });
+          groups.add(
+            MenuGroupSpec(
+              title: groupTitle,
+              order: order,
+              items: List.unmodifiable([
+                for (final item in ordered) item.label,
+              ]),
+            ),
+          );
+        }
+        final indexed = [
+          for (var i = 0; i < groups.length; i++)
+            (order: groups[i].order, seq: i, group: groups[i]),
+        ];
+        indexed.sort((a, b) {
+          final by = a.order.compareTo(b.order);
+          return by != 0 ? by : a.seq.compareTo(b.seq);
+        });
+        return MenuSpec(
+          title: title,
+          groups: List.unmodifiable([for (final item in indexed) item.group]),
+        );
+      case 'text':
+        _keys(node, const {'type', 'value'}, path);
+        return TextSpec(
+          _valueRef(node['value'], '$path.value', required: true)!,
+        );
+      default:
+        throw PluginFailure('VIEW_TYPE_UNSUPPORTED', '未知视图节点：$type');
+    }
+  }
+}
+
+ValueRef? _valueRef(Object? input, String path, {required bool required}) {
+  if (input == null) {
+    if (required) throw PluginFailure('VIEW_INVALID', '$path 必填');
+    return null;
+  }
+  if (input is String && input.length <= 256) return ValueRef.literal(input);
+  if (input is Map) {
+    if (input.keys.length == 1 && input['field'] is String) {
+      return ValueRef.field(input['field'] as String);
+    }
+  }
+  throw PluginFailure('VIEW_INVALID', '$path 须为字符串或 {field: ...}');
+}
+
+String _identifier(Object? value, String path) {
+  if (value is String && RegExp(r'^[a-z][a-zA-Z0-9]*$').hasMatch(value)) {
+    return value;
+  }
+  throw PluginFailure('VIEW_INVALID', '$path 须为字段标识');
+}
+
+String _textOr(Object? value, String fallback, String path) {
+  if (value == null) return fallback;
+  if (value is String && value.length <= 128) return value;
+  throw PluginFailure('VIEW_INVALID', '$path 须为不超过 128 字的文本');
+}
+
+Map<String, Object?> _obj(Object? value, String path) {
+  if (value is Map<String, Object?>) return value;
+  if (value is Map) {
+    return value.map((key, item) => MapEntry(key.toString(), item));
+  }
+  throw PluginFailure('VIEW_INVALID', '$path 须为对象');
+}
+
+void _keys(Map<String, Object?> value, Set<String> allowed, String path) {
+  final unknown = value.keys.where((key) => !allowed.contains(key)).toList();
+  if (unknown.isNotEmpty) {
+    throw PluginFailure('VIEW_INVALID', '$path 含未知字段：${unknown.join(', ')}');
+  }
+}

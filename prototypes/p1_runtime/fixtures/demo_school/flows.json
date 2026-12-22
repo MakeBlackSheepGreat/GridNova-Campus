@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "flows": {
+    "loginAndFetch": {
+      "id": "loginAndFetch",
+      "steps": [
+        {
+          "id": "collectPhone",
+          "op": "prompt",
+          "fields": [
+            {
+              "name": "phone",
+              "label": "手机号",
+              "kind": "phone",
+              "secret": true
+            }
+          ]
+        },
+        {
+          "id": "requestOtp",
+          "op": "request",
+          "method": "POST",
+          "url": "https://jw.demo.invalid/api/otp/request",
+          "json": {
+            "phone": {
+              "$var": "phone"
+            }
+          },
+          "responseType": "json",
+          "saveAs": "otpReceipt"
+        },
+        {
+          "id": "collectOtp",
+          "op": "prompt",
+          "fields": [
+            {
+              "name": "otp",
+              "label": "验证码",
+              "kind": "otp",
+              "secret": true
+            }
+          ]
+        },
+        {
+          "id": "verifyOtp",
+          "op": "request",
+          "method": "POST",
+          "url": "https://jw.demo.invalid/api/otp/verify",
+          "json": {
+            "phone": {
+              "$var": "phone"
+            },
+            "otp": {
+              "$var": "otp"
+            }
+          },
+          "responseType": "json",
+          "saveAs": "loginReceipt"
+        },
+        {
+          "id": "fetchTimetable",
+          "op": "request",
+          "method": "GET",
+          "url": "https://jw.demo.invalid/api/timetable",
+          "responseType": "html",
+          "saveAs": "timetableHtml"
+        },
+        {
+          "id": "parseCourses",
+          "op": "parse_table",
+          "input": "timetableHtml",
+          "tableSelector": "#timetable",
+          "columns": {
+            "course": "课程",
+            "time": "时间",
+            "room": "地点"
+          },
+          "saveAs": "courses"
+        }
+      ]
+    }
+  }
+}

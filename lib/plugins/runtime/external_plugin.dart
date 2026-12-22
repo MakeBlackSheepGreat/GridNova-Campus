@@ -1,0 +1,131 @@
+/// P1 插件包装载器：把清单、流程和视图核对为可执行的声明式插件。
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'declarative_flow.dart';
+import 'declarative_views.dart';
+import 'host_broker.dart';
+import 'plugin_manifest.dart';
+
+class PluginPageResult {
+  const PluginPageResult({required this.definition, required this.data});
+  final PageDefinition definition;
+  final Map<String, Object?> data;
+}
+
+class ExternalPlugin {
+  ExternalPlugin._({
+    required this.manifest,
+    required this.views,
+    required this.hostVersion,
+    required Map<String, DeclarativeFlow> flows,
+  }) : _flows = flows;
+
+  final ExternalPluginManifest manifest;
+  final DeclarativeViews views;
+  final String hostVersion;
+  final Map<String, DeclarativeFlow> _flows;
+
+  static ExternalPlugin fromJson({
+    required String manifestSource,
+    required String flowsSource,
+    required String viewsSource,
+    String hostVersion = '1.0.0',
+  }) {
+    final rawManifest = decodeJsonObject(
+      manifestSource,
+      'manifest',
+      'MANIFEST_INVALID',
+    );
+    final manifest = ExternalPluginManifest.parse(rawManifest);
+    if (!manifest.supportsHost(hostVersion)) {
+      throw PluginFailure(
+        'MANIFEST_HOST_INCOMPATIBLE',
+        '插件要求宿主 ${manifest.hostRange}，当前 $hostVersion',
+      );
+    }
+    final flowsDoc = decodeJsonObject(flowsSource, 'flows', 'FLOW_INVALID');
+    final views = DeclarativeViews.parse(
+      decodeJsonObject(viewsSource, 'views', 'VIEW_INVALID'),
+    );
+    final flows = <String, DeclarativeFlow>{};
+    for (final contribution in manifest.contributes) {
+      if (!flows.containsKey(contribution.flow)) {
+        flows[contribution.flow] = DeclarativeFlow.fromDocument(
+          flowsDoc,
+          contribution.flow,
+        );
+      }
+      if (views.page(contribution.view) == null) {
+        throw PluginFailure(
+          'VIEW_NOT_FOUND',
+          '贡献引用了未声明页面 ${contribution.view}',
+        );
+      }
+    }
+    return ExternalPlugin._(
+      manifest: manifest,
+      views: views,
+      hostVersion: hostVersion,
+      flows: Map.unmodifiable(flows),
+    );
+  }
+
+  static Future<ExternalPlugin> loadDirectory(
+    Directory directory, {
+    String hostVersion = '1.0.0',
+  }) async {
+    final manifestFile = FileWrapper.path(directory, 'manifest.json');
+    final rawManifest = jsonDecode(await manifestFile.readAsString());
+    final manifest = ExternalPluginManifest.parse(rawManifest);
+    final flowsFile = FileWrapper.path(directory, manifest.flowsEntry);
+    final viewsFile = FileWrapper.path(directory, manifest.viewsEntry);
+    return fromJson(
+      manifestSource: await manifestFile.readAsString(),
+      flowsSource: await flowsFile.readAsString(),
+      viewsSource: await viewsFile.readAsString(),
+      hostVersion: hostVersion,
+    );
+  }
+
+  PluginContribution contributionFor(String slot) {
+    for (final contribution in manifest.contributes) {
+      if (contribution.slot == slot) return contribution;
+    }
+    throw PluginFailure('CONTRIBUTION_NOT_FOUND', '插件未贡献槽位 $slot');
+  }
+
+  Future<PluginPageResult> runContribution({
+    required String slot,
+    required HostBroker broker,
+    required PromptHandler prompts,
+    int maxRequests = 16,
+  }) async {
+    final contribution = contributionFor(slot);
+    final flow = _flows[contribution.flow]!;
+    final result = await flow.run(
+      broker: broker,
+      pluginId: manifest.id,
+      prompts: prompts,
+      maxRequests: maxRequests,
+    );
+    return PluginPageResult(
+      definition: views.page(contribution.view)!,
+      data: result.outputs,
+    );
+  }
+}
+
+/// 入口名已限定为单层相对 JSON 文件；不拼接任意路径。
+abstract final class FileWrapper {
+  static File path(Directory directory, String relativeName) {
+    if (relativeName.contains('/') ||
+        relativeName.contains('\\') ||
+        relativeName.contains('..')) {
+      throw const PluginFailure('MANIFEST_ENTRY_INVALID', '入口须为包目录内的单层文件名');
+    }
+    return File('${directory.path}${Platform.pathSeparator}$relativeName');
+  }
+}

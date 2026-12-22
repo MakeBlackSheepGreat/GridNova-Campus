@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "pages": {
+    "timetable": {
+      "title": "演示课表",
+      "root": {
+        "type": "list",
+        "bind": "courses",
+        "emptyText": "暂无课程",
+        "item": {
+          "type": "card",
+          "title": {
+            "field": "course"
+          },
+          "subtitle": {
+            "field": "time"
+          },
+          "trailing": {
+            "field": "room"
+          }
+        }
+      }
+    }
+  }
+}
