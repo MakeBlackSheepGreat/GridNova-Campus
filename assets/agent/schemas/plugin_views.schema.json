@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gridnova.plugin.views.v1",
+  "title": "GridNova declarative plugin views v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "pages"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "pages": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "root"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "root": {
+            "type": "object",
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "enum": [
+                  "text",
+                  "list",
+                  "card",
+                  "menu"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

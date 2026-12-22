@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gridnova.plugin.manifest.v1",
+  "title": "GridNova external plugin manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "name",
+    "version",
+    "hostRange",
+    "license",
+    "permissions",
+    "dependencies",
+    "entry",
+    "contributes"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*){2,}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "functionType": {
+      "enum": [
+        "page",
+        "settings",
+        "dataSource",
+        "automation",
+        "integration",
+        "developer"
+      ]
+    },
+    "category": {
+      "enum": [
+        "learning",
+        "academics",
+        "campus",
+        "appearance",
+        "tools",
+        "system",
+        "development"
+      ]
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "hostRange": {
+      "type": "string",
+      "minLength": 1
+    },
+    "license": {
+      "type": "string",
+      "minLength": 1
+    },
+    "permissions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "capability"
+        ],
+        "properties": {
+          "capability": {
+            "enum": [
+              "network.request",
+              "browser.session",
+              "storage.plugin"
+            ]
+          },
+          "origins": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^https://[^/?#*]+$"
+            }
+          }
+        }
+      }
+    },
+    "dependencies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "range"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "range": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "flows",
+        "views"
+      ],
+      "properties": {
+        "flows": {
+          "type": "string"
+        },
+        "views": {
+          "type": "string"
+        }
+      }
+    },
+    "contributes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "slot",
+          "flow",
+          "view"
+        ],
+        "properties": {
+          "slot": {
+            "type": "string"
+          },
+          "flow": {
+            "type": "string"
+          },
+          "view": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "features": {
+      "type": "array",
+      "maxItems": 20,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80
+      }
+    }
+  }
+}

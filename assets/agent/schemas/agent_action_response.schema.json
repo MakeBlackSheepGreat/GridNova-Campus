@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gridnova.agent.action_response.v1",
+  "title": "GridNova Agent action response",
+  "type": "object",
+  "required": [
+    "ok",
+    "message"
+  ],
+  "properties": {
+    "ok": {
+      "type": "boolean"
+    },
+    "message": {
+      "type": "string"
+    },
+    "data": {
+      "type": "object"
+    },
+    "requiresConfirmation": {
+      "type": "boolean"
+    }
+  }
+}

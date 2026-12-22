@@ -65,3 +65,11 @@ AgentLoop.run(config,userInput,tools,budget,cancellation)
 - **P7 安全前置**：H0–H5 核心已实现为可选 `HostSecurityPipeline` 并接入循环，覆盖固定预设、违法内容输入/输出闸门、脱敏、工具授权与结果不可信边界；生产语义分类器校准、流式逐块输出闸门、持久审计与 H6 草稿/安装审核仍待完成。生产装配必须强制注入安全管线，当前没有正式联网入口。
 - **P9 PTC**：受限 JSON 指令程序解析与沙箱核心已实现（见 [PTC 沙箱](PTC_SANDBOX.md)、[P9 检查点](acceptance/P9-ptc-checkpoint.md)）；真实浏览器只读工具、解析/校验/提案工具、模型程序生成闭环、合成校务端到端与提案 UI 尚未实现。
 - 真实 OpenAI/Anthropic 手工冒烟须等安全存储与 P7 完成，并使用用户自有 Key；CI 只允许假传输合成响应，不放真实密钥。
+
+## 内置 Agent skills 与 JSON 结构化资产（2026-12-22 增补）
+
+- 宿主只读资源位于 `assets/agent/`，由 `lib/plugins/agent/agent_skills.dart` 加载与校验；模型、网页和用户输入都不能替换这些文件。
+- Skills：`plugin_author`（声明式校园插件创作）、`plugin_install`（经宿主校验、签名与本地安装）、`campus_actions`（使用已启用插件声明的校园事务动作）。
+- JSON schema/模板：`plugin_manifest`、`plugin_flows`、`plugin_views`、`plugin_proposal`、`plugin_action`、`agent_action`、`agent_action_response` 与 `school_plugin.template.json`；模板用 `[SCHOOL_*]` 占位符保持多学校通用，无任何学校硬编码。
+- `BuiltinAgentAssets.validateCatalog()` 是资产完整性门禁：全部 skills、引用 schema 与模板必须存在且为合法 JSON；测试见 `test/agent_skills_test.dart`。
+- 当前已完成资产层与宿主固定预设（`plugin_authoring` / `plugin_install` / `campus_actions`）；动作执行桥、插件自主安装服务和原生工作台将在后续轮次接入。

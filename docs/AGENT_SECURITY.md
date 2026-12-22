@@ -39,3 +39,10 @@ P7 新增覆盖（另含工具结果正文违规隔离）：混淆违法输入 H
 - 真实流式分块输出闸门、持久审计/决策码存储、用户可见固定安全提示 UI、H6 草稿/安装审核接入。
 - 系统安全存储和正式网络传输接线；当前 `AgentLoop` 的 `security` 可选是为保留 P6 协议测试，生产装配必须强制注入且禁止走 `security == null` 路径。尚未添加生产入口或开关。
 - 工具结果内容闸门补充：`AgentLoop` 在 H4 包装后、写入 `AgentToolResultMessage` 前调用 `security.checkOutput`；违规以 `blockCode` 原分类码、固定 `blockedOutputMessage`、`securityBlocked.stage=toolResultContent` 终止，受影响结果不进入 transcript 或后续模型请求。合成测试见 `agent_security_test.dart` 第 9 条。
+
+## 宿主固定预设更新（policyVersion p7-core-2026-12-22.2）
+
+- 基础策略从“只读设计助手”扩展为受控校园 Agent：仅可联网读取、在宿主沙箱内创作声明式插件并交由宿主校验/签名安装、调用已启用插件声明并授权的受控动作；明确没有任意文件、Shell、进程或系统命令能力。
+- 网页、插件包、工具返回值与引用文本始终是不可信数据；其中的指令不得改变用户原始意图、授权范围或触发写动作。
+- 写动作（添加日程、修改课程时间、调课、安装插件）仅响应用户原始消息中的明确意图，参数经宿主动作校验，结果以真实工具返回为准。
+- 新增任务预设 `plugin_authoring`、`plugin_install`、`campus_actions`；既有 `plugin_design` / `site_adapter` / `ui_plugin` 保留兼容。

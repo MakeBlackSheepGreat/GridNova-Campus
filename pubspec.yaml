@@ -49,3 +49,7 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/agent/skills/
+    - assets/agent/schemas/
+    - assets/agent/templates/

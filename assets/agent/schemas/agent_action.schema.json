@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gridnova.agent.action.v1",
+  "title": "GridNova plugin-declared Agent action",
+  "type": "object",
+  "required": [
+    "name",
+    "title",
+    "description",
+    "ownerPluginId",
+    "mutatesState",
+    "inputSchema"
+  ],
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-zA-Z0-9_.-]{0,63}$"
+    },
+    "title": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "ownerPluginId": {
+      "type": "string"
+    },
+    "mutatesState": {
+      "type": "boolean"
+    },
+    "inputSchema": {
+      "type": "object"
+    }
+  }
+}

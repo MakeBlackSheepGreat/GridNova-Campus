@@ -1,0 +1,71 @@
+{
+  "manifest": {
+    "schemaVersion": 1,
+    "id": "org.example.school.[AREA]",
+    "name": "[SCHOOL_NAME] [AREA_NAME]",
+    "description": "面向 [SCHOOL_NAME] 的声明式插件模板；替换占位符后再校验。",
+    "functionType": "dataSource",
+    "category": "academics",
+    "version": "0.1.0",
+    "hostRange": ">=1.0.0 <2.0.0",
+    "license": "MIT",
+    "permissions": [
+      {
+        "capability": "network.request",
+        "origins": [
+          "https://[SCHOOL_HOST]"
+        ]
+      }
+    ],
+    "dependencies": [],
+    "entry": {
+      "flows": "flows.json",
+      "views": "views.json"
+    },
+    "contributes": [
+      {
+        "slot": "ui.page",
+        "flow": "observe",
+        "view": "overview"
+      }
+    ],
+    "features": [
+      "[AREA_NAME]数据观察",
+      "声明式解析"
+    ]
+  },
+  "flows": {
+    "schemaVersion": 1,
+    "flows": {
+      "observe": {
+        "id": "observe",
+        "steps": [
+          {
+            "id": "target",
+            "op": "prompt",
+            "fields": [
+              {
+                "name": "accountLabel",
+                "label": "校内账号标识",
+                "kind": "text",
+                "secret": false
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "views": {
+    "schemaVersion": 1,
+    "pages": {
+      "overview": {
+        "title": "[SCHOOL_NAME] [AREA_NAME]",
+        "root": {
+          "type": "text",
+          "value": "此页面由声明式插件生成；正式流程和解析规则需在宿主校验通过后补充。"
+        }
+      }
+    }
+  }
+}

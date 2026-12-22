@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gridnova.plugin.proposal.v1",
+  "title": "GridNova Agent plugin proposal",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "manifest",
+    "flows",
+    "views"
+  ],
+  "properties": {
+    "manifest": {
+      "$ref": "gridnova.plugin.manifest.v1"
+    },
+    "flows": {
+      "$ref": "gridnova.plugin.flows.v1"
+    },
+    "views": {
+      "$ref": "gridnova.plugin.views.v1"
+    }
+  }
+}
