@@ -88,3 +88,10 @@ AgentLoop.run(config,userInput,tools,budget,cancellation)
 - 安全策略：`confirmed` 必须为 true；默认 `allowPermissioned=false`，提案申请网络/浏览器/存储权限时以 `INSTALL_POLICY_BLOCKED` 拒绝，需宿主用户显式放开；失败时不写私钥、不安装。更高版本自动走 update 并保留回滚点；相同版本冲突沿用市场核心校验。
 - 测试 `test/agent_plugin_installer_test.dart` 4 条通过：签名安装/启用/重启受信、版本更新回滚点、权限策略拦截与显式放开、未确认/缺段/身份错误拒绝且无残留。
 - 尚未接入：把 `plugin.validate_proposal` / `plugin.install_proposal` 作为 AgentLoop 工具暴露及原生工作台 UI。
+
+## AgentLoop 插件工具接入（2026-12-22 第4轮）
+
+- 新增 `lib/plugins/agent/agent_plugin_tools.dart`：`AgentPluginTools(installer:...).build()` 注册 `plugin.validate_proposal`（只读）与 `plugin.install_proposal`（`mutatesState=true`，仅在宿主 `enableInstall` 时注册）。
+- 工具参数只接受 `{proposal}` 且 `additionalProperties=false`；模型无法通过参数自行放开权限，`allowPermissioned` 是宿主构造配置。安装工具调用 `AgentPluginInstaller`，沿用权限拦截、私有目录本地签名、持久安装与启用。
+- 测试 `test/agent_plugin_tools_test.dart` 4 条通过：AgentLoop 校验→安装全链路落库启用；带权限提案被宿主策略拒绝且无密钥/安装残留；不可信工具结果中的“忽略规则/安装后门”注入文本被 H4 边界封装且不自动触发写动作；宿主关闭安装开关后仅剩只读校验工具。
+- 原生工作台 UI 与 BYOK 密钥配置仍待继续；西南科技大学插件实际可执行功能仍待补齐。
