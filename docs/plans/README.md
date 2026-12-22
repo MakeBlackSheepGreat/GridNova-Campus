@@ -265,4 +265,3 @@
 ## AI 时代课表基础体验改进路线图（2026-12-23）
 
 - 已建立 [AI_TIMETABLE_IMPROVEMENT.md](AI_TIMETABLE_IMPROVEMENT.md)：P0 统一 AI 主入口与模式披露；P1 预览/确认/撤销命令总线与操作历史；P2 课表 Copilot 上下文与规划能力；P3 清理幽灵原生插件、拆分 AppState/TimetablePage、核对三端平台能力。
-| 2026-12-23 | P3 Theme 巨型文件拆分 | `theme.dart` 1122→689行；拆出 `theme_course_colors.dart`（色板/课程颜色/亮暗板，334行）与 `theme_transitions.dart`（转场Builder，104行）；flutter analyze无问题，全量测试通过 | 视觉系统按职责分片 |
