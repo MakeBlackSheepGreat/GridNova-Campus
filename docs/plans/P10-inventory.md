@@ -2,6 +2,8 @@
 
 > 扫描基线：`main`（0bd50dc 与远端同步后）；统一插件仓库 `GridNova-Campus-SWUST-Plugins` 提交 `24597b1`。
 >
+> **第2轮进展（2026-12-22）**：SWUST 校历/放假/讲次分带/作息来源数据已从 `lib/core/campus_time.dart` 迁到插件仓库 `sources/swust-calendar/campus_time_swust.dart`；主干移除 `school.dart` 最后残留、课表网格节假日标记、抓取器对 `builtinTermOf` 的依赖；对应专用测试从主干移除。分析无问题，测试 624/624 通过。
+>
 > **第1轮进展（2026-12-22）**：`lib/school/swust_school.dart`、`lib/school/school.dart` 与孤儿 UI `sources_page.dart`、`calendar_page.dart`、`credit_model.dart`、`grade_analytics.dart` 已迁入插件仓库 `sources/` 并从主干删除；`AppState.school`、初始化内置学校注册、`vault.dart` 的学校档案兜底已移除；`Schedule.swust` 中性化为 `Schedule.defaults`。全量分析无问题，测试 635/635 通过。
 
 ## 1. 已集中到统一插件仓库

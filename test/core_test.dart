@@ -229,45 +229,6 @@ void main() {
     });
   });
 
-  group('校历', () {
-    test('内置校历的开学日都是周一', () {
-      swustCalendar.forEach((id, v) {
-        final d = DateTime(v.year, v.month, v.day);
-        expect(
-          d.weekday,
-          DateTime.monday,
-          reason: '$id 的开学日 ${v.year}-${v.month}-${v.day} 不是周一',
-        );
-      });
-    });
-
-    test('2026-2027 第一学期从 8 月 31 日开始，共 20 周', () {
-      final v = swustCalendar['2026-2027-1']!;
-      expect(DateTime(v.year, v.month, v.day), DateTime(2026, 8, 31));
-      expect(v.weeks, 20);
-    });
-
-    test('过期学期已从内置校历移除', () {
-      // 2025-2026 第二学期 2026 年 7 月就结束了，留着只是噪音。
-      // 历史学期的数据仍在保险库里，只是不再提供内置校历。
-      expect(swustCalendar.containsKey('2025-2026-2'), isFalse);
-    });
-
-    test('周次计算：开学当周是第 1 周', () {
-      final v = swustCalendar['2026-2027-1']!;
-      final sem = Semester(
-        id: '2026-2027-1',
-        name: '2026-2027学年第一学期',
-        startDate: DateTime(v.year, v.month, v.day),
-        totalWeeks: v.weeks,
-      );
-      expect(sem.weekOf(DateTime(2026, 8, 31)), 1);
-      expect(sem.weekOf(DateTime(2026, 9, 6)), 1); // 同周周日
-      expect(sem.weekOf(DateTime(2026, 9, 7)), 2); // 下一周周一
-      expect(sem.weekOf(DateTime(2026, 12, 4)), 14); // 第 14 周周五
-    });
-  });
-
   group('同步结果汇总', () {
     SourceSyncResult fail(String msg, {bool needsLogin = false}) =>
         SourceSyncResult(

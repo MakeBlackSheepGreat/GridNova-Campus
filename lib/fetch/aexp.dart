@@ -27,7 +27,6 @@
 library;
 
 import '../auth/unified_auth.dart';
-import '../core/campus_time.dart';
 import '../data/models.dart';
 import '../data/course_location.dart';
 import '../debug/debug_recorder.dart';
@@ -537,18 +536,7 @@ class AexpAdapter implements AcademicAdapter {
             ? '第二'
             : '小学'}学期';
 
-    // 内置官方校历（经 campus_time 统一入口）
-    final official = builtinTermOf(id);
-    if (official != null) {
-      return Semester(
-        id: id,
-        name: name,
-        startDate: DateTime(official.year, official.month, official.day),
-        totalWeeks: official.weeks,
-      );
-    }
-
-    // 兜底推算
+    // 默认核心不内置任何学校校历；学期日期由抓取结果或上层插件数据确定。
     return Semester(
       id: id,
       name: name,

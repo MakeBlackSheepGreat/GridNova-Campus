@@ -68,17 +68,6 @@ void main() {
       expect(sem.weekOf(DateTime(2026, 8, 1)), 0);
       expect(sem.weekOf(DateTime(2025, 1, 1)), 0);
     });
-
-    test('内置校历的开学日都是周一', () {
-      swustCalendar.forEach((id, v) {
-        final d = DateTime(v.year, v.month, v.day);
-        expect(
-          d.weekday,
-          DateTime.monday,
-          reason: '$id 的开学日 ${v.year}-${v.month}-${v.day} 不是周一',
-        );
-      });
-    });
   });
 
   group('合并：不能丢数据', () {

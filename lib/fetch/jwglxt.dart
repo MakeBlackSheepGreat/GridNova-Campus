@@ -23,7 +23,6 @@ import 'package:html/dom.dart' as dom;
 
 import '../auth/unified_auth.dart';
 import '../debug/debug_recorder.dart';
-import '../core/campus_time.dart';
 import '../data/models.dart';
 import '../net/session.dart';
 import 'adapter.dart';
@@ -1680,18 +1679,7 @@ class JwglxtAdapter implements AcademicAdapter {
             ? '第二'
             : '第三'}学期';
 
-    // 内置校历：官方公布的开学日与周数（经 campus_time 统一入口）
-    final official = builtinTermOf(semesterId);
-    if (official != null) {
-      return Semester(
-        id: semesterId,
-        name: name,
-        startDate: DateTime(official.year, official.month, official.day),
-        totalWeeks: official.weeks,
-      );
-    }
-
-    // 兜底推算
+    // 默认核心不内置任何学校校历；学期日期由抓取结果或上层插件数据确定。
     final start = idx == 1 ? DateTime(year, 9, 1) : DateTime(year + 1, 2, 23);
     return Semester(
       id: semesterId,

@@ -5,7 +5,6 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gridnova_campus/core/campus_time.dart';
 import 'package:gridnova_campus/data/models.dart';
 import 'package:gridnova_campus/data/repository.dart';
 import 'package:gridnova_campus/data/vault.dart';
@@ -149,38 +148,6 @@ void main() {
       expect(s.inWeek(3), isTrue);
       expect(s.inWeek(5), isTrue);
       expect(s.inWeek(6), isFalse);
-    });
-  });
-
-  group('放假查询', () {
-    test('假期当天命中', () {
-      final h = holidayOf(DateTime(2026, 10, 1));
-      expect(h, isNotNull);
-      expect(h!.name, contains('国庆'));
-    });
-
-    test('假期中间那天也命中', () {
-      expect(holidayOf(DateTime(2026, 10, 4)), isNotNull);
-    });
-
-    test('假期前一天不命中', () {
-      expect(holidayOf(DateTime(2026, 9, 30)), isNull);
-    });
-
-    test('假期后一天不命中', () {
-      expect(holidayOf(DateTime(2026, 10, 8)), isNull);
-    });
-
-    test('带时间的 DateTime 也能命中（只比日期）', () {
-      // 用户点格子传 0 点，别处可能传带时间的，两种都要对。
-      expect(holidayOf(DateTime(2026, 10, 2, 14, 30)), isNotNull);
-    });
-
-    test('单日假期两端都命中', () {
-      // 中秋节 2026-09-15 只有一天。
-      expect(holidayOf(DateTime(2026, 9, 14)), isNull);
-      expect(holidayOf(DateTime(2026, 9, 15)), isNotNull);
-      expect(holidayOf(DateTime(2026, 9, 16)), isNull);
     });
   });
 
