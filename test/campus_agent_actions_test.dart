@@ -277,6 +277,28 @@ void main() {
     expect(today, contains('今日课程'));
     final tomorrow = await tryLocalRulesCopilot('明天有空档吗', registry, now: now);
     expect(tomorrow, contains('明天 08:00-22:00 的空档'));
+    await state.addCustomCourse(
+      name: '调课测试',
+      weekday: now.weekday,
+      startSlot: 1,
+      endSlot: 2,
+      weeks: {},
+    );
+    final srcChar = '一二三四五六日'[now.weekday - 1];
+    final dstDay = now.weekday == 7 ? 1 : now.weekday + 1;
+    final dstChar = '一二三四五六日'[dstDay - 1];
+    final adjusted = await tryLocalRulesCopilot(
+      '把周$srcChar的调课测试调到周$dstChar第7-8节',
+      registry,
+      now: now,
+    );
+    expect(adjusted, contains('调课已提交'));
+    expect(
+      state
+          .sessionsAtWeek(state.currentWeek, dstDay)
+          .any((s) => state.repository?.courseById(s.courseId)?.name == '调课测试'),
+      isTrue,
+    );
     expect(await tryLocalRulesCopilot('完全无法识别的句子', registry, now: now), isNull);
   });
 

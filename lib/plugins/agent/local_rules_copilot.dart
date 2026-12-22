@@ -4,6 +4,79 @@ library;
 
 import 'agent_types.dart';
 
+const _weekdayChars = '一二三四五六日天';
+
+int? _weekdayIndex(String ch) {
+  final i = _weekdayChars.indexOf(ch);
+  return i < 0 ? null : (i == 7 ? 7 : i + 1);
+}
+
+Future<String?> _tryLocalAdjust(String text, AgentToolRegistry registry) async {
+  String? marker;
+  for (final m in const ['调到', '改到', '移到']) {
+    if (text.contains(m)) {
+      marker = m;
+      break;
+    }
+  }
+  if (marker == null) return null;
+  final idx = text.indexOf(marker);
+  var left = text
+      .substring(0, idx)
+      .trim()
+      .replaceFirst(RegExp('^把'), '')
+      .trim();
+  final right = text.substring(idx + marker.length).trim();
+  final target = RegExp(
+    r'(?:周|星期)([一二三四五六日天]).*?第?\s*(\d+)(?:\s*[-—~到至]\s*(\d+))?\s*节',
+  ).firstMatch(right);
+  if (target == null) return null;
+  final newDay = _weekdayIndex(target.group(1)!);
+  final start = int.tryParse(target.group(2)!);
+  final end = int.tryParse(target.group(3) ?? target.group(2)!);
+  if (newDay == null || start == null || end == null || start > end) {
+    return null;
+  }
+  int? oldDay;
+  final oldMatch = RegExp('(?:周|星期)([一二三四五六日天])').firstMatch(left);
+  if (oldMatch != null) oldDay = _weekdayIndex(oldMatch.group(1)!);
+  left = left
+      .replaceAll(RegExp('(?:周|星期)[一二三四五六日天]'), '')
+      .replaceAll('的', '')
+      .trim();
+  final query = left.trim();
+  final listing = await registry['timetable.list_sessions']?.call({});
+  if (listing is! Map) return null;
+  final week = listing['currentWeek'] as int? ?? 1;
+  final rows = (listing['sessions'] as List? ?? const []).cast<Map>();
+  final candidates = rows.where((r) {
+    final name = r['courseName']?.toString() ?? '';
+    return (oldDay == null || r['weekday'] == oldDay) &&
+        (query.isEmpty || name.contains(query) || query.contains(name));
+  }).toList();
+  if (candidates.isEmpty) return '没有找到「$query」的可调课程。';
+  if (candidates.length > 1) {
+    final names = candidates
+        .map(
+          (r) =>
+              '${r['courseName']}（周${_weekdayChars[(r['weekday'] as int) - 1]} 第${r['startSlot']}-${r['endSlot']}节）',
+        )
+        .join('、');
+    return '找到多节可调课程，请说得更具体：$names';
+  }
+  final c = candidates.single;
+  final result = await registry['timetable.adjust_session']!.call({
+    'sessionId': c['sessionId'],
+    'week': week,
+    'weekday': newDay,
+    'startSlot': start,
+    'endSlot': end,
+    'onlyThisWeek': !text.contains('每周') && !text.contains('以后都'),
+  });
+  if (result is! Map) return '调课未完成。';
+  return '调课已提交：${c['courseName']} → 周${_weekdayChars[newDay - 1]} 第$start-$end节（第$week周）。可在「设置 → 最近操作」撤销。';
+}
+
 Future<String?> tryLocalRulesCopilot(
   String input,
   AgentToolRegistry registry, {
@@ -21,6 +94,8 @@ Future<String?> tryLocalRulesCopilot(
   bool has(List<String> words) => words.any(text.contains);
   bool hasDateWord() => has(const ['今天', '今日', '明天', '后天']);
   try {
+    final adjustReply = await _tryLocalAdjust(text, registry);
+    if (adjustReply != null) return adjustReply;
     if (has(const ['冲突', '重课'])) {
       final result = await registry['timetable.list_conflicts']?.call({});
       if (result is! Map) return null;
