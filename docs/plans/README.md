@@ -265,4 +265,4 @@
 ## AI 时代课表基础体验改进路线图（2026-12-23）
 
 - 已建立 [AI_TIMETABLE_IMPROVEMENT.md](AI_TIMETABLE_IMPROVEMENT.md)：P0 统一 AI 主入口与模式披露；P1 预览/确认/撤销命令总线与操作历史；P2 课表 Copilot 上下文与规划能力；P3 清理幽灵原生插件、拆分 AppState/TimetablePage、核对三端平台能力。
-| 2026-12-23 | P1 第二切片（AI 写前 diff 确认） | `CampusAgentActionBridge` 新增 `confirmMutation` 与 `describeMutation`，为添加日程/调课/修改课程时间生成旧新安排摘要；工作台确认对话框后执行，取消返回 ACTION_REJECTED 不落盘；确认后写入进入历史可撤销；新增1条动作桥确认测试通过 | AI 单步写动作确认闭环完成；批量规划事务、全工具覆盖与模式统一仍待继续 |
+| 2026-12-23 | P0 模式统一第一切片（本地规则/本地模型/BYOK 同入口） | 统一 AI 工作台增加模式选择与动态披露；本地规则完全离线执行，createEvent 写前确认可取消，确认后进入历史；本地模型先 refreshAndCheck，不就绪明确报错，不静默联网；BYOK 保留安全管线；新增1条本地规则界面测试通过 | 模式选择与真实披露已落地；本地规则/本地模型并入共享工具注册表、本地模型管理 UI 仍待后续 |

@@ -1,9 +1,43 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gridnova_campus/data/crypto.dart';
+import 'package:gridnova_campus/data/device_key_store.dart';
+import 'package:gridnova_campus/data/vault.dart';
+import 'package:gridnova_campus/ui/state/app_state.dart';
+import 'package:provider/provider.dart';
 import 'package:gridnova_campus/plugins/agent/agent_key_vault.dart';
 import 'package:gridnova_campus/plugins/agent/agent_security.dart';
 import 'package:gridnova_campus/plugins/agent/agent_types.dart';
 import 'package:gridnova_campus/ui/agent_workbench_page.dart';
+
+class _LocalFakeState extends AppState {
+  _LocalFakeState()
+    : super(
+        vault: Vault(
+          directory: Directory('unused'),
+          keyStore: InMemoryKeyStore(),
+          crypto: CryptoService(),
+        ),
+      );
+  bool added = false;
+  @override
+  Future<bool> addCalendarEvent({
+    String? existingId,
+    required String title,
+    required DateTime startAt,
+    required DateTime endAt,
+    String? location,
+    int? remindBeforeMinutes,
+    String? relatedExamId,
+    DateTime? relatedExamAt,
+    bool? completed,
+  }) async {
+    added = true;
+    return true;
+  }
+}
 
 class _FakeModel implements AgentModelClient {
   final List<AgentModelRequest> requests = [];
@@ -67,5 +101,55 @@ void main() {
     await vault.delete(AgentProvider.openai);
     expect(await provider.keyFor(AgentProvider.openai), isNull);
     expect(await provider.keyFor(AgentProvider.anthropic), 'sk-anthropic');
+  });
+  testWidgets('统一助手本地规则模式离线解析，写前确认后执行并可取消', (tester) async {
+    final state = _LocalFakeState();
+    addTearDown(state.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: state,
+        child: MaterialApp(
+          home: AgentWorkbenchPage(
+            client: _FakeModel(),
+            keyVault: MemoryAgentKeyVault(),
+            toolsOverride: AgentToolRegistry.empty,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('本地规则'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('当前模式：本地规则（离线）'), findsOneWidget);
+    final prompt = find.byWidgetPredicate(
+      (w) => w is TextField && w.decoration?.labelText == '告诉 Agent 要处理的事情',
+    );
+    await tester.drag(find.byType(ListView), const Offset(0, -400));
+    await tester.pumpAndSettle();
+    await tester.enterText(prompt, '明天下午三点开班会');
+    await tester.drag(find.byType(ListView), const Offset(0, -400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('交给 Agent 处理'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.textContaining('确认执行「新建日程」'), findsOneWidget);
+    expect(state.added, isFalse);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(state.added, isFalse);
+    await tester.drag(find.byType(ListView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('已取消，未写入任何数据'), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, 500));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('交给 Agent 处理'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('确认执行'));
+    await tester.pumpAndSettle();
+    expect(state.added, isTrue);
+    await tester.drag(find.byType(ListView), const Offset(0, -700));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('已加入日历：开班会'), findsOneWidget);
   });
 }

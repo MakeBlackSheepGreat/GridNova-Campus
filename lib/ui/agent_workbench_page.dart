@@ -14,7 +14,11 @@ import '../plugins/agent/agent_providers.dart';
 import '../plugins/agent/agent_security.dart';
 import '../plugins/agent/agent_types.dart';
 import '../plugins/agent/campus_agent_actions.dart';
+import 'ai_command.dart';
+import 'ai_engine.dart';
 import 'state/app_state.dart';
+
+enum _AssistantMode { byok, rules, local }
 
 class AgentWorkbenchPage extends StatefulWidget {
   const AgentWorkbenchPage({
@@ -41,6 +45,7 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
   final _key = TextEditingController();
   final _prompt = TextEditingController();
   AgentProvider _provider = AgentProvider.openai;
+  _AssistantMode _mode = _AssistantMode.byok;
   String _taskPreset = 'campus_actions';
   bool _allowInstall = true;
   bool _allowPermissioned = false;
@@ -183,12 +188,124 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
     return approved == true;
   }
 
+  Future<bool> _confirmLocalCommand(AiCommand command) async {
+    final lines = <String>[
+      if (command.detail.isNotEmpty) command.detail,
+      if (command.location != null && command.location!.isNotEmpty)
+        '地点：${command.location}',
+      if (command.remindBeforeMinutes != null)
+        '提醒：提前 ${command.remindBeforeMinutes} 分钟',
+    ];
+    final approved = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('确认执行「${command.title}」？'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SelectableText(lines.join('\n')),
+            const SizedBox(height: 12),
+            const Text(
+              '确认后才会写入本地排程；可在「设置 → 最近操作」中撤销。',
+              style: TextStyle(fontSize: 12),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('确认执行'),
+          ),
+        ],
+      ),
+    );
+    return approved == true;
+  }
+
+  Future<void> _runLocal(String input) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+      _result = null;
+      _toolCalls = 0;
+    });
+    final state = context.read<AppState>();
+    try {
+      final AiEngine engine = _mode == _AssistantMode.rules
+          ? AiEngines.rules
+          : AiEngines.local;
+      if (engine is LocalLlmEngine) {
+        final ready = await engine.refreshAndCheck();
+        if (!ready) {
+          if (mounted) {
+            setState(
+              () => _error =
+                  '本地模型不可用：${engine.unavailableReason}。请先下载本地模型，或切换到本地规则 / BYOK。',
+            );
+          }
+          return;
+        }
+      }
+      final command = await engine.parse(input);
+      if (!mounted) return;
+      if (command.kind == AiKind.unknown) {
+        setState(() => _result = command.hint);
+        return;
+      }
+      if (command.kind == AiKind.clarify) {
+        final options = command.clarifyOptions.isEmpty
+            ? ''
+            : '\n可选：${command.clarifyOptions.join('、')}';
+        setState(
+          () => _result = '${command.clarifyQuestion ?? command.hint}$options',
+        );
+        return;
+      }
+      if (command.kind == AiKind.queryExam) {
+        final ok = await command.execute(state);
+        if (mounted) {
+          setState(
+            () => _result = ok
+                ? (command.detail.isEmpty ? command.title : command.detail)
+                : command.failText,
+          );
+        }
+        return;
+      }
+      if (command.kind == AiKind.createEvent) {
+        final approved = await _confirmLocalCommand(command);
+        if (!approved) {
+          if (mounted) setState(() => _result = '已取消，未写入任何数据。');
+          return;
+        }
+        final ok = await command.execute(state);
+        if (mounted) {
+          setState(() => _result = ok ? command.successText : command.failText);
+        }
+      }
+    } catch (_) {
+      if (mounted) setState(() => _error = '本地处理失败，请换一种说法或检查本地模型状态');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _run() async {
     final input = _prompt.text.trim();
     final model = _model.text.trim();
     if (_busy) return;
     if (input.isEmpty) {
       setState(() => _error = '请先输入要让 AI 助手处理的事情');
+      return;
+    }
+    if (_mode != _AssistantMode.byok) {
+      await _runLocal(input);
       return;
     }
     if (model.isEmpty) {
@@ -245,6 +362,19 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
 
   @override
   Widget build(BuildContext context) {
+    final modeTitle = switch (_mode) {
+      _AssistantMode.byok => '当前模式：BYOK 联网模型',
+      _AssistantMode.rules => '当前模式：本地规则（离线）',
+      _AssistantMode.local => '当前模式：本地模型（设备端推理）',
+    };
+    final modeDesc = switch (_mode) {
+      _AssistantMode.byok =>
+        '你输入的文本、必要上下文和工具结果会发送至所选模型提供商；请勿发送密码、Cookie 或其他敏感信息。',
+      _AssistantMode.rules =>
+        '使用设备内确定性规则，不联网、不调用模型。当前支持新建日程、查考试等固定句式；写前仍会确认并可撤销。',
+      _AssistantMode.local =>
+        '使用本机已下载的本地模型推理，不发送到云端。模型未下载或平台不支持时会明确报错，不静默切换到联网模式。',
+    };
     return Scaffold(
       appBar: AppBar(title: const Text('AI 助手')),
       body: SafeArea(
@@ -255,107 +385,132 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
               '内置受控 Agent：联网读取信息、制作并安装声明式插件、调用已启用插件声明的动作。它没有任意文件、Shell、进程或系统命令能力；网页与工具结果是不可信数据。',
             ),
             const SizedBox(height: 10),
+            SegmentedButton<_AssistantMode>(
+              segments: const [
+                ButtonSegment(value: _AssistantMode.rules, label: Text('本地规则')),
+                ButtonSegment(value: _AssistantMode.local, label: Text('本地模型')),
+                ButtonSegment(
+                  value: _AssistantMode.byok,
+                  label: Text('BYOK 联网'),
+                ),
+              ],
+              selected: {_mode},
+              onSelectionChanged: _busy
+                  ? null
+                  : (value) => setState(() => _mode = value.first),
+            ),
+            const SizedBox(height: 10),
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.primaryContainer,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Column(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '当前模式：BYOK 联网模型',
-                    style: TextStyle(fontWeight: FontWeight.w600),
+                    modeTitle,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
-                  SizedBox(height: 4),
-                  Text(
-                    '你输入的文本、必要上下文和工具结果会发送至所选模型提供商。统一助手的本地规则/本地模型模式尚未接入；请勿发送密码、Cookie 或其他敏感信息。',
-                  ),
+                  const SizedBox(height: 4),
+                  Text(modeDesc),
                 ],
               ),
             ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<AgentProvider>(
-              initialValue: _provider,
-              decoration: const InputDecoration(labelText: '模型提供商（BYOK）'),
-              items: const [
-                DropdownMenuItem(
-                  value: AgentProvider.openai,
-                  child: Text('OpenAI 兼容'),
-                ),
-                DropdownMenuItem(
-                  value: AgentProvider.anthropic,
-                  child: Text('Anthropic'),
-                ),
-              ],
-              onChanged: _busy ? null : _switchProvider,
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _model,
-              enabled: !_busy,
-              decoration: const InputDecoration(labelText: '模型名称'),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _key,
-                    enabled: !_busy,
-                    obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'API Key（仅保存在本机）',
-                      hintText: 'sk-... 或你的兼容服务密钥',
+            if (_mode == _AssistantMode.byok) ...[
+              const SizedBox(height: 16),
+              DropdownButtonFormField<AgentProvider>(
+                initialValue: _provider,
+                decoration: const InputDecoration(labelText: '模型提供商（BYOK）'),
+                items: const [
+                  DropdownMenuItem(
+                    value: AgentProvider.openai,
+                    child: Text('OpenAI 兼容'),
+                  ),
+                  DropdownMenuItem(
+                    value: AgentProvider.anthropic,
+                    child: Text('Anthropic'),
+                  ),
+                ],
+                onChanged: _busy ? null : _switchProvider,
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _model,
+                enabled: !_busy,
+                decoration: const InputDecoration(labelText: '模型名称'),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _key,
+                      enabled: !_busy,
+                      obscureText: true,
+                      decoration: const InputDecoration(
+                        labelText: 'API Key（仅保存在本机）',
+                        hintText: 'sk-... 或你的兼容服务密钥',
+                      ),
                     ),
                   ),
+                  IconButton(
+                    tooltip: '保存 API Key',
+                    onPressed: _busy ? null : _saveKey,
+                    icon: const Icon(Icons.key_rounded),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(
+                    value: 'campus_actions',
+                    label: Text('校园事务'),
+                    icon: Icon(Icons.event_note_outlined),
+                  ),
+                  ButtonSegment(
+                    value: 'plugin_authoring',
+                    label: Text('插件创作'),
+                    icon: Icon(Icons.extension_outlined),
+                  ),
+                ],
+                selected: {_taskPreset},
+                onSelectionChanged: _busy
+                    ? null
+                    : (value) => setState(() => _taskPreset = value.first),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('允许 Agent 自动安装生成的声明式插件'),
+                subtitle: const Text('由宿主校验并用本地发布者密钥签名；默认只接受无额外权限插件。'),
+                value: _allowInstall,
+                onChanged: _busy
+                    ? null
+                    : (value) => setState(() => _allowInstall = value),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('允许带额外权限的插件提案'),
+                subtitle: const Text('关闭时，申请网络/浏览器/存储权限的提案会被宿主策略拦截。'),
+                value: _allowPermissioned,
+                onChanged: _busy
+                    ? null
+                    : (value) => setState(() => _allowPermissioned = value),
+              ),
+            ],
+            if (_mode != _AssistantMode.byok)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  _mode == _AssistantMode.rules
+                      ? '本地规则模式不读取 API Key，不调用联网工具。'
+                      : '本地模型模式需要先在本地模型管理中下载可用模型；当前不读取 API Key。',
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
-                IconButton(
-                  tooltip: '保存 API Key',
-                  onPressed: _busy ? null : _saveKey,
-                  icon: const Icon(Icons.key_rounded),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(
-                  value: 'campus_actions',
-                  label: Text('校园事务'),
-                  icon: Icon(Icons.event_note_outlined),
-                ),
-                ButtonSegment(
-                  value: 'plugin_authoring',
-                  label: Text('插件创作'),
-                  icon: Icon(Icons.extension_outlined),
-                ),
-              ],
-              selected: {_taskPreset},
-              onSelectionChanged: _busy
-                  ? null
-                  : (value) => setState(() => _taskPreset = value.first),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('允许 Agent 自动安装生成的声明式插件'),
-              subtitle: const Text('由宿主校验并用本地发布者密钥签名；默认只接受无额外权限插件。'),
-              value: _allowInstall,
-              onChanged: _busy
-                  ? null
-                  : (value) => setState(() => _allowInstall = value),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('允许带额外权限的插件提案'),
-              subtitle: const Text('关闭时，申请网络/浏览器/存储权限的提案会被宿主策略拦截。'),
-              value: _allowPermissioned,
-              onChanged: _busy
-                  ? null
-                  : (value) => setState(() => _allowPermissioned = value),
-            ),
+              ),
             const SizedBox(height: 8),
             TextField(
               controller: _prompt,
