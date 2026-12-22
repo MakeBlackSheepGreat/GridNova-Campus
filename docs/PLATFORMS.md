@@ -144,3 +144,5 @@ Flutter 官方 SDK **不支持** `ohos` 作为构建目标。需要 OpenHarmony 
 | 自签证书放行 | ✅ | ✅ | ✅ | ✅ |
 | 应用数据目录 | ✅ | ✅ | ✅ | ⚠️ 需 path_provider_ohos |
 | 后台锁定 | ✅ 生命周期回调 | ✅ | ✅ | ✅ |
+
+> 2026-12-23 核对补充：仓库自有平台桥（提醒/系统日历/桌面组件/应用内安装更新）目前仅在 Android 完整实现；iOS/HarmonyOS 仍以 Flutter 共享能力为主。详见 [平台能力核对矩阵](PLATFORM_CAPABILITY_MATRIX.md)。

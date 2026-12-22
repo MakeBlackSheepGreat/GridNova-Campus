@@ -205,6 +205,7 @@ docs/                    架构、插件、Agent、安全、构建与验收文�
 | [CI 与发布](docs/CI.md) | 多平台构建、预发布、GitHub Release 与 AtomGit 同步 |
 | [应用更新](docs/UPDATES.md) | 更新源、校验、平台差异与预发布隔离 |
 | [平台支持](docs/PLATFORMS.md) | Android/iOS/桌面/HarmonyOS 能力差异 |
+| [平台能力核对矩阵](docs/PLATFORM_CAPABILITY_MATRIX.md) | 2026-12-23 核对：Android 已有自有平台桥，iOS/HarmonyOS 提醒/日历/组件缺口与对齐优先级 |
 | [数据兼容](docs/DATA_COMPATIBILITY.md) | 旧保险库、设置与插件数据升级门禁 |
 | [总计划](docs/plans/README.md) | 插件生态、AI Agent、声明式运行时与发布演进记录 |
 
