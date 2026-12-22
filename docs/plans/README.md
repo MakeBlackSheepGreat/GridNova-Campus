@@ -265,4 +265,4 @@
 ## AI 时代课表基础体验改进路线图（2026-12-23）
 
 - 已建立 [AI_TIMETABLE_IMPROVEMENT.md](AI_TIMETABLE_IMPROVEMENT.md)：P0 统一 AI 主入口与模式披露；P1 预览/确认/撤销命令总线与操作历史；P2 课表 Copilot 上下文与规划能力；P3 清理幽灵原生插件、拆分 AppState/TimetablePage、核对三端平台能力。
-| 2026-12-23 | P2 课表课程详情「问 AI 助手」 | CourseDetailSheet 新增 onAskAi 按钮；TimetablePage 跳转 AgentWorkbenchPage(initialPrompt, extraContext) 带入选中课程名/时间/教师/地点；工作台支持预填并展示 extraContext；新增界面测试通过 | 选中单门课程上下文已接入；课表页内持续对话面板仍待继续 |
+| 2026-12-23 | P2 考试复习倒排建议 | 新增只读 `studyOrganizer.suggest_review_plan`（未来考试 + 空闲时段最多5建议）；本地规则新增「考试复习怎么安排」走共享结果；测试覆盖建议输出 | 仅建议不写日程；批量转日程仍待后续 |

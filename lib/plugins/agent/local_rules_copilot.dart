@@ -52,7 +52,9 @@ Future<String?> tryLocalRulesCopilot(
           .join('、');
       return '今天 08:00-22:00 的空档：$spans（每段至少 30 分钟）。';
     }
-    if (has(const ['考试']) && has(const ['最近', '近期', '未来', '安排'])) {
+    if (has(const ['考试']) &&
+        has(const ['最近', '近期', '未来', '安排']) &&
+        !has(const ['复习'])) {
       final result = await registry['studyOrganizer.list_upcoming_exams']?.call(
         {'days': 21},
       );
@@ -67,6 +69,36 @@ Future<String?> tryLocalRulesCopilot(
           )
           .join('\n');
       return '未来 21 天的考试：\n$lines';
+    }
+    if (has(const ['复习']) && has(const ['计划', '安排', '建议', '怎么'])) {
+      final result = await registry['studyOrganizer.suggest_review_plan']?.call(
+        {'days': 21, 'sessionMinutes': 60},
+      );
+      if (result is! Map) return null;
+      final rows = (result['plans'] as List? ?? const []).cast<Map>();
+      if (rows.isEmpty) return '未来 21 天没有需要安排复习的考试。';
+      final lines = <String>[];
+      for (final row in rows) {
+        final suggestions = (row['suggestions'] as List? ?? const [])
+            .cast<Map>();
+        if (suggestions.isEmpty) {
+          lines.add('- ${row['courseName']}：考试前没有至少 60 分钟空档');
+        } else {
+          final spans = suggestions
+              .take(3)
+              .map((s) {
+                final start = DateTime.tryParse(s['start'].toString());
+                final end = DateTime.tryParse(s['end'].toString());
+                String hm(DateTime? d) => d == null
+                    ? '?'
+                    : '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+                return '${s['date']} ${hm(start)}-${hm(end)}';
+              })
+              .join('、');
+          lines.add('- ${row['courseName']}：$spans');
+        }
+      }
+      return '考试复习建议（只读，不创建日程）：\n${lines.join('\n')}';
     }
     if (has(const ['今天', '今日']) && has(const ['课', '上什么'])) {
       final result = await registry['timetable.list_sessions']?.call({});

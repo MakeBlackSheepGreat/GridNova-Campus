@@ -232,6 +232,17 @@ void main() {
     final exams = upcoming['exams'] as List;
     expect(exams.any((e) => (e as Map)['courseName'] == '高等数学'), isTrue);
     expect((exams.first as Map)['location'], 'A101');
+
+    final review =
+        await registry['studyOrganizer.suggest_review_plan']!.call({
+              'days': 3,
+              'sessionMinutes': 60,
+            })
+            as Map;
+    final plans = review['plans'] as List;
+    expect(plans, isNotEmpty);
+    expect((plans.first as Map)['courseName'], '高等数学');
+    expect((plans.first as Map)['suggestions'], isNotEmpty);
   });
 
   test('本地规则模式复用共享只读工具回答冲突/空档/考试/今日课程', () async {
@@ -260,6 +271,8 @@ void main() {
     );
     final exams = await tryLocalRulesCopilot('近期有什么考试', registry, now: now);
     expect(exams, contains('大学化学'));
+    final review = await tryLocalRulesCopilot('考试复习怎么安排', registry, now: now);
+    expect(review, contains('考试复习建议'));
     final today = await tryLocalRulesCopilot('今天有什么课', registry, now: now);
     expect(today, contains('今日课程'));
     expect(await tryLocalRulesCopilot('完全无法识别的句子', registry, now: now), isNull);

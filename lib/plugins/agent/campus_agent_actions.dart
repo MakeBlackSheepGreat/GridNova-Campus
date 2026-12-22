@@ -56,6 +56,7 @@ class CampusAgentActionBridge {
     'timetable.find_free_slots': _findFreeSlots,
     'timetable.list_conflicts': _listConflicts,
     'studyOrganizer.list_upcoming_exams': _listUpcomingExams,
+    'studyOrganizer.suggest_review_plan': _suggestReviewPlan,
     'calendar.list_events': _listEvents,
     'calendar.add_event': _addEvent,
     ..._extraExecutors,
@@ -213,6 +214,58 @@ class CampusAgentActionBridge {
         for (final c in state.conflicts)
           {'weeks': c.weeks, 'a': row(c.a), 'b': row(c.b)},
       ],
+    };
+  }
+
+  Future<Object?> _suggestReviewPlan(Map<String, Object?> args) async {
+    final repo = state.repository;
+    if (repo == null) throw const AgentException('NOT_READY', '课表数据尚未加载');
+    final now = DateTime.now();
+    final days = args['days'] as int? ?? 21;
+    final sessionMinutes = args['sessionMinutes'] as int? ?? 60;
+    final limit = now.add(Duration(days: days));
+    final plans = <Map<String, Object?>>[];
+    for (final exam in state.gradeExamQueries.upcomingExamsAt(now)) {
+      final startsAt = exam.startsAt;
+      if (startsAt == null || startsAt.isAfter(limit)) continue;
+      final examDay = DateTime(startsAt.year, startsAt.month, startsAt.day);
+      final suggestions = <Map<String, Object?>>[];
+      for (
+        var d = DateTime(now.year, now.month, now.day);
+        d.isBefore(examDay) && suggestions.length < 5;
+        d = d.add(const Duration(days: 1))
+      ) {
+        final free = queryFreeTime(
+          repo,
+          state.schedule,
+          d,
+          minMinutes: sessionMinutes,
+          fromHour: 8,
+          toHour: 22,
+        );
+        for (final slot in free.free) {
+          if (suggestions.length >= 5) break;
+          suggestions.add({
+            'date':
+                '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}',
+            'start': slot.start.toIso8601String(),
+            'end': slot.end.toIso8601String(),
+            'minutes': slot.minutes,
+          });
+        }
+      }
+      plans.add({
+        'examId': exam.id,
+        'courseName': exam.courseName,
+        'examStartsAt': startsAt.toIso8601String(),
+        'suggestions': suggestions,
+      });
+    }
+    return {
+      'ok': true,
+      'days': days,
+      'sessionMinutes': sessionMinutes,
+      'plans': plans,
     };
   }
 

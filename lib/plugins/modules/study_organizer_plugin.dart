@@ -52,6 +52,21 @@ const List<AgentActionSpec> studyOrganizerAgentActions = [
     },
   ),
   AgentActionSpec(
+    name: 'studyOrganizer.suggest_review_plan',
+    title: '生成考试复习建议',
+    description: '根据未来考试日期与当前空档，给出可安排的复习时间段建议；只读，不创建日程。',
+    ownerPluginId: studyReminderPluginId,
+    mutatesState: false,
+    inputSchema: {
+      'type': 'object',
+      'additionalProperties': false,
+      'properties': {
+        'days': {'type': 'integer', 'minimum': 1, 'maximum': 30},
+        'sessionMinutes': {'type': 'integer', 'minimum': 30, 'maximum': 180},
+      },
+    },
+  ),
+  AgentActionSpec(
     name: 'studyOrganizer.list_upcoming_exams',
     title: '查询近期考试',
     description: '查询指定天数内即将开始或正在进行的考试安排；只读。',
