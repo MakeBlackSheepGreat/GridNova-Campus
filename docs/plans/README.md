@@ -265,4 +265,4 @@
 ## AI 时代课表基础体验改进路线图（2026-12-23）
 
 - 已建立 [AI_TIMETABLE_IMPROVEMENT.md](AI_TIMETABLE_IMPROVEMENT.md)：P0 统一 AI 主入口与模式披露；P1 预览/确认/撤销命令总线与操作历史；P2 课表 Copilot 上下文与规划能力；P3 清理幽灵原生插件、拆分 AppState/TimetablePage、核对三端平台能力。
-| 2026-12-23 | P0 模式统一第一切片（本地规则/本地模型/BYOK 同入口） | 统一 AI 工作台增加模式选择与动态披露；本地规则完全离线执行，createEvent 写前确认可取消，确认后进入历史；本地模型先 refreshAndCheck，不就绪明确报错，不静默联网；BYOK 保留安全管线；新增1条本地规则界面测试通过 | 模式选择与真实披露已落地；本地规则/本地模型并入共享工具注册表、本地模型管理 UI 仍待后续 |
+| 2026-12-23 | P2 只读 Copilot 工具第一切片 | 课表插件声明 `timetable.find_free_slots`/`timetable.list_conflicts`，学习组织插件声明 `studyOrganizer.list_upcoming_exams`；桥接 `queryFreeTime`、冲突模型、近期考试；空闲工具严格校验日期且返回忙闲区间；新增1条测试覆盖三类只读工具与非法日期拒绝 | 只读查询工具已可用；自然语言/课表页上下文与规划能力仍待继续 |

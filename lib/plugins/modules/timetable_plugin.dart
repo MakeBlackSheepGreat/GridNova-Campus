@@ -92,6 +92,36 @@ const List<AgentActionSpec> timetableAgentActions = [
       },
     },
   ),
+  AgentActionSpec(
+    name: 'timetable.find_free_slots',
+    title: '查询空闲时段',
+    description: '按指定日期计算课程、考试和本地日程之外的空闲时间；只读，不修改排程。',
+    ownerPluginId: timetablePluginId,
+    mutatesState: false,
+    inputSchema: {
+      'type': 'object',
+      'additionalProperties': false,
+      'required': ['date'],
+      'properties': {
+        'date': {'type': 'string', 'minLength': 10, 'maxLength': 10},
+        'minMinutes': {'type': 'integer', 'minimum': 15, 'maximum': 480},
+        'fromHour': {'type': 'integer', 'minimum': 0, 'maximum': 23},
+        'toHour': {'type': 'integer', 'minimum': 1, 'maximum': 24},
+      },
+    },
+  ),
+  AgentActionSpec(
+    name: 'timetable.list_conflicts',
+    title: '查询课表冲突',
+    description: '列出当前学期存在时间重叠的课程时段与共同周次；只读。',
+    ownerPluginId: timetablePluginId,
+    mutatesState: false,
+    inputSchema: {
+      'type': 'object',
+      'additionalProperties': false,
+      'properties': {},
+    },
+  ),
 ];
 
 void installTimetablePlugin(PluginInstaller i) {

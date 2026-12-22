@@ -2,6 +2,8 @@
 /// 并将其映射到 AppState 的受控读写方法。Agent 本身不接触文件或 Shell。
 library;
 
+import '../../data/free_time.dart';
+import '../../data/models.dart';
 import '../../ui/state/app_state.dart';
 import '../app_plugins.dart';
 import '../plugin_kernel.dart';
@@ -39,6 +41,8 @@ class CampusAgentActionBridge {
     'timetable.list_sessions',
     'timetable.adjust_session',
     'timetable.update_course_time',
+    'timetable.find_free_slots',
+    'timetable.list_conflicts',
     'calendar.list_events',
     'calendar.add_event',
   };
@@ -49,6 +53,9 @@ class CampusAgentActionBridge {
         _adjustSession(args, recurring: false),
     'timetable.update_course_time': (args) =>
         _adjustSession(args, recurring: true),
+    'timetable.find_free_slots': _findFreeSlots,
+    'timetable.list_conflicts': _listConflicts,
+    'studyOrganizer.list_upcoming_exams': _listUpcomingExams,
     'calendar.list_events': _listEvents,
     'calendar.add_event': _addEvent,
     ..._extraExecutors,
@@ -133,6 +140,107 @@ class CampusAgentActionBridge {
           '${args['location'] == null ? '' : ' · ${args['location']}'}';
     }
     return '将修改本地排程数据：${action.replaceAll('_', ' ')}';
+  }
+
+  Future<Object?> _findFreeSlots(Map<String, Object?> args) async {
+    final repo = state.repository;
+    if (repo == null) throw const AgentException('NOT_READY', '课表数据尚未加载');
+    final rawDate = args['date']! as String;
+    final parts = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(rawDate);
+    final date = DateTime.tryParse(rawDate);
+    if (parts == null ||
+        date == null ||
+        date.year != int.parse(parts.group(1)!) ||
+        date.month != int.parse(parts.group(2)!) ||
+        date.day != int.parse(parts.group(3)!)) {
+      throw const AgentException(
+        'ACTION_ARGUMENT_INVALID',
+        'date 须为 YYYY-MM-DD',
+      );
+    }
+    final fromHour = args['fromHour'] as int? ?? 8;
+    final toHour = args['toHour'] as int? ?? 22;
+    if (fromHour >= toHour) {
+      throw const AgentException(
+        'ACTION_ARGUMENT_INVALID',
+        'fromHour 须小于 toHour',
+      );
+    }
+    final result = queryFreeTime(
+      repo,
+      state.schedule,
+      date,
+      minMinutes: args['minMinutes'] as int? ?? 30,
+      fromHour: fromHour,
+      toHour: toHour,
+    );
+    return {
+      'ok': true,
+      'date': rawDate,
+      'free': [
+        for (final f in result.free)
+          {
+            'start': f.start.toIso8601String(),
+            'end': f.end.toIso8601String(),
+            'minutes': f.minutes,
+          },
+      ],
+      'busy': [
+        for (final b in result.busy)
+          {
+            'start': b.start.toIso8601String(),
+            'end': b.end.toIso8601String(),
+            'title': b.title,
+          },
+      ],
+    };
+  }
+
+  Future<Object?> _listConflicts(Map<String, Object?> args) async {
+    Map<String, Object?> row(CourseSession s) => {
+      'sessionId': s.id,
+      'courseId': s.courseId,
+      'courseName':
+          state.repository?.courseById(s.courseId)?.name ?? s.courseId,
+      'weekday': s.weekday,
+      'startSlot': s.startSlot,
+      'endSlot': s.endSlot,
+      'location': s.location,
+    };
+    return {
+      'ok': true,
+      'conflicts': [
+        for (final c in state.conflicts)
+          {'weeks': c.weeks, 'a': row(c.a), 'b': row(c.b)},
+      ],
+    };
+  }
+
+  Future<Object?> _listUpcomingExams(Map<String, Object?> args) async {
+    final now = DateTime.now();
+    final days = args['days'] as int? ?? 21;
+    final limit = now.add(Duration(days: days));
+    final rows = <Map<String, Object?>>[];
+    for (final exam in state.exams) {
+      final start = exam.startsAt;
+      if (start == null) continue;
+      final end = exam.endsAt ?? start;
+      if (end.isBefore(now) || start.isAfter(limit)) continue;
+      rows.add({
+        'courseName': exam.courseName,
+        'date':
+            '${start.year.toString().padLeft(4, '0')}-${start.month.toString().padLeft(2, '0')}-${start.day.toString().padLeft(2, '0')}',
+        'startTime': exam.startTime,
+        'endTime': exam.endTime,
+        'startsAt': start.toIso8601String(),
+        'location': exam.location,
+        'seatNo': exam.seatNo,
+      });
+    }
+    rows.sort(
+      (a, b) => (a['startsAt']! as String).compareTo(b['startsAt']! as String),
+    );
+    return {'ok': true, 'days': days, 'exams': rows};
   }
 
   Map<String, Object?> _requireSemester() {

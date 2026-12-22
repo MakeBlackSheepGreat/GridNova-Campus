@@ -51,6 +51,20 @@ const List<AgentActionSpec> studyOrganizerAgentActions = [
       },
     },
   ),
+  AgentActionSpec(
+    name: 'studyOrganizer.list_upcoming_exams',
+    title: '查询近期考试',
+    description: '查询指定天数内即将开始或正在进行的考试安排；只读。',
+    ownerPluginId: studyReminderPluginId,
+    mutatesState: false,
+    inputSchema: {
+      'type': 'object',
+      'additionalProperties': false,
+      'properties': {
+        'days': {'type': 'integer', 'minimum': 1, 'maximum': 90},
+      },
+    },
+  ),
 ];
 
 void installStudyOrganizerPlugin(PluginInstaller i) {

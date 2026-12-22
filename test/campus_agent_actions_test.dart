@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gridnova_campus/data/crypto.dart';
 import 'package:gridnova_campus/data/device_key_store.dart';
+import 'package:gridnova_campus/data/models.dart';
 import 'package:gridnova_campus/data/vault.dart';
 import 'package:gridnova_campus/plugins/agent/agent_types.dart';
 import 'package:gridnova_campus/plugins/agent/campus_agent_actions.dart';
@@ -163,6 +164,73 @@ void main() {
     final defs = AgentToolRegistry.fromTools([add]).definitions.single;
     expect(defs.mutatesState, isTrue);
     expect(specName(add), 'calendar.add_event');
+  });
+
+  test('只读 Copilot 工具返回空闲时段、冲突与近期考试，不触发写确认', () async {
+    final registry = bridge.buildRegistry();
+    expect(registry.contains('timetable.find_free_slots'), isTrue);
+    expect(registry.contains('timetable.list_conflicts'), isTrue);
+    expect(registry.contains('studyOrganizer.list_upcoming_exams'), isTrue);
+    final sem = state.semester!;
+    final day = sem.dateOf(2, 1);
+    final date =
+        '${day.year.toString().padLeft(4, '0')}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+    final free =
+        await registry['timetable.find_free_slots']!.call({
+              'date': date,
+              'minMinutes': 15,
+              'fromHour': 8,
+              'toHour': 22,
+            })
+            as Map;
+    expect(free['ok'], isTrue);
+    expect(
+      (free['busy'] as List).map((e) => (e as Map)['title']),
+      contains('高等数学'),
+    );
+    expect(free['free'], isNotEmpty);
+    await expectLater(
+      registry['timetable.find_free_slots']!.call({'date': '2026-99-99'}),
+      throwsA(
+        isA<AgentException>().having(
+          (e) => e.code,
+          'code',
+          'ACTION_ARGUMENT_INVALID',
+        ),
+      ),
+    );
+
+    await state.addCustomCourse(
+      name: '大学英语',
+      weekday: 1,
+      startSlot: 1,
+      endSlot: 2,
+      weeks: {1, 2},
+    );
+    final conflicts =
+        await registry['timetable.list_conflicts']!.call({}) as Map;
+    final conflictRows = conflicts['conflicts'] as List;
+    expect(conflictRows, isNotEmpty);
+    expect((conflictRows.first as Map)['weeks'], contains(1));
+    expect(((conflictRows.first as Map)['a'] as Map)['courseName'], isNotNull);
+
+    state.repository!.document.exams.add(
+      ExamRecord(
+        id: 'exam-1',
+        semesterId: sem.id,
+        courseName: '高等数学',
+        examDate: DateTime.now().add(const Duration(days: 1)),
+        startTime: '10:00',
+        endTime: '11:30',
+        location: 'A101',
+      ),
+    );
+    final upcoming =
+        await registry['studyOrganizer.list_upcoming_exams']!.call({'days': 3})
+            as Map;
+    final exams = upcoming['exams'] as List;
+    expect(exams.any((e) => (e as Map)['courseName'] == '高等数学'), isTrue);
+    expect((exams.first as Map)['location'], 'A101');
   });
 
   test('AI 写动作先展示可读 diff：拒绝不落盘，确认后写入并可撤销', () async {
