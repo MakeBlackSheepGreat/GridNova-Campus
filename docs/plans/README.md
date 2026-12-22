@@ -2,7 +2,7 @@
 
 > 制定日期：2026-12-22。计划基线：`main` 分支 `786d4f8`，以及工作区内已有的插件开关、鸿蒙适配改动。基线改动全部保留，清理和规划未改动业务源码。
 >
-> 当前状态（2026-12-22 10:10 校准）：**P0–P2 已结项；P3–P10 为部分落地，离线检查点不等同阶段完成；P11 仅有调试/测试基线。** 里程碑 **P5/P10 插件商店真实安装与管理垂直切片已验收完成**（[验收记录](../acceptance/P5-store-install-vertical-slice.md)）；下一阶段尚未开启，建议从 [交接单](HANDOFF.md) 的“已安装第三方插件正式运行入口”起继续（只开一个新 goal），P6–P9 新功能仍冻结。本页是活动计划的唯一状态源：只有附有代码、测试或设备证据的退出条件才可结项；细化证据仍见 `docs/acceptance/`。P1 证据见[先导探针验收记录](../acceptance/P1-probes.md)，P2 证据见[内核验收记录](../acceptance/P2-kernel.md)与 [ADR-004](../adr/0004-plugin-kernel-p2.md)；历史整改材料见[归档说明](../archive/campus-remediation-2026-12/README.md)。
+> 当前状态（2026-12-22 10:10 校准）：**P0–P2 已结项；P3–P10 为部分落地，离线检查点不等同阶段完成；P11 仅有调试/测试基线。** 里程碑 **P5/P10 插件商店真实安装与管理垂直切片已验收完成**（[验收记录](../acceptance/P5-store-install-vertical-slice.md)）；当前已开启唯一活动目标：**P10 剩余校本功能外置与统一插件仓库**，清单见 [P10 外置清单](P10-inventory.md)；已撤出的全部源码已集中到插件仓库 `sources/`（提交 `24597b1`）。P6–P9 新功能仍冻结。本页是活动计划的唯一状态源：只有附有代码、测试或设备证据的退出条件才可结项；细化证据仍见 `docs/acceptance/`。P1 证据见[先导探针验收记录](../acceptance/P1-probes.md)，P2 证据见[内核验收记录](../acceptance/P2-kernel.md)与 [ADR-004](../adr/0004-plugin-kernel-p2.md)；历史整改材料见[归档说明](../archive/campus-remediation-2026-12/README.md)。
 >
 > 执行协议：一次持久 goal 只覆盖一个阶段切片（单个 goal 上限按切片规模设置，默认不超过 24 轮）；WIP=1；每轮围绕本阶段退出条件交付代码、测试或证据，暂停新增与本切片无关的离线库/替身测试；每阶段结束更新本页进度并写一页交接记录（见 [HANDOFF.md](HANDOFF.md)），再开启下一阶段。**每轮收尾都要推送**：验证后提交本轮改动并执行 `git push origin main`（GitHub 与 AtomGit 双推送）；推送前核对无凭据、个人数据或构建产物。质量门基线：`flutter analyze --no-pub` 无问题，`flutter test --no-pub` 651/651 通过、退出码 0。`third_party/` 为已撤出主干的外置源码，由各自独立工程验证，不在主干分析范围。
 
@@ -251,3 +251,4 @@
 | 2026-12-22 | P5/P6/P11 加固 | 市场依赖环更新闭包检测、注入式 BYOK HTTP 传输；四条既有失败清零，最新全量 **627/627 通过、退出码 0**；用户恢复模拟器后安装最新 HAP，实机通知预览展开/折叠通过 | P6 传输仍为离线可注入库，未接生产联网；P11 外屏/半折/release 与最终审计仍待完成 |
 | 2026-12-22 | 质量门与状态校准 | 主干分析排除 `third_party/**`、清理未使用导入；`flutter analyze --no-pub` 无问题，当时全量 `flutter test --no-pub` 645/645 通过；总计划状态、执行协议、验收记录与交接单统一 | 第三方隔离源码不再污染主干质量门；P3–P10 改为部分落地的真实口径 |
 | 2026-12-22 | P5/P10 垂直切片完成 | [插件商店真实安装与管理验收](../acceptance/P5-store-install-vertical-slice.md)；新增安装服务/商店确认/第三方管理；新增 6 条测试，全量 **651/651 通过、退出码 0**，分析无问题；debug HAP 实机从官方 GitHub 安装 `cn.swust.campus-index`，停用经强停重启仍持久化，重新启用、保留数据卸载、重装命中已信任发布者 | 当前里程碑完成；P5/P10 阶段仍未结项：实机真实更新/回滚、AtomGit 制品实机、权限升级确认、声明式运行入口待做；下一步见 [HANDOFF.md](HANDOFF.md) |
+| 2026-12-22 | P10 统一插件源码仓库 | 统一仓库 `GridNova-Campus-SWUST-Plugins` 新增 `sources/`（swust-innovation、swust-legacy），提交 `24597b1` 已推送 GitHub 与 AtomGit；主仓库新增 [P10 外置清单](P10-inventory.md)、更新 PRODUCT_EDITION 状态；散落目录 `third_party/swust_plugins` 已归集移除 | 全部既有外置源码统一入库；主应用仍剩学校档案/校历作息/统一认证/教务适配，按清单逐项迁出 |
