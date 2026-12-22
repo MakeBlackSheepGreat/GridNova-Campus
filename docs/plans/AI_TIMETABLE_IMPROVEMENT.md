@@ -65,4 +65,4 @@ flutter analyze --no-pub
 flutter test --no-pub
 ```
 
-每轮完成后提交并 `git push origin main`（GitHub + AtomGit 双远端）。
+每轮完成后提交并 `git push origin main`（GitHub + AtomGit 双远端）。- [x] Models 巨型文件拆分：`models.dart` 1250→672 行，把成绩/考试拆到 `models_academic.dart`（258行），把学籍/培养方案/日历事件拆到 `models_planning_calendar.dart`（325行）；通过 part 共享库内私有引用，所有既有 `models.dart` 导入不变。
