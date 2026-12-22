@@ -136,7 +136,6 @@ void main() {
           home: AgentWorkbenchPage(
             client: _FakeModel(),
             keyVault: MemoryAgentKeyVault(),
-            toolsOverride: AgentToolRegistry.empty,
           ),
         ),
       ),
@@ -156,7 +155,7 @@ void main() {
     await tester.tap(find.text('交给 Agent 处理'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.textContaining('确认执行「新建日程」'), findsOneWidget);
+    expect(find.textContaining('确认执行「添加日程」'), findsOneWidget);
     expect(state.added, isFalse);
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();

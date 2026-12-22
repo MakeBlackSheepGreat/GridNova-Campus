@@ -196,46 +196,6 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
     return approved == true;
   }
 
-  Future<bool> _confirmLocalCommand(AiCommand command) async {
-    final lines = <String>[
-      if (command.detail.isNotEmpty) command.detail,
-      if (command.location != null && command.location!.isNotEmpty)
-        '地点：${command.location}',
-      if (command.remindBeforeMinutes != null)
-        '提醒：提前 ${command.remindBeforeMinutes} 分钟',
-    ];
-    final approved = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('确认执行「${command.title}」？'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SelectableText(lines.join('\n')),
-            const SizedBox(height: 12),
-            const Text(
-              '确认后才会写入本地排程；可在「设置 → 最近操作」中撤销。',
-              style: TextStyle(fontSize: 12),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('确认执行'),
-          ),
-        ],
-      ),
-    );
-    return approved == true;
-  }
-
   Future<void> _runLocal(String input) async {
     setState(() {
       _busy = true;
@@ -278,14 +238,29 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
         return;
       }
       if (command.kind == AiKind.createEvent) {
-        final approved = await _confirmLocalCommand(command);
-        if (!approved) {
-          if (mounted) setState(() => _result = '已取消，未写入任何数据。');
-          return;
-        }
-        final ok = await command.execute(state);
-        if (mounted) {
-          setState(() => _result = ok ? command.successText : command.failText);
+        if (command.startAt == null || command.endAt == null) return;
+        try {
+          final res = await _registry()['calendar.add_event']!.call({
+            'title': command.eventTitle,
+            'startAt': command.startAt!.toIso8601String(),
+            'endAt': command.endAt!.toIso8601String(),
+            if (command.location != null) 'location': command.location,
+            if (command.remindBeforeMinutes != null)
+              'remindBeforeMinutes': command.remindBeforeMinutes,
+          });
+          if (mounted) {
+            setState(
+              () => _result = (res is Map && res['ok'] == true)
+                  ? command.successText
+                  : command.failText,
+            );
+          }
+        } on AgentException catch (e) {
+          if (e.code == 'ACTION_REJECTED') {
+            if (mounted) setState(() => _result = '已取消，未写入任何数据。');
+          } else {
+            rethrow;
+          }
         }
       }
     } catch (_) {
