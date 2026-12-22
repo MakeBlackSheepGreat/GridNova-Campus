@@ -12,6 +12,7 @@ import '../../../ui/widgets/empty_state.dart';
 import '../../../ui/widgets/settings_kit.dart';
 import '../../plugin_kernel.dart';
 import '../../ui_contracts.dart';
+import 'swust_agent_actions.dart';
 import 'swust_calendar_page.dart';
 import 'swust_grade_analytics_page.dart';
 
@@ -19,6 +20,9 @@ const String swustLegacyPluginId = 'swustLegacy';
 
 void installSwustLegacyPlugin(PluginInstaller i) {
   if (i.pluginId != swustLegacyPluginId) return;
+  for (final action in swustLegacyAgentActions) {
+    i.contribute(Slots.aiTool, action);
+  }
   i.contribute(
     Slots.settingsSection,
     SettingsSectionContribution(

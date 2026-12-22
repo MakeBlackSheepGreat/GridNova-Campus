@@ -103,3 +103,9 @@ AgentLoop.run(config,userInput,tools,budget,cancellation)
 - 新增 `lib/plugins/agent/agent_key_vault.dart`：`AgentKeyVault` 抽象、测试用 `MemoryAgentKeyVault`、`DeviceAgentKeyVault`（非鸿蒙用 flutter_secure_storage；鸿蒙暂用应用私有支持目录文件，与现有设备密钥回退一致）、`VaultAgentApiKeyProvider`；密钥不写入日志/轨迹/插件包。
 - 测试 `test/agent_workbench_test.dart` 2 条通过：注入模型驱动工作台 UI，验证系统固定预设、用户消息、结果显示；内存密钥按提供商隔离与清除。
 - 限制：本轮为可注入模型/离线界面验收，真实 BYOK 联网冒烟尚未执行；西南科技大学归档 Flutter 功能仍未变成可执行插件。
+
+## 临时校本插件声明 Agent 只读动作（2026-12-22 第6轮）
+
+- `CampusAgentActionBridge` 支持宿主注入 `extraExecutors`，仍只暴露 `kernel.slot<AgentActionSpec>(Slots.aiTool)` 中当前启用插件声明的动作。
+- 临时内置 `swustLegacy` 插件贡献 `swust.grade_summary`（本机成绩概况、学期趋势、分布，只读）与 `swust.calendar_lookup`（内置校历/节假日查询，只读）；执行器 `swustLegacyAgentActionExecutors(state)` 已接入工作台。停用 `swustLegacy` 后两项动作自动从 Agent 注册表撤下。
+- 测试 `test/swust_legacy_agent_actions_test.dart` 通过；SWUST 数据查询能力首次可由原生 Agent 通过插件声明调用。

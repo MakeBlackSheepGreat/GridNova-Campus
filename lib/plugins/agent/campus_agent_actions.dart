@@ -8,12 +8,20 @@ import '../plugin_kernel.dart';
 import 'agent_actions.dart';
 import 'agent_types.dart';
 
+typedef AgentActionExecutor =
+    Future<Object?> Function(Map<String, Object?> args);
+
 class CampusAgentActionBridge {
-  CampusAgentActionBridge({required this.state, PluginKernel? kernel})
-    : kernel = kernel ?? appPlugins;
+  CampusAgentActionBridge({
+    required this.state,
+    PluginKernel? kernel,
+    Map<String, AgentActionExecutor> extraExecutors = const {},
+  }) : kernel = kernel ?? appPlugins,
+       _extraExecutors = Map.unmodifiable(extraExecutors);
 
   final AppState state;
   final PluginKernel kernel;
+  final Map<String, AgentActionExecutor> _extraExecutors;
 
   static const Set<String> supportedActionNames = {
     'timetable.list_sessions',
@@ -23,8 +31,7 @@ class CampusAgentActionBridge {
     'calendar.add_event',
   };
 
-  late final Map<String, Future<Object?> Function(Map<String, Object?>)>
-  _executors = {
+  late final Map<String, AgentActionExecutor> _executors = {
     'timetable.list_sessions': _listSessions,
     'timetable.adjust_session': (args) =>
         _adjustSession(args, recurring: false),
@@ -32,6 +39,7 @@ class CampusAgentActionBridge {
         _adjustSession(args, recurring: true),
     'calendar.list_events': _listEvents,
     'calendar.add_event': _addEvent,
+    ..._extraExecutors,
   };
 
   /// 仅暴露已启用插件声明且宿主有受控处理器的动作；未知声明被忽略。
