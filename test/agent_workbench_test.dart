@@ -91,6 +91,30 @@ void main() {
     expect(find.textContaining('工具调用 0 次'), findsOneWidget);
   });
 
+  testWidgets('从课程详情进入时预填问题并显示选中课程上下文', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AgentWorkbenchPage(
+          client: _FakeModel(),
+          keyVault: MemoryAgentKeyVault(),
+          toolsOverride: AgentToolRegistry.empty,
+          initialPrompt: '请分析高等数学',
+          extraContext: '当前选中课程：高等数学\n时间：星期一 第1-2节',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('当前选中课程：高等数学'), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, -500));
+    await tester.pumpAndSettle();
+    final prompt = tester.widget<TextField>(
+      find.byWidgetPredicate(
+        (w) => w is TextField && w.decoration?.labelText == '告诉 Agent 要处理的事情',
+      ),
+    );
+    expect(prompt.controller?.text, '请分析高等数学');
+  });
+
   test('内存密钥存储按提供商隔离并支持清除，API Key 提供器只返回对应 key', () async {
     final vault = MemoryAgentKeyVault();
     await vault.write(AgentProvider.openai, ' sk-openai ');

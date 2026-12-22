@@ -27,6 +27,7 @@ class CourseDetailSheet extends StatelessWidget {
     this.originHint,
     this.displayName,
     this.onEditAlias,
+    this.onAskAi,
   });
 
   final Course course;
@@ -50,6 +51,9 @@ class CourseDetailSheet extends StatelessWidget {
   final String? originHint;
   final String? displayName;
   final VoidCallback? onEditAlias;
+
+  /// 打开统一 AI 助手并自动带入当前选中的这门课。
+  final VoidCallback? onAskAi;
 
   static const _weekdayNames = ['一', '二', '三', '四', '五', '六', '日'];
 
@@ -315,6 +319,21 @@ class CourseDetailSheet extends StatelessWidget {
                       child: const Text('撤销调课，恢复原时间'),
                     ),
                   ),
+              ],
+
+              if (onAskAi != null) ...[
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.tonalIcon(
+                    onPressed: onAskAi,
+                    icon: const Icon(Icons.auto_awesome_rounded, size: 17),
+                    label: const Text('问 AI 助手'),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                    ),
+                  ),
+                ),
               ],
 
               if (otherSessions.isNotEmpty) ...[

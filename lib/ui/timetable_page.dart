@@ -22,6 +22,7 @@ import '../data/repository.dart';
 
 import '../core/campus_time.dart';
 import 'state/app_state.dart';
+import 'agent_workbench_page.dart';
 import 'breakpoints.dart';
 import 'immersive.dart';
 import 'theme.dart';
@@ -1167,6 +1168,27 @@ class _TimetablePageState extends State<TimetablePage>
           );
           controller.dispose();
           if (alias != null) await state.setCourseAlias(course, alias);
+        },
+        onAskAi: () {
+          Navigator.of(context).pop();
+          final courseName = state.displayCourseName(course);
+          final teacher = session.teacher ?? course.teacher;
+          final place = session.location;
+          final contextText = [
+            '当前选中课程：$courseName',
+            '时间：星期${'一二三四五六日'[session.weekday - 1]} 第${session.startSlot}-${session.endSlot}节 · 第$week周',
+            if (teacher != null && teacher.trim().isNotEmpty) '教师：$teacher',
+            if (place != null && place.trim().isNotEmpty) '地点：$place',
+          ].join('\n');
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => AgentWorkbenchPage(
+                initialPrompt:
+                    '请结合我的课表，帮我分析选中的「$courseName」：下次什么时候上课？最近有什么相关考试或安排？',
+                extraContext: contextText,
+              ),
+            ),
+          );
         },
         onAdjust: () {
           Navigator.of(context).pop();
