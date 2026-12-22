@@ -81,3 +81,10 @@ AgentLoop.run(config,userInput,tools,budget,cancellation)
 - `lib/plugins/modules/study_organizer_plugin.dart` 声明 `calendar.list_events`（只读）与 `calendar.add_event`（写本地日历）。这些动作通过插件 `Slots.aiTool` 贡献，插件停用后立即从 Agent 注册表撤下。
 - `lib/plugins/agent/campus_agent_actions.dart`：`CampusAgentActionBridge` 只收集当前启用插件声明且宿主有受控处理器的动作，并映射到真实 AppState 方法；`AppState.adjustSession` 改为返回 bool 便于动作报告真实成功/失败。
 - 测试 `test/campus_agent_actions_test.dart` 覆盖停用撤下、查询课表、单次调课/固定修改写回、添加/查询日程、缺字段/未知字段/非法时间拒绝（4 条通过）。
+
+## Agent 插件提案自主安装服务（2026-12-22 第3轮）
+
+- `lib/plugins/agent/agent_plugin_installer.dart`：`AgentPluginInstaller.installFromProposal` 只接收 `{manifest, flows, views}` 结构化提案，经 `PluginProposal` + `PluginPackage.fromSources` + `ExternalPluginManifest` 校验后，由宿主在应用私有目录生成/加载本地发布者密钥（`agent_publisher/signing-key.json`，不入库、模型不可见）签名，交由 `PluginStoreService.installOrUpdate` 持久安装并自动启用。
+- 安全策略：`confirmed` 必须为 true；默认 `allowPermissioned=false`，提案申请网络/浏览器/存储权限时以 `INSTALL_POLICY_BLOCKED` 拒绝，需宿主用户显式放开；失败时不写私钥、不安装。更高版本自动走 update 并保留回滚点；相同版本冲突沿用市场核心校验。
+- 测试 `test/agent_plugin_installer_test.dart` 4 条通过：签名安装/启用/重启受信、版本更新回滚点、权限策略拦截与显式放开、未确认/缺段/身份错误拒绝且无残留。
+- 尚未接入：把 `plugin.validate_proposal` / `plugin.install_proposal` 作为 AgentLoop 工具暴露及原生工作台 UI。
