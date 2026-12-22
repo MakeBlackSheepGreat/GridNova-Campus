@@ -30,19 +30,7 @@ class SettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = context.read<AppState>();
-    context.select(
-      (AppState s) => (
-        s.settings,
-        s.profile,
-        s.pdfPlan,
-        s.pdfPlanIssue,
-        s.campus.phone,
-        s.isAuthenticated,
-        s.needsReauthentication,
-        s.lastSuccessfulSyncAt,
-        s.openCount,
-      ),
-    );
+    context.select((AppState s) => (s.settings, s.profile, s.openCount));
     return ListView(
       // 顶部要避开悬浮的玻璃顶栏（extendBodyBehindAppBar 让 body 从
       // 屏幕最顶上开始），底部要避开浮动底栏。

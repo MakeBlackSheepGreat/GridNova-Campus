@@ -22,11 +22,9 @@ import '../data/repository.dart';
 
 import '../core/campus_time.dart';
 import 'state/app_state.dart';
-import '../fetch/adapter.dart' show SyncScope;
 import 'breakpoints.dart';
 import 'immersive.dart';
 import 'theme.dart';
-import 'widgets/captcha_dialog.dart';
 import 'widgets/course_detail_sheet.dart';
 import 'widgets/custom_course_sheet.dart';
 import 'widgets/glass.dart';
@@ -34,8 +32,6 @@ import 'widgets/exam_detail_sheet.dart';
 import 'widgets/empty_state.dart';
 import 'widgets/event_editor.dart';
 import 'widgets/timetable_transfer.dart';
-import 'home_page.dart';
-import 'widgets/home_intent.dart';
 import 'widgets/timetable_settings_page.dart';
 import 'timetable_cards.dart';
 import 'timetable_grid.dart';
@@ -209,12 +205,9 @@ class _TimetablePageState extends State<TimetablePage>
         s.selectedWeek,
         s.selectedTimetableDay,
         s.immersive,
-        s.busy,
-        s.isAuthenticated,
       ),
     );
     // 同一仓库内也会增删课程或调课，选择列表快照以捕获原地更新。
-    context.select((AppState s) => s.sources.toList(growable: false));
     context.select((AppState s) => s.semesters.toList(growable: false));
     context.select((AppState s) => s.courses.toList(growable: false));
     context.select((AppState s) => s.sessions.toList(growable: false));
@@ -256,70 +249,7 @@ class _TimetablePageState extends State<TimetablePage>
     }
 
     if (!state.hasTimetable) {
-      // 按当前所处的阶段给出不同的下一步，而不是永远只让人"去配置"。
-      final authenticated = state.isAuthenticated;
-      final hasEnabledSource = state.sources.any((s) => s.enabled);
-
-      if (authenticated && hasEnabledSource) {
-        // 区分「首次使用」和「切到历史学期但那个学期没数据」。
-        // 后者不需要重新登录，同步也只会取当前学期。
-        final hasOtherData =
-            state.repository?.document.sessions.isNotEmpty ?? false;
-        final historical = hasOtherData && state.semesters.length > 1;
-
-        // 切到历史学期时，这个空状态页就是用户能看到的全部界面——
-        // 没有周次条，也就没有「本周」按钮。不给一个回去的入口，
-        // 用户会被困在这个学期里，只能去学期下拉里手动找回来。
-        final todaySem = state.repository?.semesterOf(DateTime.now());
-        final strandedOutsideTodaySem =
-            todaySem != null && todaySem.id != semester?.id;
-
-        return EmptyState(
-          icon: historical
-              ? Icons.event_busy_outlined
-              : Icons.cloud_download_outlined,
-          title: historical ? '这个学期没有课表' : '还没有课表数据',
-          message: historical
-              ? '「${semester?.name ?? '该学期'}」没有抓取到课程。\n\n'
-                    '可在数据源中选择全量同步，尝试获取历史课表。'
-              : '已通过统一身份认证。点下面的按钮抓取一次，'
-                    '课表、成绩、考试会一起取回来。\n\n'
-                    '数据保存在本机，之后打开应用不需要联网。',
-          actionLabel: state.busy ? '正在同步…' : '立即同步',
-          onAction: state.busy ? null : () => _syncNow(context, state),
-          secondaryLabel: historical
-              ? (strandedOutsideTodaySem ? '回到本周' : '换个学期看看')
-              : '管理数据源',
-          onSecondary: historical
-              ? (strandedOutsideTodaySem
-                    // 今天不在这个学期里：优先给一条回当前学期的路。
-                    ? () => _goToToday(state)
-                    : () {
-                        final other = state.semesters.where(
-                          (s) => s.id != semester?.id,
-                        );
-                        if (other.isNotEmpty) {
-                          state.selectSemester(other.first.id);
-                        }
-                      })
-              : () => _goToSources(context),
-        );
-      }
-
-      if (authenticated && !hasEnabledSource) {
-        return EmptyState(
-          icon: Icons.toggle_on_outlined,
-          title: '还没有启用数据源',
-          message:
-              '已登录统一身份认证，但没有任何教务系统被打开。\n\n'
-              '到「数据源」页把新教务系统（或老教务系统）的开关打开。',
-          actionLabel: '去启用数据源',
-          onAction: () => _goToSources(context),
-        );
-      }
-
-      // 首次使用不先催登录：直接进入可编辑的自定义课表。
-      // 登录同步只是可选路径，放在次要按钮里。
+      // 默认纯核心：空课表只引导手工添加课程；校本同步入口由第三方插件提供。
       return EmptyState(
         icon: Icons.edit_calendar_outlined,
         title: '自定义课表',
@@ -581,14 +511,6 @@ class _TimetablePageState extends State<TimetablePage>
     );
   }
 
-  void _goToSources(BuildContext context) {
-    // 数据源入口在「设置」页（tab 4），不是「综合」页（tab 3）。
-    //
-    // tab 顺序：0 课表 / 1 成绩 / 2 考试 / 3 综合 / 4 设置
-    // 之前这里写的是 3，点「手机号登录」会跳到综合页。
-    HomePageIntent.of(context)?.goToTabId(kSettingsTabId);
-  }
-
   /// 查看下一次上课安排，确认后才跳转到对应周。
   Future<void> _showNextClass(AppState state) async {
     final now = DateTime.now();
@@ -667,20 +589,6 @@ class _TimetablePageState extends State<TimetablePage>
     }
     if (mounted && identical(repo, state.repository)) {
       state.selectWeek(target.week);
-    }
-  }
-
-  Future<void> _syncNow(BuildContext context, AppState state) async {
-    final outcome = await state.sync(
-      scope: state.recommendedFull ? SyncScope.full : SyncScope.weekly,
-      onCaptcha: (challenge) => showCaptchaDialog(context, challenge),
-    );
-    if (!context.mounted) return;
-    final message = outcome?.summary ?? state.statusMessage;
-    if (message != null && message.isNotEmpty) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(message)));
     }
   }
 

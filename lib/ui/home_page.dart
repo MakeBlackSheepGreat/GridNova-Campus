@@ -9,7 +9,6 @@ import 'package:provider/provider.dart';
 import '../plugins/app_plugins.dart';
 import '../plugins/plugin_kernel.dart';
 import '../plugins/ui_contracts.dart';
-import '../sync/sync_engine.dart';
 import 'settings_page.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
@@ -269,8 +268,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       ),
                   ],
                 ),
-                // 有没有进度由它自己判断，这里无条件放进去。
-                const _SyncBar(),
               ],
             ),
           ),
@@ -543,93 +540,3 @@ class _GlassTopBar extends StatelessWidget implements PreferredSizeWidget {
 /// 用 [ShaderMask] + `BlendMode.dstIn` 把模糊层按竖直渐变裁掉：
 /// 顶部 alpha 1（完整模糊 + 底色），底部 alpha 0（完全透）。
 /// 这样顶栏底边没有硬边界，列表滚上去是慢慢化掉的。
-
-/// 同步进度条。
-///
-/// **自己订阅**进度，而不是从外面把 `progress` 传进来。
-///
-/// 同步时 `syncProgress` 每秒更新十几次，之前它在 `HomePage.build` 里读，
-/// 于是整个 home（含课表、成绩、综合、设置四个页面壳）跟着重建——这是
-/// 同步时最明显的卡顿来源。现在进度变化只重建这个小条。
-class _SyncBar extends StatelessWidget {
-  const _SyncBar();
-
-  @override
-  Widget build(BuildContext context) {
-    final progress = context.select<AppState, SyncProgress?>(
-      (s) => s.syncProgress,
-    );
-    if (progress == null) return const SizedBox.shrink();
-    return Positioned(
-      left: 12,
-      right: 12,
-      bottom: 12,
-      child: Material(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(14),
-        elevation: 6,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppTheme.outline),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  SizedBox(
-                    width: 13,
-                    height: 13,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppTheme.accent,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      progress.sourceLabel.isEmpty
-                          ? '正在同步'
-                          : progress.sourceLabel,
-                      style: AppTheme.body.copyWith(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  if (progress.total > 1)
-                    Text(
-                      '${progress.index + 1}/${progress.total}',
-                      style: AppTheme.caption.copyWith(
-                        color: AppTheme.textTertiary,
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                progress.message,
-                style: AppTheme.caption.copyWith(fontSize: 11.5),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(3),
-                child: LinearProgressIndicator(
-                  value: progress.overall,
-                  minHeight: 2.5,
-                  backgroundColor: AppTheme.surface,
-                  color: AppTheme.accent,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
