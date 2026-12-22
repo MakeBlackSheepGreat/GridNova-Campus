@@ -17,6 +17,7 @@ import 'swust_calendar_page.dart';
 import 'swust_campus_services_page.dart';
 import 'swust_credit_page.dart';
 import 'swust_grade_analytics_page.dart';
+import 'swust_records_page.dart';
 
 const String swustLegacyPluginId = 'swustLegacy';
 
@@ -58,6 +59,17 @@ void installSwustLegacyPlugin(PluginInstaller i) {
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => const SwustCreditPage(),
+                    ),
+                  ),
+                ),
+                const SettingsDivider(),
+                SettingsTile(
+                  icon: Icons.receipt_long_outlined,
+                  title: '成绩与考试（本地）',
+                  subtitle: '查看本机已保存的成绩清单与考试安排',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const SwustRecordsPage(),
                     ),
                   ),
                 ),

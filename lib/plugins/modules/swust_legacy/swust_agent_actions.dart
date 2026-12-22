@@ -6,6 +6,7 @@ import '../../agent/agent_actions.dart';
 import '../../agent/campus_agent_actions.dart';
 import 'campus_time_swust.dart';
 import 'swust_campus_info.dart';
+import 'swust_records_page.dart';
 import 'credit_model.dart';
 import 'grade_analytics.dart';
 import 'swust_general_requirements.dart';
@@ -27,6 +28,18 @@ const List<AgentActionSpec> swustLegacyAgentActions = [
     name: 'swust.credit_summary',
     title: '查询校本学分进度',
     description: '基于本机已保存培养计划计算计划总学分、已修/在修/未修、通识要求达成情况；只读，不联网。',
+    ownerPluginId: 'swustLegacy',
+    mutatesState: false,
+    inputSchema: {
+      'type': 'object',
+      'additionalProperties': false,
+      'properties': {},
+    },
+  ),
+  AgentActionSpec(
+    name: 'swust.exam_schedule',
+    title: '查询校本考试安排',
+    description: '读取本机已保存的考试安排并按日期/开始时间排序；只读，不联网。',
     ownerPluginId: 'swustLegacy',
     mutatesState: false,
     inputSchema: {
@@ -139,6 +152,26 @@ Map<String, AgentActionExecutor> swustLegacyAgentActionExecutors(
           },
       ],
     };
+  },
+  'swust.exam_schedule': (args) async => {
+    'ok': true,
+    'exams': [
+      for (final e in sortExamsForDisplay(state.exams))
+        {
+          'id': e.id,
+          'semesterId': e.semesterId,
+          'courseName': e.courseName,
+          'examDate': e.examDate == null
+              ? null
+              : '${e.examDate!.year.toString().padLeft(4, '0')}-${e.examDate!.month.toString().padLeft(2, '0')}-${e.examDate!.day.toString().padLeft(2, '0')}',
+          'startTime': e.startTime,
+          'endTime': e.endTime,
+          'location': e.location,
+          'seatNo': e.seatNo,
+          'examType': e.examType,
+          'examBatch': e.examBatch,
+        },
+    ],
   },
   'swust.campus_services': (args) async => {
     'ok': true,

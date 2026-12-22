@@ -42,6 +42,7 @@ void main() {
     final registry = bridge.buildRegistry();
     expect(registry.contains('swust.grade_summary'), isTrue);
     expect(registry.contains('swust.credit_summary'), isTrue);
+    expect(registry.contains('swust.exam_schedule'), isTrue);
     expect(registry.contains('swust.campus_services'), isTrue);
     expect(registry.contains('swust.calendar_lookup'), isTrue);
     final summary = await registry['swust.grade_summary']!.call({}) as Map;
@@ -51,6 +52,9 @@ void main() {
     final credit = await registry['swust.credit_summary']!.call({}) as Map;
     expect(credit['ok'], isTrue);
     expect(credit['requiredTotal'], 0.0);
+    final exams = await registry['swust.exam_schedule']!.call({}) as Map;
+    expect(exams['ok'], isTrue);
+    expect(exams['exams'], isEmpty);
     final services = await registry['swust.campus_services']!.call({}) as Map;
     expect(services['links'] as List, hasLength(4));
     expect(services['contacts'] as List, hasLength(4));
@@ -66,6 +70,7 @@ void main() {
     final after = bridge.buildRegistry();
     expect(after.contains('swust.grade_summary'), isFalse);
     expect(after.contains('swust.credit_summary'), isFalse);
+    expect(after.contains('swust.exam_schedule'), isFalse);
     expect(after.contains('swust.campus_services'), isFalse);
     expect(after.contains('swust.calendar_lookup'), isFalse);
   });
