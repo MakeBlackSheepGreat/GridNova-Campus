@@ -385,6 +385,11 @@ class PluginGrant {
     );
   }
 
+  /// 宿主在向用户展示清单权限并取得确认后授予该清单请求的全部能力。
+  /// 调用方负责记录/展示用户确认；插件自身不能调用此构造。
+  factory PluginGrant.fromManifestApproved(ExternalPluginManifest manifest) =>
+      PluginGrant.allRequestedForFixture(manifest);
+
   /// 仅用于合成夹具的一键授权；正式市场须展示清单后由用户逐项确认。
   factory PluginGrant.allRequestedForFixture(ExternalPluginManifest manifest) {
     final capabilities = <PluginCapability>{};

@@ -8,6 +8,7 @@ import '../plugins/marketplace/plugin_marketplace.dart';
 import '../plugins/marketplace/plugin_store_service.dart';
 import '../plugins/plugin_kernel.dart';
 import '../plugins/runtime/plugin_manifest.dart';
+import 'declarative_plugin_run_page.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
 
@@ -323,6 +324,23 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
+              if (plugin.enabled &&
+                  (manifest?.contributes.any(
+                        (c) => c.slot == 'source.adapter',
+                      ) ??
+                      false))
+                TextButton(
+                  onPressed: busy
+                      ? null
+                      : () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => DeclarativePluginRunPage(
+                              pluginId: plugin.pluginId,
+                            ),
+                          ),
+                        ),
+                  child: const Text('运行同步'),
+                ),
               if (plugin.previousVersion != null)
                 TextButton(
                   onPressed: busy

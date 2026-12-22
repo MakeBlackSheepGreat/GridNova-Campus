@@ -87,3 +87,15 @@
   - discard() 可清除待确认预览；输出不包含验证码等私有变量，除非流明确 emit。
 - 测试 test/declarative_plugin_runner_test.dart 通过：提示字段/验证码回调转发、run 仅预览、拒绝未确认、拒绝过期预览、确认后课程/时段/学期真实写回、预览变量不含 captcha。
 - 应用内运行页面与表单/验证码弹窗尚未接线；服务层已可供 UI 调用。
+
+## 第6切片：应用内运行页面与入口
+
+- 新增 lib/ui/declarative_plugin_run_page.dart：
+  - 从 PluginStoreService.loadActive 加载已启用插件；测试可注入 ExternalPlugin/Transport/Grant。
+  - 运行前展示 manifest 权限/精确 origins 确认对话框；用户同意后通过 PluginGrant.fromManifestApproved 构造授权。
+  - PromptHandler 用动态 AlertDialog 表单收集字段（secret 字段 obscureText）；CaptchaHandler 用图片 Image.memory + 输入框对话框。
+  - run 完成后展示课程/时段/成绩/考试新增与更新计数预览，可放弃或确认写回；确认后展示真实写回结果。
+  - 验证码/Prompt 对话框使用独立 StatefulWidget 管理控制器，随路由销毁释放。
+- plugin_manager_page.dart：已启用且清单贡献 source.adapter 的第三方插件卡片显示「运行同步」，进入该运行页面。
+- Widget 测试 test/declarative_plugin_run_page_test.dart：权限确认→Prompt 表单输入→只读预览（未提交）→确认写回，页面与调用状态验证通过。
+- 说明：该 Widget 测试用内存状态替身验证界面编排；真实 AppState/Vault 写回与故障回滚由 declarative_plugin_runner_test.dart 和 declarative_import_test.dart 覆盖。
