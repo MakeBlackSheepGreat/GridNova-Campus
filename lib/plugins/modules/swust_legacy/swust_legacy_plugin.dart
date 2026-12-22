@@ -12,6 +12,7 @@ import '../../../ui/widgets/empty_state.dart';
 import '../../../ui/widgets/settings_kit.dart';
 import '../../plugin_kernel.dart';
 import '../../ui_contracts.dart';
+import 'swust_calendar_page.dart';
 import 'swust_grade_analytics_page.dart';
 
 const String swustLegacyPluginId = 'swustLegacy';
@@ -40,6 +41,17 @@ void installSwustLegacyPlugin(PluginInstaller i) {
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => const SwustGradeAnalyticsPage(),
+                    ),
+                  ),
+                ),
+                const SettingsDivider(),
+                SettingsTile(
+                  icon: Icons.calendar_month_outlined,
+                  title: '校历与放假（本地）',
+                  subtitle: '内置校历/节假日与官网校历检查',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const SwustCalendarPage(),
                     ),
                   ),
                 ),
