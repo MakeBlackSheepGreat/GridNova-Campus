@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import 'package:gridnova_campus/ui/state/app_state.dart';
 import 'package:gridnova_campus/ui/timetable_page.dart';
 import 'package:gridnova_campus/ui/timetable_cards.dart';
-import 'package:gridnova_campus/school/swust_school.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gridnova_campus/data/models.dart';
@@ -46,7 +45,6 @@ Widget mount(Repository repo, Widget page) => ChangeNotifierProvider<AppState>(
   child: MaterialApp(home: Scaffold(body: page)),
 );
 void main() {
-  registerBuiltinSchools();
   test('默认标准色卡与页面提示文字在深浅两种模式均达到 4.5', () {
     double ratio(Color text, Color bg) {
       final values = [

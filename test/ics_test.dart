@@ -18,7 +18,7 @@ void main() {
     startDate: start,
     totalWeeks: 20,
   );
-  final schedule = Schedule.swust;
+  final schedule = Schedule.defaults;
 
   group('生成 .ics', () {
     test('基本结构完整', () {

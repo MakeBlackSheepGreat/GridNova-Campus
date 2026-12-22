@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gridnova_campus/data/device_key_store.dart';
 import 'package:gridnova_campus/data/models.dart';
@@ -10,9 +9,7 @@ import 'package:gridnova_campus/data/vault.dart';
 import 'package:gridnova_campus/fetch/adapter.dart';
 import 'package:gridnova_campus/fetch/registry.dart';
 import 'package:gridnova_campus/sync/sync_engine.dart';
-import 'package:gridnova_campus/ui/sources_page.dart';
 import 'package:gridnova_campus/ui/state/app_state.dart';
-import 'package:provider/provider.dart';
 
 const _ok = SourceSyncResult(sourceId: 'jwglxt', sourceLabel: '教务', ok: true);
 const _failed = SourceSyncResult(
@@ -266,40 +263,5 @@ void main() {
     expect(await local.sync(scope: SyncScope.full), isNull);
     expect(local.lastSync, same(prior));
     expect(local.lastSuccessfulSyncAt, priorAt);
-  });
-
-  testWidgets('手动同步确认认证失效时不再展示已登录', (tester) async {
-    state.repository!.document.campus = const CampusAccount(
-      cookies: [
-        {'name': 'test'},
-      ],
-    );
-    state.engine.result = SyncOutcome([_failed]);
-    await tester.runAsync(() => state.sync(scope: SyncScope.full));
-    await tester.pumpWidget(
-      ChangeNotifierProvider<AppState>.value(
-        value: state,
-        child: const MaterialApp(home: SourcesPage()),
-      ),
-    );
-    expect(find.text('需重新验证'), findsOneWidget);
-    expect(find.text('已登录'), findsNothing);
-  });
-
-  testWidgets('同步页展示本地成功时间，失败状态不遮挡', (tester) async {
-    state.repository!.document.lastSuccessfulSyncAt = DateTime(
-      2026,
-      12,
-      13,
-      18,
-      2,
-    );
-    await tester.pumpWidget(
-      ChangeNotifierProvider<AppState>.value(
-        value: state,
-        child: const MaterialApp(home: SourcesPage()),
-      ),
-    );
-    expect(find.textContaining('2026-12-13 18:02'), findsOneWidget);
   });
 }

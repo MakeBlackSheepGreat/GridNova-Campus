@@ -31,7 +31,7 @@ void main() {
         required bool location,
       }) => renderTimetableImage(
         semester: semester,
-        schedule: Schedule.swust,
+        schedule: Schedule.defaults,
         week: 1,
         courses: {course.id: course},
         sessions: const [session],
@@ -96,7 +96,7 @@ void main() {
       Future<Uint8List> render(List<CourseSession> sessions) =>
           renderSemesterTimetableImage(
             semester: semester,
-            schedule: Schedule.swust,
+            schedule: Schedule.defaults,
             courses: {odd.id: odd, even.id: even},
             sessions: sessions,
             showTeacher: false,
@@ -147,7 +147,7 @@ void main() {
       Future<Uint8List> render(List<CourseSession> sessions) =>
           renderSemesterTimetableImage(
             semester: semester,
-            schedule: Schedule.swust,
+            schedule: Schedule.defaults,
             courses: {course.id: course},
             sessions: sessions,
             showTeacher: false,
@@ -160,7 +160,7 @@ void main() {
       ]);
       final distinct = await renderSemesterTimetableImage(
         semester: semester,
-        schedule: Schedule.swust,
+        schedule: Schedule.defaults,
         courses: {course.id: course},
         sessions: [first, second],
         showTeacher: false,
@@ -221,7 +221,7 @@ void main() {
         required bool location,
       }) => renderSemesterTimetableImage(
         semester: semester,
-        schedule: Schedule.swust,
+        schedule: Schedule.defaults,
         courses: {course.id: course},
         sessions: [item],
         showTeacher: teacher,

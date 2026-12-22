@@ -15,7 +15,6 @@ import 'package:gridnova_campus/data/device_key_store.dart';
 import 'package:gridnova_campus/data/models.dart';
 import 'package:gridnova_campus/data/vault.dart';
 import 'package:gridnova_campus/main.dart';
-import 'package:gridnova_campus/ui/sources_page.dart';
 import 'package:gridnova_campus/ui/state/app_state.dart';
 import 'package:gridnova_campus/ui/theme.dart';
 import 'package:gridnova_campus/ui/widgets/restore_backup.dart';
@@ -288,36 +287,6 @@ void main() {
     await settle(tester);
 
     expect(find.text('课表'), findsOneWidget);
-  });
-
-  testWidgets('数据源页预置四类教务系统里的三类', (tester) async {
-    sizePhone(tester);
-    final state = buildState();
-    await tester.runAsync(() async {
-      await state.init();
-      await state.createVault();
-      state.repository!.document.settings = state.repository!.document.settings
-          .copyWith(onboardingSeen: true);
-    });
-
-    await mount(tester, state);
-
-    // 数据源已移到设置页的二级页面。直接渲染内容组件，
-    // 避免依赖导航层级（那是 UI 细节，不是这条测试要验的）。
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light(),
-        home: ChangeNotifierProvider<AppState>.value(
-          value: state,
-          child: const Scaffold(body: SourcesBody()),
-        ),
-      ),
-    );
-    await settle(tester);
-
-    expect(find.text('新教务系统'), findsWidgets);
-    expect(find.text('老教务系统'), findsWidgets);
-    expect(find.text('实验教务系统'), findsWidgets);
   });
 
   test('深色主题的对比度基线', () {

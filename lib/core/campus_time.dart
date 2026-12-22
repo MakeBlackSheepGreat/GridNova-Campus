@@ -1,10 +1,7 @@
-/// 西南科技大学作息时间（数据来源：教务处 https://jwc.swust.edu.cn/zxsj/ 实测抓取）
+/// 通用课表时间模型与中性默认作息。
 ///
-/// 学校作息分两类：
-///   * 课表时间：全天 5 个讲次，每讲次 2 节，每节 45 分钟（共 10 节）
-///   * 考试时间：全天 5 个场次，每场 100 分钟
-///
-/// 这是课表网格的时间坐标基准，任何适配器解析出的节次都必须落到 1..10 的区间内。
+/// 默认表为常见的 12 节安排；学校或用户可以在插件/设置中覆盖，
+/// 课表网格、提醒与导入解析都只依赖这里的通用类型。
 library;
 
 import 'package:flutter/material.dart';
@@ -145,7 +142,7 @@ class Schedule {
   /// 被升级成 12 节，不需要他们手动重置或重新同步。
   factory Schedule.fromJson(Map<String, dynamic> json) {
     final version = (json['version'] as num?)?.toInt() ?? 1;
-    if (version < currentVersion) return swust;
+    if (version < currentVersion) return defaults;
     return Schedule(
       slots: (json['slots'] as List)
           .map((e) => ClassSlot.fromJson(e as Map<String, dynamic>))
@@ -157,7 +154,7 @@ class Schedule {
     );
   }
 
-  /// 西南科技大学默认作息（教务处公示）。
+  /// 通用默认作息。
   /// 作息表版本号。
   ///
   /// 作息表会随保险库持久化，所以学校作息变化（或我们补了漏掉的节次）后，
@@ -167,7 +164,7 @@ class Schedule {
   ///   1 → 10 节（1-5 讲）
   ///   2 → 12 节（补第六讲，部分专业含实验/重修会排到 21:00 后）
   static const int currentVersion = 2;
-  static const Schedule swust = Schedule(
+  static const Schedule defaults = Schedule(
     slots: [
       ClassSlot(
         index: 1,

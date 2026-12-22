@@ -25,7 +25,7 @@ void main() {
   });
 
   test('作息时间线按实际节次时间定位，并在课间和课后隐藏', () {
-    const schedule = Schedule.swust;
+    const schedule = Schedule.defaults;
     const height = 50.0;
     final first = schedule.slotAt(1);
     final middle = DateTime(2026, 12, 14, 8, 22);

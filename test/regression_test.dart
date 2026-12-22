@@ -39,7 +39,7 @@ void main() {
 
     test('越界节次被钳制到有效范围，不抛异常', () {
       // 教务偶尔返回 0 或 99，不能让整个同步崩掉
-      final s = Schedule.swust;
+      final s = Schedule.defaults;
       expect(s.slotAt(0).index, 1);
       expect(s.slotAt(999).index, s.slotCount);
     });

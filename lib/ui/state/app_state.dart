@@ -18,8 +18,6 @@ import '../../data/repository.dart';
 import '../../mcp/calendar_mcp_server.dart';
 import '../../mcp/mcp_host.dart';
 import '../../school/degree_courses.dart';
-import '../../school/school.dart';
-import '../../school/swust_school.dart';
 import '../../auth/unified_auth.dart';
 import '../../debug/debug_recorder.dart';
 import '../../data/vault.dart';
@@ -252,13 +250,6 @@ class AppState extends ChangeNotifier {
   Repository? _repository;
   Repository? get repository => _repository;
 
-  /// 当前学校档案。
-  ///
-  /// 作息、校历、节假日、学分规则、常用入口都从这里取——页面不再直接
-  /// 引用 `swustCalendar` / `swustHolidays` 这些常量。换学校时只需在
-  /// [SchoolRegistry] 里换一个实现，页面一行不用动。
-  SchoolProfile get school => SchoolRegistry.instance.fallback;
-
   /// 全部课程（含自定义）。
   ///
   /// 导出和统计要用；页面层一般不直接读它，走 sessionsAt / courseOf。
@@ -324,11 +315,6 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> init() async {
-    // 默认核心不加载校本插件注册表；由第三方插件装载阶段显式注册。
-    if (schoolSyncPluginInstalled) {
-      registerBuiltinSchools();
-      registerBuiltinAdapters();
-    }
     if (_vault == null) {
       _dataDir = await _resolveDir();
       _vault = Vault(directory: _dataDir!);
@@ -700,11 +686,8 @@ class AppState extends ChangeNotifier {
 
   Semester? get semester => _repository?.activeSemester;
 
-  /// 当前作息。
-  ///
-  /// 兜底值取学校档案的默认作息，不再硬编码 `Schedule.swust`——
-  /// 否则换学校时这条兜底会悄悄把作息拉回西科的时间表。
-  Schedule get schedule => _repository?.schedule ?? school.defaultSchedule;
+  /// 当前作息；没有仓库时使用中性默认作息。
+  Schedule get schedule => _repository?.schedule ?? Schedule.defaults;
 
   int get currentWeek => _repository?.currentWeek() ?? 1;
 

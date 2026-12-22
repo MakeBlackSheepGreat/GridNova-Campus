@@ -16,21 +16,10 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import '../core/campus_time.dart';
-import '../school/school.dart';
 import '../school/degree_courses.dart';
-import '../school/swust_school.dart';
 import 'crypto.dart';
 import 'device_key_store.dart';
 import 'models.dart';
-
-/// 缺 `schedule` 字段时的兜底作息，取自当前学校档案。
-///
-/// `registerBuiltinSchools()` 幂等，重复调用无副作用；
-/// 在这里调一次是因为反序列化可能在注册表初始化之前发生。
-Schedule _defaultSchedule() {
-  registerBuiltinSchools();
-  return SchoolRegistry.instance.fallback.defaultSchedule;
-}
 
 /// 应用级设置（随保险库一起加密，不单独落明文）。
 /// 一套自定义 MD3 主题样式。
@@ -121,7 +110,7 @@ class AppSettings {
     this.timetableViewMode = 'comfortable',
     this.courseAliases = const {},
     this.themeMode = 'light',
-    this.schedule = Schedule.swust,
+    this.schedule = Schedule.defaults,
     this.density = 'standard',
     this.fontScale = 1.0,
     this.courseFontSize = 11.0,
@@ -777,16 +766,9 @@ class AppSettings {
     themeMode: json['themeMode'] as String? ?? 'light',
     // accentColor 是 v2.0 之前的字段，现在颜色完全由 MD3 色板决定。
     // 老保险库里仍有这个 key，读到这里直接丢弃，不报错。
-    // 缺 schedule 字段时用学校档案里的默认作息。
-    //
-    // 这里是数据层，拿不到 AppState，所以直接问注册表要
-    // 当前学校（默认西科）的作息——比写死 Schedule.swust 好，
-    // 将来换学校时只有这一处需要跟着改档案即可。
-    //
-    // registerBuiltinSchools() 是幂等的，重复调用无副作用；
-    // 在反序列化前调一次，避免「读数据时注册表还是空的」。
+    // 缺 schedule 字段时使用中性默认作息；学校专属作息由第三方插件覆盖。
     schedule: json['schedule'] == null
-        ? _defaultSchedule()
+        ? Schedule.defaults
         : Schedule.fromJson((json['schedule'] as Map).cast<String, dynamic>()),
     density: json['density'] as String? ?? 'standard',
     fontScale: (json['fontScale'] as num?)?.toDouble() ?? 1.0,

@@ -6,7 +6,6 @@ import 'package:gridnova_campus/data/vault.dart';
 import 'package:gridnova_campus/ui/settings_page.dart';
 import 'package:gridnova_campus/ui/widgets/glass.dart';
 import 'package:gridnova_campus/ui/widgets/week_header.dart';
-import 'package:gridnova_campus/school/swust_school.dart';
 import 'package:gridnova_campus/ui/session_edit_sheet.dart';
 import 'package:gridnova_campus/ui/state/app_state.dart';
 import 'package:provider/provider.dart';
@@ -40,7 +39,6 @@ Widget _app(Widget child) => ChangeNotifierProvider<AppState>(
 );
 
 void main() {
-  registerBuiltinSchools();
   testWidgets('调课地点在键盘逐帧打开和关闭时保留输入焦点与内容', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 740);

@@ -10,7 +10,7 @@ import 'package:gridnova_campus/sync/sync_engine.dart';
 void main() {
   group('SWUST 作息时间', () {
     test('共 12 节、6 个讲次（含部分专业的第六讲）', () {
-      const s = Schedule.swust;
+      const s = Schedule.defaults;
       expect(s.slots.length, 12);
       expect(s.slots.map((e) => e.period).toSet().length, 6);
 
@@ -30,27 +30,27 @@ void main() {
     });
 
     test('第 1 讲两节都是 45 分钟', () {
-      expect(Schedule.swust.slotAt(1).durationMinutes, 45);
-      expect(Schedule.swust.slotAt(2).durationMinutes, 45);
+      expect(Schedule.defaults.slotAt(1).durationMinutes, 45);
+      expect(Schedule.defaults.slotAt(2).durationMinutes, 45);
     });
 
     test('跨节区间取首尾时间', () {
-      expect(Schedule.swust.rangeOf(1, 2), '08:00-09:40');
-      expect(Schedule.swust.rangeOf(5, 8), '14:00-17:40');
+      expect(Schedule.defaults.rangeOf(1, 2), '08:00-09:40');
+      expect(Schedule.defaults.rangeOf(5, 8), '14:00-17:40');
     });
 
     test('越界节次退化为边界值而不抛异常', () {
-      expect(Schedule.swust.slotAt(0).index, 1);
-      expect(Schedule.swust.slotAt(99).index, 12);
+      expect(Schedule.defaults.slotAt(0).index, 1);
+      expect(Schedule.defaults.slotAt(99).index, 12);
     });
 
     test('考试 5 个场次、每场 100 分钟', () {
-      expect(Schedule.swust.examSlots.length, 5);
-      expect(Schedule.swust.examSlots.first.range, '08:00-09:40');
+      expect(Schedule.defaults.examSlots.length, 5);
+      expect(Schedule.defaults.examSlots.first.range, '08:00-09:40');
     });
 
     test('序列化可往返', () {
-      final json = Schedule.swust.toJson();
+      final json = Schedule.defaults.toJson();
       final back = Schedule.fromJson(json);
       expect(back.slots.length, 12);
       expect(back.slotAt(9).timeRange, '19:00-19:45');

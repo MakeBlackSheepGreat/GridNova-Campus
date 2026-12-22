@@ -23,7 +23,7 @@ TimetableImageExportData _data({int selectedWeek = 9}) {
       startDate: DateTime(2026, 9, 7),
       totalWeeks: 20,
     ),
-    schedule: Schedule.swust,
+    schedule: Schedule.defaults,
     courses: const {},
     sessions: const [],
     selectedWeek: selectedWeek,

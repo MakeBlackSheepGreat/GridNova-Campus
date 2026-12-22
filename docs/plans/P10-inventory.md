@@ -1,6 +1,8 @@
 # P10 校本功能外置清单（2026-12-22）
 
-> 扫描基线：`main`（0bd50dc 与远端同步后）；统一插件仓库 `GridNova-Campus-SWUST-Plugins` 提交 `24597b1`。本清单只按实际文件与引用关系登记，完成状态以代码、测试和推送记录为准。
+> 扫描基线：`main`（0bd50dc 与远端同步后）；统一插件仓库 `GridNova-Campus-SWUST-Plugins` 提交 `24597b1`。
+>
+> **第1轮进展（2026-12-22）**：`lib/school/swust_school.dart`、`lib/school/school.dart` 与孤儿 UI `sources_page.dart`、`calendar_page.dart`、`credit_model.dart`、`grade_analytics.dart` 已迁入插件仓库 `sources/` 并从主干删除；`AppState.school`、初始化内置学校注册、`vault.dart` 的学校档案兜底已移除；`Schedule.swust` 中性化为 `Schedule.defaults`。全量分析无问题，测试 635/635 通过。
 
 ## 1. 已集中到统一插件仓库
 
@@ -27,7 +29,7 @@
 | 保险库默认值 | `lib/data/vault.dart`（1491） | 顶部 `registerBuiltinSchools()` 副作用、`this.schedule = Schedule.swust`、学校档案回退引用 | 移除默认注册；默认作息改为通用核心默认；旧文档读写兼容 |
 | 应用状态 | `lib/ui/state/app_state.dart`（约 2370 行） | `school` getter、`schoolSyncPluginInstalled` 条件注册、`schedule` 兜底取学校档案、教务登录/同步/来源/培养方案相关方法与状态 | 通用课表/个人数据/插件宿主留在主干；校本认证、来源、同步、培养方案动作迁入插件边界或从主干移除 |
 | 同步引擎 | `lib/sync/sync_engine.dart`（453） | `registerBuiltinAdapters`、`UnifiedAuth`、四套教务系统同步路径 | 通用同步编排/加密保险库保留；学校适配器注册与登录流程迁入插件 |
-| 孤儿 UI 页面 | `lib/ui/sources_page.dart`（1054）、`calendar_page.dart`（708）、`credit_model.dart`（192）、`grade_analytics.dart`（188）等 | 校内数据源管理、校历、学分/培养方案页面与模型；当前无主干 import，仅作为潜在隐藏入口残留 | 归集到 `sources/swust-legacy/` 或对应学校插件源码 |
+| 孤儿 UI 页面（已迁出） | `sources/swust-legacy/sources_page.dart`、`calendar_page.dart`、`credit_model.dart`、`grade_analytics.dart` | 校内数据源管理、校历、学分/培养方案页面与模型，2026-12-22 已从 `lib/ui/` 移除 | 已归集到 `sources/swust-legacy/` |
 | 默认插件市场源 | `lib/plugins/marketplace/marketplace_discovery.dart`（175） | `officialGithub`/`officialAtomGit` 名称与 URL 硬编码为西南科技大学校本市场 | 商店框架保留通用发现源配置；SWUST 仓库作为统一外部插件索引，不写进默认纯核心的学校文案 |
 | UI 文案 | `lib/ui/widgets/about_dialog.dart`、`welcome_page.dart`、`timetable_page.dart`、`widgets/*` 等 | 关于页校名与“教务系统”说明；欢迎页/课表空态/详情中面向西南科技大学用户的文案；主题命名注释 | 改为通用个人课表/提醒文案；学校文案随插件提供 |
 
