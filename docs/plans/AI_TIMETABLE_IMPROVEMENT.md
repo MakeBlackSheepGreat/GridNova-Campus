@@ -67,4 +67,30 @@ flutter analyze --no-pub
 flutter test --no-pub
 ```
 
-每轮完成后提交并 `git push origin main`（GitHub + AtomGit 双远端）。- [x] Models 巨型文件拆分：`models.dart` 1250→672 行，把成绩/考试拆到 `models_academic.dart`（258行），把学籍/培养方案/日历事件拆到 `models_planning_calendar.dart`（325行）；通过 part 共享库内私有引用，所有既有 `models.dart` 导入不变。- [x] Theme 巨型文件拆分：`theme.dart` 1122→689 行；课程色板 `coursePalette/CoursePalette/CourseColors` 及亮暗板拆到 `theme_course_colors.dart`（334行），四种页面转场 Builder 拆到 `theme_transitions.dart`（104行）；part of 保持库内私有协作。- [x] 进一步拆分三个巨型文件：`notification_page.dart` 981→594 行（组件到 `notification_widgets.dart`）；`timetable_style_sheet.dart` 927→302 行（控件到 `timetable_style_controls.dart`）；`declarative_flow.dart` 1629→1221 行（流程步骤模型到 `declarative_flow_steps.dart`）。- [x] PluginKernel 拆分：`plugin_kernel.dart` 957→718 行；声明数据类拆至 `plugin_kernel_models.dart`，声明式插件适配拆至 `plugin_kernel_declarative.dart`。- [x] 更新页拆分：`update_page.dart` 869→375 行，拆出 `update_widgets.dart`（约497行：Hero、更新说明、决策、来源选择、按钮、状态条、说明卡片等展示组件）。- [x] Repository 数据摘要拆分：`repository.dart` 763→690 行，`MergeReport/AcademicStats/SessionConflict` 拆至 `repository_summaries.dart`（76行）。- [x] AppState UI 偏好 getters 拆分：`showLocation/showDivider/cardOpacity`、课表布局、交互、通知、实时活动/沉浸等 getter 迁入 `app_state_ui_getters_part.dart` extension；AppState 1759→1633 行。- [x] AppState 生命周期拆分：初始化、提醒重排/状态刷新、前台恢复、创建/打开保险库、锁定、启动迁移与 busy 切换迁入 `app_state_lifecycle_part.dart` extension；AppState 1633→1338行。- [x] TimetablePage 交互拆分：课程详情/考试详情/快速菜单/时段定位等方法迁入 `timetable/timetable_interactions_part.dart` extension；TimetablePage 1202→962 行。- [x] AppState 设置/备份迁移拆分：updateSettings、更新偏好、周末/手动周设置、导出备份/迁移字节、预览/导入迁移、导入备份、销毁保险库与 clearStatus 迁入 `app_state_backup_part.dart` extension；AppState 1338→1173 行。- [x] DeclarativeFlow 辅助函数拆分：`declarative_flow.dart` 1221→1126 行，模板校验/变量解析/提取/表格解析/字符串处理等 helper 拆至 `declarative_flow_helpers.dart`（97行）；步骤类此前已拆 `declarative_flow_steps.dart`。- [x] AppState 调课业务拆分：`adjustSession`、`removeAdjustment`、`restoreAdjustmentHistory` 迁入 `app_state_adjustments_part.dart` extension；AppState 1173→948 行。- [x] DebugPage 与 AppSettings 再拆分：`debug_page.dart`... (line truncated to 2000 chars)- [x] AppState 学分统计 getters 拆分：`planRequirements/hasPlan/earnedCredit/planTotalCredit/extraCredit/earnedRequiredCredit/earnedElectiveCredit/planRequiredCredit/planElectiveCredit/remainingCredit` 迁入 `app_state_academic_getters_part.dart` extension；`planCourses` 保留真实类成员以维持测试覆写；AppState 761→697行。
+每轮完成后提交并 `git push origin main`（GitHub + AtomGit 双远端）。- [x] Models 巨型文件拆分：`models.dart` 1250→672 行，把成绩/考试拆到 `models_academic.dart`（258行），把学籍/培养方案/日历事件拆到 `models_planning_calendar.dart`（325行）；通过 part 共享库内私有引用，所有既有 `models.dart` 导入不变。- [x] Theme 巨型文件拆分：`theme.dart` 1122→689 行；课程色板 `coursePalette/CoursePalette/CourseColors` 及亮暗板拆到 `theme_course_colors.dart`（334行），四种页面转场 Builder 拆到 `theme_transitions.dart`（104行）；part of 保持库内私有协作。- [x] 进一步拆分三个巨型文件：`notification_page.dart` 981→594 行（组件到 `notification_widgets.dart`）；`timetable_style_sheet.dart` 927→302 行（控件到 `timetable_style_controls.dart`）；`declarative_flow.dart` 1629→1221 行（流程步骤模型到 `declarative_flow_steps.dart`）。- [x] PluginKernel 拆分：`plugin_kernel.dart` 957→718 行；声明数据类拆至 `plugin_kernel_models.dart`，声明式插件适配拆至 `plugin_kernel_declarative.dart`。- [x] 更新页拆分：`update_page.dart` 869→375 行，拆出 `update_widgets.dart`（约497行：Hero、更新说明、决策、来源选择、按钮、状态条、说明卡片等展示组件）。- [x] Repository 数据摘要拆分：`repository.dart` 763→690 行，`MergeReport/AcademicStats/SessionConflict` 拆至 `repository_summaries.dart`（76行）。- [x] AppState UI 偏好 getters 拆分：`showLocation/showDivider/cardOpacity`、课表布局、交互、通知、实时活动/沉浸等 getter 迁入 `app_state_ui_getters_part.dart` extension；AppState 1759→1633 行。- [x] AppState 生命周期拆分：初始化、提醒重排/状态刷新、前台恢复、创建/打开保险库、锁定、启动迁移与 busy 切换迁入 `app_state_lifecycle_part.dart` extension；AppState 1633→1338行。- [x] TimetablePage 交互拆分：课程详情/考试详情/快速菜单/时段定位等方法迁入 `timetable/timetable_interactions_part.dart` extension；TimetablePage 1202→962 行。- [x] AppState 设置/备份迁移拆分：updateSettings、更新偏好、周末/手动周设置、导出备份/迁移字节、预览/导入迁移、导入备份、销毁保险库与 clearStatus 迁入 `app_state_backup_part.dart` extension；AppState 1338→1173 行。- [x] DeclarativeFlow 辅助函数拆分：`declarative_flow.dart` 1221→1126 行，模板校验/变量解析/提取/表格解析/字符串处理等 helper 拆至 `declarative_flow_helpers.dart`（97行）；步骤类此前已拆 `declarative_flow_steps.dart`。- [x] AppState 调课业务拆分：`adjustSession`、`removeAdjustment`、`restoreAdjustmentHistory` 迁入 `app_state_adjustments_part.dart` extension；AppState 1173→948 行。- [x] DebugPage 与 AppSettings 再拆分：`debug_page.dart`... (line truncated to 2000 chars)
+
+## 第 60 轮验收快照（2026-12-23）
+
+### 已落地并可验证
+
+- 旧 AI 精灵球、旧 AI 设置页与本地模型运行时/下载存储/构建工具已退役；统一 AI 主导航只保留「本地规则 / BYOK 联网」两种模式并披露数据边界。
+- 本地规则通过同一 AgentToolRegistry 使用共享只读工具（今日/明天/后天课程与空档、冲突、近期考试、复习建议）与共享写工具（calendar.add_event、timetable.adjust_session）；BYOK 继续受 HostSecurityPipeline 约束。
+- 单条日程/调课写前可读 diff、宿主确认、拒绝不落盘、确认后可撤销；新增批量日历事务与一键安排复习，单次确认、单条历史、一次撤销。
+- Copilot 具备空闲/冲突/考试只读工具、BYOK 课表上下文（当前周/选中日/今日课程/今日空档/近期考试）、课程详情「问 AI 助手」与选中课程上下文。
+- 原生插件树已清理 browser 占位、update.source/install、appearance.immersive、debug.fetchCapture.directory；真实 browser 核心插件已接入，默认链接内置浏览器且右上角可切外部。
+- 系统 WebView：Android 系统 WebView、iOS/macOS WKWebView、Windows WebView2 已接入；Linux/HarmonyOS 暂降级外部打开，未伪装已嵌入。
+- 平台能力核对完成：Android 自有平台桥保留；iOS/HarmonyOS 提醒/系统日历/桌面组件按用户决定列为非阻塞缺口，不写未验证原生代码。
+- 巨型文件拆分：AppState 约2398→697行；TimetablePage 约1689→612行；declarative_flow 1629→488行（解析器另拆600行）；vault 1649→620行；theme 1122→约512行+md3；models 1250→672行；plugin_kernel 957→718行；notification_page 981→594行；timetable_style_sheet 927→302行；update_page 869→375行；repository 763→453行；并拆分多个 UI 组件/控制器 part。
+
+### 仍待后续（非本轮已宣称完成）
+
+- 将手动编辑与 AI 写操作完全收敛到一个显式 ScheduleCommand/ScheduleCommandBus 接口，补调课批量事务、自由自然语言改课/跨周修改与学习任务规划。
+- 课表页内持续可见的对话面板；本周课程/倒计时/学分等更多自然语言封装；可选天气/校历/通知/同步源插件。
+- AppState/TimetablePage 仍有进一步领域服务化空间（当前已显著瘦身）；ai_command 旧规则可继续按日期/时间/地点解析分片。
+- 真实设备/真实 BYOK 供应商与真实学校账号流程的验收仍按各自范围单独进行，不把合成测试当作真机或真实账号验证。
+
+### 本轮质量门
+
+- `flutter analyze --no-pub`：No issues found
+- `flutter test --no-pub`：567/567 passed
+- 工作区干净；本轮所有拆分提交已推送 GitHub 与 AtomGit。
