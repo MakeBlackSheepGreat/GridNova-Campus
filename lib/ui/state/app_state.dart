@@ -847,14 +847,11 @@ class AppState extends ChangeNotifier {
   static const localAdjustSource = 'local-adjust';
 
   // ── 安全写作环：最近编辑历史 / 撤销 / 重做 ─────────────────
-  static const int _maxEditHistory = 50;
-  final List<ScheduleEditEntry> _editUndoStack = [];
-  final List<ScheduleEditEntry> _editRedoStack = [];
+  final _editHistory = ScheduleEditHistoryStore();
 
-  List<ScheduleEditEntry> get recentEdits =>
-      List.unmodifiable(_editUndoStack.reversed);
-  bool get canUndoEdit => _editUndoStack.isNotEmpty;
-  bool get canRedoEdit => _editRedoStack.isNotEmpty;
+  List<ScheduleEditEntry> get recentEdits => _editHistory.recentEdits;
+  bool get canUndoEdit => _editHistory.canUndo;
+  bool get canRedoEdit => _editHistory.canRedo;
 
   void _recordEdit({
     required ScheduleEditKind kind,
@@ -862,21 +859,13 @@ class AppState extends ChangeNotifier {
     required String detail,
     required ScheduleEditSnapshot before,
     required ScheduleEditSnapshot after,
-  }) {
-    _editUndoStack.add(
-      ScheduleEditEntry(
-        id: 'edit-${DateTime.now().microsecondsSinceEpoch}',
-        kind: kind,
-        title: title,
-        detail: detail,
-        timestamp: DateTime.now(),
-        before: before,
-        after: after,
-      ),
-    );
-    if (_editUndoStack.length > _maxEditHistory) _editUndoStack.removeAt(0);
-    _editRedoStack.clear();
-  }
+  }) => _editHistory.record(
+    kind: kind,
+    title: title,
+    detail: detail,
+    before: before,
+    after: after,
+  );
 
   void _restoreEditSnapshot(ScheduleEditSnapshot snapshot) {
     final doc = _repository!.document;
@@ -917,27 +906,27 @@ class AppState extends ChangeNotifier {
   }
 
   Future<bool> undoLastEdit() async {
-    if (_editUndoStack.isEmpty) return false;
-    final entry = _editUndoStack.removeLast();
+    final entry = _editHistory.takeUndo();
+    if (entry == null) return false;
     final ok = await _applyEditSnapshot(entry.before);
     if (!ok) {
-      _editUndoStack.add(entry);
+      _editHistory.restoreUndo(entry);
       return false;
     }
-    _editRedoStack.add(entry);
+    _editHistory.pushRedo(entry);
     notifyListeners();
     return true;
   }
 
   Future<bool> redoLastEdit() async {
-    if (_editRedoStack.isEmpty) return false;
-    final entry = _editRedoStack.removeLast();
+    final entry = _editHistory.takeRedo();
+    if (entry == null) return false;
     final ok = await _applyEditSnapshot(entry.after);
     if (!ok) {
-      _editRedoStack.add(entry);
+      _editHistory.restoreRedo(entry);
       return false;
     }
-    _editUndoStack.add(entry);
+    _editHistory.pushUndo(entry);
     notifyListeners();
     return true;
   }

@@ -68,3 +68,43 @@ class ScheduleEditEntry {
   final ScheduleEditSnapshot before;
   final ScheduleEditSnapshot after;
 }
+
+/// 编辑历史的纯内存状态与栈操作，不依赖 AppState。
+class ScheduleEditHistoryStore {
+  static const int maxEntries = 50;
+  final List<ScheduleEditEntry> _undo = [];
+  final List<ScheduleEditEntry> _redo = [];
+
+  List<ScheduleEditEntry> get recentEdits => List.unmodifiable(_undo.reversed);
+  bool get canUndo => _undo.isNotEmpty;
+  bool get canRedo => _redo.isNotEmpty;
+
+  void record({
+    required ScheduleEditKind kind,
+    required String title,
+    required String detail,
+    required ScheduleEditSnapshot before,
+    required ScheduleEditSnapshot after,
+  }) {
+    _undo.add(
+      ScheduleEditEntry(
+        id: 'edit-${DateTime.now().microsecondsSinceEpoch}',
+        kind: kind,
+        title: title,
+        detail: detail,
+        timestamp: DateTime.now(),
+        before: before,
+        after: after,
+      ),
+    );
+    if (_undo.length > maxEntries) _undo.removeAt(0);
+    _redo.clear();
+  }
+
+  ScheduleEditEntry? takeUndo() => _undo.isEmpty ? null : _undo.removeLast();
+  ScheduleEditEntry? takeRedo() => _redo.isEmpty ? null : _redo.removeLast();
+  void restoreUndo(ScheduleEditEntry entry) => _undo.add(entry);
+  void restoreRedo(ScheduleEditEntry entry) => _redo.add(entry);
+  void pushRedo(ScheduleEditEntry entry) => _redo.add(entry);
+  void pushUndo(ScheduleEditEntry entry) => _undo.add(entry);
+}

@@ -265,4 +265,3 @@
 ## AI 时代课表基础体验改进路线图（2026-12-23）
 
 - 已建立 [AI_TIMETABLE_IMPROVEMENT.md](AI_TIMETABLE_IMPROVEMENT.md)：P0 统一 AI 主入口与模式披露；P1 预览/确认/撤销命令总线与操作历史；P2 课表 Copilot 上下文与规划能力；P3 清理幽灵原生插件、拆分 AppState/TimetablePage、核对三端平台能力。
-| 2026-12-23 | P2 本地规则自然语言调课 | `tryLocalRulesCopilot` 新增「把周X的课程调到周Y第N-M节」解析：list_sessions 匹配唯一课程 → 共享 timetable.adjust_session（宿主确认、可撤销）；多候选提示更具体；新增测试通过 | 本地自然语言调课第一切片完成 |
