@@ -10,18 +10,35 @@ class TransportRequest {
     required this.url,
     required this.jsonBody,
     required this.sessionKey,
+    this.formBody,
+    this.headers = const {},
   });
 
   final String method;
   final Uri url;
   final Map<String, Object?>? jsonBody;
   final String sessionKey;
+
+  /// 宿主编码为 application/x-www-form-urlencoded；与 [jsonBody] 互斥。
+  final Map<String, String>? formBody;
+
+  /// 受控附加请求头（不含 Cookie/Host/Content-Length 等宿主保留头）。
+  final Map<String, String> headers;
 }
 
 class TransportResponse {
-  const TransportResponse({required this.status, required this.body});
+  const TransportResponse({
+    required this.status,
+    required this.body,
+    this.headers = const {},
+    this.finalUri,
+  });
   final int status;
   final String body;
+
+  /// 宿主清洗后的响应头（不得包含 Set-Cookie 等会话秘密）。
+  final Map<String, String> headers;
+  final Uri? finalUri;
 }
 
 /// 真实实现将由受控网络会话或已授权的浏览器读取器提供；探针注入合成站点。
@@ -46,12 +63,27 @@ class HostBroker {
     _trace.add(Map.unmodifiable({'type': type, ...fields}));
   }
 
+  static const _blockedHeaders = {
+    'host',
+    'content-length',
+    'connection',
+    'transfer-encoding',
+    'upgrade',
+    'cookie',
+    'set-cookie',
+    'proxy-authorization',
+    'proxy-connection',
+    'te',
+  };
+
   Future<TransportResponse> request({
     required String pluginId,
     required PluginCapability capability,
     required String method,
     required Uri url,
     Map<String, Object?>? jsonBody,
+    Map<String, String>? formBody,
+    Map<String, String> headers = const {},
   }) async {
     final String origin;
     try {
@@ -73,14 +105,30 @@ class HostBroker {
       throw const PluginFailure('PERMISSION_ORIGIN_DENIED', '目标源不在已授权范围');
     }
     if (!const {'GET', 'POST'}.contains(method) ||
-        (method == 'GET' && jsonBody != null)) {
+        (method == 'GET' && (jsonBody != null || formBody != null)) ||
+        (jsonBody != null && formBody != null)) {
       throw const PluginFailure('BROKER_REQUEST_INVALID', '代理请求方法或请求体无效');
+    }
+    for (final entry in headers.entries) {
+      final name = entry.key.toLowerCase();
+      if (name.isEmpty ||
+          name.length > 64 ||
+          _blockedHeaders.contains(name) ||
+          entry.key.contains('\r') ||
+          entry.key.contains('\n') ||
+          entry.value.contains('\r') ||
+          entry.value.contains('\n') ||
+          entry.value.length > 2048) {
+        throw const PluginFailure('BROKER_HEADER_INVALID', '代理请求头不在白名单或含非法字符');
+      }
     }
     return _transport.send(
       TransportRequest(
         method: method,
         url: url,
         jsonBody: jsonBody,
+        formBody: formBody,
+        headers: Map.unmodifiable(headers),
         sessionKey: '$pluginId#session',
       ),
     );

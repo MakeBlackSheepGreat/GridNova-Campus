@@ -1,0 +1,161 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gridnova_campus/plugins/runtime/host_broker.dart';
+import 'package:gridnova_campus/plugins/runtime/io_session_network_transport.dart';
+import 'package:gridnova_campus/plugins/runtime/plugin_manifest.dart';
+
+void main() {
+  late HttpServer server;
+  late IoSessionNetworkTransport transport;
+  final sawCookie = <String>[];
+  String? loginBody;
+  String? loginContentType;
+
+  setUp(() async {
+    sawCookie.clear();
+    loginBody = null;
+    loginContentType = null;
+    server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) async {
+      final path = request.uri.path;
+      final cookie = request.headers.value('cookie') ?? '';
+      if (path == '/login' && request.method == 'POST') {
+        loginBody = await utf8.decoder.bind(request).join();
+        loginContentType = request.headers.value('content-type');
+        request.response.statusCode = 302;
+        request.response.headers.set('location', '/home');
+        request.response.headers.add(
+          'set-cookie',
+          'sid=abc123; Path=/; HttpOnly; SameSite=Lax',
+        );
+      } else if (path == '/home') {
+        sawCookie.add(cookie);
+        if (cookie.contains('sid=abc123')) {
+          request.response.headers.contentType = ContentType.html;
+          request.response.headers.set('etag', 'v1');
+          request.response.write('hello-home');
+        } else {
+          request.response.statusCode = 403;
+          request.response.write('login required');
+        }
+      } else if (path == '/api/me') {
+        sawCookie.add(cookie);
+        if (cookie.contains('sid=abc123')) {
+          request.response.headers.contentType = ContentType.json;
+          request.response.write('{"user":"demo","count":2}');
+        } else {
+          request.response.statusCode = 403;
+          request.response.write('login required');
+        }
+      } else if (path == '/bad-redirect') {
+        request.response.statusCode = 302;
+        request.response.headers.set('location', 'ftp://example.invalid/x');
+      } else if (path == '/loop') {
+        request.response.statusCode = 302;
+        request.response.headers.set('location', '/loop');
+      } else {
+        request.response.statusCode = 404;
+      }
+      await request.response.close();
+    });
+    transport = IoSessionNetworkTransport(
+      allowInsecureLoopback: true,
+      timeout: const Duration(seconds: 4),
+      maxResponseBytes: 1024 * 1024,
+      maxRedirects: 2,
+    );
+  });
+
+  tearDown(() async {
+    transport.close();
+    await server.close(force: true);
+  });
+
+  test('真实回环会话：表单登录、Set-Cookie 留宿主、重定向跟随且按插件会话隔离', () async {
+    final base = 'http://127.0.0.1:${server.port}/';
+    final login = await transport.send(
+      TransportRequest(
+        method: 'POST',
+        url: Uri.parse('${base}login'),
+        jsonBody: null,
+        sessionKey: 'pluginA#session',
+        formBody: {'username': 'demo', 'password': 'p@ss'},
+        headers: {'X-Custom': 'yes'},
+      ),
+    );
+    expect(login.status, 200);
+    expect(login.body, 'hello-home');
+    expect(login.finalUri.toString(), '${base}home');
+    expect(login.headers['etag'], 'v1');
+    expect(login.headers.containsKey('set-cookie'), isFalse);
+    expect(login.headers.containsKey('location'), isFalse);
+    expect(login.body, isNot(contains('abc123')));
+    expect(loginContentType, contains('application/x-www-form-urlencoded'));
+    expect(loginBody, contains('username=demo'));
+    expect(loginBody, contains('password=p%40ss'));
+    expect(sawCookie.single, contains('sid=abc123'));
+
+    final me = await transport.send(
+      TransportRequest(
+        method: 'GET',
+        url: Uri.parse('${base}api/me'),
+        jsonBody: null,
+        sessionKey: 'pluginA#session',
+      ),
+    );
+    expect(me.status, 200);
+    expect(me.body, contains('demo'));
+    expect(sawCookie.last, contains('sid=abc123'));
+
+    final other = await transport.send(
+      TransportRequest(
+        method: 'GET',
+        url: Uri.parse('${base}api/me'),
+        jsonBody: null,
+        sessionKey: 'pluginB#session',
+      ),
+    );
+    expect(other.status, 403);
+    expect(sawCookie.last, isEmpty);
+  });
+
+  test('不安全重定向与超过上限的重定向被宿主会话拒绝', () async {
+    final base = 'http://127.0.0.1:${server.port}/';
+    await expectLater(
+      transport.send(
+        TransportRequest(
+          method: 'GET',
+          url: Uri.parse('${base}bad-redirect'),
+          jsonBody: null,
+          sessionKey: 's#session',
+        ),
+      ),
+      throwsA(
+        isA<PluginFailure>().having(
+          (e) => e.code,
+          'code',
+          'SESSION_TRANSPORT_UNSAFE_URL',
+        ),
+      ),
+    );
+    await expectLater(
+      transport.send(
+        TransportRequest(
+          method: 'GET',
+          url: Uri.parse('${base}loop'),
+          jsonBody: null,
+          sessionKey: 's#session',
+        ),
+      ),
+      throwsA(
+        isA<PluginFailure>().having(
+          (e) => e.code,
+          'code',
+          'SESSION_TRANSPORT_REDIRECT',
+        ),
+      ),
+    );
+  });
+}

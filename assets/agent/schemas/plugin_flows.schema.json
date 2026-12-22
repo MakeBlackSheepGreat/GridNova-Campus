@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "gridnova.plugin.flows.v1",
-  "title": "GridNova declarative plugin flows v1",
+  "$id": "gridnova.plugin.flows.v1-v2",
+  "title": "GridNova declarative plugin flows (schemaVersion 1/2)",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -10,7 +10,10 @@
   ],
   "properties": {
     "schemaVersion": {
-      "const": 1
+      "enum": [
+        1,
+        2
+      ]
     },
     "flows": {
       "type": "object",
@@ -57,10 +60,44 @@
                 "headers": {
                   "type": "object"
                 },
+                "form": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "json": {
+                  "type": "object"
+                },
                 "body": {
                   "type": "object"
                 },
-                "selector": {
+                "responseType": {
+                  "enum": [
+                    "json",
+                    "html",
+                    "text"
+                  ]
+                },
+                "saveAs": {
+                  "type": "string"
+                },
+                "saveStatusAs": {
+                  "type": "string"
+                },
+                "saveHeadersAs": {
+                  "type": "string"
+                },
+                "saveUrlAs": {
+                  "type": "string"
+                },
+                "tableSelector": {
+                  "type": "string"
+                },
+                "columns": {
+                  "type": "object"
+                },
+                "input": {
                   "type": "string"
                 }
               }
