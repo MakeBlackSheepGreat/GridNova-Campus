@@ -437,7 +437,7 @@ void main() {
       repo.upsertSource(
         const SourceAccount(
           id: 'jwglxt',
-          kind: SourceKind.jwglxt,
+          kind: 'jwglxt',
           label: '新教务',
           baseUrl: 'http://jwxt.swust.edu.cn',
         ),
@@ -445,7 +445,7 @@ void main() {
       repo.upsertSource(
         const SourceAccount(
           id: 'jwglxt',
-          kind: SourceKind.jwglxt,
+          kind: 'jwglxt',
           label: '新教务（改）',
           baseUrl: 'http://jwxt.swust.edu.cn',
         ),
@@ -459,7 +459,7 @@ void main() {
       repo.upsertSource(
         const SourceAccount(
           id: 'src1',
-          kind: SourceKind.jwglxt,
+          kind: 'jwglxt',
           label: 'x',
           baseUrl: 'http://a',
         ),
@@ -521,7 +521,7 @@ void main() {
       doc.sources.add(
         const SourceAccount(
           id: 's1',
-          kind: SourceKind.matrix,
+          kind: 'matrix',
           label: '老教务',
           baseUrl: 'https://matrix.dean.swust.edu.cn/acadmicManager/',
         ),
@@ -530,8 +530,8 @@ void main() {
       final back = VaultDocument.fromJson(doc.toJson());
       expect(back.courses.length, 1);
       expect(back.courses.first.credit, 4.5);
-      expect(back.sources.first.kind, SourceKind.matrix);
-      expect(back.sources.first.kind, SourceKind.matrix);
+      expect(back.sources.first.kind, 'matrix');
+      expect(back.sources.first.kind, 'matrix');
       expect(back.semesters.first.startDate, DateTime(2026, 9, 7));
     });
 

@@ -43,6 +43,30 @@ void main() {
       legacySettings.remove(addedLater);
     }
     legacy['settings'] = legacySettings;
+    // 旧版本由学校插件写入的培养方案 JSON 与来源配置：新核心不解析，但必须原样保留。
+    legacy['pdfPlan'] = {
+      'major': 'legacy-major',
+      'courses': [
+        {'name': '旧版计划课程', 'credit': 2.5},
+      ],
+    };
+    legacy['sources'] = [
+      {
+        'id': 'legacy-src',
+        'kind': 'legacy-kind',
+        'label': '旧版来源',
+        'baseUrl': 'https://legacy.invalid',
+        'enabled': true,
+        'status': 'success',
+        'lastSyncAt': '2026-12-01T08:00:00.000',
+      },
+    ];
+    legacy['campus'] = {
+      'phone': '13800138000',
+      'cookies': [
+        {'name': 'legacy-cookie', 'value': 'keep-in-encrypted-vault'},
+      ],
+    };
 
     final sealed = await crypto.seal(utf8.encode(jsonEncode(legacy)), master);
     final vaultFile = File('${directory.path}/${Vault.fileName}');
@@ -64,6 +88,10 @@ void main() {
     expect(opened.document!.settings.toJson()['independentReminders'], isTrue);
     expect(opened.document!.settings.autoCheckUpdates, isTrue);
     expect(opened.document!.settings.updateSource, 'auto');
+    expect(opened.document!.pdfPlan, legacy['pdfPlan']);
+    expect(opened.document!.sources.single.kind, 'legacy-kind');
+    expect(opened.document!.sources.single.label, '旧版来源');
+    expect(opened.document!.campus.phone, '13800138000');
 
     // 新版本在旧文档上保存新增的插件开关；不得改变密钥、课程或已有设置。
     final upgraded = vault.document!.settings.copyWith(
@@ -88,6 +116,9 @@ void main() {
       'plugin.appearance.glass.enabled': false,
     });
     expect(again.document!.settings.toJson()['independentReminders'], isTrue);
+    expect(again.document!.pdfPlan, legacy['pdfPlan']);
+    expect(again.document!.sources.single.kind, 'legacy-kind');
+    expect(again.document!.campus.phone, '13800138000');
     final plain = reopened.exportPlaintextText();
     expect(plain, isNotEmpty);
     final parsed = VaultDocument.parseBackup(plain!);

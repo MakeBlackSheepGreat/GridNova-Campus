@@ -68,7 +68,7 @@ class SettingsPage extends StatelessWidget {
           ],
         ),
 
-        // 默认纯核心不展示账号/学籍/教务同步入口；这些能力由第三方校本插件提供。
+        // 默认纯核心只展示通用个人能力；扩展入口由第三方插件提供。
 
         // 学期配置（当前学期/开学日期/总周数/当前周）已移到
         // 课表页设置里——它直接决定课表怎么排，和课表是一体的。
@@ -86,7 +86,7 @@ class SettingsPage extends StatelessWidget {
         const SectionLabel('外观与交互'),
         _Card(children: [const PluginSettingsEntries(section: 'appearance')]),
 
-        // ── 学习组织：培养方案/提醒入口由插件贡献，业务仍待迁移 ──
+        // ── 学习组织：提醒入口由插件贡献 ──
         const SectionLabel('课表与通知'),
         _Card(
           children: [const PluginSettingsEntries(section: 'studyOrganizer')],
@@ -397,7 +397,7 @@ class SettingsPage extends StatelessWidget {
     if (confirm != true || !context.mounted) return;
     final imported = await state.importMigrationBytes(bytes, password);
     if (context.mounted) {
-      _toast(context, imported ? '迁移数据已恢复，请重新登录同步教务' : '恢复失败，本机数据保持不变');
+      _toast(context, imported ? '迁移数据已恢复' : '恢复失败，本机数据保持不变');
     }
   }
 

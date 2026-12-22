@@ -45,7 +45,7 @@ class CourseDetailSheet extends StatelessWidget {
 
   /// 「这节是从哪调来的」文案，例如「原为周三第 3-4 节」。
   ///
-  /// 调课记录和原记录长得一模一样，不标出来用户会以为教务系统
+  /// 调课记录和原记录长得一模一样，不标出来用户会以为是原始安排
   /// 就是这么排的，改回去过之后也很难确认自己改对了没有。
   final String? originHint;
   final String? displayName;
@@ -145,7 +145,7 @@ class CourseDetailSheet extends StatelessWidget {
                         ),
                         if (displayName?.trim().isNotEmpty == true &&
                             displayName!.trim() != course.name.trim())
-                          Text('教务名称：${course.name}', style: AppTheme.caption),
+                          Text('课程名称：${course.name}', style: AppTheme.caption),
                         // 实验课：课程名下面单独一行显示本次的实验项目。
                         // 同一个「大学物理实验A1」每周做不同实验，只看课程名分不清。
                         if (topic != null) ...[
@@ -331,7 +331,7 @@ class CourseDetailSheet extends StatelessWidget {
 
               const SizedBox(height: 12),
               Text(
-                '数据来自本地同步，可能与教务系统存在时间差',
+                '数据来自本地保存，可能与来源系统存在时间差',
                 textAlign: TextAlign.center,
                 style: AppTheme.caption.copyWith(
                   color: AppTheme.textTertiary,

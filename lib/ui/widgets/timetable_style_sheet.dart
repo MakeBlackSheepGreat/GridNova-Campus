@@ -286,7 +286,7 @@ class _TimetableStyleSheet extends StatelessWidget {
               _SwitchRow(
                 icon: Icons.filter_alt_outlined,
                 title: '只显示自定义课程',
-                subtitle: '暂时隐藏教务同步来的课程，便于核对手动添加的安排',
+                subtitle: '暂时隐藏外部导入的课程，便于核对手动添加的安排',
                 value: state.showCustomCoursesOnly,
                 onChanged: (v) =>
                     state.updateAppearance(showCustomCoursesOnly: v),

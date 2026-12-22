@@ -2,6 +2,8 @@
 
 > 扫描基线：`main`（0bd50dc 与远端同步后）；统一插件仓库 `GridNova-Campus-SWUST-Plugins` 提交 `24597b1`。
 >
+> **第5轮进展（2026-12-22，完成）**：`models.dart` 移除含学校名称与域名的 `SourceKind` 枚举，`SourceAccount.kind` 改为原始字符串保留；`net/session.dart` 归档至 `sources/swust-auth/session.dart`，调试记录器移除会话挂勾/导出；关于对话框、欢迎页、课程详情/列表、考试详情、设置提示、AI 设置、主题/日历 UID 等文案中性化。旧保险库 `pdfPlan` 原始 JSON、旧 `sources/campus` 字段新增回归并原样 round-trip。`flutter analyze` 无问题、`flutter test` **516/516** 通过。仅插件市场默认发现 URL 仍包含统一插件仓库标识（分发配置例外，已在 PRODUCT_EDITION 说明）。
+>
 > **第4轮进展（2026-12-22）**：`auth/unified_auth|user_agents`、`net/rsa`、`fetch/aexp|jwglxt|matrix|calendar_fetcher|plan_links|plan_pdf|generic_parser|registry`、`school/degree_courses`、`sync/sync_engine`、`ui/widgets/captcha_dialog|sync_changes_sheet` 已迁入插件仓库 `sources/` 并从主干删除；对应 11 个旧测试文件归档。`AppState` 移除整套认证/数据源/同步/培养方案PDF方法、默认来源预置与自动同步调度；`fetch/adapter.dart` 收缩为唯一通用 `FetchBundle` 契约；`VaultDocument.pdfPlan` 改为原始 JSON 保留以兼容旧数据；调试页移除会话导出。`flutter analyze` 无问题，`flutter test` **516/516** 通过。
 >
 > **第3轮进展（2026-12-22）**：移除 UI 层残留的校本认证/同步入口：`settings_page.dart` 不再订阅学籍/登录/同步状态；`home_page.dart` 删除同步进度条；`timetable_page.dart` 删除登录态空态、数据源管理/立即同步分支与对应方法、导入。分析无问题，测试 624/624 通过（数量未变，全部为通用核心用例）。

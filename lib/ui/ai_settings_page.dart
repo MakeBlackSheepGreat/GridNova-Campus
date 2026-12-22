@@ -508,7 +508,7 @@ class _OrbCard extends StatelessWidget {
                       const SizedBox(height: 3),
                       Text(
                         '底栏中间那颗球。关掉后底栏变成四格，'
-                        '「新建日程」仍然可以在校历页里用。',
+                        '「新建日程」仍然可以在日程页里用。',
                         style: AppTheme.caption.copyWith(
                           fontSize: 10.5,
                           height: 1.45,
@@ -650,7 +650,7 @@ class _CapabilityCard extends StatelessWidget {
       ('提前提醒', '「提前半小时提醒我」'),
     ];
     const cannot = [
-      ('改日程', '暂不支持修改，请到校历页手动编辑'),
+      ('改日程', '暂不支持修改，请到日程页手动编辑'),
       ('模糊时间', '「待会儿」「有空的时候」会反问你几点'),
       ('闲聊', '不是日程的话会直接说没听懂'),
     ];

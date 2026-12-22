@@ -33,7 +33,7 @@ const List<Color> coursePalette = [
 /// 每套是一组 12 色的课程色板。切换后课表里所有课程的颜色
 /// 按同样的散列规则重新取值，观感整体改变但不打乱课程区分度。
 ///
-/// 命名刻意避开常见课程表 App 的叫法，用西科大校园里的意象。
+/// 命名取自通用自然色彩意象，不绑定具体学校。
 enum CoursePalette {
   /// 默认：明亮、区分度高。
   standard('标准', [
@@ -67,7 +67,7 @@ enum CoursePalette {
     Color(0xFF545298),
   ]),
 
-  /// 涪江：蓝青系，取自流经学校的涪江。
+  /// 涪江：蓝青系，取自江水与雾气的冷色调。
   fujiang('涪江', [
     Color(0xFF3A7CA8),
     Color(0xFF4A9EB8),
@@ -83,7 +83,7 @@ enum CoursePalette {
     Color(0xFF2F7A9E),
   ]),
 
-  /// 银杏：秋日银杏的黄绿系，学校主干道两侧都是。
+  /// 银杏：秋日银杏的黄绿系。
   ginkgo('银杏', [
     Color(0xFFD9B84A),
     Color(0xFFC89B3C),

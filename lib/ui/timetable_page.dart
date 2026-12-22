@@ -4,7 +4,7 @@
 ///   * 用 Stack 绝对定位而不是 Table，课程块可以自然跨节、跨半天；
 ///   * 左侧节次列固定，右侧按天横向滚动，手机上能一眼看到 3~4 天；
 ///   * 上午/下午/晚上之间留出分带间隙，视觉上把 10 节切成三段，
-///     符合 SWUST「五讲次、每讲次两节」的实际节奏。
+///     默认按常见的 12 节、每节 45 分钟网格排布，可在设置中调整。
 library;
 
 import 'dart:async';
@@ -1031,8 +1031,7 @@ class _TimetablePageState extends State<TimetablePage>
                 _openDetail(context, state, course, session);
               },
             ),
-            // 调课：群反馈 #22。教务系统的临时调课常常只发在班级群里，
-            // 教务系统查不到，所以让用户自己记下来。
+            // 本地调课：记录临时改期、换教室等个人调整。
             _QuickAction(
               icon: Icons.edit_calendar_rounded,
               label: '调整本次课（调课）',
@@ -1132,7 +1131,7 @@ class _TimetablePageState extends State<TimetablePage>
           state.selectWeek(w);
         },
         // 调课记录要和普通格子区分开：用户改过之后得能一眼看出来，
-        // 否则分不清「教务这么排的」和「我自己调的」。
+        // 否则分不清「导入的原始安排」和「本地手动调整」。
         originHint: _originHint(state, session),
         onEditAlias: () async {
           final controller = TextEditingController(
@@ -1150,7 +1149,7 @@ class _TimetablePageState extends State<TimetablePage>
                 maxLength: 24,
                 decoration: const InputDecoration(
                   labelText: '简称',
-                  hintText: '留空可恢复教务名称',
+                  hintText: '留空可恢复原课程名称',
                 ),
               ),
               actions: [

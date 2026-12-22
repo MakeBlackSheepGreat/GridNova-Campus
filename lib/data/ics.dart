@@ -94,7 +94,7 @@ List<IcsEvent> expandTimetable({
       final uid =
           '${course.id}-${s.weekday}-${s.startSlot}-${s.endSlot}-'
           '${day.year}${day.month.toString().padLeft(2, '0')}'
-          '${day.day.toString().padLeft(2, '0')}@swust.black';
+          '${day.day.toString().padLeft(2, '0')}@gridnova.local';
       if (!seen.add(uid)) continue;
 
       out.add(

@@ -1,6 +1,6 @@
 /// 自定义课程编辑弹窗。
 ///
-/// 用于添加教务系统里没有的课程（补课、旁听、个人安排）。
+/// 用于手动添加个人课程（补课、旁听、个人安排）。
 /// 添加后与同步来的课程一起显示在课表上，但标为「自定义」，
 /// 且不会被任何一次同步清掉。
 library;
@@ -139,7 +139,7 @@ class _CustomCourseSheetState extends State<_CustomCourseSheet> {
             Text('添加自定义课程', style: AppTheme.title.copyWith(fontSize: 18)),
             const SizedBox(height: 4),
             Text(
-              '教务系统里没有的课（补课、旁听、个人安排）可以手动加。'
+              '补课、旁听、个人安排等课程可以手动添加。'
               '同步不会删掉它们。',
               style: AppTheme.caption.copyWith(
                 fontSize: 11,

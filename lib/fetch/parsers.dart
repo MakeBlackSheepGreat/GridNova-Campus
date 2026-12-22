@@ -181,7 +181,7 @@ class ParsedCell {
 
 /// 从 `kbcontent` 类格子里解析课程信息。
 ///
-/// 正方 jwglxt 的典型结构：
+/// 常见的教务表格结构示例：
 /// ```html
 /// <div class="kbcontent1">
 ///   高等数学A<br>

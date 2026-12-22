@@ -32,7 +32,6 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
-import '../net/session.dart';
 import '../plugins/app_plugins.dart';
 
 /// 单次记录的元信息。
@@ -105,21 +104,6 @@ class DebugRecorder {
     }
   }
 
-  /// 把会话钩子挂到 HTTP 会话上。
-  static void attach(AcademicSession session) {
-    if (!enabled) return;
-    session.onResponse = (url, status, body, headers) {
-      // 忽略二进制与超小响应，保留有价值的 HTML/JSON。
-      final ct = headers['content-type'] ?? '';
-      if (ct.startsWith('image/') ||
-          ct.startsWith('audio/') ||
-          ct.startsWith('video/')) {
-        return;
-      }
-      recordHttp(url, status, body, headers);
-    };
-  }
-
   /// 记录一次 HTTP 响应。
   static Future<void> recordHttp(
     Uri url,
@@ -175,47 +159,6 @@ class DebugRecorder {
       if (!_controller.isClosed) _controller.add(entry);
     } catch (_) {
       // 记录失败绝不影响业务流程。
-    }
-  }
-
-  /// 导出一份人类可读的会话摘要（含 Cookie，用于真机对联调）。
-  static Future<File?> dumpSession(
-    CookieJar jar, {
-    String tag = 'session',
-    Map<String, Object?>? extra,
-  }) async {
-    if (!enabled || _dir == null) return null;
-    try {
-      final buffer = StringBuffer()
-        ..writeln('# $tag')
-        ..writeln('# TIME: ${DateTime.now().toIso8601String()}')
-        ..writeln()
-        ..writeln('## Cookies (${jar.all.length})');
-      for (final c in jar.all) {
-        final exp = c.expires == null
-            ? 'session'
-            : c.expires!.toIso8601String();
-        buffer.writeln(
-          '- ${c.domain}${c.path}  ${c.name} = ${c.value}   [expires=$exp]',
-        );
-      }
-      if (extra != null) {
-        buffer
-          ..writeln()
-          ..writeln('## Extra')
-          ..writeln(const JsonEncoder.withIndent('  ').convert(extra));
-      }
-      final stamp = DateTime.now()
-          .toIso8601String()
-          .replaceAll(':', '-')
-          .substring(0, 19);
-      final file = File(
-        '${_dir!.path}${Platform.pathSeparator}000_${stamp}_$tag.txt',
-      );
-      await file.writeAsString(buffer.toString(), flush: true);
-      return file;
-    } catch (_) {
-      return null;
     }
   }
 

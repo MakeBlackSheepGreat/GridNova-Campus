@@ -166,7 +166,7 @@ void main() {
       doc.sources.add(
         const SourceAccount(
           id: 'jwglxt',
-          kind: SourceKind.jwglxt,
+          kind: 'jwglxt',
           label: '新教务系统',
           baseUrl: 'http://jwxt.swust.edu.cn',
         ),

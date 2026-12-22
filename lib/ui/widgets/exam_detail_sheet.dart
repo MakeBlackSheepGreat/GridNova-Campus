@@ -149,7 +149,7 @@ class ExamDetailSheet extends StatelessWidget {
                 const SizedBox(width: 9),
                 Expanded(
                   child: Text(
-                    '考试安排以教务系统为准。如有变动，重新同步一次即可更新。',
+                    '考试安排请以来源为准；通过外部插件导入的内容可在来源更新后重新导入。',
                     style: AppTheme.caption.copyWith(
                       fontSize: 11,
                       height: 1.6,

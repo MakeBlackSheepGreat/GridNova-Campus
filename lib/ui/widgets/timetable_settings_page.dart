@@ -188,9 +188,7 @@ class _SettingsBody extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  '教务同步来的课程只能查看，不能修改——'
-                  '改了下次同步也会被覆盖。'
-                  '需要更正请在教务系统里改，然后重新同步。',
+                  '外部导入的课程只能查看，需要更正时请在来源中修改后重新导入。',
                   style: AppTheme.caption.copyWith(
                     fontSize: 11,
                     height: 1.65,

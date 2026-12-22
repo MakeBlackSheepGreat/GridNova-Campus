@@ -8,40 +8,6 @@ library;
 
 import 'dart:convert';
 
-// ─────────────────────────────────────────────────────────────
-// 教务系统类型
-// ─────────────────────────────────────────────────────────────
-
-/// 已适配的教务系统种类。
-enum SourceKind {
-  /// 正方新版教务（jwglxt）——西南科技大学「新教务系统 / 本研一体化管理平台」。
-  jwglxt('新教务系统', '正方 jwglxt · 本研一体化管理平台', 'https://jwxt.swust.edu.cn'),
-
-  /// 矩阵教务（ColdFusion）——西南科技大学「老教务系统（查询）」。
-  matrix(
-    '老教务系统',
-    '矩阵教务 · ColdFusion',
-    'https://matrix.dean.swust.edu.cn/acadmicManager/',
-  ),
-
-  /// 正方实践教学综合管理系统（AEXP，中新天达）——「实验教务系统」。
-  aexp('实验教务系统', '正方 AEXP · 实践教学综合管理', 'https://sjjx.dean.swust.edu.cn/swust/');
-
-  const SourceKind(this.label, this.description, this.defaultBaseUrl);
-
-  final String label;
-  final String description;
-  final String defaultBaseUrl;
-
-  /// 该系统是否承载课表数据。
-  bool get providesTimetable => this != SourceKind.aexp;
-
-  static SourceKind fromName(String name) => SourceKind.values.firstWhere(
-    (e) => e.name == name,
-    orElse: () => SourceKind.jwglxt,
-  );
-}
-
 /// 同步状态。
 enum SyncStatus {
   never('未同步'),
@@ -98,11 +64,8 @@ class Provenance {
 // 数据源账号
 // ─────────────────────────────────────────────────────────────
 
-/// 一个数据源（某个教务系统）。
-///
-/// 注意这里**没有账号密码**：学校四套教务系统都只认统一身份认证，
-/// 凭据统一保存在 [CampusAccount] 里，一次登录即可进入全部系统。
-/// 数据源只描述「要抓哪个系统、从哪里抓」。
+/// 旧版数据源配置的兼容记录；默认核心不再把 `kind` 解释为任何学校系统。
+/// 保留原始字符串、标签、地址与同步时间，升级/导出时原样写回。
 class SourceAccount {
   const SourceAccount({
     required this.id,
@@ -116,9 +79,11 @@ class SourceAccount {
   });
 
   final String id;
-  final SourceKind kind;
 
-  /// 用户可见名称（默认取 [SourceKind.label]）。
+  /// 旧版记录里的原始来源类型字符串，只作数据保留，不触发任何抓取。
+  final String kind;
+
+  /// 旧版展示名称。
   final String label;
 
   /// 系统根地址，允许用户改成镜像/新域名。
@@ -152,7 +117,7 @@ class SourceAccount {
 
   Map<String, dynamic> toJson() => {
     'id': id,
-    'kind': kind.name,
+    'kind': kind,
     'label': label,
     'baseUrl': baseUrl,
     'enabled': enabled,
@@ -163,8 +128,8 @@ class SourceAccount {
 
   factory SourceAccount.fromJson(Map<String, dynamic> json) => SourceAccount(
     id: json['id'] as String,
-    kind: SourceKind.fromName(json['kind'] as String? ?? 'jwglxt'),
-    label: json['label'] as String? ?? '教务系统',
+    kind: json['kind'] as String? ?? '',
+    label: json['label'] as String? ?? '数据源',
     baseUrl: json['baseUrl'] as String? ?? '',
     enabled: json['enabled'] as bool? ?? true,
     status: SyncStatus.fromName(json['status'] as String? ?? 'never'),
@@ -173,13 +138,10 @@ class SourceAccount {
   );
 }
 
-/// 校园统一身份。
+/// 旧版账号/会话字段的兼容数据模型。
 ///
-/// 学校所有业务系统（新老教务、实验教务、一站式大厅）共用一套统一身份认证，
-/// 所以整份保险库里只需要保存**一个手机号 + 一份会话 Cookie**。
-///
-/// [cookies] 是登录成功后 CAS 与各业务系统下发的全部 Cookie。
-/// 有了它，在有效期内访问任何校内系统都不需要再次登录。
+/// 默认核心不再创建、刷新或使用这些会话；只为旧保险库保留原字段，
+/// 并在加密迁移时清除凭据。新版本保存时仍原样写回非敏感元数据。
 class CampusAccount {
   const CampusAccount({
     this.phone = '',

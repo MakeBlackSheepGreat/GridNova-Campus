@@ -164,7 +164,7 @@ class _AddTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '教务系统里没有的课，手动加进课表',
+                    '自行添加补课、旁听或个人安排',
                     style: AppTheme.caption.copyWith(
                       fontSize: 10.5,
                       color: AppTheme.textTertiary,
@@ -438,8 +438,8 @@ class _CourseDetail extends StatelessWidget {
                   child: Text(
                     isCustom
                         ? '这是自定义课程，可以在列表中删除。'
-                        : '这门课来自教务系统同步，只能查看不能修改。'
-                              '如需更正，请在教务系统修改后重新同步。',
+                        : '这门课来自外部导入或同步，只能查看。'
+                              '如需更正，请在来源中修改后重新导入。',
                     style: AppTheme.caption.copyWith(
                       fontSize: 11,
                       height: 1.6,

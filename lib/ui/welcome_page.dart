@@ -88,7 +88,7 @@ class _WelcomePageState extends State<WelcomePage> {
               const _Point(
                 icon: Icons.edit_calendar_outlined,
                 title: '无需登录也能用',
-                body: '可直接添加自定义课程；登录教务账号后可自动同步。',
+                body: '可直接添加自定义课程；如需扩展能力，可在插件商店安装可选插件。',
               ),
               const _Point(
                 icon: Icons.phonelink_lock_rounded,
