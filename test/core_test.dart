@@ -5,7 +5,6 @@ import 'package:gridnova_campus/data/repository.dart';
 import 'package:gridnova_campus/fetch/adapter.dart';
 import 'package:gridnova_campus/data/vault.dart';
 import 'package:gridnova_campus/fetch/parsers.dart';
-import 'package:gridnova_campus/sync/sync_engine.dart';
 
 void main() {
   group('SWUST 作息时间', () {
@@ -226,48 +225,6 @@ void main() {
 
     test('分隔符避免拼接歧义', () {
       expect(stableId(['ab', 'c']), isNot(stableId(['a', 'bc'])));
-    });
-  });
-
-  group('同步结果汇总', () {
-    SourceSyncResult fail(String msg, {bool needsLogin = false}) =>
-        SourceSyncResult(
-          sourceId: 'x',
-          sourceLabel: '测试',
-          ok: false,
-          message: msg,
-          needsLogin: needsLogin,
-        );
-
-    test('全部因网络不可达失败时，提示指向校园网而非重新登录', () {
-      final o = SyncOutcome([
-        fail('连不上学校服务器，请确认已连接校园网或开启 atrust'),
-        fail('连不上学校服务器，请确认已连接校园网或开启 atrust'),
-      ]);
-      expect(o.offline, isTrue);
-      expect(o.summary, contains('校园网'));
-      expect(o.summary, isNot(contains('重新验证手机号')));
-    });
-
-    test('会话过期时提示重新验证手机号', () {
-      final o = SyncOutcome([fail('登录状态已失效', needsLogin: true)]);
-      expect(o.offline, isFalse);
-      expect(o.needsLogin, isTrue);
-      expect(o.summary, contains('重新验证手机号'));
-    });
-
-    test('部分成功时给出比例', () {
-      final o = SyncOutcome([
-        const SourceSyncResult(
-          sourceId: 'a',
-          sourceLabel: 'A',
-          ok: true,
-          recordCount: 10,
-        ),
-        fail('超时'),
-      ]);
-      expect(o.offline, isFalse);
-      expect(o.summary, contains('1/2'));
     });
   });
 

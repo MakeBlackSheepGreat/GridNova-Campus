@@ -43,7 +43,7 @@ Future<void> restoreBackup(BuildContext context, AppState state) async {
       !identical(browsing, state.browsing)) {
     return;
   }
-  if (state.busy || state.syncing) {
+  if (state.busy) {
     notify('正在处理本地数据，请稍后再恢复');
     return;
   }

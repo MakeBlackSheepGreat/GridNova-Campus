@@ -17,15 +17,8 @@ import '../../data/models.dart';
 import '../../data/repository.dart';
 import '../../mcp/calendar_mcp_server.dart';
 import '../../mcp/mcp_host.dart';
-import '../../school/degree_courses.dart';
-import '../../auth/unified_auth.dart';
-import '../../debug/debug_recorder.dart';
 import '../../data/vault.dart';
 import '../theme.dart';
-import '../../fetch/adapter.dart';
-import '../../fetch/registry.dart';
-import '../../net/session.dart';
-import '../../sync/sync_engine.dart';
 import '../../sync/reminder_service.dart';
 import '../../sync/calendar_sync.dart';
 import '../../data/schedule_resolver.dart';
@@ -99,10 +92,6 @@ class AppState extends ChangeNotifier {
   set _statusMessage(String? value) => _accountUi.statusMessage = value;
   int get _selectedWeek => _scheduleUi.selectedWeek;
   set _selectedWeek(int value) => _scheduleUi.selectedWeek = value;
-  SyncOutcome? get _lastSync => _syncUi.lastSync;
-  set _lastSync(SyncOutcome? value) => _syncUi.lastSync = value;
-  SyncProgress? get _syncProgress => _syncUi.progress;
-  set _syncProgress(SyncProgress? value) => _syncUi.progress = value;
   ReminderScheduleStatus get reminderScheduleStatus =>
       _reminderUi.scheduleStatus;
   set reminderScheduleStatus(ReminderScheduleStatus value) =>
@@ -113,10 +102,7 @@ class AppState extends ChangeNotifier {
   set _immersive(bool value) => _appearanceUi.immersive = value;
 
   Timer? _startupTimer;
-  Timer? _autoSyncTimer;
   Timer? _updateCheckTimer;
-  bool _silentSync = false;
-  bool get syncing => _syncProgress != null;
   int _openCount = 0;
   int get openCount => _openCount;
   Future<void>? _counterWrite;
@@ -180,11 +166,7 @@ class AppState extends ChangeNotifier {
       return; // 更新插件关闭或启动失败：不发起自动检查。
     }
     final current = _repository;
-    if (!allowed ||
-        current == null ||
-        !identical(current, repo) ||
-        busy ||
-        syncing) {
+    if (!allowed || current == null || !identical(current, repo) || busy) {
       return;
     }
     final settings = current.document.settings;
@@ -268,10 +250,6 @@ class AppState extends ChangeNotifier {
   bool _initialized = false;
   bool get initialized => _initialized;
 
-  /// 同步进度。
-  SyncOutcome? get lastSync => _lastSync;
-  SyncProgress? get syncProgress => _silentSync ? null : _syncProgress;
-
   Directory? _dataDir;
   Directory? get dataDir => _dataDir;
 
@@ -344,7 +322,6 @@ class AppState extends ChangeNotifier {
     _initialized = true;
     notifyListeners();
 
-    _scheduleWeeklySync();
     _scheduleUpdateCheck();
     _startupTimer = Timer(const Duration(seconds: 3), () {
       if (!_initialized) return;
@@ -411,36 +388,6 @@ class AppState extends ChangeNotifier {
     if (!_initialized) return;
     unawaited(_recordOpen());
     notifyListeners();
-    _scheduleWeeklySync();
-  }
-
-  /// 默认纯核心不自动登录或同步；只有已装载并授权的第三方校本插件可置为 true。
-  bool schoolSyncPluginInstalled = false;
-
-  void _scheduleWeeklySync() {
-    _autoSyncTimer?.cancel();
-    if (!schoolSyncPluginInstalled) return;
-    _autoSyncTimer = Timer(
-      const Duration(seconds: 3),
-      () => syncOnOpen(DateTime.now()),
-    );
-  }
-
-  static String weekMarker(DateTime date) {
-    final local = date.toLocal();
-    final monday = DateTime(
-      local.year,
-      local.month,
-      local.day - local.weekday + 1,
-    );
-    return monday.toIso8601String().substring(0, 10);
-  }
-
-  Future<void> syncOnOpen(DateTime now) async {
-    final repo = _repository;
-    if (repo == null || !isAuthenticated || busy || syncing) return;
-    if (repo.document.settings.lastAutoSyncWeek == weekMarker(now)) return;
-    await sync(scope: SyncScope.weekly, silent: true, openedAt: now);
   }
 
   Future<Directory> _resolveDir() async {
@@ -493,7 +440,7 @@ class AppState extends ChangeNotifier {
         }
       }
       _vaultState = VaultState.unlocked;
-      _seedDefaultSources();
+      _seedDefaultSemester();
       await _bindPluginFlags();
       await v.save();
       _selectedWeek = currentWeek;
@@ -519,7 +466,6 @@ class AppState extends ChangeNotifier {
         _vaultState = VaultState.unlocked;
         _ensureDefaults();
         await _bindPluginFlags();
-        _scheduleWeeklySync();
         _scheduleUpdateCheck();
         final sem = semester;
         _selectedWeek = sem != null && sem.id == browsing.semesterId
@@ -537,22 +483,19 @@ class AppState extends ChangeNotifier {
 
   void lock() {
     if (_vaultState != VaultState.unlocked) return;
-    _autoSyncTimer?.cancel();
     _updateCheckTimer?.cancel();
     browsing.semesterId = semester?.id;
     _vault?.lock();
     _vaultState = VaultState.locked;
     _repository = null;
-    _lastSync = null;
     _statusMessage = null;
     notifyListeners();
   }
 
-  /// 首次创建时预置四套教务系统，减少配置负担（默认全部关闭，等用户登录后再启用）。
-  void _seedDefaultSources() {
+  /// 首次创建时只建立一个中性当前学期；不预置任何学校数据源或账号。
+  void _seedDefaultSemester() {
     final repo = _repository;
     if (repo == null) return;
-    if (repo.document.sources.isNotEmpty) return;
 
     final now = DateTime.now();
     final year = now.month >= 8 ? now.year : now.year - 1;
@@ -568,13 +511,6 @@ class AppState extends ChangeNotifier {
       activeSemesterId: sem.id,
     );
     repo.invalidateIndex();
-
-    for (final kind in SourceKind.values) {
-      // 新教务（课表/成绩/考试）与实验教务（实验课表）默认打开，
-      // 老教务只作补充，默认关闭。
-      final on = kind == SourceKind.jwglxt || kind == SourceKind.aexp;
-      repo.upsertSource(defaultAccountFor(kind).copyWith(enabled: on));
-    }
   }
 
   /// 当前数据结构版本。
@@ -589,11 +525,6 @@ class AppState extends ChangeNotifier {
     if (repo == null) return false;
     if (repo.document.settings.migrationVersion >= _migrationVersion) {
       return false;
-    }
-    for (final kind in SourceKind.values) {
-      if (repo.document.sources.every((s) => s.kind != kind)) {
-        repo.upsertSource(defaultAccountFor(kind).copyWith(enabled: false));
-      }
     }
     repo.document.sources.removeWhere((s) => s.id.isEmpty);
 
@@ -642,29 +573,6 @@ class AppState extends ChangeNotifier {
       migrated = true;
     }
 
-    // 一次性清理历史遗留：老教务（matrix）早期也尝试过提供课表，
-    // 但那是通用表格解析器猜出来的，会把菜单、统计表误当成课程。
-    // 实验教务（aexp）不同——实验课只存在于它那里，必须保留。
-    const timetableOnlyKinds = {'jwglxt', 'aexp'};
-    final staleSourceIds = repo.document.sources
-        .where((s) => !timetableOnlyKinds.contains(s.kind.name))
-        .map((s) => s.id)
-        .toSet();
-    if (staleSourceIds.isNotEmpty) {
-      final removedSessions = repo.document.sessions
-          .where((s) => staleSourceIds.contains(s.provenance?.sourceId))
-          .length;
-      if (removedSessions > 0) {
-        repo.document.sessions.removeWhere(
-          (s) => staleSourceIds.contains(s.provenance?.sourceId),
-        );
-        repo.document.courses.removeWhere(
-          (c) => staleSourceIds.contains(c.provenance?.sourceId),
-        );
-        repo.invalidateIndex();
-        return true;
-      }
-    }
     // 标记迁移完成，下次启动直接跳过。
     if (!migrated) {
       repo.document.settings = repo.document.settings.copyWith(
@@ -1656,9 +1564,6 @@ class AppState extends ChangeNotifier {
 
   // ── 培养方案 / 学分统计 ──────────────────────────────
 
-  DegreeCoursePlan? get pdfPlan => repository?.document.pdfPlan;
-  String? get pdfPlanIssue => repository?.document.pdfPlanIssue;
-
   /// 培养方案里的全部课程（含未修的）。
   List<PlanCourse> get planCourses =>
       _repository?.document.planCourses ?? const [];
@@ -2061,420 +1966,6 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ── 统一身份认证 ────────────────────────────────────────
-
-  /// 校园统一身份（手机号 + 会话）。
-  CampusAccount get campus =>
-      _repository?.document.campus ?? const CampusAccount();
-
-  /// 默认学期、预置来源和本地日程都不能证明已同步过教务数据。
-  bool get recommendedFull {
-    final doc = repository?.document;
-    return doc == null ||
-        (doc.grades.isEmpty &&
-            !doc.exams.any((e) => !e.isCustom) &&
-            doc.planCourses.isEmpty &&
-            doc.planRequirements.isEmpty &&
-            !doc.sessions.any((s) => _fromAcademicSource(s.provenance)) &&
-            !doc.courses.any((c) => _fromAcademicSource(c.provenance)));
-  }
-
-  bool _fromAcademicSource(Provenance? origin) =>
-      origin != null &&
-      origin.sourceId != Repository.customSourceId &&
-      sources.any((source) => source.id == origin.sourceId);
-
-  DateTime? get lastSuccessfulSyncAt =>
-      repository?.document.lastSuccessfulSyncAt;
-
-  bool get isAuthenticated => campus.hasSession;
-
-  bool get needsReauthentication =>
-      campus.hasSession &&
-      (lastSync?.needsLogin == true ||
-          sources.any(
-            (source) =>
-                source.enabled && source.status == SyncStatus.authRequired,
-          ));
-
-  /// 上次认证时间。
-  DateTime? get lastAuthAt => campus.lastAuthAt;
-
-  /// 请求下发短信动态码。这会真的给该手机号发一条短信。
-  Future<SmsSendResult> sendSmsCode(String phone) async {
-    final session = AcademicSession();
-    DebugRecorder.attach(session);
-    try {
-      final auth = UnifiedAuthService(session: session);
-      final result = await auth.sendSmsCode(phone);
-      if (result.ok) {
-        _statusMessage = result.message ?? '动态码已发送';
-        notifyListeners();
-      }
-      return result;
-    } finally {
-      session.close();
-    }
-  }
-
-  /// 手机号 + 短信动态码登录。
-  ///
-  /// 成功后会话 Cookie 会保存进保险库，之后访问任何校内系统都不需要再登录。
-  Future<UnifiedAuthResult> loginWithSms({
-    required String phone,
-    required String code,
-  }) async {
-    final v = _vault;
-    final repo = _repository;
-    if (v == null || repo == null) {
-      return UnifiedAuthResult.failure('保险库未解锁');
-    }
-
-    if (busy || syncing) return UnifiedAuthResult.failure('正在同步，请稍后重试');
-    _busy = true;
-    _syncProgress = const SyncProgress(
-      sourceId: 'auth',
-      sourceLabel: '统一身份认证',
-      progress: 0,
-      message: '正在登录',
-    );
-    notifyListeners();
-
-    final session = AcademicSession();
-    DebugRecorder.attach(session);
-    try {
-      final auth = UnifiedAuthService(session: session);
-
-      // 用主教务系统的 service 完成认证；其余系统稍后按需换票据。
-      final result = await auth.loginWithSms(
-        phone: phone.trim(),
-        code: code.trim(),
-        service: CasServices.jwglxt,
-        onProgress: (p, m) {
-          _syncProgress = SyncProgress(
-            sourceId: 'auth',
-            sourceLabel: '统一身份认证',
-            progress: p,
-            message: m,
-          );
-          notifyListeners();
-        },
-      );
-
-      if (result.ok) {
-        if (!identical(v.document, repo.document)) {
-          return UnifiedAuthResult.failure('本地数据已切换，请重新登录');
-        }
-        if (repo.document.campus.phone != phone.trim()) {
-          repo.document.pdfPlan = null;
-          repo.document.pdfPlanIssue = null;
-        }
-        repo.document.campus = CampusAccount(
-          phone: phone.trim(),
-          cookies: session.jar.toJson(),
-          lastAuthAt: DateTime.now(),
-          smsAvailable: true,
-          rememberedServices: {
-            ...repo.document.campus.rememberedServices,
-            'jwglxt',
-          },
-        );
-        // 登录成功后默认启用新教务系统，用户立刻能看到课表。
-        final jwxt = repo.document.sources
-            .where((s) => s.kind == SourceKind.jwglxt)
-            .firstOrNull;
-        if (jwxt != null && !jwxt.enabled) {
-          repo.upsertSource(jwxt.copyWith(enabled: true, clearError: true));
-        }
-        await v.save();
-        _lastSync = null;
-        _statusMessage = '登录成功';
-        if (identical(v.document, repo.document)) {
-          _busy = false;
-          _syncProgress = null;
-          await syncAfterLogin();
-        }
-      } else {
-        _statusMessage = result.message;
-      }
-      return result;
-    } finally {
-      session.close();
-      _busy = false;
-      _syncProgress = null;
-      notifyListeners();
-    }
-  }
-
-  /// 校验现有会话是否还有效。无效时返回 false，界面应引导重新登录。
-  Future<bool> checkSession() async {
-    final repo = _repository;
-    if (repo == null || !repo.document.campus.hasSession) return false;
-    final session = SyncEngine.sessionFrom(repo.document.campus);
-    try {
-      final auth = UnifiedAuthService(session: session);
-      final ok = await auth.isSessionAlive(CasServices.jwglxt);
-      if (ok) {
-        repo.document.campus = repo.document.campus.copyWith(
-          cookies: session.jar.toJson(),
-        );
-        await _vault?.save();
-      }
-      return ok;
-    } finally {
-      session.close();
-    }
-  }
-
-  /// 退出统一身份认证并清除本地会话。
-  Future<void> signOut() async {
-    final repo = _repository;
-    if (repo == null) return;
-    final session = SyncEngine.sessionFrom(repo.document.campus);
-    try {
-      await UnifiedAuthService(session: session).logout();
-    } catch (_) {
-      // 最佳努力：服务端登出失败也要清本地会话，忽略。
-    }
-    session.close();
-    repo.document.campus = repo.document.campus.copyWith(clearSession: true);
-    await _vault?.save();
-    _lastSync = null;
-    _statusMessage = '已退出登录';
-    notifyListeners();
-  }
-
-  // ── 数据源 ──────────────────────────────────────────────
-
-  Future<void> saveSource(SourceAccount account) async {
-    final repo = _repository;
-    if (repo == null) return;
-    repo.upsertSource(account);
-    await _vault?.save();
-    notifyListeners();
-  }
-
-  Future<void> removeSource(String id) async {
-    final repo = _repository;
-    if (repo == null) return;
-    final source = repo.sourceById(id);
-    if (source == null) return;
-    final courses = repo.document.courses
-        .where((course) => course.provenance?.sourceId == id)
-        .toList();
-    final courseIds = courses.map((course) => course.id).toSet();
-    final sessions = repo.document.sessions
-        .where(
-          (session) =>
-              courseIds.contains(session.courseId) ||
-              session.provenance?.sourceId == id,
-        )
-        .toList();
-    repo.removeSource(id);
-    try {
-      await _vault?.save();
-    } catch (_) {
-      repo.document.sources.add(source);
-      repo.document.courses.addAll(courses);
-      repo.document.sessions.addAll(sessions);
-      repo.invalidateIndex();
-      _repository = Repository(repo.document);
-      notifyListeners();
-      return;
-    }
-    await rescheduleReminders();
-    await _refreshCalendar();
-    notifyListeners();
-  }
-
-  Future<void> toggleSource(String id, bool enabled) async {
-    final repo = _repository;
-    if (repo == null) return;
-    final s = repo.sourceById(id);
-    if (s == null) return;
-    repo.upsertSource(s.copyWith(enabled: enabled));
-    await _vault?.save();
-    notifyListeners();
-  }
-
-  /// 手动清理某数据源的抓取结果（保留账号配置）。
-  Future<void> clearSourceData(String id) async {
-    final repo = _repository;
-    if (repo == null) return;
-    final s = repo.sourceById(id);
-    if (s == null) return;
-    final courses = repo.document.courses
-        .where((course) => course.provenance?.sourceId == id)
-        .toList();
-    final courseIds = courses.map((course) => course.id).toSet();
-    final sessions = repo.document.sessions
-        .where(
-          (session) =>
-              courseIds.contains(session.courseId) ||
-              session.provenance?.sourceId == id,
-        )
-        .toList();
-    repo.removeSource(id);
-    repo.upsertSource(s);
-    try {
-      await _vault?.save();
-    } catch (_) {
-      repo.document.courses.addAll(courses);
-      repo.document.sessions.addAll(sessions);
-      repo.invalidateIndex();
-      _repository = Repository(repo.document);
-      notifyListeners();
-      return;
-    }
-    await rescheduleReminders();
-    await _refreshCalendar();
-    notifyListeners();
-  }
-
-  Future<SyncOutcome?> syncAfterLogin() => sync(
-    scope: recommendedFull ? SyncScope.full : SyncScope.weekly,
-    openedAt: DateTime.now(),
-  );
-
-  @protected
-  SyncEngine createSyncEngine(Vault vault) => SyncEngine(vault: vault);
-
-  /// 自动同步只占用并发锁，不向主界面发送进度和失败提示。
-  Future<SyncOutcome?> sync({
-    CaptchaPrompt? onCaptcha,
-    required SyncScope scope,
-    bool silent = false,
-    DateTime? openedAt,
-  }) async {
-    if (busy || syncing) return null;
-    final v = _vault;
-    final repo = _repository;
-    if (v == null || repo == null || !v.isUnlocked) {
-      if (!silent) {
-        _statusMessage = '保险库未解锁';
-        notifyListeners();
-      }
-      return null;
-    }
-    final doc = repo.document;
-    final now = openedAt ?? DateTime.now();
-    _silentSync = silent;
-    _syncProgress = const SyncProgress(
-      sourceId: '',
-      sourceLabel: '',
-      progress: 0,
-      message: '准备同步',
-    );
-    notifyListeners();
-    try {
-      if (openedAt != null) {
-        // 先记录本周尝试，断网或认证失效时不会在每次打开时重试。
-        doc.settings = doc.settings.copyWith(lastAutoSyncWeek: weekMarker(now));
-        try {
-          await v.save();
-        } catch (_) {
-          // 写入失败也继续首次全量，后续同步写入仍可保存标记。
-        }
-        if (!identical(v.document, doc)) return null;
-      }
-      final outcome = await createSyncEngine(v).syncAll(
-        semester: repo.semesterOf(now),
-        onCaptcha: silent ? null : onCaptcha,
-        scope: scope,
-        onProgress: silent
-            ? null
-            : (p) {
-                _syncProgress = p;
-                notifyListeners();
-              },
-      );
-      if (!identical(v.document, doc)) return null;
-      if (outcome.allOk &&
-          (scope == SyncScope.full || scope == SyncScope.weekly)) {
-        final previous = doc.lastSuccessfulSyncAt;
-        doc.lastSuccessfulSyncAt = DateTime.now();
-        try {
-          await v.save();
-        } catch (_) {
-          doc.lastSuccessfulSyncAt = previous;
-          rethrow;
-        }
-      }
-      if (!identical(v.document, doc)) return null;
-      if (outcome.anyOk) {
-        _repository = Repository(doc);
-        if (scope != SyncScope.grades) {
-          await rescheduleReminders();
-          if (outcome.allOk && identical(v.document, doc)) {
-            await _refreshCalendar();
-          }
-        }
-      }
-      if (!identical(v.document, doc)) return null;
-      // 只有整轮处理（含成功时间落盘）完成后才提交最近一次结果，
-      // 否则中途保存失败会留下「失败状态 + 成功结果」的矛盾状态。
-      if (!silent || outcome.allOk) _lastSync = outcome;
-      if (!silent) _statusMessage = outcome.summary;
-      return outcome;
-    } catch (e) {
-      if (!silent) _statusMessage = '同步失败：$e';
-      return null;
-    } finally {
-      _silentSync = false;
-      _syncProgress = null;
-      notifyListeners();
-    }
-  }
-
-  /// 同步单个数据源。
-  Future<SourceSyncResult?> syncOne(
-    String sourceId, {
-    CaptchaPrompt? onCaptcha,
-  }) async {
-    if (busy || _syncProgress != null) return null;
-    final v = _vault;
-    final repo = _repository;
-    if (v == null || repo == null || !v.isUnlocked) return null;
-    final account = repo.sourceById(sourceId);
-    if (account == null) return null;
-
-    _syncProgress = SyncProgress(
-      sourceId: sourceId,
-      sourceLabel: account.label,
-      progress: 0,
-      message: '准备同步',
-    );
-    notifyListeners();
-
-    try {
-      final engine = SyncEngine(vault: v);
-      final result = await engine.syncSource(
-        account,
-        semester: repo.semesterOf(DateTime.now()),
-        onCaptcha: onCaptcha,
-        onProgress: (p) {
-          _syncProgress = p;
-          notifyListeners();
-        },
-      );
-      if (!identical(v.document, repo.document)) return null;
-      _lastSync = SyncOutcome([result]);
-      _repository = Repository(repo.document);
-      await rescheduleReminders();
-      if (result.ok) await _refreshCalendar();
-      _statusMessage = result.ok
-          ? '${result.sourceLabel}：${result.message ?? "完成"}'
-          : '${result.sourceLabel}：${result.message}';
-      return result;
-    } catch (e) {
-      _statusMessage = '同步失败：$e';
-      return null;
-    } finally {
-      _syncProgress = null;
-      notifyListeners();
-    }
-  }
-
   /// 导出**明文**备份。用户自己保管，可用于本机重装后恢复。
   /// 明文备份的 JSON 文本（未解锁时为 null）。
   ///
@@ -2494,7 +1985,7 @@ class AppState extends ChangeNotifier {
   ) => _vault?.previewMigrationBytes(bytes, password) ?? Future.value(null);
 
   Future<bool> importMigrationBytes(Uint8List bytes, String password) async {
-    if (busy || _syncProgress != null) return false;
+    if (busy) return false;
     _setBusy(true);
     try {
       final ok = await _vault?.importMigrationBytes(bytes, password) ?? false;
@@ -2505,7 +1996,6 @@ class AppState extends ChangeNotifier {
         _vaultState = VaultState.unlocked;
         _ensureDefaults();
         await _bindPluginFlags();
-        _lastSync = null;
         browsing = BrowsingState();
         _selectedWeek = currentWeek;
         _scheduleUpdateCheck();
@@ -2526,7 +2016,7 @@ class AppState extends ChangeNotifier {
   /// [path] 与 [text] 二选一：前者给有真实路径的平台用，
   /// 后者给 SAF 返回 content:// URI 的 Android 用。
   Future<bool> importBackup(String? path, {String? text}) async {
-    if (busy || _syncProgress != null || (path == null && text == null)) {
+    if (busy || (path == null && text == null)) {
       return false;
     }
     _setBusy(true);
@@ -2541,7 +2031,6 @@ class AppState extends ChangeNotifier {
         _vaultState = VaultState.unlocked;
         _ensureDefaults();
         await _bindPluginFlags();
-        _lastSync = null;
         browsing = BrowsingState();
         _selectedWeek = currentWeek;
         _scheduleUpdateCheck();
@@ -2554,7 +2043,6 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> destroyVault() async {
-    _autoSyncTimer?.cancel();
     _updateCheckTimer?.cancel();
     await _vault?.destroy();
     await _counterWrite;
@@ -2570,7 +2058,6 @@ class AppState extends ChangeNotifier {
     _vaultState = VaultState.empty;
     _repository = null;
     await appPlugins.detachStore();
-    _lastSync = null;
     notifyListeners();
   }
 
@@ -2581,7 +2068,6 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     _startupTimer?.cancel();
-    _autoSyncTimer?.cancel();
     _updateCheckTimer?.cancel();
     _widgetUpdateTimer?.cancel();
     _pluginStore?.close();

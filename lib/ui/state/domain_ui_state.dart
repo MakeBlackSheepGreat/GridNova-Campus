@@ -1,5 +1,4 @@
 import '../../platform/platform_bridge.dart';
-import '../../sync/sync_engine.dart';
 import 'browsing_state.dart';
 
 /// Navigation, filters, and selected academic week for timetable-oriented pages.
@@ -9,11 +8,9 @@ class ScheduleUiState {
   int selectedDay = DateTime.now().weekday;
 }
 
-/// In-flight activity and its latest result for sync and account operations.
+/// In-flight activity flag for generic busy-state guards.
 class SyncUiState {
   bool busy = false;
-  SyncOutcome? lastSync;
-  SyncProgress? progress;
 }
 
 /// Snapshot of reminder registration reported by Android.

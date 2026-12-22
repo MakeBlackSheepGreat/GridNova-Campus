@@ -2,6 +2,8 @@
 
 > 扫描基线：`main`（0bd50dc 与远端同步后）；统一插件仓库 `GridNova-Campus-SWUST-Plugins` 提交 `24597b1`。
 >
+> **第4轮进展（2026-12-22）**：`auth/unified_auth|user_agents`、`net/rsa`、`fetch/aexp|jwglxt|matrix|calendar_fetcher|plan_links|plan_pdf|generic_parser|registry`、`school/degree_courses`、`sync/sync_engine`、`ui/widgets/captcha_dialog|sync_changes_sheet` 已迁入插件仓库 `sources/` 并从主干删除；对应 11 个旧测试文件归档。`AppState` 移除整套认证/数据源/同步/培养方案PDF方法、默认来源预置与自动同步调度；`fetch/adapter.dart` 收缩为唯一通用 `FetchBundle` 契约；`VaultDocument.pdfPlan` 改为原始 JSON 保留以兼容旧数据；调试页移除会话导出。`flutter analyze` 无问题，`flutter test` **516/516** 通过。
+>
 > **第3轮进展（2026-12-22）**：移除 UI 层残留的校本认证/同步入口：`settings_page.dart` 不再订阅学籍/登录/同步状态；`home_page.dart` 删除同步进度条；`timetable_page.dart` 删除登录态空态、数据源管理/立即同步分支与对应方法、导入。分析无问题，测试 624/624 通过（数量未变，全部为通用核心用例）。
 >
 > **第2轮进展（2026-12-22）**：SWUST 校历/放假/讲次分带/作息来源数据已从 `lib/core/campus_time.dart` 迁到插件仓库 `sources/swust-calendar/campus_time_swust.dart`；主干移除 `school.dart` 最后残留、课表网格节假日标记、抓取器对 `builtinTermOf` 的依赖；对应专用测试从主干移除。分析无问题，测试 624/624 通过。

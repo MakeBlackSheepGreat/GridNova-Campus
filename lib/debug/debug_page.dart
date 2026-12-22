@@ -11,7 +11,6 @@ import 'package:provider/provider.dart';
 import '../data/models.dart';
 import '../platform/platform_bridge.dart';
 import '../ui/ai_command.dart';
-import '../net/session.dart';
 import '../ui/state/app_state.dart';
 import '../ui/theme.dart';
 import 'debug_recorder.dart';
@@ -169,46 +168,6 @@ class _DebugPageState extends State<DebugPage> {
   Future<void> _refresh() async {
     final mb = await DebugRecorder.totalMegabytes();
     if (mounted) setState(() => _megabytes = mb);
-  }
-
-  Future<void> _dumpSession() async {
-    final state = context.read<AppState>();
-    final cookies = state.campus.cookies;
-    if (cookies.isEmpty) {
-      _toast('当前没有会话 Cookie，请先在数据源页登录');
-      return;
-    }
-    final jar = CookieJar()..loadJson(cookies);
-    final file = await DebugRecorder.dumpSession(
-      jar,
-      tag: 'session',
-      extra: {
-        'phone': state.campus.phone,
-        'lastAuthAt': state.campus.lastAuthAt?.toIso8601String(),
-        'authenticated': state.isAuthenticated,
-        'sources': state.sources
-            .map(
-              (s) => {
-                'id': s.id,
-                'kind': s.kind.name,
-                'enabled': s.enabled,
-                'status': s.status.name,
-                'lastSyncAt': s.lastSyncAt?.toIso8601String(),
-                'lastError': s.lastError,
-              },
-            )
-            .toList(),
-        'records': {
-          'courses': state.repository?.document.courses.length ?? 0,
-          'sessions': state.repository?.document.sessions.length ?? 0,
-          'grades': state.repository?.document.grades.length ?? 0,
-          'exams': state.repository?.document.exams.length ?? 0,
-        },
-      },
-    );
-    await _refresh();
-    if (!mounted) return;
-    _toast(file == null ? '导出失败' : '已导出：${file.uri.pathSegments.last}');
   }
 
   /// 往保险库塞一批演示成绩，方便看成绩页的 UI。
@@ -590,28 +549,14 @@ class _DebugPageState extends State<DebugPage> {
           ),
           const SizedBox(height: 10),
           // 操作
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: _dumpSession,
-                  icon: const Icon(Icons.save_alt_rounded, size: 17),
-                  label: const Text('导出会话'),
-                  style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _clear,
-                  icon: const Icon(Icons.delete_outline_rounded, size: 17),
-                  label: const Text('清空'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 44),
-                  ),
-                ),
-              ),
-            ],
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _clear,
+              icon: const Icon(Icons.delete_outline_rounded, size: 17),
+              label: const Text('清空'),
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+            ),
           ),
           const SizedBox(height: 20),
 

@@ -261,8 +261,11 @@ void main() {
 
     // 这几条断言正是曾经失败的点：数据在磁盘上，但状态层没接上。
     expect(second.repository, isNotNull, reason: 'init 后必须把文档接进 repository');
-    expect(second.isAuthenticated, isTrue, reason: '会话 Cookie 应该被读出来');
-    expect(second.sources, isNotEmpty, reason: '数据源应该被读出来');
+    expect(
+      second.repository!.document.campus.phone,
+      '13800138000',
+      reason: '旧版校园账号字段应原样保留',
+    );
     expect(second.semester, isNotNull, reason: '学期应该被读出来');
   });
   testWidgets('锁定后重新打开不需要密码', (tester) async {
