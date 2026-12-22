@@ -77,3 +77,13 @@
 - 插件仓库新增实验源码包 plugins/cn.swust.jwglxt-sync/0.1.0：纯 JSON flow v2，CAS 密码登录 + JWGLXT N2151 当前学期课表 + 标准课程/时段映射；权限仅 cas.swust.edu.cn/jwxt.swust.edu.cn。
 - 合成 CAS/JWGLXT 传输验证通过：3 次请求、2 门课程、2 个时段，周次单双/范围正确，trace 不含合成密码或课程值。
 - 该包仍是实验源码：未签名、未进入服务目录 catalog、未用真实账号验证；当前只覆盖密码流程（未含可选图形验证码分支）、仅课表（未含成绩/考试/学籍/培养方案）、未接入正式运行器/预览确认 UI。
+
+## 第5切片：正式运行编排 DeclarativePluginRunner
+
+- 新增 lib/plugins/runtime/declarative_runner.dart：
+  - 构造需显式传入已安装 ExternalPlugin、AppState、NetworkTransport、PluginGrant、PromptHandler、可选 CaptchaHandler 与贡献槽位（默认 source.adapter）。
+  - run() 组装 HostBroker（仅授予该插件 grant），执行 flow，收集 outputs，经 AppState.applyDeclarativeImport(dryRun:true) 返回 DeclarativeRunPreview；运行本身不修改保险库。
+  - commit(preview, confirmed:true) 只接受本 runner 最近一次成功运行的预览，再调用 AppState.applyDeclarativeImport(dryRun:false) 事务式写回；confirmed=false 抛 WRITEBACK_CONFIRMATION_REQUIRED；旧预览被新运行替换后抛 WRITEBACK_PREVIEW_STALE。
+  - discard() 可清除待确认预览；输出不包含验证码等私有变量，除非流明确 emit。
+- 测试 test/declarative_plugin_runner_test.dart 通过：提示字段/验证码回调转发、run 仅预览、拒绝未确认、拒绝过期预览、确认后课程/时段/学期真实写回、预览变量不含 captcha。
+- 应用内运行页面与表单/验证码弹窗尚未接线；服务层已可供 UI 调用。
