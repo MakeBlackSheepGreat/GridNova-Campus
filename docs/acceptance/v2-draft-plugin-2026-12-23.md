@@ -55,3 +55,8 @@
 - 设置页实际出现独立贡献行「登录与同步 / v0.1.10 · 西南科技大学校本助手 v2」；点按真实进入外部插件 auth 页。
 - auth 页实际显示「统一认证登录与课表抓取（实验）」暖色面板、「需校园网 / aTrust」徽标、「登录并抓取课表」按钮及课程/时段空态。
 - 未点击真实登录、未输入真实账号密码；只验证入口、页面与动作按钮渲染。证据 `build/emulator-smoke/v2-0.1.10-auth.png`。
+
+## 设置页外部优先模拟器实测（2026-12-23 21:13）
+- 重新构建安装含 PluginSettingsSections 外部 settings.entry 检测的最新 APK，应用启动后进入设置页。
+- 实际布局确认：已安装 v2 插件时「登录与同步」外部设置行存在，「西南科技大学校本工具」原生过渡设置分组隐藏（hasExternalAuth=True, hasLegacySection=False）。
+- 证据 `build/emulator-smoke/v2-0.1.10-settings-only-external.png`。停用/卸载回退逻辑由代码路径与既有设置页测试覆盖，本轮未在模拟器逐个切换验证。
