@@ -12,7 +12,9 @@ import 'package:provider/provider.dart';
 import '../data/vault.dart';
 import 'widgets/glass.dart';
 import 'state/app_state.dart';
+import '../plugins/app_plugins.dart';
 import 'theme.dart';
+import 'widgets/settings_kit.dart';
 
 part 'theme_page_widgets.dart';
 
@@ -79,6 +81,7 @@ class _ThemeBodyState extends State<_ThemeBody> {
   void initState() {
     super.initState();
     _scrollController = ScrollController();
+    appPlugins.addListener(_onPluginsChanged);
     final seed =
         context.read<AppState>().customSeedColorValue ??
         context.read<AppState>().md3Theme.seed;
@@ -88,8 +91,13 @@ class _ThemeBodyState extends State<_ThemeBody> {
     _lightness = hsl.lightness;
   }
 
+  void _onPluginsChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    appPlugins.removeListener(_onPluginsChanged);
     _scrollController.dispose();
     super.dispose();
   }
@@ -141,6 +149,8 @@ class _ThemeBodyState extends State<_ThemeBody> {
     final customSelected =
         state.customSeedColorValue != null || state.currentCustomTheme != null;
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final glassEnabled = appPlugins.isEnabled('appearance.glass');
+    final fontScaleEnabled = appPlugins.isEnabled('appearance.fontScale');
     final themes = <Md3Theme>[
       ...Md3Theme.featured,
       if (!Md3Theme.featured.contains(state.md3Theme)) state.md3Theme,
@@ -203,19 +213,42 @@ class _ThemeBodyState extends State<_ThemeBody> {
                   onCustom: openCustomEditor,
                 ),
               ),
-              Divider(
-                height: 1,
-                indent: 18,
-                endIndent: 18,
-                color: AppTheme.outline.withValues(alpha: 0.5),
-              ),
-              _GlassToggleRow(
-                value: state.glassEffect,
-                onChanged: (value) =>
-                    state.updateInteraction(glassEffect: value),
-              ),
             ],
           ),
+          if (glassEnabled || fontScaleEnabled) ...[
+            const _SectionLabel('玻璃与字号'),
+            _Card(
+              children: [
+                if (glassEnabled) _GlassControls(state: state),
+                if (glassEnabled && fontScaleEnabled)
+                  Divider(
+                    height: 1,
+                    indent: 18,
+                    endIndent: 18,
+                    color: AppTheme.outline.withValues(alpha: 0.5),
+                  ),
+                if (fontScaleEnabled)
+                  SettingsFontScaleRow(
+                    value: state.fontScale,
+                    onChanged: (value) =>
+                        state.updateAppearance(fontScale: value),
+                  ),
+              ],
+            ),
+          ],
+          if (glassEnabled)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(8, 10, 8, 0),
+              child: Text(
+                '玻璃效果依赖设备实时模糊能力，低端机上可能掉帧；桌面端自动降级为半透明。',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  height: 1.55,
+                  color: Color(0xFF748099),
+                ),
+              ),
+            ),
+
           const _SectionLabel('壁纸'),
           _WallpaperCard(state: state),
           const _SectionLabel('主题包与自定义'),

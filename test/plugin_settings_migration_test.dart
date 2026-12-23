@@ -34,9 +34,7 @@ void main() {
       entries.where((e) => e.section == 'appearance').map((e) => e.id),
       unorderedEquals([
         'appearance.theme',
-        'appearance.glass',
         'appearance.motion',
-        'appearance.fontScale',
         'appearance.interaction',
       ]),
     );
@@ -60,11 +58,13 @@ void main() {
     );
 
     await appPlugins.setEnabled('appearance.glass', false);
+    expect(appPlugins.isEnabled('appearance.glass'), isFalse);
     expect(
       appPlugins
           .slot<SettingsEntryContribution>(Slots.settingsEntry)
           .map((e) => e.id),
       isNot(contains('appearance.glass')),
+      reason: '玻璃设置已迁入主题页，不再占用设置首页槽位',
     );
     expect(
       appPlugins
@@ -111,9 +111,11 @@ void main() {
     await tester.pump();
 
     expect(find.text('主题'), findsOneWidget);
-    expect(find.text('玻璃质感'), findsOneWidget);
+    expect(find.text('玻璃质感'), findsNothing, reason: '玻璃控制已迁入主题页');
     expect(find.text('动效'), findsOneWidget);
-    expect(find.text('全局字号'), findsOneWidget);
+    expect(find.text('全局字号'), findsNothing, reason: '字号控制已迁入主题页');
+    expect(find.text('数据与备份'), findsOneWidget);
+    expect(find.text('导出备份'), findsNothing, reason: '数据管理长列表已收拢到二级页');
     expect(find.text('检查更新'), findsNothing, reason: '更新入口已折叠进关于二级页');
     expect(find.text('格新校园'), findsOneWidget);
     expect(find.text('调试面板'), findsNothing);
@@ -122,10 +124,8 @@ void main() {
     Finder card(String label) =>
         find.ancestor(of: find.text(label), matching: find.byType(GlassCard));
     expect(card('主题').evaluate().single, same(card('动效').evaluate().single));
-    expect(
-      card('全局字号').evaluate().single,
-      same(card('手势与触感').evaluate().single),
-    );
+    expect(card('手势与触感').evaluate().single, same(card('主题').evaluate().single));
+    expect(card('数据与备份'), findsOneWidget);
     expect(card('格新校园'), findsOneWidget);
 
     await tester.runAsync(
@@ -143,7 +143,8 @@ void main() {
     );
     await tester.pump();
     expect(find.text('手势与触感'), findsNothing);
-    expect(find.text('全局字号'), findsOneWidget);
+    expect(find.text('全局字号'), findsNothing);
+    expect(find.text('主题'), findsOneWidget);
 
     await tester.runAsync(() => appPlugins.setEnabled('update', false));
     await tester.pump();
@@ -186,7 +187,7 @@ void main() {
       await tester.pumpWidget(_host(state));
       await tester.pump();
       expect(find.text('主题'), findsOneWidget, reason: '$size 主题入口');
-      expect(find.text('玻璃质感'), findsOneWidget, reason: '$size 玻璃入口');
+      expect(find.text('玻璃质感'), findsNothing, reason: '$size 玻璃在主题页内');
       expect(find.text('动效'), findsOneWidget, reason: '$size 动效入口');
       await tester.dragUntilVisible(
         find.text('格新校园'),

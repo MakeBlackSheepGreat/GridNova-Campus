@@ -368,6 +368,133 @@ class _GlassToggleRow extends StatelessWidget {
   }
 }
 
+class _GlassControls extends StatelessWidget {
+  const _GlassControls({required this.state});
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        _GlassToggleRow(
+          value: state.glassEffect,
+          onChanged: (value) => state.updateInteraction(glassEffect: value),
+        ),
+        if (state.glassEffect) ...[
+          Divider(
+            height: 1,
+            indent: 18,
+            endIndent: 18,
+            color: AppTheme.outline.withValues(alpha: 0.5),
+          ),
+          _GlassSlider(
+            title: '模糊强度',
+            desc: '数值越大越朦胧',
+            value: state.glassBlur,
+            min: 4,
+            max: 40,
+            divisions: 18,
+            display: state.glassBlur.toStringAsFixed(0),
+            onChanged: (v) => state.updateInteraction(glassBlur: v),
+          ),
+          Divider(
+            height: 1,
+            indent: 18,
+            endIndent: 18,
+            color: AppTheme.outline.withValues(alpha: 0.5),
+          ),
+          _GlassSlider(
+            title: '不透明度',
+            desc: '越低越透，能看见更多背景',
+            value: state.glassOpacity,
+            min: 0.3,
+            max: 1.0,
+            divisions: 14,
+            display: '${(state.glassOpacity * 100).toStringAsFixed(0)}%',
+            onChanged: (v) => state.updateInteraction(glassOpacity: v),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _GlassSlider extends StatelessWidget {
+  const _GlassSlider({
+    required this.title,
+    required this.desc,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.divisions,
+    required this.display,
+    required this.onChanged,
+  });
+  final String title;
+  final String desc;
+  final double value;
+  final double min;
+  final double max;
+  final int divisions;
+  final String display;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 13, 18, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: AppTheme.body.copyWith(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              Text(
+                display,
+                style: AppTheme.body.copyWith(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.accent,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(
+            desc,
+            style: AppTheme.caption.copyWith(
+              fontSize: 12,
+              color: AppTheme.textSecondary.withValues(alpha: 0.76),
+            ),
+          ),
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              trackHeight: 3,
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+              overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+            ),
+            child: Slider(
+              value: value.clamp(min, max),
+              min: min,
+              max: max,
+              divisions: divisions,
+              onChanged: onChanged,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _WallpaperCard extends StatelessWidget {
   const _WallpaperCard({required this.state});
   final AppState state;

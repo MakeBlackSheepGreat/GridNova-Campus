@@ -11,6 +11,7 @@ import 'package:gridnova_campus/plugins/sdk/plugin_signing.dart';
 import 'package:gridnova_campus/plugins/sdk/plugin_source.dart';
 import 'package:gridnova_campus/ui/plugin_manager_page.dart';
 import 'package:gridnova_campus/ui/plugin_store_page.dart';
+import 'package:gridnova_campus/ui/settings_page.dart';
 import 'package:gridnova_campus/ui/state/app_state.dart';
 import 'package:provider/provider.dart';
 
@@ -110,6 +111,13 @@ class _FakeStore extends PluginStoreService {
     items[pluginId] = next;
     return next;
   }
+}
+
+class _StoreState extends AppState {
+  _StoreState(this.service);
+  final PluginStoreService service;
+  @override
+  PluginStoreService? get pluginStore => service;
 }
 
 class _UiFixture {
@@ -303,5 +311,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('尚未安装第三方插件'), findsOneWidget);
     expect(await fixture.service.listInstalled(), isEmpty);
+  });
+
+  testWidgets('设置页动态展示已安装外部插件入口，安装/启用后界面可见变化', (tester) async {
+    tester.view.physicalSize = const Size(1080, 8000);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final fixture = (await tester.runAsync(_fixtureUi))!;
+    addTearDown(fixture.dispose);
+    await fixture.service.installOrUpdate(
+      fixture.candidate,
+      userApproved: true,
+    );
+    final state = _StoreState(fixture.service);
+    addTearDown(state.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: state,
+        child: const MaterialApp(home: Scaffold(body: SettingsPage())),
+      ),
+    );
+    await _waitForText(tester, '已安装插件');
+    expect(find.text('已安装插件'), findsOneWidget);
+    expect(find.text('演示商店插件'), findsOneWidget);
+    expect(find.textContaining('点按运行同步'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

@@ -4,7 +4,6 @@ library;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../ui/glass_page.dart';
 import '../../ui/interaction_page.dart';
 import '../../ui/motion_page.dart';
 import '../../ui/state/app_state.dart';
@@ -31,12 +30,8 @@ void installAppearancePlugin(PluginInstaller i) {
   switch (i.pluginId) {
     case 'appearance.theme':
       _installTheme(i);
-    case 'appearance.glass':
-      _installGlass(i);
     case 'appearance.motion':
       _installMotion(i);
-    case 'appearance.fontScale':
-      _installFontScale(i);
     case 'appearance.interaction':
       _installInteraction(i);
     default:
@@ -64,29 +59,6 @@ void _installTheme(PluginInstaller i) {
   );
 }
 
-void _installGlass(PluginInstaller i) {
-  i.contribute(
-    Slots.settingsEntry,
-    SettingsEntryContribution(
-      id: 'appearance.glass',
-      section: 'appearance',
-      order: 20,
-      builder: (context) {
-        final state = context.read<AppState>();
-        return SettingsTile(
-          icon: Icons.blur_on_rounded,
-          title: '玻璃质感',
-          subtitle: state.glassEffect
-              ? '液态玻璃 · 模糊 ${state.glassBlur.toStringAsFixed(0)}'
-                    ' · 不透明 ${(state.glassOpacity * 100).toStringAsFixed(0)}%'
-              : '已关闭 · 使用实色底',
-          onTap: () => showGlassPage(context),
-        );
-      },
-    ),
-  );
-}
-
 void _installMotion(PluginInstaller i) {
   i.contribute(
     Slots.settingsEntry,
@@ -103,24 +75,6 @@ void _installMotion(PluginInstaller i) {
               '${_transitionLabel(state.pageTransition)} · '
               '速度 ${(state.animationSpeed * 100).toStringAsFixed(0)}%',
           onTap: () => showMotionPage(context),
-        );
-      },
-    ),
-  );
-}
-
-void _installFontScale(PluginInstaller i) {
-  i.contribute(
-    Slots.settingsEntry,
-    SettingsEntryContribution(
-      id: 'appearance.fontScale',
-      section: 'appearance',
-      order: 40,
-      builder: (context) {
-        final state = context.read<AppState>();
-        return SettingsFontScaleRow(
-          value: state.fontScale,
-          onChanged: (value) => state.updateAppearance(fontScale: value),
         );
       },
     ),

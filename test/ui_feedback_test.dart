@@ -184,10 +184,9 @@ void main() {
     expect(find.text('姓名'), findsNothing);
     expect(find.text('账号与同步'), findsNothing);
     expect(find.text('未登录'), findsNothing);
-    expect(
-      card('全局字号').evaluate().single,
-      same(card('手势与触感').evaluate().single),
-    );
+    expect(card('主题').evaluate().single, same(card('手势与触感').evaluate().single));
+    expect(find.text('数据与备份'), findsOneWidget);
+    expect(find.text('导出备份'), findsNothing);
     expect(find.text('培养方案'), findsNothing);
     expect(card('提醒'), findsOneWidget);
     expect(tester.takeException(), isNull);

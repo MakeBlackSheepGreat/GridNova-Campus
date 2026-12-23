@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gridnova_campus/plugins/app_plugins.dart';
 import 'package:gridnova_campus/ui/state/app_state.dart';
 import 'package:gridnova_campus/ui/theme.dart';
 import 'package:gridnova_campus/ui/theme_page.dart';
@@ -25,6 +26,9 @@ Future<void> _reveal(WidgetTester tester, String text) async {
 }
 
 void main() {
+  setUp(() async => appPlugins.detachStore());
+  tearDown(() async => appPlugins.detachStore());
+
   testWidgets('主题页对齐晨雾玻璃设计：明暗预览、精选雾蓝等配色、晨雾玻璃、壁纸与主题包', (tester) async {
     final original = AppTheme.isDark ? Brightness.dark : Brightness.light;
     addTearDown(() => AppTheme.apply(original));
@@ -102,6 +106,41 @@ void main() {
     await tester.tap(find.text('深色'));
     await tester.pumpAndSettle();
     expect(state.themeMode, 'dark');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('主题页内包含玻璃与字号入口，外观子项停用可隐藏', (tester) async {
+    final original = AppTheme.isDark ? Brightness.dark : Brightness.light;
+    addTearDown(() => AppTheme.apply(original));
+    AppTheme.apply(Brightness.light);
+    tester.view.physicalSize = const Size(1080, 6000);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final state = _ThemeTestState();
+    addTearDown(state.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: state,
+        child: MaterialApp(theme: AppTheme.light(), home: const ThemePage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (final text in ['玻璃与字号', '晨雾玻璃', '全局字号']) {
+      expect(find.text(text), findsOneWidget, reason: '主题页应包含 $text');
+    }
+    expect(tester.takeException(), isNull);
+    await tester.runAsync(
+      () => appPlugins.setEnabled('appearance.fontScale', false),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('全局字号'), findsNothing);
+    expect(find.text('晨雾玻璃'), findsOneWidget);
+    await tester.runAsync(
+      () => appPlugins.setEnabled('appearance.glass', false),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('晨雾玻璃'), findsNothing);
+    expect(find.text('玻璃与字号'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

@@ -40,7 +40,6 @@ class _Tile extends StatelessWidget {
     // 但删掉会让下次要加时又得改一遍组件签名。
     // ignore: unused_element_parameter
     this.trailing,
-    this.danger = false,
   });
 
   final IconData icon;
@@ -48,7 +47,6 @@ class _Tile extends StatelessWidget {
   final String subtitle;
   final VoidCallback? onTap;
   final Widget? trailing;
-  final bool danger;
 
   @override
   Widget build(BuildContext context) {
@@ -59,7 +57,7 @@ class _Tile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
           children: [
-            SettingsIconBadge(icon: icon, danger: danger),
+            SettingsIconBadge(icon: icon),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
@@ -73,7 +71,7 @@ class _Tile extends StatelessWidget {
                       fontSize: 16,
                       fontWeight: FontWeight.w500,
                       height: 1.35,
-                      color: danger ? AppTheme.danger : AppTheme.textPrimary,
+                      color: AppTheme.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 2),
