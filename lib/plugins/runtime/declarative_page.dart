@@ -28,6 +28,7 @@ class DeclarativePage extends StatefulWidget {
 
 class _DeclarativePageState extends State<DeclarativePage> {
   final Map<String, int> _segments = {};
+  final Map<String, bool> _toggles = {};
   final Map<V2CollapsibleSpec, bool> _expanded = {};
   final Map<String, String> _queries = {};
   final Map<String, int> _collectionFilters = {};
@@ -386,7 +387,10 @@ class _DeclarativePageState extends State<DeclarativePage> {
     }
     if (node is V2WhenSpec) {
       final bool matches;
-      if (node.varName != null) {
+      if (node.toggleId != null) {
+        final value = _toggles[node.toggleId!] ?? false;
+        matches = value == node.toggleEquals;
+      } else if (node.varName != null) {
         final value = widget.data[node.varName!];
         final expected = node.varEquals;
         matches =
@@ -541,6 +545,22 @@ class _DeclarativePageState extends State<DeclarativePage> {
                 child: _build(node.item, row),
               ),
         ],
+      );
+    }
+    if (node is V2ToggleSpec) {
+      final on = _toggles[node.id] ?? false;
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: () => setState(() => _toggles[node.id] = !on),
+          icon: Icon(
+            on ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+            size: 18,
+          ),
+          label: Text(
+            _resolve(on ? (node.altLabel ?? node.label) : node.label, row),
+          ),
+        ),
       );
     }
     if (node is V2DialogSpec) {

@@ -158,6 +158,17 @@ class V2CalendarSpec extends ViewNode {
   final String id;
 }
 
+class V2ToggleSpec extends ViewNode {
+  const V2ToggleSpec({
+    required this.id,
+    required this.label,
+    this.altLabel,
+  });
+  final String id;
+  final ValueRef label;
+  final ValueRef? altLabel;
+}
+
 class V2CollapsibleSpec extends ViewNode {
   const V2CollapsibleSpec({
     required this.title,
@@ -503,6 +514,13 @@ ViewNode _parseV2Node(
         marks: marks,
         id: id,
       );
+    case 'toggle':
+      _keys(node, const {'type', 'id', 'label', 'altLabel'}, path);
+      return V2ToggleSpec(
+        id: _identifier(node['id'], '$path.id'),
+        label: _valueRef(node['label'], '$path.label', required: true)!,
+        altLabel: _valueRef(node['altLabel'], '$path.altLabel', required: false),
+      );
     case 'spacer':
       _keys(node, const {'type', 'height'}, path);
       return V2SpacerSpec(
@@ -707,13 +725,24 @@ ViewNode _parseV2Node(
         'children',
         'var',
         'varEquals',
+        'toggle',
       }, path);
       final rawVar = node['var'];
+      final rawToggle = node['toggle'];
       String? varName;
       Object? varEquals;
+      String? toggleId;
+      var toggleEquals = true;
       var segment = '';
       var equals = 0;
-      if (rawVar != null) {
+      if (rawToggle != null) {
+        toggleId = _identifier(rawToggle, '$path.toggle');
+        final rawEquals = node['equals'];
+        if (rawEquals != null && rawEquals is! bool) {
+          throw PluginFailure('VIEW_INVALID', '$path.equals 须为布尔值');
+        }
+        toggleEquals = rawEquals != false;
+      } else if (rawVar != null) {
         varName = _identifier(rawVar, '$path.var');
         final expected = node['varEquals'];
         if (expected is! String && expected is! num && expected is! bool) {
@@ -751,6 +780,8 @@ ViewNode _parseV2Node(
         equals: equals,
         varName: varName,
         varEquals: varEquals,
+        toggleId: toggleId,
+        toggleEquals: toggleEquals,
         children: List.unmodifiable(children),
       );
     default:
@@ -810,11 +841,15 @@ class V2WhenSpec extends ViewNode {
     this.equals = 0,
     this.varName,
     this.varEquals,
+    this.toggleId,
+    this.toggleEquals = true,
     required this.children,
   });
   final String segment;
   final int equals;
   final String? varName;
   final Object? varEquals;
+  final String? toggleId;
+  final bool toggleEquals;
   final List<ViewNode> children;
 }

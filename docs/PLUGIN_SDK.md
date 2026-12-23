@@ -292,3 +292,9 @@ dart run tool/plugin_sdk.dart help
 - `grade_stats` 新增输出 `saveSimGpaAs`、`saveSimCreditsAs`、`saveSimCreditsTextAs`，与 v5.1.1 `simulateGpa` 的输入口径一致（学分 > 0 且 score/gradePoint 非空的课程计入，挂科学分也进入分母）。
 - 校务插件 `cn.swust.campus-v2` 0.1.12（插件仓库提交 `09d01ba`）：成绩页 `onLoad=refresh` 驱动 `refreshAcademics`（grade_stats / grade_analysis / credit_summary），总览绑定 3.37/80.3/3.29 与 37.0 / 54.0；成绩分析改用 `bars` + 学期趋势 `collection`；试算改为 `dialog` 节点，确认后以字段文本为种子运行 `gpaTrial`，弹窗内显示「试算后绩点 3.01」与不可达文案。
 - 验收记录：[v2-0.1.12-grades.md](acceptance/v2-0.1.12-grades.md)。
+
+### toggle 节点与校务 0.1.13（2026-12-24，A2/A3 切片）
+
+- v2 视图新增 `toggle` 节点：`{"type":"toggle","id":"hideGrades","label":"隐藏成绩","altLabel":"显示成绩"}`；渲染为带眼睛图标的文本按钮，在页面内状态切换；`when` 节点新增 `{"type":"when","toggle":"hideGrades","equals":true,"children":[…]}` 按开关状态条件渲染（默认 false，`equals` 缺省 true）。
+- 校务插件 `cn.swust.campus-v2` 0.1.13（插件仓库提交 `1e811f6`）：成绩隐藏开关（隐藏总览/学分进度/明细并显示「绩点、均分和成绩已隐藏」「成绩明细已隐藏」）；考试分段接 `exam_overview`（最近一场考试卡与「即将开始 / 时间待确认 / 已结束」分组计数、三组 `collection` 行模板）；`gpaTrial` 增加 `trialDone` 输出并用 `when` 包住结果区，打开弹窗只显示字段。
+- 验收记录：[v2-0.1.13.md](acceptance/v2-0.1.13.md)。

@@ -224,4 +224,46 @@ void main() {
     );
     expect(find.text('按输入学分计算，目标超过五分制上限'), findsOneWidget);
   });
+
+  testWidgets('v2 toggle 切换状态并驱动 when 分支', (tester) async {
+    final doc = _doc({
+      'type': 'column',
+      'children': [
+        {
+          'type': 'toggle',
+          'id': 'hideGrades',
+          'label': '隐藏成绩',
+          'altLabel': '显示成绩',
+        },
+        {
+          'type': 'when',
+          'toggle': 'hideGrades',
+          'equals': true,
+          'children': [
+            {'type': 'styledText', 'value': '成绩明细已隐藏'},
+          ],
+        },
+        {
+          'type': 'when',
+          'toggle': 'hideGrades',
+          'equals': false,
+          'children': [
+            {'type': 'styledText', 'value': '成绩明细 13'},
+          ],
+        },
+      ],
+    });
+    final page = DeclarativeViews.parse(doc).page('home')!;
+    await tester.pumpWidget(
+      MaterialApp(home: DeclarativePage(definition: page, data: const {})),
+    );
+    expect(find.text('隐藏成绩'), findsOneWidget);
+    expect(find.text('成绩明细 13'), findsOneWidget);
+    expect(find.text('成绩明细已隐藏'), findsNothing);
+    await tester.tap(find.text('隐藏成绩'));
+    await tester.pumpAndSettle();
+    expect(find.text('显示成绩'), findsOneWidget);
+    expect(find.text('成绩明细已隐藏'), findsOneWidget);
+    expect(find.text('成绩明细 13'), findsNothing);
+  });
 }
