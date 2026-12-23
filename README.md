@@ -197,6 +197,7 @@ docs/                    架构、插件、Agent、安全、构建与验收文�
 | 文档 | 内容 |
 | --- | --- |
 | [插件化架构](docs/PLUGIN_ARCHITECTURE.md) | 插件内核、槽位、宿主边界与目标架构 |
+| [Android 模拟器开发与验收](docs/ANDROID_EMULATOR_RUNBOOK.md) | 本机 AVD 启停、构造调试包、安装启动、截图/UI 树、logcat 与自驱开发飞轮 |
 | [插件 SDK](docs/PLUGIN_SDK.md) | `.gnplugin` 格式、Ed25519 签名、CLI 与来源规范 |
 | [插件市场](docs/PLUGIN_MARKETPLACE.md) | 发现源、验签安装、信任、更新、回滚与仓库标准 |
 | [声明式 flow v2](docs/PLUGIN_RUNTIME_V2.md) | 会话 HTTP、验证码、密码预处理、提取断言、数据映射、Runner 与运行页 |

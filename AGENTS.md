@@ -8,6 +8,7 @@
 - 涉及界面、数据持久化、同步、平台桥接或发布流程时，查看对应模块文档和 `docs/layout-rules.md`，遵循其中适用的工程约束。
 - 把较大的执行任务拆分为边界清晰、可独立验收的子任务。具备 OpenCode Go 时，优先使用 `opencode-go/deepseek-v4.1-flash` 承担范围明确的实现、审查或验证工作。主代理负责计划、敏感操作判断、代码审查、测试和最终集成。模型不可用时应明确说明，再由主代理继续推进或报告阻塞，不得静默替换指定模型。
 - 子代理只接收完成任务所需的最少上下文。不得提供真实账号、认证信息、个人数据、设备备份、私有截图或抓取内容。子代理改动必须由主代理检查差异并运行适用验证。
+- 本机 Android 模拟器开发验收统一按 [docs/ANDROID_EMULATOR_RUNBOOK.md](docs/ANDROID_EMULATOR_RUNBOOK.md)：AVD `gridnova_api36`、SDK ADB、调试包 applicationId `cn.gridnova.campus.debug`、`android layout` 对 Flutter 使用 `content-desc`/`desc=` 选择器。涉及 UI、交互、Android 插件或持久化的改动，除单测外应尽量在模拟器构建安装、截图/读 UI 树并检查 logcat 后再宣称验收通过。
 - 每轮执行收尾（含 goal 的每一轮）都要推送：相关验证完成后，将本轮改动形成清晰的本地提交并执行 `git push origin main`；`origin` 配置了 GitHub 与 AtomGit 两个推送地址。提交前核对变更，不纳入真实账号、凭据、个人数据、构建产物或忽略目录。推送失败时在收尾报告写明失败原因与未推送提交。
 
 ## 文档结构
