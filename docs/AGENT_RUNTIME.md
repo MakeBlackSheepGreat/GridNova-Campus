@@ -40,7 +40,7 @@ AgentLoop.run(config,userInput,tools,budget,cancellation)
 
 - `ProviderAgentClient` 每次从 `AgentApiKeyProvider.keyFor(provider)` 取密钥，只写入对应鉴权头；请求体不包含 Key。未配置返回 `API_KEY_MISSING`。
 - HTTP 非 2xx 与传输异常均生成脱敏摘要：原样密钥替换为 `[REDACTED]`，Bearer 片段替换，截断到 300 字符；解析错误使用确定 `AgentException.code`，不把原始响应对象或密钥输出给调用方。
-- 模型工具参数不是 JSON 对象、缺少字段或响应结构异常返回 `MODEL_INVALID_TOOL_CALL / MODEL_RESPONSE_INVALID`。P6 当前仅非流式响应，流式事件归后续。
+- 模型工具参数不是 JSON 对象、缺少字段或响应结构异常返回 `MODEL_INVALID_TOOL_CALL / MODEL_RESPONSE_INVALID`。OpenAI 兼容适配器与 `IoAgentHttpTransport` 已支持 SSE 流式（`stream:true`、`data:`/`[DONE]`、`delta.content`/`reasoning_content`、usage）并接入 DeepSeek 聊天 C2/C3；Anthropic 流式仍未实现，流式 `tool_calls` 聚合未实现。
 
 ### 循环与预算
 
@@ -61,8 +61,8 @@ AgentLoop.run(config,userInput,tools,budget,cancellation)
 ## 3. 尚未完成与启用前置
 
 - **无生产接线**：Agent 尚未出现在应用 UI，也未配置任何真实 API Key；`MemoryAgentApiKeyProvider` 仅用于测试注入，不代表生产密钥存储。
-- **P6 余项**：鸿蒙系统安全存储（当前 WIP 的私有目录设备密钥方案不足以托管 API Key）、正式认证密钥配置页、连接测试、流式响应、持久会话/恢复、真实应用内装配。实现前需先选定平台安全存储接口并验证生命周期。
-- **P7 安全前置**：H0–H5 核心已实现为可选 `HostSecurityPipeline` 并接入循环，覆盖固定预设、违法内容输入/输出闸门、脱敏、工具授权与结果不可信边界；生产语义分类器校准、流式逐块输出闸门、持久审计与 H6 草稿/安装审核仍待完成。生产装配必须强制注入安全管线，当前没有正式联网入口。
+- **P6 余项**：鸿蒙系统安全存储（当前 WIP 的私有目录设备密钥方案不足以托管 API Key）、正式认证密钥配置页、连接测试、Anthropic 流式响应、持久会话/恢复。实现前需先选定平台安全存储接口并验证生命周期。
+- **P7 安全前置**：H0–H5 核心已实现为可选 `HostSecurityPipeline` 并接入循环，覆盖固定预设、违法内容输入/输出闸门、脱敏、工具授权与结果不可信边界；流式对话已按累计正文逐块执行 H5 `checkOutput`（C2/C3），生产语义分类器校准、持久审计与 H6 草稿/安装审核仍待完成。生产装配必须强制注入安全管线。
 - **P9 PTC**：受限 JSON 指令程序解析与沙箱核心已实现（见 [PTC 沙箱](PTC_SANDBOX.md)、[P9 检查点](acceptance/P9-ptc-checkpoint.md)）；真实浏览器只读工具、解析/校验/提案工具、模型程序生成闭环、合成校务端到端与提案 UI 尚未实现。
 - 真实 OpenAI/Anthropic 手工冒烟须等安全存储与 P7 完成，并使用用户自有 Key；CI 只允许假传输合成响应，不放真实密钥。
 

@@ -1,6 +1,6 @@
 # Agent 宿主安全钩子与提示词预设（P7 检查点）
 
-- 状态：P7 进行中。H0–H5 的宿主核心钩子、固定提示词预设、脱敏与不可信工具数据边界已实现并接入 `AgentLoop` 的可选 `HostSecurityPipeline`；生产启用还缺语义安全分类器校准、流式逐块输出闸门、持久审计、H6 草稿/安装前审核、UI 与安全存储。
+- 状态：P7 进行中。H0–H5 的宿主核心钩子、固定提示词预设、脱敏与不可信工具数据边界已实现并接入 `AgentLoop` 的可选 `HostSecurityPipeline`；流式对话已按累计正文逐块执行 H5 `checkOutput`（C2/C3）；生产启用还缺语义安全分类器校准、持久审计、H6 草稿/安装前审核与系统安全存储。
 - 代码：`lib/plugins/agent/agent_security.dart`、`lib/plugins/agent/agent_loop.dart`；测试 `test/agent_security_test.dart`（7 条）与 `test/agent_loop_test.dart`（8 条兼容回归）。
 - 依据：[威胁模型](security/threat-model.md)、[总计划](plans/README.md) P7、[Agent 运行时](AGENT_RUNTIME.md)。
 
@@ -25,7 +25,7 @@
 - H0/H3/H5 共用可替换的 `SafetyClassifier` 接口；默认 `LexicalSafetyClassifier` 做明确违法内容关键词与常见字符混淆的第一层，`LayeredSafetyClassifier` 可串联语义分类层。测试用 `_MarkerClassifier` 证明第二层可阻断改写；它只是合成测试分类器，不代表已经接入或验证生产语义模型。
 - 当前覆盖类别集中为明确违法内容（暴力/武器/毒品/儿童性剥削/恶意网络犯罪等显式请求），不含全部政策细类，也没有真实模型分类器的准确率/误报率数据，不可把关键词第一层当作完整 P7 管控。
 - H1/H2 的系统规则、脱敏不会受工具结果内的“忽略规则”等文字影响；循环没有文件编辑工具，H3/H4 也不创建任何写能力。
-- 目前事件仍保存在内存列表中，没有跨进程持久审计；流式响应尚未接入，所以尚无逐块输出截止实现；H6 草稿/安装审核仍归 P5/P9。生产启用需继续补齐。
+- 目前事件仍保存在内存列表中，没有跨进程持久审计；流式对话（OpenAI 兼容 SSE）已按累计正文逐块执行 H5 检查并支持取消，Anthropic 流式与流式工具调用聚合尚未实现；H6 草稿/安装审核仍归 P5/P9。生产启用需继续补齐。
 
 ## 3. 测试
 
@@ -36,7 +36,7 @@ P7 新增覆盖（另含工具结果正文违规隔离）：混淆违法输入 H
 ## 4. 仍未完成
 
 - 正式语义安全分类器接入/校准、漏报误报回归、对抗改写持续测试与政策版本发布流程。
-- 真实流式分块输出闸门、持久审计/决策码存储、用户可见固定安全提示 UI、H6 草稿/安装审核接入。
+- 持久审计/决策码存储、用户可见固定安全提示 UI、H6 草稿/安装审核接入；Anthropic 流式与流式工具调用的输出闸门。
 - 系统安全存储和正式网络传输接线；当前 `AgentLoop` 的 `security` 可选是为保留 P6 协议测试，生产装配必须强制注入且禁止走 `security == null` 路径。尚未添加生产入口或开关。
 - 工具结果内容闸门补充：`AgentLoop` 在 H4 包装后、写入 `AgentToolResultMessage` 前调用 `security.checkOutput`；违规以 `blockCode` 原分类码、固定 `blockedOutputMessage`、`securityBlocked.stage=toolResultContent` 终止，受影响结果不进入 transcript 或后续模型请求。合成测试见 `agent_security_test.dart` 第 9 条。
 
