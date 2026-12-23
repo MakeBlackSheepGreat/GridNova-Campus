@@ -325,4 +325,39 @@ void main() {
     expect(action, 'removeReview');
     expect(seed, {'eventId': 'c1'});
   });
+
+  testWidgets('v2 dialog closeOnConfirm 在动作完成后关闭弹窗', (tester) async {
+    final doc = _doc({
+      'type': 'dialog',
+      'label': '安排复习',
+      'title': '安排复习',
+      'action': 'addReview',
+      'closeOnConfirm': true,
+      'confirmLabel': '保存',
+      'cancelLabel': '取消',
+      'fields': [
+        {'name': 'reviewDate', 'label': '日期', 'default': '', 'keyboard': 'text'},
+      ],
+    });
+    final page = DeclarativeViews.parse(doc).page('home')!;
+    var called = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeclarativePage(
+          definition: page,
+          data: const {},
+          onSeededAction: (action, seed) async {
+            called++;
+          },
+        ),
+      ),
+    );
+    await tester.tap(find.text('安排复习'));
+    await tester.pumpAndSettle();
+    expect(find.text('保存'), findsOneWidget);
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(called, 1);
+    expect(find.text('保存'), findsNothing);
+  });
 }

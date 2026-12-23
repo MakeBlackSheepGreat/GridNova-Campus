@@ -501,6 +501,8 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'savePendingTextAs',
         'saveRequiredTotalAs',
         'saveRequiredTotalTextAs',
+        'saveMandatoryTotalAs',
+        'saveMandatoryTotalTextAs',
         'saveRequiredEarnedAs',
         'saveRequiredEarnedTextAs',
         'saveElectiveEarnedAs',
@@ -524,6 +526,8 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'pendingText': 'savePendingTextAs',
         'requiredTotal': 'saveRequiredTotalAs',
         'requiredTotalText': 'saveRequiredTotalTextAs',
+        'mandatoryTotal': 'saveMandatoryTotalAs',
+        'mandatoryTotalText': 'saveMandatoryTotalTextAs',
         'requiredEarned': 'saveRequiredEarnedAs',
         'requiredEarnedText': 'saveRequiredEarnedTextAs',
         'electiveEarned': 'saveElectiveEarnedAs',
@@ -699,6 +703,89 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         saveOkAs: json['saveOkAs'] == null
             ? null
             : _variableName(json, 'saveOkAs', 'calendar_remove_event'),
+      );
+    case 'match_requirements':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'requirements',
+        'saveItemsAs',
+        'saveEarnedTotalAs',
+        'saveEarnedTotalTextAs',
+        'saveRequiredTotalAs',
+        'saveRequiredTotalTextAs',
+        'saveRemainingTextAs',
+      }, 'match_requirements');
+      final rawRequirements = json['requirements'];
+      if (rawRequirements is! List ||
+          rawRequirements.isEmpty ||
+          rawRequirements.length > 12) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'match_requirements.requirements 须为 1..12 项数组',
+        );
+      }
+      final requirements = <Map<String, Object?>>[];
+      for (var i = 0; i < rawRequirements.length; i++) {
+        final path = 'match_requirements.requirements[$i]';
+        final raw = _requireObject(rawRequirements[i], path);
+        _flowKeys(raw, const {'name', 'credit', 'matchers'}, path);
+        final name = raw['name'];
+        final credit = raw['credit'];
+        final rawMatchers = raw['matchers'];
+        if (name is! String ||
+            name.isEmpty ||
+            name.length > 40 ||
+            credit is! num ||
+            credit < 0 ||
+            credit > 100 ||
+            rawMatchers is! List ||
+            rawMatchers.length > 12) {
+          throw PluginFailure('FLOW_INVALID', '$path 无效');
+        }
+        final matchers = <String>[];
+        for (final matcher in rawMatchers) {
+          if (matcher is! String || matcher.isEmpty || matcher.length > 20) {
+            throw PluginFailure('FLOW_INVALID', '$path.matchers 无效');
+          }
+          matchers.add(matcher);
+        }
+        requirements.add({
+          'name': name,
+          'credit': credit.toDouble(),
+          'matchers': matchers,
+        });
+      }
+      final requirementSaves = <String, String>{};
+      const requirementKeys = {
+        'items': 'saveItemsAs',
+        'earnedTotal': 'saveEarnedTotalAs',
+        'earnedTotalText': 'saveEarnedTotalTextAs',
+        'requiredTotal': 'saveRequiredTotalAs',
+        'requiredTotalText': 'saveRequiredTotalTextAs',
+        'remainingText': 'saveRemainingTextAs',
+      };
+      for (final entry in requirementKeys.entries) {
+        if (json[entry.value] != null) {
+          requirementSaves[entry.key] = _variableName(
+            json,
+            entry.value,
+            'match_requirements',
+          );
+        }
+      }
+      if (!requirementSaves.containsKey('items')) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'match_requirements 须提供 saveItemsAs',
+        );
+      }
+      return _MatchRequirementsStep(
+        id,
+        _variableName(json, 'input', 'match_requirements'),
+        List.unmodifiable(requirements),
+        Map.unmodifiable(requirementSaves),
       );
     case 'storage_read':
       _flowKeys(json, const {

@@ -324,3 +324,12 @@ dart run tool/plugin_sdk.dart help
 - 外部插件页动作完成后重新读取 `buildPluginDataSnapshot` 合并进页面数据，并在 `page.onLoad` 与本次动作不同时自动重跑 `onLoad` 刷新派生数据。
 - 校务 0.1.16（插件仓库 `26a7a66`）：最近考试卡展示 `reviewTasks`（`filter_list` + `relatedExamId == nextExamId`）、行内删除按钮（seed `eventId`）、安排复习对话框 → `addReview` / `removeReview` 流程。
 - 验收记录：[v2-0.1.16.md](acceptance/v2-0.1.16.md)。
+
+### closeOnConfirm、match_requirements 与校务 0.1.17（2026-12-24，A4 学分页首切片）
+
+- v2 `dialog` 新增 `closeOnConfirm`（布尔，默认 false）：为 true 时动作完成后自动关闭弹窗（安排复习保存后关闭）；false 时保持打开以便展示结果（试算弹窗）。
+- flow v2 新增 `match_requirements`：输入 `input`（课程数组变量）与 `requirements`（1..12 项 `{name, credit, matchers:[…]}`）；只统计已完成课程（`completed` 或 `status == '4'`），在「课程名 + 类别」中做关键词包含匹配；输出 `saveItemsAs`（每项 `name/credit/creditText/earned/earnedText/satisfied/matchedText/matchedCount`）与可选合计 `saveEarnedTotalAs/TextAs`、`saveRequiredTotalAs/TextAs`、`saveRemainingTextAs`（逐项满足按 `min(earned, credit)` 求和，即 v5.1.1 的 3 / 5）。
+- `credit_summary` 新增输出 `saveMandatoryTotalAs`、`saveMandatoryTotalTextAs`（必修要求总学分，54 − 10.5 = 43.5）。
+- 数据快照新增 `planRequirementCount`、`planRequirements`（id/name/requiredCredit/earnedCredit/passed）。
+- 校务 0.1.17（插件仓库 `9aba098`）：学分页 `onLoad=refreshCredit`（credit_summary + match_requirements）重建总览（37.0/54.0、68.5%、必修 30.5/43.5、选修 6.5/10.5、在修 7.0、还差 17.0）、通识选修区（3/5、逐项与命中课程、说明）与教务培养方案要求区；安排复习对话框启用 `closeOnConfirm` 并修正标题空格。
+- 验收记录：[v2-0.1.17.md](acceptance/v2-0.1.17.md)。

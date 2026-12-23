@@ -111,6 +111,7 @@ class V2DialogSpec extends ViewNode {
     this.confirmLabel = '确定',
     this.cancelLabel = '取消',
     this.tone = 'accent',
+    this.closeOnConfirm = false,
   });
   final ValueRef label;
   final ValueRef? title;
@@ -120,6 +121,7 @@ class V2DialogSpec extends ViewNode {
   final String confirmLabel;
   final String cancelLabel;
   final String tone;
+  final bool closeOnConfirm;
 }
 
 class V2DialogFieldSpec {
@@ -444,7 +446,12 @@ ViewNode _parseV2Node(
         'confirmLabel',
         'cancelLabel',
         'tone',
+        'closeOnConfirm',
       }, path);
+      final rawClose = node['closeOnConfirm'];
+      if (rawClose != null && rawClose is! bool) {
+        throw PluginFailure('VIEW_INVALID', '$path.closeOnConfirm 须为布尔值');
+      }
       final rawFields = node['fields'];
       final fields = <V2DialogFieldSpec>[];
       if (rawFields != null) {
@@ -496,6 +503,7 @@ ViewNode _parseV2Node(
         confirmLabel: _textOr(node['confirmLabel'], '确定', '$path.confirmLabel'),
         cancelLabel: _textOr(node['cancelLabel'], '取消', '$path.cancelLabel'),
         tone: _tone(node['tone'] ?? 'accent', '$path.tone'),
+        closeOnConfirm: rawClose == true,
       );
     case 'sheet':
       _keys(node, const {'type', 'label', 'title', 'children'}, path);

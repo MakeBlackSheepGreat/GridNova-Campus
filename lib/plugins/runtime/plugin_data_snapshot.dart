@@ -12,6 +12,7 @@ Map<String, Object?> buildPluginDataSnapshot(AppState state) {
   final events = state.calendarEvents;
   final planCourses = state.planCourses;
   final semesters = state.semesters;
+  final planRequirements = state.planRequirements;
   final stats = state.cumulativeStats;
   var numericCount = 0;
   final buckets = [0, 0, 0, 0, 0];
@@ -81,6 +82,17 @@ Map<String, Object?> buildPluginDataSnapshot(AppState state) {
     'hasPlan': state.hasPlan,
     'semesterCount': semesters.length,
     'semesters': [for (final s in semesters) _semester(s)],
+    'planRequirementCount': planRequirements.length,
+    'planRequirements': [
+      for (final requirement in planRequirements)
+        {
+          'id': requirement.id,
+          'name': requirement.name,
+          'requiredCredit': requirement.requiredCredit,
+          'earnedCredit': requirement.earnedCredit,
+          'passed': requirement.passed,
+        },
+    ],
     'grades': [for (final g in grades) _grade(g)],
     'exams': [for (final e in exams) _exam(e)],
     'courses': [for (final c in courses) _course(c)],

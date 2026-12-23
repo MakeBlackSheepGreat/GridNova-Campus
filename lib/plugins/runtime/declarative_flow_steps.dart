@@ -132,6 +132,18 @@ class _CalendarRemoveStep extends _FlowStep {
   final String? saveOkAs;
 }
 
+class _MatchRequirementsStep extends _FlowStep {
+  const _MatchRequirementsStep(
+    super.id,
+    this.input,
+    this.requirements,
+    this.saves,
+  );
+  final String input;
+  final List<Map<String, Object?>> requirements;
+  final Map<String, String> saves;
+}
+
 class _StorageReadStep extends _FlowStep {
   const _StorageReadStep(super.id, this.key, this.saveAs, this.defaultValue);
   final String key;

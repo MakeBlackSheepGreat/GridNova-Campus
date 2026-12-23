@@ -71,6 +71,7 @@ void main() {
     expect(summary['earnedText'], '37.0');
     expect(summary['planEarnedText'], '37.0');
     expect(summary['requiredTotalText'], '54.0');
+    expect(summary['mandatoryTotalText'], '43.5');
     expect(summary['requiredEarnedText'], '30.5');
     expect(summary['electiveEarnedText'], '6.5');
     expect(summary['electiveTotalText'], '10.5');

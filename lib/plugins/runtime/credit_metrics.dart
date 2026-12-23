@@ -45,6 +45,7 @@ Map<String, Object> computeCreditSummary(List<Map<String, Object?>> courses) {
   final ongoingCredit = sum(ongoing.where((c) => c['inPlan'] != false));
   final pendingCredit = sum(pending);
   final requiredTotal = sum(planOnly);
+  final mandatoryTotal = sum(planOnly.where(isRequired));
   final requiredEarned = sum(planCompleted.where(isRequired));
   final electiveEarned = sum(planCompleted.where((c) => !isRequired(c)));
   final electiveTotal = sum(planOnly.where((c) => !isRequired(c)));
@@ -65,6 +66,8 @@ Map<String, Object> computeCreditSummary(List<Map<String, Object?>> courses) {
     'pendingText': text(pendingCredit),
     'requiredTotal': requiredTotal,
     'requiredTotalText': text(requiredTotal),
+    'mandatoryTotal': mandatoryTotal,
+    'mandatoryTotalText': text(mandatoryTotal),
     'requiredEarned': requiredEarned,
     'requiredEarnedText': text(requiredEarned),
     'electiveEarned': electiveEarned,
@@ -78,5 +81,66 @@ Map<String, Object> computeCreditSummary(List<Map<String, Object?>> courses) {
     'ratio': ratio,
     'ratioText': '${(ratio * 100).toStringAsFixed(1)}%',
     'courseCount': courses.length,
+  };
+}
+
+/// 把学分显示为紧凑文本：整数省略小数位（1、2、7），否则 1 位小数。
+String formatCreditText(double value) {
+  return value == value.roundToDouble()
+      ? value.toStringAsFixed(0)
+      : value.toStringAsFixed(1);
+}
+
+/// 通用要求项匹配：只统计已完成课程（completed 或 status '4'），
+/// 在「课程名 + 类别」中做关键词包含匹配；返回每项已修/要求/命中课程与合计。
+Map<String, Object> computeRequirementMatches(
+  List<Map<String, Object?>> courses,
+  List<Map<String, Object?>> requirements,
+) {
+  final completed = courses.where(_completed).toList();
+  final items = <Map<String, Object>>[];
+  var requiredTotal = 0.0;
+  var earnedCapped = 0.0;
+  for (final requirement in requirements) {
+    final name = (requirement['name'] ?? '').toString();
+    final credit = _number(requirement['credit']);
+    final rawMatchers = requirement['matchers'];
+    final matchers = <String>[
+      if (rawMatchers is List)
+        for (final matcher in rawMatchers)
+          if (matcher.toString().isNotEmpty) matcher.toString(),
+    ];
+    final matched = <String>[];
+    var earned = 0.0;
+    for (final course in completed) {
+      final haystack =
+          '${course['courseName'] ?? ''} ${course['category'] ?? ''}';
+      if (matchers.any(haystack.contains)) {
+        matched.add((course['courseName'] ?? '').toString());
+        earned += _credit(course);
+      }
+    }
+    final capped = earned > credit ? credit : earned;
+    requiredTotal += credit;
+    earnedCapped += capped;
+    items.add({
+      'name': name,
+      'credit': credit,
+      'creditText': formatCreditText(credit),
+      'earned': earned,
+      'earnedText': formatCreditText(earned),
+      'satisfied': credit > 0 && earned >= credit,
+      'matchedText': matched.join('、'),
+      'matchedCount': matched.length,
+    });
+  }
+  final remaining = requiredTotal - earnedCapped;
+  return {
+    'items': items,
+    'earnedTotal': earnedCapped,
+    'earnedTotalText': formatCreditText(earnedCapped),
+    'requiredTotal': requiredTotal,
+    'requiredTotalText': formatCreditText(requiredTotal),
+    'remainingText': formatCreditText(remaining > 0 ? remaining : 0.0),
   };
 }

@@ -95,5 +95,6 @@
 第 6 切片（A2）：v2 新增 `filter_list` 动作与快照 `scoreDisplay`；插件 0.1.14 只看不及格开关与 v5.1.1 风格成绩行卡片；验收见 [v2-0.1.14.md](../acceptance/v2-0.1.14.md)。
 第 7 切片（A2）：`styledText.color` 支持变量绑定；快照新增 `scoreTone`、`metaLine`；插件 0.1.15 分数区间着色与绩点空值收敛；验收见 [v2-0.1.15.md](../acceptance/v2-0.1.15.md)。
 第 8 切片（A3）：新增 `data.write` 能力、`HostCalendarBridge`、`calendar_add_event` / `calendar_remove_event` 动作、`filter_list.equalsVar`、按钮 `seed`、`exam_overview.nextStartsAt`、calendarEvent 快照字段与动作后自动刷新；插件 0.1.16 实现复习任务展示/安排/删除；验收见 [v2-0.1.16.md](../acceptance/v2-0.1.16.md)（D-36 部分落地：日历写入；D-09 仍待日期/时间选择器）。
+第 9 切片（A4 首切片）：`dialog.closeOnConfirm`、`match_requirements` 动作、`credit_summary.mandatoryTotal`、快照 `planRequirements`；插件 0.1.17 重建学分页总览/通识选修/培养方案要求；验收见 [v2-0.1.17.md](../acceptance/v2-0.1.17.md)（D-23 已具备分组基础，维度切换与分组界面仍待 A4 后续）。
 
 其余 D-05..D-09、D-11、D-26、D-30..D-42 仍待实现，按第 6 节顺序推进。

@@ -43,6 +43,7 @@ const Set<String> kFlowOperationsV2 = {
   'filter_list',
   'calendar_add_event',
   'calendar_remove_event',
+  'match_requirements',
 };
 
 class PromptFieldSpec {
@@ -534,6 +535,17 @@ class DeclarativeFlow {
         final removed = await broker.removeCalendarEvent(pluginId, id);
         if (step.saveOkAs != null) {
           vars[step.saveOkAs!] = removed;
+        }
+      } else if (step is _MatchRequirementsStep) {
+        final courses = _gradeRowsFrom(
+          vars[step.input],
+          step.input,
+          'match_requirements',
+        );
+        final result = computeRequirementMatches(courses, step.requirements);
+        for (final entry in step.saves.entries) {
+          final value = result[entry.key];
+          if (value != null) vars[entry.value] = value;
         }
       } else if (step is _StorageReadStep) {
         final stored = await broker.storageRead(pluginId, step.key);

@@ -1217,6 +1217,9 @@ class _V2DialogHostState extends State<_V2DialogHost> {
       } else {
         widget.onAction?.call(spec.action);
       }
+      if (spec.closeOnConfirm && mounted) {
+        Navigator.of(context).pop();
+      }
     } finally {
       if (mounted) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
