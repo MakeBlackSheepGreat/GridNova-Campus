@@ -4,7 +4,7 @@
 >
 > 当前状态（2026-12-22 完成 P10 外置）：**P0–P2 已结项；P3–P11 为部分落地（P10 源码外置已完成，阶段退出条件未达成），离线检查点不等同阶段完成。** 里程碑 **P5 插件商店真实安装与管理垂直切片**（[验收记录](../acceptance/P5-store-install-vertical-slice.md)）与 **P10 剩余校本功能外置**（[P10 外置清单](P10-inventory.md)）已完成；全部校本源码已集中到统一插件仓库 `sources/`，主干只保留通用核心与旧数据兼容。2026-12-23 设定的活动目标见 [v5.1.1 校本功能与 UI 强制对齐计划](SWUST_V511_PARITY_PLAN.md)，下一执行切片为 A0；旧交接单见 [HANDOFF.md](HANDOFF.md)。本页是活动计划的唯一状态源：只有附有代码、测试或设备证据的退出条件才可结项；细化证据仍见 `docs/acceptance/`。P1 证据见[先导探针验收记录](../acceptance/P1-probes.md)，P2 证据见[内核验收记录](../acceptance/P2-kernel.md)与 [ADR-004](../adr/0004-plugin-kernel-p2.md)；历史整改材料见[归档说明](../archive/campus-remediation-2026-12/README.md)。
 >
-> 执行协议：一次持久 goal 只覆盖一个阶段切片（单个 goal 上限按切片规模设置，默认不超过 24 轮）；WIP=1；每轮围绕本阶段退出条件交付代码、测试或证据，暂停新增与本切片无关的离线库/替身测试；每阶段结束更新本页进度并写一页交接记录（见 [HANDOFF.md](HANDOFF.md)），再开启下一阶段。**每轮收尾都要推送**：验证后提交本轮改动并执行 `git push origin main`（GitHub 与 AtomGit 双推送）；推送前核对无凭据、个人数据或构建产物。质量门基线（2026-12-24 复测）：`flutter analyze --no-pub` 无问题，`flutter test --no-pub` 648/648 通过、退出码 0（本机需把 `PUB_CACHE` 指到非 `AppData\Local` 路径并用短 `TEMP`，见 v5.1.1 基准验收记录）。`third_party/` 为已撤出主干的外置源码，由各自独立工程验证，不在主干分析范围。
+> 执行协议：一次只推进一个主阶段，阶段内 WIP=1；单轮按连续工作批次组织，默认至少 60 分钟，并在一轮内连续完成多个相关切片；仅当到达可验收里程碑、上下文将耗尽、遇到外部阻塞或用户要求暂停时收尾，避免按单组件、单按钮或单文案切出短轮。一轮可覆盖该主阶段内多个退出条件，不设 24 轮上限；每阶段结束更新本页进度并写一页交接记录（见 [HANDOFF.md](HANDOFF.md)），再开启下一阶段。**每轮收尾推送**：验证后提交本轮改动并执行 `git push origin main`（GitHub 与 AtomGit 双推送）；推送前核对无凭据、个人数据或构建产物。质量门基线（2026-12-24 复测）：`flutter analyze --no-pub` 无问题，`flutter test --no-pub` 648/648 通过、退出码 0（本机需把 `PUB_CACHE` 指到非 `AppData\Local` 路径并用短 `TEMP`，见 v5.1.1 基准验收记录）。`third_party/` 为已撤出主干的外置源码，由各自独立工程验证，不在主干分析范围。
 
 ## 1. 最终目标
 
