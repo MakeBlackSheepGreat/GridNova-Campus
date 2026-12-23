@@ -23,11 +23,12 @@ class AgentLoop {
   Future<AgentRunResult> run({
     required AgentConfig config,
     required String userInput,
+    List<AgentMessage> history = const [],
     AgentCancellation? cancellation,
     void Function(AgentEvent event)? onEvent,
   }) async {
     final cancel = cancellation ?? AgentCancellation();
-    final messages = <AgentMessage>[];
+    final messages = <AgentMessage>[...history];
     final events = <AgentEvent>[];
     var usage = const AgentUsage();
     var steps = 0;

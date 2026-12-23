@@ -4,7 +4,7 @@ library;
 
 import 'package:flutter/material.dart';
 
-import '../../ui/agent_workbench_page.dart';
+import '../../ui/ai_chat_page.dart';
 import '../plugin_kernel.dart';
 import '../ui_contracts.dart';
 
@@ -22,7 +22,7 @@ void installAiAssistantPlugin(PluginInstaller i) {
       order: 30,
       showAppBar: false,
       useTopSafeArea: true,
-      builder: (_) => const AgentWorkbenchPage(),
+      builder: (_) => const AiChatPage(),
     ),
   );
 }

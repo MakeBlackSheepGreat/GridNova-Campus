@@ -6,7 +6,7 @@ library;
 
 import 'dart:async';
 
-enum AgentProvider { openai, anthropic }
+enum AgentProvider { openai, anthropic, deepseek }
 
 class AgentUsage {
   const AgentUsage({this.inputTokens = 0, this.outputTokens = 0});

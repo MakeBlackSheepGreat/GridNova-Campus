@@ -149,6 +149,12 @@ abstract final class HostPromptPresets {
 6. 插件只能通过宿主提供的声明式 JSON 结构创作，权限按目标所需最小化；安装由宿主校验并由宿主签名器完成，模型不接触私钥。''';
 
   static const Map<String, SystemPromptPreset> _presets = {
+    'general_chat': SystemPromptPreset(
+      id: 'general_chat',
+      version: '2026-12-24.1',
+      instructions:
+          '任务：作为通用 AI 助手与用户对话，使用用户的语言，直接、准确、条理清晰地回答；可以给出建议与步骤，但不声称执行宿主未授予的文件、Shell 或系统操作；涉及校园数据时以宿主提供的上下文为准。',
+    ),
     'plugin_design': SystemPromptPreset(
       id: 'plugin_design',
       version: '2026-12-22.1',

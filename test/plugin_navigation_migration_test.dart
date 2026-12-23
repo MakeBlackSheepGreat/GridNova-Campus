@@ -9,7 +9,7 @@ import 'package:gridnova_campus/plugins/app_plugins.dart';
 import 'package:gridnova_campus/plugins/modules/swust_legacy/swust_legacy_plugin.dart';
 import 'package:gridnova_campus/plugins/plugin_kernel.dart';
 import 'package:gridnova_campus/plugins/ui_contracts.dart';
-import 'package:gridnova_campus/ui/agent_workbench_page.dart';
+import 'package:gridnova_campus/ui/ai_chat_page.dart';
 import 'package:gridnova_campus/ui/home_page.dart';
 import 'package:gridnova_campus/ui/settings_page.dart';
 import 'package:gridnova_campus/ui/state/app_state.dart';
@@ -95,7 +95,7 @@ void main() {
       TimetablePage,
       SwustAcademicsTab,
       SwustHubTab,
-      AgentWorkbenchPage,
+      AiChatPage,
       SettingsPage,
     ]);
     expect(stack().index, 0);
@@ -118,7 +118,7 @@ void main() {
     expect(pageTypes(), [
       SwustAcademicsTab,
       SwustHubTab,
-      AgentWorkbenchPage,
+      AiChatPage,
       SettingsPage,
     ]);
     expect(stack().index, 3);

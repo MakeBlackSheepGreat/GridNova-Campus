@@ -180,9 +180,11 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
     if (value == null || value == _provider) return;
     setState(() {
       _provider = value;
-      _model.text = value == AgentProvider.openai
-          ? 'gpt-4o-mini'
-          : 'claude-3-5-haiku-latest';
+      _model.text = switch (value) {
+        AgentProvider.openai => 'gpt-4o-mini',
+        AgentProvider.anthropic => 'claude-3-5-haiku-latest',
+        AgentProvider.deepseek => 'deepseek-flash',
+      };
       _key.clear();
     });
     _loadKey();
@@ -191,9 +193,14 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
   AgentModelClient _client() {
     if (widget.client != null) return widget.client!;
     return ProviderAgentClient(
-      adapter: _provider == AgentProvider.openai
-          ? const OpenAiChatAdapter()
-          : const AnthropicMessagesAdapter(),
+      adapter: switch (_provider) {
+        AgentProvider.openai => const OpenAiChatAdapter(),
+        AgentProvider.anthropic => const AnthropicMessagesAdapter(),
+        AgentProvider.deepseek => const OpenAiChatAdapter(
+          baseUrl: 'https://api.deepseek.com/chat/completions',
+          provider: AgentProvider.deepseek,
+        ),
+      },
       transport: IoAgentHttpTransport(
         timeout: const Duration(seconds: 60),
         maxResponseBytes: 2 * 1024 * 1024,
@@ -529,6 +536,10 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
                   DropdownMenuItem(
                     value: AgentProvider.anthropic,
                     child: Text('Anthropic'),
+                  ),
+                  DropdownMenuItem(
+                    value: AgentProvider.deepseek,
+                    child: Text('DeepSeek 官方 API'),
                   ),
                 ],
                 onChanged: _busy ? null : _switchProvider,

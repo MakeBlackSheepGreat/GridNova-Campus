@@ -31,11 +31,22 @@ Map<String, Object?> _jsonObject(Object? value, String code) {
 class OpenAiChatAdapter implements AgentProviderAdapter {
   const OpenAiChatAdapter({
     this.baseUrl = 'https://api.openai.com/v1/chat/completions',
+    this.provider = AgentProvider.openai,
+    this.thinking = false,
+    this.reasoningEffort,
   });
   final String baseUrl;
 
+  /// 兼容 OpenAI Chat Completions 的服务共用本适配器；DeepSeek 走独立供应商枚举。
   @override
-  AgentProvider get provider => AgentProvider.openai;
+  final AgentProvider provider;
+
+  /// DeepSeek 思考模式开关，仅对 DeepSeek 请求体生效。
+  final bool thinking;
+
+  /// DeepSeek reasoning_effort（如 high/max），为空时不下发。
+  final String? reasoningEffort;
+
   @override
   Uri get endpoint => Uri.parse(baseUrl);
 
@@ -91,6 +102,12 @@ class OpenAiChatAdapter implements AgentProviderAdapter {
         'model': config.model,
         'messages': outMessages,
         'max_tokens': config.maxOutputTokens,
+        if (provider == AgentProvider.deepseek && thinking)
+          'thinking': {'type': 'enabled'},
+        if (provider == AgentProvider.deepseek &&
+            reasoningEffort != null &&
+            reasoningEffort!.isNotEmpty)
+          'reasoning_effort': reasoningEffort,
         if (tools.isNotEmpty)
           'tools': [
             for (final tool in tools)
