@@ -201,11 +201,13 @@ class V2ButtonSpec extends ViewNode {
     this.action = '',
     this.tone = 'accent',
     this.enabled = true,
+    this.seed = const {},
   });
   final ValueRef label;
   final String action;
   final String tone;
   final bool enabled;
+  final Map<String, String> seed;
 }
 
 const Set<String> _v2Tones = {
@@ -600,7 +602,14 @@ ViewNode _parseV2Node(
         id: id,
       );
     case 'button':
-      _keys(node, const {'type', 'label', 'action', 'tone', 'enabled'}, path);
+      _keys(node, const {
+        'type',
+        'label',
+        'action',
+        'tone',
+        'enabled',
+        'seed',
+      }, path);
       final enabled = node['enabled'];
       if (enabled != null && enabled is! bool) {
         throw PluginFailure('VIEW_INVALID', '$path.enabled 须为布尔值');
@@ -610,11 +619,26 @@ ViewNode _parseV2Node(
           ? ''
           : _identifier(rawAction, '$path.action');
       final tone = _tone(node['tone'] ?? 'accent', '$path.tone');
+      final seed = <String, String>{};
+      final rawSeed = node['seed'];
+      if (rawSeed != null) {
+        if (rawSeed is! Map || rawSeed.length > 8) {
+          throw PluginFailure('VIEW_INVALID', '$path.seed 须为不超过 8 项对象');
+        }
+        for (final entry in rawSeed.entries) {
+          final key = entry.key.toString();
+          if (!RegExp(r'^[a-z][a-zA-Z0-9]{0,31}$').hasMatch(key)) {
+            throw PluginFailure('VIEW_INVALID', '$path.seed 变量名无效');
+          }
+          seed[key] = _identifier(entry.value, '$path.seed.$key');
+        }
+      }
       return V2ButtonSpec(
         label: _valueRef(node['label'], '$path.label', required: true)!,
         action: action,
         tone: tone,
         enabled: enabled != false,
+        seed: Map.unmodifiable(seed),
       );
     case 'collection':
       _keys(node, const {

@@ -203,6 +203,7 @@ Map<String, Object?> computeExamOverview({
       'nextDetail': nextDetail,
       'dayText': dayText,
       'countdownText': identical(row, next) ? _countdown(row.startsAt, clock) : '',
+      'startsAtIso': row.startsAt?.toIso8601String() ?? '',
       'nextSemesterLine':
           semesterName.isNotEmpty && week > 0
           ? '$semesterName · 第 $week 周'

@@ -115,6 +115,7 @@ void main() {
     expect(next['nextDetail'], '12月24日 · 14:00 · 东区教学楼 203 · 座位 08');
     expect(next['nextSemesterLine'], '2026-2027学年第一学期 · 第 17 周');
     expect(next['dayText'], '今天');
+    expect(next['startsAtIso'], '2026-12-24T14:00:00.000');
 
     expect(overview['upcomingCount'], 2);
     final upcoming = overview['upcoming']! as List<Map<String, Object?>>;

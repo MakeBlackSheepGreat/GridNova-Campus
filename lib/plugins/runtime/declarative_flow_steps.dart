@@ -96,14 +96,40 @@ class _FilterListStep extends _FlowStep {
     this.input,
     this.field,
     this.equals,
+    this.equalsVar,
     this.contains,
     this.saveAs,
   );
   final String input;
   final String field;
   final Object? equals;
+  final String? equalsVar;
   final String? contains;
   final String saveAs;
+}
+
+class _CalendarAddStep extends _FlowStep {
+  const _CalendarAddStep(
+    super.id,
+    this.title,
+    this.startAt,
+    this.endAt, {
+    this.relatedExamId,
+    this.relatedExamAt,
+    this.saveOkAs,
+  });
+  final String title;
+  final String startAt;
+  final String endAt;
+  final String? relatedExamId;
+  final String? relatedExamAt;
+  final String? saveOkAs;
+}
+
+class _CalendarRemoveStep extends _FlowStep {
+  const _CalendarRemoveStep(super.id, this.input, {this.saveOkAs});
+  final String input;
+  final String? saveOkAs;
 }
 
 class _StorageReadStep extends _FlowStep {

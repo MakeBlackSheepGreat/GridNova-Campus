@@ -41,6 +41,8 @@ const Set<String> kFlowOperationsV2 = {
   'credit_summary',
   'exam_overview',
   'filter_list',
+  'calendar_add_event',
+  'calendar_remove_event',
 };
 
 class PromptFieldSpec {
@@ -472,6 +474,7 @@ class DeclarativeFlow {
           'nextCourseName': (nextMap?['courseName'] ?? '').toString(),
           'nextCountdown': (nextMap?['countdownText'] ?? '').toString(),
           'nextDetail': (nextMap?['nextDetail'] ?? '').toString(),
+          'nextStartsAt': (nextMap?['startsAtIso'] ?? '').toString(),
           'nextSemesterLine': (nextMap?['nextSemesterLine'] ?? '').toString(),
           'nextWeekText': (nextMap?['weekText'] ?? '').toString(),
         };
@@ -492,15 +495,18 @@ class DeclarativeFlow {
         if (raw is! List) {
           throw const PluginFailure('FLOW_INPUT_INVALID', 'filter_list 输入须为数组');
         }
+        final expected = step.equalsVar != null
+            ? vars[step.equalsVar]
+            : step.equals;
         final filtered = <Object?>[];
         for (final item in raw) {
           if (item is! Map) continue;
           final value = item[step.field];
           var matched = true;
-          if (step.equals != null) {
+          if (expected != null) {
             matched =
-                value == step.equals ||
-                (value != null && value.toString() == step.equals.toString());
+                value == expected ||
+                (value != null && value.toString() == expected.toString());
           }
           if (matched && step.contains != null) {
             matched =
@@ -509,6 +515,26 @@ class DeclarativeFlow {
           if (matched) filtered.add(item);
         }
         vars[step.saveAs] = filtered;
+      } else if (step is _CalendarAddStep) {
+        final args = <String, Object?>{
+          'title': (vars[step.title] ?? '').toString(),
+          'startAt': (vars[step.startAt] ?? '').toString(),
+          'endAt': (vars[step.endAt] ?? '').toString(),
+          if (step.relatedExamId != null)
+            'relatedExamId': (vars[step.relatedExamId] ?? '').toString(),
+          if (step.relatedExamAt != null)
+            'relatedExamAt': (vars[step.relatedExamAt] ?? '').toString(),
+        };
+        final result = await broker.addCalendarEvent(pluginId, args);
+        if (step.saveOkAs != null) {
+          vars[step.saveOkAs!] = result['ok'] == true;
+        }
+      } else if (step is _CalendarRemoveStep) {
+        final id = (vars[step.input] ?? '').toString();
+        final removed = await broker.removeCalendarEvent(pluginId, id);
+        if (step.saveOkAs != null) {
+          vars[step.saveOkAs!] = removed;
+        }
       } else if (step is _StorageReadStep) {
         final stored = await broker.storageRead(pluginId, step.key);
         vars[step.saveAs] = stored ?? step.defaultValue;

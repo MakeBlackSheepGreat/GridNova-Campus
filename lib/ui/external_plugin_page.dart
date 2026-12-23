@@ -210,6 +210,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
           transport: transport,
           grants: {plugin.manifest.id: grant},
           storage: storage,
+          calendar: _AppStateCalendarBridge(appState),
         ),
         prompts: (fields) async {
           final values = await showPluginPromptDialog(context, fields);
@@ -223,7 +224,14 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         initialVars: {..._data, ...seed},
       );
       if (!mounted) return;
-      setState(() => _data = {..._data, ...seed, ...outputs});
+      final refreshed = buildPluginDataSnapshot(appState);
+      setState(() => _data = {..._data, ...refreshed, ...seed, ...outputs});
+      final onLoad = page.onLoad;
+      if (onLoad != null && onLoad.isNotEmpty && onLoad != action) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _runAction(onLoad);
+        });
+      }
     } catch (error) {
       if (mounted) _showMessage(_friendly(error));
     } finally {
@@ -271,5 +279,41 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
           ),
       ],
     );
+  }
+}
+
+class _AppStateCalendarBridge implements HostCalendarBridge {
+  _AppStateCalendarBridge(this.state);
+
+  final AppState state;
+
+  @override
+  Future<Map<String, Object?>> addEvent(Map<String, Object?> args) async {
+    final title = (args['title'] ?? '').toString().trim();
+    final start = DateTime.tryParse((args['startAt'] ?? '').toString());
+    final end = DateTime.tryParse((args['endAt'] ?? '').toString());
+    if (title.isEmpty || start == null || end == null || !end.isAfter(start)) {
+      return const {'ok': false, 'error': 'INVALID_EVENT'};
+    }
+    final relatedExamId = (args['relatedExamId'] ?? '').toString().trim();
+    final relatedExamAt = DateTime.tryParse(
+      (args['relatedExamAt'] ?? '').toString(),
+    );
+    final ok = await state.addCalendarEvent(
+      title: title,
+      startAt: start,
+      endAt: end,
+      relatedExamId: relatedExamId.isEmpty ? null : relatedExamId,
+      relatedExamAt: relatedExamAt,
+    );
+    return {'ok': ok};
+  }
+
+  @override
+  Future<bool> removeEvent(String id) async {
+    final trimmed = id.trim();
+    if (trimmed.isEmpty) return false;
+    await state.removeCalendarEvent(trimmed);
+    return true;
   }
 }

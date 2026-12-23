@@ -12,7 +12,8 @@ enum PluginCapability {
   networkRequest('network.request'),
   browserSession('browser.session'),
   storagePlugin('storage.plugin'),
-  dataRead('data.read');
+  dataRead('data.read'),
+  dataWrite('data.write');
 
   const PluginCapability(this.wireName);
   final String wireName;

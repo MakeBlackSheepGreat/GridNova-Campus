@@ -897,12 +897,34 @@ class _DeclarativePageState extends State<DeclarativePage> {
       );
     }
     if (node is V2ButtonSpec) {
+      final seeded = widget.onSeededAction;
+      final canSeed = node.seed.isNotEmpty && seeded != null;
       final enabled =
-          node.enabled && node.action.isNotEmpty && widget.onAction != null;
+          node.enabled &&
+          node.action.isNotEmpty &&
+          (widget.onAction != null || seeded != null);
       final scheme = Theme.of(context).colorScheme;
       final color = _toneColor(context, node.tone, text: true);
       final child = Text(_resolve(node.label, row));
-      final onTap = enabled ? () => widget.onAction!(node.action) : null;
+      final onTap = !enabled
+          ? null
+          : canSeed
+          ? () {
+              final seedValues = <String, Object?>{
+                for (final entry in node.seed.entries)
+                  entry.key: (row != null && row[entry.value] != null)
+                      ? row[entry.value]
+                      : widget.data[entry.value],
+              };
+              seeded(node.action, seedValues);
+            }
+          : () {
+              if (widget.onAction != null) {
+                widget.onAction!(node.action);
+              } else {
+                seeded?.call(node.action, const {});
+              }
+            };
       if (node.tone == 'surface' || node.tone == 'neutral') {
         return OutlinedButton(onPressed: onTap, child: child);
       }

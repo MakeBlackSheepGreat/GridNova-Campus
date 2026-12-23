@@ -53,18 +53,29 @@ abstract interface class NetworkTransport {
   Future<TransportResponse> send(TransportRequest request);
 }
 
+/// 宿主数据写桥：向声明式流程提供受控的宿主数据写入（例如日历事件）。
+///
+/// 具体实现由宿主注入；插件需在清单中声明 `data.write` 并由用户批准。
+abstract interface class HostCalendarBridge {
+  Future<Map<String, Object?>> addEvent(Map<String, Object?> args);
+  Future<bool> removeEvent(String id);
+}
+
 class HostBroker {
   HostBroker({
     required NetworkTransport transport,
     required Map<String, PluginGrant> grants,
     PluginStorage? storage,
+    HostCalendarBridge? calendar,
   }) : _transport = transport,
        _grants = Map.unmodifiable(grants),
-       _storage = storage;
+       _storage = storage,
+       _calendar = calendar;
 
   final NetworkTransport _transport;
   final Map<String, PluginGrant> _grants;
   final PluginStorage? _storage;
+  final HostCalendarBridge? _calendar;
   final List<Map<String, Object?>> _trace = [];
 
   List<Map<String, Object?>> get trace => List.unmodifiable(_trace);
@@ -113,6 +124,35 @@ class HostBroker {
     }
     await _storage!.remove(pluginId, key);
     record('storage_remove', {'name': key});
+  }
+
+  void _checkDataWrite(String pluginId) {
+    final grant = _grants[pluginId];
+    if (grant == null ||
+        !grant.capabilities.contains(PluginCapability.dataWrite)) {
+      record('denied', {'code': 'PERMISSION_DENIED'});
+      throw const PluginFailure('PERMISSION_DENIED', '插件未获 data.write 授权');
+    }
+    if (_calendar == null) {
+      throw const PluginFailure('HOST_DATA_UNAVAILABLE', '宿主未提供日历写入能力');
+    }
+  }
+
+  Future<Map<String, Object?>> addCalendarEvent(
+    String pluginId,
+    Map<String, Object?> args,
+  ) async {
+    _checkDataWrite(pluginId);
+    final result = await _calendar!.addEvent(args);
+    record('calendar_add_event', {'ok': result['ok'] == true});
+    return result;
+  }
+
+  Future<bool> removeCalendarEvent(String pluginId, String id) async {
+    _checkDataWrite(pluginId);
+    final ok = await _calendar!.removeEvent(id);
+    record('calendar_remove_event', {'ok': ok});
+    return ok;
   }
 
   static const _blockedHeaders = {

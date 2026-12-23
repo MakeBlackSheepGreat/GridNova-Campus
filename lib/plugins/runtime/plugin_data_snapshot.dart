@@ -166,6 +166,13 @@ Map<String, Object?> _calendarEvent(CalendarEvent e) => {
   'location': e.location ?? '',
   'note': e.note ?? '',
   'completed': e.completed,
+  'relatedExamId': e.relatedExamId ?? '',
+  'relatedExamAt': e.relatedExamAt?.toIso8601String() ?? '',
+  'startShort':
+      '${e.startAt.month}/${e.startAt.day} '
+      '${e.startAt.hour.toString().padLeft(2, '0')}:'
+      '${e.startAt.minute.toString().padLeft(2, '0')}',
+  'doneText': e.completed ? '已完成' : '待完成',
 };
 Map<String, Object?> _planCourse(PlanCourse c) => {
   'courseName': c.courseName,

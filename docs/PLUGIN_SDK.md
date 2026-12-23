@@ -312,3 +312,15 @@ dart run tool/plugin_sdk.dart help
 - 成绩快照 `grades` 记录新增 `scoreTone`（不及格 danger、有分数时 ≥85 success、≥70 accent、其余 warning、无分数 onSurface）与 `metaLine`（`性质 · 学分 · 绩点`，绩点为空时不拼接）。
 - 校务插件 `cn.swust.campus-v2` 0.1.15（插件仓库提交 `916b542`）：成绩行分数按 `scoreTone` 着色，副标题改绑 `metaLine`。
 - 验收记录：[v2-0.1.15.md](acceptance/v2-0.1.15.md)。
+
+### data.write、日历写入动作与校务 0.1.16（2026-12-24，A3 复习任务）
+
+- 清单能力新增 `data.write`（`PluginCapability.dataWrite`）：须用户批准；该能力不声明网络源。
+- `HostBroker` 新增可选 `calendar`（`HostCalendarBridge`：`addEvent(args)` / `removeEvent(id)`）；未授权抛 `PERMISSION_DENIED`，宿主未注入抛 `HOST_DATA_UNAVAILABLE`。外部插件页注入 `_AppStateCalendarBridge`，调用 `AppState.addCalendarEvent` / `removeCalendarEvent`（校验标题非空、start/end 合法且 end > start）。
+- flow v2 新增 `calendar_add_event`（`title`/`startAt`/`endAt` 变量名 + 可选 `relatedExamId`、`relatedExamAt`、`saveOkAs`）与 `calendar_remove_event`（`input` 变量名 + 可选 `saveOkAs`）。
+- `filter_list` 新增 `equalsVar`（以另一变量作比较值，如按 `nextExamId` 过滤 `calendarEvents`）。
+- 视图 `button` 新增 `seed` 对象（局部变量 → 行字段）：collection 行内按钮点击时把行字段作为种子变量经 `onSeededAction` 传给动作。
+- `exam_overview` 新增扁平输出 `saveNextStartsAtAs`；`calendarEvents` 快照新增 `relatedExamId`、`relatedExamAt`、`startShort`（`M/d HH:mm`）、`doneText`（待完成/已完成）。
+- 外部插件页动作完成后重新读取 `buildPluginDataSnapshot` 合并进页面数据，并在 `page.onLoad` 与本次动作不同时自动重跑 `onLoad` 刷新派生数据。
+- 校务 0.1.16（插件仓库 `26a7a66`）：最近考试卡展示 `reviewTasks`（`filter_list` + `relatedExamId == nextExamId`）、行内删除按钮（seed `eventId`）、安排复习对话框 → `addReview` / `removeReview` 流程。
+- 验收记录：[v2-0.1.16.md](acceptance/v2-0.1.16.md)。

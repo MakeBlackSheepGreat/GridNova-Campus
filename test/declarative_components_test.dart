@@ -286,4 +286,43 @@ void main() {
     final text = tester.widget<Text>(find.text('92.0'));
     expect(text.style?.color, const Color(0xFF237A52));
   });
+
+  testWidgets('v2 行内按钮 seed 把行字段作为种子变量传给动作', (tester) async {
+    final doc = _doc({
+      'type': 'collection',
+      'id': 'tasks',
+      'bind': 'tasks',
+      'emptyText': '空',
+      'titleField': 'title',
+      'item': {
+        'type': 'button',
+        'label': '删除',
+        'action': 'removeReview',
+        'seed': {'eventId': 'id'},
+      },
+    });
+    final page = DeclarativeViews.parse(doc).page('home')!;
+    String? action;
+    Map<String, Object?>? seed;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeclarativePage(
+          definition: page,
+          data: const {
+            'tasks': [
+              {'id': 'c1', 'title': '复习'},
+            ],
+          },
+          onSeededAction: (value, values) async {
+            action = value;
+            seed = values;
+          },
+        ),
+      ),
+    );
+    await tester.tap(find.text('删除'));
+    await tester.pumpAndSettle();
+    expect(action, 'removeReview');
+    expect(seed, {'eventId': 'c1'});
+  });
 }

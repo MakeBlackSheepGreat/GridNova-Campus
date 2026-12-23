@@ -576,6 +576,7 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'saveNextCourseNameAs',
         'saveNextCountdownAs',
         'saveNextDetailAs',
+        'saveNextStartsAtAs',
         'saveNextSemesterLineAs',
         'saveNextWeekTextAs',
       }, 'exam_overview');
@@ -595,6 +596,7 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'nextCourseName': 'saveNextCourseNameAs',
         'nextCountdown': 'saveNextCountdownAs',
         'nextDetail': 'saveNextDetailAs',
+        'nextStartsAt': 'saveNextStartsAtAs',
         'nextSemesterLine': 'saveNextSemesterLineAs',
         'nextWeekText': 'saveNextWeekTextAs',
       };
@@ -625,6 +627,7 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'input',
         'field',
         'equals',
+        'equalsVar',
         'contains',
         'saveAs',
       }, 'filter_list');
@@ -634,11 +637,14 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         throw const PluginFailure('FLOW_INVALID', 'filter_list.field 无效');
       }
       final equals = json['equals'];
+      final equalsVar = json['equalsVar'] == null
+          ? null
+          : _variableName(json, 'equalsVar', 'filter_list');
       final contains = json['contains'];
-      if (equals == null && contains == null) {
+      if (equals == null && equalsVar == null && contains == null) {
         throw const PluginFailure(
           'FLOW_INVALID',
-          'filter_list 须提供 equals 或 contains',
+          'filter_list 须提供 equals、equalsVar 或 contains',
         );
       }
       if (equals != null &&
@@ -658,8 +664,41 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         _variableName(json, 'input', 'filter_list'),
         rawField,
         equals,
+        equalsVar,
         contains as String?,
         _variableName(json, 'saveAs', 'filter_list'),
+      );
+    case 'calendar_add_event':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'title',
+        'startAt',
+        'endAt',
+        'relatedExamId',
+        'relatedExamAt',
+        'saveOkAs',
+      }, 'calendar_add_event');
+      String? optionalCalendarVar(String key) => json[key] == null
+          ? null
+          : _variableName(json, key, 'calendar_add_event');
+      return _CalendarAddStep(
+        id,
+        _variableName(json, 'title', 'calendar_add_event'),
+        _variableName(json, 'startAt', 'calendar_add_event'),
+        _variableName(json, 'endAt', 'calendar_add_event'),
+        relatedExamId: optionalCalendarVar('relatedExamId'),
+        relatedExamAt: optionalCalendarVar('relatedExamAt'),
+        saveOkAs: optionalCalendarVar('saveOkAs'),
+      );
+    case 'calendar_remove_event':
+      _flowKeys(json, const {'id', 'op', 'input', 'saveOkAs'}, 'calendar_remove_event');
+      return _CalendarRemoveStep(
+        id,
+        _variableName(json, 'input', 'calendar_remove_event'),
+        saveOkAs: json['saveOkAs'] == null
+            ? null
+            : _variableName(json, 'saveOkAs', 'calendar_remove_event'),
       );
     case 'storage_read':
       _flowKeys(json, const {
