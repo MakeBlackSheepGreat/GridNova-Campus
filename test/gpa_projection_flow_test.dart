@@ -126,5 +126,44 @@ void main() {
     );
     expect(out['trialProjected'], '4.00');
     expect(out['trialRequired'], '85.0');
+
+    Future<Map<String, Object>> run(
+      Map<String, String> input, {
+      double gpa = 0,
+      double credits = 0,
+    }) => plugin.runFlow(
+      'trial',
+      broker: HostBroker(
+        transport: _NoTransport(),
+        grants: {
+          plugin.manifest.id: PluginGrant.fromManifestApproved(plugin.manifest),
+        },
+      ),
+      prompts: (_) async => input,
+      initialVars: {'gpa': gpa, 'totalCredit': credits},
+    );
+
+    final low = await run(
+      {'targetGpa': '4.5', 'projectedCredits': '2', 'projectedScore': '50'},
+      gpa: 4.0,
+      credits: 20,
+    );
+    expect(low['trialProjected'], '3.64');
+    expect(low['trialRequired'], '不可达');
+
+    await expectLater(
+      run({
+        'targetGpa': '3.5',
+        'projectedCredits': '2',
+        'projectedScore': '101',
+      }),
+      throwsA(
+        isA<PluginFailure>().having(
+          (e) => e.code,
+          'code',
+          'FLOW_INPUT_INVALID',
+        ),
+      ),
+    );
   });
 }
