@@ -59,12 +59,14 @@ class V2MetricSpec extends ViewNode {
 
 class V2ProgressSpec extends ViewNode {
   const V2ProgressSpec({
-    required this.value,
+    this.value = 0,
+    this.valueRef,
     this.label,
     this.trailing,
     this.tone = 'accent',
   });
   final double value;
+  final ValueRef? valueRef;
   final ValueRef? label;
   final ValueRef? trailing;
   final String tone;
@@ -283,9 +285,19 @@ ViewNode _parseV2Node(
       );
     case 'progress':
       _keys(node, const {'type', 'value', 'label', 'trailing', 'tone'}, path);
-      final value = _number(node['value'], '$path.value', min: 0, max: 1);
+      final rawValue = node['value'];
+      final double value;
+      final ValueRef? valueRef;
+      if (rawValue is num) {
+        value = _number(rawValue, '$path.value', min: 0, max: 1);
+        valueRef = null;
+      } else {
+        valueRef = _valueRef(rawValue, '$path.value', required: true);
+        value = 0;
+      }
       return V2ProgressSpec(
         value: value,
+        valueRef: valueRef,
         label: _valueRef(node['label'], '$path.label', required: false),
         trailing: _valueRef(
           node['trailing'],

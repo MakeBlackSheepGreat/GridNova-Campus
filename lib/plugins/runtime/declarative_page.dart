@@ -261,6 +261,10 @@ class _DeclarativePageState extends State<DeclarativePage> {
     if (node is V2ProgressSpec) {
       final color = _toneColor(context, node.tone, text: true);
       final scheme = Theme.of(context).colorScheme;
+      final raw = node.valueRef == null
+          ? node.value
+          : double.tryParse(_resolve(node.valueRef!, row)) ?? node.value;
+      final progressValue = raw.clamp(0.0, 1.0).toDouble();
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -294,7 +298,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
           ClipRRect(
             borderRadius: BorderRadius.circular(6),
             child: LinearProgressIndicator(
-              value: node.value,
+              value: progressValue,
               minHeight: 8,
               backgroundColor: scheme.onSurface.withValues(alpha: 0.10),
               color: color,

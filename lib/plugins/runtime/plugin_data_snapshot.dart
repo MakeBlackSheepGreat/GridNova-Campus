@@ -20,6 +20,17 @@ Map<String, Object?> buildPluginDataSnapshot(AppState state) {
     'totalCredit': stats.totalCredit,
     'earnedCredit': stats.earnedCredit,
     'failedCount': stats.failedCount,
+    'planTotalCredit': state.planTotalCredit,
+    'planEarnedCredit': state.earnedCredit,
+    'remainingCredit': state.remainingCredit,
+    'creditRate': state.planTotalCredit <= 0
+        ? 0.0
+        : (state.earnedCredit / state.planTotalCredit)
+              .clamp(0.0, 1.0)
+              .toDouble(),
+    'creditProgressText':
+        '${state.earnedCredit.toStringAsFixed(1)} / ${state.planTotalCredit.toStringAsFixed(1)}',
+    'hasPlan': state.hasPlan,
     'grades': [for (final g in grades) _grade(g)],
     'exams': [for (final e in exams) _exam(e)],
     'courses': [for (final c in courses) _course(c)],

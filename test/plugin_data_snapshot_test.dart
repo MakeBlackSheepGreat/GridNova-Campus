@@ -17,5 +17,8 @@ void main() {
     expect(snapshot['exams'], isA<List<Object?>>());
     expect(snapshot['courses'], isA<List<Object?>>());
     expect(snapshot['sessions'], isA<List<Object?>>());
+    expect(snapshot['creditRate'], isA<double>());
+    expect(snapshot['creditProgressText'], isA<String>());
+    expect(snapshot['hasPlan'], isA<bool>());
   });
 }

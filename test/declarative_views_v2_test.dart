@@ -338,4 +338,34 @@ void main() {
     expect(find.text('测试同学'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('v2 progress 支持绑定顶层数值字段并限制在 0..1', (tester) async {
+    final doc = {
+      'schemaVersion': 2,
+      'pages': {
+        'p': {
+          'title': '进度',
+          'root': {
+            'type': 'progress',
+            'value': {'field': 'creditRate'},
+            'label': {'field': 'creditText'},
+          },
+        },
+      },
+    };
+    final page = DeclarativeViews.parse(doc).page('p')!;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeclarativePage(
+          definition: page,
+          data: const {'creditRate': 0.35, 'creditText': '进度 35%'},
+        ),
+      ),
+    );
+    expect(find.text('进度 35%'), findsOneWidget);
+    final indicator = tester.widget<LinearProgressIndicator>(
+      find.byType(LinearProgressIndicator),
+    );
+    expect(indicator.value, 0.35);
+  });
 }

@@ -172,3 +172,8 @@ dart run tool/plugin_sdk.dart help
 - `buildPluginDataSnapshot(AppState)` 提供：gradeCount/examCount/courseCount/sessionCount、gpa/weightedAverage/totalCredit/earnedCredit/failedCount，以及 grades/exams/courses/sessions 的脱敏中性字段列表（用于 v2 视图绑定，不包含 Cookie/账号）。
 - 只有 manifest 声明 data.read 的插件才能获得快照，仍受安装时权限确认。
 - 新增 test/plugin_data_snapshot_test.dart 验证快照结构与聚合类型。
+
+### v2 progress 动态绑定与学分快照（2026-12-23）
+
+- `progress.value` 可为 0..1 数值或 `{field: "creditRate"}`；渲染时从行/页面数据解析并 clamp 到 0..1。
+- `data.read` 快照新增 `planTotalCredit`、`planEarnedCredit`、`remainingCredit`、`creditRate`、`creditProgressText`、`hasPlan`；v2 校务成绩页已绑定真实学分进度。
