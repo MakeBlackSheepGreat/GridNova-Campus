@@ -11,7 +11,7 @@ class _Card extends StatelessWidget {
   Widget build(BuildContext context) {
     // 玻璃模式：整组设置项变成毛玻璃材质。
     return GlassCard(
-      radius: 16,
+      radius: 22,
       padding: EdgeInsets.zero,
       child: Column(children: children),
     );
@@ -23,9 +23,9 @@ class _Divider extends StatelessWidget {
   Widget build(BuildContext context) {
     return Divider(
       height: 1,
-      indent: 16,
-      endIndent: 16,
-      color: AppTheme.outline,
+      indent: 68,
+      endIndent: 18,
+      color: AppTheme.outline.withValues(alpha: 0.55),
     );
   }
 }
@@ -56,15 +56,11 @@ class _Tile extends StatelessWidget {
       onTap: onTap,
       child: Padding(
         // 与 _Divider 的 16 indent 对齐，卡片内所有行共用同一套内边距。
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
           children: [
-            Icon(
-              icon,
-              size: 18,
-              color: danger ? AppTheme.danger : AppTheme.textSecondary,
-            ),
-            const SizedBox(width: 13),
+            SettingsIconBadge(icon: icon, danger: danger),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -74,7 +70,8 @@ class _Tile extends StatelessWidget {
                     // 窄屏 + 大字号时允许标题换行，不截断。
                     softWrap: true,
                     style: AppTheme.body.copyWith(
-                      fontSize: 14,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
                       height: 1.35,
                       color: danger ? AppTheme.danger : AppTheme.textPrimary,
                     ),
@@ -86,9 +83,9 @@ class _Tile extends StatelessWidget {
                     // （绑定方式、同步状态）截掉，反而更难读。
                     softWrap: true,
                     style: AppTheme.caption.copyWith(
-                      fontSize: 10.5,
+                      fontSize: 12.5,
                       height: 1.45,
-                      color: AppTheme.textTertiary,
+                      color: AppTheme.textSecondary.withValues(alpha: 0.78),
                     ),
                   ),
                 ],
@@ -98,7 +95,7 @@ class _Tile extends StatelessWidget {
             if (onTap != null && trailing == null)
               Icon(
                 Icons.chevron_right_rounded,
-                size: 18,
+                size: 24,
                 color: AppTheme.textTertiary,
               ),
           ],

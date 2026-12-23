@@ -18,6 +18,7 @@ import 'plugin_store_page.dart';
 import 'theme.dart';
 import 'widgets/glass.dart';
 import 'widgets/plugin_slots.dart';
+import 'widgets/settings_kit.dart' show SettingsIconBadge;
 import 'widgets/restore_backup.dart';
 import 'widgets/schedule_history_section.dart';
 import 'widgets/timetable_transfer.dart';

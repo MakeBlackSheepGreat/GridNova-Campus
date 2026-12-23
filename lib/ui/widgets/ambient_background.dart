@@ -34,11 +34,10 @@ class AmbientBackground extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final base = Theme.of(context).scaffoldBackgroundColor;
+    final dark = Theme.of(context).brightness == Brightness.dark;
 
-    if (!state.glassEffect) {
-      return ColoredBox(color: base, child: child);
-    }
-
+    // 晨雾玻璃风格：即使未开启毛玻璃，也保留非常轻的雾蓝/薰衣草光晕，
+    // 让白色圆角卡片浮在柔和背景上；开启玻璃后光晕更饱满。
     return ColoredBox(
       color: base,
       child: Stack(
@@ -50,7 +49,10 @@ class AmbientBackground extends StatelessWidget {
                 child: CustomPaint(
                   painter: _AmbientPainter(
                     scheme: Theme.of(context).colorScheme,
-                    dark: Theme.of(context).brightness == Brightness.dark,
+                    dark: dark,
+                    strength: dark
+                        ? (state.glassEffect ? 0.30 : 0.18)
+                        : (state.glassEffect ? 0.24 : 0.15),
                   ),
                 ),
               ),
@@ -64,10 +66,15 @@ class AmbientBackground extends StatelessWidget {
 }
 
 class _AmbientPainter extends CustomPainter {
-  _AmbientPainter({required this.scheme, required this.dark});
+  _AmbientPainter({
+    required this.scheme,
+    required this.dark,
+    required this.strength,
+  });
 
   final ColorScheme scheme;
   final bool dark;
+  final double strength;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -92,7 +99,6 @@ class _AmbientPainter extends CustomPainter {
     // 对比度只有 4.57:1，刚过 AA 线没有余量；降到 0.22 后约 4.9:1。
     //
     // 不能降更多——光斑再淡，玻璃就又没有东西可透了。
-    final strength = dark ? 0.30 : 0.22;
 
     // 光斑位置。
     //
@@ -154,7 +160,7 @@ class _AmbientPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_AmbientPainter old) =>
-      old.scheme != scheme || old.dark != dark;
+      old.scheme != scheme || old.dark != dark || old.strength != strength;
 }
 
 /// 玻璃色调层。

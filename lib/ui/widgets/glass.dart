@@ -366,7 +366,7 @@ class GlassCard extends StatelessWidget {
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(14),
-    this.radius = 14,
+    this.radius = 22,
     this.border,
     this.color,
   });
@@ -382,7 +382,13 @@ class GlassCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final base = color ?? Theme.of(context).colorScheme.surfaceContainer;
+    final scheme = Theme.of(context).colorScheme;
+    final dark = AppTheme.isDark;
+    final base =
+        color ??
+        (dark
+            ? scheme.surfaceContainerHigh.withValues(alpha: 0.92)
+            : Colors.white.withValues(alpha: 0.86));
 
     if (!state.glassEffect) {
       // 关掉玻璃之后，卡片只剩「surfaceContainer 底色 + 一圈细边」。
@@ -392,7 +398,6 @@ class GlassCard extends StatelessWidget {
       // 加一层极淡的投影把卡片「抬」起来。opacity 0.045、blur 12 是
       // 刻意压低的值：目标是让边缘有一道柔和的过渡，而不是画出明显
       // 的阴影。深色模式下黑投影不可见，改用稍亮的描边。
-      final dark = AppTheme.isDark;
       return Container(
         padding: padding,
         decoration: BoxDecoration(
@@ -402,16 +407,16 @@ class GlassCard extends StatelessWidget {
               border ??
               Border.all(
                 color: dark
-                    ? AppTheme.outline.withValues(alpha: 1.0)
-                    : AppTheme.outline.withValues(alpha: 0.65),
+                    ? AppTheme.outline.withValues(alpha: 0.55)
+                    : Colors.white.withValues(alpha: 0.72),
               ),
           boxShadow: dark
               ? null
               : [
                   BoxShadow(
-                    color: const Color(0xFF0A0F1A).withValues(alpha: 0.07),
-                    blurRadius: 14,
-                    offset: const Offset(0, 3),
+                    color: const Color(0xFF5368B8).withValues(alpha: 0.08),
+                    blurRadius: 24,
+                    offset: const Offset(0, 8),
                   ),
                 ],
         ),

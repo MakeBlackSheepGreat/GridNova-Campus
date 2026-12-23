@@ -14,7 +14,7 @@ class SettingsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GlassCard(
-      radius: 16,
+      radius: 22,
       padding: EdgeInsets.zero,
       child: Column(children: children),
     );
@@ -28,9 +28,47 @@ class SettingsDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     return Divider(
       height: 1,
-      indent: 16,
-      endIndent: 16,
-      color: AppTheme.outline,
+      indent: 68,
+      endIndent: 18,
+      color: AppTheme.outline.withValues(alpha: 0.55),
+    );
+  }
+}
+
+/// 设置项前的柔和彩色圆形图标座，对齐 DSH Go 的浅色圆角设置卡片。
+class SettingsIconBadge extends StatelessWidget {
+  const SettingsIconBadge({super.key, required this.icon, this.danger = false});
+  final IconData icon;
+  final bool danger;
+
+  static const List<(Color, Color)> _tones = [
+    (Color(0xFF3F67C4), Color(0xFFE2ECFF)), // 雾蓝
+    (Color(0xFFA0611F), Color(0xFFFFE9D2)), // 琥珀
+    (Color(0xFF6B58B0), Color(0xFFECE4FF)), // 暮紫
+    (Color(0xFF2B7D58), Color(0xFFDDF4E8)), // 松石绿
+    (Color(0xFF23777E), Color(0xFFDDF2F2)), // 青
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = AppTheme.isDark;
+    final tone = _tones[icon.codePoint % _tones.length];
+    final fg = danger
+        ? AppTheme.danger
+        : dark
+        ? HSLColor.fromColor(tone.$1).withLightness(0.74).toColor()
+        : tone.$1;
+    final bg = danger
+        ? AppTheme.danger.withValues(alpha: dark ? 0.20 : 0.12)
+        : dark
+        ? tone.$1.withValues(alpha: 0.24)
+        : tone.$2;
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+      alignment: Alignment.center,
+      child: Icon(icon, size: 20, color: fg),
     );
   }
 }
@@ -58,15 +96,11 @@ class SettingsTile extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
           children: [
-            Icon(
-              icon,
-              size: 18,
-              color: danger ? AppTheme.danger : AppTheme.textSecondary,
-            ),
-            const SizedBox(width: 13),
+            SettingsIconBadge(icon: icon, danger: danger),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -75,7 +109,8 @@ class SettingsTile extends StatelessWidget {
                     title,
                     softWrap: true,
                     style: AppTheme.body.copyWith(
-                      fontSize: 14,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
                       height: 1.35,
                       color: danger ? AppTheme.danger : AppTheme.textPrimary,
                     ),
@@ -85,9 +120,9 @@ class SettingsTile extends StatelessWidget {
                     subtitle,
                     softWrap: true,
                     style: AppTheme.caption.copyWith(
-                      fontSize: 10.5,
+                      fontSize: 12.5,
                       height: 1.45,
-                      color: AppTheme.textTertiary,
+                      color: AppTheme.textSecondary.withValues(alpha: 0.78),
                     ),
                   ),
                 ],
@@ -97,7 +132,7 @@ class SettingsTile extends StatelessWidget {
             if (onTap != null && trailing == null)
               Icon(
                 Icons.chevron_right_rounded,
-                size: 18,
+                size: 24,
                 color: AppTheme.textTertiary,
               ),
           ],
@@ -128,11 +163,7 @@ class SettingsFontScaleRow extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                Icons.format_size_rounded,
-                size: 19,
-                color: AppTheme.textSecondary,
-              ),
+              const SettingsIconBadge(icon: Icons.format_size_rounded),
               const SizedBox(width: 14),
               Expanded(
                 child: Text(

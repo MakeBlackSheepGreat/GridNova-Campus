@@ -102,19 +102,20 @@ class Md3Scheme {
     // 现在底色提亮到 0.955、卡片降到 0.875，层间差 8%，翻了一倍。
     // 再配 GlassCard 那层极淡的投影，卡片才是「浮在底上」而不是
     // 「画在底上」。
+    // 晨雾玻璃：近白卡片浮在带雾蓝/薰衣草倾向的浅底上，强调色是柔和蓝紫。
     return Md3Scheme(
       seed: seed,
-      primary: tone(0.40, pc.clamp(0.45, 0.95)),
-      onPrimary: tone(0.99, 0.05),
-      primaryContainer: tone(0.86, pc.clamp(0.35, 0.75)),
-      onPrimaryContainer: tone(0.18, pc.clamp(0.45, 0.90)),
-      surface: tone(0.955, bgChroma),
-      surfaceContainer: tone(0.875, bgChroma * 0.88),
-      surfaceVariant: tone(0.83, bgChroma * 0.72),
-      surfaceContainerHigh: tone(0.78, bgChroma * 0.62),
-      outline: tone(0.62, bgChroma * 0.85),
-      onSurface: tone(0.12, bgChroma * 0.6),
-      onSurfaceVariant: tone(0.38, bgChroma * 0.9),
+      primary: tone(0.50, pc.clamp(0.48, 0.92)),
+      onPrimary: const Color(0xFFFFFFFF),
+      primaryContainer: tone(0.91, bgChroma * 0.62),
+      onPrimaryContainer: tone(0.30, pc.clamp(0.45, 0.85)),
+      surface: tone(0.944, bgChroma * 0.88),
+      surfaceContainer: tone(0.982, bgChroma * 0.24),
+      surfaceVariant: tone(0.905, bgChroma * 0.50),
+      surfaceContainerHigh: tone(0.997, bgChroma * 0.12),
+      outline: tone(0.86, bgChroma * 0.30),
+      onSurface: tone(0.16, bgChroma * 0.55),
+      onSurfaceVariant: tone(0.37, bgChroma * 0.72),
       dark: false,
     );
   }
@@ -124,40 +125,50 @@ class Md3Scheme {
 ///
 /// 每套给一颗种子色，亮暗两套色板由 [Md3Scheme.fromSeed] 推导。
 enum Md3Theme {
-  /// 默认：应用原本的蓝色。
-  defaultBlue('默认蓝', Color(0xFF4C8DFF)),
+  /// 默认：雾蓝。
+  defaultBlue('雾蓝', Color(0xFF5D78D6)),
 
-  /// 紫罗兰（MD3 官方默认色系）。
-  violet('紫罗兰', Color(0xFF6750A4)),
+  /// 黛青。
+  indigo('黛青', Color(0xFF24728A)),
 
-  /// 青绿。
-  teal('青绿', Color(0xFF006A6A)),
+  /// 暮紫。
+  violet('暮紫', Color(0xFF7D6BB0)),
 
-  /// 玫红。
-  rose('玫红', Color(0xFFB3265E)),
+  /// 松石。
+  teal('松石', Color(0xFF2D8E82)),
 
   /// 琥珀。
-  amber('琥珀', Color(0xFF8B5000)),
-
-  /// 森绿。
-  forest('森绿', Color(0xFF2E6B3E)),
-
-  /// 靛青。
-  indigo('靛青', Color(0xFF3F51B5)),
+  amber('琥珀', Color(0xFFB17B43)),
 
   /// 石墨（低饱和中性）。
-  graphite('石墨', Color(0xFF4A5560)),
+  graphite('石墨', Color(0xFF465261)),
+
+  /// 玫红。
+  rose('樱粉', Color(0xFFB85C86)),
+
+  /// 森绿。
+  forest('松绿', Color(0xFF3A8A63)),
 
   /// 珊瑚。
-  coral('珊瑚', Color(0xFFBF4A3F)),
+  coral('珊瑚', Color(0xFFC46A57)),
 
   /// 湖蓝。
-  lake('湖蓝', Color(0xFF0077B6));
+  lake('湖蓝', Color(0xFF3D86C6));
 
   const Md3Theme(this.label, this.seed);
 
   final String label;
   final Color seed;
+
+  /// 主题页主面板展示的精选配色；其他旧预设仍可按名称加载。
+  static const List<Md3Theme> featured = [
+    defaultBlue,
+    indigo,
+    violet,
+    teal,
+    amber,
+    graphite,
+  ];
 
   static Md3Theme fromName(String? name) {
     for (final t in Md3Theme.values) {

@@ -92,15 +92,16 @@ class SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 20, 4, 10),
+      padding: const EdgeInsets.fromLTRB(6, 24, 6, 12),
       child: Row(
         children: [
           Text(
             text,
             style: AppTheme.caption.copyWith(
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.4,
-              color: AppTheme.textTertiary,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.1,
+              color: AppTheme.textSecondary.withValues(alpha: 0.78),
             ),
           ),
           const Spacer(),
