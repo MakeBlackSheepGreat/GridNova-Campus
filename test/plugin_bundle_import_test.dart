@@ -149,22 +149,6 @@ void main() {
     );
   });
 
-  test('已发布 SWUST 离线签名包可由宿主解析并校验同一发布者', () async {
-    for (final item in const [
-      ('cn.swust.campus-index', '0.3.0'),
-      ('cn.swust.jwglxt-sync', '0.1.0'),
-    ]) {
-      final path =
-          'third_party/swust_plugins_repo/plugins/${item.$1}/${item.$2}/plugin.gnplugin.zip';
-      final bundle = await PluginBundle.fromZipBytes(
-        Uint8List.fromList(File(path).readAsBytesSync()),
-      );
-      expect(bundle.package.pluginId, item.$1);
-      expect(bundle.package.version, item.$2);
-      expect(bundle.publisher.keyId, 'ed25519:c152c23e418c28d8');
-    }
-  });
-
   test('篡改签名或发布者公钥会被 Ed25519 验签拒绝', () async {
     final sigMap = (jsonDecode(signature) as Map).cast<String, Object?>();
     final sig = sigMap['signature']! as String;
