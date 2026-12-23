@@ -618,6 +618,49 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         optionalVar('now'),
         Map.unmodifiable(examSaves),
       );
+    case 'filter_list':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'field',
+        'equals',
+        'contains',
+        'saveAs',
+      }, 'filter_list');
+      final rawField = json['field'];
+      if (rawField is! String ||
+          !RegExp(r'^[a-zA-Z][a-zA-Z0-9_]{0,31}$').hasMatch(rawField)) {
+        throw const PluginFailure('FLOW_INVALID', 'filter_list.field 无效');
+      }
+      final equals = json['equals'];
+      final contains = json['contains'];
+      if (equals == null && contains == null) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'filter_list 须提供 equals 或 contains',
+        );
+      }
+      if (equals != null &&
+          equals is! String &&
+          equals is! num &&
+          equals is! bool) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'filter_list.equals 须为文本、数字或布尔值',
+        );
+      }
+      if (contains != null && contains is! String) {
+        throw const PluginFailure('FLOW_INVALID', 'filter_list.contains 须为文本');
+      }
+      return _FilterListStep(
+        id,
+        _variableName(json, 'input', 'filter_list'),
+        rawField,
+        equals,
+        contains as String?,
+        _variableName(json, 'saveAs', 'filter_list'),
+      );
     case 'storage_read':
       _flowKeys(json, const {
         'id',

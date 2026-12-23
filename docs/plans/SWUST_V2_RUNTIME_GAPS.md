@@ -87,10 +87,11 @@
 | D-23 学分模型动作 | 完成：flow v2 `credit_summary`（37.0/54.0、必修 30.5、选修 6.5/10.5、在修 7.0、还差 17.0、68.5% 与 v5.1.1 实测一致） | `test/credit_exam_metrics_test.dart` |
 | D-24 考试状态/倒计时动作 | 完成：flow v2 `exam_overview`（四相位分组、最近一场、倒计时「还有 12 小时」、N 天后、第 N 周、明细行；排序与 v5.1.1 一致） | `test/credit_exam_metrics_test.dart` |
 | D-22 试算弹窗接线 | 完成：`dialog` + 种子变量 + `gpaTrial` 无 prompt 流程；设备实测 3.50/3/85 → 3.01 + 不可达文案 | [v2-0.1.12-grades.md](../acceptance/v2-0.1.12-grades.md) |
-| D-25 搜索/筛选/排序动作 | 大部分已有：v2 `collection` 已支持搜索、字段筛选 chips、排序菜单；类型包含匹配待 A2 用插件筛选或补充匹配模式验证 | `test/declarative_collection_test.dart` |
+| D-25 搜索/筛选/排序动作 | 完成：v2 `collection` 搜索/筛选 chips/排序菜单 + `filter_list`（equals/contains）动作；校务 0.1.14 已用 `filter_list` 实现只看不及格 | `test/declarative_collection_test.dart`、`test/filter_list_op_test.dart` |
 
 另：视图 `ValueRef` 文本已支持 `{{变量名}}` 模板插值（2026-12-24，第 2 切片），供组合文案使用。
 第 4 切片：页面 `onLoad` 动作、`when` 的 `var/varEquals` 条件、`grade_stats` 的 `simGpa/simCredits` 输出；插件 0.1.12 已接入并在模拟器验收（成绩总览、分布/趋势、试算弹窗）。
 第 5 切片（A2/A3）：v2 新增 `toggle` 节点与 `when toggle` 条件；插件 0.1.13 隐藏成绩开关、考试分段接 `exam_overview`（最近一场卡 + 三组列表）、试算弹窗结果区门控；模拟器验收见 [v2-0.1.13.md](../acceptance/v2-0.1.13.md)。
+第 6 切片（A2）：v2 新增 `filter_list` 动作与快照 `scoreDisplay`；插件 0.1.14 只看不及格开关与 v5.1.1 风格成绩行卡片；验收见 [v2-0.1.14.md](../acceptance/v2-0.1.14.md)。
 
 其余 D-05..D-09、D-11、D-26、D-30..D-42 仍待实现，按第 6 节顺序推进。

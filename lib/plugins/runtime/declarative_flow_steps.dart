@@ -90,6 +90,22 @@ class _ExamOverviewStep extends _FlowStep {
   final Map<String, String> saves;
 }
 
+class _FilterListStep extends _FlowStep {
+  const _FilterListStep(
+    super.id,
+    this.input,
+    this.field,
+    this.equals,
+    this.contains,
+    this.saveAs,
+  );
+  final String input;
+  final String field;
+  final Object? equals;
+  final String? contains;
+  final String saveAs;
+}
+
 class _StorageReadStep extends _FlowStep {
   const _StorageReadStep(super.id, this.key, this.saveAs, this.defaultValue);
   final String key;

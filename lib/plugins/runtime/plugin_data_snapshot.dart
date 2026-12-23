@@ -96,6 +96,7 @@ Map<String, Object?> _grade(GradeRecord g) => {
   'semesterId': g.semesterId,
   'score': g.score,
   'scoreText': g.scoreText,
+'scoreDisplay': g.scoreText ?? g.score?.toString() ?? '--',
   'credit': g.credit,
   'gradePoint': g.gradePoint,
   'courseType': g.courseType,

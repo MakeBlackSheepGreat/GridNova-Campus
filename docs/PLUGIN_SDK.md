@@ -298,3 +298,10 @@ dart run tool/plugin_sdk.dart help
 - v2 视图新增 `toggle` 节点：`{"type":"toggle","id":"hideGrades","label":"隐藏成绩","altLabel":"显示成绩"}`；渲染为带眼睛图标的文本按钮，在页面内状态切换；`when` 节点新增 `{"type":"when","toggle":"hideGrades","equals":true,"children":[…]}` 按开关状态条件渲染（默认 false，`equals` 缺省 true）。
 - 校务插件 `cn.swust.campus-v2` 0.1.13（插件仓库提交 `1e811f6`）：成绩隐藏开关（隐藏总览/学分进度/明细并显示「绩点、均分和成绩已隐藏」「成绩明细已隐藏」）；考试分段接 `exam_overview`（最近一场考试卡与「即将开始 / 时间待确认 / 已结束」分组计数、三组 `collection` 行模板）；`gpaTrial` 增加 `trialDone` 输出并用 `when` 包住结果区，打开弹窗只显示字段。
 - 验收记录：[v2-0.1.13.md](acceptance/v2-0.1.13.md)。
+
+### filter_list 动作与校务 0.1.14（2026-12-24，A2 成绩页切片）
+
+- flow v2 新增 `filter_list`：`{"op":"filter_list","input":"grades","field":"passed","equals":false,"saveAs":"failedGrades"}` 或 `contains`（文本包含）；在数组变量中保留满足条件的原始对象（最少 1 项条件，`equals` 支持文本/数字/布尔）。缺字段的记录不会匹配，非对象项跳过。
+- 数据快照 `grades` 记录新增 `scoreDisplay`（`scoreText ?? score?.toString() ?? '--'`），与 v5.1.1 成绩行分数文本一致。
+- 校务插件 `cn.swust.campus-v2` 0.1.14（插件仓库提交 `85764a8`）：`refreshAcademics` 用 `filter_list` 生成 `failedGrades`；`onlyFailed` toggle 在两套成绩列表间切换（只看不及格 / 显示全部）；成绩行模板改为「课程名 + 性质 · 学分 · 绩点」左栏与大号分数右栏。
+- 验收记录：[v2-0.1.14.md](acceptance/v2-0.1.14.md)。

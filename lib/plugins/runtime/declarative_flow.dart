@@ -40,6 +40,7 @@ const Set<String> kFlowOperationsV2 = {
   'grade_analysis',
   'credit_summary',
   'exam_overview',
+  'filter_list',
 };
 
 class PromptFieldSpec {
@@ -480,6 +481,34 @@ class DeclarativeFlow {
               : nextScalars[entry.key];
           if (value != null) vars[entry.value] = value;
         }
+      } else if (step is _FilterListStep) {
+        final raw = vars[step.input];
+        if (raw == null) {
+          throw PluginFailure(
+            'FLOW_VARIABLE_MISSING',
+            'filter_list 输入变量 ${step.input} 不存在',
+          );
+        }
+        if (raw is! List) {
+          throw const PluginFailure('FLOW_INPUT_INVALID', 'filter_list 输入须为数组');
+        }
+        final filtered = <Object?>[];
+        for (final item in raw) {
+          if (item is! Map) continue;
+          final value = item[step.field];
+          var matched = true;
+          if (step.equals != null) {
+            matched =
+                value == step.equals ||
+                (value != null && value.toString() == step.equals.toString());
+          }
+          if (matched && step.contains != null) {
+            matched =
+                value != null && value.toString().contains(step.contains!);
+          }
+          if (matched) filtered.add(item);
+        }
+        vars[step.saveAs] = filtered;
       } else if (step is _StorageReadStep) {
         final stored = await broker.storageRead(pluginId, step.key);
         vars[step.saveAs] = stored ?? step.defaultValue;
