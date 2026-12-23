@@ -13,6 +13,7 @@ import '../plugins/runtime/declarative_views.dart';
 import '../plugins/runtime/external_plugin.dart';
 import '../plugins/runtime/host_broker.dart';
 import '../plugins/runtime/io_session_network_transport.dart';
+import '../plugins/runtime/plugin_data_snapshot.dart';
 import '../plugins/runtime/plugin_manifest.dart';
 import '../plugins/runtime/plugin_storage.dart';
 import 'state/app_state.dart';
@@ -46,7 +47,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
   String? _error;
   PageDefinition? _page;
   ExternalPlugin? _plugin;
-  Map<String, Object> _data = const {};
+  Map<String, Object?> _data = const {};
   PluginGrant? _grant;
   IoSessionNetworkTransport? _transport;
   bool _ownsTransport = false;
@@ -69,7 +70,8 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
 
   Future<void> _load() async {
     try {
-      final store = widget.store ?? context.read<AppState>().pluginStore;
+      final appState = context.read<AppState>();
+      final store = widget.store ?? appState.pluginStore;
       final plugin =
           widget.pluginOverride ?? await store?.loadActive(widget.pluginId);
       if (plugin == null) throw StateError('plugin unavailable');
@@ -93,6 +95,11 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       setState(() {
         _plugin = plugin;
         _page = page;
+        if (plugin.manifest.permissions.any(
+          (p) => p.capability == PluginCapability.dataRead,
+        )) {
+          _data = buildPluginDataSnapshot(appState);
+        }
         _loading = false;
       });
     } catch (_) {

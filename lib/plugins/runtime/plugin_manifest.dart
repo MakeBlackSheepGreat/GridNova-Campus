@@ -11,7 +11,8 @@ import '../plugin_descriptor.dart';
 enum PluginCapability {
   networkRequest('network.request'),
   browserSession('browser.session'),
-  storagePlugin('storage.plugin');
+  storagePlugin('storage.plugin'),
+  dataRead('data.read');
 
   const PluginCapability(this.wireName);
   final String wireName;
@@ -210,7 +211,7 @@ class ExternalPluginManifest {
           );
         }
       } else if (origins.isNotEmpty) {
-        throw const PluginFailure('PERMISSION_ORIGIN_INVALID', '存储命名空间不声明网络源');
+        throw const PluginFailure('PERMISSION_ORIGIN_INVALID', '存储或数据权限不声明网络源');
       }
       permissions.add(
         PermissionRequest(

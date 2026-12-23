@@ -165,3 +165,10 @@ dart run tool/plugin_sdk.dart help
 - 新增 `PluginBackgroundScheduler`：`tickInterval` 周期扫描已启用插件，按插件私有存储里的 `sync.<id>.last` 判断是否到期；相同周期内不重复运行。
 - 后台 flow 经 HostBroker/共享会话/隔离存储执行，不支持交互 prompt（明确 `FLOW_PROMPT_UNSUPPORTED`），不直接写保险库；结果状态写 `sync.<id>.status`（ok/error）、`sync.<id>.error`（稳定错误码）、`sync.<id>.last`（UTC ISO 时间）。
 - `AppState.startPluginBackgroundTasks()` 在真实 main 初始化后启动一次，dispose 停止；测试环境不自动开启定时器。新增 `test/plugin_background_scheduler_test.dart` 验证到期执行、未到期跳过和状态持久化。
+
+### 运行时 v2 第九切片：data.read 只读课表数据快照（2026-12-23）
+
+- 新增 `PluginCapability.dataRead('data.read')`（不接源）；外部插件 v2 页面声明该权限后，`ExternalPluginPage` 自动把当前课表只读快照绑定到页面数据。
+- `buildPluginDataSnapshot(AppState)` 提供：gradeCount/examCount/courseCount/sessionCount、gpa/weightedAverage/totalCredit/earnedCredit/failedCount，以及 grades/exams/courses/sessions 的脱敏中性字段列表（用于 v2 视图绑定，不包含 Cookie/账号）。
+- 只有 manifest 声明 data.read 的插件才能获得快照，仍受安装时权限确认。
+- 新增 test/plugin_data_snapshot_test.dart 验证快照结构与聚合类型。

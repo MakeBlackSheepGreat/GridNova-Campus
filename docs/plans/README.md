@@ -265,4 +265,4 @@
 ## AI 时代课表基础体验改进路线图（2026-12-23）
 
 - 已建立 [AI_TIMETABLE_IMPROVEMENT.md](AI_TIMETABLE_IMPROVEMENT.md)：P0 统一 AI 主入口与模式披露；P1 预览/确认/撤销命令总线与操作历史；P2 课表 Copilot 上下文与规划能力；P3 清理幽灵原生插件、拆分 AppState/TimetablePage、核对三端平台能力。
-| 2026-12-23 | 运行时 v2 第八切片：后台同步任务 | background.sync + intervalMinutes；PluginBackgroundScheduler 按私有存储 last/status 调度只读 flow；AppState/main 生命周期接入；新增到期/跳过测试 | 插件可后台周期同步且不静默写保险库 |
+| 2026-12-23 | 运行时 v2 第九切片：data.read 只读数据快照 | 新增 data.read 权限、AppState 只读课表快照（聚合+列表）；ExternalPluginPage 声明权限后绑定页面数据；新增快照测试 | v2 校务页可读取当前课表数据重建原版 UI |

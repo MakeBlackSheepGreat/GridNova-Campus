@@ -1,0 +1,21 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gridnova_campus/plugins/runtime/plugin_data_snapshot.dart';
+import 'package:gridnova_campus/ui/state/app_state.dart';
+
+void main() {
+  test('data.read 快照提供中性只读课表数据聚合与列表', () {
+    final state = AppState();
+    addTearDown(state.dispose);
+    final snapshot = buildPluginDataSnapshot(state);
+    expect(snapshot['gradeCount'], 0);
+    expect(snapshot['examCount'], 0);
+    expect(snapshot['courseCount'], 0);
+    expect(snapshot['sessionCount'], 0);
+    expect(snapshot['gpa'], isA<double>());
+    expect(snapshot['weightedAverage'], isA<double>());
+    expect(snapshot['grades'], isA<List<Object?>>());
+    expect(snapshot['exams'], isA<List<Object?>>());
+    expect(snapshot['courses'], isA<List<Object?>>());
+    expect(snapshot['sessions'], isA<List<Object?>>());
+  });
+}
