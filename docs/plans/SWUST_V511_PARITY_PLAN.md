@@ -1,7 +1,7 @@
 # v5.1.1 校本功能与 UI 强制对齐计划（新版底座 + 声明式插件）
 
 > 制定日期：2026-12-23。基准：tag `v5.1.1`（commit `3e6b6799a9a47852af2ff09a5a491781be0240a0`，2026-12-21 17:42，拆分前的单体版本）。交付形态：`v5.2.0` 系列主干（薄底座）+ 统一插件仓库 `GridNova-Campus-SWUST-Plugins` 的 `cn.swust.campus-v2` 声明式插件（签名、进入官方 catalog）。
-> 当前状态：**A0 已完成（2026-12-24）；A1 进行中（第 1–2 切片完成：`grade_stats` / `grade_analysis` / `credit_summary` / `exam_overview` 动作、`bars` 节点与 `{{变量}}` 模板文本）**。执行协议：一次一个阶段切片，WIP=1；每阶段收尾更新本页状态表、写验收记录、提交并推送。
+> 当前状态：**A0 已完成（2026-12-24）；A1 进行中（第 1–3 切片完成：成绩/学分/考试计算动作、`bars` 节点、`{{变量}}` 模板文本、`dialog`/`sheet`/`link`/`calendar` 组件）**。执行协议：一次一个阶段切片，WIP=1；每阶段收尾更新本页状态表、写验收记录、提交并推送。
 
 ## 1. 目标
 
@@ -180,7 +180,7 @@
 | 阶段 | 状态 | 证据 | 备注 |
 | --- | --- | --- | --- |
 | A0 基线冻结与前置收尾 | 已完成（2026-12-24，见第 9 节） | 矩阵 352 条、测试向量 100 组 + 8 条可执行测试、底座缺口清单、v5.1.1 空数据 12 张 + 合成数据 10 张基准截图、合成夹具 `test/fixtures/v511_synthetic_backup.json`、0.1.11 模拟器实测 | 同步变更 sheet 需一次同步才能采集，列入 A8 实机同步时补采 |
-| A1 底座通用能力补齐 | 进行中（第 1–2 切片完成） | 第 1 切片：`grade_stats`/`grade_analysis`/`bars`/快照 `nature`；第 2 切片：`credit_summary`/`exam_overview`/快照 `semesters` 与 `planCourses.status`/`{{变量}}` 模板文本；测试 `grade_metrics_test` 5 + `credit_exam_metrics_test` 5 + `declarative_bars_test` 4；全量 624/624 | 下一步：对话框/底部 sheet/月历/行卡片等组件与日期时段选择、外链动作 |
+| A1 底座通用能力补齐 | 进行中（第 1–3 切片完成） | 第 1 切片：`grade_stats`/`grade_analysis`/`bars`；第 2 切片：`credit_summary`/`exam_overview`/快照扩展/`{{变量}}` 模板；第 3 切片：`dialog`（种子变量运行动作）/`sheet`/`link`/`calendar`；测试 5+5+4+5；全量 629/629 | 下一步：日期与时段选择、行卡片/标签、带参路由、选择器；之后宿主服务 D-30 起 |
 | A2 成绩页 | 未开始 | | |
 | A3 考试页 | 未开始 | | 与 A2 联动 |
 | A4 学分与培养方案 | 未开始 | | |

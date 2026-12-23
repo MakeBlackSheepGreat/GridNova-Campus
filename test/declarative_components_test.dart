@@ -1,0 +1,168 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gridnova_campus/plugins/runtime/declarative_page.dart';
+import 'package:gridnova_campus/plugins/runtime/declarative_views.dart';
+import 'package:gridnova_campus/plugins/runtime/plugin_manifest.dart';
+
+Map<String, Object?> _doc(Map<String, Object?> root) => {
+  'schemaVersion': 2,
+  'pages': {
+    'home': {'title': '组件', 'root': root},
+  },
+};
+
+void main() {
+  testWidgets('v2 dialog 打开、携带字段输入运行动作并在弹窗内刷新结果', (tester) async {
+    final doc = _doc({
+      'type': 'dialog',
+      'label': '预计成绩与目标绩点试算',
+      'title': '绩点试算',
+      'action': 'trial',
+      'confirmLabel': '计算',
+      'cancelLabel': '关闭',
+      'fields': [
+        {'name': 'targetGpa', 'label': '目标绩点（0–5）', 'default': '3.50', 'keyboard': 'decimal'},
+        {'name': 'projectedCredits', 'label': '预计学分', 'default': '3', 'keyboard': 'decimal'},
+        {'name': 'projectedScore', 'label': '预计分数（0–100）', 'default': '85', 'keyboard': 'decimal'},
+      ],
+      'children': [
+        {'type': 'styledText', 'value': '{{result}}'},
+      ],
+    });
+    final page = DeclarativeViews.parse(doc).page('home')!;
+    var data = <String, Object?>{'result': ''};
+    String? capturedAction;
+    Map<String, Object?>? capturedSeed;
+    late StateSetter hostSetState;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StatefulBuilder(
+          builder: (context, setState) {
+            hostSetState = setState;
+            return DeclarativePage(
+              definition: page,
+              data: data,
+              onSeededAction: (action, seed) async {
+                capturedAction = action;
+                capturedSeed = seed;
+                hostSetState(() {
+                  data = {...data, 'result': '试算后绩点 3.01'};
+                });
+              },
+            );
+          },
+        ),
+      ),
+    );
+    expect(find.text('预计成绩与目标绩点试算'), findsOneWidget);
+    await tester.tap(find.text('预计成绩与目标绩点试算'));
+    await tester.pumpAndSettle();
+    expect(find.text('绩点试算'), findsOneWidget);
+    expect(find.text('关闭'), findsOneWidget);
+    expect(find.text('计算'), findsOneWidget);
+    expect(find.text('3.50'), findsOneWidget);
+    expect(find.text('85'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, '3.6');
+    await tester.tap(find.text('计算'));
+    await tester.pumpAndSettle();
+    expect(capturedAction, 'trial');
+    expect(capturedSeed, {'targetGpa': '3.6', 'projectedCredits': '3', 'projectedScore': '85'});
+    expect(find.text('试算后绩点 3.01'), findsOneWidget);
+
+    await tester.tap(find.text('关闭'));
+    await tester.pumpAndSettle();
+    expect(find.text('试算后绩点 3.01'), findsNothing);
+  });
+
+  testWidgets('v2 sheet 显示标题与子节点内容', (tester) async {
+    final doc = _doc({
+      'type': 'sheet',
+      'label': '再加一项',
+      'title': '安排复习',
+      'children': [
+        {'type': 'styledText', 'value': 'sheet-body'},
+      ],
+    });
+    final page = DeclarativeViews.parse(doc).page('home')!;
+    await tester.pumpWidget(
+      MaterialApp(home: DeclarativePage(definition: page, data: const {})),
+    );
+    expect(find.text('sheet-body'), findsNothing);
+    await tester.tap(find.text('再加一项'));
+    await tester.pumpAndSettle();
+    expect(find.text('安排复习'), findsOneWidget);
+    expect(find.text('sheet-body'), findsOneWidget);
+  });
+
+  testWidgets('v2 link 渲染外链按钮且非法站点在解析期拒绝', (tester) async {
+    final doc = _doc({
+      'type': 'link',
+      'label': '招生简章',
+      'url': 'https://example.com/notice',
+    });
+    final page = DeclarativeViews.parse(doc).page('home')!;
+    await tester.pumpWidget(
+      MaterialApp(home: DeclarativePage(definition: page, data: const {})),
+    );
+    expect(find.text('招生简章'), findsOneWidget);
+
+    final bad = _doc({
+      'type': 'link',
+      'label': '坏链接',
+      'url': 'ftp://example.com',
+    });
+    expect(() => DeclarativeViews.parse(bad), throwsA(isA<PluginFailure>()));
+  });
+
+  testWidgets('v2 calendar 渲染月份与标记并切换上下月', (tester) async {
+    final doc = _doc({
+      'type': 'calendar',
+      'month': '{{month}}',
+      'marks': 'marks',
+      'id': 'cal',
+    });
+    final page = DeclarativeViews.parse(doc).page('home')!;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeclarativePage(
+          definition: page,
+          data: const {
+            'month': '2026-12',
+            'marks': [
+              {'date': '2026-12-25', 'tone': 'warning'},
+              {'date': '2026-12-31', 'tone': 'success'},
+            ],
+          },
+        ),
+      ),
+    );
+    expect(find.text('2026 年 12 月'), findsOneWidget);
+    expect(find.text('25'), findsOneWidget);
+    expect(find.text('31'), findsOneWidget);
+    expect(find.text('一'), findsOneWidget);
+    expect(find.text('日'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('下一月'));
+    await tester.pumpAndSettle();
+    expect(find.text('2027 年 1 月'), findsOneWidget);
+    await tester.tap(find.byTooltip('上一月'));
+    await tester.pumpAndSettle();
+    expect(find.text('2026 年 12 月'), findsOneWidget);
+
+    await tester.tap(find.text('25'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  test('v2 dialog 非法字段名在解析期拒绝', () {
+    final doc = _doc({
+      'type': 'dialog',
+      'label': '坏弹窗',
+      'fields': [
+        {'name': '1bad', 'label': '字段', 'default': '1'},
+      ],
+    });
+    expect(() => DeclarativeViews.parse(doc), throwsA(isA<PluginFailure>()));
+  });
+}

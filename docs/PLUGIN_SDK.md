@@ -275,3 +275,12 @@ dart run tool/plugin_sdk.dart help
 - 数据快照新增 `semesterCount`、`semesters`（id/name/startDate/totalWeeks）；`planCourses` 记录新增 `status`、`score`。
 - 视图 v2 `ValueRef` 文本支持 `{{变量名}}` 模板插值（page data 与 collection 行字段），用于组合文案（如 `还剩 {{remaining}} 学分`）；非法占位符在解析期拒绝。
 - 测试：`test/credit_exam_metrics_test.dart` 5 条、`test/declarative_bars_test.dart` 新增 2 条（模板插值与非法模板）。
+
+### 通用界面组件 dialog / sheet / link / calendar（2026-12-24，A1 第 3 切片）
+
+- v2 视图新增 `dialog` 节点：`{"type":"dialog","label":"…","title":"…","fields":[{"name","label","default","keyboard"}],"children":[…],"action":"…","confirmLabel":"…","cancelLabel":"…","tone":"accent"}`。点击打开宿主 AlertDialog：最多 8 个字段（`keyboard` 取 `text`/`number`/`decimal`）；「确认」把字段当前文本作为种子变量（`{字段名: 文本}`）传给 action 对应的 flow，`children` 用页面数据与字段值渲染结果，可反复点按刷新；「取消」关闭并释放输入控制器。外部插件页已接线：`initialVars` 合并 seed，flow 输出与 seed 一并写回页面数据。
+- 新增 `sheet` 节点：`{"type":"sheet","label":"…","title":"…","children":[…]}`，点击弹出底部 sheet 渲染 `children`。
+- 新增 `link` 节点：`{"type":"link","label":"…","url":"…","tone":"accent"}`，用外部浏览器打开 http(s) 链接，失败提示「无法打开链接」；字面量 URL 非 http(s) 在解析期拒绝。
+- 新增 `calendar` 节点：`{"type":"calendar","month":"{{month}}","marks":"marksVar","id":"cal"}`。周一为每周首日，支持上下月切换、点击选中日期与标记点；`marks` 指向 page data 中的 `[{date:'YYYY-MM-DD', tone}]` 列表（tone：accent/success/warning/danger/neutral）。
+- `DeclarativePage` 新增可选 `onSeededAction(action, seed)`；原有 `onAction` 保持不变。
+- 测试：`test/declarative_components_test.dart` 5 条（dialog 种子变量 + 弹窗内刷新结果 + 关闭、sheet、link 与非法 URL、calendar 切换月份与标记、非法字段名）。

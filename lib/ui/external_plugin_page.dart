@@ -159,7 +159,12 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     return _grant = PluginGrant.fromManifestApproved(plugin.manifest);
   }
 
-  Future<void> _runAction(String action) async {
+  Future<void> _runAction(String action) => _runActionWithSeed(action, const {});
+
+  Future<void> _runActionWithSeed(
+    String action,
+    Map<String, Object?> seed,
+  ) async {
     final plugin = _plugin;
     final page = _page;
     if (plugin == null || page == null || _busy) return;
@@ -215,10 +220,10 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         },
         captcha: (challenge) => showPluginCaptchaDialog(context, challenge),
         maxRequests: 16,
-        initialVars: _data,
+        initialVars: {..._data, ...seed},
       );
       if (!mounted) return;
-      setState(() => _data = {..._data, ...outputs});
+      setState(() => _data = {..._data, ...seed, ...outputs});
     } catch (error) {
       if (mounted) _showMessage(_friendly(error));
     } finally {
@@ -251,7 +256,12 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     }
     return Stack(
       children: [
-        DeclarativePage(definition: page, data: _data, onAction: _runAction),
+        DeclarativePage(
+          definition: page,
+          data: _data,
+          onAction: _runAction,
+          onSeededAction: _runActionWithSeed,
+        ),
         if (_busy)
           const Positioned(
             top: 0,

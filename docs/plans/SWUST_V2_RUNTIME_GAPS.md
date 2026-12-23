@@ -73,11 +73,15 @@
 - 现有 `gpa_projection` 的 `reachable` 文本输出已于 0.1.11 实测，见 `docs/acceptance/v2-draft-plugin-2026-12-23.md`。
 - 本清单会随 A0 矩阵复核与 A1 实现更新；新增能力必须先证明通用性。
 
-## 8. 实现进度（2026-12-24，A1 第 1–2 切片）
+## 8. 实现进度（2026-12-24，A1 第 1–3 切片）
 
 | 编号 | 状态 | 证据 |
 | --- | --- | --- |
 | D-03 图表组件 | 部分完成：`bars` 分布条形节点已实现；学期趋势先用 `collection` 渲染 | `test/declarative_bars_test.dart` 2 条 |
+| D-01 对话框组件 | 完成：`dialog` 节点（字段、确认/取消、种子变量运行动作、弹窗内刷新结果） | `test/declarative_components_test.dart` |
+| D-02 底部 sheet 组件 | 完成：`sheet` 节点 | 同上 |
+| D-04 月历组件 | 基础完成：`calendar` 节点（上下月、选中日、标记点）；日期点击动作与图例在 A5 细化 | 同上 |
+| D-10 外链打开动作 | 完成：`link` 节点（外部浏览器 + 失败提示） | 同上 |
 | D-20 成绩统计动作 | 完成：flow v2 `grade_stats`，数值与 v5.1.1 实测（3.37 / 80.3 / 3.29 / 36.0 / 32.0）一致 | `test/grade_metrics_test.dart` |
 | D-21 成绩分析动作 | 完成：flow v2 `grade_analysis`（五档 + 非数值 + 学期趋势列表） | `test/grade_metrics_test.dart` |
 | D-23 学分模型动作 | 完成：flow v2 `credit_summary`（37.0/54.0、必修 30.5、选修 6.5/10.5、在修 7.0、还差 17.0、68.5% 与 v5.1.1 实测一致） | `test/credit_exam_metrics_test.dart` |
@@ -86,4 +90,4 @@
 
 另：视图 `ValueRef` 文本已支持 `{{变量名}}` 模板插值（2026-12-24，第 2 切片），供组合文案使用。
 
-其余 D-01/D-02/D-04..D-19、D-22、D-26、D-30..D-42 仍待实现，按第 6 节顺序推进。
+其余 D-05..D-09、D-11、D-22、D-26、D-30..D-42 仍待实现，按第 6 节顺序推进。

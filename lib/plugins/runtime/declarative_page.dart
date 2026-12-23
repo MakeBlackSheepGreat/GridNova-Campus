@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'declarative_views.dart';
 
@@ -10,11 +11,16 @@ class DeclarativePage extends StatefulWidget {
     required this.definition,
     required this.data,
     this.onAction,
+    this.onSeededAction,
   });
 
   final PageDefinition definition;
   final Map<String, Object?> data;
   final void Function(String action)? onAction;
+
+  /// 对话框动作：携带字段输入值运行流程（如试算），完成后页面数据刷新。
+  final Future<void> Function(String action, Map<String, Object?> seed)?
+  onSeededAction;
 
   @override
   State<DeclarativePage> createState() => _DeclarativePageState();
@@ -72,6 +78,76 @@ class _DeclarativePageState extends State<DeclarativePage> {
       );
     }
     return ref.resolve(row);
+  }
+
+  Future<void> _openV2Dialog(V2DialogSpec spec) {
+    return showDialog<void>(
+      context: context,
+      builder: (_) => _V2DialogHost(
+        spec: spec,
+        resolveText: (ref) => _resolve(ref, null),
+        buildNode: _build,
+        onAction: widget.onAction,
+        onSeededAction: widget.onSeededAction,
+      ),
+    );
+  }
+
+  Future<void> _openV2Sheet(V2SheetSpec spec) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            0,
+            20,
+            MediaQuery.viewInsetsOf(sheetContext).bottom + 24,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (spec.title != null) ...[
+                  Text(
+                    _resolve(spec.title!, null),
+                    style: Theme.of(sheetContext).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                for (final child in spec.children) _build(child, null),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openLink(String rawUrl) async {
+    final uri = Uri.tryParse(rawUrl.trim());
+    if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(
+          context,
+        )?.showSnackBar(const SnackBar(content: Text('链接地址无效')));
+      }
+      return;
+    }
+    var ok = false;
+    try {
+      ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      ok = false;
+    }
+    if (!ok && mounted) {
+      ScaffoldMessenger.maybeOf(
+        context,
+      )?.showSnackBar(const SnackBar(content: Text('无法打开链接')));
+    }
   }
 
   Widget _build(ViewNode node, [Map<String, Object?>? row]) {
@@ -434,6 +510,51 @@ class _DeclarativePageState extends State<DeclarativePage> {
         ],
       );
     }
+    if (node is V2DialogSpec) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: OutlinedButton(
+          onPressed: () => _openV2Dialog(node),
+          child: Text(_resolve(node.label, row)),
+        ),
+      );
+    }
+    if (node is V2SheetSpec) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: OutlinedButton(
+          onPressed: () => _openV2Sheet(node),
+          child: Text(_resolve(node.label, row)),
+        ),
+      );
+    }
+    if (node is V2LinkSpec) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: () => _openLink(_resolve(node.url, row)),
+          icon: const Icon(Icons.open_in_new_rounded, size: 16),
+          label: Text(_resolve(node.label, row)),
+        ),
+      );
+    }
+    if (node is V2CalendarSpec) {
+      final rawMarks = node.marks.isEmpty ? null : widget.data[node.marks];
+      final marks = <Map<String, Object?>>[
+        if (rawMarks is List)
+          for (final item in rawMarks)
+            if (item is Map)
+              {
+                for (final entry in item.entries)
+                  entry.key.toString(): entry.value,
+              },
+      ];
+      return _V2CalendarView(
+        key: ValueKey('calendar-${node.id}'),
+        month: _resolve(node.month, row),
+        marks: marks,
+      );
+    }
     if (node is V2BarsSpec) {
       final scheme = Theme.of(context).colorScheme;
       final values = <double>[
@@ -781,3 +902,291 @@ double _barRatio(double value, double max) {
   if (ratio > 1) return 1;
   return ratio;
 }
+
+class _V2CalendarView extends StatefulWidget {
+  const _V2CalendarView({super.key, required this.month, required this.marks});
+
+  final String month;
+  final List<Map<String, Object?>> marks;
+
+  @override
+  State<_V2CalendarView> createState() => _V2CalendarViewState();
+}
+
+class _V2CalendarViewState extends State<_V2CalendarView> {
+  late int _year;
+  late int _month;
+  String? _selected;
+
+  @override
+  void initState() {
+    super.initState();
+    _applyMonth(widget.month);
+  }
+
+  @override
+  void didUpdateWidget(covariant _V2CalendarView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.month != widget.month) _applyMonth(widget.month);
+  }
+
+  void _applyMonth(String value) {
+    final parsed = DateTime.tryParse('${value.trim()}-01');
+    final now = DateTime.now();
+    _year = parsed?.year ?? now.year;
+    _month = parsed?.month ?? now.month;
+  }
+
+  void _shift(int delta) {
+    final next = DateTime(_year, _month + delta, 1);
+    setState(() {
+      _year = next.year;
+      _month = next.month;
+      _selected = null;
+    });
+  }
+
+  Color _markColor(ColorScheme scheme, String tone) {
+    switch (tone) {
+      case 'success':
+        return const Color(0xFF2E7D32);
+      case 'warning':
+        return const Color(0xFFED6C02);
+      case 'danger':
+        return scheme.error;
+      case 'neutral':
+        return scheme.outline;
+      default:
+        return scheme.primary;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final firstDay = DateTime(_year, _month, 1);
+    final daysInMonth = DateTime(_year, _month + 1, 0).day;
+    final leading = firstDay.weekday - 1;
+    final markByDate = <String, String>{};
+    for (final mark in widget.marks) {
+      final date = (mark['date'] ?? '').toString();
+      if (date.isEmpty) continue;
+      markByDate[date] = (mark['tone'] ?? 'accent').toString();
+    }
+    final cells = <Widget>[];
+    for (var i = 0; i < leading; i++) {
+      cells.add(const SizedBox.shrink());
+    }
+    for (var day = 1; day <= daysInMonth; day++) {
+      final dateKey =
+          '${_year.toString().padLeft(4, '0')}-'
+          '${_month.toString().padLeft(2, '0')}-'
+          '${day.toString().padLeft(2, '0')}';
+      final tone = markByDate[dateKey];
+      final selected = _selected == dateKey;
+      cells.add(
+        InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => setState(() => _selected = dateKey),
+          child: Container(
+            margin: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              color: selected ? scheme.primaryContainer : null,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  '$day',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: tone == null ? FontWeight.w400 : FontWeight.w700,
+                    color: tone == null
+                        ? scheme.onSurface
+                        : _markColor(scheme, tone),
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Container(
+                  width: 5,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: tone == null
+                        ? Colors.transparent
+                        : _markColor(scheme, tone),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            IconButton(
+              tooltip: '上一月',
+              onPressed: () => _shift(-1),
+              icon: const Icon(Icons.chevron_left_rounded),
+            ),
+            Expanded(
+              child: Text(
+                '$_year 年 $_month 月',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: '下一月',
+              onPressed: () => _shift(1),
+              icon: const Icon(Icons.chevron_right_rounded),
+            ),
+          ],
+        ),
+        Row(
+          children: [
+            for (final weekday in const ['一', '二', '三', '四', '五', '六', '日'])
+              Expanded(
+                child: Text(
+                  weekday,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        GridView(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 7,
+            mainAxisExtent: 44,
+          ),
+          children: cells,
+        ),
+      ],
+    );
+  }
+}
+
+class _V2DialogHost extends StatefulWidget {
+  const _V2DialogHost({
+    required this.spec,
+    required this.resolveText,
+    required this.buildNode,
+    this.onAction,
+    this.onSeededAction,
+  });
+
+  final V2DialogSpec spec;
+  final String Function(ValueRef ref) resolveText;
+  final Widget Function(ViewNode node, Map<String, Object?>? row) buildNode;
+  final void Function(String action)? onAction;
+  final Future<void> Function(String action, Map<String, Object?> seed)?
+  onSeededAction;
+
+  @override
+  State<_V2DialogHost> createState() => _V2DialogHostState();
+}
+
+class _V2DialogHostState extends State<_V2DialogHost> {
+  late final Map<String, TextEditingController> _controllers = {
+    for (final field in widget.spec.fields)
+      field.name: TextEditingController(text: field.defaultValue),
+  };
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    for (final controller in _controllers.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _run() async {
+    final spec = widget.spec;
+    if (spec.action.isEmpty) {
+      Navigator.of(context).pop();
+      return;
+    }
+    final seed = <String, Object?>{
+      for (final entry in _controllers.entries) entry.key: entry.value.text,
+    };
+    setState(() => _busy = true);
+    try {
+      final seeded = widget.onSeededAction;
+      if (seeded != null) {
+        await seeded(spec.action, seed);
+      } else {
+        widget.onAction?.call(spec.action);
+      }
+    } finally {
+      if (mounted) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) setState(() => _busy = false);
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final spec = widget.spec;
+    final fieldRow = <String, Object?>{
+      for (final entry in _controllers.entries) entry.key: entry.value.text,
+    };
+    return AlertDialog(
+      title: spec.title == null ? null : Text(widget.resolveText(spec.title!)),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final field in spec.fields)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: TextField(
+                  controller: _controllers[field.name],
+                  keyboardType: switch (field.keyboard) {
+                    'number' => TextInputType.number,
+                    'decimal' => const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    _ => TextInputType.text,
+                  },
+                  decoration: InputDecoration(labelText: field.label),
+                ),
+              ),
+            for (final child in spec.children)
+              widget.buildNode(child, fieldRow),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(spec.cancelLabel),
+        ),
+        FilledButton(
+          onPressed: _busy ? null : _run,
+          child: Text(spec.confirmLabel),
+        ),
+      ],
+    );
+  }
+}
+
+

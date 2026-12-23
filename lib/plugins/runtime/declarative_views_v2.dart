@@ -99,6 +99,65 @@ class V2BarItemSpec {
   final ValueRef? max;
 }
 
+class V2DialogSpec extends ViewNode {
+  const V2DialogSpec({
+    required this.label,
+    this.title,
+    this.fields = const [],
+    this.children = const [],
+    this.action = '',
+    this.confirmLabel = '确定',
+    this.cancelLabel = '取消',
+    this.tone = 'accent',
+  });
+  final ValueRef label;
+  final ValueRef? title;
+  final List<V2DialogFieldSpec> fields;
+  final List<ViewNode> children;
+  final String action;
+  final String confirmLabel;
+  final String cancelLabel;
+  final String tone;
+}
+
+class V2DialogFieldSpec {
+  const V2DialogFieldSpec({
+    required this.name,
+    required this.label,
+    required this.defaultValue,
+    required this.keyboard,
+  });
+  final String name;
+  final String label;
+  final String defaultValue;
+  final String keyboard;
+}
+
+class V2SheetSpec extends ViewNode {
+  const V2SheetSpec({required this.label, this.title, required this.children});
+  final ValueRef label;
+  final ValueRef? title;
+  final List<ViewNode> children;
+}
+
+class V2LinkSpec extends ViewNode {
+  const V2LinkSpec({
+    required this.label,
+    required this.url,
+    this.tone = 'accent',
+  });
+  final ValueRef label;
+  final ValueRef url;
+  final String tone;
+}
+
+class V2CalendarSpec extends ViewNode {
+  const V2CalendarSpec({required this.month, this.marks = '', this.id = ''});
+  final ValueRef month;
+  final String marks;
+  final String id;
+}
+
 class V2CollapsibleSpec extends ViewNode {
   const V2CollapsibleSpec({
     required this.title,
@@ -347,6 +406,103 @@ ViewNode _parseV2Node(
         );
       }
       return V2BarsSpec(items: List.unmodifiable(items));
+    case 'dialog':
+      _keys(node, const {
+        'type',
+        'label',
+        'title',
+        'fields',
+        'children',
+        'action',
+        'confirmLabel',
+        'cancelLabel',
+        'tone',
+      }, path);
+      final rawFields = node['fields'];
+      final fields = <V2DialogFieldSpec>[];
+      if (rawFields != null) {
+        if (rawFields is! List || rawFields.length > 8) {
+          throw PluginFailure('VIEW_INVALID', '$path.fields 须为不超过 8 项数组');
+        }
+        for (var i = 0; i < rawFields.length; i++) {
+          final fieldPath = '$path.fields[$i]';
+          final field = _obj(rawFields[i], fieldPath);
+          _keys(field, const {'name', 'label', 'default', 'keyboard'}, fieldPath);
+          final name = field['name'];
+          final label = field['label'];
+          final defaultValue = field['default'] ?? '';
+          final keyboard = _textOr(field['keyboard'], 'text', '$fieldPath.keyboard');
+          if (name is! String ||
+              !RegExp(r'^[a-z][a-zA-Z0-9]{0,31}$').hasMatch(name) ||
+              label is! String ||
+              label.isEmpty ||
+              label.length > 40 ||
+              defaultValue is! String ||
+              defaultValue.length > 64 ||
+              !const {'text', 'number', 'decimal'}.contains(keyboard)) {
+            throw PluginFailure('VIEW_INVALID', '$fieldPath 无效');
+          }
+          fields.add(
+            V2DialogFieldSpec(
+              name: name,
+              label: label,
+              defaultValue: defaultValue,
+              keyboard: keyboard,
+            ),
+          );
+        }
+      }
+      final rawChildren = node['children'];
+      final children = rawChildren == null
+          ? const <ViewNode>[]
+          : List<ViewNode>.unmodifiable(
+              _v2Children(rawChildren, '$path.children', depth, count, version),
+            );
+      final rawAction = node['action'];
+      final action = rawAction == null ? '' : _identifier(rawAction, '$path.action');
+      return V2DialogSpec(
+        label: _valueRef(node['label'], '$path.label', required: true)!,
+        title: _valueRef(node['title'], '$path.title', required: false),
+        fields: List.unmodifiable(fields),
+        children: children,
+        action: action,
+        confirmLabel: _textOr(node['confirmLabel'], '确定', '$path.confirmLabel'),
+        cancelLabel: _textOr(node['cancelLabel'], '取消', '$path.cancelLabel'),
+        tone: _tone(node['tone'] ?? 'accent', '$path.tone'),
+      );
+    case 'sheet':
+      _keys(node, const {'type', 'label', 'title', 'children'}, path);
+      return V2SheetSpec(
+        label: _valueRef(node['label'], '$path.label', required: true)!,
+        title: _valueRef(node['title'], '$path.title', required: false),
+        children: List.unmodifiable(
+          _v2Children(node['children'], '$path.children', depth, count, version),
+        ),
+      );
+    case 'link':
+      _keys(node, const {'type', 'label', 'url', 'tone'}, path);
+      final url = _valueRef(node['url'], '$path.url', required: true)!;
+      if (url.literal != null &&
+          !(url.literal!.startsWith('http://') ||
+              url.literal!.startsWith('https://'))) {
+        throw PluginFailure('VIEW_INVALID', '$path.url 须为 http(s) 地址');
+      }
+      return V2LinkSpec(
+        label: _valueRef(node['label'], '$path.label', required: true)!,
+        url: url,
+        tone: _tone(node['tone'] ?? 'accent', '$path.tone'),
+      );
+    case 'calendar':
+      _keys(node, const {'type', 'month', 'marks', 'id'}, path);
+      final rawMarks = node['marks'];
+      final marks = rawMarks == null ? '' : _identifier(rawMarks, '$path.marks');
+      final rawId = node['id'];
+      final id = rawId == null ? '' : _identifier(rawId, '$path.id');
+      return V2CalendarSpec(
+        month: _valueRef(node['month'], '$path.month', required: true)!,
+        marks: marks,
+        id: id,
+      );
     case 'spacer':
       _keys(node, const {'type', 'height'}, path);
       return V2SpacerSpec(
