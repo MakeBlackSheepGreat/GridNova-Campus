@@ -235,6 +235,8 @@ flutter build ios --release --no-codesign
 升级时改 `env.FLUTTER_VERSION`，同时更新本机 SDK。`webview_flutter_windows 1.3.2`
 要求 Dart >= 3.12.0，因此旧的 3.41.5 / Dart 3.11.3 已不再满足依赖约束。
 
+**macOS 任务显式使用 CocoaPods**。Flutter 3.44 默认启用 Swift Package Manager 自动迁移，而当前 macOS 工程仍使用自定义 Podfile；工作流在 macOS 构建前执行 `flutter config --no-enable-swift-package-manager`，避免自动迁移与 Podfile.lock 校验冲突。
+
 **Linux 构建需要系统依赖**。工作流里装了 `libgtk-3-dev`、`libsecret-1-dev`
 等七个包，少一个就会在 CMake 阶段失败。其中 `libsecret-1-dev` 是
 `flutter_secure_storage_linux` 的硬依赖。

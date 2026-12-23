@@ -27,7 +27,7 @@
 
 - 持续拆分 AppState、TimetablePage、DeclarativeFlow、Vault、Theme、Models、Repository 等巨型文件为同库 part/extension，降低耦合、便于维护。
 - 新增/更新关于页、主题页、设置页、AI 工具与插件运行等回归测试。
-- CI 工具链升级到 Flutter 3.44.9 / Dart 3.12.2，满足 `webview_flutter_windows 1.3.2` 的 Dart >= 3.12.0 约束。
+- CI 工具链升级到 Flutter 3.44.9 / Dart 3.12.2，满足 `webview_flutter_windows 1.3.2` 的 Dart >= 3.12.0 约束；macOS 构建显式保持 CocoaPods 集成，避免 SPM 自动迁移冲突。
 - 本地质量门：`flutter analyze --no-pub` 无问题，`flutter test --no-pub` 572/572 通过。
 
 ## 已知说明

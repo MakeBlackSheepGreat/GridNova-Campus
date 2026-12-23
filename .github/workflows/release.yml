@@ -572,6 +572,12 @@ jobs:
           channel: stable
           cache: true
 
+      # macOS 工程仍是 CocoaPods 布局（自定义 Podfile + RunnerTests）。
+      # Flutter 3.44 默认自动启用 SPM，会在构建末尾触发 Podfile.lock 检查失败；
+      # 因此只在 macOS 任务显式保持 CocoaPods 集成，避免不可在本机验证的工程迁移。
+      - name: 使用 CocoaPods 集成
+        run: flutter config --no-enable-swift-package-manager
+
       - name: 安装依赖
         run: flutter pub get
 
