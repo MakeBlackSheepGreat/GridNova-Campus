@@ -475,6 +475,8 @@ void main() {
     await _waitForText(tester, '演示设置入口');
     expect(find.text('演示设置入口'), findsOneWidget);
     expect(find.text('v0.1.0 · 设置贡献插件'), findsOneWidget);
+    // 外部插件贡献 settings.entry 后，原生 swustLegacy 过渡设置分组自动避让。
+    expect(find.text('西南科技大学校本工具'), findsNothing);
     await tester.tap(find.text('演示设置入口'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));

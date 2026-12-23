@@ -243,3 +243,7 @@ dart run tool/plugin_sdk.dart help
 ### 外部 settings.entry 隐藏过渡内置校本设置分组（2026-12-23）
 
 - `PluginSettingsSections` 现在监听插件商店 revision，检查是否存在已启用外部插件贡献 settings.entry；若是则隐藏 id=swustLegacy 的原生过渡设置分组，仅展示外部插件设置行；停用/卸载后自动回退内置于分组。设置页旧测试全部通过。
+
+### 设置分组避让回归断言（2026-12-23）
+
+- test/plugin_store_ui_test.dart 设置贡献用例新增断言：外部设置贡献存在时「西南科技大学校本工具」分组不渲染，同时外部「演示设置入口」正常显示并可打开。
