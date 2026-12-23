@@ -36,6 +36,28 @@ class _RequestStep extends _FlowStep {
   final String? saveUrlAs;
 }
 
+class _GpaProjectionStep extends _FlowStep {
+  const _GpaProjectionStep(
+    super.id,
+    this.currentGpa,
+    this.currentCredits,
+    this.targetGpa,
+    this.projectedCredits,
+    this.projectedScore,
+    this.saveProjectedAs,
+    this.saveRequiredAs,
+    this.saveReachableAs,
+  );
+  final String currentGpa,
+      currentCredits,
+      targetGpa,
+      projectedCredits,
+      projectedScore,
+      saveProjectedAs,
+      saveRequiredAs,
+      saveReachableAs;
+}
+
 class _StorageReadStep extends _FlowStep {
   const _StorageReadStep(super.id, this.key, this.saveAs, this.defaultValue);
   final String key;

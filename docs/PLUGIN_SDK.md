@@ -220,3 +220,9 @@ dart run tool/plugin_sdk.dart help
 
 - `data.read` 新增 `planCourseCount/completedPlanCourseCount` 与 `planCourses`（课程名/学分/计划学分/类型/类别/状态/成绩/实际与建议学期/是否计划内等中性字段）。
 - 校务 0.1.8 成绩总览新增「查看学分进度」按钮路由；学分页显示已获/需修/未修学分、进度条、培养方案课程搜索、已修完/未修完筛选、按学分/课程名排序与行模板，并可返回成绩。摘要 0cbef621...。
+
+### v2 绩点试算与校务草稿 0.1.9（2026-12-23）
+
+- flow v2 新操作 `gpa_projection`：由当前 GPA/学分、目标绩点、预计学分与分数，按原版五分制公式（<60 为0，否则 score/10-5）计算试算后绩点、达标所需预计最低分数与是否可达；参数超范围明确拒绝。
+- `ExternalPluginPage` 执行页面动作 flow 时把当前 `data.read` 快照作为 `initialVars` 传入，供试算读取当前累计 GPA/学分。
+- 校务 0.1.9 成绩页新增「预计成绩与目标绩点试算」按钮，动态 prompt 三个字段，动作 emit 结果回填试算后绩点/所需预计分数；重新签名摘要 81235aaf...。

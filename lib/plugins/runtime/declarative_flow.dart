@@ -32,6 +32,7 @@ const Set<String> kFlowOperationsV2 = {
   'storage_read',
   'storage_write',
   'storage_remove',
+  'gpa_projection',
 };
 
 class PromptFieldSpec {
@@ -345,6 +346,56 @@ class DeclarativeFlow {
         }
         vars[step.saveAs] = answer;
         broker.record('captcha', {'step': step.id});
+      } else if (step is _GpaProjectionStep) {
+        double readNum(String name) {
+          final raw = vars[name];
+          final value = raw is num
+              ? raw.toDouble()
+              : double.tryParse(raw?.toString() ?? '');
+          if (value == null || value.isNaN || value.isInfinite) {
+            throw PluginFailure('FLOW_INPUT_INVALID', '成绩试算变量 $name 不是数值');
+          }
+          return value;
+        }
+
+        final currentGpa = readNum(step.currentGpa);
+        final currentCredits = readNum(step.currentCredits);
+        final targetGpa = readNum(step.targetGpa);
+        final projectedCredits = readNum(step.projectedCredits);
+        final projectedScore = readNum(step.projectedScore);
+        if (currentGpa < 0 ||
+            currentGpa > 5 ||
+            currentCredits < 0 ||
+            targetGpa < 0 ||
+            targetGpa > 5 ||
+            projectedCredits <= 0 ||
+            projectedScore < 0 ||
+            projectedScore > 100) {
+          throw const PluginFailure('FLOW_INPUT_INVALID', '成绩试算参数超出范围');
+        }
+        final points = currentGpa * currentCredits;
+        final expectedGpa = projectedScore < 60
+            ? 0.0
+            : (projectedScore / 10 - 5).clamp(0.0, 5.0).toDouble();
+        final projectedGpa =
+            (points + expectedGpa * projectedCredits) /
+            (currentCredits + projectedCredits);
+        final required =
+            (targetGpa * (currentCredits + projectedCredits) - points) /
+            projectedCredits;
+        final reachable = required <= 5;
+        final requiredScore = !reachable
+            ? null
+            : required <= 0
+            ? 0.0
+            : required < 1
+            ? 60.0
+            : ((required + 5) * 10).clamp(0.0, 100.0).toDouble();
+        vars[step.saveProjectedAs] = projectedGpa.toStringAsFixed(2);
+        vars[step.saveRequiredAs] = requiredScore == null
+            ? '不可达'
+            : requiredScore.toStringAsFixed(1);
+        vars[step.saveReachableAs] = reachable;
       } else if (step is _StorageReadStep) {
         final stored = await broker.storageRead(pluginId, step.key);
         vars[step.saveAs] = stored ?? step.defaultValue;

@@ -369,6 +369,31 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         throw const PluginFailure('FLOW_INVALID', 'captcha.hint 无效');
       }
       return _CaptchaStep(id, imageVar, saveName, rawHint);
+    case 'gpa_projection':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'currentGpa',
+        'currentCredits',
+        'targetGpa',
+        'projectedCredits',
+        'projectedScore',
+        'saveProjectedAs',
+        'saveRequiredAs',
+        'saveReachableAs',
+      }, 'gpa_projection');
+      String varName(String key) => _variableName(json, key, 'gpa_projection');
+      return _GpaProjectionStep(
+        id,
+        varName('currentGpa'),
+        varName('currentCredits'),
+        varName('targetGpa'),
+        varName('projectedCredits'),
+        varName('projectedScore'),
+        varName('saveProjectedAs'),
+        varName('saveRequiredAs'),
+        varName('saveReachableAs'),
+      );
     case 'storage_read':
       _flowKeys(json, const {
         'id',

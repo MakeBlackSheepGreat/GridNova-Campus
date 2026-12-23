@@ -215,6 +215,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         },
         captcha: (challenge) => showPluginCaptchaDialog(context, challenge),
         maxRequests: 16,
+        initialVars: _data,
       );
       if (!mounted) return;
       setState(() => _data = {..._data, ...outputs});
