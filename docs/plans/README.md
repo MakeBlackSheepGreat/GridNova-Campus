@@ -265,4 +265,4 @@
 ## AI 时代课表基础体验改进路线图（2026-12-23）
 
 - 已建立 [AI_TIMETABLE_IMPROVEMENT.md](AI_TIMETABLE_IMPROVEMENT.md)：P0 统一 AI 主入口与模式披露；P1 预览/确认/撤销命令总线与操作历史；P2 课表 Copilot 上下文与规划能力；P3 清理幽灵原生插件、拆分 AppState/TimetablePage、核对三端平台能力。
-| 2026-12-23 | 运行时 v2 第四切片：插件独立存储 | 新增内存/文件插件存储；HostBroker storage API 与 storage.plugin 权限；flow v2 storage_read/write/remove；页面动作接入文件存储；新增3项存储测试 | 插件状态可持久化与隔离 |
+| 2026-12-23 | 运行时 v2 第五切片：外部设置条目贡献 | 设置页动态渲染外部插件 settings.entry，支持 label/icon/order/view；点击打开 ExternalPluginPage；旧插件回退兼容；新增设置贡献测试 | 外部插件可进入设置导航 |

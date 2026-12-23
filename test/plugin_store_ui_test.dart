@@ -10,6 +10,7 @@ import 'package:gridnova_campus/plugins/sdk/plugin_package.dart';
 import 'package:gridnova_campus/plugins/sdk/plugin_signing.dart';
 import 'package:gridnova_campus/plugins/sdk/plugin_source.dart';
 import 'package:gridnova_campus/ui/plugin_manager_page.dart';
+import 'package:gridnova_campus/ui/external_plugin_page.dart';
 import 'package:gridnova_campus/ui/home_page.dart';
 import 'package:gridnova_campus/ui/plugin_store_page.dart';
 import 'package:gridnova_campus/ui/settings_page.dart';
@@ -411,6 +412,73 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     expect(find.text('演示'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('外部插件 manifest v2 可贡献独立设置条目并打开指定页面', (tester) async {
+    tester.view.physicalSize = const Size(1080, 5000);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final key = await tester.runAsync(PublisherKeyPair.generate);
+    final package = PluginPackage.fromSources(
+      manifest: {
+        ..._fixture('manifest.json'),
+        'schemaVersion': 2,
+        'id': 'org.demo.settings',
+        'name': '设置贡献插件',
+        'version': '0.1.0',
+        'hostRange': '>=1.0.0 <2.0.0',
+        'features': <Object?>[],
+        'contributes': [
+          {
+            'slot': 'settings.entry',
+            'flow': 'loginAndFetch',
+            'view': 'timetable',
+            'id': 'demo-settings',
+            'label': '演示设置入口',
+            'icon': 'star',
+            'order': 15,
+          },
+        ],
+      },
+      flows: _fixture('flows.json'),
+      views: _fixture('views.json'),
+    );
+    final signature = await tester.runAsync(() => key!.sign(package));
+    final candidate = ResolvedPluginCandidate(
+      source: const PluginSourceRef(
+        provider: PluginSourceProvider.github,
+        owner: 'demo',
+        repo: 'plugins',
+      ),
+      descriptorUri: Uri.parse(
+        'https://raw.githubusercontent.com/demo/plugins/main/publisher.json',
+      ),
+      artifactUri: Uri.parse(
+        'https://raw.githubusercontent.com/demo/plugins/main/plugin.gnplugin',
+      ),
+      package: package,
+      signature: signature!,
+      publisher: PublisherDescriptor.fromKey(key!.publicKey),
+    );
+    final store = _FakeStore(candidate);
+    addTearDown(store.close);
+    await store.installOrUpdate(candidate, userApproved: true);
+    final state = _StoreState(store);
+    addTearDown(state.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: state,
+        child: const MaterialApp(home: Scaffold(body: SettingsPage())),
+      ),
+    );
+    await _waitForText(tester, '演示设置入口');
+    expect(find.text('演示设置入口'), findsOneWidget);
+    expect(find.text('v0.1.0 · 设置贡献插件'), findsOneWidget);
+    await tester.tap(find.text('演示设置入口'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(ExternalPluginPage), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

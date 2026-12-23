@@ -132,3 +132,10 @@ dart run tool/plugin_sdk.dart help
 - `HostBroker` 增加 `storageRead/storageWrite/storageRemove`；必须持有 `storage.plugin` 权限，键名须为安全标识，访问其他插件命名空间被拒绝。
 - flow v2 新增 `storage_read`（支持标量 default）、`storage_write`、`storage_remove` 操作码；`ExternalPluginPage` 页面动作注入数据目录下的文件存储（测试/无数据目录回退内存实现），输出仍只回填页面。
 - 测试 `test/plugin_storage_runtime_test.dart`：内存/文件隔离持久化、权限拒绝、非法键拒绝、flow 写读删与无存储错误。
+
+### 运行时 v2 第五切片：外部设置条目贡献（2026-12-23）
+
+- manifest v2 的 `settings.entry` 贡献现在会由设置页 `InstalledPluginEntries` 渲染为独立设置行；支持 `label`、`icon` token、`order` 与目标 `view`。
+- 点击设置行通过 `ExternalPluginPage(viewId: ...)` 渲染插件 v2 视图；插件停用/卸载后条目消失。
+- 没有 settings.entry 的旧式插件继续回退到单行插件入口（运行同步/打开插件页面）。
+- 测试：外部插件设置入口出现、显示版本与插件名、点击进入 ExternalPluginPage。

@@ -82,6 +82,31 @@ class _InstalledPluginEntriesState extends State<InstalledPluginEntries> {
     setState(() => _future = _load(_store));
   }
 
+  Future<void> _openView(_InstalledEntry entry, String viewId) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ExternalPluginPage(
+          pluginId: entry.installed.pluginId,
+          viewId: viewId,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    setState(() => _future = _load(_store));
+  }
+
+  IconData _icon(String? token) => switch (token) {
+    'school' => Icons.school_outlined,
+    'grid' || 'apps' => Icons.widgets_outlined,
+    'chart' || 'insights' => Icons.insights_rounded,
+    'calendar' => Icons.calendar_month_outlined,
+    'sync' => Icons.sync_rounded,
+    'star' => Icons.star_outline_rounded,
+    'home' => Icons.home_outlined,
+    'cloud' => Icons.cloud_outlined,
+    _ => Icons.extension_outlined,
+  };
+
   @override
   Widget build(BuildContext context) {
     final store = widget.store ?? context.read<AppState>().pluginStore;
@@ -91,15 +116,16 @@ class _InstalledPluginEntriesState extends State<InstalledPluginEntries> {
       builder: (context, snapshot) {
         final entries = snapshot.data ?? const <_InstalledEntry>[];
         if (entries.isEmpty) return const SizedBox.shrink();
+        final rows = _buildRows(entries);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const SectionLabel('已安装插件'),
             SettingsCard(
               children: [
-                for (var i = 0; i < entries.length; i++) ...[
+                for (var i = 0; i < rows.length; i++) ...[
                   if (i > 0) const SettingsDivider(),
-                  _tile(entries[i]),
+                  rows[i],
                 ],
               ],
             ),
@@ -107,6 +133,33 @@ class _InstalledPluginEntriesState extends State<InstalledPluginEntries> {
         );
       },
     );
+  }
+
+  List<Widget> _buildRows(List<_InstalledEntry> entries) {
+    final rows = <Widget>[];
+    for (final entry in entries) {
+      final contributions =
+          entry.plugin.manifest.contributes
+              .where((c) => c.slot == 'settings.entry' && c.label != null)
+              .toList()
+            ..sort((a, b) => (a.order ?? 0).compareTo(b.order ?? 0));
+      if (contributions.isEmpty) {
+        rows.add(_tile(entry));
+        continue;
+      }
+      for (final c in contributions) {
+        rows.add(
+          SettingsTile(
+            icon: _icon(c.icon),
+            title: c.label!,
+            subtitle:
+                'v${entry.installed.activeVersion} · ${entry.plugin.manifest.name}',
+            onTap: () => _openView(entry, c.view),
+          ),
+        );
+      }
+    }
+    return rows;
   }
 
   Widget _tile(_InstalledEntry entry) {
