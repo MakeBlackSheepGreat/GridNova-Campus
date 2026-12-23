@@ -27,6 +27,8 @@ dependencies:
   provider: ^6.1.5
   collection: ^1.19.0
   crypto: ^3.0.8
+  # 插件压缩包（.zip）本地导入：只读解包，不落盘解压
+  archive: ^4.7.1
   flutter_secure_storage: ^11.2.0
   url_launcher: ^6.3.3
   # HarmonyOS 平台实现（其他平台自动忽略）

@@ -11,7 +11,8 @@ import 'plugin_signing.dart';
 
 enum PluginSourceProvider {
   github('GitHub', 'github.com'),
-  atomgit('AtomGit', 'atomgit.com');
+  atomgit('AtomGit', 'atomgit.com'),
+  local('本地安装包', 'local');
 
   const PluginSourceProvider(this.displayName, this.webHost);
   final String displayName;
@@ -35,6 +36,9 @@ class PluginSourceRef {
 
   /// 规范化的来源描述，用于展示与去重；不包含访问令牌。
   String get canonical {
+    if (provider == PluginSourceProvider.local) {
+      return 'local://${Uri.encodeComponent(owner)}/${Uri.encodeComponent(repo)}';
+    }
     final branch = ref == null ? '' : '/tree/${Uri.encodeComponent(ref!)}';
     final sub = subdirectory.isEmpty
         ? ''
@@ -50,6 +54,9 @@ class PluginSourceRef {
   /// GitHub 走 raw 静态源；AtomGit 使用官方 raw API（公开文档：
   /// GET /api/v5/repos/{owner}/{repo}/raw/{path}?ref=）。不附带任何令牌。
   Uri get descriptorUri {
+    if (provider == PluginSourceProvider.local) {
+      return Uri(scheme: 'local', host: owner, path: '/$repo');
+    }
     final pathParts = _descriptorPath.split('/');
     if (provider == PluginSourceProvider.github) {
       return Uri(

@@ -2,6 +2,7 @@
 library;
 
 import 'dart:convert';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../plugins/marketplace/marketplace_discovery.dart';
@@ -202,69 +203,14 @@ class _PluginStorePageState extends State<PluginStorePage> {
     setState(() => _busyKey = key);
     try {
       final prepared = await service.downloadAndVerify(entry);
-      final plugin = prepared.package.toExternalPlugin(
-        hostVersion: service.hostVersion,
-      );
-      final existing = await service.installed(entry.id);
-      if (!mounted) return;
-      final trusted = await service.isTrustedPublisher(
-        prepared.publisher.keyId,
-      );
-      if (!mounted) return;
-      final permissions = plugin.manifest.permissions;
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(
-            existing == null ? '确认安装 ${entry.name}' : '确认更新 ${entry.name}',
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '版本 ${prepared.package.version} · 来自 ${entry.sourceName.isEmpty ? '发现仓库' : entry.sourceName}',
-                ),
-                if (entry.supportedAppVersions.isNotEmpty)
-                  Text('支持基础软件 ${entry.supportedAppVersions}'),
-                if (entry.tags.isNotEmpty) Text('标签：${entry.tags.join(' · ')}'),
-                const SizedBox(height: 8),
-                Text('发布者 ${prepared.publisher.keyId}'),
-                Text(trusted ? '该发布者已被你信任' : '首次信任该发布者：请核对指纹后再确认'),
-                const SizedBox(height: 8),
-                Text(
-                  '权限：${permissions.isEmpty ? '无' : permissions.map((p) => p.origins.isEmpty ? p.capability.wireName : '${p.capability.wireName} (${p.origins.join(', ')})').join('、')}',
-                ),
-                const SizedBox(height: 8),
-                Text('制品 SHA-256：${entry.sha256}'),
-                const SizedBox(height: 8),
-                const Text('只有经摘要与 Ed25519 验签通过的制品才会写入应用私有目录；安装后可在插件管理中停用或卸载。'),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('取消'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(existing == null ? '信任并安装' : '信任并更新'),
-            ),
-          ],
-        ),
-      );
-      if (confirmed != true || !mounted) return;
-      await service.installOrUpdate(prepared, userApproved: true);
-      await _refreshInstalled();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            existing == null ? '已安装 ${entry.name}' : '已更新 ${entry.name}',
-          ),
-        ),
+      await _installPrepared(
+        service: service,
+        prepared: prepared,
+        displayName: entry.name,
+        sourceLabel: entry.sourceName.isEmpty ? '发现仓库' : entry.sourceName,
+        supportedAppVersions: entry.supportedAppVersions,
+        tags: entry.tags,
+        sha256: entry.sha256,
       );
     } catch (error) {
       if (mounted) {
@@ -275,6 +221,126 @@ class _PluginStorePageState extends State<PluginStorePage> {
     } finally {
       if (mounted) setState(() => _busyKey = null);
     }
+  }
+
+  /// 从本地签名 zip 包导入：只读取用户选择的压缩包，不访问网络；仍需确认发布者与权限。
+  Future<void> _importLocalBundle() async {
+    final service = _service;
+    if (service == null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('插件安装服务尚未就绪')));
+      return;
+    }
+    if (_busyKey != null) return;
+    try {
+      final selected = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['zip'],
+        dialogTitle: '选择签名插件压缩包（.gnplugin.zip）',
+      );
+      if (selected.isEmpty || !mounted) return;
+      final file = selected.single;
+      setState(() => _busyKey = 'local-import');
+      final bytes = await file.readAsBytes();
+      final prepared = await service.prepareLocalBundle(
+        bytes,
+        fileName: file.name,
+      );
+      final plugin = prepared.package.toExternalPlugin(
+        hostVersion: service.hostVersion,
+      );
+      await _installPrepared(
+        service: service,
+        prepared: prepared,
+        displayName: plugin.manifest.name,
+        sourceLabel: '本地压缩包 ${file.name}',
+        supportedAppVersions: '',
+        tags: const [],
+        sha256: sha256Hex(prepared.package.bytes),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('导入失败：${_friendlyError(error)}')),
+        );
+      }
+    } finally {
+      if (mounted && _busyKey == 'local-import') {
+        setState(() => _busyKey = null);
+      }
+    }
+  }
+
+  Future<void> _installPrepared({
+    required PluginStoreService service,
+    required ResolvedPluginCandidate prepared,
+    required String displayName,
+    required String sourceLabel,
+    required String supportedAppVersions,
+    required List<String> tags,
+    required String sha256,
+  }) async {
+    final plugin = prepared.package.toExternalPlugin(
+      hostVersion: service.hostVersion,
+    );
+    final existing = await service.installed(prepared.package.pluginId);
+    if (!mounted) return;
+    final trusted = await service.isTrustedPublisher(prepared.publisher.keyId);
+    if (!mounted) return;
+    final permissions = plugin.manifest.permissions;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          existing == null ? '确认安装 $displayName' : '确认更新 $displayName',
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('版本 ${prepared.package.version} · 来自 $sourceLabel'),
+              if (supportedAppVersions.isNotEmpty)
+                Text('支持基础软件 $supportedAppVersions'),
+              if (tags.isNotEmpty) Text('标签：${tags.join(' · ')}'),
+              const SizedBox(height: 8),
+              Text('发布者 ${prepared.publisher.keyId}'),
+              Text(trusted ? '该发布者已被你信任' : '首次信任该发布者：请核对指纹后再确认'),
+              const SizedBox(height: 8),
+              Text(
+                '权限：${permissions.isEmpty ? '无' : permissions.map((p) => p.origins.isEmpty ? p.capability.wireName : '${p.capability.wireName} (${p.origins.join(', ')})').join('、')}',
+              ),
+              const SizedBox(height: 8),
+              Text('制品 SHA-256：$sha256'),
+              const SizedBox(height: 8),
+              const Text('只有经摘要与 Ed25519 验签通过的制品才会写入应用私有目录；安装后可在插件管理中停用或卸载。'),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(existing == null ? '信任并安装' : '信任并更新'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await service.installOrUpdate(prepared, userApproved: true);
+    await _refreshInstalled();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          existing == null ? '已安装 $displayName' : '已更新 $displayName',
+        ),
+      ),
+    );
   }
 
   Future<void> _addRepository() async {
@@ -404,7 +470,26 @@ class _PluginStorePageState extends State<PluginStorePage> {
               ),
             ),
             const SizedBox(height: 14),
-            Text('可用插件 · ${_plugins.length}', style: AppTheme.title),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '可用插件 · ${_plugins.length}',
+                    style: AppTheme.title,
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _busyKey == null ? _importLocalBundle : null,
+                  icon: const Icon(Icons.archive_outlined, size: 18),
+                  label: const Text('导入压缩包'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '支持带签名的 .gnplugin.zip 离线包，导入时仍会校验摘要与 Ed25519 签名。',
+              style: AppTheme.caption.copyWith(height: 1.45),
+            ),
             const SizedBox(height: 8),
             if (_loading)
               const Padding(

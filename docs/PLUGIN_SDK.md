@@ -87,3 +87,11 @@ dart run tool/plugin_sdk.dart help
 ## 清单可选子功能
 
 `manifest.json` 可包含可选字段 `features`：1..20 项不重复字符串，每项 1..80 字（超过时校验失败）；用于插件管理页展示子功能名称。旧版清单不含该字段时兼容为空列表。`features` 仅作为展示元数据，不授予任何宿主权限，也不改变执行能力；未接入的能力应显式标注「待接入」。
+
+## 离线签名压缩包 .gnplugin.zip（2026-12-23）
+
+- 容器：标准 zip（deflate），根目录或单一顶层目录内仅允许 `plugin.gnplugin`、`plugin.sig.json`、`publisher.json`、可选 `README.md`。实现位于 `lib/plugins/sdk/plugin_bundle.dart`。
+- 边界：输入 zip ≤ 8 MiB；制品 ≤ 6 MiB；README ≤ 256 KiB；签名/发布者各 ≤ 16 KiB。仅内存解包，拒绝绝对路径、盘符、点段遍历、重复条目和未知条目；解包后仍重算制品摘要并执行 keyId 绑定、artifactDigest 绑定与 Ed25519 验签。
+- 入口：插件商店「导入压缩包」选择 `.zip`，`PluginStoreService.prepareLocalBundle` 构造 `ResolvedPluginCandidate`，复用 `installOrUpdate` 的确认、首次信任、安装/更新/回滚。已安装来源记录为 `local://bundle/<文件名>`，不伪造 GitHub/AtomGit 来源。
+- 测试：`test/plugin_bundle_import_test.dart` 覆盖离线安装与重启持久化、单层顶层目录、缺文件/路径遍历/未知条目/重复条目/空包/非 zip 拒绝、篡改签名与错误发布者拒绝。
+- 说明：`.gnplugin` 原始制品仍是规范化 JSON；不带签名的裸 `.gnplugin` 不能单独导入，需提供签名与发布者信息的签名 zip 包。

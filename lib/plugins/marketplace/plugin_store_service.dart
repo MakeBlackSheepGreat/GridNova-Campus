@@ -8,8 +8,10 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import '../runtime/external_plugin.dart';
+import '../sdk/plugin_bundle.dart';
 import '../sdk/plugin_package.dart';
 import '../sdk/plugin_signing.dart';
 import '../sdk/plugin_source.dart';
@@ -375,6 +377,31 @@ class PluginStoreService {
     }
     throw last ??
         const PluginSdkException('PLUGIN_SOURCE_UNAVAILABLE', '目录未提供可用的制品来源');
+  }
+
+  /// 从本地选择的签名 zip 包构造安装候选：完全离线、不信任压缩包外元数据。
+  /// 摘要与 Ed25519 验签在 [PluginBundle.fromZipBytes] 内完成；后续仍须用户确认。
+  Future<ResolvedPluginCandidate> prepareLocalBundle(
+    Uint8List bytes, {
+    String fileName = 'plugin.gnplugin.zip',
+  }) async {
+    final bundle = await PluginBundle.fromZipBytes(bytes);
+    final safeName = fileName
+        .replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_')
+        .replaceAll(RegExp(r'^_+'), '');
+    final source = PluginSourceRef(
+      provider: PluginSourceProvider.local,
+      owner: 'bundle',
+      repo: safeName.isEmpty ? 'plugin.gnplugin.zip' : safeName,
+    );
+    return ResolvedPluginCandidate(
+      source: source,
+      descriptorUri: source.descriptorUri,
+      artifactUri: source.descriptorUri,
+      package: bundle.package,
+      signature: bundle.signature,
+      publisher: bundle.publisher,
+    );
   }
 
   Uri _uri(CatalogOrigin origin, String relative) =>
