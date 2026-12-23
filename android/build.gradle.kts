@@ -1,4 +1,7 @@
 allprojects {
+    configurations.all {
+        resolutionStrategy.force("androidx.test:runner:1.3.0")
+    }
     repositories {
         // 与 settings.gradle.kts 一致：镜像优先，官方源兜底。
         // 理由见 settings.gradle.kts 的注释——海外直连 dl.google.com
