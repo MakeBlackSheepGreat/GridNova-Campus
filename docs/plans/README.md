@@ -265,4 +265,4 @@
 ## AI 时代课表基础体验改进路线图（2026-12-23）
 
 - 已建立 [AI_TIMETABLE_IMPROVEMENT.md](AI_TIMETABLE_IMPROVEMENT.md)：P0 统一 AI 主入口与模式披露；P1 预览/确认/撤销命令总线与操作历史；P2 课表 Copilot 上下文与规划能力；P3 清理幽灵原生插件、拆分 AppState/TimetablePage、核对三端平台能力。
-| 2026-12-23 | v2 校务插件重建：成绩页动态学分进度 | 运行时 progress 支持 field 数值绑定；data.read 快照补学分聚合；v2 校务插件成绩页进度条绑定 creditRate/creditProgressText，插件仓库提交6210f04 | v2 成绩页开始使用真实数据绑定 |
+| 2026-12-23 | v2 校务插件首次模拟器安装验收 | 签名打包并离线导入 cn.swust.campus-v2@0.1.0；修复同名过渡页签重复；模拟器打开 v2 成绩/综合页、点击分段/折叠并截图，无崩溃；空课表合成数据 | v2 外部插件真实安装与富 UI 渲染首次设备验证通过 |

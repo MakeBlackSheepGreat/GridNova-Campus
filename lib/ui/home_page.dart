@@ -147,14 +147,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   /// 业务页面完全由导航槽位决定；宿主仅保留设置壳并置于末位。
   List<NavTabContribution> _availableTabs() {
-    final contributed =
-        <NavTabContribution>[
-          ...appPlugins.slot<NavTabContribution>(Slots.navTab),
-          ..._externalTabs,
-        ]..sort((a, b) {
-          final byOrder = a.order.compareTo(b.order);
-          return byOrder != 0 ? byOrder : a.id.compareTo(b.id);
-        });
+    // 原生 swustLegacy 只是过渡兼容页；安装的正式 v2 插件贡献同名页时优先展示插件页，
+    // 停用/卸载后自动回退内置兼容页。
+    final externalLabels = {for (final tab in _externalTabs) tab.label};
+    const legacyIds = {'academics', 'hub'};
+    final builtins = appPlugins
+        .slot<NavTabContribution>(Slots.navTab)
+        .where(
+          (tab) =>
+              !(legacyIds.contains(tab.id) &&
+                  externalLabels.contains(tab.label)),
+        );
+    final contributed = <NavTabContribution>[...builtins, ..._externalTabs]
+      ..sort((a, b) {
+        final byOrder = a.order.compareTo(b.order);
+        return byOrder != 0 ? byOrder : a.id.compareTo(b.id);
+      });
     final tabs = <NavTabContribution>[];
     final seen = <String>{kSettingsTabId};
     for (final tab in contributed) {

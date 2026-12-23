@@ -177,3 +177,10 @@ dart run tool/plugin_sdk.dart help
 
 - `progress.value` 可为 0..1 数值或 `{field: "creditRate"}`；渲染时从行/页面数据解析并 clamp 到 0..1。
 - `data.read` 快照新增 `planTotalCredit`、`planEarnedCredit`、`remainingCredit`、`creditRate`、`creditProgressText`、`hasPlan`；v2 校务成绩页已绑定真实学分进度。
+
+### 运行时 v2 校务插件模拟器验收（2026-12-23）
+
+- `cn.swust.campus-v2@0.1.0` 已使用既有发布者密钥签名并生成 `plugin.gnplugin.zip`；通过设置→插件商店→导入压缩包离线导入，宿主校验签名后成功安装。
+- 安装后外部插件通过 `ui.navTab` 贡献成绩/综合页；`HomePage` 在外部插件提供同名页时隐藏过渡内置 swustLegacy 的同名标签，停用/卸载后回退。模拟器截图确认主导航恢复为 课表/成绩/综合/AI/设置。
+- 模拟器实际打开外部插件成绩页：成绩/考试分段、暖色总览、GPA/加权分指标、学分进度（绑定 data.read）、成绩分析折叠、成绩空态列表均渲染；实际点按考试与成绩分析、切到综合页，无崩溃。当前为合成空课表数据，不含真实账号/成绩。
+- 验收证据在 `build/emulator-smoke/v2-home-dedup.png`、`v2-grades-page.png`、`v2-grades-interact.png`、`v2-hub-page.png`。
