@@ -5,11 +5,44 @@ import '../../data/models.dart';
 import '../../ui/state/app_state.dart';
 
 Map<String, Object?> buildPluginDataSnapshot(AppState state) {
-  final grades = state.grades;
-  final exams = state.exams;
+  final grades = state.gradesFor(null);
+  final exams = state.examsFor(null);
   final courses = state.courses;
   final sessions = state.sessions;
-  final stats = state.currentStats;
+  final stats = state.cumulativeStats;
+  var numericCount = 0;
+  final buckets = [0, 0, 0, 0, 0];
+  var requiredGpaWeighted = 0.0;
+  var requiredCreditSum = 0.0;
+  for (final g in grades) {
+    final score = g.score;
+    if (score != null) {
+      numericCount++;
+      if (score >= 90) {
+        buckets[0]++;
+      } else if (score >= 80) {
+        buckets[1]++;
+      } else if (score >= 70) {
+        buckets[2]++;
+      } else if (score >= 60) {
+        buckets[3]++;
+      } else {
+        buckets[4]++;
+      }
+    }
+    final gp = g.gradePoint;
+    final credit = g.credit;
+    if ((g.courseType ?? '').contains('必修') &&
+        gp != null &&
+        credit != null &&
+        credit > 0) {
+      requiredGpaWeighted += gp * credit;
+      requiredCreditSum += credit;
+    }
+  }
+  final requiredGpa = requiredCreditSum > 0
+      ? requiredGpaWeighted / requiredCreditSum
+      : 0.0;
   return {
     'gradeCount': grades.length,
     'examCount': exams.length,
@@ -20,6 +53,15 @@ Map<String, Object?> buildPluginDataSnapshot(AppState state) {
     'totalCredit': stats.totalCredit,
     'earnedCredit': stats.earnedCredit,
     'failedCount': stats.failedCount,
+    'requiredGpa': requiredGpa,
+    'requiredGpaText': requiredGpa.toStringAsFixed(2),
+    'numericGradeCount': numericCount,
+    'analysisSummary': '共 ${grades.length} 门课程 · $numericCount 门有数值成绩',
+    'bucket90Text': '90–100 · ${buckets[0]} 门',
+    'bucket80Text': '80–89 · ${buckets[1]} 门',
+    'bucket70Text': '70–79 · ${buckets[2]} 门',
+    'bucket60Text': '60–69 · ${buckets[3]} 门',
+    'bucketFailText': '<60 · ${buckets[4]} 门',
     'planTotalCredit': state.planTotalCredit,
     'planEarnedCredit': state.earnedCredit,
     'remainingCredit': state.remainingCredit,

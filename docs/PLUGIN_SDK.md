@@ -195,3 +195,8 @@ dart run tool/plugin_sdk.dart help
 - v2 新节点 `collection`：绑定数组、`searchHint` 本地课程名搜索、字段筛选 chips（`filters:[{label,field,value}]`）、排序菜单（`sorts:[{label,field,numeric,descending}]`）、逐行 item 模板。
 - 校务 v2 草稿 0.1.2 成绩明细改用 collection：可搜索课程、按必修/限选/任选/体育筛选、按分数/学分/课程名排序；每行用 panel/row/styledText/badge 模板。
 - 草稿已重新签名，仍不是完整 v5.1.1 对齐版本。
+
+### 累计成绩快照与校务草稿 0.1.3（2026-12-23）
+
+- `data.read` 快照的 grades/exams/stats 改为累计全部修读（与 v5.1.1 默认「全部修读记录」一致），新增 `requiredGpa/requiredGpaText`、`numericGradeCount`、`analysisSummary` 与 90+/80+/70+/60+/<60 分段文本。
+- 校务草稿 0.1.3：总览新增必修绩点；成绩分析折叠区改为显示累计课程数、数值成绩数、五档分布徽标；已重新签名。
