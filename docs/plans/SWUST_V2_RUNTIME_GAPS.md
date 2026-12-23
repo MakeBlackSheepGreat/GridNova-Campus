@@ -73,13 +73,17 @@
 - 现有 `gpa_projection` 的 `reachable` 文本输出已于 0.1.11 实测，见 `docs/acceptance/v2-draft-plugin-2026-12-23.md`。
 - 本清单会随 A0 矩阵复核与 A1 实现更新；新增能力必须先证明通用性。
 
-## 8. 实现进度（2026-12-24，A1 第 1 切片）
+## 8. 实现进度（2026-12-24，A1 第 1–2 切片）
 
 | 编号 | 状态 | 证据 |
 | --- | --- | --- |
 | D-03 图表组件 | 部分完成：`bars` 分布条形节点已实现；学期趋势先用 `collection` 渲染 | `test/declarative_bars_test.dart` 2 条 |
 | D-20 成绩统计动作 | 完成：flow v2 `grade_stats`，数值与 v5.1.1 实测（3.37 / 80.3 / 3.29 / 36.0 / 32.0）一致 | `test/grade_metrics_test.dart` |
 | D-21 成绩分析动作 | 完成：flow v2 `grade_analysis`（五档 + 非数值 + 学期趋势列表） | `test/grade_metrics_test.dart` |
+| D-23 学分模型动作 | 完成：flow v2 `credit_summary`（37.0/54.0、必修 30.5、选修 6.5/10.5、在修 7.0、还差 17.0、68.5% 与 v5.1.1 实测一致） | `test/credit_exam_metrics_test.dart` |
+| D-24 考试状态/倒计时动作 | 完成：flow v2 `exam_overview`（四相位分组、最近一场、倒计时「还有 12 小时」、N 天后、第 N 周、明细行；排序与 v5.1.1 一致） | `test/credit_exam_metrics_test.dart` |
 | D-25 搜索/筛选/排序动作 | 大部分已有：v2 `collection` 已支持搜索、字段筛选 chips、排序菜单；类型包含匹配待 A2 用插件筛选或补充匹配模式验证 | `test/declarative_collection_test.dart` |
 
-其余 D-01/D-02/D-04..D-19、D-22..D-24、D-26、D-30..D-42 仍待实现，按第 6 节顺序推进。
+另：视图 `ValueRef` 文本已支持 `{{变量名}}` 模板插值（2026-12-24，第 2 切片），供组合文案使用。
+
+其余 D-01/D-02/D-04..D-19、D-22、D-26、D-30..D-42 仍待实现，按第 6 节顺序推进。

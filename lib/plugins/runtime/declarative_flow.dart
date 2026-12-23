@@ -10,6 +10,8 @@ import 'dart:typed_data';
 import 'package:html/parser.dart' as html_parser;
 
 import 'flow_crypto.dart';
+import 'credit_metrics.dart';
+import 'exam_metrics.dart';
 import 'grade_metrics.dart';
 import 'host_broker.dart';
 import 'plugin_manifest.dart';
@@ -36,6 +38,8 @@ const Set<String> kFlowOperationsV2 = {
   'gpa_projection',
   'grade_stats',
   'grade_analysis',
+  'credit_summary',
+  'exam_overview',
 };
 
 class PromptFieldSpec {
@@ -418,6 +422,63 @@ class DeclarativeFlow {
         final analysis = computeGradeAnalysis(grades);
         for (final entry in step.saves.entries) {
           vars[entry.value] = analysis[entry.key]!;
+        }
+      } else if (step is _CreditSummaryStep) {
+        final courses = _gradeRowsFrom(
+          vars[step.input],
+          step.input,
+          'credit_summary',
+        );
+        final summary = computeCreditSummary(courses);
+        for (final entry in step.saves.entries) {
+          final value = summary[entry.key];
+          if (value != null) vars[entry.value] = value;
+        }
+      } else if (step is _ExamOverviewStep) {
+        final exams = _gradeRowsFrom(
+          vars[step.examsInput],
+          step.examsInput,
+          'exam_overview',
+        );
+        final semesters = step.semestersInput == null
+            ? const <Map<String, Object?>>[]
+            : _gradeRowsFrom(
+                vars[step.semestersInput],
+                step.semestersInput!,
+                'exam_overview',
+              );
+        DateTime? now;
+        if (step.nowInput != null) {
+          final rawNow = vars[step.nowInput];
+          now = rawNow is DateTime
+              ? rawNow
+              : DateTime.tryParse(rawNow?.toString() ?? '');
+          if (now == null) {
+            throw const PluginFailure(
+              'FLOW_INPUT_INVALID',
+              'exam_overview now 变量须为 ISO 时间',
+            );
+          }
+        }
+        final overview = computeExamOverview(
+          exams: exams,
+          semesters: semesters,
+          now: now,
+        );
+        final nextMap = overview['next'] as Map<String, Object?>?;
+        final nextScalars = <String, Object>{
+          'nextId': (nextMap?['id'] ?? '').toString(),
+          'nextCourseName': (nextMap?['courseName'] ?? '').toString(),
+          'nextCountdown': (nextMap?['countdownText'] ?? '').toString(),
+          'nextDetail': (nextMap?['nextDetail'] ?? '').toString(),
+          'nextSemesterLine': (nextMap?['nextSemesterLine'] ?? '').toString(),
+          'nextWeekText': (nextMap?['weekText'] ?? '').toString(),
+        };
+        for (final entry in step.saves.entries) {
+          final value = overview.containsKey(entry.key)
+              ? overview[entry.key]
+              : nextScalars[entry.key];
+          if (value != null) vars[entry.value] = value;
         }
       } else if (step is _StorageReadStep) {
         final stored = await broker.storageRead(pluginId, step.key);

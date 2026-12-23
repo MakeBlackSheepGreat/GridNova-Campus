@@ -70,6 +70,26 @@ class _GradeAnalysisStep extends _FlowStep {
   final Map<String, String> saves;
 }
 
+class _CreditSummaryStep extends _FlowStep {
+  const _CreditSummaryStep(super.id, this.input, this.saves);
+  final String input;
+  final Map<String, String> saves;
+}
+
+class _ExamOverviewStep extends _FlowStep {
+  const _ExamOverviewStep(
+    super.id,
+    this.examsInput,
+    this.semestersInput,
+    this.nowInput,
+    this.saves,
+  );
+  final String examsInput;
+  final String? semestersInput;
+  final String? nowInput;
+  final Map<String, String> saves;
+}
+
 class _StorageReadStep extends _FlowStep {
   const _StorageReadStep(super.id, this.key, this.saveAs, this.defaultValue);
   final String key;

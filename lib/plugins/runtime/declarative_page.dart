@@ -56,6 +56,21 @@ class _DeclarativePageState extends State<DeclarativePage> {
       final pageValue = widget.data[field];
       if (pageValue != null) return pageValue.toString();
     }
+    final template = ref.template;
+    if (template != null) {
+      return template.replaceAllMapped(
+        RegExp(r'\{\{([a-zA-Z][a-zA-Z0-9_]*)\}\}'),
+        (match) {
+          final name = match[1]!;
+          final rowValue = row?[name];
+          if (rowValue is String || rowValue is num || rowValue is bool) {
+            return rowValue.toString();
+          }
+          final pageValue = widget.data[name];
+          return pageValue == null ? '' : pageValue.toString();
+        },
+      );
+    }
     return ref.resolve(row);
   }
 

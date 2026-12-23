@@ -11,6 +11,7 @@ Map<String, Object?> buildPluginDataSnapshot(AppState state) {
   final sessions = state.sessions;
   final events = state.calendarEvents;
   final planCourses = state.planCourses;
+  final semesters = state.semesters;
   final stats = state.cumulativeStats;
   var numericCount = 0;
   final buckets = [0, 0, 0, 0, 0];
@@ -78,6 +79,8 @@ Map<String, Object?> buildPluginDataSnapshot(AppState state) {
     'creditProgressText':
         '${state.earnedCredit.toStringAsFixed(1)} / ${state.planTotalCredit.toStringAsFixed(1)}',
     'hasPlan': state.hasPlan,
+    'semesterCount': semesters.length,
+    'semesters': [for (final s in semesters) _semester(s)],
     'grades': [for (final g in grades) _grade(g)],
     'exams': [for (final e in exams) _exam(e)],
     'courses': [for (final c in courses) _course(c)],
@@ -98,6 +101,13 @@ Map<String, Object?> _grade(GradeRecord g) => {
   'courseType': g.courseType,
 'nature': g.nature,
   'passed': g.passed,
+};
+
+Map<String, Object?> _semester(Semester s) => {
+  'id': s.id,
+  'name': s.name,
+  'startDate': s.startDate.toIso8601String(),
+  'totalWeeks': s.totalWeeks,
 };
 
 Map<String, Object?> _exam(ExamRecord e) => {
@@ -149,6 +159,8 @@ Map<String, Object?> _planCourse(PlanCourse c) => {
   'courseType': c.courseType ?? '',
   'category': c.category ?? '',
   'statusText': c.completed ? '已修完' : '未修完',
+  'status': c.status ?? '',
+  'score': c.score,
   'scoreText': c.scoreText ?? '',
   'semesterName': c.semesterName ?? '',
   'suggestedSemester': c.suggestedSemester ?? '',

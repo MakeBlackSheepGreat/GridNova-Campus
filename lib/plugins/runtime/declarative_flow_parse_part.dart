@@ -482,6 +482,136 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         _variableName(json, 'input', 'grade_analysis'),
         Map.unmodifiable(analysisSaves),
       );
+    case 'credit_summary':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'saveEarnedAs',
+        'saveEarnedTextAs',
+        'saveOngoingAs',
+        'saveOngoingTextAs',
+        'savePendingAs',
+        'savePendingTextAs',
+        'saveRequiredTotalAs',
+        'saveRequiredTotalTextAs',
+        'saveRequiredEarnedAs',
+        'saveRequiredEarnedTextAs',
+        'saveElectiveEarnedAs',
+        'saveElectiveEarnedTextAs',
+        'saveElectiveTotalAs',
+        'saveElectiveTotalTextAs',
+        'savePlanEarnedAs',
+        'savePlanEarnedTextAs',
+        'saveRemainingAs',
+        'saveRemainingTextAs',
+        'saveRatioAs',
+        'saveRatioTextAs',
+        'saveCourseCountAs',
+      }, 'credit_summary');
+      const creditKeys = {
+        'earned': 'saveEarnedAs',
+        'earnedText': 'saveEarnedTextAs',
+        'ongoing': 'saveOngoingAs',
+        'ongoingText': 'saveOngoingTextAs',
+        'pending': 'savePendingAs',
+        'pendingText': 'savePendingTextAs',
+        'requiredTotal': 'saveRequiredTotalAs',
+        'requiredTotalText': 'saveRequiredTotalTextAs',
+        'requiredEarned': 'saveRequiredEarnedAs',
+        'requiredEarnedText': 'saveRequiredEarnedTextAs',
+        'electiveEarned': 'saveElectiveEarnedAs',
+        'electiveEarnedText': 'saveElectiveEarnedTextAs',
+        'electiveTotal': 'saveElectiveTotalAs',
+        'electiveTotalText': 'saveElectiveTotalTextAs',
+        'planEarned': 'savePlanEarnedAs',
+        'planEarnedText': 'savePlanEarnedTextAs',
+        'remaining': 'saveRemainingAs',
+        'remainingText': 'saveRemainingTextAs',
+        'ratio': 'saveRatioAs',
+        'ratioText': 'saveRatioTextAs',
+        'courseCount': 'saveCourseCountAs',
+      };
+      final creditSaves = <String, String>{
+        for (final entry in creditKeys.entries)
+          if (json[entry.value] != null)
+            entry.key: _variableName(json, entry.value, 'credit_summary'),
+      };
+      if (creditSaves.isEmpty) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'credit_summary 须至少提供一个 save*As 输出',
+        );
+      }
+      return _CreditSummaryStep(
+        id,
+        _variableName(json, 'input', 'credit_summary'),
+        Map.unmodifiable(creditSaves),
+      );
+    case 'exam_overview':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'exams',
+        'semesters',
+        'now',
+        'saveAllAs',
+        'saveNextAs',
+        'saveHasNextAs',
+        'saveOngoingAs',
+        'saveUpcomingAs',
+        'savePendingAs',
+        'saveFinishedAs',
+        'saveOngoingCountAs',
+        'saveUpcomingCountAs',
+        'savePendingCountAs',
+        'saveFinishedCountAs',
+        'saveNextIdAs',
+        'saveNextCourseNameAs',
+        'saveNextCountdownAs',
+        'saveNextDetailAs',
+        'saveNextSemesterLineAs',
+        'saveNextWeekTextAs',
+      }, 'exam_overview');
+      const examKeys = {
+        'all': 'saveAllAs',
+        'next': 'saveNextAs',
+        'hasNext': 'saveHasNextAs',
+        'ongoing': 'saveOngoingAs',
+        'upcoming': 'saveUpcomingAs',
+        'pending': 'savePendingAs',
+        'finished': 'saveFinishedAs',
+        'ongoingCount': 'saveOngoingCountAs',
+        'upcomingCount': 'saveUpcomingCountAs',
+        'pendingCount': 'savePendingCountAs',
+        'finishedCount': 'saveFinishedCountAs',
+        'nextId': 'saveNextIdAs',
+        'nextCourseName': 'saveNextCourseNameAs',
+        'nextCountdown': 'saveNextCountdownAs',
+        'nextDetail': 'saveNextDetailAs',
+        'nextSemesterLine': 'saveNextSemesterLineAs',
+        'nextWeekText': 'saveNextWeekTextAs',
+      };
+      final examSaves = <String, String>{
+        for (final entry in examKeys.entries)
+          if (json[entry.value] != null)
+            entry.key: _variableName(json, entry.value, 'exam_overview'),
+      };
+      if (examSaves.isEmpty) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'exam_overview 须至少提供一个 save*As 输出',
+        );
+      }
+      String? optionalVar(String key) =>
+          json[key] == null ? null : _variableName(json, key, 'exam_overview');
+      return _ExamOverviewStep(
+        id,
+        _variableName(json, 'exams', 'exam_overview'),
+        optionalVar('semesters'),
+        optionalVar('now'),
+        Map.unmodifiable(examSaves),
+      );
     case 'storage_read':
       _flowKeys(json, const {
         'id',

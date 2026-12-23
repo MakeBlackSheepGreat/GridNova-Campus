@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gridnova_campus/plugins/runtime/declarative_page.dart';
 import 'package:gridnova_campus/plugins/runtime/declarative_views.dart';
+import 'package:gridnova_campus/plugins/runtime/plugin_manifest.dart';
 
 void main() {
   testWidgets('v2 bars 渲染分布条形与计数并接受显式 max', (tester) async {
@@ -85,5 +86,46 @@ void main() {
         .toList();
     expect(fractions[0].widthFactor, closeTo(1.0, 1e-9));
     expect(fractions[1].widthFactor, closeTo(0.25, 1e-9));
+  });
+
+  testWidgets('v2 ValueRef 模板插值从 page data 渲染组合文案', (tester) async {
+    final doc = {
+      'schemaVersion': 2,
+      'pages': {
+        'dist': {
+          'title': '模板',
+          'root': {
+            'type': 'styledText',
+            'value': '还剩 {{remaining}} 学分 · {{percent}}',
+          },
+        },
+      },
+    };
+    final page = DeclarativeViews.parse(doc).page('dist')!;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeclarativePage(
+          definition: page,
+          data: const {'remaining': '17.0', 'percent': '68.5%'},
+        ),
+      ),
+    );
+    expect(find.text('还剩 17.0 学分 · 68.5%'), findsOneWidget);
+  });
+
+  test('v2 ValueRef 非法模板变量被拒绝', () {
+    final doc = {
+      'schemaVersion': 2,
+      'pages': {
+        'bad': {
+          'title': '模板',
+          'root': {'type': 'styledText', 'value': '还剩 {{bad-name}} 学分'},
+        },
+      },
+    };
+    expect(
+      () => DeclarativeViews.parse(doc),
+      throwsA(isA<PluginFailure>()),
+    );
   });
 }

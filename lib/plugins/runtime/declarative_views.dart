@@ -10,13 +10,26 @@ sealed class ViewNode {
 }
 
 class ValueRef {
-  const ValueRef.literal(this.literal) : field = null;
-  const ValueRef.field(this.field) : literal = null;
+  const ValueRef.literal(this.literal) : field = null, template = null;
+  const ValueRef.field(this.field) : literal = null, template = null;
+  const ValueRef.template(this.template) : literal = null, field = null;
   final String? literal;
   final String? field;
+  final String? template;
 
   String resolve([Map<String, Object?>? row]) {
     if (literal != null) return literal!;
+    if (template != null) {
+      return template!.replaceAllMapped(
+        RegExp(r'\{\{([a-zA-Z][a-zA-Z0-9_]*)\}\}'),
+        (match) {
+          final value = row?[match[1]];
+          return value is String || value is num || value is bool
+              ? value.toString()
+              : '';
+        },
+      );
+    }
     final value = row?[field];
     if (value == null) return '';
     return value is String || value is num || value is bool
@@ -332,7 +345,17 @@ ValueRef? _valueRef(Object? input, String path, {required bool required}) {
     if (required) throw PluginFailure('VIEW_INVALID', '$path 必填');
     return null;
   }
-  if (input is String && input.length <= 256) return ValueRef.literal(input);
+  if (input is String && input.length <= 256) {
+    if (input.contains('{{') || input.contains('}}')) {
+      final placeholder = RegExp(r'\{\{[a-zA-Z][a-zA-Z0-9_]{0,31}\}\}');
+      final stripped = input.replaceAll(placeholder, '');
+      if (stripped.contains('{{') || stripped.contains('}}')) {
+        throw PluginFailure('VIEW_INVALID', '$path 模板变量无效');
+      }
+      return ValueRef.template(input);
+    }
+    return ValueRef.literal(input);
+  }
   if (input is Map) {
     if (input.keys.length == 1 && input['field'] is String) {
       return ValueRef.field(input['field'] as String);

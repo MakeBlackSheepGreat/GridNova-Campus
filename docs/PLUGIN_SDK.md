@@ -267,3 +267,11 @@ dart run tool/plugin_sdk.dart help
 - 视图 v2 新增 `bars` 节点：`{"type":"bars","items":[{"label":…,"value":…,"max":…}]}`，1..12 项；`label`/`value` 必填、`max` 可选（缺省按各项最大值归一），支持变量引用与字面量。
 - 数据快照 `grades` 记录新增只读 `nature` 字段。
 - 测试：`test/grade_metrics_test.dart` 5 条（统计、原始绩点优先、分布与趋势、越界与空数据、flow runFlow 集成）、`test/declarative_bars_test.dart` 2 条。
+
+### 学分模型、考试总览与模板文本（2026-12-24，A1 第 2 切片）
+
+- flow v2 新增 `credit_summary`：输入 `input`（培养方案课程数组变量，如 `planCourses`）；输出 `saveEarnedAs/TextAs`、`saveOngoingAs/TextAs`、`savePendingAs/TextAs`、`saveRequiredTotalAs/TextAs`、`saveRequiredEarnedAs/TextAs`、`saveElectiveEarnedAs/TextAs`、`saveElectiveTotalAs/TextAs`、`savePlanEarnedAs/TextAs`、`saveRemainingAs/TextAs`、`saveRatioAs/TextAs`、`saveCourseCountAs`。口径同 v5.1.1 `CreditSummary`： completed=status '4'，ongoing=status '1'，pending 只统计 inPlan；`planEarned=必修已修+选修已修`；学分 1 位小数，`ratioText` 为百分比（如 `68.5%`）。
+- flow v2 新增 `exam_overview`：输入 `exams`（必填）、`semesters`（可选，用于周次）、`now`（可选 ISO 时间变量，缺省取当前时间）；输出 `saveAllAs`、`saveNextAs`、`saveHasNextAs`、`saveOngoingAs`/`saveUpcomingAs`/`savePendingAs`/`saveFinishedAs` 与对应 `save*CountAs`，以及下一场的扁平字段 `saveNextIdAs`、`saveNextCourseNameAs`、`saveNextCountdownAs`、`saveNextDetailAs`、`saveNextSemesterLineAs`、`saveNextWeekTextAs`。每条考试保留原字段并追加 `phase`、`phaseLabel`、`isNext`、`dateShort`、`dateFull`、`weekdayName`、`weekText`、`semesterName`、`timeRange`、`locationLine`、`nextDetail`、`dayText`、`countdownText`、`nextSemesterLine`；分组排序与 v5.1.1 一致（已结束倒序，其余升序；最近一场从 upcoming 组移除）。
+- 数据快照新增 `semesterCount`、`semesters`（id/name/startDate/totalWeeks）；`planCourses` 记录新增 `status`、`score`。
+- 视图 v2 `ValueRef` 文本支持 `{{变量名}}` 模板插值（page data 与 collection 行字段），用于组合文案（如 `还剩 {{remaining}} 学分`）；非法占位符在解析期拒绝。
+- 测试：`test/credit_exam_metrics_test.dart` 5 条、`test/declarative_bars_test.dart` 新增 2 条（模板插值与非法模板）。
