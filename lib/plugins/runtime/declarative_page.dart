@@ -62,6 +62,16 @@ class _DeclarativePageState extends State<DeclarativePage> {
     final pageBackground = warm
         ? (dark ? const Color(0xFF1E1710) : const Color(0xFFFFF8EC))
         : null;
+    final root = widget.definition.root;
+    final Widget body;
+    if (root is V2ColumnSpec) {
+      body = SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        child: _build(root, null),
+      );
+    } else {
+      body = _build(root, null);
+    }
     return Scaffold(
       backgroundColor: pageBackground,
       appBar: AppBar(
@@ -70,7 +80,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
       ),
-      body: SafeArea(child: _build(widget.definition.root, null)),
+      body: SafeArea(child: body),
     );
   }
 

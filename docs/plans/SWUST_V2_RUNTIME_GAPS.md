@@ -97,5 +97,6 @@
 第 8 切片（A3）：新增 `data.write` 能力、`HostCalendarBridge`、`calendar_add_event` / `calendar_remove_event` 动作、`filter_list.equalsVar`、按钮 `seed`、`exam_overview.nextStartsAt`、calendarEvent 快照字段与动作后自动刷新；插件 0.1.16 实现复习任务展示/安排/删除；验收见 [v2-0.1.16.md](../acceptance/v2-0.1.16.md)（D-36 部分落地：日历写入；D-09 仍待日期/时间选择器）。
 第 9 切片（A4 首切片）：`dialog.closeOnConfirm`、`match_requirements` 动作、`credit_summary.mandatoryTotal`、快照 `planRequirements`；插件 0.1.17 重建学分页总览/通识选修/培养方案要求；验收见 [v2-0.1.17.md](../acceptance/v2-0.1.17.md)（D-23 已具备分组基础，维度切换与分组界面仍待 A4 后续）。
 第 10 切片（A5 校历）：`semester_overview` / `holiday_overview` 动作、快照 `activeSemesterId`、`calendar` 节点今日高亮、`when var` 行内取值；插件 0.1.18/0.1.19 重做校历页（学期列表、查看跳月、月历、放假安排、我的日程）；验收见 [v2-0.1.19.md](../acceptance/v2-0.1.19.md)。
+第 11 切片（A6 综合页）：v2 根列自动滚动（SingleChildScrollView）；插件 0.1.20 综合页对齐（外链、班车、电话、服务、特色培养）与班车时刻页；验收见 [v2-0.1.20.md](../acceptance/v2-0.1.20.md)。
 
 其余 D-05..D-09、D-11、D-26、D-30..D-42 仍待实现，按第 6 节顺序推进。

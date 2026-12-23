@@ -342,3 +342,9 @@ dart run tool/plugin_sdk.dart help
 - 数据快照新增 `activeSemesterId`。
 - 校务 0.1.18/0.1.19（插件仓库 `110c588`）：校历页 `onLoad=refreshCalendar` 重做（学期列表 + 「查看」跳月 + 月历 + 放假安排 + 我的日程）；0.1.19 修复切换月份时 holidays 变量缺失。
 - 验收记录：[v2-0.1.19.md](acceptance/v2-0.1.19.md)。
+
+### 页面滚动与校务 0.1.20（2026-12-24，A6 综合页）
+
+- v2 页面：根节点为 `column`（`V2ColumnSpec`）时，`DeclarativePage` 自动用 `SingleChildScrollView`（padding 16/8/16/24）包裹，修复长页面下方内容无法滚动触达的问题；v1 `ListView` 根与 `menu` 等自带视口的节点保持原样。
+- 校务 0.1.20（插件仓库 `ea72f0b`）：综合页对齐 v5.1.1（学习区四外链 `link` + 「需校园网 / aTrust」徽标、查看完整校历、特色培养 25 班、校园班车两卡 + 查看全部班次、校园电话 4 条、校园服务 4 条）；班车页重建两条线路的全部时刻与说明。
+- 验收记录：[v2-0.1.20.md](acceptance/v2-0.1.20.md)。

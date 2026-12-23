@@ -404,4 +404,30 @@ void main() {
     expect(find.text('2026-2027-1'), findsOneWidget);
     expect(find.text('当前'), findsOneWidget);
   });
+
+  testWidgets('v2 长页面可滚动：根列自动包裹 SingleChildScrollView', (tester) async {
+    final doc = _doc({
+      'type': 'column',
+      'gap': 8,
+      'children': [
+        for (var i = 0; i < 40; i++)
+          {'type': 'styledText', 'value': 'row-$i'},
+      ],
+    });
+    final page = DeclarativeViews.parse(doc).page('home')!;
+    await tester.pumpWidget(
+      MaterialApp(home: DeclarativePage(definition: page, data: const {})),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.byType(SingleChildScrollView), findsOneWidget);
+    final beforeTop = tester.getTopLeft(find.text('row-0')).dy;
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(0, -400),
+    );
+    await tester.pumpAndSettle();
+    final afterTop = tester.getTopLeft(find.text('row-0')).dy;
+    expect(afterTop, lessThan(beforeTop));
+    expect(tester.takeException(), isNull);
+  });
 }
