@@ -787,6 +787,61 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         List.unmodifiable(requirements),
         Map.unmodifiable(requirementSaves),
       );
+    case 'semester_overview':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'semesters',
+        'builtin',
+        'now',
+        'activeId',
+        'monthIn',
+        'saveListAs',
+        'saveMonthAs',
+      }, 'semester_overview');
+      String? optionalSemesterVar(String key) => json[key] == null
+          ? null
+          : _variableName(json, key, 'semester_overview');
+      return _SemesterOverviewStep(
+        id,
+        _variableName(json, 'semesters', 'semester_overview'),
+        optionalSemesterVar('builtin'),
+        optionalSemesterVar('now'),
+        optionalSemesterVar('activeId'),
+        optionalSemesterVar('monthIn'),
+        _variableName(json, 'saveListAs', 'semester_overview'),
+        optionalSemesterVar('saveMonthAs'),
+      );
+    case 'holiday_overview':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'holidays',
+        'month',
+        'now',
+        'saveMarksAs',
+        'saveUpcomingAs',
+      }, 'holiday_overview');
+      if (json['saveMarksAs'] == null && json['saveUpcomingAs'] == null) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'holiday_overview 须至少提供 saveMarksAs 或 saveUpcomingAs',
+        );
+      }
+      return _HolidayOverviewStep(
+        id,
+        _variableName(json, 'holidays', 'holiday_overview'),
+        _variableName(json, 'month', 'holiday_overview'),
+        json['now'] == null
+            ? null
+            : _variableName(json, 'now', 'holiday_overview'),
+        json['saveMarksAs'] == null
+            ? null
+            : _variableName(json, 'saveMarksAs', 'holiday_overview'),
+        json['saveUpcomingAs'] == null
+            ? null
+            : _variableName(json, 'saveUpcomingAs', 'holiday_overview'),
+      );
     case 'storage_read':
       _flowKeys(json, const {
         'id',

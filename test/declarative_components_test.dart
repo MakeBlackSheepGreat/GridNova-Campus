@@ -360,4 +360,48 @@ void main() {
     expect(called, 1);
     expect(find.text('保存'), findsNothing);
   });
+
+  testWidgets('v2 when var 在 collection 行内优先取行字段', (tester) async {
+    final doc = _doc({
+      'type': 'collection',
+      'id': 'terms',
+      'bind': 'terms',
+      'emptyText': '空',
+      'titleField': 'name',
+      'item': {
+        'type': 'column',
+        'gap': 4,
+        'children': [
+          {
+            'type': 'styledText',
+            'value': {'field': 'name'},
+          },
+          {
+            'type': 'when',
+            'var': 'tagText',
+            'varEquals': '当前',
+            'children': [
+              {'type': 'badge', 'label': '当前', 'tone': 'accent'},
+            ],
+          },
+        ],
+      },
+    });
+    final page = DeclarativeViews.parse(doc).page('home')!;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeclarativePage(
+          definition: page,
+          data: const {
+            'terms': [
+              {'name': '2026-2027-1', 'tagText': '当前'},
+              {'name': '2027-2028-1', 'tagText': ''},
+            ],
+          },
+        ),
+      ),
+    );
+    expect(find.text('2026-2027-1'), findsOneWidget);
+    expect(find.text('当前'), findsOneWidget);
+  });
 }

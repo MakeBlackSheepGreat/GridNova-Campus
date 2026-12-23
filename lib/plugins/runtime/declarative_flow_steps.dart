@@ -144,6 +144,42 @@ class _MatchRequirementsStep extends _FlowStep {
   final Map<String, String> saves;
 }
 
+class _SemesterOverviewStep extends _FlowStep {
+  const _SemesterOverviewStep(
+    super.id,
+    this.semesters,
+    this.builtin,
+    this.now,
+    this.activeId,
+    this.monthIn,
+    this.saveListAs,
+    this.saveMonthAs,
+  );
+  final String semesters;
+  final String? builtin;
+  final String? now;
+  final String? activeId;
+  final String? monthIn;
+  final String saveListAs;
+  final String? saveMonthAs;
+}
+
+class _HolidayOverviewStep extends _FlowStep {
+  const _HolidayOverviewStep(
+    super.id,
+    this.holidays,
+    this.month,
+    this.now,
+    this.saveMarksAs,
+    this.saveUpcomingAs,
+  );
+  final String holidays;
+  final String month;
+  final String? now;
+  final String? saveMarksAs;
+  final String? saveUpcomingAs;
+}
+
 class _StorageReadStep extends _FlowStep {
   const _StorageReadStep(super.id, this.key, this.saveAs, this.defaultValue);
   final String key;

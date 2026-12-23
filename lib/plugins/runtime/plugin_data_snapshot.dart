@@ -81,6 +81,7 @@ Map<String, Object?> buildPluginDataSnapshot(AppState state) {
         '${state.earnedCredit.toStringAsFixed(1)} / ${state.planTotalCredit.toStringAsFixed(1)}',
     'hasPlan': state.hasPlan,
     'semesterCount': semesters.length,
+    'activeSemesterId': state.semester?.id ?? '',
     'semesters': [for (final s in semesters) _semester(s)],
     'planRequirementCount': planRequirements.length,
     'planRequirements': [

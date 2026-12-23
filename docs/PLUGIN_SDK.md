@@ -333,3 +333,12 @@ dart run tool/plugin_sdk.dart help
 - 数据快照新增 `planRequirementCount`、`planRequirements`（id/name/requiredCredit/earnedCredit/passed）。
 - 校务 0.1.17（插件仓库 `9aba098`）：学分页 `onLoad=refreshCredit`（credit_summary + match_requirements）重建总览（37.0/54.0、68.5%、必修 30.5/43.5、选修 6.5/10.5、在修 7.0、还差 17.0）、通识选修区（3/5、逐项与命中课程、说明）与教务培养方案要求区；安排复习对话框启用 `closeOnConfirm` 并修正标题空格。
 - 验收记录：[v2-0.1.17.md](acceptance/v2-0.1.17.md)。
+
+### 校历算子与校务 0.1.18/0.1.19（2026-12-24，A5 校历页）
+
+- flow v2 新增 `semester_overview`：输入 `semesters`（快照）、可选 `builtin`（插件内置校历）、`now`、`activeId`、`monthIn`（保留用户已选月份）；按开始日期倒序合并同步学期与内置补充学期，输出 `saveListAs`（id/name/startDate/startShort/endShort/totalWeeks/synced/isActive/isNow/tagText/subtitle/startMonth）与 `saveMonthAs`（沿用 `monthIn` 或取 now 月份）。
+- flow v2 新增 `holiday_overview`：输入 `holidays`（`{name,start,end}`）、`month`（YYYY-MM）；输出 `saveMarksAs`（该月放假日 `{date,tone:'danger'}`）与 `saveUpcomingAs`（今天之后未结束的假期，最多 8 条，`rangeText`/`daysText`，跨年标年份）。
+- `calendar` 节点新增今日高亮（primary 边框）；`when var` 在 collection 行内优先取行字段、再取页面数据。
+- 数据快照新增 `activeSemesterId`。
+- 校务 0.1.18/0.1.19（插件仓库 `110c588`）：校历页 `onLoad=refreshCalendar` 重做（学期列表 + 「查看」跳月 + 月历 + 放假安排 + 我的日程）；0.1.19 修复切换月份时 holidays 变量缺失。
+- 验收记录：[v2-0.1.19.md](acceptance/v2-0.1.19.md)。

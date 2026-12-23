@@ -10,6 +10,7 @@ import 'dart:typed_data';
 import 'package:html/parser.dart' as html_parser;
 
 import 'flow_crypto.dart';
+import 'calendar_metrics.dart';
 import 'credit_metrics.dart';
 import 'exam_metrics.dart';
 import 'grade_metrics.dart';
@@ -44,6 +45,8 @@ const Set<String> kFlowOperationsV2 = {
   'calendar_add_event',
   'calendar_remove_event',
   'match_requirements',
+  'semester_overview',
+  'holiday_overview',
 };
 
 class PromptFieldSpec {
@@ -546,6 +549,73 @@ class DeclarativeFlow {
         for (final entry in step.saves.entries) {
           final value = result[entry.key];
           if (value != null) vars[entry.value] = value;
+        }
+      } else if (step is _SemesterOverviewStep) {
+        final semesters = _gradeRowsFrom(
+          vars[step.semesters],
+          step.semesters,
+          'semester_overview',
+        );
+        final builtin = step.builtin == null
+            ? const <Map<String, Object?>>[]
+            : _gradeRowsFrom(vars[step.builtin], step.builtin!, 'semester_overview');
+        DateTime? now;
+        if (step.now != null) {
+          final rawNow = vars[step.now];
+          now = rawNow is DateTime
+              ? rawNow
+              : DateTime.tryParse(rawNow?.toString() ?? '');
+          if (now == null) {
+            throw const PluginFailure(
+              'FLOW_INPUT_INVALID',
+              'semester_overview now 变量须为 ISO 时间',
+            );
+          }
+        }
+        final overview = computeSemesterOverview(
+          semesters: semesters,
+          builtin: builtin,
+          activeId: step.activeId == null
+              ? ''
+              : (vars[step.activeId] ?? '').toString(),
+          now: now,
+          monthIn: step.monthIn == null
+              ? null
+              : (vars[step.monthIn] ?? '').toString(),
+        );
+        vars[step.saveListAs] = overview['list']!;
+        if (step.saveMonthAs != null) {
+          vars[step.saveMonthAs!] = overview['month']!;
+        }
+      } else if (step is _HolidayOverviewStep) {
+        final holidays = _gradeRowsFrom(
+          vars[step.holidays],
+          step.holidays,
+          'holiday_overview',
+        );
+        DateTime? now;
+        if (step.now != null) {
+          final rawNow = vars[step.now];
+          now = rawNow is DateTime
+              ? rawNow
+              : DateTime.tryParse(rawNow?.toString() ?? '');
+          if (now == null) {
+            throw const PluginFailure(
+              'FLOW_INPUT_INVALID',
+              'holiday_overview now 变量须为 ISO 时间',
+            );
+          }
+        }
+        final overview = computeHolidayOverview(
+          holidays: holidays,
+          month: (vars[step.month] ?? '').toString(),
+          now: now,
+        );
+        if (step.saveMarksAs != null) {
+          vars[step.saveMarksAs!] = overview['marks']!;
+        }
+        if (step.saveUpcomingAs != null) {
+          vars[step.saveUpcomingAs!] = overview['upcoming']!;
         }
       } else if (step is _StorageReadStep) {
         final stored = await broker.storageRead(pluginId, step.key);

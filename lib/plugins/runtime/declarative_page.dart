@@ -400,7 +400,9 @@ class _DeclarativePageState extends State<DeclarativePage> {
         final value = _toggles[node.toggleId!] ?? false;
         matches = value == node.toggleEquals;
       } else if (node.varName != null) {
-        final value = widget.data[node.varName!];
+        final value = row != null && row[node.varName!] != null
+            ? row[node.varName!]
+            : widget.data[node.varName!];
         final expected = node.varEquals;
         matches =
             value == expected ||
@@ -1052,6 +1054,11 @@ class _V2CalendarViewState extends State<_V2CalendarView> {
     final firstDay = DateTime(_year, _month, 1);
     final daysInMonth = DateTime(_year, _month + 1, 0).day;
     final leading = firstDay.weekday - 1;
+    final now = DateTime.now();
+    final todayKey =
+        '${now.year.toString().padLeft(4, '0')}-'
+        '${now.month.toString().padLeft(2, '0')}-'
+        '${now.day.toString().padLeft(2, '0')}';
     final markByDate = <String, String>{};
     for (final mark in widget.marks) {
       final date = (mark['date'] ?? '').toString();
@@ -1069,6 +1076,7 @@ class _V2CalendarViewState extends State<_V2CalendarView> {
           '${day.toString().padLeft(2, '0')}';
       final tone = markByDate[dateKey];
       final selected = _selected == dateKey;
+      final isToday = dateKey == todayKey;
       cells.add(
         InkWell(
           borderRadius: BorderRadius.circular(8),
@@ -1076,7 +1084,12 @@ class _V2CalendarViewState extends State<_V2CalendarView> {
           child: Container(
             margin: const EdgeInsets.all(2),
             decoration: BoxDecoration(
-              color: selected ? scheme.primaryContainer : null,
+              color: selected
+                  ? scheme.primaryContainer
+                  : isToday
+                  ? scheme.primary.withValues(alpha: 0.12)
+                  : null,
+              border: isToday ? Border.all(color: scheme.primary) : null,
               borderRadius: BorderRadius.circular(8),
             ),
             child: Column(
@@ -1088,7 +1101,7 @@ class _V2CalendarViewState extends State<_V2CalendarView> {
                     fontSize: 13,
                     fontWeight: tone == null ? FontWeight.w400 : FontWeight.w700,
                     color: tone == null
-                        ? scheme.onSurface
+                        ? (isToday ? scheme.primary : scheme.onSurface)
                         : _markColor(scheme, tone),
                   ),
                 ),
