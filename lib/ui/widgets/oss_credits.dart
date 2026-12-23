@@ -197,3 +197,67 @@ Future<void> showOssCreditsDialog(BuildContext context) {
     ),
   );
 }
+
+/// 开源许可完整页面：由关于二级页进入，展示应用直接依赖与许可证信息。
+class OssCreditsPage extends StatelessWidget {
+  const OssCreditsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('开源许可'), centerTitle: true),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
+            child: Text(
+              '格新校园离不开这些开源项目，感谢所有作者与贡献者。点按条目可打开项目主页。',
+              style: AppTheme.caption.copyWith(fontSize: 12.5, height: 1.6),
+            ),
+          ),
+          Expanded(
+            child: ListView.separated(
+              padding: const EdgeInsets.fromLTRB(8, 4, 8, 28),
+              itemCount: kOssCredits.length,
+              separatorBuilder: (_, _) => const Divider(height: 1),
+              itemBuilder: (context, index) {
+                final c = kOssCredits[index];
+                return ListTile(
+                  title: Text(
+                    c.name,
+                    style: AppTheme.body.copyWith(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  subtitle: Text(
+                    c.description,
+                    style: AppTheme.caption.copyWith(fontSize: 12),
+                  ),
+                  trailing: Icon(
+                    Icons.open_in_new_rounded,
+                    size: 18,
+                    color: AppTheme.textTertiary,
+                  ),
+                  onTap: () async {
+                    final messenger = ScaffoldMessenger.maybeOf(context);
+                    final ok = await BrowserLinkLauncher.open(
+                      context,
+                      Uri.parse(c.url),
+                    );
+                    if (!ok) {
+                      messenger?.showSnackBar(
+                        SnackBar(content: Text('项目地址：${c.url}')),
+                      );
+                    }
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

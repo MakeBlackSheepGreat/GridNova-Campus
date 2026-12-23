@@ -114,7 +114,8 @@ void main() {
     expect(find.text('玻璃质感'), findsOneWidget);
     expect(find.text('动效'), findsOneWidget);
     expect(find.text('全局字号'), findsOneWidget);
-    expect(find.text('检查更新'), findsOneWidget);
+    expect(find.text('检查更新'), findsNothing, reason: '更新入口已折叠进关于二级页');
+    expect(find.text('格新校园'), findsOneWidget);
     expect(find.text('调试面板'), findsNothing);
     expect(find.text('调试目录'), findsNothing);
 
@@ -125,10 +126,7 @@ void main() {
       card('全局字号').evaluate().single,
       same(card('手势与触感').evaluate().single),
     );
-    expect(
-      card('检查更新').evaluate().single,
-      same(card('格新校园').evaluate().single),
-    );
+    expect(card('格新校园'), findsOneWidget);
 
     await tester.runAsync(
       () => appPlugins.setEnabled('appearance.glass', false),
@@ -137,7 +135,8 @@ void main() {
     expect(find.text('玻璃质感'), findsNothing);
     expect(find.text('主题'), findsOneWidget);
     expect(find.text('动效'), findsOneWidget);
-    expect(find.text('检查更新'), findsOneWidget);
+    expect(find.text('检查更新'), findsNothing);
+    expect(find.text('格新校园'), findsOneWidget);
 
     await tester.runAsync(
       () => appPlugins.setEnabled('appearance.interaction', false),
@@ -190,12 +189,18 @@ void main() {
       expect(find.text('玻璃质感'), findsOneWidget, reason: '$size 玻璃入口');
       expect(find.text('动效'), findsOneWidget, reason: '$size 动效入口');
       await tester.dragUntilVisible(
-        find.text('检查更新'),
+        find.text('格新校园'),
         find.byType(ListView),
         const Offset(0, -260),
       );
       await tester.pump();
-      expect(find.text('检查更新'), findsOneWidget, reason: '$size 更新入口');
+      expect(find.text('格新校园'), findsOneWidget, reason: '$size 关于入口');
+      await tester.tap(find.text('格新校园'));
+      await tester.pumpAndSettle();
+      expect(find.text('关于格新校园'), findsOneWidget);
+      expect(find.text('检查更新'), findsOneWidget, reason: '$size 关于页更新入口');
+      expect(find.text('自动检查更新'), findsOneWidget);
+      expect(find.text('开源许可'), findsOneWidget);
       expect(tester.takeException(), isNull, reason: '$size 不应溢出或抛异常');
       await tester.pumpWidget(const SizedBox.shrink());
     }

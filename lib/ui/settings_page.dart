@@ -11,8 +11,7 @@ import 'package:provider/provider.dart';
 import 'state/app_state.dart';
 import 'breakpoints.dart';
 import '../core/app_version.dart';
-import '../core/repo_links.dart';
-import '../plugins/browser/link_opener.dart';
+import 'about_page.dart';
 import 'agent_workbench_page.dart';
 import 'plugin_manager_page.dart';
 import 'plugin_store_page.dart';
@@ -21,9 +20,7 @@ import 'widgets/glass.dart';
 import 'widgets/plugin_slots.dart';
 import 'widgets/restore_backup.dart';
 import 'widgets/schedule_history_section.dart';
-import 'widgets/oss_credits.dart';
 import 'widgets/timetable_transfer.dart';
-import 'widgets/about_dialog.dart';
 import 'widgets/empty_state.dart';
 
 part 'settings_widgets.dart';
@@ -172,69 +169,21 @@ class SettingsPage extends StatelessWidget {
         // 完整设置分组由插件贡献，宿主不判断具体业务 id。
         const PluginSettingsSections(),
 
-        // 关于
-        const SectionLabel('关于与反馈'),
+        // 关于聚合到二级页，设置页只保留一个入口，避免长列表占满页面。
+        const SectionLabel('关于'),
         _Card(
           children: [
-            const PluginSettingsEntries(
-              section: 'about',
-              trailingDivider: true,
-            ),
             _Tile(
               icon: Icons.info_outline_rounded,
               title: '格新校园',
-              subtitle: '${AppVersion.display} · 完全本地运行 · 免费无广告',
-              onTap: () => _showAbout(context),
-            ),
-            _Divider(),
-            _Tile(
-              icon: Icons.code_rounded,
-              title: '开源项目',
-              subtitle: '自动选择：国内 AtomGit · 国际 GitHub',
-              onTap: () => _openRepo(context),
-            ),
-            _Divider(),
-            _Tile(
-              icon: Icons.favorite_rounded,
-              title: '开源鸣谢',
-              subtitle: '感谢所有开源项目与贡献者（点按查看链接）',
-              onTap: () => showOssCreditsDialog(context),
-            ),
-            _Divider(),
-            _Tile(
-              icon: Icons.feedback_outlined,
-              title: '问题反馈',
-              subtitle: '自动选择 AtomGit / GitHub Issues 反馈问题',
-              onTap: () => _openFeedback(context),
-            ),
-            _Divider(),
-            _Tile(
-              icon: Icons.star_outline_rounded,
-              title: '给个 Star',
-              subtitle: '觉得有用的话，点颗星是最好的鼓励',
-              onTap: () => _openRepo(context),
-            ),
-            _Divider(),
-            _Tile(
-              icon: Icons.person_outline_rounded,
-              title: '作者',
-              subtitle: 'LiteBlackSheep',
-            ),
-            _Divider(),
-            _Tile(
-              icon: Icons.favorite_outline_rounded,
-              title: '鸣谢',
-              subtitle: '年少血热 · 旧梦 · 风吹雨 · 玉',
+              subtitle: '关于、版本、更新、开源许可与作者 · ${AppVersion.display}',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const AboutPage()),
+              ),
             ),
           ],
         ),
         const SizedBox(height: 18),
-        Center(
-          child: Text(
-            '本机累计打开 ${state.openCount} 次',
-            style: AppTheme.caption.copyWith(color: AppTheme.textTertiary),
-          ),
-        ),
       ],
     );
   }
@@ -423,21 +372,6 @@ class SettingsPage extends StatelessWidget {
     }
   }
 
-  /// 打开仓库（求 Star）。国内环境自动跳 AtomGit，国际环境跳 GitHub。
-  Future<void> _openRepo(BuildContext context) async {
-    final url = RepoLinks.repoUrl();
-    final ok = await BrowserLinkLauncher.open(context, Uri.parse(url));
-    if (!ok && context.mounted) _toast(context, '打不开浏览器，仓库地址：$url');
-  }
-
-  Future<void> _openFeedback(BuildContext context) async {
-    final url = RepoLinks.issuesUrl();
-    final opened = await BrowserLinkLauncher.open(context, Uri.parse(url));
-    if (!opened && context.mounted) _toast(context, '无法打开反馈页面：$url');
-  }
-
-  /// 显示完整说明。首次启动也会强制弹这个。
-  void _showAbout(BuildContext context) => showAboutDialog2(context);
   Future<void> _destroy(BuildContext context, AppState state) async {
     final confirmed = await showDialog<bool>(
       context: context,
