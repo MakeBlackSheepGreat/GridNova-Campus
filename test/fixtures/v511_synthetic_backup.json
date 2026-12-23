@@ -1,0 +1,875 @@
+{
+  "schemaVersion": 2,
+  "lastSuccessfulSyncAt": "2026-12-23T20:30:00.000",
+  "profile": {
+    "studentNo": null,
+    "name": null,
+    "college": null,
+    "major": null,
+    "className": null,
+    "grade": null,
+    "education": null,
+    "enrollmentDate": null,
+    "updatedAt": null,
+    "sourceId": null
+  },
+  "pdfPlan": {
+    "major": "软件工程",
+    "college": "计算机科学与技术学院",
+    "version": "2024",
+    "totalCredits": 160.0,
+    "fetchedAt": "2026-12-23T20:30:00.000",
+    "courses": [
+      {
+        "code": "CS101",
+        "name": "高等数学（一）",
+        "credit": 5.0,
+        "semester": 1,
+        "hours": 80,
+        "isDegree": true
+      },
+      {
+        "code": "CS102",
+        "name": "大学英语（一）",
+        "credit": 3.0,
+        "semester": 1,
+        "hours": 48,
+        "isDegree": false
+      },
+      {
+        "code": "CS103",
+        "name": "程序设计基础",
+        "credit": 3.5,
+        "semester": 1,
+        "hours": 56,
+        "isDegree": true
+      },
+      {
+        "code": "CS104",
+        "name": "线性代数",
+        "credit": 2.5,
+        "semester": 1,
+        "hours": 40,
+        "isDegree": true
+      },
+      {
+        "code": "CS201",
+        "name": "数据结构",
+        "credit": 4.0,
+        "semester": 2,
+        "hours": 64,
+        "isDegree": true
+      },
+      {
+        "code": "CS202",
+        "name": "大学物理",
+        "credit": 4.0,
+        "semester": 2,
+        "hours": 64,
+        "isDegree": true
+      },
+      {
+        "code": "CS301",
+        "name": "操作系统",
+        "credit": 4.0,
+        "semester": 3,
+        "hours": 64,
+        "isDegree": true
+      },
+      {
+        "code": "CS302",
+        "name": "计算机网络",
+        "credit": 3.0,
+        "semester": 3,
+        "hours": 48,
+        "isDegree": true
+      },
+      {
+        "code": "CS401",
+        "name": "软件工程",
+        "credit": 3.0,
+        "semester": 4,
+        "hours": 48,
+        "isDegree": true
+      },
+      {
+        "code": "CS402",
+        "name": "编译原理",
+        "credit": 3.0,
+        "semester": 4,
+        "hours": 48,
+        "isDegree": false
+      },
+      {
+        "code": "CS501",
+        "name": "人工智能导论",
+        "credit": 2.0,
+        "semester": 5,
+        "hours": 32,
+        "isDegree": true
+      }
+    ]
+  },
+  "campus": {
+    "phone": "",
+    "studentNo": null,
+    "displayName": null,
+    "lastAuthAt": null,
+    "cookies": [],
+    "smsAvailable": true,
+    "rememberedServices": []
+  },
+  "sources": [],
+  "semesters": [
+    {
+      "id": "2026-2027-1",
+      "name": "2026-2027学年第一学期",
+      "startDate": "2026-09-01T00:00:00.000",
+      "totalWeeks": 20
+    },
+    {
+      "id": "2025-2026-2",
+      "name": "2025-2026学年第二学期",
+      "startDate": "2026-02-23T00:00:00.000",
+      "totalWeeks": 20
+    }
+  ],
+  "courses": [],
+  "sessions": [],
+  "adjustmentHistory": [],
+  "grades": [
+    {
+      "id": "g1",
+      "semesterId": "2026-2027-1",
+      "courseName": "高等数学（一）",
+      "courseCode": null,
+      "credit": 5.0,
+      "score": 92.0,
+      "scoreText": null,
+      "gradePoint": null,
+      "courseType": "必修",
+      "nature": null,
+      "examType": null,
+      "remark": null
+    },
+    {
+      "id": "g2",
+      "semesterId": "2026-2027-1",
+      "courseName": "大学英语（一）",
+      "courseCode": null,
+      "credit": 3.0,
+      "score": 85.0,
+      "scoreText": null,
+      "gradePoint": null,
+      "courseType": "必修",
+      "nature": null,
+      "examType": null,
+      "remark": null
+    },
+    {
+      "id": "g3",
+      "semesterId": "2026-2027-1",
+      "courseName": "程序设计基础",
+      "courseCode": null,
+      "credit": 3.5,
+      "score": 78.0,
+      "scoreText": null,
+      "gradePoint": null,
+      "courseType": "必修",
+      "nature": null,
+      "examType": null,
+      "remark": null
+    },
+    {
+      "id": "g4",
+      "semesterId": "2026-2027-1",
+      "courseName": "线性代数",
+      "courseCode": null,
+      "credit": 2.5,
+      "score": 88.0,
+      "scoreText": null,
+      "gradePoint": null,
+      "courseType": "限选",
+      "nature": null,
+      "examType": null,
+      "remark": null
+    },
+    {
+      "id": "g5",
+      "semesterId": "2026-2027-1",
+      "courseName": "体育（一）",
+      "courseCode": null,
+      "credit": 1.0,
+      "score": 90.0,
+      "scoreText": null,
+      "gradePoint": null,
+      "courseType": "体育",
+      "nature": null,
+      "examType": null,
+      "remark": null
+    },
+    {
+      "id": "g6",
+      "semesterId": "2026-2027-1",
+      "courseName": "大学物理",
+      "courseCode": null,
+      "credit": 4.0,
+      "score": 56.0,
+      "scoreText": null,
+      "gradePoint": null,
+      "courseType": "必修",
+      "nature": null,
+      "examType": null,
+      "remark": null
+    },
+    {
+      "id": "g7",
+      "semesterId": "2026-2027-1",
+      "courseName": "军事理论",
+      "courseCode": null,
+      "credit": 2.0,
+      "score": null,
+      "scoreText": "优秀",
+      "gradePoint": null,
+      "courseType": "任选",
+      "nature": null,
+      "examType": null,
+      "remark": null
+    },
+    {
+      "id": "g8",
+      "semesterId": "2026-2027-1",
+      "courseName": "心理健康教育",
+      "courseCode": null,
+      "credit": 1.0,
+      "score": null,
+      "scoreText": "良好",
+      "gradePoint": null,
+      "courseType": "任选",
+      "nature": null,
+      "examType": null,
+      "remark": null
+    },
+    {
+      "id": "g9",
+      "semesterId": "2025-2026-2",
+      "courseName": "数据结构",
+      "courseCode": null,
+      "credit": 4.0,
+      "score": 83.0,
+      "scoreText": null,
+      "gradePoint": null,
+      "courseType": "必修",
+      "nature": null,
+      "examType": null,
+      "remark": null
+    },
+    {
+      "id": "g10",
+      "semesterId": "2025-2026-2",
+      "courseName": "中国近现代史纲要",
+      "courseCode": null,
+      "credit": 3.0,
+      "score": 76.0,
+      "scoreText": null,
+      "gradePoint": null,
+      "courseType": "必修",
+      "nature": null,
+      "examType": null,
+      "remark": null
+    },
+    {
+      "id": "g11",
+      "semesterId": "2025-2026-2",
+      "courseName": "大学英语（二）",
+      "courseCode": null,
+      "credit": 3.0,
+      "score": 89.0,
+      "scoreText": null,
+      "gradePoint": null,
+      "courseType": "必修",
+      "nature": null,
+      "examType": null,
+      "remark": null
+    },
+    {
+      "id": "g12",
+      "semesterId": "2025-2026-2",
+      "courseName": "概率论与数理统计",
+      "courseCode": null,
+      "credit": 3.0,
+      "score": 72.0,
+      "scoreText": null,
+      "gradePoint": null,
+      "courseType": "必修",
+      "nature": null,
+      "examType": null,
+      "remark": null
+    },
+    {
+      "id": "g13",
+      "semesterId": "2025-2026-2",
+      "courseName": "体育（二）",
+      "courseCode": null,
+      "credit": 1.0,
+      "score": 86.0,
+      "scoreText": null,
+      "gradePoint": null,
+      "courseType": "体育",
+      "nature": null,
+      "examType": null,
+      "remark": null
+    }
+  ],
+  "exams": [
+    {
+      "id": "e2",
+      "semesterId": "2026-2027-1",
+      "courseName": "大学英语（一）",
+      "examDate": "2026-12-24T00:00:00.000",
+      "startTime": "14:00",
+      "endTime": "16:00",
+      "location": "东区教学楼 203",
+      "seatNo": "08",
+      "examType": "闭卷",
+      "examBatch": null,
+      "remark": null,
+      "isCustom": false
+    },
+    {
+      "id": "e1",
+      "semesterId": "2026-2027-1",
+      "courseName": "高等数学（一）",
+      "examDate": "2026-12-26T00:00:00.000",
+      "startTime": "09:00",
+      "endTime": "11:00",
+      "location": "东区教学楼 101",
+      "seatNo": "12",
+      "examType": "闭卷",
+      "examBatch": null,
+      "remark": null,
+      "isCustom": false
+    },
+    {
+      "id": "e3",
+      "semesterId": "2026-2027-1",
+      "courseName": "线性代数",
+      "examDate": "2027-01-06T00:00:00.000",
+      "startTime": "09:00",
+      "endTime": "11:00",
+      "location": "西区教学楼 305",
+      "seatNo": "21",
+      "examType": "闭卷",
+      "examBatch": null,
+      "remark": null,
+      "isCustom": false
+    },
+    {
+      "id": "e4",
+      "semesterId": "2026-2027-1",
+      "courseName": "大学物理",
+      "examDate": null,
+      "startTime": null,
+      "endTime": null,
+      "location": null,
+      "seatNo": null,
+      "examType": "闭卷",
+      "examBatch": null,
+      "remark": null,
+      "isCustom": false
+    },
+    {
+      "id": "e5",
+      "semesterId": "2025-2026-2",
+      "courseName": "大学英语（二）",
+      "examDate": "2026-07-01T00:00:00.000",
+      "startTime": "09:00",
+      "endTime": "11:00",
+      "location": "东区教学楼 105",
+      "seatNo": "03",
+      "examType": "闭卷",
+      "examBatch": null,
+      "remark": null,
+      "isCustom": false
+    },
+    {
+      "id": "e6",
+      "semesterId": "2026-2027-1",
+      "courseName": "程序设计基础",
+      "examDate": "2026-12-18T00:00:00.000",
+      "startTime": "14:00",
+      "endTime": "16:00",
+      "location": "实验楼 302",
+      "seatNo": "15",
+      "examType": "机考",
+      "examBatch": null,
+      "remark": null,
+      "isCustom": false
+    }
+  ],
+  "planCourses": [
+    {
+      "courseName": "高等数学（一）",
+      "credit": 5.0,
+      "planCredit": 5.0,
+      "courseType": "必修",
+      "category": "专业课",
+      "status": "4",
+      "score": 92.0,
+      "semesterName": "2026-2027-1",
+      "inPlan": true
+    },
+    {
+      "courseName": "大学英语（一）",
+      "credit": 3.0,
+      "planCredit": 3.0,
+      "courseType": "必修",
+      "category": "专业课",
+      "status": "4",
+      "score": 85.0,
+      "semesterName": "2026-2027-1",
+      "inPlan": true
+    },
+    {
+      "courseName": "程序设计基础",
+      "credit": 3.5,
+      "planCredit": 3.5,
+      "courseType": "必修",
+      "category": "专业课",
+      "status": "4",
+      "score": 78.0,
+      "semesterName": "2026-2027-1",
+      "inPlan": true
+    },
+    {
+      "courseName": "线性代数",
+      "credit": 2.5,
+      "planCredit": 2.5,
+      "courseType": "限选",
+      "category": "专业课",
+      "status": "4",
+      "score": 88.0,
+      "semesterName": "2026-2027-1",
+      "inPlan": true
+    },
+    {
+      "courseName": "体育（一）",
+      "credit": 1.0,
+      "planCredit": 1.0,
+      "courseType": "必修",
+      "category": "体育",
+      "status": "4",
+      "score": 90.0,
+      "semesterName": "2026-2027-1",
+      "inPlan": true
+    },
+    {
+      "courseName": "大学物理",
+      "credit": 4.0,
+      "planCredit": 4.0,
+      "courseType": "必修",
+      "category": "专业课",
+      "status": "4",
+      "score": 56.0,
+      "semesterName": "2026-2027-1",
+      "inPlan": true
+    },
+    {
+      "courseName": "军事理论",
+      "credit": 2.0,
+      "planCredit": 2.0,
+      "courseType": "任选",
+      "category": "通识选修",
+      "status": "4",
+      "scoreText": "优秀",
+      "semesterName": "2026-2027-1",
+      "inPlan": true
+    },
+    {
+      "courseName": "心理健康教育",
+      "credit": 1.0,
+      "planCredit": 1.0,
+      "courseType": "任选",
+      "category": "通识选修",
+      "status": "4",
+      "scoreText": "良好",
+      "semesterName": "2026-2027-1",
+      "inPlan": true
+    },
+    {
+      "courseName": "数据结构",
+      "credit": 4.0,
+      "planCredit": 4.0,
+      "courseType": "必修",
+      "category": "专业课",
+      "status": "4",
+      "score": 83.0,
+      "semesterName": "2025-2026-2",
+      "inPlan": true
+    },
+    {
+      "courseName": "中国近现代史纲要",
+      "credit": 3.0,
+      "planCredit": 3.0,
+      "courseType": "必修",
+      "category": "通识",
+      "status": "4",
+      "score": 76.0,
+      "semesterName": "2025-2026-2",
+      "inPlan": true
+    },
+    {
+      "courseName": "大学英语（二）",
+      "credit": 3.0,
+      "planCredit": 3.0,
+      "courseType": "必修",
+      "category": "专业课",
+      "status": "4",
+      "score": 89.0,
+      "semesterName": "2025-2026-2",
+      "inPlan": true
+    },
+    {
+      "courseName": "概率论与数理统计",
+      "credit": 3.0,
+      "planCredit": 3.0,
+      "courseType": "必修",
+      "category": "专业课",
+      "status": "4",
+      "score": 72.0,
+      "semesterName": "2025-2026-2",
+      "inPlan": true
+    },
+    {
+      "courseName": "体育（二）",
+      "credit": 1.0,
+      "planCredit": 1.0,
+      "courseType": "必修",
+      "category": "体育",
+      "status": "4",
+      "score": 86.0,
+      "semesterName": "2025-2026-2",
+      "inPlan": true
+    },
+    {
+      "courseName": "国家安全教育",
+      "credit": 1.0,
+      "planCredit": 1.0,
+      "courseType": "任选",
+      "category": "通识选修",
+      "status": "4",
+      "scoreText": "合格",
+      "semesterName": "2025-2026-2",
+      "inPlan": true
+    },
+    {
+      "courseName": "操作系统",
+      "credit": 4.0,
+      "planCredit": 4.0,
+      "courseType": "必修",
+      "category": "专业课",
+      "status": "1",
+      "semesterName": "2026-2027-1",
+      "inPlan": true
+    },
+    {
+      "courseName": "计算机网络",
+      "credit": 3.0,
+      "planCredit": 3.0,
+      "courseType": "必修",
+      "category": "专业课",
+      "status": "1",
+      "semesterName": "2026-2027-1",
+      "inPlan": true
+    },
+    {
+      "courseName": "软件工程",
+      "credit": 3.0,
+      "planCredit": 3.0,
+      "courseType": "必修",
+      "category": "专业课",
+      "status": "3",
+      "suggestedSemester": "2026-2027-2",
+      "inPlan": true
+    },
+    {
+      "courseName": "编译原理",
+      "credit": 3.0,
+      "planCredit": 3.0,
+      "courseType": "必修",
+      "category": "专业课",
+      "status": "3",
+      "suggestedSemester": "2026-2027-2",
+      "inPlan": true
+    },
+    {
+      "courseName": "人工智能导论",
+      "credit": 2.0,
+      "planCredit": 2.0,
+      "courseType": "限选",
+      "category": "专业课",
+      "status": "3",
+      "suggestedSemester": "2027-2028-1",
+      "inPlan": true
+    },
+    {
+      "courseName": "创新创业实践",
+      "credit": 2.0,
+      "planCredit": 2.0,
+      "courseType": "任选",
+      "category": "通识选修",
+      "status": "3",
+      "suggestedSemester": "2027-2028-1",
+      "inPlan": true
+    }
+  ],
+  "planRequirements": [
+    {
+      "id": "req1",
+      "name": "毕业总学分",
+      "requiredCredit": 160.0,
+      "earnedCredit": 37.0,
+      "passed": false
+    },
+    {
+      "id": "req2",
+      "name": "必修课程",
+      "requiredCredit": 120.0,
+      "earnedCredit": 31.5,
+      "passed": false
+    },
+    {
+      "id": "req3",
+      "name": "选修课程",
+      "requiredCredit": 40.0,
+      "earnedCredit": 6.5,
+      "passed": false
+    },
+    {
+      "id": "req4",
+      "name": "通识教育",
+      "requiredCredit": 8.0,
+      "earnedCredit": 4.0,
+      "passed": false
+    }
+  ],
+  "calendarEvents": [
+    {
+      "id": "c1",
+      "title": "复习大学英语（一）",
+      "startAt": "2026-12-24T09:00:00.000",
+      "endAt": "2026-12-24T10:00:00.000",
+      "relatedExamId": "e2",
+      "relatedExamAt": "2026-12-24T14:00:00.000"
+    },
+    {
+      "id": "c2",
+      "title": "整理复习笔记",
+      "startAt": "2026-12-25T19:00:00.000",
+      "endAt": "2026-12-25T20:30:00.000"
+    }
+  ],
+  "settings": {
+    "activeSemesterId": "2026-2027-1",
+    "manualWeek": null,
+    "showWeekend": true,
+    "smartWeekend": false,
+    "timetableViewMode": "comfortable",
+    "courseAliases": {},
+    "themeMode": "light",
+    "schedule": {
+      "version": 2,
+      "slots": [
+        {
+          "index": 1,
+          "period": "第一讲",
+          "session": 1,
+          "start": "08:00",
+          "end": "08:45"
+        },
+        {
+          "index": 2,
+          "period": "第一讲",
+          "session": 2,
+          "start": "08:55",
+          "end": "09:40"
+        },
+        {
+          "index": 3,
+          "period": "第二讲",
+          "session": 1,
+          "start": "10:00",
+          "end": "10:45"
+        },
+        {
+          "index": 4,
+          "period": "第二讲",
+          "session": 2,
+          "start": "10:55",
+          "end": "11:40"
+        },
+        {
+          "index": 5,
+          "period": "第三讲",
+          "session": 1,
+          "start": "14:00",
+          "end": "14:45"
+        },
+        {
+          "index": 6,
+          "period": "第三讲",
+          "session": 2,
+          "start": "14:55",
+          "end": "15:40"
+        },
+        {
+          "index": 7,
+          "period": "第四讲",
+          "session": 1,
+          "start": "16:00",
+          "end": "16:45"
+        },
+        {
+          "index": 8,
+          "period": "第四讲",
+          "session": 2,
+          "start": "16:55",
+          "end": "17:40"
+        },
+        {
+          "index": 9,
+          "period": "第五讲",
+          "session": 1,
+          "start": "19:00",
+          "end": "19:45"
+        },
+        {
+          "index": 10,
+          "period": "第五讲",
+          "session": 2,
+          "start": "19:55",
+          "end": "20:40"
+        },
+        {
+          "index": 11,
+          "period": "第六讲",
+          "session": 1,
+          "start": "20:50",
+          "end": "21:35"
+        },
+        {
+          "index": 12,
+          "period": "第六讲",
+          "session": 2,
+          "start": "21:45",
+          "end": "22:30"
+        }
+      ],
+      "examSlots": [
+        {
+          "index": 1,
+          "label": "第一场",
+          "range": "08:00-09:40"
+        },
+        {
+          "index": 2,
+          "label": "第二场",
+          "range": "10:00-11:40"
+        },
+        {
+          "index": 3,
+          "label": "第三场",
+          "range": "14:00-15:40"
+        },
+        {
+          "index": 4,
+          "label": "第四场",
+          "range": "16:00-17:40"
+        },
+        {
+          "index": 5,
+          "label": "第五场",
+          "range": "19:00-20:40"
+        }
+      ],
+      "nightStudy": "20:40-22:00"
+    },
+    "density": "standard",
+    "fontScale": 1.0,
+    "courseFontSize": 11.0,
+    "locationFontSize": 9.5,
+    "showLocation": true,
+    "showDivider": true,
+    "cardOpacity": 1.0,
+    "onboardingSeen": false,
+    "columnGap": 2.0,
+    "showTimeInGutter": true,
+    "showDateInWeekRow": true,
+    "centerCardContent": true,
+    "locationOnOwnLine": true,
+    "mergeAdjacentSessions": false,
+    "showExamInTimetable": true,
+    "showConflictBadge": true,
+    "cardBorderWidth": 1.3,
+    "longTableMode": false,
+    "showCustomCoursesOnly": false,
+    "coursePalette": "standard",
+    "cardTextMode": "auto",
+    "backgroundImagePath": null,
+    "backgroundImageOpacity": 0.18,
+    "backgroundImageBlur": 0.0,
+    "md3Theme": "defaultBlue",
+    "customSeedColor": null,
+    "predictiveBack": true,
+    "weekendDefaultFixed": false,
+    "customThemes": [],
+    "activeCustomThemeId": null,
+    "hapticFeedback": true,
+    "hapticIntensity": 0.5,
+    "animationSpeed": 1.0,
+    "pageTransition": "slide",
+    "glassEffect": false,
+    "glassBlur": 20.0,
+    "glassOpacity": 0.78,
+    "swipeThreshold": 200.0,
+    "bounceEffect": true,
+    "longPressMenu": true,
+    "pullToRefresh": true,
+    "immersiveOnTap": false,
+    "migrationVersion": 0,
+    "aiEngine": "rules",
+    "aiModel": "",
+    "mcpPort": 8765,
+    "mcpAllowLan": false,
+    "longPressVoice": true,
+    "showAiOrb": false,
+    "showScrollIndicator": true,
+    "notificationsEnabled": false,
+    "notifyBeforeMinutes": 20,
+    "notifyOnExamDay": false,
+    "eventReminders": false,
+    "independentReminders": true,
+    "notifyExamBeforeMinutes": 60,
+    "quietHoursEnabled": false,
+    "quietHoursStart": 23,
+    "quietHoursEnd": 7,
+    "exactAlarmEnabled": false,
+    "batteryOptimizationIgnored": false,
+    "liveUpdatesEnabled": true,
+    "calendarExportEnabled": false,
+    "calendarId": null,
+    "lastAutoSyncWeek": null,
+    "hubItemOrder": [
+      "calendar",
+      "campusLinks",
+      "innovation",
+      "shuttle",
+      "contacts",
+      "facilities"
+    ],
+    "hubHiddenItems": [],
+    "hubPinnedItems": [],
+    "autoCheckUpdates": true,
+    "updateSource": "auto"
+  }
+}
