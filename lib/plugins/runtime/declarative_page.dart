@@ -32,6 +32,19 @@ class _DeclarativePageState extends State<DeclarativePage> {
     );
   }
 
+  String _resolve(ValueRef ref, Map<String, Object?>? row) {
+    final field = ref.field;
+    if (field != null) {
+      if (row != null && row.containsKey(field)) {
+        final value = row[field];
+        if (value != null) return value.toString();
+      }
+      final pageValue = widget.data[field];
+      if (pageValue != null) return pageValue.toString();
+    }
+    return ref.resolve(row);
+  }
+
   Widget _build(ViewNode node, [Map<String, Object?>? row]) {
     if (node is ListViewSpec) {
       final value = widget.data[node.bind];
@@ -58,17 +71,17 @@ class _DeclarativePageState extends State<DeclarativePage> {
     if (node is CardSpec) {
       return Card(
         child: ListTile(
-          title: Text(node.title.resolve(row)),
+          title: Text(_resolve(node.title, row)),
           subtitle: node.subtitle == null
               ? null
-              : Text(node.subtitle!.resolve(row)),
+              : Text(_resolve(node.subtitle!, row)),
           trailing: node.trailing == null
               ? null
-              : Text(node.trailing!.resolve(row)),
+              : Text(_resolve(node.trailing!, row)),
         ),
       );
     }
-    if (node is TextSpec) return Text(node.value.resolve(row));
+    if (node is TextSpec) return Text(_resolve(node.value, row));
     if (node is MenuSpec) {
       return ListView(
         padding: const EdgeInsets.all(16),
@@ -176,7 +189,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
         _ => FontWeight.w400,
       };
       return Text(
-        node.value.resolve(row),
+        _resolve(node.value, row),
         textAlign: switch (node.align) {
           'center' => TextAlign.center,
           'end' => TextAlign.end,
@@ -196,7 +209,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            node.label.resolve(row),
+            _resolve(node.label, row),
             style: TextStyle(
               fontSize: 12.5,
               color: _toneColor(
@@ -212,7 +225,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
             children: [
               Expanded(
                 child: Text(
-                  node.value.resolve(row),
+                  _resolve(node.value, row),
                   style: TextStyle(
                     fontSize: 28,
                     fontWeight: FontWeight.w700,
@@ -223,7 +236,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
               ),
               if (node.trailing != null)
                 Text(
-                  node.trailing!.resolve(row),
+                  _resolve(node.trailing!, row),
                   style: TextStyle(
                     fontSize: 12,
                     color: _toneColor(context, node.tone, text: true),
@@ -235,7 +248,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                node.caption!.resolve(row),
+                _resolve(node.caption!, row),
                 style: TextStyle(
                   fontSize: 12.5,
                   color: scheme.onSurfaceVariant.withValues(alpha: 0.78),
@@ -257,7 +270,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
                 if (node.label != null)
                   Expanded(
                     child: Text(
-                      node.label!.resolve(row),
+                      _resolve(node.label!, row),
                       style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w600,
@@ -267,7 +280,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
                   ),
                 if (node.trailing != null)
                   Text(
-                    node.trailing!.resolve(row),
+                    _resolve(node.trailing!, row),
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
@@ -302,7 +315,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
             border: Border.all(color: color.withValues(alpha: 0.28)),
           ),
           child: Text(
-            node.label.resolve(row),
+            _resolve(node.label, row),
             style: TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w600,
@@ -345,7 +358,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            node.title.resolve(row),
+                            _resolve(node.title, row),
                             style: const TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w600,
@@ -355,7 +368,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
                             Padding(
                               padding: const EdgeInsets.only(top: 3),
                               child: Text(
-                                node.subtitle!.resolve(row),
+                                _resolve(node.subtitle!, row),
                                 style: TextStyle(
                                   fontSize: 13,
                                   color: scheme.onSurfaceVariant.withValues(
@@ -444,7 +457,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
           node.enabled && node.action.isNotEmpty && widget.onAction != null;
       final scheme = Theme.of(context).colorScheme;
       final color = _toneColor(context, node.tone, text: true);
-      final child = Text(node.label.resolve(row));
+      final child = Text(_resolve(node.label, row));
       final onTap = enabled ? () => widget.onAction!(node.action) : null;
       if (node.tone == 'surface' || node.tone == 'neutral') {
         return OutlinedButton(onPressed: onTap, child: child);

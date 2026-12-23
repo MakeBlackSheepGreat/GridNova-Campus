@@ -1,8 +1,14 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gridnova_campus/plugins/runtime/declarative_page.dart';
 import 'package:gridnova_campus/plugins/runtime/declarative_views.dart';
+import 'package:gridnova_campus/plugins/runtime/external_plugin.dart';
 import 'package:gridnova_campus/plugins/runtime/plugin_manifest.dart';
+import 'package:gridnova_campus/ui/external_plugin_page.dart';
+import 'package:gridnova_campus/ui/state/app_state.dart';
+import 'package:provider/provider.dart';
 
 Map<String, Object?> _doc({int version = 2}) => {
   'schemaVersion': version,
@@ -136,6 +142,96 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.tap(find.text('预计成绩与目标绩点试算'));
     expect(action, 'openCalculator');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('v2 页面按钮动作执行插件只读 flow，并把输出合并回页面数据', (tester) async {
+    final manifest = {
+      'schemaVersion': 2,
+      'id': 'org.demo.actions',
+      'name': '动作演示插件',
+      'description': '测试页面动作',
+      'functionType': 'page',
+      'category': 'tools',
+      'version': '0.1.0',
+      'hostRange': '>=1.0.0 <2.0.0',
+      'license': 'MIT',
+      'permissions': <Object?>[],
+      'dependencies': <Object?>[],
+      'entry': {'flows': 'flows.json', 'views': 'views.json'},
+      'contributes': [
+        {'slot': 'ui.page', 'flow': 'preview', 'view': 'actpage'},
+      ],
+    };
+    final flows = {
+      'schemaVersion': 2,
+      'flows': {
+        'preview': {
+          'id': 'preview',
+          'steps': [
+            {'id': 'seed', 'op': 'set', 'value': 'ready', 'saveAs': 'status'},
+          ],
+        },
+        'calc': {
+          'id': 'calc',
+          'steps': [
+            {'id': 'compute', 'op': 'set', 'value': '42', 'saveAs': 'sum'},
+            {'id': 'publish', 'op': 'emit', 'input': 'sum', 'saveAs': 'sum'},
+          ],
+        },
+      },
+    };
+    final views = {
+      'schemaVersion': 2,
+      'pages': {
+        'actpage': {
+          'title': '动作页',
+          'actions': {'calc': 'calc'},
+          'root': {
+            'type': 'column',
+            'children': [
+              {
+                'type': 'styledText',
+                'value': {'field': 'sum'},
+                'style': 'headline',
+              },
+              {
+                'type': 'button',
+                'label': '开始计算',
+                'action': 'calc',
+                'tone': 'warm',
+              },
+            ],
+          },
+        },
+      },
+    };
+    final plugin = ExternalPlugin.fromJson(
+      manifestSource: jsonEncode(manifest),
+      flowsSource: jsonEncode(flows),
+      viewsSource: jsonEncode(views),
+    );
+    final state = AppState();
+    addTearDown(state.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: state,
+        child: MaterialApp(
+          home: ExternalPluginPage(
+            pluginId: 'org.demo.actions',
+            viewId: 'actpage',
+            pluginOverride: plugin,
+            grantOverride: PluginGrant.fromManifestApproved(plugin.manifest),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('开始计算'), findsOneWidget);
+    expect(find.text('42'), findsNothing);
+    await tester.tap(find.text('开始计算'));
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(find.text('42'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

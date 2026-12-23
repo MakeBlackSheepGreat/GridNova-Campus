@@ -1,4 +1,5 @@
-/// 外部声明式插件的静态页面入口：读取已安装插件的 ui.page 视图并由宿主渲染。
+/// 外部声明式插件的页面入口：读取已安装插件的视图，按宿主组件渲染；
+/// v2 页面动作可执行插件声明的只读 flow，并把输出合并回当前页面数据。
 library;
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,8 @@ import '../plugins/marketplace/plugin_store_service.dart';
 import '../plugins/runtime/declarative_page.dart';
 import '../plugins/runtime/declarative_views.dart';
 import '../plugins/runtime/external_plugin.dart';
+import '../plugins/runtime/host_broker.dart';
+import '../plugins/runtime/io_session_network_transport.dart';
 import '../plugins/runtime/plugin_manifest.dart';
 import 'state/app_state.dart';
 
@@ -18,11 +21,13 @@ class ExternalPluginPage extends StatefulWidget {
     this.viewId,
     this.store,
     this.pluginOverride,
+    this.grantOverride,
   });
   final String pluginId;
   final String? viewId;
   final PluginStoreService? store;
   final ExternalPlugin? pluginOverride;
+  final PluginGrant? grantOverride;
 
   @override
   State<ExternalPluginPage> createState() => _ExternalPluginPageState();
@@ -31,8 +36,13 @@ class ExternalPluginPage extends StatefulWidget {
 class _ExternalPluginPageState extends State<ExternalPluginPage> {
   bool _started = false;
   bool _loading = true;
+  bool _busy = false;
   String? _error;
   PageDefinition? _page;
+  ExternalPlugin? _plugin;
+  Map<String, Object> _data = const {};
+  PluginGrant? _grant;
+  IoSessionNetworkTransport? _transport;
 
   @override
   void didChangeDependencies() {
@@ -43,12 +53,17 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     }
   }
 
+  @override
+  void dispose() {
+    _transport?.close();
+    super.dispose();
+  }
+
   Future<void> _load() async {
     try {
+      final store = widget.store ?? context.read<AppState>().pluginStore;
       final plugin =
-          widget.pluginOverride ??
-          await (widget.store ?? context.read<AppState>().pluginStore)
-              ?.loadActive(widget.pluginId);
+          widget.pluginOverride ?? await store?.loadActive(widget.pluginId);
       if (plugin == null) throw StateError('plugin unavailable');
       final requestedView = widget.viewId;
       final PageDefinition? page;
@@ -68,6 +83,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       if (page == null) throw StateError('page missing');
       if (!mounted) return;
       setState(() {
+        _plugin = plugin;
         _page = page;
         _loading = false;
       });
@@ -79,6 +95,94 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         });
       }
     }
+  }
+
+  String _friendly(Object error) {
+    if (error is PluginFailure) return '${error.code}：${error.message}';
+    return '页面动作未能完成，请稍后重试';
+  }
+
+  Future<PluginGrant?> _ensureGrant(ExternalPlugin plugin) async {
+    if (_grant != null) return _grant;
+    if (widget.grantOverride != null) return _grant = widget.grantOverride;
+    final permissions = plugin.manifest.permissions;
+    if (permissions.isEmpty) {
+      return _grant = PluginGrant.fromManifestApproved(plugin.manifest);
+    }
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('允许运行「${plugin.manifest.name}」的页面动作？'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('该动作只会通过宿主代理访问下列能力与源；Cookie 由宿主会话管理。'),
+            const SizedBox(height: 10),
+            for (final p in permissions) ...[
+              Text(
+                '• ${p.capability.wireName}',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              for (final origin in p.origins) Text('  $origin'),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('暂不运行'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('同意并运行'),
+          ),
+        ],
+      ),
+    );
+    if (approved != true) return null;
+    return _grant = PluginGrant.fromManifestApproved(plugin.manifest);
+  }
+
+  Future<void> _runAction(String action) async {
+    final plugin = _plugin;
+    final page = _page;
+    if (plugin == null || page == null || _busy) return;
+    final flowId = page.actions[action];
+    if (flowId == null) {
+      _showMessage('该按钮尚未绑定插件动作');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final grant = await _ensureGrant(plugin);
+      if (grant == null) return;
+      final transport = _transport ??= IoSessionNetworkTransport();
+      final outputs = await plugin.runFlow(
+        flowId,
+        broker: HostBroker(
+          transport: transport,
+          grants: {plugin.manifest.id: grant},
+        ),
+        prompts: (fields) async => throw const PluginFailure(
+          'FLOW_PROMPT_UNSUPPORTED',
+          '页面动作输入表单将在后续运行时提供；请先使用运行同步入口',
+        ),
+        maxRequests: 16,
+      );
+      if (!mounted) return;
+      setState(() => _data = {..._data, ...outputs});
+    } catch (error) {
+      if (mounted) _showMessage(_friendly(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _showMessage(String text) {
+    ScaffoldMessenger.maybeOf(
+      context,
+    )?.showSnackBar(SnackBar(content: Text(text)));
   }
 
   @override
@@ -98,6 +202,17 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         ),
       );
     }
-    return DeclarativePage(definition: page, data: const {});
+    return Stack(
+      children: [
+        DeclarativePage(definition: page, data: _data, onAction: _runAction),
+        if (_busy)
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: LinearProgressIndicator(minHeight: 2),
+          ),
+      ],
+    );
   }
 }

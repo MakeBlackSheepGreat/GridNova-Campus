@@ -110,3 +110,11 @@ dart run tool/plugin_sdk.dart help
 - **实现位置**：`lib/plugins/runtime/declarative_views_v2.dart`、`declarative_page.dart`、`plugin_manifest.dart`、`lib/plugins/marketplace/plugin_store_service.dart`、`lib/ui/home_page.dart`、`lib/ui/external_plugin_page.dart`。
 - **本切片测试**：`test/declarative_views_v2_test.dart` 验证 v2 AST/渲染/折叠/分段/动作回调与 v1 严格性；`test/plugin_store_ui_test.dart` 验证外部插件的 `ui.navTab` 动态出现与停用撤下。
 - **仍待下一阶段**：page action 与 flow 的双向绑定、插件状态/存储命名空间、后台同步任务、登录/验证码会话 API、外部插件 settingsEntry/AI 工具注册、v2 插件仓库与校务插件重制。当前 v2 是运行时能力地基，不等于原版页面迁移完成。
+
+### 运行时 v2 第二切片：页面动作绑定（2026-12-23）
+
+- 视图 v2 的页面可声明 `actions: {actionId: flowId}`；`button.action` 通过该映射执行插件只读 flow，不直接写保险库。
+- `ExternalPlugin` 会加载贡献流程与页面动作引用的流程；`runFlow` 经同一 HostBroker/权限/会话/预算运行并返回 emit 输出。
+- `ExternalPluginPage` 将动作输出合并进当前页面数据并重新渲染；需要权限时先弹宿主确认，页面内 prompts 暂未提供表单 UI，遇到 prompt 会明确报 `FLOW_PROMPT_UNSUPPORTED`，不静默伪造输入。
+- v2 顶层 `{field: ...}` 绑定可直接读取当前页面数据，列表行字段仍优先从行读取。
+- 新增测试覆盖按钮→flow(set+emit)→数据合并→重新渲染。

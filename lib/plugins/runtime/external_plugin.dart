@@ -50,14 +50,14 @@ class ExternalPlugin {
     final views = DeclarativeViews.parse(
       decodeJsonObject(viewsSource, 'views', 'VIEW_INVALID'),
     );
-    final flows = <String, DeclarativeFlow>{};
+    final flowIds = <String>{
+      for (final contribution in manifest.contributes) contribution.flow,
+      for (final id in views.pageIds) ...views.page(id)!.actions.values,
+    };
+    final flows = <String, DeclarativeFlow>{
+      for (final id in flowIds) id: DeclarativeFlow.fromDocument(flowsDoc, id),
+    };
     for (final contribution in manifest.contributes) {
-      if (!flows.containsKey(contribution.flow)) {
-        flows[contribution.flow] = DeclarativeFlow.fromDocument(
-          flowsDoc,
-          contribution.flow,
-        );
-      }
       if (views.page(contribution.view) == null) {
         throw PluginFailure(
           'VIEW_NOT_FOUND',
@@ -95,6 +95,28 @@ class ExternalPlugin {
       if (contribution.slot == slot) return contribution;
     }
     throw PluginFailure('CONTRIBUTION_NOT_FOUND', '插件未贡献槽位 $slot');
+  }
+
+  /// v2 页面动作：执行指定只读 flow 并返回输出，由宿主合并到当前页面数据，不直接写保险库。
+  Future<Map<String, Object>> runFlow(
+    String flowId, {
+    required HostBroker broker,
+    required PromptHandler prompts,
+    CaptchaHandler? captcha,
+    int maxRequests = 16,
+  }) async {
+    final flow = _flows[flowId];
+    if (flow == null) {
+      throw PluginFailure('FLOW_NOT_FOUND', '未找到页面动作流程 $flowId');
+    }
+    final result = await flow.run(
+      broker: broker,
+      pluginId: manifest.id,
+      prompts: prompts,
+      captcha: captcha,
+      maxRequests: maxRequests,
+    );
+    return result.outputs;
   }
 
   Future<PluginPageResult> runContribution({

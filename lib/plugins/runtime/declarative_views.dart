@@ -71,10 +71,14 @@ class PageDefinition {
     required this.id,
     required this.title,
     required this.root,
+    this.actions = const {},
   });
   final String id;
   final String title;
   final ViewNode root;
+
+  /// v2 可选：页面动作 id -> 插件 flows.json 中待执行流程 id。
+  final Map<String, String> actions;
 }
 
 class DeclarativeViews {
@@ -102,10 +106,27 @@ class DeclarativeViews {
         throw const PluginFailure('VIEW_INVALID', '页面 id 无效');
       }
       final obj = _obj(entry.value, 'pages.$id');
-      _keys(obj, const {'title', 'root'}, 'pages.$id');
+      _keys(
+        obj,
+        schemaVersion == 2
+            ? const {'title', 'root', 'actions'}
+            : const {'title', 'root'},
+        'pages.$id',
+      );
       final title = obj['title'];
       if (title is! String || title.isEmpty || title.length > 64) {
         throw const PluginFailure('VIEW_INVALID', '页面标题无效');
+      }
+      final actions = <String, String>{};
+      if (schemaVersion == 2 && obj['actions'] != null) {
+        final rawActions = obj['actions'];
+        if (rawActions is! Map || rawActions.length > 64) {
+          throw PluginFailure('VIEW_INVALID', 'pages.$id.actions 须为不超过 64 项对象');
+        }
+        for (final action in rawActions.entries) {
+          final key = _identifier(action.key.toString(), 'pages.$id.actions');
+          actions[key] = _identifier(action.value, 'pages.$id.actions.$key');
+        }
       }
       var count = 0;
       final root = _node(
@@ -115,7 +136,12 @@ class DeclarativeViews {
         () => ++count,
         schemaVersion as int,
       );
-      pages[id] = PageDefinition(id: id, title: title, root: root);
+      pages[id] = PageDefinition(
+        id: id,
+        title: title,
+        root: root,
+        actions: Map.unmodifiable(actions),
+      );
     }
     return DeclarativeViews._(Map.unmodifiable(pages));
   }
