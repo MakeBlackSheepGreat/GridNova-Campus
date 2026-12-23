@@ -272,6 +272,13 @@ class _DeclarativePageState extends State<DeclarativePage> {
         ],
       );
     }
+    if (node is V2WhenSpec) {
+      final selected = _segments['id:${node.segment}'] ?? 0;
+      if (selected != node.equals) return const SizedBox.shrink();
+      return _gapColumn([
+        for (final child in node.children) _build(child, row),
+      ], node.children.length > 1 ? 12 : 0);
+    }
     if (node is V2CollectionSpec) {
       final key = node.id.isEmpty
           ? 'node:${identityHashCode(node)}'

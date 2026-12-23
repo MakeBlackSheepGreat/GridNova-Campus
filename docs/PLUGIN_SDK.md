@@ -200,3 +200,8 @@ dart run tool/plugin_sdk.dart help
 
 - `data.read` 快照的 grades/exams/stats 改为累计全部修读（与 v5.1.1 默认「全部修读记录」一致），新增 `requiredGpa/requiredGpaText`、`numericGradeCount`、`analysisSummary` 与 90+/80+/70+/60+/<60 分段文本。
 - 校务草稿 0.1.3：总览新增必修绩点；成绩分析折叠区改为显示累计课程数、数值成绩数、五档分布徽标；已重新签名。
+
+### v2 when 条件节点与校务草稿 0.1.4（2026-12-23）
+
+- 新节点 `when: {segment, equals, children}`：依据 `segmented.id` 当前选中下标条件渲染子树；支持嵌套布局/集合/文本。
+- 校务草稿 0.1.4 成绩/考试分段真实联动：成绩选中显示总览/分析/成绩集合；考试选中显示考试安排暖色面板与考试集合（搜索、按日期排序、课程/类型/地点/时间行模板与空态），重新签名摘要 ad996d9b...。

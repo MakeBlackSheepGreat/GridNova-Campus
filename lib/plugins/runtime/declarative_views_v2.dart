@@ -511,6 +511,36 @@ ViewNode _parseV2Node(
           '2',
         ),
       );
+    case 'when':
+      _keys(node, const {'type', 'segment', 'equals', 'children'}, path);
+      final segment = _identifier(node['segment'], '$path.segment');
+      final equals = node['equals'];
+      if (equals is! int || equals < 0 || equals > 7) {
+        throw PluginFailure('VIEW_INVALID', '$path.equals 无效');
+      }
+      final rawChildren = node['children'];
+      if (rawChildren is! List ||
+          rawChildren.isEmpty ||
+          rawChildren.length > 64) {
+        throw PluginFailure('VIEW_INVALID', '$path.children 须为 1..64 项数组');
+      }
+      final children = <ViewNode>[];
+      for (var i = 0; i < rawChildren.length; i++) {
+        children.add(
+          _parseV2Node(
+            _obj(rawChildren[i], '$path.children[$i]'),
+            '$path.children[$i]',
+            depth + 1,
+            count,
+            '2',
+          ),
+        );
+      }
+      return V2WhenSpec(
+        segment: segment,
+        equals: equals,
+        children: List.unmodifiable(children),
+      );
     default:
       throw PluginFailure('VIEW_TYPE_UNSUPPORTED', '未知视图节点：$type');
   }
@@ -560,4 +590,15 @@ class V2CollectionSort {
   final String field;
   final bool numeric;
   final bool descending;
+}
+
+class V2WhenSpec extends ViewNode {
+  const V2WhenSpec({
+    required this.segment,
+    required this.equals,
+    required this.children,
+  });
+  final String segment;
+  final int equals;
+  final List<ViewNode> children;
 }
