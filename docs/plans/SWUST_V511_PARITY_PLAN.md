@@ -30,7 +30,7 @@
 | 数据源与统一认证 | `lib/ui/sources_page.dart`(1054)、`lib/ui/session_edit_sheet.dart`(592)、`lib/ui/widgets/captcha_dialog.dart`(151)、`lib/auth/unified_auth.dart`(548)、`lib/auth/user_agents.dart` |
 | 教务抓取与同步 | `lib/fetch/jwglxt.dart`(1559)、`lib/fetch/aexp.dart`(507)、`lib/fetch/matrix.dart`(215)、`lib/fetch/generic_parser.dart`(348)、`lib/fetch/registry.dart`、`lib/school/swust_school.dart`(177)、`lib/sync/sync_engine.dart`(453)、`lib/ui/widgets/sync_changes_sheet.dart`、`lib/net/session.dart`、`lib/net/rsa.dart` |
 
-**待确认范围**：旧本地模型 AI（`lib/ai/inference_backend.dart`、`llm_engine.dart`、`local_model.dart`、`lib/ui/ai_engine.dart`、`ai_settings_page.dart`、`lib/ui/widgets/ai_orb.dart`）。总计划记载 2026-12-23 已按用户决定移除本地模型；与「全量对齐 5.1.1」存在冲突，默认不恢复，待用户明确后单列。
+**范围外（2026-12-24 用户确认）**：旧本地模型 AI（`lib/ai/inference_backend.dart`、`llm_engine.dart`、`local_model.dart`、`lib/ui/ai_engine.dart`、`ai_settings_page.dart`、`lib/ui/widgets/ai_orb.dart`）不纳入；主壳底部导航 v5.1.1 的 4 项与 v5.2 的 5 项（含 AI）差异不纳入对齐。AI Agent 是新框架的核心新功能，不属于 v5.1.1 对齐范围，另见 [AI 助手对话页计划](AI_CHAT_PLAN.md)。
 
 ### 1.4 硬约束
 
@@ -195,7 +195,7 @@
 - 声明式运行时表达能力：A0 盘点后，若 5.1.1 某界面无法用现有 v2 组件表达，在 A1 增加通用组件/动作；不得在宿主写校本专用分支。
 - 真实教务登录（验证码/短信/aTrust）无法在自动化中用真实账号验收：用合成响应与录制形态夹具覆盖解析与状态机，真实链路只在用户本机手工冒烟。
 - 会话与数据迁移复杂度高：旧保险库字段 `sources/campus`、`pdfPlan` 需保持 round-trip，迁移失败可回退。
-- 旧本地模型 AI 是否纳入对齐范围待用户确认；默认不恢复。
+- 旧本地模型 AI 不纳入对齐（2026-12-24 用户确认）；AI 助手另立 [AI 助手对话页计划](AI_CHAT_PLAN.md)。
 - 鸿蒙 `hdc` 当前无设备在线，A9 前需重新拉起模拟器；当前 Android 模拟器 `emulator-5554` 在线。
 - 文档漂移：P10 状态矛盾、质量门数字 516 已过期，A0 一并修正。
 
@@ -213,4 +213,4 @@
 A0 剩余（下一轮）：
 
 - 用合成数据夹具补齐数据依赖的 v5.1.1 基准截图：成绩列表/总览、绩点试算弹窗、成绩分析、隐藏成绩开关、学分修读进度页、考试卡与状态分组、培养方案内容页、同步变更 sheet。
-- 待用户确认：主壳底部导航 v5.1.1 为 4 项、v5.2 为 5 项（含 AI）；旧本地模型 AI 是否纳入对齐范围。
+- 范围已确认（2026-12-24）：主壳底部导航差异与旧本地模型 AI 均不纳入对齐；AI Agent 作为新框架核心功能单独推进，见 [AI 助手对话页计划](AI_CHAT_PLAN.md)。
