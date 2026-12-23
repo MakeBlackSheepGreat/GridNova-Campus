@@ -265,4 +265,4 @@
 ## AI 时代课表基础体验改进路线图（2026-12-23）
 
 - 已建立 [AI_TIMETABLE_IMPROVEMENT.md](AI_TIMETABLE_IMPROVEMENT.md)：P0 统一 AI 主入口与模式披露；P1 预览/确认/撤销命令总线与操作历史；P2 课表 Copilot 上下文与规划能力；P3 清理幽灵原生插件、拆分 AppState/TimetablePage、核对三端平台能力。
-| 2026-12-23 | v2 collection 与校务草稿0.1.2 | collection 支持搜索/筛选/排序/行模板；成绩草稿改用它；插件重新签名；主仓全量回归 | 成绩列表交互增强 |
+| 2026-12-23 | v2 校务插件与 v5.1.1 差距审计 | 新增 docs/plans/SWUST_V2_PARITY_GAPS.md；明确当前草稿具备项与未完成项，禁止标为原版完成 | 后续补齐按审计清单推进 |
