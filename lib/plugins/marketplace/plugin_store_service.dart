@@ -10,6 +10,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show ValueNotifier;
+
 import '../runtime/external_plugin.dart';
 import '../sdk/plugin_bundle.dart';
 import '../sdk/plugin_package.dart';
@@ -258,6 +260,9 @@ class PluginStoreService {
   final PluginSourceTransport _transport;
   final bool _ownsTransport;
   final Set<String> _trusted = <String>{};
+
+  /// 安装/更新/启停/回滚/卸载后递增，供宿主导航与设置入口即时刷新。
+  final ValueNotifier<int> revision = ValueNotifier<int>(0);
   PluginMarketplace? _marketplace;
   Future<void>? _ready;
   Future<void> _tail = Future<void>.value();
@@ -343,17 +348,22 @@ class PluginStoreService {
   Future<void> setEnabled(String pluginId, bool enabled) async {
     await _serial(() async {
       await _marketplace!.setEnabled(pluginId, enabled);
+      revision.value++;
     });
   }
 
   Future<void> uninstall(String pluginId, {bool purgeData = false}) async {
     await _serial(() async {
       await _marketplace!.uninstall(pluginId, purgeData: purgeData);
+      revision.value++;
     });
   }
 
-  Future<InstalledPlugin> rollback(String pluginId) =>
-      _serial(() async => _marketplace!.rollback(pluginId));
+  Future<InstalledPlugin> rollback(String pluginId) => _serial(() async {
+    final result = await _marketplace!.rollback(pluginId);
+    revision.value++;
+    return result;
+  });
 
   Future<ExternalPlugin> loadActive(String pluginId) =>
       _serial(() async => _marketplace!.loadActive(pluginId));
@@ -477,6 +487,18 @@ class PluginStoreService {
     ResolvedPluginCandidate candidate, {
     required bool userApproved,
   }) => _serial(() async {
+    final result = await _installOrUpdateCore(
+      candidate,
+      userApproved: userApproved,
+    );
+    revision.value++;
+    return result;
+  });
+
+  Future<InstalledPlugin> _installOrUpdateCore(
+    ResolvedPluginCandidate candidate, {
+    required bool userApproved,
+  }) async {
     if (!userApproved) {
       throw const MarketException('USER_APPROVAL_REQUIRED', '安装前须由用户确认发布者与权限');
     }
@@ -505,5 +527,5 @@ class PluginStoreService {
       return market.install(candidate, userApproved: true);
     }
     return market.update(candidate, userApproved: true);
-  });
+  }
 }

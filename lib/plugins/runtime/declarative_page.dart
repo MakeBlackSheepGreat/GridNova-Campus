@@ -2,28 +2,39 @@ import 'package:flutter/material.dart';
 
 import 'declarative_views.dart';
 
-/// P1 宿主声明式视图渲染器。只认识 [ViewNode] 的有限类型，不解析 HTML。
-class DeclarativePage extends StatelessWidget {
+/// P1/P9 宿主声明式视图渲染器。v1 保持原有节点，v2 增加布局、总览指标、
+/// 进度、徽标、分段栏、折叠区与动作按钮；不执行任何插件脚本。
+class DeclarativePage extends StatefulWidget {
   const DeclarativePage({
     super.key,
     required this.definition,
     required this.data,
+    this.onAction,
   });
 
   final PageDefinition definition;
   final Map<String, Object?> data;
+  final void Function(String action)? onAction;
+
+  @override
+  State<DeclarativePage> createState() => _DeclarativePageState();
+}
+
+class _DeclarativePageState extends State<DeclarativePage> {
+  final Map<String, int> _segments = {};
+  final Map<V2CollapsibleSpec, bool> _expanded = {};
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(definition.title)),
-      body: SafeArea(child: _build(definition.root)),
+      appBar: AppBar(title: Text(widget.definition.title)),
+      body: SafeArea(child: _build(widget.definition.root, null)),
     );
   }
 
   Widget _build(ViewNode node, [Map<String, Object?>? row]) {
     if (node is ListViewSpec) {
-      final value = data[node.bind];
+      final value = widget.data[node.bind];
       final rows = value is List ? value : const [];
       if (rows.isEmpty) {
         return Center(
@@ -36,13 +47,12 @@ class DeclarativePage extends StatelessWidget {
       return ListView.builder(
         padding: const EdgeInsets.all(16),
         itemCount: rows.length,
-        itemBuilder: (context, index) {
-          final item = rows[index];
-          return _build(
-            node.item,
-            item is Map ? item.cast<String, Object?>() : null,
-          );
-        },
+        itemBuilder: (context, index) => _build(
+          node.item,
+          rows[index] is Map
+              ? (rows[index] as Map).cast<String, Object?>()
+              : null,
+        ),
       );
     }
     if (node is CardSpec) {
@@ -58,9 +68,7 @@ class DeclarativePage extends StatelessWidget {
         ),
       );
     }
-    if (node is TextSpec) {
-      return Text(node.value.resolve(row));
-    }
+    if (node is TextSpec) return Text(node.value.resolve(row));
     if (node is MenuSpec) {
       return ListView(
         padding: const EdgeInsets.all(16),
@@ -87,6 +95,407 @@ class DeclarativePage extends StatelessWidget {
         ],
       );
     }
+    if (node is V2ColumnSpec) {
+      return _gapColumn([
+        for (final child in node.children) _build(child, row),
+      ], node.gap);
+    }
+    if (node is V2RowSpec) {
+      final children = [
+        for (final child in node.children) Expanded(child: _build(child, row)),
+      ];
+      return Row(
+        crossAxisAlignment: switch (node.alignment) {
+          'center' => CrossAxisAlignment.center,
+          'end' => CrossAxisAlignment.end,
+          _ => CrossAxisAlignment.start,
+        },
+        children: _withGaps(children, node.gap),
+      );
+    }
+    if (node is V2PanelSpec) {
+      final scheme = Theme.of(context).colorScheme;
+      final dark = Theme.of(context).brightness == Brightness.dark;
+      final (Color fill, Color border) = switch (node.tone) {
+        'warm' =>
+          dark
+              ? (const Color(0xFF2A2114), const Color(0xFF7A5B2A))
+              : (const Color(0xFFFFF5E6), const Color(0xFFE2B77C)),
+        'primary' || 'accent' => (
+          scheme.primaryContainer.withValues(alpha: dark ? 0.55 : 0.72),
+          scheme.primary.withValues(alpha: 0.35),
+        ),
+        'success' => (
+          const Color(0xFF2E8B57).withValues(alpha: dark ? 0.18 : 0.12),
+          const Color(0xFF2E8B57).withValues(alpha: 0.35),
+        ),
+        'warning' => (
+          const Color(0xFFD58A1F).withValues(alpha: dark ? 0.18 : 0.14),
+          const Color(0xFFD58A1F).withValues(alpha: 0.4),
+        ),
+        'danger' => (
+          scheme.error.withValues(alpha: 0.12),
+          scheme.error.withValues(alpha: 0.35),
+        ),
+        'neutral' => (
+          scheme.surfaceContainerHighest.withValues(alpha: dark ? 0.75 : 0.65),
+          scheme.outline.withValues(alpha: 0.25),
+        ),
+        _ => (
+          scheme.surfaceContainerLowest.withValues(alpha: dark ? 0.82 : 0.92),
+          scheme.outline.withValues(alpha: 0.22),
+        ),
+      };
+      return Container(
+        padding: EdgeInsets.all(node.padding),
+        decoration: BoxDecoration(
+          color: fill,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: border),
+        ),
+        child: _gapColumn([
+          for (final child in node.children) _build(child, row),
+        ], 12),
+      );
+    }
+    if (node is V2TextSpec) {
+      final scheme = Theme.of(context).colorScheme;
+      final color = _toneColor(context, node.color, text: true);
+      final size = switch (node.style) {
+        'display' => 34.0,
+        'headline' => 26.0,
+        'title' => 20.0,
+        'subtitle' => 16.0,
+        'caption' => 12.5,
+        'label' => 13.5,
+        _ => 14.0,
+      };
+      final weight = switch (node.style) {
+        'display' || 'headline' || 'title' => FontWeight.w700,
+        'subtitle' => FontWeight.w600,
+        _ => FontWeight.w400,
+      };
+      return Text(
+        node.value.resolve(row),
+        textAlign: switch (node.align) {
+          'center' => TextAlign.center,
+          'end' => TextAlign.end,
+          _ => TextAlign.start,
+        },
+        style: TextStyle(
+          fontSize: size,
+          fontWeight: weight,
+          height: 1.35,
+          color: color == scheme.onSurface ? null : color,
+        ),
+      );
+    }
+    if (node is V2MetricSpec) {
+      final scheme = Theme.of(context).colorScheme;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            node.label.resolve(row),
+            style: TextStyle(
+              fontSize: 12.5,
+              color: _toneColor(
+                context,
+                'onSurface',
+                text: true,
+              ).withValues(alpha: 0.72),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Text(
+                  node.value.resolve(row),
+                  style: TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w700,
+                    height: 1.1,
+                    color: _toneColor(context, node.tone, text: true),
+                  ),
+                ),
+              ),
+              if (node.trailing != null)
+                Text(
+                  node.trailing!.resolve(row),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: _toneColor(context, node.tone, text: true),
+                  ),
+                ),
+            ],
+          ),
+          if (node.caption != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                node.caption!.resolve(row),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: scheme.onSurfaceVariant.withValues(alpha: 0.78),
+                ),
+              ),
+            ),
+        ],
+      );
+    }
+    if (node is V2ProgressSpec) {
+      final color = _toneColor(context, node.tone, text: true);
+      final scheme = Theme.of(context).colorScheme;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (node.label != null || node.trailing != null)
+            Row(
+              children: [
+                if (node.label != null)
+                  Expanded(
+                    child: Text(
+                      node.label!.resolve(row),
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: color,
+                      ),
+                    ),
+                  ),
+                if (node.trailing != null)
+                  Text(
+                    node.trailing!.resolve(row),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: color,
+                    ),
+                  ),
+              ],
+            ),
+          if (node.label != null || node.trailing != null)
+            const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: node.value,
+              minHeight: 8,
+              backgroundColor: scheme.onSurface.withValues(alpha: 0.10),
+              color: color,
+            ),
+          ),
+        ],
+      );
+    }
+    if (node is V2BadgeSpec) {
+      final color = _toneColor(context, node.tone, text: true);
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: color.withValues(alpha: 0.28)),
+          ),
+          child: Text(
+            node.label.resolve(row),
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+        ),
+      );
+    }
+    if (node is V2DividerSpec) {
+      return Divider(
+        height: 1,
+        color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.35),
+      );
+    }
+    if (node is V2SpacerSpec) return SizedBox(height: node.height);
+    if (node is V2CollapsibleSpec) {
+      final expanded = _expanded[node] ?? node.initiallyExpanded;
+      final scheme = Theme.of(context).colorScheme;
+      final dark = Theme.of(context).brightness == Brightness.dark;
+      return Container(
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLowest.withValues(
+            alpha: dark ? 0.82 : 0.92,
+          ),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: scheme.outline.withValues(alpha: 0.24)),
+        ),
+        child: Column(
+          children: [
+            InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () => setState(() => _expanded[node] = !expanded),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 15, 14, 15),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            node.title.resolve(row),
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          if (node.subtitle != null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 3),
+                              child: Text(
+                                node.subtitle!.resolve(row),
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: scheme.onSurfaceVariant.withValues(
+                                    alpha: 0.8,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      expanded
+                          ? Icons.expand_less_rounded
+                          : Icons.expand_more_rounded,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (expanded)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: _gapColumn([
+                  for (final child in node.children) _build(child, row),
+                ], 12),
+              ),
+          ],
+        ),
+      );
+    }
+    if (node is V2SegmentedSpec) {
+      final key = node.id.isEmpty
+          ? 'node:${identityHashCode(node)}'
+          : 'id:${node.id}';
+      final selected = (_segments[key] ?? node.selected).clamp(
+        0,
+        node.options.length - 1,
+      );
+      final scheme = Theme.of(context).colorScheme;
+      final active = scheme.primary;
+      return Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHighest.withValues(alpha: 0.75),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: scheme.outline.withValues(alpha: 0.24)),
+        ),
+        child: Row(
+          children: [
+            for (var i = 0; i < node.options.length; i++)
+              Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _segments[key] = i),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: selected == i ? active : Colors.transparent,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      node.options[i],
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: selected == i
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: selected == i
+                            ? scheme.onPrimary
+                            : scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+    if (node is V2ButtonSpec) {
+      final enabled =
+          node.enabled && node.action.isNotEmpty && widget.onAction != null;
+      final scheme = Theme.of(context).colorScheme;
+      final color = _toneColor(context, node.tone, text: true);
+      final child = Text(node.label.resolve(row));
+      final onTap = enabled ? () => widget.onAction!(node.action) : null;
+      if (node.tone == 'surface' || node.tone == 'neutral') {
+        return OutlinedButton(onPressed: onTap, child: child);
+      }
+      return FilledButton(
+        onPressed: onTap,
+        style: FilledButton.styleFrom(
+          backgroundColor: color,
+          foregroundColor: node.tone == 'accent'
+              ? scheme.onPrimary
+              : Colors.white,
+        ),
+        child: child,
+      );
+    }
     throw StateError('Unsupported view node');
+  }
+
+  Color _toneColor(BuildContext context, String tone, {bool text = false}) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return switch (tone) {
+      'warm' => dark ? const Color(0xFFF2C27B) : const Color(0xFF9A6413),
+      'primary' || 'accent' => scheme.primary,
+      'success' => dark ? const Color(0xFF7ADFA8) : const Color(0xFF237A52),
+      'warning' => dark ? const Color(0xFFFFC46B) : const Color(0xFF9A6400),
+      'danger' => scheme.error,
+      'neutral' => scheme.onSurfaceVariant,
+      _ => scheme.onSurface,
+    };
+  }
+
+  Widget _gapColumn(List<Widget> children, double gap) {
+    final out = <Widget>[];
+    for (var i = 0; i < children.length; i++) {
+      if (i > 0) out.add(SizedBox(height: gap));
+      out.add(children[i]);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: out,
+    );
+  }
+
+  List<Widget> _withGaps(List<Widget> children, double gap) {
+    final out = <Widget>[];
+    for (var i = 0; i < children.length; i++) {
+      if (i > 0) out.add(SizedBox(width: gap));
+      out.add(children[i]);
+    }
+    return out;
   }
 }

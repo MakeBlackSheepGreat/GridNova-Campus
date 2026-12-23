@@ -58,8 +58,10 @@ class ExternalPluginManifest {
     required this.viewsEntry,
     required this.contributes,
     this.features = const [],
+    this.schemaVersion = 1,
   });
 
+  final int schemaVersion;
   final String id;
   final String name;
   final String description;
@@ -95,12 +97,14 @@ class ExternalPluginManifest {
       'contributes',
       'features',
     }, 'manifest');
-    if (json['schemaVersion'] != 1) {
+    final rawSchemaVersion = json['schemaVersion'];
+    if (rawSchemaVersion != 1 && rawSchemaVersion != 2) {
       throw const PluginFailure(
         'MANIFEST_SCHEMA_UNSUPPORTED',
-        '只接受 schemaVersion 1',
+        '只接受 schemaVersion 1 或 2',
       );
     }
+    final schemaVersion = rawSchemaVersion as int;
     final id = _string(json, 'id', 'manifest');
     if (!RegExp(r'^[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*){2,}$').hasMatch(id)) {
       throw const PluginFailure('MANIFEST_ID_INVALID', 'id 须为至少三段的稳定小写标识');
@@ -243,7 +247,11 @@ class ExternalPluginManifest {
     final contributions = <PluginContribution>[];
     for (var i = 0; i < rawContributions.length; i++) {
       contributions.add(
-        PluginContribution.parse(rawContributions[i], 'contributes[$i]'),
+        PluginContribution.parse(
+          rawContributions[i],
+          'contributes[$i]',
+          schemaVersion: schemaVersion,
+        ),
       );
     }
 
@@ -286,6 +294,7 @@ class ExternalPluginManifest {
       viewsEntry: viewsEntry,
       contributes: List.unmodifiable(contributions),
       features: List.unmodifiable(features),
+      schemaVersion: schemaVersion,
     );
   }
 
@@ -296,7 +305,7 @@ class ExternalPluginManifest {
   }
 
   Map<String, Object?> toJson() => {
-    'schemaVersion': 1,
+    'schemaVersion': schemaVersion,
     'id': id,
     'name': name,
     if (description.isNotEmpty) 'description': description,
@@ -345,27 +354,112 @@ class PluginContribution {
     required this.slot,
     required this.flow,
     required this.view,
+    this.id,
+    this.label,
+    this.icon,
+    this.order,
+    this.showAppBar = true,
   });
 
   final String slot;
   final String flow;
   final String view;
 
-  static PluginContribution parse(Object? input, String path) {
+  /// v2 可选：导航/设置等宿主槽位使用的稳定 id、标题、图标与排序。
+  final String? id;
+  final String? label;
+  final String? icon;
+  final int? order;
+  final bool showAppBar;
+
+  static PluginContribution parse(
+    Object? input,
+    String path, {
+    int schemaVersion = 1,
+  }) {
     final json = _object(input, path);
-    _onlyKeys(json, const {'slot', 'flow', 'view'}, path);
+    _onlyKeys(json, const {
+      'slot',
+      'flow',
+      'view',
+      'id',
+      'label',
+      'icon',
+      'order',
+      'showAppBar',
+    }, path);
     final slot = _string(json, 'slot', path);
     if (!RegExp(r'^[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9]*)+$').hasMatch(slot)) {
       throw PluginFailure('MANIFEST_INVALID', '$path.slot 格式无效');
+    }
+    String? id;
+    String? label;
+    String? icon;
+    int? order;
+    var showAppBar = true;
+    if (schemaVersion >= 2) {
+      final rawId = json['id'];
+      if (rawId != null) {
+        if (rawId is! String ||
+            !RegExp(r'^[a-z][a-zA-Z0-9-]{0,31}$').hasMatch(rawId)) {
+          throw PluginFailure('MANIFEST_INVALID', '$path.id 须为稳定小写标识');
+        }
+        id = rawId;
+      }
+      final rawLabel = json['label'];
+      if (rawLabel != null) {
+        if (rawLabel is! String ||
+            rawLabel.trim().isEmpty ||
+            rawLabel.length > 16) {
+          throw PluginFailure('MANIFEST_INVALID', '$path.label 须为 1..16 字文本');
+        }
+        label = rawLabel;
+      }
+      final rawIcon = json['icon'];
+      if (rawIcon != null) {
+        if (rawIcon is! String ||
+            !RegExp(r'^[a-z][a-zA-Z0-9]{0,31}$').hasMatch(rawIcon)) {
+          throw PluginFailure('MANIFEST_INVALID', '$path.icon 无效');
+        }
+        icon = rawIcon;
+      }
+      final rawOrder = json['order'];
+      if (rawOrder != null) {
+        if (rawOrder is! int || rawOrder < -10000 || rawOrder > 10000) {
+          throw PluginFailure('MANIFEST_INVALID', '$path.order 须为整数');
+        }
+        order = rawOrder;
+      }
+      final rawShowAppBar = json['showAppBar'];
+      if (rawShowAppBar != null) {
+        if (rawShowAppBar is! bool) {
+          throw PluginFailure('MANIFEST_INVALID', '$path.showAppBar 须为布尔值');
+        }
+        showAppBar = rawShowAppBar;
+      }
     }
     return PluginContribution(
       slot: slot,
       flow: _string(json, 'flow', path),
       view: _string(json, 'view', path),
+      id: id,
+      label: label,
+      icon: icon,
+      order: order,
+      showAppBar: showAppBar,
     );
   }
 
-  Map<String, Object?> toJson() => {'slot': slot, 'flow': flow, 'view': view};
+  Map<String, Object?> toJson() => {
+    'slot': slot,
+    'flow': flow,
+    'view': view,
+    if (id != null) 'id': id,
+    if (label != null) 'label': label,
+    if (icon != null) 'icon': icon,
+    if (order != null) 'order': order,
+    if (!showAppBar) 'showAppBar': false,
+  };
 }
 
 /// 用户明确授予宿主代理的能力。探针不在清单内自动授予权限。

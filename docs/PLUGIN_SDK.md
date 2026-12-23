@@ -95,3 +95,18 @@ dart run tool/plugin_sdk.dart help
 - 入口：插件商店「导入压缩包」选择 `.zip`，`PluginStoreService.prepareLocalBundle` 构造 `ResolvedPluginCandidate`，复用 `installOrUpdate` 的确认、首次信任、安装/更新/回滚。已安装来源记录为 `local://bundle/<文件名>`，不伪造 GitHub/AtomGit 来源。
 - 测试：`test/plugin_bundle_import_test.dart` 覆盖离线安装与重启持久化、单层顶层目录、缺文件/路径遍历/未知条目/重复条目/空包/非 zip 拒绝、篡改签名与错误发布者拒绝。
 - 说明：`.gnplugin` 原始制品仍是规范化 JSON；不带签名的裸 `.gnplugin` 不能单独导入，需提供签名与发布者信息的签名 zip 包。
+
+## 插件运行时 v2 第一切片（2026-12-23）
+
+外部插件运行时不再只能渲染纯文本/菜单，开始支持可贡献真实复杂页面的结构化 UI 与导航：
+
+- **manifest schemaVersion 2**：向后兼容 v1；v2 的 `contributes[]` 可为 `ui.navTab` 等槽位声明 `id`、`label`、`icon`、`order`、`showAppBar`。v1 清单仍严格只允许旧字段。
+- **声明式视图 schemaVersion 2**：v1 节点保持原限制；v2 新增以下宿主渲染节点（均为纯数据，不执行插件脚本）：
+  - 布局：`column`、`row`、`panel`（色调 surface/warm/primary/accent/success/warning/danger/neutral）、`spacer`、`divider`
+  - 展示：`styledText`（display/headline/title/subtitle/body/caption/label + tone）、`metric`、`progress`、`badge`
+  - 交互：`segmented`（本地分段切换）、`collapsible`（折叠区）、`button`（`action` 回调；无宿主处理器时禁用）
+  - 继续复用 `text`、`card`、`list`、`menu`
+- **外部插件主导航**：已安装且启用的外部插件，若 manifest v2 声明 `ui.navTab`，HomePage 会动态加入主导航标签并直接渲染该插件 `views.json` 中指定页面；安装/更新/启停/回滚/卸载通过 `PluginStoreService.revision` 即时刷新；停用后标签撤下。
+- **实现位置**：`lib/plugins/runtime/declarative_views_v2.dart`、`declarative_page.dart`、`plugin_manifest.dart`、`lib/plugins/marketplace/plugin_store_service.dart`、`lib/ui/home_page.dart`、`lib/ui/external_plugin_page.dart`。
+- **本切片测试**：`test/declarative_views_v2_test.dart` 验证 v2 AST/渲染/折叠/分段/动作回调与 v1 严格性；`test/plugin_store_ui_test.dart` 验证外部插件的 `ui.navTab` 动态出现与停用撤下。
+- **仍待下一阶段**：page action 与 flow 的双向绑定、插件状态/存储命名空间、后台同步任务、登录/验证码会话 API、外部插件 settingsEntry/AI 工具注册、v2 插件仓库与校务插件重制。当前 v2 是运行时能力地基，不等于原版页面迁移完成。

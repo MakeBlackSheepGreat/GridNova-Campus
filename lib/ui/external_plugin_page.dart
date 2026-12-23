@@ -15,10 +15,12 @@ class ExternalPluginPage extends StatefulWidget {
   const ExternalPluginPage({
     super.key,
     required this.pluginId,
+    this.viewId,
     this.store,
     this.pluginOverride,
   });
   final String pluginId;
+  final String? viewId;
   final PluginStoreService? store;
   final ExternalPlugin? pluginOverride;
 
@@ -48,15 +50,21 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
           await (widget.store ?? context.read<AppState>().pluginStore)
               ?.loadActive(widget.pluginId);
       if (plugin == null) throw StateError('plugin unavailable');
-      PluginContribution? contribution;
-      for (final c in plugin.manifest.contributes) {
-        if (c.slot == 'ui.page') {
-          contribution = c;
-          break;
+      final requestedView = widget.viewId;
+      final PageDefinition? page;
+      if (requestedView != null) {
+        page = plugin.views.page(requestedView);
+      } else {
+        PluginContribution? contribution;
+        for (final c in plugin.manifest.contributes) {
+          if (c.slot == 'ui.page') {
+            contribution = c;
+            break;
+          }
         }
+        if (contribution == null) throw StateError('no ui.page');
+        page = plugin.views.page(contribution.view);
       }
-      if (contribution == null) throw StateError('no ui.page');
-      final page = plugin.views.page(contribution.view);
       if (page == null) throw StateError('page missing');
       if (!mounted) return;
       setState(() {

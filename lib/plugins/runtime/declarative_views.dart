@@ -3,6 +3,8 @@ library;
 
 import 'plugin_manifest.dart';
 
+part 'declarative_views_v2.dart';
+
 sealed class ViewNode {
   const ViewNode();
 }
@@ -85,8 +87,9 @@ class DeclarativeViews {
   static DeclarativeViews parse(Object? input) {
     final doc = _obj(input, 'views');
     _keys(doc, const {'schemaVersion', 'pages'}, 'views');
-    if (doc['schemaVersion'] != 1) {
-      throw const PluginFailure('VIEW_SCHEMA_UNSUPPORTED', '视图版本须为 1');
+    final schemaVersion = doc['schemaVersion'];
+    if (schemaVersion != 1 && schemaVersion != 2) {
+      throw const PluginFailure('VIEW_SCHEMA_UNSUPPORTED', '视图版本须为 1 或 2');
     }
     final rawPages = doc['pages'];
     if (rawPages is! Map || rawPages.isEmpty) {
@@ -105,7 +108,13 @@ class DeclarativeViews {
         throw const PluginFailure('VIEW_INVALID', '页面标题无效');
       }
       var count = 0;
-      final root = _node(obj['root'], 'pages.$id.root', 0, () => ++count);
+      final root = _node(
+        obj['root'],
+        'pages.$id.root',
+        0,
+        () => ++count,
+        schemaVersion as int,
+      );
       pages[id] = PageDefinition(id: id, title: title, root: root);
     }
     return DeclarativeViews._(Map.unmodifiable(pages));
@@ -116,6 +125,7 @@ class DeclarativeViews {
     String path,
     int depth,
     int Function() count,
+    int schemaVersion,
   ) {
     if (depth > 12 || count() > 2048) {
       throw const PluginFailure('VIEW_LIMIT_EXCEEDED', '视图嵌套或节点超过上限');
@@ -128,7 +138,13 @@ class DeclarativeViews {
         return ListViewSpec(
           bind: _identifier(node['bind'], '$path.bind'),
           emptyText: _textOr(node['emptyText'], '', '$path.emptyText'),
-          item: _node(node['item'], '$path.item', depth + 1, count),
+          item: _node(
+            node['item'],
+            '$path.item',
+            depth + 1,
+            count,
+            schemaVersion,
+          ),
         );
       case 'card':
         _keys(node, const {'type', 'title', 'subtitle', 'trailing'}, path);
@@ -242,6 +258,9 @@ class DeclarativeViews {
           _valueRef(node['value'], '$path.value', required: true)!,
         );
       default:
+        if (schemaVersion >= 2) {
+          return _parseV2Node(node, path, depth, count, '$schemaVersion');
+        }
         throw PluginFailure('VIEW_TYPE_UNSUPPORTED', '未知视图节点：$type');
     }
   }

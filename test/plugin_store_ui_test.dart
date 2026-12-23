@@ -10,6 +10,7 @@ import 'package:gridnova_campus/plugins/sdk/plugin_package.dart';
 import 'package:gridnova_campus/plugins/sdk/plugin_signing.dart';
 import 'package:gridnova_campus/plugins/sdk/plugin_source.dart';
 import 'package:gridnova_campus/ui/plugin_manager_page.dart';
+import 'package:gridnova_campus/ui/home_page.dart';
 import 'package:gridnova_campus/ui/plugin_store_page.dart';
 import 'package:gridnova_campus/ui/settings_page.dart';
 import 'package:gridnova_campus/ui/state/app_state.dart';
@@ -87,6 +88,7 @@ class _FakeStore extends PluginStoreService {
       previousVersion: e.previousVersion,
       source: e.source,
     );
+    revision.value++;
   }
 
   @override
@@ -335,6 +337,80 @@ void main() {
     expect(find.text('已安装插件'), findsOneWidget);
     expect(find.text('演示商店插件'), findsOneWidget);
     expect(find.textContaining('点按运行同步'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('外部插件 manifest v2 可动态贡献主导航，停用后标签撤下', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final key = await tester.runAsync(PublisherKeyPair.generate);
+    final package = PluginPackage.fromSources(
+      manifest: {
+        ..._fixture('manifest.json'),
+        'schemaVersion': 2,
+        'id': 'org.demo.nav',
+        'name': '演示导航插件',
+        'version': '0.1.0',
+        'hostRange': '>=1.0.0 <2.0.0',
+        'features': <Object?>[],
+        'contributes': [
+          {
+            'slot': 'ui.navTab',
+            'flow': 'loginAndFetch',
+            'view': 'timetable',
+            'id': 'demo-nav',
+            'label': '演示',
+            'icon': 'star',
+            'order': 25,
+          },
+        ],
+      },
+      flows: _fixture('flows.json'),
+      views: _fixture('views.json'),
+    );
+    final signature = await tester.runAsync(() => key!.sign(package));
+    final candidate = ResolvedPluginCandidate(
+      source: const PluginSourceRef(
+        provider: PluginSourceProvider.github,
+        owner: 'demo',
+        repo: 'plugins',
+      ),
+      descriptorUri: Uri.parse(
+        'https://raw.githubusercontent.com/demo/plugins/main/publisher.json',
+      ),
+      artifactUri: Uri.parse(
+        'https://raw.githubusercontent.com/demo/plugins/main/plugin.gnplugin',
+      ),
+      package: package,
+      signature: signature!,
+      publisher: PublisherDescriptor.fromKey(key!.publicKey),
+    );
+    final store = _FakeStore(candidate);
+    addTearDown(store.close);
+    await store.installOrUpdate(candidate, userApproved: true);
+    final state = _StoreState(store);
+    addTearDown(state.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: state,
+        child: const MaterialApp(home: HomePage()),
+      ),
+    );
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    expect(find.text('演示'), findsOneWidget);
+    await tester.tap(find.text('演示'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(state.browsing.tabId, 'demo-nav');
+    expect(find.text('演示导航插件'), findsNothing);
+    await tester.runAsync(() => store.setEnabled('org.demo.nav', false));
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.text('演示'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

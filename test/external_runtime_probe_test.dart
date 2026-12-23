@@ -294,7 +294,7 @@ void main() {
       expect(
         () => ExternalPluginManifest.parse({
           ...readFixture('manifest.json'),
-          'schemaVersion': 2,
+          'schemaVersion': 3,
         }),
         failsWith('MANIFEST_SCHEMA_UNSUPPORTED'),
       );

@@ -7,12 +7,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../plugins/app_plugins.dart';
+import '../plugins/marketplace/plugin_store_service.dart';
 import '../plugins/plugin_kernel.dart';
 import '../plugins/ui_contracts.dart';
 import 'settings_page.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
 import 'breakpoints.dart';
+import 'external_plugin_page.dart';
 import 'immersive.dart';
 import 'widgets/ambient_background.dart';
 import 'widgets/glass.dart';
@@ -32,6 +34,10 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
+  PluginStoreService? _externalStore;
+  List<NavTabContribution> _externalTabs = const [];
+  int _externalLoadGeneration = 0;
+
   static final NavTabContribution _settingsTab = NavTabContribution(
     id: kSettingsTabId,
     label: '设置',
@@ -51,7 +57,85 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _bindExternalStore();
+  }
+
+  void _bindExternalStore() {
+    final next = context.read<AppState>().pluginStore;
+    if (identical(next, _externalStore)) return;
+    _externalStore?.revision.removeListener(_onExternalPluginsChanged);
+    _externalStore = next;
+    _externalStore?.revision.addListener(_onExternalPluginsChanged);
+    _refreshExternalTabs();
+  }
+
+  void _onExternalPluginsChanged() {
+    if (mounted) _refreshExternalTabs();
+  }
+
+  Future<void> _refreshExternalTabs() async {
+    final store = _externalStore;
+    final generation = ++_externalLoadGeneration;
+    if (store == null) {
+      if (mounted) setState(() => _externalTabs = const []);
+      return;
+    }
+    final tabs = <NavTabContribution>[];
+    try {
+      final installed = await store.listInstalled();
+      for (final item in installed.where((item) => item.enabled)) {
+        try {
+          final plugin = await store.describeInstalled(item.pluginId);
+          for (final c in plugin.manifest.contributes) {
+            if (c.slot != 'ui.navTab' || c.id == null || c.label == null) {
+              continue;
+            }
+            tabs.add(
+              NavTabContribution(
+                id: c.id!,
+                label: c.label!,
+                icon: _externalNavIcon(c.icon, false),
+                activeIcon: _externalNavIcon(c.icon, true),
+                order: c.order ?? 100,
+                showAppBar: false,
+                useTopSafeArea: true,
+                builder: (_) => ExternalPluginPage(
+                  pluginId: item.pluginId,
+                  viewId: c.view,
+                  store: store,
+                ),
+              ),
+            );
+          }
+        } catch (_) {
+          // 单个损坏/不兼容插件不阻塞其他外部导航贡献。
+        }
+      }
+    } catch (_) {
+      // 插件存储不可用时只隐藏外部标签。
+    }
+    if (!mounted || generation != _externalLoadGeneration) return;
+    setState(() => _externalTabs = List.unmodifiable(tabs));
+  }
+
+  IconData _externalNavIcon(String? token, bool active) => switch (token) {
+    'school' => active ? Icons.school_rounded : Icons.school_outlined,
+    'grid' || 'apps' => active ? Icons.widgets_rounded : Icons.widgets_outlined,
+    'chart' ||
+    'insights' => active ? Icons.insights_rounded : Icons.insights_outlined,
+    'calendar' =>
+      active ? Icons.calendar_month_rounded : Icons.calendar_month_outlined,
+    'sync' => Icons.sync_rounded,
+    'star' => active ? Icons.star_rounded : Icons.star_outline_rounded,
+    'home' => active ? Icons.home_rounded : Icons.home_outlined,
+    _ => active ? Icons.extension_rounded : Icons.extension_outlined,
+  };
+
+  @override
   void dispose() {
+    _externalStore?.revision.removeListener(_onExternalPluginsChanged);
     appPlugins.removeListener(_onPluginsChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -64,11 +148,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   /// 业务页面完全由导航槽位决定；宿主仅保留设置壳并置于末位。
   List<NavTabContribution> _availableTabs() {
     final contributed =
-        appPlugins.slot<NavTabContribution>(Slots.navTab).toList()
-          ..sort((a, b) {
-            final byOrder = a.order.compareTo(b.order);
-            return byOrder != 0 ? byOrder : a.id.compareTo(b.id);
-          });
+        <NavTabContribution>[
+          ...appPlugins.slot<NavTabContribution>(Slots.navTab),
+          ..._externalTabs,
+        ]..sort((a, b) {
+          final byOrder = a.order.compareTo(b.order);
+          return byOrder != 0 ? byOrder : a.id.compareTo(b.id);
+        });
     final tabs = <NavTabContribution>[];
     final seen = <String>{kSettingsTabId};
     for (final tab in contributed) {
