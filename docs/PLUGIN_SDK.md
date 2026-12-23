@@ -305,3 +305,10 @@ dart run tool/plugin_sdk.dart help
 - 数据快照 `grades` 记录新增 `scoreDisplay`（`scoreText ?? score?.toString() ?? '--'`），与 v5.1.1 成绩行分数文本一致。
 - 校务插件 `cn.swust.campus-v2` 0.1.14（插件仓库提交 `85764a8`）：`refreshAcademics` 用 `filter_list` 生成 `failedGrades`；`onlyFailed` toggle 在两套成绩列表间切换（只看不及格 / 显示全部）；成绩行模板改为「课程名 + 性质 · 学分 · 绩点」左栏与大号分数右栏。
 - 验收记录：[v2-0.1.14.md](acceptance/v2-0.1.14.md)。
+
+### styledText 颜色绑定与成绩行色调（2026-12-24，A2 细化）
+
+- v2 `styledText.color` 除色调名外，支持绑定变量：`"color": {"field": "scoreTone"}`；渲染时先取 collection 行字段、再取页面数据，取值映射到宿主色调（success/warning/danger/accent/neutral/warm 等）。
+- 成绩快照 `grades` 记录新增 `scoreTone`（不及格 danger、有分数时 ≥85 success、≥70 accent、其余 warning、无分数 onSurface）与 `metaLine`（`性质 · 学分 · 绩点`，绩点为空时不拼接）。
+- 校务插件 `cn.swust.campus-v2` 0.1.15（插件仓库提交 `916b542`）：成绩行分数按 `scoreTone` 着色，副标题改绑 `metaLine`。
+- 验收记录：[v2-0.1.15.md](acceptance/v2-0.1.15.md)。

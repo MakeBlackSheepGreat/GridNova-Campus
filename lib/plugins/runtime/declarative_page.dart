@@ -300,7 +300,16 @@ class _DeclarativePageState extends State<DeclarativePage> {
     }
     if (node is V2TextSpec) {
       final scheme = Theme.of(context).colorScheme;
-      final color = _toneColor(context, node.color, text: true);
+      var colorName = node.color;
+      final colorField = node.colorField;
+      if (colorField != null) {
+        final rawValue = row != null && row[colorField] != null
+            ? row[colorField]
+            : widget.data[colorField];
+        final value = (rawValue ?? '').toString().trim();
+        if (value.isNotEmpty) colorName = value;
+      }
+      final color = _toneColor(context, colorName, text: true);
       final size = switch (node.style) {
         'display' => 34.0,
         'headline' => 26.0,

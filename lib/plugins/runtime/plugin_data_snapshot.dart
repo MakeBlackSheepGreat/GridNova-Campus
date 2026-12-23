@@ -97,6 +97,20 @@ Map<String, Object?> _grade(GradeRecord g) => {
   'score': g.score,
   'scoreText': g.scoreText,
 'scoreDisplay': g.scoreText ?? g.score?.toString() ?? '--',
+  'scoreTone': !g.passed
+      ? 'danger'
+      : g.score == null
+      ? 'onSurface'
+      : g.score! >= 85
+      ? 'success'
+      : g.score! >= 70
+      ? 'accent'
+      : 'warning',
+  'metaLine': [
+    if ((g.courseType ?? '').isNotEmpty) g.courseType!,
+    if (g.credit != null) '${g.credit} 学分',
+    if (g.gradePoint != null) '绩点 ${g.gradePoint}',
+  ].join(' · '),
   'credit': g.credit,
   'gradePoint': g.gradePoint,
   'courseType': g.courseType,

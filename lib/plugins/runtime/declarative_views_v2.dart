@@ -34,11 +34,13 @@ class V2TextSpec extends ViewNode {
     this.value, {
     this.style = 'body',
     this.color = 'onSurface',
+    this.colorField,
     this.align = 'start',
   });
   final ValueRef value;
   final String style;
   final String color;
+  final String? colorField;
   final String align;
 }
 
@@ -328,8 +330,19 @@ ViewNode _parseV2Node(
     case 'styledText':
       _keys(node, const {'type', 'value', 'style', 'color', 'align'}, path);
       final style = _textOr(node['style'], 'body', '$path.style');
-      final color = _textOr(node['color'], 'onSurface', '$path.color');
       final align = _textOr(node['align'], 'start', '$path.align');
+      var color = 'onSurface';
+      String? colorField;
+      final rawColor = node['color'];
+      if (rawColor is Map) {
+        final ref = _valueRef(rawColor, '$path.color', required: true)!;
+        if (ref.field == null) {
+          throw PluginFailure('VIEW_INVALID', '$path.color 仅支持 {field: …}');
+        }
+        colorField = ref.field;
+      } else {
+        color = _textOr(rawColor, 'onSurface', '$path.color');
+      }
       if (!_v2TextStyles.contains(style)) {
         throw PluginFailure('VIEW_INVALID', '$path.style 无效');
       }
@@ -343,6 +356,7 @@ ViewNode _parseV2Node(
         _valueRef(node['value'], '$path.value', required: true)!,
         style: style,
         color: color,
+        colorField: colorField,
         align: align,
       );
     case 'metric':

@@ -30,5 +30,7 @@ void main() {
     expect(snapshot['numericGradeCount'], 0);
     expect(snapshot['analysisSummary'], isA<String>());
     expect(snapshot['bucket90Text'], contains('0'));
+    expect(snapshot['semesterCount'], 0);
+    expect(snapshot['semesters'], isA<List<Object?>>());
   });
 }

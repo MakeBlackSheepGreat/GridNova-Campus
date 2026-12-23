@@ -266,4 +266,24 @@ void main() {
     expect(find.text('成绩明细已隐藏'), findsOneWidget);
     expect(find.text('成绩明细 13'), findsNothing);
   });
+
+  testWidgets('v2 styledText 的 color 支持绑定变量', (tester) async {
+    final doc = _doc({
+      'type': 'styledText',
+      'value': '92.0',
+      'style': 'title',
+      'color': {'field': 'scoreTone'},
+    });
+    final page = DeclarativeViews.parse(doc).page('home')!;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeclarativePage(
+          definition: page,
+          data: const {'scoreTone': 'success'},
+        ),
+      ),
+    );
+    final text = tester.widget<Text>(find.text('92.0'));
+    expect(text.style?.color, const Color(0xFF237A52));
+  });
 }

@@ -93,5 +93,6 @@
 第 4 切片：页面 `onLoad` 动作、`when` 的 `var/varEquals` 条件、`grade_stats` 的 `simGpa/simCredits` 输出；插件 0.1.12 已接入并在模拟器验收（成绩总览、分布/趋势、试算弹窗）。
 第 5 切片（A2/A3）：v2 新增 `toggle` 节点与 `when toggle` 条件；插件 0.1.13 隐藏成绩开关、考试分段接 `exam_overview`（最近一场卡 + 三组列表）、试算弹窗结果区门控；模拟器验收见 [v2-0.1.13.md](../acceptance/v2-0.1.13.md)。
 第 6 切片（A2）：v2 新增 `filter_list` 动作与快照 `scoreDisplay`；插件 0.1.14 只看不及格开关与 v5.1.1 风格成绩行卡片；验收见 [v2-0.1.14.md](../acceptance/v2-0.1.14.md)。
+第 7 切片（A2）：`styledText.color` 支持变量绑定；快照新增 `scoreTone`、`metaLine`；插件 0.1.15 分数区间着色与绩点空值收敛；验收见 [v2-0.1.15.md](../acceptance/v2-0.1.15.md)。
 
 其余 D-05..D-09、D-11、D-26、D-30..D-42 仍待实现，按第 6 节顺序推进。
