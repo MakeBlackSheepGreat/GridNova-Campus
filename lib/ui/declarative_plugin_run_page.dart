@@ -2,6 +2,7 @@
 /// 验证码图片对话框，先生成写回预览，再由用户显式确认提交。
 library;
 
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -14,6 +15,7 @@ import '../plugins/runtime/external_plugin.dart';
 import '../plugins/runtime/host_broker.dart';
 import '../plugins/runtime/io_session_network_transport.dart';
 import '../plugins/runtime/plugin_manifest.dart';
+import '../plugins/runtime/plugin_storage.dart';
 import 'state/app_state.dart';
 
 class DeclarativePluginRunPage extends StatefulWidget {
@@ -49,6 +51,7 @@ class _DeclarativePluginRunPageState extends State<DeclarativePluginRunPage> {
   String? _loadError;
   String? _error;
   String? _result;
+  PluginStorage? _storage;
 
   @override
   void didChangeDependencies() {
@@ -184,6 +187,12 @@ class _DeclarativePluginRunPageState extends State<DeclarativePluginRunPage> {
       _preview = null;
     });
     try {
+      final dataDir = context.read<AppState>().dataDir;
+      final storage = _storage ??= dataDir == null
+          ? MemoryPluginStorage()
+          : FilePluginStorage(
+              Directory('${dataDir.path}${Platform.pathSeparator}plugin_state'),
+            );
       final runner = DeclarativePluginRunner(
         plugin: plugin,
         state: context.read<AppState>(),
@@ -191,6 +200,7 @@ class _DeclarativePluginRunPageState extends State<DeclarativePluginRunPage> {
         grant: _grant!,
         prompts: _collectPrompts,
         captcha: _collectCaptcha,
+        storage: storage,
       );
       final preview = await runner.run();
       if (!mounted) return;

@@ -139,3 +139,8 @@ dart run tool/plugin_sdk.dart help
 - 点击设置行通过 `ExternalPluginPage(viewId: ...)` 渲染插件 v2 视图；插件停用/卸载后条目消失。
 - 没有 settings.entry 的旧式插件继续回退到单行插件入口（运行同步/打开插件页面）。
 - 测试：外部插件设置入口出现、显示版本与插件名、点击进入 ExternalPluginPage。
+
+### 运行时 v2 第五切片续：同步运行器共享插件存储（2026-12-23）
+
+- `DeclarativePluginRunner` 新增可选 `PluginStorage` 并注入 HostBroker；`DeclarativePluginRunPage` 使用应用数据目录的 `plugin_state` 文件存储（测试回退内存实现）。
+- 因此同步/登录 flow 与 v2 页面动作读写同一插件隔离命名空间，后续可保存会话索引、上次同步时间、增量游标等状态。

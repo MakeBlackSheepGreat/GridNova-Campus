@@ -8,6 +8,7 @@ import 'declarative_import.dart';
 import 'external_plugin.dart';
 import 'host_broker.dart';
 import 'plugin_manifest.dart';
+import 'plugin_storage.dart';
 
 class DeclarativeRunPreview {
   DeclarativeRunPreview._({
@@ -32,6 +33,7 @@ class DeclarativePluginRunner {
     required this.prompts,
     this.captcha,
     this.slot = 'source.adapter',
+    this.storage,
   });
 
   final ExternalPlugin plugin;
@@ -41,6 +43,7 @@ class DeclarativePluginRunner {
   final PromptHandler prompts;
   final CaptchaHandler? captcha;
   final String slot;
+  final PluginStorage? storage;
   DeclarativeRunPreview? _pending;
 
   DeclarativeRunPreview? get pending => _pending;
@@ -51,6 +54,7 @@ class DeclarativePluginRunner {
     final broker = HostBroker(
       transport: transport,
       grants: {plugin.manifest.id: grant},
+      storage: storage,
     );
     final page = await plugin.runContribution(
       slot: slot,
