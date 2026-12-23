@@ -231,3 +231,7 @@ dart run tool/plugin_sdk.dart help
 
 - 新 settings.entry「登录与同步」贡献，打开 auth 页面；manifest 增加 network.request 源 https://cas.swust.edu.cn / https://jwxt.swust.edu.cn。
 - 复用已有实验 flow loginAndTimetable：CAS 密码登录 + 指定学期课表抓取（不含验证码/成绩/考试/培养方案/写回）；auth 页按钮执行动作，动态 prompt 收集账号密码与学期输入，结果仅在页面预览 courses/sessions collection；明确尚未写回保险库。未真实账号验收。摘要 5410db54...。
+
+### v2 when/routes 回归测试（2026-12-23）
+
+- 新增 test/declarative_when_route_test.dart：验证 segmented 选中下标驱动 when 子树真实切换成绩/考试视图；验证 routes 可解析动作到目标页面且与 actions flow 映射保持独立。
