@@ -35,8 +35,8 @@ test（analyze + test + 凭证扫描）
 使用带后缀的标签即可触发完整打包和预发布，例如：
 
 ```bash
-git tag -a v5.2.0-pre.4 -m "v5.2.0-pre.4 test prerelease"
-git push origin v5.2.0-pre.4
+git tag -a v5.2.0-pre.5 -m "v5.2.0-pre.5 test prerelease"
+git push origin v5.2.0-pre.5
 ```
 
 - 标签名含 `-` 时，GitHub Release 使用 `--prerelease`，AtomGit 镜像同样以 `--prerelease` 创建/编辑发行版。
@@ -230,9 +230,10 @@ flutter build ios --release --no-codesign
 
 ## 已知限制
 
-**Flutter 版本钉死在 3.41.5**。工作流里写的是固定版本而不是 `stable`，
+**Flutter 版本钉死在 3.44.9（Dart 3.12.2）**。工作流里写的是固定版本而不是 `stable`，
 因为 Flutter 的小版本升级偶尔会引入破坏性变更，锁住版本能让构建可复现。
-升级时改 `env.FLUTTER_VERSION`，同时更新本机 SDK。
+升级时改 `env.FLUTTER_VERSION`，同时更新本机 SDK。`webview_flutter_windows 1.3.2`
+要求 Dart >= 3.12.0，因此旧的 3.41.5 / Dart 3.11.3 已不再满足依赖约束。
 
 **Linux 构建需要系统依赖**。工作流里装了 `libgtk-3-dev`、`libsecret-1-dev`
 等七个包，少一个就会在 CMake 阶段失败。其中 `libsecret-1-dev` 是

@@ -7,7 +7,7 @@
 原生课表 · 内置 AI Agent · 声明式插件市场 · 本地加密优先 · 多平台
 
 [![Release](https://img.shields.io/github/v/release/MakeBlackSheepGreat/GridNova-Campus?style=flat-square&color=4C8DFF)](https://github.com/MakeBlackSheepGreat/GridNova-Campus/releases)
-[![Flutter](https://img.shields.io/badge/Flutter-3.41.5-02569B?style=flat-square&logo=flutter)](https://flutter.dev)
+[![Flutter](https://img.shields.io/badge/Flutter-3.44.9-02569B?style=flat-square&logo=flutter)](https://flutter.dev)
 [![License](https://img.shields.io/badge/License-MIT-3FCF8E?style=flat-square)](LICENSE)
 [![Release Actions](https://github.com/MakeBlackSheepGreat/GridNova-Campus/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/MakeBlackSheepGreat/GridNova-Campus/actions/workflows/release.yml)
 

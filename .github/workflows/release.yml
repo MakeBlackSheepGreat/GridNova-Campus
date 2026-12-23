@@ -38,7 +38,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FLUTTER_VERSION: '3.41.5'
+  # 3.44.9 / Dart 3.12.2：webview_flutter_windows 1.3.2 要求 Dart >= 3.12.0。
+  FLUTTER_VERSION: '3.44.9'
   # 区分正式版和开发构建。
   #
   # 产物名区分「正式版」和「开发构建」，但**不动 APK 内部的版本号**。
