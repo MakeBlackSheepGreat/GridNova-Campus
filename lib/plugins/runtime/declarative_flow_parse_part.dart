@@ -857,11 +857,8 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
       }
       final saveName = _variableName(json, 'saveAs', 'storage_read');
       final defaultRaw = json['default'];
-      if (defaultRaw != null &&
-          defaultRaw is! String &&
-          defaultRaw is! num &&
-          defaultRaw is! bool) {
-        throw const PluginFailure('FLOW_INVALID', 'storage_read.default 须为标量');
+      if (defaultRaw != null) {
+        _validateTemplateValue(defaultRaw, 'storage_read.default');
       }
       return _StorageReadStep(id, keyRaw, saveName, defaultRaw);
     case 'storage_write':

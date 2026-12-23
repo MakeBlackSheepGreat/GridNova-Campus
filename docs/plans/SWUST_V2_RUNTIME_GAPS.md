@@ -19,7 +19,7 @@
 | D-04 | 月历组件 | 月份标题、周首、日格、日期标记（上课/放假）、上一月/下一月、日期点击回调 | A5 |
 | D-05 | 行卡片与标签组件 | 成绩行（分数/绩点/学分/性质标签）、课程瓦片、考试卡、链接卡、班车卡、电话/设施卡；样式 token（配色/圆角/字号/间距）由插件传入，复用 v5.1.1 取值 | A2–A7 |
 | D-06 | 分组标题与计数 | `SectionLabel` 等价物：标题 + 数量 + 可选徽标；确认现有 `collapsible` 可否复用 | A3/A5/A6 |
-| D-07 | 拖拽管理列表 | 拖动排序、固定/取消固定、显示/隐藏、恢复默认、保存与失败提示 | A6 |
+| D-07 | 拖拽管理列表 | 拖动排序、固定/取消固定、显示/隐藏、恢复默认、保存与失败提示（`manage` + `managedSections` + 插件 `storage.plugin` 已落地 0.1.22） | A6 |
 | D-08 | 选择器组件 | 范围/学期下拉、类型菜单、排序菜单、分段内二级筛选 | A2/A3/A4 |
 | D-09 | 日期与时段选择 | 复习任务日期、时段（开始/结束）、冲突提示 | A3 |
 | D-10 | 外链打开动作 | 系统浏览器打开、失败返回状态（不弹原生错误） | A6/A7 |
@@ -99,5 +99,6 @@
 第 10 切片（A5 校历）：`semester_overview` / `holiday_overview` 动作、快照 `activeSemesterId`、`calendar` 节点今日高亮、`when var` 行内取值；插件 0.1.18/0.1.19 重做校历页（学期列表、查看跳月、月历、放假安排、我的日程）；验收见 [v2-0.1.19.md](../acceptance/v2-0.1.19.md)。
 第 11 切片（A6 综合页）：v2 根列自动滚动（SingleChildScrollView）；插件 0.1.20 综合页对齐（外链、班车、电话、服务、特色培养）与班车时刻页；验收见 [v2-0.1.20.md](../acceptance/v2-0.1.20.md)。
 第 12 切片（A7 创新班）：`collection` 新增 `header` 统计区、`groupField` 分组（组内保持原序、组间按数量降序同数按组名升序）、`groupCountTemplate`、`searchFields` 多字段搜索与 `{{count}}/{{groups}}/{{query}}` 模板；`tap` 行点击节点（`seed` 携带行字段到带参 route）；`paragraphs` 段落节点（小标题竖条）；`icon`/`padding`/`styledText.maxLines`/`panel.paddingLeft|radius`/`tone: card|muted`；`PageDefinition.titleRef` 支持 `{{变量}}` 动态标题与 `titleSize`，AppBar 背景随页面底色；`link` 新增 `variant: card|button`、`subtitle`、`icon`、`reportFailure`（静默失败）。插件 0.1.21 迁移 25 班完整数据并重做创新班列表/详情；验收见 [v2-0.1.21-innovation.md](../acceptance/v2-0.1.21-innovation.md)。
+第 13 切片（A6 管理）：v2 新增 `manage`（管理按钮 + 可重排/固定/显隐/恢复默认的对话框，保存时以 `orderField`/`pinnedField`/`hiddenField` 作为种子传给插件 flow）与 `managedSections`（按顺序/固定优先/隐藏渲染声明式区块）；`storage_read.default` 支持 JSON 值；新增 `small`/`bannerTitle` 文本样式与一批通用图标名。插件 0.1.22 的 `refreshHub`/`saveHub` 通过 `storage.plugin` 保存 `hub_order`/`hub_pinned`/`hub_hidden`，综合页区块改为动态渲染；验收见 [v2-0.1.22-hub-manage.md](../acceptance/v2-0.1.22-hub-manage.md)。
 
-其余 D-05..D-09、D-11、D-26、D-30..D-42 仍待实现，按第 6 节顺序推进。
+其余 D-05、D-06、D-08、D-09、D-11、D-26、D-30..D-42 仍待实现，按第 6 节顺序推进；D-07 已完成首版。

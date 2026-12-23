@@ -155,6 +155,28 @@ class _DeclarativePageState extends State<DeclarativePage> {
     );
   }
 
+  Future<void> _openManage(V2ManageSpec spec) async {
+    final defaultIds = [for (final item in spec.items) item.id];
+    final labels = {for (final item in spec.items) item.id: item.label};
+    final seed = await showDialog<Map<String, Object?>>(
+      context: context,
+      builder: (_) => _V2ManageDialog(
+        spec: spec,
+        initialOrder: _v2OrderedIds(defaultIds, widget.data[spec.orderField]),
+        initialPinned: _v2StringList(widget.data[spec.pinnedField]).toSet(),
+        initialHidden: _v2StringList(widget.data[spec.hiddenField]).toSet(),
+        labels: labels,
+      ),
+    );
+    if (seed == null || !mounted) return;
+    final seeded = widget.onSeededAction;
+    if (seeded != null) {
+      await seeded(spec.action, seed);
+    } else {
+      widget.onAction?.call(spec.action);
+    }
+  }
+
   Future<void> _openV2Sheet(V2SheetSpec spec) async {
     await showModalBottomSheet<void>(
       context: context,
@@ -378,11 +400,14 @@ class _DeclarativePageState extends State<DeclarativePage> {
         'label' => 13.5,
         'meta' => 11.0,
         'tiny' => 10.5,
+        'small' => 11.0,
+        'bannerTitle' => 12.0,
         _ => 14.0,
       };
       final weight = switch (node.style) {
         'display' || 'headline' || 'title' => FontWeight.w700,
-        'subtitle' || 'cardTitle' || 'meta' => FontWeight.w600,
+        'subtitle' || 'cardTitle' || 'meta' || 'bannerTitle' =>
+          FontWeight.w600,
         _ => FontWeight.w400,
       };
       return Text(
@@ -398,6 +423,8 @@ class _DeclarativePageState extends State<DeclarativePage> {
           height: switch (node.style) {
             'cardTitle' => 1.35,
             'tiny' => 1.5,
+            'small' => 1.65,
+            'bannerTitle' => 1.35,
             _ => 1.35,
           },
           color: color == scheme.onSurface ? null : color,
@@ -1224,6 +1251,48 @@ class _DeclarativePageState extends State<DeclarativePage> {
         ),
       );
     }
+    if (node is V2ManageSpec) {
+      return Align(
+        alignment: Alignment.centerRight,
+        child: TextButton.icon(
+          onPressed: () => _openManage(node),
+          icon: const Icon(Icons.tune_rounded, size: 17),
+          label: Text(node.label),
+        ),
+      );
+    }
+    if (node is V2ManagedSectionsSpec) {
+      final defaultIds = [for (final item in node.items) item.id];
+      final ordered = _v2VisibleSectionOrder(
+        defaultIds,
+        widget.data[node.orderField],
+        widget.data[node.pinnedField],
+      );
+      final hidden = _v2StringList(widget.data[node.hiddenField]).toSet();
+      final byId = {for (final item in node.items) item.id: item};
+      final visible = <Widget>[];
+      for (final id in ordered) {
+        if (hidden.contains(id)) continue;
+        final section = byId[id];
+        if (section == null) continue;
+        final children = <Widget>[
+          for (final child in section.children) _build(child, row),
+        ];
+        visible.add(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _V2ManagedSectionHeader(
+                title: section.title,
+                icon: section.icon,
+              ),
+              if (children.isNotEmpty) _gapColumn(children, 12),
+            ],
+          ),
+        );
+      }
+      return _gapColumn(visible, 8);
+    }
     if (node is V2TapSpec) {
       final seeded = widget.onSeededAction;
       final onTap = seeded != null
@@ -1599,6 +1668,7 @@ class _V2DialogHostState extends State<_V2DialogHost> {
       for (final entry in _controllers.entries) entry.key: entry.value.text,
     };
     return AlertDialog(
+      backgroundColor: _v2DialogBackground(context),
       title: spec.title == null ? null : Text(widget.resolveText(spec.title!)),
       content: SingleChildScrollView(
         child: Column(
@@ -1640,23 +1710,294 @@ class _V2DialogHostState extends State<_V2DialogHost> {
 }
 
 IconData _v2IconData(String name) => switch (name) {
+  'apps' => Icons.apps_outlined,
+  'autoAwesome' => Icons.auto_awesome_outlined,
+  'call' || 'callOutlined' => Icons.call_outlined,
   'chevronRight' => Icons.chevron_right_rounded,
   'close' => Icons.close_rounded,
   'description' => Icons.description_outlined,
   'descriptionOutlined' => Icons.description_outlined,
+  'directionsBus' || 'directionsBusOutlined' => Icons.directions_bus_outlined,
+  'dragHandle' => Icons.drag_handle_rounded,
   'event' => Icons.event_outlined,
+  'eventNote' => Icons.event_note_outlined,
+  'expandMore' => Icons.expand_more_rounded,
   'groups' => Icons.groups_2_outlined,
+  'historyEdu' => Icons.history_edu_outlined,
+  'info' => Icons.info_outline_rounded,
   'link' => Icons.link_rounded,
+  'locationOn' || 'locationOnOutlined' => Icons.location_on_outlined,
+  'localHospital' => Icons.local_hospital_outlined,
   'localPhone' => Icons.local_phone_outlined,
   'menuBook' => Icons.menu_book_outlined,
   'openInNew' => Icons.open_in_new_rounded,
   'phone' => Icons.phone_outlined,
   'place' => Icons.place_outlined,
+  'pushPin' => Icons.push_pin,
+  'pushPinOutlined' => Icons.push_pin_outlined,
   'schedule' => Icons.schedule_outlined,
   'school' => Icons.school_outlined,
+  'science' => Icons.science_outlined,
   'search' => Icons.search_rounded,
+  'tune' => Icons.tune_rounded,
+  'visibility' => Icons.visibility_outlined,
+  'visibilityOff' => Icons.visibility_off_outlined,
+  'wifiOff' => Icons.wifi_off_rounded,
   _ => Icons.circle_outlined,
 };
+
+Color _v2DialogBackground(BuildContext context) {
+  final theme = Theme.of(context);
+  if (theme.brightness == Brightness.dark) {
+    return theme.colorScheme.surfaceContainerHighest;
+  }
+  return Color.alphaBlend(
+    theme.colorScheme.onSurface.withValues(alpha: 0.22),
+    theme.colorScheme.surface,
+  );
+}
+
+List<String> _v2StringList(Object? raw) {
+  if (raw is List) {
+    return [
+      for (final item in raw)
+        if (item != null && item.toString().trim().isNotEmpty)
+          item.toString().trim(),
+    ];
+  }
+  if (raw is String) {
+    return [
+      for (final item in raw.split(','))
+        if (item.trim().isNotEmpty) item.trim(),
+    ];
+  }
+  return const [];
+}
+
+List<String> _v2OrderedIds(List<String> defaultIds, Object? rawOrder) {
+  final known = defaultIds.toSet();
+  final ordered = <String>[];
+  for (final id in _v2StringList(rawOrder)) {
+    if (known.contains(id) && !ordered.contains(id)) ordered.add(id);
+  }
+  for (final id in defaultIds) {
+    if (!ordered.contains(id)) ordered.add(id);
+  }
+  return ordered;
+}
+
+List<String> _v2VisibleSectionOrder(
+  List<String> defaultIds,
+  Object? rawOrder,
+  Object? rawPinned,
+) {
+  final ordered = _v2OrderedIds(defaultIds, rawOrder);
+  final pinned = _v2StringList(rawPinned).toSet();
+  return [
+    ...ordered.where(pinned.contains),
+    ...ordered.where((id) => !pinned.contains(id)),
+  ];
+}
+
+class _V2ManagedSectionHeader extends StatelessWidget {
+  const _V2ManagedSectionHeader({required this.title, required this.icon});
+  final String title;
+  final String icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final muted = scheme.onSurfaceVariant.withValues(alpha: 0.72);
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 10),
+      child: Row(
+        children: [
+          Icon(_v2IconData(icon), size: 14, color: muted),
+          const SizedBox(width: 6),
+          Text(
+            title,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.4,
+              color: muted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _V2ManageDialog extends StatefulWidget {
+  const _V2ManageDialog({
+    required this.spec,
+    required this.initialOrder,
+    required this.initialPinned,
+    required this.initialHidden,
+    required this.labels,
+  });
+
+  final V2ManageSpec spec;
+  final List<String> initialOrder;
+  final Set<String> initialPinned;
+  final Set<String> initialHidden;
+  final Map<String, String> labels;
+
+  @override
+  State<_V2ManageDialog> createState() => _V2ManageDialogState();
+}
+
+class _V2ManageDialogState extends State<_V2ManageDialog> {
+  late List<String> _order;
+  late Set<String> _pinned;
+  late Set<String> _hidden;
+
+  @override
+  void initState() {
+    super.initState();
+    _order = List.of(widget.initialOrder);
+    _pinned = Set.of(widget.initialPinned);
+    _hidden = Set.of(widget.initialHidden);
+  }
+
+  void _reset() {
+    setState(() {
+      _order = [for (final item in widget.spec.items) item.id];
+      _pinned = <String>{};
+      _hidden = <String>{};
+    });
+  }
+
+  void _save() {
+    Navigator.of(context).pop(<String, Object?>{
+      widget.spec.orderField: List<String>.from(_order),
+      widget.spec.pinnedField: [
+        for (final id in _order)
+          if (_pinned.contains(id)) id,
+      ],
+      widget.spec.hiddenField: [
+        for (final id in _order)
+          if (_hidden.contains(id)) id,
+      ],
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final muted = scheme.onSurfaceVariant.withValues(alpha: 0.72);
+    return AlertDialog(
+      backgroundColor: _v2DialogBackground(context),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      titlePadding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+      title: Text(widget.spec.title),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+      actionsPadding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
+      content: SizedBox(
+        width: 420,
+        height: 310,
+        child: ReorderableListView.builder(
+          header: Padding(
+            padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
+            child: Text(
+              widget.spec.hint,
+              style: TextStyle(fontSize: 12.5, color: muted),
+            ),
+          ),
+          buildDefaultDragHandles: false,
+          padding: EdgeInsets.zero,
+          itemCount: _order.length,
+          onReorderItem: (oldIndex, newIndex) {
+            setState(() {
+              final item = _order.removeAt(oldIndex);
+              _order.insert(newIndex, item);
+            });
+          },
+          itemBuilder: (context, index) {
+            final id = _order[index];
+            final label = widget.labels[id] ?? id;
+            final isPinned = _pinned.contains(id);
+            final isHidden = _hidden.contains(id);
+            return Column(
+              key: ValueKey('manage-$id'),
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Semantics(
+                      button: true,
+                      label: '拖动排序 $label',
+                      child: ReorderableDragStartListener(
+                        index: index,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 12,
+                          ),
+                          child: Icon(
+                            Icons.drag_handle_rounded,
+                            size: 20,
+                            color: muted,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        label,
+                        softWrap: true,
+                        style: const TextStyle(fontSize: 14, height: 1.35),
+                      ),
+                    ),
+                    IconButton(
+                      iconSize: 20,
+                      tooltip: isPinned ? '取消固定' : '固定',
+                      onPressed: () => setState(() {
+                        if (!_pinned.add(id)) _pinned.remove(id);
+                      }),
+                      icon: Icon(
+                        isPinned ? Icons.push_pin : Icons.push_pin_outlined,
+                        color: isPinned ? scheme.primary : muted,
+                      ),
+                    ),
+                    IconButton(
+                      iconSize: 20,
+                      tooltip: isHidden ? '显示入口' : '隐藏入口',
+                      onPressed: () => setState(() {
+                        if (!_hidden.add(id)) _hidden.remove(id);
+                      }),
+                      icon: Icon(
+                        isHidden
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                        color: isHidden ? muted : scheme.primary,
+                      ),
+                    ),
+                  ],
+                ),
+                if (index < _order.length - 1)
+                  Divider(
+                    height: 1,
+                    thickness: 0.5,
+                    color: scheme.outline,
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: _reset, child: const Text('恢复默认')),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('取消'),
+        ),
+        FilledButton(onPressed: _save, child: const Text('保存')),
+      ],
+    );
+  }
+}
 
 class _V2CollectionGroupHeader extends StatelessWidget {
   const _V2CollectionGroupHeader({

@@ -358,3 +358,10 @@ dart run tool/plugin_sdk.dart help
 - 页面 `title` 支持 `{{变量}}` 模板（`titleRef`）与 `titleSize`（12..28）；AppBar 背景跟随页面背景，`routes.back` 存在时 AppBar 返回按钮走页面内返回路由。
 - `link` 新增 `variant: button|card`、`subtitle`、`icon`、`reportFailure`（默认 true；false 时打开失败静默，不显示宿主错误提示）。卡片样式对齐 v5.1.1 招生简章入口。
 - 校务 0.1.21（插件仓库 `1c83cbf`）：`innovationData` flow 迁入 25 个班（14 个依托单位）的完整 name/host/summary/body/paragraphs 数据；创新班列表/搜索/分组/空态、招简卡、详情页与返回按 v5.1.1 实现；验收见 [v2-0.1.21-innovation.md](acceptance/v2-0.1.21-innovation.md)。全量 `flutter test --no-pub` 653/653。
+
+### 综合页管理与校务 0.1.22（2026-12-24，A6 剩余）
+
+- 新增 `manage` 节点：`label/title/hint/action/orderField/pinnedField/hiddenField/items[{id,label}]`；渲染右对齐「管理综合页」按钮并弹出 ReorderableListView 管理对话框（拖动排序、固定/取消固定、显示/隐藏、恢复默认、取消、保存）；保存时通过 `onSeededAction` 传入 `{orderField: [...], pinnedField: [...], hiddenField: [...]}` 三个列表种子。
+- 新增 `managedSections` 节点：`orderField/pinnedField/hiddenField/items[{id,title,icon,children}]`；按顺序字段渲染区块，固定项优先且保持顺序，隐藏项过滤，缺失项补齐；每个区块自动渲染带图标的标题。
+- `storage_read.default` 允许 JSON 标量/数组/对象（仍校验模板值）；`styledText` 新增 `small`、`bannerTitle` 样式；图标白名单补充 wifiOff/autoAwesome/directionsBus/call/locationOn/tune/pushPin/visibility 等通用名称；对话框使用与 v5.1.1 对齐的浅色 surface 叠色背景。
+- 校务 0.1.22（插件仓库 `7ccf975`）：综合页 `onLoad=refreshHub` 从插件存储读取 `hub_order`/`hub_pinned`/`hub_hidden`，`saveHub` 写入三键；页面改用 `managedSections`，新增右上管理按钮、warning 访问说明图标/文案、页尾公开信息说明；模拟器验证固定/隐藏/恢复默认/跨重启；验收见 [v2-0.1.22-hub-manage.md](acceptance/v2-0.1.22-hub-manage.md)。全量 `flutter test --no-pub` 657/657。

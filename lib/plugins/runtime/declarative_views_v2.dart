@@ -274,6 +274,59 @@ class V2TapSpec extends ViewNode {
   final double radius;
 }
 
+class V2ManageItemSpec {
+  const V2ManageItemSpec({required this.id, required this.label});
+  final String id;
+  final String label;
+}
+
+class V2ManageSpec extends ViewNode {
+  const V2ManageSpec({
+    required this.label,
+    required this.title,
+    required this.hint,
+    required this.action,
+    required this.orderField,
+    required this.pinnedField,
+    required this.hiddenField,
+    required this.items,
+  });
+  final String label;
+  final String title;
+  final String hint;
+  final String action;
+  final String orderField;
+  final String pinnedField;
+  final String hiddenField;
+  final List<V2ManageItemSpec> items;
+}
+
+class V2ManagedSectionSpec {
+  const V2ManagedSectionSpec({
+    required this.id,
+    required this.title,
+    required this.icon,
+    required this.children,
+  });
+  final String id;
+  final String title;
+  final String icon;
+  final List<ViewNode> children;
+}
+
+class V2ManagedSectionsSpec extends ViewNode {
+  const V2ManagedSectionsSpec({
+    required this.orderField,
+    required this.pinnedField,
+    required this.hiddenField,
+    required this.items,
+  });
+  final String orderField;
+  final String pinnedField;
+  final String hiddenField;
+  final List<V2ManagedSectionSpec> items;
+}
+
 const Set<String> _v2Tones = {
   'surface',
   'card',
@@ -297,24 +350,47 @@ const Set<String> _v2TextStyles = {
   'cardTitle',
   'meta',
   'tiny',
+  'small',
+  'bannerTitle',
 };
 const Set<String> _v2Alignments = {'start', 'center', 'end'};
 const Set<String> _v2IconNames = {
+  'apps',
+  'autoAwesome',
+  'call',
+  'callOutlined',
   'chevronRight',
   'close',
   'description',
   'descriptionOutlined',
+  'directionsBus',
+  'directionsBusOutlined',
+  'dragHandle',
   'event',
+  'eventNote',
+  'expandMore',
   'groups',
+  'historyEdu',
+  'info',
   'link',
+  'locationOn',
+  'locationOnOutlined',
+  'localHospital',
   'localPhone',
   'menuBook',
   'openInNew',
   'phone',
   'place',
+  'pushPin',
+  'pushPinOutlined',
   'schedule',
   'school',
+  'science',
   'search',
+  'tune',
+  'visibility',
+  'visibilityOff',
+  'wifiOff',
 };
 
 double _number(Object? raw, String path, {double? min, double? max}) {
@@ -880,6 +956,108 @@ ViewNode _parseV2Node(
             version,
           ),
         ),
+      );
+    case 'manage':
+      _keys(node, const {
+        'type',
+        'label',
+        'title',
+        'hint',
+        'action',
+        'orderField',
+        'pinnedField',
+        'hiddenField',
+        'items',
+      }, path);
+      String textField(String key, int max) {
+        final value = node[key];
+        if (value is! String || value.isEmpty || value.length > max) {
+          throw PluginFailure('VIEW_INVALID', '$path.$key 无效');
+        }
+        return value;
+      }
+      final rawItems = node['items'];
+      if (rawItems is! List || rawItems.isEmpty || rawItems.length > 32) {
+        throw PluginFailure('VIEW_INVALID', '$path.items 须为 1..32 项数组');
+      }
+      final items = <V2ManageItemSpec>[];
+      final itemIds = <String>{};
+      for (var i = 0; i < rawItems.length; i++) {
+        final itemPath = '$path.items[$i]';
+        final item = _obj(rawItems[i], itemPath);
+        _keys(item, const {'id', 'label'}, itemPath);
+        final id = _identifier(item['id'], '$itemPath.id');
+        final label = item['label'];
+        if (label is! String || label.isEmpty || label.length > 40) {
+          throw PluginFailure('VIEW_INVALID', '$itemPath.label 无效');
+        }
+        if (!itemIds.add(id)) {
+          throw PluginFailure('VIEW_INVALID', '$itemPath.id 重复');
+        }
+        items.add(V2ManageItemSpec(id: id, label: label));
+      }
+      return V2ManageSpec(
+        label: textField('label', 40),
+        title: textField('title', 60),
+        hint: textField('hint', 120),
+        action: _identifier(node['action'], '$path.action'),
+        orderField: _identifier(node['orderField'], '$path.orderField'),
+        pinnedField: _identifier(node['pinnedField'], '$path.pinnedField'),
+        hiddenField: _identifier(node['hiddenField'], '$path.hiddenField'),
+        items: List.unmodifiable(items),
+      );
+    case 'managedSections':
+      _keys(node, const {
+        'type',
+        'orderField',
+        'pinnedField',
+        'hiddenField',
+        'items',
+      }, path);
+      final rawItems = node['items'];
+      if (rawItems is! List || rawItems.isEmpty || rawItems.length > 32) {
+        throw PluginFailure('VIEW_INVALID', '$path.items 须为 1..32 项数组');
+      }
+      final items = <V2ManagedSectionSpec>[];
+      final sectionIds = <String>{};
+      for (var i = 0; i < rawItems.length; i++) {
+        final itemPath = '$path.items[$i]';
+        final item = _obj(rawItems[i], itemPath);
+        _keys(item, const {'id', 'title', 'icon', 'children'}, itemPath);
+        final id = _identifier(item['id'], '$itemPath.id');
+        if (!sectionIds.add(id)) {
+          throw PluginFailure('VIEW_INVALID', '$itemPath.id 重复');
+        }
+        final title = item['title'];
+        if (title is! String || title.isEmpty || title.length > 40) {
+          throw PluginFailure('VIEW_INVALID', '$itemPath.title 无效');
+        }
+        final icon = item['icon'];
+        if (icon is! String || !_v2IconNames.contains(icon)) {
+          throw PluginFailure('VIEW_INVALID', '$itemPath.icon 无效');
+        }
+        items.add(
+          V2ManagedSectionSpec(
+            id: id,
+            title: title,
+            icon: icon,
+            children: List.unmodifiable(
+              _v2Children(
+                item['children'],
+                '$itemPath.children',
+                depth + 1,
+                count,
+                version,
+              ),
+            ),
+          ),
+        );
+      }
+      return V2ManagedSectionsSpec(
+        orderField: _identifier(node['orderField'], '$path.orderField'),
+        pinnedField: _identifier(node['pinnedField'], '$path.pinnedField'),
+        hiddenField: _identifier(node['hiddenField'], '$path.hiddenField'),
+        items: List.unmodifiable(items),
       );
     case 'collection':
       _keys(node, const {
