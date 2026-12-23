@@ -49,6 +49,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
   Map<String, Object> _data = const {};
   PluginGrant? _grant;
   IoSessionNetworkTransport? _transport;
+  bool _ownsTransport = false;
   PluginStorage? _storage;
 
   @override
@@ -62,7 +63,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
 
   @override
   void dispose() {
-    _transport?.close();
+    if (_ownsTransport) _transport?.close();
     super.dispose();
   }
 
@@ -160,12 +161,18 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       _showMessage('该按钮尚未绑定插件动作');
       return;
     }
-    final dataDir = context.read<AppState>().dataDir;
+    final appState = context.read<AppState>();
+    final dataDir = appState.dataDir;
     setState(() => _busy = true);
     try {
       final grant = await _ensureGrant(plugin);
       if (grant == null) return;
-      final transport = _transport ??= IoSessionNetworkTransport();
+      final transport = _transport ??= widget.pluginOverride != null
+          ? (() {
+              _ownsTransport = true;
+              return IoSessionNetworkTransport();
+            })()
+          : appState.pluginSessionTransport;
       final storage = _storage ??=
           widget.storageOverride ??
           (dataDir == null

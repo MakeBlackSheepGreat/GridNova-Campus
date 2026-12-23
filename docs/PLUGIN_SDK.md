@@ -144,3 +144,9 @@ dart run tool/plugin_sdk.dart help
 
 - `DeclarativePluginRunner` 新增可选 `PluginStorage` 并注入 HostBroker；`DeclarativePluginRunPage` 使用应用数据目录的 `plugin_state` 文件存储（测试回退内存实现）。
 - 因此同步/登录 flow 与 v2 页面动作读写同一插件隔离命名空间，后续可保存会话索引、上次同步时间、增量游标等状态。
+
+### 运行时 v2 第六切片：应用级共享认证会话（2026-12-23）
+
+- `AppState.pluginSessionTransport` 在应用生命周期内复用同一个 `IoSessionNetworkTransport`；Cookie 仍由 HostBroker 以 `pluginId#session` 隔离在不同 Cookie 罐中。
+- `ExternalPluginPage`（外部 v2 页面动作）与 `DeclarativePluginRunPage`（同步运行）默认使用共享会话传输；测试注入 `pluginOverride`/`transportOverride` 时仍可隔离。
+- 效果：登录动作取得的宿主 Cookie 可在随后同步运行/其它插件页面中复用（同插件），页面销毁不再自动丢失登录态；应用 dispose 时关闭清理。跨重启持久化仍不在本切片范围。

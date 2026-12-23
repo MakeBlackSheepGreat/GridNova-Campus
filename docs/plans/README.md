@@ -265,4 +265,4 @@
 ## AI 时代课表基础体验改进路线图（2026-12-23）
 
 - 已建立 [AI_TIMETABLE_IMPROVEMENT.md](AI_TIMETABLE_IMPROVEMENT.md)：P0 统一 AI 主入口与模式披露；P1 预览/确认/撤销命令总线与操作历史；P2 课表 Copilot 上下文与规划能力；P3 清理幽灵原生插件、拆分 AppState/TimetablePage、核对三端平台能力。
-| 2026-12-23 | 运行时 v2：同步运行器接入插件存储 | DeclarativePluginRunner/DeclarativePluginRunPage 共享 plugin_state 文件存储；页面动作与同步运行可读写同一插件状态 | 登录/同步流程可持久化插件私有状态 |
+| 2026-12-23 | 运行时 v2 第六切片：共享认证会话传输 | AppState 持有应用级 IoSessionNetworkTransport；页面动作与同步运行页共用，Cookie 按插件 sessionKey 隔离；测试验证同一生命周期复用 | 登录页与同步页可共享登录态 |

@@ -69,9 +69,8 @@ class _DeclarativePluginRunPageState extends State<DeclarativePluginRunPage> {
   }
 
   Future<void> _load() async {
-    final store = widget.pluginOverride == null
-        ? context.read<AppState>().pluginStore
-        : null;
+    final appState = context.read<AppState>();
+    final store = widget.pluginOverride == null ? appState.pluginStore : null;
     // 避免在 didChangeDependencies/首帧构建期间同步 setState。
     await Future<void>.delayed(Duration.zero);
     try {
@@ -80,9 +79,15 @@ class _DeclarativePluginRunPageState extends State<DeclarativePluginRunPage> {
         if (store == null) throw StateError('plugin store unavailable');
         plugin = await store.loadActive(widget.pluginId);
       }
-      final transport = widget.transportOverride ?? IoSessionNetworkTransport();
-      if (widget.transportOverride == null) {
-        _ownedTransport = transport as IoSessionNetworkTransport;
+      final NetworkTransport transport;
+      if (widget.transportOverride != null) {
+        transport = widget.transportOverride!;
+      } else if (store != null) {
+        transport = appState.pluginSessionTransport;
+      } else {
+        final ioTransport = IoSessionNetworkTransport();
+        transport = ioTransport;
+        _ownedTransport = ioTransport;
       }
       if (!mounted) return;
       setState(() {
@@ -178,6 +183,7 @@ class _DeclarativePluginRunPageState extends State<DeclarativePluginRunPage> {
     final plugin = _plugin;
     final transport = _transport;
     if (plugin == null || transport == null || _busy) return;
+    final appState = context.read<AppState>();
     if (!await _askPermission(plugin)) return;
     if (!mounted) return;
     setState(() {
@@ -187,7 +193,7 @@ class _DeclarativePluginRunPageState extends State<DeclarativePluginRunPage> {
       _preview = null;
     });
     try {
-      final dataDir = context.read<AppState>().dataDir;
+      final dataDir = appState.dataDir;
       final storage = _storage ??= dataDir == null
           ? MemoryPluginStorage()
           : FilePluginStorage(
@@ -195,7 +201,7 @@ class _DeclarativePluginRunPageState extends State<DeclarativePluginRunPage> {
             );
       final runner = DeclarativePluginRunner(
         plugin: plugin,
-        state: context.read<AppState>(),
+        state: appState,
         transport: transport,
         grant: _grant!,
         prompts: _collectPrompts,

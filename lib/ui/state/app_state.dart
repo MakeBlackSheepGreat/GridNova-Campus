@@ -40,6 +40,7 @@ import '../../plugins/marketplace/plugin_store_service.dart';
 import '../../plugins/contracts/update_contracts.dart';
 import '../../plugins/plugin_kernel.dart' show FlagStore;
 import '../../plugins/runtime/declarative_import.dart';
+import '../../plugins/runtime/io_session_network_transport.dart';
 
 export 'browsing_state.dart';
 export 'course_queries.dart';
@@ -268,6 +269,12 @@ class AppState extends ChangeNotifier {
   Directory? get dataDir => _dataDir;
 
   PluginStoreService? _pluginStore;
+  IoSessionNetworkTransport? _pluginSessionTransport;
+
+  /// 应用生命周期内共享的宿主会话传输：各插件仍按 pluginId#session 隔离 Cookie 罐，
+  /// 但登录页、同步页和后续后台任务可以复用同一登录态。
+  IoSessionNetworkTransport get pluginSessionTransport =>
+      _pluginSessionTransport ??= IoSessionNetworkTransport();
 
   /// 插件商店的真实安装/管理服务；随首个可用数据目录懒加载，不阻塞首屏。
   PluginStoreService? get pluginStore {
@@ -674,6 +681,8 @@ class AppState extends ChangeNotifier {
     _updateCheckTimer?.cancel();
     _widgetUpdateTimer?.cancel();
     _pluginStore?.close();
+    _pluginSessionTransport?.close();
+    _pluginSessionTransport = null;
     _vault?.dispose();
     super.dispose();
   }

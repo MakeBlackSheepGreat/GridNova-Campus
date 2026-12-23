@@ -6,6 +6,7 @@ import 'package:gridnova_campus/plugins/runtime/external_plugin.dart';
 import 'package:gridnova_campus/plugins/runtime/host_broker.dart';
 import 'package:gridnova_campus/plugins/runtime/plugin_manifest.dart';
 import 'package:gridnova_campus/plugins/runtime/plugin_storage.dart';
+import 'package:gridnova_campus/ui/state/app_state.dart';
 
 class _NoopTransport implements NetworkTransport {
   @override
@@ -38,6 +39,15 @@ void main() {
     expect(await reopened.read('org.demo.b', 'profile'), isNull);
     await reopened.remove('org.demo.a', 'profile');
     expect(await reopened.read('org.demo.a', 'profile'), isNull);
+  });
+
+  test('AppState 在同一应用生命周期内复用宿主会话传输（各插件 Cookie 仍按 sessionKey 隔离）', () {
+    final state = AppState();
+    addTearDown(state.dispose);
+    expect(
+      identical(state.pluginSessionTransport, state.pluginSessionTransport),
+      isTrue,
+    );
   });
 
   test('HostBroker 仅向已授权插件开放 storage.plugin 并校验键名', () async {
