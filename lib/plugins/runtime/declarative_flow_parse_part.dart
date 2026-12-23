@@ -394,6 +394,94 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         varName('saveRequiredAs'),
         varName('saveReachableAs'),
       );
+    case 'grade_stats':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'saveGpaAs',
+        'saveGpaTextAs',
+        'saveWeightedAverageAs',
+        'saveWeightedAverageTextAs',
+        'saveRequiredGpaAs',
+        'saveRequiredGpaTextAs',
+        'saveTotalCreditAs',
+        'saveTotalCreditTextAs',
+        'saveEarnedCreditAs',
+        'saveEarnedCreditTextAs',
+        'saveFailedCountAs',
+        'saveCourseCountAs',
+      }, 'grade_stats');
+      const statsKeys = {
+        'gpa': 'saveGpaAs',
+        'gpaText': 'saveGpaTextAs',
+        'weightedAverage': 'saveWeightedAverageAs',
+        'weightedAverageText': 'saveWeightedAverageTextAs',
+        'requiredGpa': 'saveRequiredGpaAs',
+        'requiredGpaText': 'saveRequiredGpaTextAs',
+        'totalCredit': 'saveTotalCreditAs',
+        'totalCreditText': 'saveTotalCreditTextAs',
+        'earnedCredit': 'saveEarnedCreditAs',
+        'earnedCreditText': 'saveEarnedCreditTextAs',
+        'failedCount': 'saveFailedCountAs',
+        'courseCount': 'saveCourseCountAs',
+      };
+      final statsSaves = <String, String>{
+        for (final entry in statsKeys.entries)
+          if (json[entry.value] != null)
+            entry.key: _variableName(json, entry.value, 'grade_stats'),
+      };
+      if (statsSaves.isEmpty) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'grade_stats 须至少提供一个 save*As 输出',
+        );
+      }
+      return _GradeStatsStep(
+        id,
+        _variableName(json, 'input', 'grade_stats'),
+        Map.unmodifiable(statsSaves),
+      );
+    case 'grade_analysis':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'saveBucket90As',
+        'saveBucket80As',
+        'saveBucket70As',
+        'saveBucket60As',
+        'saveBucketFailAs',
+        'saveNonNumericAs',
+        'saveTrendAs',
+        'saveTrendCountAs',
+      }, 'grade_analysis');
+      const analysisKeys = {
+        'bucket90': 'saveBucket90As',
+        'bucket80': 'saveBucket80As',
+        'bucket70': 'saveBucket70As',
+        'bucket60': 'saveBucket60As',
+        'bucketFail': 'saveBucketFailAs',
+        'nonNumeric': 'saveNonNumericAs',
+        'trend': 'saveTrendAs',
+        'trendCount': 'saveTrendCountAs',
+      };
+      final analysisSaves = <String, String>{
+        for (final entry in analysisKeys.entries)
+          if (json[entry.value] != null)
+            entry.key: _variableName(json, entry.value, 'grade_analysis'),
+      };
+      if (analysisSaves.isEmpty) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'grade_analysis 须至少提供一个 save*As 输出',
+        );
+      }
+      return _GradeAnalysisStep(
+        id,
+        _variableName(json, 'input', 'grade_analysis'),
+        Map.unmodifiable(analysisSaves),
+      );
     case 'storage_read':
       _flowKeys(json, const {
         'id',

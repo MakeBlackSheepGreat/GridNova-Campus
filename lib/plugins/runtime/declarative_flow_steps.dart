@@ -58,6 +58,18 @@ class _GpaProjectionStep extends _FlowStep {
       saveReachableAs;
 }
 
+class _GradeStatsStep extends _FlowStep {
+  const _GradeStatsStep(super.id, this.input, this.saves);
+  final String input;
+  final Map<String, String> saves;
+}
+
+class _GradeAnalysisStep extends _FlowStep {
+  const _GradeAnalysisStep(super.id, this.input, this.saves);
+  final String input;
+  final Map<String, String> saves;
+}
+
 class _StorageReadStep extends _FlowStep {
   const _StorageReadStep(super.id, this.key, this.saveAs, this.defaultValue);
   final String key;

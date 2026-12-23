@@ -10,6 +10,7 @@ import 'dart:typed_data';
 import 'package:html/parser.dart' as html_parser;
 
 import 'flow_crypto.dart';
+import 'grade_metrics.dart';
 import 'host_broker.dart';
 import 'plugin_manifest.dart';
 
@@ -33,6 +34,8 @@ const Set<String> kFlowOperationsV2 = {
   'storage_write',
   'storage_remove',
   'gpa_projection',
+  'grade_stats',
+  'grade_analysis',
 };
 
 class PromptFieldSpec {
@@ -396,6 +399,26 @@ class DeclarativeFlow {
             ? '不可达'
             : requiredScore.toStringAsFixed(1);
         vars[step.saveReachableAs] = reachable ? '可达' : '不可达';
+      } else if (step is _GradeStatsStep) {
+        final grades = _gradeRowsFrom(
+          vars[step.input],
+          step.input,
+          'grade_stats',
+        );
+        final stats = computeGradeStats(grades);
+        for (final entry in step.saves.entries) {
+          vars[entry.value] = stats[entry.key]!;
+        }
+      } else if (step is _GradeAnalysisStep) {
+        final grades = _gradeRowsFrom(
+          vars[step.input],
+          step.input,
+          'grade_analysis',
+        );
+        final analysis = computeGradeAnalysis(grades);
+        for (final entry in step.saves.entries) {
+          vars[entry.value] = analysis[entry.key]!;
+        }
       } else if (step is _StorageReadStep) {
         final stored = await broker.storageRead(pluginId, step.key);
         vars[step.saveAs] = stored ?? step.defaultValue;
@@ -553,4 +576,31 @@ class DeclarativeFlow {
     }
     return FlowResult(outputs: Map.unmodifiable(outputs));
   }
+}
+
+List<Map<String, Object?>> _gradeRowsFrom(
+  Object? raw,
+  String inputVar,
+  String op,
+) {
+  if (raw == null) {
+    throw PluginFailure('FLOW_VARIABLE_MISSING', '$op 输入变量 $inputVar 不存在');
+  }
+  if (raw is! List) {
+    throw PluginFailure('FLOW_INPUT_INVALID', '$op 输入须为成绩记录数组');
+  }
+  if (raw.length > 5000) {
+    throw PluginFailure('FLOW_INPUT_INVALID', '$op 行数超过上限');
+  }
+  final rows = <Map<String, Object?>>[];
+  for (final item in raw) {
+    if (item is Map) {
+      rows.add({
+        for (final entry in item.entries) entry.key.toString(): entry.value,
+      });
+    } else {
+      throw PluginFailure('FLOW_INPUT_INVALID', '$op 成绩记录须为对象');
+    }
+  }
+  return rows;
 }

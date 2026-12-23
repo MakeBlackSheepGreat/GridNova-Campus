@@ -419,6 +419,87 @@ class _DeclarativePageState extends State<DeclarativePage> {
         ],
       );
     }
+    if (node is V2BarsSpec) {
+      final scheme = Theme.of(context).colorScheme;
+      final values = <double>[
+        for (final item in node.items)
+          double.tryParse(_resolve(item.value, row)) ?? 0.0,
+      ];
+      var autoMax = 0.0;
+      for (final value in values) {
+        if (value > autoMax) autoMax = value;
+      }
+      if (autoMax <= 0) autoMax = 1;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var index = 0; index < node.items.length; index++)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 92,
+                    child: Text(
+                      _resolve(node.items[index].label, row),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Stack(
+                      children: [
+                        Container(
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: scheme.onSurface.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ),
+                        FractionallySizedBox(
+                          widthFactor: _barRatio(
+                            values[index],
+                            node.items[index].max == null
+                                ? autoMax
+                                : double.tryParse(
+                                        _resolve(node.items[index].max!, row),
+                                      ) ??
+                                      autoMax,
+                          ),
+                          child: Container(
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: scheme.primary,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 28,
+                    child: Text(
+                      _resolve(node.items[index].value, row),
+                      textAlign: TextAlign.end,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      );
+    }
     if (node is V2ProgressSpec) {
       final color = _toneColor(context, node.tone, text: true);
       final scheme = Theme.of(context).colorScheme;
@@ -676,4 +757,12 @@ class _DeclarativePageState extends State<DeclarativePage> {
     }
     return out;
   }
+}
+
+double _barRatio(double value, double max) {
+  if (max <= 0) return 0;
+  final ratio = value / max;
+  if (ratio.isNaN || ratio.isInfinite || ratio < 0) return 0;
+  if (ratio > 1) return 1;
+  return ratio;
 }

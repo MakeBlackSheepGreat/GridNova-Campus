@@ -96,6 +96,7 @@ Map<String, Object?> _grade(GradeRecord g) => {
   'credit': g.credit,
   'gradePoint': g.gradePoint,
   'courseType': g.courseType,
+'nature': g.nature,
   'passed': g.passed,
 };
 

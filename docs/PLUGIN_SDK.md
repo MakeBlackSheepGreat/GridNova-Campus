@@ -259,3 +259,11 @@ dart run tool/plugin_sdk.dart help
 ### 绩点试算可达状态与校务草稿 0.1.11（2026-12-23）
 
 - gpa_projection 的 reachable 输出变量改为可读文本「可达」/「不可达」；校务 0.1.11 试算结果行新增「目标是否可达」指标绑定 trialReachable，结果面板三列显示试算后绩点、所需预计分数、目标是否可达。摘要 078f030e...。
+
+### 通用成绩统计/分析动作与 bars 图表节点（2026-12-24，A1 第 1 切片）
+
+- flow v2 新增 `grade_stats`：输入 `input`（成绩记录数组变量，来自 `data.read` 的 `grades`）；可选输出 `saveGpaAs`、`saveGpaTextAs`、`saveWeightedAverageAs`、`saveWeightedAverageTextAs`、`saveRequiredGpaAs`、`saveRequiredGpaTextAs`、`saveTotalCreditAs`、`saveTotalCreditTextAs`、`saveEarnedCreditAs`、`saveEarnedCreditTextAs`、`saveFailedCountAs`、`saveCourseCountAs`。口径与 v5.1.1 一致：原始绩点优先；`effectiveGradePoint > 0` 才进入绩点分母；加权均分只统计有分数且学分 > 0 的记录；必修按 `courseType + nature` 包含「必修」匹配；通过规则同 v5.1.1；GPA 保留 2 位、加权均分 1 位、学分 1 位。
+- flow v2 新增 `grade_analysis`：输入同上；输出 `saveBucket90As`、`saveBucket80As`、`saveBucket70As`、`saveBucket60As`、`saveBucketFailAs`、`saveNonNumericAs`、`saveTrendAs`、`saveTrendCountAs`。分桶：90–100（含 100）、80–89、70–79、60–69、0–59，空分数与越界分数计入非数值；`trend` 按 `semesterId` 升序，每项含 `semesterId`、`count`、`credit`、`creditText`、`gpa`、`gpaText`、`weightedAverage`、`weightedAverageText`。
+- 视图 v2 新增 `bars` 节点：`{"type":"bars","items":[{"label":…,"value":…,"max":…}]}`，1..12 项；`label`/`value` 必填、`max` 可选（缺省按各项最大值归一），支持变量引用与字面量。
+- 数据快照 `grades` 记录新增只读 `nature` 字段。
+- 测试：`test/grade_metrics_test.dart` 5 条（统计、原始绩点优先、分布与趋势、越界与空数据、flow runFlow 集成）、`test/declarative_bars_test.dart` 2 条。

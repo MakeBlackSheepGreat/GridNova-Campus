@@ -87,6 +87,18 @@ class V2SpacerSpec extends ViewNode {
   final double height;
 }
 
+class V2BarsSpec extends ViewNode {
+  const V2BarsSpec({required this.items});
+  final List<V2BarItemSpec> items;
+}
+
+class V2BarItemSpec {
+  const V2BarItemSpec({required this.label, required this.value, this.max});
+  final ValueRef label;
+  final ValueRef value;
+  final ValueRef? max;
+}
+
 class V2CollapsibleSpec extends ViewNode {
   const V2CollapsibleSpec({
     required this.title,
@@ -315,6 +327,26 @@ ViewNode _parseV2Node(
     case 'divider':
       _keys(node, const {'type'}, path);
       return const V2DividerSpec();
+    case 'bars':
+      _keys(node, const {'type', 'items'}, path);
+      final rawItems = node['items'];
+      if (rawItems is! List || rawItems.isEmpty || rawItems.length > 12) {
+        throw PluginFailure('VIEW_INVALID', '$path.items 须为 1..12 项数组');
+      }
+      final items = <V2BarItemSpec>[];
+      for (var i = 0; i < rawItems.length; i++) {
+        final itemPath = '$path.items[$i]';
+        final item = _obj(rawItems[i], itemPath);
+        _keys(item, const {'label', 'value', 'max'}, itemPath);
+        items.add(
+          V2BarItemSpec(
+            label: _valueRef(item['label'], '$itemPath.label', required: true)!,
+            value: _valueRef(item['value'], '$itemPath.value', required: true)!,
+            max: _valueRef(item['max'], '$itemPath.max', required: false),
+          ),
+        );
+      }
+      return V2BarsSpec(items: List.unmodifiable(items));
     case 'spacer':
       _keys(node, const {'type', 'height'}, path);
       return V2SpacerSpec(
