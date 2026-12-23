@@ -8,6 +8,7 @@ CI 在打 tag 时按这个名字读取，作为 GitHub Release 的正文。
 
 | 版本 | 摘要 |
 |---|---|
+| [v5.2.0-pre.7](RELEASE_NOTES_v5.2.0-pre.7.md) | 测试预发布：数据管理收拢二级页；玻璃/字号迁入主题页；已安装外部插件在设置页动态可见。 |
 | [v5.2.0-pre.6](RELEASE_NOTES_v5.2.0-pre.6.md) | 测试预发布：插件商店支持签名 `.gnplugin.zip` 离线导入；同步包含最新校本插件市场索引兼容。 |
 | [v5.2.0-pre.5](RELEASE_NOTES_v5.2.0-pre.5.md) | 测试预发布：统一 AI 助手与安全写作环、晨雾玻璃全新主题页与关于二级页、内置浏览器与声明式插件运行链。 |
 | [v5.2.0-pre.4](RELEASE_NOTES_v5.2.0-pre.4.md) | 测试预发布：Release 工作流接入 HarmonyOS HAP 自动打包与双平台发布。 |
