@@ -58,6 +58,8 @@ Map<String, Object> computeGradeStats(List<Map<String, Object?>> grades) {
 
   var requiredPoints = 0.0;
   var requiredCredit = 0.0;
+  var simulationCredits = 0.0;
+  var simulationPoints = 0.0;
 
   for (final grade in grades) {
     final credit = _doubleOf(grade['credit']);
@@ -74,6 +76,11 @@ Map<String, Object> computeGradeStats(List<Map<String, Object?>> grades) {
     if (score != null && credit > 0) {
       hundredScaleSum += score * credit;
       hundredScaleCredit += credit;
+    }
+    final gradePoint = _nullableDouble(grade['gradePoint']);
+    if (credit > 0 && (score != null || gradePoint != null)) {
+      simulationCredits += credit;
+      simulationPoints += point * credit;
     }
     final typeText =
         '${grade['courseType'] ?? ''}${grade['nature'] ?? ''}';
@@ -100,6 +107,9 @@ Map<String, Object> computeGradeStats(List<Map<String, Object?>> grades) {
     'earnedCreditText': earnedCredit.toStringAsFixed(1),
     'failedCount': failedCount,
     'courseCount': grades.length,
+    'simCredits': simulationCredits,
+    'simCreditsText': simulationCredits.toStringAsFixed(1),
+    'simGpa': simulationCredits > 0 ? simulationPoints / simulationCredits : 0.0,
   };
 }
 

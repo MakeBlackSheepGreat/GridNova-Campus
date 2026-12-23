@@ -284,3 +284,11 @@ dart run tool/plugin_sdk.dart help
 - 新增 `calendar` 节点：`{"type":"calendar","month":"{{month}}","marks":"marksVar","id":"cal"}`。周一为每周首日，支持上下月切换、点击选中日期与标记点；`marks` 指向 page data 中的 `[{date:'YYYY-MM-DD', tone}]` 列表（tone：accent/success/warning/danger/neutral）。
 - `DeclarativePage` 新增可选 `onSeededAction(action, seed)`；原有 `onAction` 保持不变。
 - 测试：`test/declarative_components_test.dart` 5 条（dialog 种子变量 + 弹窗内刷新结果 + 关闭、sheet、link 与非法 URL、calendar 切换月份与标记、非法字段名）。
+
+### 页面 onLoad、when 变量条件与校务 0.1.12 接线（2026-12-24，A1 第 4 切片）
+
+- v2 页面新增可选 `onLoad` 字段（动作 id）：页面首次展示或切到该页后自动执行一次该动作（经宿主 `onAction`，走正常的权限与流程执行），用于本地统计/刷新类计算；同一页面实例不会重复触发。
+- v2 `when` 节点新增按页面数据变量条件渲染：`{"type":"when","var":"trialReachable","varEquals":"不可达","children":[…]}`；`varEquals` 支持文本、数字、布尔；原有 `segment/equals` 用法不变。
+- `grade_stats` 新增输出 `saveSimGpaAs`、`saveSimCreditsAs`、`saveSimCreditsTextAs`，与 v5.1.1 `simulateGpa` 的输入口径一致（学分 > 0 且 score/gradePoint 非空的课程计入，挂科学分也进入分母）。
+- 校务插件 `cn.swust.campus-v2` 0.1.12（插件仓库提交 `09d01ba`）：成绩页 `onLoad=refresh` 驱动 `refreshAcademics`（grade_stats / grade_analysis / credit_summary），总览绑定 3.37/80.3/3.29 与 37.0 / 54.0；成绩分析改用 `bars` + 学期趋势 `collection`；试算改为 `dialog` 节点，确认后以字段文本为种子运行 `gpaTrial`，弹窗内显示「试算后绩点 3.01」与不可达文案。
+- 验收记录：[v2-0.1.12-grades.md](acceptance/v2-0.1.12-grades.md)。

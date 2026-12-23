@@ -165,4 +165,63 @@ void main() {
     });
     expect(() => DeclarativeViews.parse(doc), throwsA(isA<PluginFailure>()));
   });
+
+  testWidgets('v2 onLoad 动作在页面展示后自动执行一次', (tester) async {
+    final doc = {
+      'schemaVersion': 2,
+      'pages': {
+        'home': {
+          'title': '自动刷新',
+          'onLoad': 'refresh',
+          'root': {'type': 'styledText', 'value': 'ok'},
+        },
+      },
+    };
+    final page = DeclarativeViews.parse(doc).page('home')!;
+    final actions = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeclarativePage(
+          definition: page,
+          data: const {},
+          onAction: actions.add,
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(actions, ['refresh']);
+    await tester.pump();
+    expect(actions, ['refresh']);
+  });
+
+  testWidgets('v2 when 支持按变量值条件渲染', (tester) async {
+    final doc = _doc({
+      'type': 'when',
+      'var': 'trialReachable',
+      'varEquals': '不可达',
+      'children': [
+        {'type': 'styledText', 'value': '按输入学分计算，目标超过五分制上限'},
+      ],
+    });
+    final page = DeclarativeViews.parse(doc).page('home')!;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeclarativePage(
+          definition: page,
+          data: const {'trialReachable': '可达'},
+        ),
+      ),
+    );
+    expect(find.text('按输入学分计算，目标超过五分制上限'), findsNothing);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeclarativePage(
+          definition: page,
+          data: const {'trialReachable': '不可达'},
+        ),
+      ),
+    );
+    expect(find.text('按输入学分计算，目标超过五分制上限'), findsOneWidget);
+  });
 }

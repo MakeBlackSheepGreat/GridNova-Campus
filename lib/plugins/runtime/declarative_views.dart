@@ -87,6 +87,7 @@ class PageDefinition {
     this.actions = const {},
     this.routes = const {},
     this.background,
+    this.onLoad,
   });
   final String id;
   final String title;
@@ -100,6 +101,9 @@ class PageDefinition {
 
   /// v2 可选：页面内按钮动作 id -> 目标页面 id（纯页面内导航，不执行网络 flow）。
   final Map<String, String> routes;
+
+  /// v2 可选：页面首次展示/切换进入时自动执行的动作 id（如本地统计计算）。
+  final String? onLoad;
 }
 
 class DeclarativeViews {
@@ -130,7 +134,7 @@ class DeclarativeViews {
       _keys(
         obj,
         schemaVersion == 2
-            ? const {'title', 'root', 'actions', 'routes', 'background'}
+            ? const {'title', 'root', 'actions', 'routes', 'background', 'onLoad'}
             : const {'title', 'root'},
         'pages.$id',
       );
@@ -189,6 +193,9 @@ class DeclarativeViews {
         actions: Map.unmodifiable(actions),
         routes: Map.unmodifiable(routes),
         background: background,
+        onLoad: schemaVersion == 2 && obj['onLoad'] != null
+            ? _identifier(obj['onLoad'], 'pages.$id.onLoad')
+            : null,
       );
     }
     return DeclarativeViews._(Map.unmodifiable(pages));

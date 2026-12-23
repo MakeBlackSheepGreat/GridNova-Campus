@@ -73,7 +73,7 @@
 - 现有 `gpa_projection` 的 `reachable` 文本输出已于 0.1.11 实测，见 `docs/acceptance/v2-draft-plugin-2026-12-23.md`。
 - 本清单会随 A0 矩阵复核与 A1 实现更新；新增能力必须先证明通用性。
 
-## 8. 实现进度（2026-12-24，A1 第 1–3 切片）
+## 8. 实现进度（2026-12-24，A1 第 1–4 切片）
 
 | 编号 | 状态 | 证据 |
 | --- | --- | --- |
@@ -86,8 +86,10 @@
 | D-21 成绩分析动作 | 完成：flow v2 `grade_analysis`（五档 + 非数值 + 学期趋势列表） | `test/grade_metrics_test.dart` |
 | D-23 学分模型动作 | 完成：flow v2 `credit_summary`（37.0/54.0、必修 30.5、选修 6.5/10.5、在修 7.0、还差 17.0、68.5% 与 v5.1.1 实测一致） | `test/credit_exam_metrics_test.dart` |
 | D-24 考试状态/倒计时动作 | 完成：flow v2 `exam_overview`（四相位分组、最近一场、倒计时「还有 12 小时」、N 天后、第 N 周、明细行；排序与 v5.1.1 一致） | `test/credit_exam_metrics_test.dart` |
+| D-22 试算弹窗接线 | 完成：`dialog` + 种子变量 + `gpaTrial` 无 prompt 流程；设备实测 3.50/3/85 → 3.01 + 不可达文案 | [v2-0.1.12-grades.md](../acceptance/v2-0.1.12-grades.md) |
 | D-25 搜索/筛选/排序动作 | 大部分已有：v2 `collection` 已支持搜索、字段筛选 chips、排序菜单；类型包含匹配待 A2 用插件筛选或补充匹配模式验证 | `test/declarative_collection_test.dart` |
 
 另：视图 `ValueRef` 文本已支持 `{{变量名}}` 模板插值（2026-12-24，第 2 切片），供组合文案使用。
+第 4 切片：页面 `onLoad` 动作、`when` 的 `var/varEquals` 条件、`grade_stats` 的 `simGpa/simCredits` 输出；插件 0.1.12 已接入并在模拟器验收（成绩总览、分布/趋势、试算弹窗）。
 
-其余 D-05..D-09、D-11、D-22、D-26、D-30..D-42 仍待实现，按第 6 节顺序推进。
+其余 D-05..D-09、D-11、D-26、D-30..D-42 仍待实现，按第 6 节顺序推进。

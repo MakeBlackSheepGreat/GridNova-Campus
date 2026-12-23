@@ -700,11 +700,33 @@ ViewNode _parseV2Node(
         ),
       );
     case 'when':
-      _keys(node, const {'type', 'segment', 'equals', 'children'}, path);
-      final segment = _identifier(node['segment'], '$path.segment');
-      final equals = node['equals'];
-      if (equals is! int || equals < 0 || equals > 7) {
-        throw PluginFailure('VIEW_INVALID', '$path.equals 无效');
+      _keys(node, const {
+        'type',
+        'segment',
+        'equals',
+        'children',
+        'var',
+        'varEquals',
+      }, path);
+      final rawVar = node['var'];
+      String? varName;
+      Object? varEquals;
+      var segment = '';
+      var equals = 0;
+      if (rawVar != null) {
+        varName = _identifier(rawVar, '$path.var');
+        final expected = node['varEquals'];
+        if (expected is! String && expected is! num && expected is! bool) {
+          throw PluginFailure('VIEW_INVALID', '$path.varEquals 须为文本、数字或布尔值');
+        }
+        varEquals = expected;
+      } else {
+        segment = _identifier(node['segment'], '$path.segment');
+        final rawEquals = node['equals'];
+        if (rawEquals is! int || rawEquals < 0 || rawEquals > 7) {
+          throw PluginFailure('VIEW_INVALID', '$path.equals 无效');
+        }
+        equals = rawEquals;
       }
       final rawChildren = node['children'];
       if (rawChildren is! List ||
@@ -727,6 +749,8 @@ ViewNode _parseV2Node(
       return V2WhenSpec(
         segment: segment,
         equals: equals,
+        varName: varName,
+        varEquals: varEquals,
         children: List.unmodifiable(children),
       );
     default:
@@ -782,11 +806,15 @@ class V2CollectionSort {
 
 class V2WhenSpec extends ViewNode {
   const V2WhenSpec({
-    required this.segment,
-    required this.equals,
+    this.segment = '',
+    this.equals = 0,
+    this.varName,
+    this.varEquals,
     required this.children,
   });
   final String segment;
   final int equals;
+  final String? varName;
+  final Object? varEquals;
   final List<ViewNode> children;
 }

@@ -411,6 +411,9 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'saveEarnedCreditTextAs',
         'saveFailedCountAs',
         'saveCourseCountAs',
+        'saveSimGpaAs',
+        'saveSimCreditsAs',
+        'saveSimCreditsTextAs',
       }, 'grade_stats');
       const statsKeys = {
         'gpa': 'saveGpaAs',
@@ -425,6 +428,9 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'earnedCreditText': 'saveEarnedCreditTextAs',
         'failedCount': 'saveFailedCountAs',
         'courseCount': 'saveCourseCountAs',
+        'simGpa': 'saveSimGpaAs',
+        'simCredits': 'saveSimCreditsAs',
+        'simCreditsText': 'saveSimCreditsTextAs',
       };
       final statsSaves = <String, String>{
         for (final entry in statsKeys.entries)

@@ -34,6 +34,27 @@ class _DeclarativePageState extends State<DeclarativePage> {
   final Map<String, int> _collectionSorts = {};
 
   @override
+  void initState() {
+    super.initState();
+    _scheduleOnLoad();
+  }
+
+  @override
+  void didUpdateWidget(covariant DeclarativePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.definition != widget.definition) _scheduleOnLoad();
+  }
+
+  void _scheduleOnLoad() {
+    final action = widget.definition.onLoad;
+    if (action == null || action.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      widget.onAction?.call(action);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final warm = widget.definition.background == 'warm';
     final dark = Theme.of(context).brightness == Brightness.dark;
@@ -364,8 +385,20 @@ class _DeclarativePageState extends State<DeclarativePage> {
       );
     }
     if (node is V2WhenSpec) {
-      final selected = _segments['id:${node.segment}'] ?? 0;
-      if (selected != node.equals) return const SizedBox.shrink();
+      final bool matches;
+      if (node.varName != null) {
+        final value = widget.data[node.varName!];
+        final expected = node.varEquals;
+        matches =
+            value == expected ||
+            (value != null &&
+                expected != null &&
+                value.toString() == expected.toString());
+      } else {
+        final selected = _segments['id:${node.segment}'] ?? 0;
+        matches = selected == node.equals;
+      }
+      if (!matches) return const SizedBox.shrink();
       return _gapColumn([
         for (final child in node.children) _build(child, row),
       ], node.children.length > 1 ? 12 : 0);

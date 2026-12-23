@@ -39,6 +39,8 @@ void main() {
     expect(stats['failedCount'], 1);
     expect(stats['courseCount'], 13);
     expect((stats['gpa'] as double), closeTo(3.3689, 0.0001));
+    expect(stats['simCreditsText'], '33.0');
+    expect(stats['simGpa'] as double, closeTo(97.7 / 33, 1e-9));
   });
 
   test('grade_stats 原始绩点优先，零学分与文字成绩按规则排除', () {
