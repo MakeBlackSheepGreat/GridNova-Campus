@@ -40,8 +40,13 @@ class AgentUserMessage extends AgentMessage {
 }
 
 class AgentAssistantMessage extends AgentMessage {
-  const AgentAssistantMessage({this.text = '', this.toolCalls = const []});
+  const AgentAssistantMessage({
+    this.text = '',
+    this.reasoning = '',
+    this.toolCalls = const [],
+  });
   final String text;
+  final String reasoning;
   final List<AgentToolCall> toolCalls;
 }
 
@@ -162,14 +167,31 @@ class AgentModelRequest {
 class AgentModelResponse {
   const AgentModelResponse({
     this.text = '',
+    this.reasoning = '',
     this.toolCalls = const [],
     this.usage = const AgentUsage(),
     this.stopReason = '',
   });
   final String text;
+  final String reasoning;
   final List<AgentToolCall> toolCalls;
   final AgentUsage usage;
   final String stopReason;
+}
+
+class AgentModelStreamChunk {
+  const AgentModelStreamChunk({
+    this.textDelta = '',
+    this.reasoningDelta = '',
+    this.usage,
+    this.stopReason = '',
+    this.done = false,
+  });
+  final String textDelta;
+  final String reasoningDelta;
+  final AgentUsage? usage;
+  final String stopReason;
+  final bool done;
 }
 
 class AgentApiRequest {
@@ -194,6 +216,14 @@ abstract interface class AgentHttpTransport {
   Future<AgentApiResponse> send(AgentApiRequest request);
 }
 
+abstract interface class AgentStreamingHttpTransport
+    implements AgentHttpTransport {
+  Stream<String> stream(
+    AgentApiRequest request, {
+    AgentCancellation? cancellation,
+  });
+}
+
 abstract interface class AgentApiKeyProvider {
   Future<String?> keyFor(AgentProvider provider);
 }
@@ -208,6 +238,13 @@ class MemoryAgentApiKeyProvider implements AgentApiKeyProvider {
 
 abstract interface class AgentModelClient {
   Future<AgentModelResponse> complete(AgentModelRequest request);
+}
+
+abstract interface class AgentStreamingModelClient implements AgentModelClient {
+  Stream<AgentModelStreamChunk> stream(
+    AgentModelRequest request, {
+    AgentCancellation? cancellation,
+  });
 }
 
 class AgentCancellation {
@@ -287,6 +324,16 @@ class AgentRunResult {
       final message = messages[i];
       if (message is AgentAssistantMessage && message.text.isNotEmpty) {
         return message.text;
+      }
+    }
+    return null;
+  }
+
+  String? get finalReasoning {
+    for (var i = messages.length - 1; i >= 0; i--) {
+      final message = messages[i];
+      if (message is AgentAssistantMessage && message.reasoning.isNotEmpty) {
+        return message.reasoning;
       }
     }
     return null;

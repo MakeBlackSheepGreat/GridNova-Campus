@@ -53,9 +53,15 @@ class AiChatPage extends StatefulWidget {
 enum _ChatRole { user, assistant }
 
 class _ChatMessage {
-  _ChatMessage({required this.role, required this.text, this.pending = false});
+  _ChatMessage({
+    required this.role,
+    required this.text,
+    this.pending = false,
+  });
   final _ChatRole role;
   String text;
+  String reasoning = '';
+  bool reasoningExpanded = false;
   bool error = false;
   bool pending;
 }
@@ -196,18 +202,37 @@ class _AiChatPageState extends State<AiChatPage> {
         userInput: text,
         history: history,
         cancellation: cancellation,
+        onDelta: (textDelta, reasoningDelta) {
+          if (!mounted) return;
+          setState(() {
+            if (reasoningDelta.isNotEmpty) {
+              reply.reasoning += reasoningDelta;
+              if (reply.text.isEmpty) reply.reasoningExpanded = true;
+            }
+            if (textDelta.isNotEmpty) {
+              reply.text += textDelta;
+              reply.reasoningExpanded = false;
+            }
+          });
+          _scrollToBottom();
+        },
       );
       if (!mounted) return;
       setState(() {
         reply.pending = false;
+        if (run.finalReasoning != null && run.finalReasoning!.isNotEmpty) {
+          reply.reasoning = run.finalReasoning!;
+        }
+        reply.reasoningExpanded = false;
         if (run.status == AgentRunStatus.blocked) {
           reply.text = run.blockMessage ?? '该请求已被宿主安全策略终止。';
           reply.error = true;
         } else if (run.status == AgentRunStatus.cancelled) {
-          reply.text = '已停止生成。';
+          if (reply.text.trim().isEmpty) reply.text = '已停止生成。';
         } else {
           final out = run.finalText?.trim() ?? '';
-          reply.text = out.isEmpty ? '本次没有返回文本内容。' : out;
+          if (out.isNotEmpty) reply.text = out;
+          if (reply.text.trim().isEmpty) reply.text = '本次没有返回文本内容。';
         }
       });
     } on AgentException catch (error) {
@@ -477,6 +502,66 @@ class _AiChatPageState extends State<AiChatPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (message.reasoning.isNotEmpty) ...[
+                  InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => setState(
+                      () => message.reasoningExpanded =
+                          !message.reasoningExpanded,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.auto_awesome_rounded,
+                            size: 15,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            message.pending && message.text.isEmpty
+                                ? '正在深度思考…'
+                                : '已深度思考',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(width: 2),
+                          Icon(
+                            message.reasoningExpanded
+                                ? Icons.expand_less_rounded
+                                : Icons.expand_more_rounded,
+                            size: 18,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (message.reasoningExpanded)
+                    Container(
+                      margin: const EdgeInsets.only(top: 6, bottom: 8),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerHighest.withValues(
+                          alpha: 0.45,
+                        ),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: SelectableText(
+                        message.reasoning,
+                        style: TextStyle(
+                          fontSize: 13,
+                          height: 1.55,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                ],
                 if (message.pending)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
@@ -494,8 +579,8 @@ class _AiChatPageState extends State<AiChatPage> {
                         ),
                       ],
                     ),
-                  )
-                else if (message.error)
+                  ),
+                if (message.error)
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
@@ -509,8 +594,8 @@ class _AiChatPageState extends State<AiChatPage> {
                         height: 1.45,
                       ),
                     ),
-                  )
-                else ...[
+                  ),
+                if (!message.error && message.text.isNotEmpty)
                   SelectableText(
                     message.text,
                     style: TextStyle(
@@ -519,6 +604,9 @@ class _AiChatPageState extends State<AiChatPage> {
                       color: scheme.onSurface,
                     ),
                   ),
+                if (!message.pending &&
+                    !message.error &&
+                    message.text.isNotEmpty)
                   IconButton(
                     tooltip: '复制',
                     visualDensity: VisualDensity.compact,
@@ -529,7 +617,6 @@ class _AiChatPageState extends State<AiChatPage> {
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
-                ],
               ],
             ),
           ),

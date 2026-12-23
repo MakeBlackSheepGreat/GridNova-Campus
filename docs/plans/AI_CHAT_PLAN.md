@@ -39,14 +39,19 @@
 - [x] 多轮上下文（`AgentLoop` history）与 `general_chat` 系统提示词预设。
 - [x] 单测 4 条通过；模拟器验收见 `docs/acceptance/ai-chat-slice1.md`。
 
-### C2 流式输出与停止 — 未开始
+### C2 流式输出与停止 — 已完成代码与离线验收（2026-12-24）
 
-- SSE 解析（`data:` 行、`[DONE]`、增量 `delta.content` / `reasoning_content`）。
-- 停止按钮即时取消网络流；超时与断线提示。
+- [x] SSE 解析（`data:` 行、`[DONE]`、增量 `delta.content` / `reasoning_content`、usage）；非法 JSON 与 HTTP 错误分类。
+- [x] `IoAgentHttpTransport.stream`（仅 HTTPS、无重定向、大小/时延上限、取消即 abort）；`ProviderAgentClient.stream` 复用鉴权与脱敏；`AgentLoop` 流式增量与 `StreamIterator` 取消竞争。
+- [x] 对话页实时渲染正文增量；停止按钮即时复位并保留已生成正文（空内容显示「已停止生成。」）。
+- [ ] 真实 DeepSeek API 往返（需用户 API Key，仅本机手工冒烟，归 C7）。
 
-### C3 深度思考展示 — 未开始
+### C3 深度思考展示 — 已完成代码与离线验收（2026-12-24）
 
-- 折叠展示 `reasoning_content`（「已深度思考」），正文与思考分离；开关状态随请求下发。
+- [x] `AgentModelResponse`/`AgentAssistantMessage`/`AgentRunResult` 携带 reasoning；流式与非流式均解析 `reasoning_content`。
+- [x] 对话页折叠展示思考区：生成中显示「正在深度思考…」并自动展开，正文到达后收起为「已深度思考」，可点击展开/收起；正文与思考分离，复制仅复制正文。
+- [x] 思考开关仍通过 `thinking` / `reasoning_effort` 下发；增量正文经 H5 `checkOutput`，reasoning 经脱敏。
+- [x] 单测 6 条（`test/deepseek_streaming_test.dart`）与模拟器回归见 [ai-chat-c2-c3.md](../../docs/acceptance/ai-chat-c2-c3.md)。
 
 ### C4 会话与历史 — 未开始
 
@@ -77,8 +82,8 @@
 | 阶段 | 状态 | 证据 |
 | --- | --- | --- |
 | C1 对话页 + DeepSeek API 基础 | 已完成（2026-12-24） | `test/deepseek_chat_test.dart`、`docs/acceptance/ai-chat-slice1.md` |
-| C2 流式输出与停止 | 未开始 | |
-| C3 深度思考展示 | 未开始 | |
+| C2 流式输出与停止 | 已完成代码与离线验收（2026-12-24）；真实 API 往返待 C7 手工冒烟 | `test/deepseek_streaming_test.dart`、[ai-chat-c2-c3.md](../acceptance/ai-chat-c2-c3.md) |
+| C3 深度思考展示 | 已完成（2026-12-24） | `test/deepseek_streaming_test.dart`、[ai-chat-c2-c3.md](../acceptance/ai-chat-c2-c3.md) |
 | C4 会话与历史 | 未开始 | |
 | C5 工具与多模态 | 未开始 | |
 | C6 多提供商兼容 | 未开始 | |

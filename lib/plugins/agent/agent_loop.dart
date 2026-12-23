@@ -26,6 +26,7 @@ class AgentLoop {
     List<AgentMessage> history = const [],
     AgentCancellation? cancellation,
     void Function(AgentEvent event)? onEvent,
+    void Function(String textDelta, String reasoningDelta)? onDelta,
   }) async {
     final cancel = cancellation ?? AgentCancellation();
     final messages = <AgentMessage>[...history];
@@ -108,23 +109,95 @@ class AgentLoop {
 
       final AgentModelResponse response;
       try {
-        final future = client.complete(
-          AgentModelRequest(
-            config: effectiveConfig,
-            messages: List.unmodifiable(
-              security == null
-                  ? messages
-                  : security!.sanitizeMessages(messages),
-            ),
-            tools: tools.definitions,
+        final request = AgentModelRequest(
+          config: effectiveConfig,
+          messages: List.unmodifiable(
+            security == null ? messages : security!.sanitizeMessages(messages),
           ),
+          tools: tools.definitions,
         );
-        final raw = await _raceWithCancellation(future, cancel, timeLeft);
-        if (identical(raw, _cancelledMarker)) {
-          status = AgentRunStatus.cancelled;
-          break;
+        if (onDelta != null &&
+            tools.length == 0 &&
+            client is AgentStreamingModelClient) {
+          final streaming = client as AgentStreamingModelClient;
+          final textBuffer = StringBuffer();
+          final reasoningBuffer = StringBuffer();
+          var streamUsage = const AgentUsage();
+          var stopReason = '';
+          AgentModelResponse? streamed;
+          final iterator = StreamIterator<AgentModelStreamChunk>(
+            streaming.stream(request, cancellation: cancel),
+          );
+          while (true) {
+            final next = await Future.any<Object?>([
+              iterator.moveNext(),
+              cancel.whenCancelled.then((_) => _cancelledMarker),
+            ]).timeout(timeLeft);
+            if (identical(next, _cancelledMarker)) {
+              status = AgentRunStatus.cancelled;
+              unawaited(iterator.cancel());
+              break;
+            }
+            if (next == false) break;
+            final chunk = iterator.current;
+            if (chunk.textDelta.isNotEmpty || chunk.reasoningDelta.isNotEmpty) {
+              textBuffer.write(chunk.textDelta);
+              reasoningBuffer.write(chunk.reasoningDelta);
+              if (security != null) {
+                final verdict = await security!.checkOutput(
+                  textBuffer.toString(),
+                );
+                if (!verdict.allowed) {
+                  final code =
+                      verdict.code ?? HostSecurityPipeline.blockedOutputCode;
+                  blockCode = code;
+                  blockMessage = code == HostSecurityPipeline.hookFailureCode
+                      ? HostSecurityPipeline.hookFailureMessage
+                      : HostSecurityPipeline.blockedOutputMessage;
+                  status = AgentRunStatus.blocked;
+                  emit(AgentEventType.securityBlocked, {
+                    'stage': 'output',
+                    'code': code,
+                    'policyVersion': security!.policyVersion,
+                  });
+                  unawaited(iterator.cancel());
+                  break;
+                }
+              }
+              onDelta(
+                security == null
+                    ? chunk.textDelta
+                    : security!.redact(chunk.textDelta),
+                security == null
+                    ? chunk.reasoningDelta
+                    : security!.redact(chunk.reasoningDelta),
+              );
+            }
+            if (chunk.usage != null) {
+              streamUsage = streamUsage + chunk.usage!;
+            }
+            if (chunk.stopReason.isNotEmpty) {
+              stopReason = chunk.stopReason;
+            }
+          }
+          if (cancel.isCancelled) status = AgentRunStatus.cancelled;
+          if (status != AgentRunStatus.completed) break;
+          streamed = AgentModelResponse(
+            text: textBuffer.toString(),
+            reasoning: reasoningBuffer.toString(),
+            usage: streamUsage,
+            stopReason: stopReason,
+          );
+          response = streamed;
+        } else {
+          final future = client.complete(request);
+          final raw = await _raceWithCancellation(future, cancel, timeLeft);
+          if (identical(raw, _cancelledMarker)) {
+            status = AgentRunStatus.cancelled;
+            break;
+          }
+          response = raw as AgentModelResponse;
         }
-        response = raw as AgentModelResponse;
       } on TimeoutException {
         status = AgentRunStatus.timeout;
         break;
@@ -177,6 +250,9 @@ class AgentLoop {
       messages.add(
         AgentAssistantMessage(
           text: effectiveText,
+          reasoning: security == null
+              ? response.reasoning
+              : security!.redact(response.reasoning),
           toolCalls: List.unmodifiable(storedCalls),
         ),
       );

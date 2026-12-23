@@ -1,6 +1,7 @@
 /// OpenAI Chat Completions 与 Anthropic Messages 的请求/响应规范化适配。
 library;
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'agent_types.dart';
@@ -13,8 +14,17 @@ abstract interface class AgentProviderAdapter {
     required List<AgentMessage> messages,
     required List<AgentToolDefinition> tools,
     required String apiKey,
+    bool stream = false,
   });
   AgentModelResponse parseResponse(AgentApiResponse response);
+}
+
+abstract interface class AgentStreamingProviderAdapter
+    implements AgentProviderAdapter {
+  Stream<AgentModelStreamChunk> parseStream(
+    Stream<String> lines, {
+    AgentCancellation? cancellation,
+  });
 }
 
 String _toolContent(Object? content) =>
@@ -28,7 +38,7 @@ Map<String, Object?> _jsonObject(Object? value, String code) {
   throw AgentException(code, '模型工具参数不是 JSON 对象');
 }
 
-class OpenAiChatAdapter implements AgentProviderAdapter {
+class OpenAiChatAdapter implements AgentStreamingProviderAdapter {
   const OpenAiChatAdapter({
     this.baseUrl = 'https://api.openai.com/v1/chat/completions',
     this.provider = AgentProvider.openai,
@@ -56,6 +66,7 @@ class OpenAiChatAdapter implements AgentProviderAdapter {
     required List<AgentMessage> messages,
     required List<AgentToolDefinition> tools,
     required String apiKey,
+    bool stream = false,
   }) {
     final outMessages = <Map<String, Object?>>[];
     if (config.systemPrompt.isNotEmpty) {
@@ -102,6 +113,7 @@ class OpenAiChatAdapter implements AgentProviderAdapter {
         'model': config.model,
         'messages': outMessages,
         'max_tokens': config.maxOutputTokens,
+        if (stream) 'stream': true,
         if (provider == AgentProvider.deepseek && thinking)
           'thinking': {'type': 'enabled'},
         if (provider == AgentProvider.deepseek &&
@@ -122,6 +134,80 @@ class OpenAiChatAdapter implements AgentProviderAdapter {
           ],
       },
     );
+  }
+
+  @override
+  Stream<AgentModelStreamChunk> parseStream(
+    Stream<String> lines, {
+    AgentCancellation? cancellation,
+  }) async* {
+    await for (final rawLine in lines) {
+      if (cancellation?.isCancelled == true) return;
+      final line = rawLine.trim();
+      if (line.isEmpty || line.startsWith(':') || line.startsWith('event:')) {
+        continue;
+      }
+      if (!line.startsWith('data:')) continue;
+      final payload = line.substring(5).trim();
+      if (payload.isEmpty) continue;
+      if (payload == '[DONE]') {
+        yield const AgentModelStreamChunk(done: true);
+        continue;
+      }
+      final Object? decoded;
+      try {
+        decoded = jsonDecode(payload);
+      } catch (_) {
+        throw const AgentException(
+          'MODEL_RESPONSE_INVALID',
+          'SSE 数据不是有效 JSON',
+        );
+      }
+      if (decoded is! Map) {
+        throw const AgentException(
+          'MODEL_RESPONSE_INVALID',
+          'SSE 数据顶层须为对象',
+        );
+      }
+      final map = decoded.cast<String, Object?>();
+      var textDelta = '';
+      var reasoningDelta = '';
+      var stopReason = '';
+      final choices = map['choices'];
+      if (choices is List && choices.isNotEmpty && choices.first is Map) {
+        final choice = (choices.first as Map).cast<String, Object?>();
+        final delta = choice['delta'];
+        if (delta is Map) {
+          final content = delta['content'];
+          if (content is String) textDelta = content;
+          final reasoning = delta['reasoning_content'];
+          if (reasoning is String) reasoningDelta = reasoning;
+        }
+        final finish = choice['finish_reason'];
+        if (finish is String) stopReason = finish;
+      }
+      AgentUsage? usage;
+      final rawUsage = map['usage'];
+      if (rawUsage is Map) {
+        final input = rawUsage['prompt_tokens'];
+        final output = rawUsage['completion_tokens'];
+        usage = AgentUsage(
+          inputTokens: input is int ? input : 0,
+          outputTokens: output is int ? output : 0,
+        );
+      }
+      if (textDelta.isNotEmpty ||
+          reasoningDelta.isNotEmpty ||
+          stopReason.isNotEmpty ||
+          usage != null) {
+        yield AgentModelStreamChunk(
+          textDelta: textDelta,
+          reasoningDelta: reasoningDelta,
+          usage: usage,
+          stopReason: stopReason,
+        );
+      }
+    }
   }
 
   @override
@@ -153,6 +239,8 @@ class OpenAiChatAdapter implements AgentProviderAdapter {
         'OpenAI content 类型不受支持',
       );
     }
+    final rawReasoning = message['reasoning_content'];
+    final reasoning = rawReasoning is String ? rawReasoning : '';
     final calls = <AgentToolCall>[];
     final rawCalls = message['tool_calls'];
     if (rawCalls is List) {
@@ -213,6 +301,7 @@ class OpenAiChatAdapter implements AgentProviderAdapter {
     }
     return AgentModelResponse(
       text: text,
+      reasoning: reasoning,
       toolCalls: List.unmodifiable(calls),
       usage: AgentUsage(inputTokens: inputTokens, outputTokens: outputTokens),
       stopReason: choice['finish_reason'] is String
@@ -240,6 +329,7 @@ class AnthropicMessagesAdapter implements AgentProviderAdapter {
     required List<AgentMessage> messages,
     required List<AgentToolDefinition> tools,
     required String apiKey,
+    bool stream = false,
   }) {
     final outMessages = <Map<String, Object?>>[];
     var pendingToolResults = <Map<String, Object?>>[];
@@ -360,7 +450,7 @@ class AnthropicMessagesAdapter implements AgentProviderAdapter {
   }
 }
 
-class ProviderAgentClient implements AgentModelClient {
+class ProviderAgentClient implements AgentStreamingModelClient {
   ProviderAgentClient({
     required this.adapter,
     required this.transport,
@@ -410,6 +500,64 @@ class ProviderAgentClient implements AgentModelClient {
     } catch (error) {
       throw AgentException(
         'MODEL_RESPONSE_INVALID',
+        redactProviderError(error.toString(), key),
+      );
+    }
+  }
+
+  @override
+  Stream<AgentModelStreamChunk> stream(
+    AgentModelRequest request, {
+    AgentCancellation? cancellation,
+  }) async* {
+    if (request.config.provider != adapter.provider) {
+      throw const AgentException('PROVIDER_CONFIG_MISMATCH', '模型供应商与适配器不一致');
+    }
+    final streamingAdapter = adapter;
+    if (streamingAdapter is! AgentStreamingProviderAdapter) {
+      throw const AgentException('STREAM_UNSUPPORTED', '该模型供应商暂不支持流式输出');
+    }
+    final streamingTransport = transport;
+    if (streamingTransport is! AgentStreamingHttpTransport) {
+      throw const AgentException('STREAM_UNSUPPORTED', '当前传输不支持流式输出');
+    }
+    final key = await keys.keyFor(adapter.provider);
+    if (key == null || key.trim().isEmpty) {
+      throw const AgentException('API_KEY_MISSING', '尚未配置该提供商的 API Key');
+    }
+    final apiRequest = adapter.buildRequest(
+      config: request.config,
+      messages: request.messages,
+      tools: request.tools,
+      apiKey: key,
+      stream: true,
+    );
+    try {
+      final lines = streamingTransport.stream(
+        apiRequest,
+        cancellation: cancellation,
+      );
+      await for (final chunk in streamingAdapter.parseStream(
+        lines,
+        cancellation: cancellation,
+      )) {
+        yield chunk;
+      }
+    } on AgentException catch (error) {
+      if (error.code.startsWith('AGENT_STREAM_HTTP_')) {
+        final status = error.code.substring('AGENT_STREAM_HTTP_'.length);
+        throw AgentException(
+          'PROVIDER_HTTP_$status',
+          redactProviderError(error.message, key),
+        );
+      }
+      throw AgentException(
+        error.code,
+        redactProviderError(error.message, key),
+      );
+    } catch (error) {
+      throw AgentException(
+        'PROVIDER_TRANSPORT_ERROR',
         redactProviderError(error.toString(), key),
       );
     }
