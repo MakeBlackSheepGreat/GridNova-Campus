@@ -226,3 +226,8 @@ dart run tool/plugin_sdk.dart help
 - flow v2 新操作 `gpa_projection`：由当前 GPA/学分、目标绩点、预计学分与分数，按原版五分制公式（<60 为0，否则 score/10-5）计算试算后绩点、达标所需预计最低分数与是否可达；参数超范围明确拒绝。
 - `ExternalPluginPage` 执行页面动作 flow 时把当前 `data.read` 快照作为 `initialVars` 传入，供试算读取当前累计 GPA/学分。
 - 校务 0.1.9 成绩页新增「预计成绩与目标绩点试算」按钮，动态 prompt 三个字段，动作 emit 结果回填试算后绩点/所需预计分数；重新签名摘要 81235aaf...。
+
+### 校务草稿 0.1.10：设置入口与实验认证抓取（2026-12-23）
+
+- 新 settings.entry「登录与同步」贡献，打开 auth 页面；manifest 增加 network.request 源 https://cas.swust.edu.cn / https://jwxt.swust.edu.cn。
+- 复用已有实验 flow loginAndTimetable：CAS 密码登录 + 指定学期课表抓取（不含验证码/成绩/考试/培养方案/写回）；auth 页按钮执行动作，动态 prompt 收集账号密码与学期输入，结果仅在页面预览 courses/sessions collection；明确尚未写回保险库。未真实账号验收。摘要 5410db54...。
