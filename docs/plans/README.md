@@ -2,7 +2,7 @@
 
 > 制定日期：2026-12-22。计划基线：`main` 分支 `786d4f8`，以及工作区内已有的插件开关、鸿蒙适配改动。基线改动全部保留，清理和规划未改动业务源码。
 >
-> 当前状态（2026-12-22 完成 P10 外置）：**P0–P2、P10 已结项；P3、P4、P5、P6–P9、P11 为部分落地，离线检查点不等同阶段完成。** 里程碑 **P5 插件商店真实安装与管理垂直切片**（[验收记录](../acceptance/P5-store-install-vertical-slice.md)）与 **P10 剩余校本功能外置**（[P10 外置清单](P10-inventory.md)）已完成；全部校本源码已集中到统一插件仓库 `sources/`，主干只保留通用核心与旧数据兼容。当前无活动 goal，下一阶段建议见 [交接单](HANDOFF.md)。本页是活动计划的唯一状态源：只有附有代码、测试或设备证据的退出条件才可结项；细化证据仍见 `docs/acceptance/`。P1 证据见[先导探针验收记录](../acceptance/P1-probes.md)，P2 证据见[内核验收记录](../acceptance/P2-kernel.md)与 [ADR-004](../adr/0004-plugin-kernel-p2.md)；历史整改材料见[归档说明](../archive/campus-remediation-2026-12/README.md)。
+> 当前状态（2026-12-22 完成 P10 外置）：**P0–P2 已结项；P3–P11 为部分落地（P10 源码外置已完成，阶段退出条件未达成），离线检查点不等同阶段完成。** 里程碑 **P5 插件商店真实安装与管理垂直切片**（[验收记录](../acceptance/P5-store-install-vertical-slice.md)）与 **P10 剩余校本功能外置**（[P10 外置清单](P10-inventory.md)）已完成；全部校本源码已集中到统一插件仓库 `sources/`，主干只保留通用核心与旧数据兼容。2026-12-23 设定的活动目标见 [v5.1.1 校本功能与 UI 强制对齐计划](SWUST_V511_PARITY_PLAN.md)，下一执行切片为 A0；旧交接单见 [HANDOFF.md](HANDOFF.md)。本页是活动计划的唯一状态源：只有附有代码、测试或设备证据的退出条件才可结项；细化证据仍见 `docs/acceptance/`。P1 证据见[先导探针验收记录](../acceptance/P1-probes.md)，P2 证据见[内核验收记录](../acceptance/P2-kernel.md)与 [ADR-004](../adr/0004-plugin-kernel-p2.md)；历史整改材料见[归档说明](../archive/campus-remediation-2026-12/README.md)。
 >
 > 执行协议：一次持久 goal 只覆盖一个阶段切片（单个 goal 上限按切片规模设置，默认不超过 24 轮）；WIP=1；每轮围绕本阶段退出条件交付代码、测试或证据，暂停新增与本切片无关的离线库/替身测试；每阶段结束更新本页进度并写一页交接记录（见 [HANDOFF.md](HANDOFF.md)），再开启下一阶段。**每轮收尾都要推送**：验证后提交本轮改动并执行 `git push origin main`（GitHub 与 AtomGit 双推送）；推送前核对无凭据、个人数据或构建产物。质量门基线：`flutter analyze --no-pub` 无问题，`flutter test --no-pub` 516/516 通过、退出码 0。`third_party/` 为已撤出主干的外置源码，由各自独立工程验证，不在主干分析范围。
 
@@ -266,3 +266,4 @@
 
 - 已建立 [AI_TIMETABLE_IMPROVEMENT.md](AI_TIMETABLE_IMPROVEMENT.md)：P0 统一 AI 主入口与模式披露；P1 预览/确认/撤销命令总线与操作历史；P2 课表 Copilot 上下文与规划能力；P3 清理幽灵原生插件、拆分 AppState/TimetablePage、核对三端平台能力。
 | 2026-12-23 | v2 校务插件与 v5.1.1 差距审计 | 新增 docs/plans/SWUST_V2_PARITY_GAPS.md；明确当前草稿具备项与未完成项，禁止标为原版完成 | 后续补齐按审计清单推进 |
+| 2026-12-23 | v5.1.1 校本功能与 UI 强制对齐计划 | 新增 [SWUST_V511_PARITY_PLAN.md](SWUST_V511_PARITY_PLAN.md)：以 tag `v5.1.1`（`3e6b679`）为唯一基准，A0–A9 阶段用通用底座能力 + `cn.swust.campus-v2` 声明式插件 1:1 复现全部校本功能与 UI；本页顶部状态改为 P0–P2 已结项并指向该活动目标 | 下一执行切片 A0：0.1.11 收尾 + 基线冻结 + 逐控件对齐矩阵 + 底座缺口清单 |
