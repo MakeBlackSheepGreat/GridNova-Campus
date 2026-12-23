@@ -9,6 +9,7 @@ import 'modules/appearance_plugin.dart';
 import 'modules/browser_plugin.dart';
 import 'modules/debug_plugin.dart';
 import 'modules/study_organizer_plugin.dart';
+import 'modules/swust_legacy/swust_legacy_plugin.dart';
 import 'modules/timetable_plugin.dart';
 import 'modules/update_plugin.dart';
 import 'plugin_kernel.dart';
@@ -29,6 +30,7 @@ const Set<String> implementedPluginIds = {
   'studyOrganizer',
   'appearance',
   'update',
+  'swustLegacy',
   'studyOrganizer.reminder',
   'appearance.theme',
   'appearance.glass',
@@ -152,6 +154,15 @@ final PluginKernel appPlugins = PluginKernel(
           install: installAppearancePlugin,
         ),
       ],
+    ),
+    gridModule(
+      swustLegacyPluginId,
+      '校本工具（兼容）',
+      functionType: PluginFunctionType.settings,
+      category: PluginCategory.campus,
+      group: '校园',
+      description: '校本科本功能兼容插件：本地成绩分析、学分进度、成绩考试、校园服务与校历',
+      install: installSwustLegacyPlugin,
     ),
     gridModule(
       'update',

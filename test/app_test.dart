@@ -174,11 +174,11 @@ void main() {
     await tester.runAsync(() => state.createVault());
     await settle(tester);
 
-    // 默认底栏：原生课表、统一 AI 助手与宿主设置；旧 AI 悬浮球已彻底退役。
+    // 预览版：课表、兼容插件恢复的成绩/综合、统一 AI 与宿主设置；旧 AI 悬浮球已退役。
     expect(find.text('课表'), findsOneWidget);
     expect(find.text('AI'), findsOneWidget);
-    expect(find.text('成绩'), findsNothing);
-    expect(find.text('综合'), findsNothing);
+    expect(find.text('成绩'), findsWidgets);
+    expect(find.text('综合'), findsWidgets);
     expect(find.text('设置'), findsOneWidget);
     expect(find.byIcon(Icons.auto_awesome_rounded), findsNothing);
 

@@ -54,7 +54,7 @@ void main() {
           .slot<SettingsSectionContribution>(Slots.settingsSection)
           .whereType<SettingsSectionContribution>()
           .map((e) => e.id),
-      ['browser.settings.section'],
+      ['browser.settings.section', 'swustLegacy'],
     );
 
     await appPlugins.setEnabled('appearance.glass', false);
@@ -89,6 +89,7 @@ void main() {
       unorderedEquals([
         'debug.fetchCapture.section',
         'browser.settings.section',
+        'swustLegacy',
       ]),
     );
     await appPlugins.setEnabled(fetchCapturePluginId, false);
