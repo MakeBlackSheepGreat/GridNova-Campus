@@ -88,9 +88,13 @@ class PageDefinition {
     this.routes = const {},
     this.background,
     this.onLoad,
+    this.titleRef,
+    this.titleSize,
   });
   final String id;
   final String title;
+  final ValueRef? titleRef;
+  final double? titleSize;
   final ViewNode root;
 
   /// v2 可选页面背景 tone：warm 为校本暖色纸张底，缺省跟随宿主主题。
@@ -134,12 +138,34 @@ class DeclarativeViews {
       _keys(
         obj,
         schemaVersion == 2
-            ? const {'title', 'root', 'actions', 'routes', 'background', 'onLoad'}
+            ? const {
+                'title',
+                'root',
+                'actions',
+                'routes',
+                'background',
+                'onLoad',
+                'titleSize',
+              }
             : const {'title', 'root'},
         'pages.$id',
       );
-      final title = obj['title'];
-      if (title is! String || title.isEmpty || title.length > 64) {
+      final rawTitle = obj['title'];
+      String title = '';
+      ValueRef? titleRef;
+      if (rawTitle is String) {
+        final ref = _valueRef(rawTitle, 'pages.$id.title', required: true)!;
+        if (ref.template != null) {
+          titleRef = ref;
+        } else {
+          title = rawTitle;
+        }
+      } else if (schemaVersion == 2 && rawTitle is Map) {
+        titleRef = _valueRef(rawTitle, 'pages.$id.title', required: true);
+      } else {
+        throw const PluginFailure('VIEW_INVALID', '页面标题无效');
+      }
+      if ((title.isEmpty && titleRef == null) || title.length > 64) {
         throw const PluginFailure('VIEW_INVALID', '页面标题无效');
       }
       final actions = <String, String>{};
@@ -186,9 +212,22 @@ class DeclarativeViews {
         }
         background = rawBackground as String;
       }
+      double? titleSize;
+      if (schemaVersion == 2 && obj['titleSize'] != null) {
+        final rawTitleSize = obj['titleSize'];
+        if (rawTitleSize is! num ||
+            !rawTitleSize.isFinite ||
+            rawTitleSize < 12 ||
+            rawTitleSize > 28) {
+          throw const PluginFailure('VIEW_INVALID', 'pages.titleSize 须为 12..28');
+        }
+        titleSize = rawTitleSize.toDouble();
+      }
       pages[id] = PageDefinition(
         id: id,
         title: title,
+        titleRef: titleRef,
+        titleSize: titleSize,
         root: root,
         actions: Map.unmodifiable(actions),
         routes: Map.unmodifiable(routes),

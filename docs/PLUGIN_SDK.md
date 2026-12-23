@@ -348,3 +348,13 @@ dart run tool/plugin_sdk.dart help
 - v2 页面：根节点为 `column`（`V2ColumnSpec`）时，`DeclarativePage` 自动用 `SingleChildScrollView`（padding 16/8/16/24）包裹，修复长页面下方内容无法滚动触达的问题；v1 `ListView` 根与 `menu` 等自带视口的节点保持原样。
 - 校务 0.1.20（插件仓库 `ea72f0b`）：综合页对齐 v5.1.1（学习区四外链 `link` + 「需校园网 / aTrust」徽标、查看完整校历、特色培养 25 班、校园班车两卡 + 查看全部班次、校园电话 4 条、校园服务 4 条）；班车页重建两条线路的全部时刻与说明。
 - 验收记录：[v2-0.1.20.md](acceptance/v2-0.1.20.md)。
+
+### 分组集合、带参路由、段落与校务 0.1.21（2026-12-24，A7 创新班）
+
+- `collection` 新增 `header`（搜索/筛选区之后、列表之前的节点数组，可读取 `count`/`groups`/`query` 统计变量）、`groupField`（按字段分组，组间班级数降序、同数按组名升序，组内保持数据原序）、`groupCountTemplate`（默认 `{{count}} 个`）、`searchFields`（1..8 个标识符，任一字段包含匹配），以及 `emptyText` 中的 `{{query}}`/`{{count}}` 替换。
+- 新增 `tap` 节点：`action` + `seed`（局部变量 → 行字段）+ `children` + `radius`；行内字段（含数组对象）通过种子传给 `onSeededAction`。外部插件页在路由切换时把 seed 合并进当前页面数据，详情页可读取 `{{name}}`、段落数组等。
+- 新增 `paragraphs` 节点：`bind` 指向 `{title,text}` 数组；有 `title` 渲染 accent 竖条 3px + 14px 加粗标题，正文 13px 行高 1.75、下边距 10；无 `title` 按正文渲染；空数组显示 `emptyText`。
+- 新增 `icon`（白名单 Material 图标名、`size`、`tone`）、`padding`（左右上下 0..64）；`styledText` 支持 `maxLines`（1..8，超出省略）与 `cardTitle`/`meta`/`tiny` 文本样式；`panel` 支持 `paddingLeft`、`radius`；新增色调 `card`、`muted`。
+- 页面 `title` 支持 `{{变量}}` 模板（`titleRef`）与 `titleSize`（12..28）；AppBar 背景跟随页面背景，`routes.back` 存在时 AppBar 返回按钮走页面内返回路由。
+- `link` 新增 `variant: button|card`、`subtitle`、`icon`、`reportFailure`（默认 true；false 时打开失败静默，不显示宿主错误提示）。卡片样式对齐 v5.1.1 招生简章入口。
+- 校务 0.1.21（插件仓库 `1c83cbf`）：`innovationData` flow 迁入 25 个班（14 个依托单位）的完整 name/host/summary/body/paragraphs 数据；创新班列表/搜索/分组/空态、招简卡、详情页与返回按 v5.1.1 实现；验收见 [v2-0.1.21-innovation.md](acceptance/v2-0.1.21-innovation.md)。全量 `flutter test --no-pub` 653/653。

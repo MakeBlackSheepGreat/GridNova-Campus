@@ -175,7 +175,10 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         _showMessage('目标页面不存在');
         return;
       }
-      setState(() => _page = target);
+      setState(() {
+        _page = target;
+        _data = {..._data, ...seed};
+      });
       return;
     }
     final flowId = page.actions[action];
