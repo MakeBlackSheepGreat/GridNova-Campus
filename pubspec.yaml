@@ -3,7 +3,7 @@ description: 格新校园 · 本地优先的校园日程与学习管理应用
 repository: https://github.com/MakeBlackSheepGreat/GridNova-Campus
 issue_tracker: https://github.com/MakeBlackSheepGreat/GridNova-Campus/issues
 publish_to: 'none'
-version: 5.2.0-pre.4+107
+version: 5.2.0-pre.5+108
 
 environment:
   sdk: ^3.11.0
