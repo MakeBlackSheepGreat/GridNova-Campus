@@ -60,3 +60,12 @@
 - 重新构建安装含 PluginSettingsSections 外部 settings.entry 检测的最新 APK，应用启动后进入设置页。
 - 实际布局确认：已安装 v2 插件时「登录与同步」外部设置行存在，「西南科技大学校本工具」原生过渡设置分组隐藏（hasExternalAuth=True, hasLegacySection=False）。
 - 证据 `build/emulator-smoke/v2-0.1.10-settings-only-external.png`。停用/卸载回退逻辑由代码路径与既有设置页测试覆盖，本轮未在模拟器逐个切换验证。
+
+## 0.1.11 试算可达状态模拟器实测（2026-12-24 01:05）
+
+- 宿主改动：`gpa_projection` 的 `reachable` 输出变量改为可读文本「可达」/「不可达」；`test/gpa_projection_flow_test.dart` 新增断言：3.5 / 2 / 90 → 试算后绩点 4.00、所需预计分数 85.0、可达；当前 gpa 4.0、学分 20，目标 4.5、预计学分 2、预计分数 50 → 3.64、不可达、不可达。
+- 构建：`flutter build apk --debug --no-pub --target-platform android-x64` 成功。本机 `AppData\Local` 下原子重命名失败（flutter test 的 dill 复制与 NDK clang 临时文件改名都报「句柄无效 / Invalid argument」），本轮把 `PUB_CACHE` 指到 `C:\gn_pubcache`、`TEMP/TMP` 指到 `C:\gn_tmp` 后构建与测试恢复。
+- 模拟器：`emulator-5554`（Android 16 API 36）；`adb install -r` 覆盖安装 `cn.gridnova.campus.debug`；插件商店 → 导入压缩包 → 选择 `cn.swust.campus-v2-0.1.11.zip` → 确认框显示版本 0.1.11、发布者 `ed25519:c152c23e418c28d8`（已被信任）、权限 data.read、storage.plugin、network.request（cas.swust.edu.cn、jwxt.swust.edu.cn）、制品 SHA-256 `00dcb9500866fafc5ba5fe2a36ed4a401f02fe7ac6acf5715365744d0ab80236` → 信任并更新。
+- 更新结果：应用私有 registry 中 `cn.swust.campus-v2` activeVersion 变为 `0.1.11`、previousVersion `0.1.10`、enabled true、source `local://bundle/cn.swust.campus-v2-0.1.11.zip`。
+- 实测：重启应用 → 成绩 → 点「预计成绩与目标绩点试算」→ 同意并运行 → 三个字段填入 3.5 / 2 / 90 → 继续。成绩页结果行实际显示「试算后绩点 4.00」「所需预计分数 85.0」「目标是否可达 可达」。证据 `build/emulator-smoke/v2-0.1.11-trial.png`。
+- 仍为合成空累计数据（当前 gpa 0、学分 0），未涉及真实账号或成绩。不可达分支由单测覆盖，模拟器未构造有累计绩点的夹具。

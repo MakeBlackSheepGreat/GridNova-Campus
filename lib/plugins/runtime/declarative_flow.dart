@@ -395,7 +395,7 @@ class DeclarativeFlow {
         vars[step.saveRequiredAs] = requiredScore == null
             ? '不可达'
             : requiredScore.toStringAsFixed(1);
-        vars[step.saveReachableAs] = reachable;
+        vars[step.saveReachableAs] = reachable ? '可达' : '不可达';
       } else if (step is _StorageReadStep) {
         final stored = await broker.storageRead(pluginId, step.key);
         vars[step.saveAs] = stored ?? step.defaultValue;

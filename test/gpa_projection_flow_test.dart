@@ -90,6 +90,12 @@ void main() {
               'input': 'requiredScore',
               'saveAs': 'trialRequired',
             },
+            {
+              'id': 'ok',
+              'op': 'emit',
+              'input': 'reachable',
+              'saveAs': 'trialReachable',
+            },
           ],
         },
       },
@@ -126,6 +132,7 @@ void main() {
     );
     expect(out['trialProjected'], '4.00');
     expect(out['trialRequired'], '85.0');
+    expect(out['trialReachable'], '可达');
 
     Future<Map<String, Object>> run(
       Map<String, String> input, {
@@ -150,6 +157,7 @@ void main() {
     );
     expect(low['trialProjected'], '3.64');
     expect(low['trialRequired'], '不可达');
+    expect(low['trialReachable'], '不可达');
 
     await expectLater(
       run({

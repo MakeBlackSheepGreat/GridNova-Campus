@@ -255,3 +255,7 @@ dart run tool/plugin_sdk.dart help
 ### 数据快照扩充字段回归（2026-12-23）
 
 - test/plugin_data_snapshot_test.dart 追加断言：calendarEventCount/calendarEvents、planCourseCount/completedPlanCourseCount/planCourses、requiredGpa/requiredGpaText、numericGradeCount/analysisSummary、bucket90Text 等只读字段存在且为空数据默认值正确。
+
+### 绩点试算可达状态与校务草稿 0.1.11（2026-12-23）
+
+- gpa_projection 的 reachable 输出变量改为可读文本「可达」/「不可达」；校务 0.1.11 试算结果行新增「目标是否可达」指标绑定 trialReachable，结果面板三列显示试算后绩点、所需预计分数、目标是否可达。摘要 078f030e...。
