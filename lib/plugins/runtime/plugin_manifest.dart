@@ -359,6 +359,8 @@ class PluginContribution {
     this.icon,
     this.order,
     this.showAppBar = true,
+    this.description,
+    this.inputSchema,
   });
 
   final String slot;
@@ -371,6 +373,10 @@ class PluginContribution {
   final String? icon;
   final int? order;
   final bool showAppBar;
+
+  /// v2 可选：AI 工具用途说明与 JSON Schema 输入描述。
+  final String? description;
+  final Map<String, Object?>? inputSchema;
 
   static PluginContribution parse(
     Object? input,
@@ -387,6 +393,8 @@ class PluginContribution {
       'icon',
       'order',
       'showAppBar',
+      'description',
+      'inputSchema',
     }, path);
     final slot = _string(json, 'slot', path);
     if (!RegExp(r'^[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9]*)+$').hasMatch(slot)) {
@@ -397,11 +405,13 @@ class PluginContribution {
     String? icon;
     int? order;
     var showAppBar = true;
+    String? description;
+    Map<String, Object?>? inputSchema;
     if (schemaVersion >= 2) {
       final rawId = json['id'];
       if (rawId != null) {
         if (rawId is! String ||
-            !RegExp(r'^[a-z][a-zA-Z0-9-]{0,31}$').hasMatch(rawId)) {
+            !RegExp(r'^[a-z][a-zA-Z0-9_.-]{0,63}$').hasMatch(rawId)) {
           throw PluginFailure('MANIFEST_INVALID', '$path.id 须为稳定小写标识');
         }
         id = rawId;
@@ -437,6 +447,22 @@ class PluginContribution {
         }
         showAppBar = rawShowAppBar;
       }
+      final rawDescription = json['description'];
+      if (rawDescription != null) {
+        if (rawDescription is! String ||
+            rawDescription.trim().isEmpty ||
+            rawDescription.length > 200) {
+          throw PluginFailure(
+            'MANIFEST_INVALID',
+            '$path.description 须为 1..200 字文本',
+          );
+        }
+        description = rawDescription;
+      }
+      final rawSchema = json['inputSchema'];
+      if (rawSchema != null) {
+        inputSchema = Map.unmodifiable(_object(rawSchema, '$path.inputSchema'));
+      }
     }
     return PluginContribution(
       slot: slot,
@@ -447,6 +473,8 @@ class PluginContribution {
       icon: icon,
       order: order,
       showAppBar: showAppBar,
+      description: description,
+      inputSchema: inputSchema,
     );
   }
 
@@ -459,6 +487,8 @@ class PluginContribution {
     if (icon != null) 'icon': icon,
     if (order != null) 'order': order,
     if (!showAppBar) 'showAppBar': false,
+    if (description != null) 'description': description,
+    if (inputSchema != null) 'inputSchema': inputSchema,
   };
 }
 

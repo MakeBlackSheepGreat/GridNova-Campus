@@ -104,6 +104,7 @@ class ExternalPlugin {
     required PromptHandler prompts,
     CaptchaHandler? captcha,
     int maxRequests = 16,
+    Map<String, Object?>? initialVars,
   }) async {
     final flow = _flows[flowId];
     if (flow == null) {
@@ -115,6 +116,7 @@ class ExternalPlugin {
       prompts: prompts,
       captcha: captcha,
       maxRequests: maxRequests,
+      initialVars: initialVars,
     );
     return result.outputs;
   }

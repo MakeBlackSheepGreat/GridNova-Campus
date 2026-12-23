@@ -150,3 +150,11 @@ dart run tool/plugin_sdk.dart help
 - `AppState.pluginSessionTransport` 在应用生命周期内复用同一个 `IoSessionNetworkTransport`；Cookie 仍由 HostBroker 以 `pluginId#session` 隔离在不同 Cookie 罐中。
 - `ExternalPluginPage`（外部 v2 页面动作）与 `DeclarativePluginRunPage`（同步运行）默认使用共享会话传输；测试注入 `pluginOverride`/`transportOverride` 时仍可隔离。
 - 效果：登录动作取得的宿主 Cookie 可在随后同步运行/其它插件页面中复用（同插件），页面销毁不再自动丢失登录态；应用 dispose 时关闭清理。跨重启持久化仍不在本切片范围。
+
+### 运行时 v2 第七切片：外部只读 ai.tool 贡献（2026-12-23）
+
+- manifest v2 contribution 新增可选 `description`（1..200 字）与 `inputSchema`（JSON Schema 对象）；`id` 可为 AI 工具名（允许点/下划线/连字符）。
+- 新槽位 `ai.tool`：声明的 `id` 作为模型可见工具名、`flow` 为只读执行流程、`description`/`inputSchema` 暴露给模型。
+- 新 `ExternalAgentTool implements ReadOnlyAgentTool`：调用时把模型参数作为 flow 初始变量传入，经 HostBroker 执行并返回 emit 输出；不接受 prompt 交互式输入。
+- `AgentWorkbenchPage` 在依赖就绪时加载已启用外部插件的 ai.tool；首切片只暴露 `permissions` 为空的工具，避免模型调用绕过网络/存储等逐次授权。内置校园工具与插件安装工具不受影响。
+- 新增 `test/external_agent_tools_test.dart` 验证 manifest 元数据、只读标记、参数传入与输出。

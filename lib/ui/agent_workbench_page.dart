@@ -1,6 +1,8 @@
 /// 原生内置 AI Agent 工作台：BYOK、宿主安全管线、插件创作/安装流程与校园动作工具。
 library;
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -15,7 +17,11 @@ import '../plugins/agent/agent_security.dart';
 import '../plugins/agent/agent_types.dart';
 import '../plugins/agent/campus_agent_actions.dart';
 import '../plugins/agent/campus_context.dart';
+import '../plugins/agent/external_agent_tools.dart';
 import '../plugins/agent/local_rules_copilot.dart';
+import '../plugins/runtime/host_broker.dart';
+import '../plugins/runtime/plugin_manifest.dart';
+import '../plugins/runtime/plugin_storage.dart';
 import 'ai_command.dart';
 import 'state/app_state.dart';
 
@@ -60,6 +66,8 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
   String? _result;
   String? _error;
   int _toolCalls = 0;
+  List<AgentTool> _externalTools = const [];
+  bool _externalToolsStarted = false;
 
   @override
   void initState() {
@@ -67,6 +75,70 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
     _vault = widget.keyVault ?? DeviceAgentKeyVault();
     if (widget.initialPrompt != null) _prompt.text = widget.initialPrompt!;
     _loadKey();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_externalToolsStarted) {
+      _externalToolsStarted = true;
+      _loadExternalTools();
+    }
+  }
+
+  Future<void> _loadExternalTools() async {
+    final AppState state;
+    try {
+      state = context.read<AppState>();
+    } catch (_) {
+      return;
+    }
+    final store = state.pluginStore;
+    if (store == null) return;
+    final tools = <AgentTool>[];
+    try {
+      final installed = await store.listInstalled();
+      for (final item in installed.where((item) => item.enabled)) {
+        try {
+          final plugin = await store.describeInstalled(item.pluginId);
+          // 首切片只暴露无宿主权限的只读 flow 工具，避免 AI 绕过逐次授权。
+          if (plugin.manifest.permissions.isNotEmpty) continue;
+          for (final c in plugin.manifest.contributes) {
+            if (c.slot != 'ai.tool' || c.id == null) continue;
+            tools.add(
+              ExternalAgentTool(
+                plugin: plugin,
+                contribution: c,
+                brokerFactory: () {
+                  final dir = state.dataDir;
+                  return HostBroker(
+                    transport: state.pluginSessionTransport,
+                    grants: {
+                      plugin.manifest.id: PluginGrant.fromManifestApproved(
+                        plugin.manifest,
+                      ),
+                    },
+                    storage: dir == null
+                        ? MemoryPluginStorage()
+                        : FilePluginStorage(
+                            Directory(
+                              '${dir.path}${Platform.pathSeparator}plugin_state',
+                            ),
+                          ),
+                  );
+                },
+              ),
+            );
+          }
+        } catch (_) {
+          // 单个外部插件损坏不阻塞其他工具加载。
+        }
+      }
+    } catch (_) {
+      // 插件存储暂不可用时保持内置工具可用。
+    }
+    if (!mounted) return;
+    setState(() => _externalTools = List.unmodifiable(tools));
   }
 
   @override
@@ -141,6 +213,7 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
           confirmMutation: _confirmMutation,
         ).buildTools(),
       );
+      tools.addAll(_externalTools);
       final store = state.pluginStore;
       if (store != null) {
         tools.addAll(

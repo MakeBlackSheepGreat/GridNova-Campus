@@ -110,8 +110,9 @@ class DeclarativeFlow {
     required PromptHandler prompts,
     CaptchaHandler? captcha,
     int maxRequests = 16,
+    Map<String, Object?>? initialVars,
   }) async {
-    final vars = <String, Object?>{};
+    final vars = <String, Object?>{...?initialVars};
     final outputs = <String, Object>{};
     var requests = 0;
     for (final step in _steps) {
