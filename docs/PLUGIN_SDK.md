@@ -215,3 +215,8 @@ dart run tool/plugin_sdk.dart help
 
 - `data.read` 快照新增 `calendarEventCount` 与 `calendarEvents`（id/title/startAt/endAt/location/note/completed），来自本地当前日程，不包含 Cookie/账号。
 - 校务 0.1.7 的「查看完整校历」路由目标页改为真实数据页面：日程数量指标、搜索日程、按开始时间排序、日程卡片模板（标题/地点/时间/备注）与空态，并保留返回综合。重新签名摘要 aaae8881...。
+
+### 培养方案数据快照与校务草稿 0.1.8（2026-12-23）
+
+- `data.read` 新增 `planCourseCount/completedPlanCourseCount` 与 `planCourses`（课程名/学分/计划学分/类型/类别/状态/成绩/实际与建议学期/是否计划内等中性字段）。
+- 校务 0.1.8 成绩总览新增「查看学分进度」按钮路由；学分页显示已获/需修/未修学分、进度条、培养方案课程搜索、已修完/未修完筛选、按学分/课程名排序与行模板，并可返回成绩。摘要 0cbef621...。

@@ -10,6 +10,7 @@ Map<String, Object?> buildPluginDataSnapshot(AppState state) {
   final courses = state.courses;
   final sessions = state.sessions;
   final events = state.calendarEvents;
+  final planCourses = state.planCourses;
   final stats = state.cumulativeStats;
   var numericCount = 0;
   final buckets = [0, 0, 0, 0, 0];
@@ -50,6 +51,8 @@ Map<String, Object?> buildPluginDataSnapshot(AppState state) {
     'courseCount': courses.length,
     'sessionCount': sessions.length,
     'calendarEventCount': events.length,
+    'planCourseCount': planCourses.length,
+    'completedPlanCourseCount': planCourses.where((c) => c.completed).length,
     'gpa': stats.gpa,
     'weightedAverage': stats.weightedAverage,
     'totalCredit': stats.totalCredit,
@@ -80,6 +83,7 @@ Map<String, Object?> buildPluginDataSnapshot(AppState state) {
     'courses': [for (final c in courses) _course(c)],
     'sessions': [for (final s in sessions) _session(s)],
     'calendarEvents': [for (final e in events) _calendarEvent(e)],
+    'planCourses': [for (final c in planCourses) _planCourse(c)],
   };
 }
 
@@ -136,4 +140,17 @@ Map<String, Object?> _calendarEvent(CalendarEvent e) => {
   'location': e.location ?? '',
   'note': e.note ?? '',
   'completed': e.completed,
+};
+Map<String, Object?> _planCourse(PlanCourse c) => {
+  'courseName': c.courseName,
+  'credit': c.credit ?? 0.0,
+  'planCredit': c.planCredit ?? c.credit ?? 0.0,
+  'courseType': c.courseType ?? '',
+  'category': c.category ?? '',
+  'statusText': c.completed ? '已修完' : '未修完',
+  'scoreText': c.scoreText ?? '',
+  'semesterName': c.semesterName ?? '',
+  'suggestedSemester': c.suggestedSemester ?? '',
+  'inPlan': c.inPlan,
+  'completed': c.completed,
 };
