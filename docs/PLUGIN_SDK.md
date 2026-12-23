@@ -189,3 +189,9 @@ dart run tool/plugin_sdk.dart help
 
 - `PageDefinition.background` v2 可选 `warm`/`surface`：`warm` 渲染暖色纸张底与透明顶栏，朝 v5.1.1 校本琥珀暖色靠近；v1 仍严格拒绝额外字段。
 - 校务 v2 草稿 0.1.1 已把成绩/综合页设为 background=warm，并重新签名（摘要 1d55e2f8...）。
+
+### 运行时 v2 collection 组件与校务草稿 0.1.2（2026-12-23）
+
+- v2 新节点 `collection`：绑定数组、`searchHint` 本地课程名搜索、字段筛选 chips（`filters:[{label,field,value}]`）、排序菜单（`sorts:[{label,field,numeric,descending}]`）、逐行 item 模板。
+- 校务 v2 草稿 0.1.2 成绩明细改用 collection：可搜索课程、按必修/限选/任选/体育筛选、按分数/学分/课程名排序；每行用 panel/row/styledText/badge 模板。
+- 草稿已重新签名，仍不是完整 v5.1.1 对齐版本。

@@ -23,6 +23,9 @@ class DeclarativePage extends StatefulWidget {
 class _DeclarativePageState extends State<DeclarativePage> {
   final Map<String, int> _segments = {};
   final Map<V2CollapsibleSpec, bool> _expanded = {};
+  final Map<String, String> _queries = {};
+  final Map<String, int> _collectionFilters = {};
+  final Map<String, int> _collectionSorts = {};
 
   @override
   Widget build(BuildContext context) {
@@ -266,6 +269,146 @@ class _DeclarativePageState extends State<DeclarativePage> {
                 ),
               ),
             ),
+        ],
+      );
+    }
+    if (node is V2CollectionSpec) {
+      final key = node.id.isEmpty
+          ? 'node:${identityHashCode(node)}'
+          : 'id:${node.id}';
+      final query = (_queries[key] ?? '').trim().toLowerCase();
+      final filterIndex = _collectionFilters[key] ?? -1;
+      final sortIndex = _collectionSorts[key] ?? -1;
+      final raw = widget.data[node.bind];
+      var rows = raw is List
+          ? raw.whereType<Map>().map((e) => e.cast<String, Object?>()).toList()
+          : <Map<String, Object?>>[];
+      if (query.isNotEmpty) {
+        rows = rows
+            .where(
+              (row) => (row[node.titleField] ?? '')
+                  .toString()
+                  .toLowerCase()
+                  .contains(query),
+            )
+            .toList();
+      }
+      if (filterIndex >= 0 && filterIndex < node.filters.length) {
+        final filter = node.filters[filterIndex];
+        rows = rows
+            .where(
+              (row) =>
+                  row[filter.field] == filter.value ||
+                  row[filter.field]?.toString() == filter.value.toString(),
+            )
+            .toList();
+      }
+      if (sortIndex >= 0 && sortIndex < node.sorts.length) {
+        final sort = node.sorts[sortIndex];
+        rows.sort((a, b) {
+          int c;
+          if (sort.numeric) {
+            c = (num.tryParse(a[sort.field]?.toString() ?? '') ?? 0).compareTo(
+              num.tryParse(b[sort.field]?.toString() ?? '') ?? 0,
+            );
+          } else {
+            c = (a[sort.field]?.toString() ?? '').compareTo(
+              b[sort.field]?.toString() ?? '',
+            );
+          }
+          return sort.descending ? -c : c;
+        });
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (node.searchHint != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: TextField(
+                decoration: InputDecoration(
+                  hintText: node.searchHint,
+                  prefixIcon: const Icon(Icons.search),
+                  isDense: true,
+                  border: const OutlineInputBorder(),
+                ),
+                onChanged: (value) => setState(() => _queries[key] = value),
+              ),
+            ),
+          if (node.filters.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    ChoiceChip(
+                      label: const Text('全部'),
+                      selected: filterIndex < 0,
+                      onSelected: (_) =>
+                          setState(() => _collectionFilters[key] = -1),
+                    ),
+                    for (var i = 0; i < node.filters.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: ChoiceChip(
+                          label: Text(node.filters[i].label),
+                          selected: filterIndex == i,
+                          onSelected: (_) => setState(
+                            () => _collectionFilters[key] = filterIndex == i
+                                ? -1
+                                : i,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          if (node.sorts.isNotEmpty)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: PopupMenuButton<int>(
+                onSelected: (value) =>
+                    setState(() => _collectionSorts[key] = value),
+                itemBuilder: (_) => [
+                  const PopupMenuItem<int>(value: -1, child: Text('默认顺序')),
+                  for (var i = 0; i < node.sorts.length; i++)
+                    PopupMenuItem<int>(
+                      value: i,
+                      child: Text(node.sorts[i].label),
+                    ),
+                ],
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.sort_rounded, size: 18),
+                      const SizedBox(width: 6),
+                      Text(
+                        '排序：${sortIndex >= 0 && sortIndex < node.sorts.length ? node.sorts[sortIndex].label : '默认顺序'}',
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          const SizedBox(height: 6),
+          if (rows.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Center(child: Text(node.emptyText)),
+            )
+          else
+            for (final row in rows)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _build(node.item, row),
+              ),
         ],
       );
     }

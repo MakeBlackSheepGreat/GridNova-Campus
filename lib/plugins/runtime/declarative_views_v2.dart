@@ -396,7 +396,168 @@ ViewNode _parseV2Node(
         tone: tone,
         enabled: enabled != false,
       );
+    case 'collection':
+      _keys(node, const {
+        'type',
+        'bind',
+        'id',
+        'emptyText',
+        'searchHint',
+        'titleField',
+        'filters',
+        'sorts',
+        'item',
+      }, path);
+      final bind = node['bind'];
+      if (bind is! String ||
+          !RegExp(r'^[a-zA-Z][a-zA-Z0-9_]{0,31}$').hasMatch(bind)) {
+        throw PluginFailure('VIEW_INVALID', '$path.bind 无效');
+      }
+      final emptyText = node['emptyText'];
+      if (emptyText is! String || emptyText.isEmpty || emptyText.length > 120) {
+        throw PluginFailure('VIEW_INVALID', '$path.emptyText 无效');
+      }
+      final rawId = node['id'];
+      final cid = rawId == null ? '' : _identifier(rawId, '$path.id');
+      final rawHint = node['searchHint'];
+      if (rawHint != null && (rawHint is! String || rawHint.length > 40)) {
+        throw PluginFailure('VIEW_INVALID', '$path.searchHint 无效');
+      }
+      final titleField = node['titleField'] ?? 'courseName';
+      if (titleField is! String ||
+          !RegExp(r'^[a-zA-Z][a-zA-Z0-9_]{0,31}$').hasMatch(titleField)) {
+        throw PluginFailure('VIEW_INVALID', '$path.titleField 无效');
+      }
+      final filters = <V2CollectionFilter>[];
+      final rawFilters = node['filters'];
+      if (rawFilters != null) {
+        if (rawFilters is! List || rawFilters.length > 8) {
+          throw PluginFailure('VIEW_INVALID', '$path.filters 须为不超过 8 项数组');
+        }
+        for (var i = 0; i < rawFilters.length; i++) {
+          final f = _obj(rawFilters[i], '$path.filters[$i]');
+          _keys(f, const {'label', 'field', 'value'}, '$path.filters[$i]');
+          final label = f['label'];
+          final field = f['field'];
+          final value = f['value'];
+          if (label is! String ||
+              label.isEmpty ||
+              label.length > 16 ||
+              field is! String ||
+              !RegExp(r'^[a-zA-Z][a-zA-Z0-9_]{0,31}$').hasMatch(field) ||
+              (value is! String && value is! num && value is! bool)) {
+            throw PluginFailure('VIEW_INVALID', '$path.filters[$i] 无效');
+          }
+          filters.add(
+            V2CollectionFilter(
+              label: label,
+              field: field,
+              value: value as Object,
+            ),
+          );
+        }
+      }
+      final sorts = <V2CollectionSort>[];
+      final rawSorts = node['sorts'];
+      if (rawSorts != null) {
+        if (rawSorts is! List || rawSorts.length > 8) {
+          throw PluginFailure('VIEW_INVALID', '$path.sorts 须为不超过 8 项数组');
+        }
+        for (var i = 0; i < rawSorts.length; i++) {
+          final s = _obj(rawSorts[i], '$path.sorts[$i]');
+          _keys(s, const {
+            'label',
+            'field',
+            'numeric',
+            'descending',
+          }, '$path.sorts[$i]');
+          final label = s['label'];
+          final field = s['field'];
+          if (label is! String ||
+              label.isEmpty ||
+              label.length > 16 ||
+              field is! String ||
+              !RegExp(r'^[a-zA-Z][a-zA-Z0-9_]{0,31}$').hasMatch(field)) {
+            throw PluginFailure('VIEW_INVALID', '$path.sorts[$i] 无效');
+          }
+          final numeric = s['numeric'] ?? false;
+          final descending = s['descending'] ?? false;
+          if (numeric is! bool || descending is! bool) {
+            throw PluginFailure('VIEW_INVALID', '$path.sorts[$i] 无效');
+          }
+          sorts.add(
+            V2CollectionSort(
+              label: label,
+              field: field,
+              numeric: numeric,
+              descending: descending,
+            ),
+          );
+        }
+      }
+      return V2CollectionSpec(
+        bind: bind,
+        emptyText: emptyText,
+        id: cid,
+        searchHint: rawHint as String?,
+        titleField: titleField,
+        filters: List.unmodifiable(filters),
+        sorts: List.unmodifiable(sorts),
+        item: _parseV2Node(
+          _obj(node['item'], '$path.item'),
+          '$path.item',
+          depth + 1,
+          count,
+          '2',
+        ),
+      );
     default:
       throw PluginFailure('VIEW_TYPE_UNSUPPORTED', '未知视图节点：$type');
   }
+}
+
+/// v2 集合：对绑定列表做本地搜索、字段筛选与排序，再逐行渲染 item 模板。
+class V2CollectionSpec extends ViewNode {
+  const V2CollectionSpec({
+    required this.bind,
+    required this.emptyText,
+    required this.item,
+    this.id = '',
+    this.searchHint,
+    this.titleField = 'courseName',
+    this.filters = const [],
+    this.sorts = const [],
+  });
+  final String bind;
+  final String emptyText;
+  final String id;
+  final String? searchHint;
+  final String titleField;
+  final List<V2CollectionFilter> filters;
+  final List<V2CollectionSort> sorts;
+  final ViewNode item;
+}
+
+class V2CollectionFilter {
+  const V2CollectionFilter({
+    required this.label,
+    required this.field,
+    required this.value,
+  });
+  final String label;
+  final String field;
+  final Object value;
+}
+
+class V2CollectionSort {
+  const V2CollectionSort({
+    required this.label,
+    required this.field,
+    this.numeric = false,
+    this.descending = false,
+  });
+  final String label;
+  final String field;
+  final bool numeric;
+  final bool descending;
 }
