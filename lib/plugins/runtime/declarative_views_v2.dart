@@ -12,10 +12,12 @@ class V2RowSpec extends ViewNode {
     required this.children,
     this.gap = 8,
     this.alignment = 'start',
+    this.flex = const [],
   });
   final List<ViewNode> children;
   final double gap;
   final String alignment;
+  final List<int> flex;
 }
 
 class V2PanelSpec extends ViewNode {
@@ -25,12 +27,14 @@ class V2PanelSpec extends ViewNode {
     this.padding = 16,
     this.paddingLeft,
     this.radius = 20,
+    this.gap = 12,
   });
   final List<ViewNode> children;
   final String tone;
   final double padding;
   final double? paddingLeft;
   final double radius;
+  final double gap;
 }
 
 class V2TextSpec extends ViewNode {
@@ -87,7 +91,14 @@ class V2BadgeSpec extends ViewNode {
 }
 
 class V2DividerSpec extends ViewNode {
-  const V2DividerSpec();
+  const V2DividerSpec({
+    this.indent = 0,
+    this.endIndent = 0,
+    this.thickness = 1,
+  });
+  final double indent;
+  final double endIndent;
+  final double thickness;
 }
 
 class V2SpacerSpec extends ViewNode {
@@ -159,10 +170,24 @@ class V2DialogFieldSpec {
 }
 
 class V2SheetSpec extends ViewNode {
-  const V2SheetSpec({required this.label, this.title, required this.children});
+  const V2SheetSpec({
+    required this.label,
+    this.title,
+    required this.children,
+    this.variant = 'button',
+    this.subtitle,
+    this.icon = 'expandMore',
+    this.trailingIcon = 'expandMore',
+    this.maxLines = 1,
+  });
   final ValueRef label;
   final ValueRef? title;
   final List<ViewNode> children;
+  final String variant;
+  final ValueRef? subtitle;
+  final String icon;
+  final String trailingIcon;
+  final int maxLines;
 }
 
 class V2LinkSpec extends ViewNode {
@@ -327,6 +352,39 @@ class V2ManagedSectionsSpec extends ViewNode {
   final List<V2ManagedSectionSpec> items;
 }
 
+class V2ActionRowSpec extends ViewNode {
+  const V2ActionRowSpec({
+    required this.label,
+    this.subtitle,
+    this.icon = 'chevronRight',
+    this.iconTone = 'neutral',
+    this.badge,
+    this.badgeTone = 'accent',
+    this.trailingText,
+    this.trailingTone = 'accent',
+    this.trailingIcon,
+    this.url,
+    this.action = '',
+  });
+  final ValueRef label;
+  final ValueRef? subtitle;
+  final String icon;
+  final String iconTone;
+  final ValueRef? badge;
+  final String badgeTone;
+  final ValueRef? trailingText;
+  final String trailingTone;
+  final String? trailingIcon;
+  final ValueRef? url;
+  final String action;
+}
+
+class V2ChipsSpec extends ViewNode {
+  const V2ChipsSpec({required this.items, this.tone = 'accent'});
+  final List<String> items;
+  final String tone;
+}
+
 const Set<String> _v2Tones = {
   'surface',
   'card',
@@ -454,30 +512,54 @@ ViewNode _parseV2Node(
             : _number(node['gap'], '$path.gap', min: 0, max: 40),
       );
     case 'row':
-      _keys(node, const {'type', 'children', 'gap', 'alignment'}, path);
+      _keys(node, const {'type', 'children', 'gap', 'alignment', 'flex'}, path);
       final alignment = _textOr(node['alignment'], 'start', '$path.alignment');
       if (!_v2Alignments.contains(alignment)) {
         throw PluginFailure('VIEW_INVALID', '$path.alignment 无效');
       }
-      return V2RowSpec(
-        children: List.unmodifiable(
-          _v2Children(
-            node['children'],
-            '$path.children',
-            depth,
-            count,
-            version,
-          ),
+      final children = List<ViewNode>.unmodifiable(
+        _v2Children(
+          node['children'],
+          '$path.children',
+          depth,
+          count,
+          version,
         ),
+      );
+      final flex = <int>[];
+      final rawFlex = node['flex'];
+      if (rawFlex != null) {
+        if (rawFlex is! List || rawFlex.length != children.length) {
+          throw PluginFailure('VIEW_INVALID', '$path.flex 须与 children 等长');
+        }
+        for (var i = 0; i < rawFlex.length; i++) {
+          final value = rawFlex[i];
+          if (value is! int || value < 1 || value > 8) {
+            throw PluginFailure('VIEW_INVALID', '$path.flex[$i] 须为 1..8');
+          }
+          flex.add(value);
+        }
+      }
+      return V2RowSpec(
+        children: children,
         gap: node['gap'] == null
             ? 8
             : _number(node['gap'], '$path.gap', min: 0, max: 40),
         alignment: alignment,
+        flex: List.unmodifiable(flex),
       );
     case 'panel':
       _keys(
         node,
-        const {'type', 'children', 'tone', 'padding', 'paddingLeft', 'radius'},
+        const {
+          'type',
+          'children',
+          'tone',
+          'padding',
+          'paddingLeft',
+          'radius',
+          'gap',
+        },
         path,
       );
       return V2PanelSpec(
@@ -505,6 +587,9 @@ ViewNode _parseV2Node(
         radius: node['radius'] == null
             ? 20
             : _number(node['radius'], '$path.radius', min: 0, max: 32),
+        gap: node['gap'] == null
+            ? 12
+            : _number(node['gap'], '$path.gap', min: 0, max: 32),
       );
     case 'styledText':
       _keys(
@@ -598,8 +683,22 @@ ViewNode _parseV2Node(
         tone: _tone(node['tone'], '$path.tone'),
       );
     case 'divider':
-      _keys(node, const {'type'}, path);
-      return const V2DividerSpec();
+      _keys(
+        node,
+        const {'type', 'indent', 'endIndent', 'thickness'},
+        path,
+      );
+      return V2DividerSpec(
+        indent: node['indent'] == null
+            ? 0
+            : _number(node['indent'], '$path.indent', min: 0, max: 64),
+        endIndent: node['endIndent'] == null
+            ? 0
+            : _number(node['endIndent'], '$path.endIndent', min: 0, max: 64),
+        thickness: node['thickness'] == null
+            ? 1
+            : _number(node['thickness'], '$path.thickness', min: 0.1, max: 8),
+      );
     case 'bars':
       _keys(node, const {'type', 'items'}, path);
       final rawItems = node['items'];
@@ -691,13 +790,138 @@ ViewNode _parseV2Node(
         closeOnConfirm: rawClose == true,
       );
     case 'sheet':
-      _keys(node, const {'type', 'label', 'title', 'children'}, path);
+      _keys(node, const {
+        'type',
+        'label',
+        'title',
+        'children',
+        'variant',
+        'subtitle',
+        'icon',
+        'trailingIcon',
+        'maxLines',
+      }, path);
+      final variant = _textOr(node['variant'], 'button', '$path.variant');
+      if (variant != 'button' && variant != 'row') {
+        throw PluginFailure('VIEW_INVALID', '$path.variant 仅支持 button/row');
+      }
+      final icon = _textOr(node['icon'], 'expandMore', '$path.icon');
+      final trailingIcon = _textOr(
+        node['trailingIcon'],
+        'expandMore',
+        '$path.trailingIcon',
+      );
+      if (!_v2IconNames.contains(icon)) {
+        throw PluginFailure('VIEW_INVALID', '$path.icon 无效');
+      }
+      if (!_v2IconNames.contains(trailingIcon)) {
+        throw PluginFailure('VIEW_INVALID', '$path.trailingIcon 无效');
+      }
+      final maxLines = node['maxLines'];
+      if (maxLines != null && (maxLines is! int || maxLines < 1 || maxLines > 4)) {
+        throw PluginFailure('VIEW_INVALID', '$path.maxLines 须为 1..4 整数');
+      }
       return V2SheetSpec(
         label: _valueRef(node['label'], '$path.label', required: true)!,
         title: _valueRef(node['title'], '$path.title', required: false),
+        variant: variant,
+        subtitle: _valueRef(
+          node['subtitle'],
+          '$path.subtitle',
+          required: false,
+        ),
+        icon: icon,
+        trailingIcon: trailingIcon,
+        maxLines: (maxLines as int?) ?? 1,
         children: List.unmodifiable(
           _v2Children(node['children'], '$path.children', depth, count, version),
         ),
+      );
+    case 'actionRow':
+      _keys(node, const {
+        'type',
+        'label',
+        'subtitle',
+        'icon',
+        'iconTone',
+        'badge',
+        'badgeTone',
+        'trailingText',
+        'trailingTone',
+        'trailingIcon',
+        'url',
+        'action',
+      }, path);
+      final icon = _textOr(node['icon'], 'chevronRight', '$path.icon');
+      if (!_v2IconNames.contains(icon)) {
+        throw PluginFailure('VIEW_INVALID', '$path.icon 无效');
+      }
+      String? trailingIcon;
+      if (node['trailingIcon'] != null) {
+        trailingIcon = _textOr(
+          node['trailingIcon'],
+          'chevronRight',
+          '$path.trailingIcon',
+        );
+        if (!_v2IconNames.contains(trailingIcon)) {
+          throw PluginFailure('VIEW_INVALID', '$path.trailingIcon 无效');
+        }
+      }
+      final url = _valueRef(node['url'], '$path.url', required: false);
+      if (url?.literal != null &&
+          !(url!.literal!.startsWith('http://') ||
+              url.literal!.startsWith('https://') ||
+              url.literal!.startsWith('tel:'))) {
+        throw PluginFailure(
+          'VIEW_INVALID',
+          '$path.url 仅支持 http(s) 或 tel: 地址',
+        );
+      }
+      final rawAction = node['action'];
+      final action = rawAction == null
+          ? ''
+          : _identifier(rawAction, '$path.action');
+      return V2ActionRowSpec(
+        label: _valueRef(node['label'], '$path.label', required: true)!,
+        subtitle: _valueRef(
+          node['subtitle'],
+          '$path.subtitle',
+          required: false,
+        ),
+        icon: icon,
+        iconTone: _tone(node['iconTone'] ?? 'neutral', '$path.iconTone'),
+        badge: _valueRef(node['badge'], '$path.badge', required: false),
+        badgeTone: _tone(node['badgeTone'] ?? 'accent', '$path.badgeTone'),
+        trailingText: _valueRef(
+          node['trailingText'],
+          '$path.trailingText',
+          required: false,
+        ),
+        trailingTone: _tone(
+          node['trailingTone'] ?? 'accent',
+          '$path.trailingTone',
+        ),
+        trailingIcon: trailingIcon,
+        url: url,
+        action: action,
+      );
+    case 'chips':
+      _keys(node, const {'type', 'items', 'tone'}, path);
+      final rawItems = node['items'];
+      if (rawItems is! List || rawItems.isEmpty || rawItems.length > 32) {
+        throw PluginFailure('VIEW_INVALID', '$path.items 须为 1..32 项数组');
+      }
+      final items = <String>[];
+      for (var i = 0; i < rawItems.length; i++) {
+        final item = rawItems[i];
+        if (item is! String || item.isEmpty || item.length > 24) {
+          throw PluginFailure('VIEW_INVALID', '$path.items[$i] 无效');
+        }
+        items.add(item);
+      }
+      return V2ChipsSpec(
+        items: List.unmodifiable(items),
+        tone: _tone(node['tone'] ?? 'accent', '$path.tone'),
       );
     case 'link':
       _keys(

@@ -181,33 +181,58 @@ class _DeclarativePageState extends State<DeclarativePage> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        final scheme = Theme.of(sheetContext).colorScheme;
+        return Container(
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLowest,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+          ),
           padding: EdgeInsets.fromLTRB(
             20,
-            0,
+            16,
             20,
-            MediaQuery.viewInsetsOf(sheetContext).bottom + 24,
+            MediaQuery.viewInsetsOf(sheetContext).bottom + 28,
           ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (spec.title != null) ...[
-                  Text(
-                    _resolve(spec.title!, null),
-                    style: Theme.of(sheetContext).textTheme.titleLarge,
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: scheme.outline,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
                   ),
-                  const SizedBox(height: 12),
+                  if (spec.title != null) ...[
+                    const SizedBox(height: 16),
+                    Text(
+                      _resolve(spec.title!, null),
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ] else
+                    const SizedBox(height: 14),
+                  _gapColumn([
+                    for (final child in spec.children) _build(child, null),
+                  ], 12),
                 ],
-                for (final child in spec.children) _build(child, null),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -232,6 +257,42 @@ class _DeclarativePageState extends State<DeclarativePage> {
         context,
       )?.showSnackBar(const SnackBar(content: Text('无法打开链接')));
     }
+  }
+
+  Future<void> _openActionRowUrl(String rawUrl) async {
+    final url = rawUrl.trim();
+    final uri = Uri.tryParse(url);
+    final isTel = uri?.scheme == 'tel';
+    if (uri == null ||
+        (!isTel && uri.scheme != 'http' && uri.scheme != 'https')) {
+      _showActionRowFailure(url, isTel, error: true);
+      return;
+    }
+    var ok = false;
+    try {
+      ok = await launchUrl(
+        uri,
+        mode: isTel ? LaunchMode.platformDefault : LaunchMode.externalApplication,
+      );
+    } catch (_) {
+      ok = false;
+    }
+    if (!ok) _showActionRowFailure(url, isTel, error: false);
+  }
+
+  void _showActionRowFailure(
+    String url,
+    bool isTel, {
+    required bool error,
+  }) {
+    if (!mounted) return;
+    final value = isTel && url.startsWith('tel:') ? url.substring(4) : url;
+    final text = isTel
+        ? (error ? '号码：$value' : '拨号失败，号码：$value')
+        : (error ? '链接：$url' : '打不开浏览器，链接：$url');
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
   }
 
   Widget _build(ViewNode node, [Map<String, Object?>? row]) {
@@ -304,11 +365,14 @@ class _DeclarativePageState extends State<DeclarativePage> {
     }
     if (node is V2RowSpec) {
       final children = [
-        for (final child in node.children)
-          if (child is V2IconSpec)
-            _build(child, row)
+        for (var i = 0; i < node.children.length; i++)
+          if (node.children[i] is V2IconSpec)
+            _build(node.children[i], row)
           else
-            Expanded(child: _build(child, row)),
+            Expanded(
+              flex: i < node.flex.length ? node.flex[i] : 1,
+              child: _build(node.children[i], row),
+            ),
       ];
       return Row(
         crossAxisAlignment: switch (node.alignment) {
@@ -375,7 +439,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
         ),
         child: _gapColumn([
           for (final child in node.children) _build(child, row),
-        ], 12),
+        ], node.gap),
       );
     }
     if (node is V2TextSpec) {
@@ -783,12 +847,190 @@ class _DeclarativePageState extends State<DeclarativePage> {
       );
     }
     if (node is V2SheetSpec) {
+      if (node.variant == 'row') {
+        final scheme = Theme.of(context).colorScheme;
+        final muted = scheme.onSurfaceVariant.withValues(alpha: 0.72);
+        final subtitle = node.subtitle == null
+            ? ''
+            : _resolve(node.subtitle!, row);
+        return InkWell(
+          onTap: () => _openV2Sheet(node),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 13, 14, 13),
+            child: Row(
+              children: [
+                Icon(
+                  _v2IconData(node.icon),
+                  size: 19,
+                  color: scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _resolve(node.label, row),
+                        maxLines: node.maxLines,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          height: 1.3,
+                        ),
+                      ),
+                      if (subtitle.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          subtitle,
+                          style: TextStyle(fontSize: 10.5, color: muted),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                Icon(
+                  _v2IconData(node.trailingIcon),
+                  size: 18,
+                  color: muted,
+                ),
+              ],
+            ),
+          ),
+        );
+      }
       return Align(
         alignment: Alignment.centerLeft,
         child: OutlinedButton(
           onPressed: () => _openV2Sheet(node),
           child: Text(_resolve(node.label, row)),
         ),
+      );
+    }
+    if (node is V2ActionRowSpec) {
+      final scheme = Theme.of(context).colorScheme;
+      final muted = scheme.onSurfaceVariant.withValues(alpha: 0.72);
+      final label = _resolve(node.label, row);
+      final subtitle = node.subtitle == null
+          ? ''
+          : _resolve(node.subtitle!, row);
+      final badge = node.badge == null ? '' : _resolve(node.badge!, row);
+      final trailingText = node.trailingText == null
+          ? ''
+          : _resolve(node.trailingText!, row);
+      final iconColor = node.iconTone == 'neutral'
+          ? scheme.onSurfaceVariant
+          : _toneColor(context, node.iconTone, text: true);
+      final trailingColor = _toneColor(
+        context,
+        node.trailingTone,
+        text: true,
+      );
+      void onTap() {
+        final rawUrl = node.url == null ? '' : _resolve(node.url!, row).trim();
+        if (rawUrl.isNotEmpty) {
+          _openActionRowUrl(rawUrl);
+          return;
+        }
+        if (node.action.isNotEmpty) widget.onAction?.call(node.action);
+      }
+      return InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 13, 14, 13),
+          child: Row(
+            children: [
+              Icon(_v2IconData(node.icon), size: 19, color: iconColor),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              height: 1.35,
+                            ),
+                          ),
+                        ),
+                        if (badge.isNotEmpty) ...[
+                          const SizedBox(width: 6),
+                          _V2InlineBadge(
+                            label: badge,
+                            color: _toneColor(
+                              context,
+                              node.badgeTone,
+                              text: true,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (subtitle.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: TextStyle(fontSize: 10.5, color: muted),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (trailingText.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                Text(
+                  trailingText,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: trailingColor,
+                  ),
+                ),
+              ],
+              if (node.trailingIcon != null) ...[
+                const SizedBox(width: 6),
+                Icon(
+                  _v2IconData(node.trailingIcon!),
+                  size: node.trailingIcon == 'openInNew' ? 15 : 18,
+                  color: muted.withValues(
+                    alpha: node.trailingIcon == 'openInNew' ? 0.6 : 0.72,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+    if (node is V2ChipsSpec) {
+      final color = _toneColor(context, node.tone, text: true);
+      return Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final item in node.items)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(color: color.withValues(alpha: 0.28)),
+              ),
+              child: Text(
+                item,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                ),
+              ),
+            ),
+        ],
       );
     }
     if (node is V2LinkSpec) {
@@ -1113,7 +1355,10 @@ class _DeclarativePageState extends State<DeclarativePage> {
     }
     if (node is V2DividerSpec) {
       return Divider(
-        height: 1,
+        height: node.thickness,
+        thickness: node.thickness,
+        indent: node.indent,
+        endIndent: node.endIndent,
         color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.35),
       );
     }
@@ -1824,6 +2069,33 @@ class _V2ManagedSectionHeader extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _V2InlineBadge extends StatelessWidget {
+  const _V2InlineBadge({required this.label, required this.color});
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 8.5,
+          height: 1.3,
+          fontWeight: FontWeight.w600,
+          color: color,
+        ),
       ),
     );
   }

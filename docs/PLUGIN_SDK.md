@@ -365,3 +365,10 @@ dart run tool/plugin_sdk.dart help
 - 新增 `managedSections` 节点：`orderField/pinnedField/hiddenField/items[{id,title,icon,children}]`；按顺序字段渲染区块，固定项优先且保持顺序，隐藏项过滤，缺失项补齐；每个区块自动渲染带图标的标题。
 - `storage_read.default` 允许 JSON 标量/数组/对象（仍校验模板值）；`styledText` 新增 `small`、`bannerTitle` 样式；图标白名单补充 wifiOff/autoAwesome/directionsBus/call/locationOn/tune/pushPin/visibility 等通用名称；对话框使用与 v5.1.1 对齐的浅色 surface 叠色背景。
 - 校务 0.1.22（插件仓库 `7ccf975`）：综合页 `onLoad=refreshHub` 从插件存储读取 `hub_order`/`hub_pinned`/`hub_hidden`，`saveHub` 写入三键；页面改用 `managedSections`，新增右上管理按钮、warning 访问说明图标/文案、页尾公开信息说明；模拟器验证固定/隐藏/恢复默认/跨重启；验收见 [v2-0.1.22-hub-manage.md](acceptance/v2-0.1.22-hub-manage.md)。全量 `flutter test --no-pub` 657/657。
+
+### 综合页行级交互与校务 0.1.23（2026-12-24，A6 尾）
+
+- 新增 `actionRow` 节点：`label/subtitle/icon/iconTone/badge/badgeTone/trailingText/trailingTone/trailingIcon/url/action`；整行可点击，`url` 支持 `http(s)`（外部浏览器）与 `tel:`（系统拨号盘）：打开失败提示「打不开浏览器，链接：<url>」，异常提示「链接：<url>」，拨号失败「拨号失败，号码：<phone>」，异常「号码：<phone>」，与 v5.1.1 一致；不声明 url 时触发 `action`。
+- `sheet` 节点新增 `variant: button|row`、`subtitle`、`icon`、`trailingIcon`、`maxLines`：`row` 渲染图标+标题+副标题+尾部图标整行触发器；底部 sheet 改为透明 Scrim + 顶圆角 22、36×4 拖拽条、标题 15px 加粗、内容 gap 12，符合 v5.1.1 班车时刻样式。
+- 新增 `chips` 节点（`items` 1..32 项、`tone`）：accent 10% 底/28% 边框/圆角 9/13px 600；新增 `divider` 的 `indent/endIndent/thickness`；`panel` 支持 `padding: 0` 与 `gap`；`row` 支持 `flex`（与 children 等长的 1..8 权重，Icon 仍不参与 Expanded）；通用图标补充 `openInNew`、`expandMore`、`historyEdu` 等。
+- 校务 0.1.23（插件仓库 `a07b6a9`）：学习区校历入口 + 四行教务链接单卡（图标/内网徽标/副标题/open_in_new/缩进分割线）；特色培养整卡创新班入口；班车两行分别打开底部 sheet（chips 时刻与备注）；校园电话四条 `tel:` 拨号行（急诊 localHospital danger/其余 call、右侧号码）；校园服务单卡四行（名称 + accent detail + muted note + 分割线）。模拟器实测拨号跳转系统拨号盘并显示 `08162419120`；验收见 [v2-0.1.23-hub-rows.md](acceptance/v2-0.1.23-hub-rows.md)。全量 `flutter test --no-pub` 661/661。
