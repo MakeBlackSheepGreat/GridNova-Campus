@@ -239,3 +239,7 @@ dart run tool/plugin_sdk.dart help
 ### collection 回归测试（2026-12-23）
 
 - 新增 test/declarative_collection_test.dart：真实 widget 渲染成绩列表，验证输入搜索只保留匹配课程、选择必修筛选只保留必修、打开排序菜单选择分数从高到低并正常重排，无异常。
+
+### 外部 settings.entry 隐藏过渡内置校本设置分组（2026-12-23）
+
+- `PluginSettingsSections` 现在监听插件商店 revision，检查是否存在已启用外部插件贡献 settings.entry；若是则隐藏 id=swustLegacy 的原生过渡设置分组，仅展示外部插件设置行；停用/卸载后自动回退内置于分组。设置页旧测试全部通过。
