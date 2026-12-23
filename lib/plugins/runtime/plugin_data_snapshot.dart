@@ -9,6 +9,7 @@ Map<String, Object?> buildPluginDataSnapshot(AppState state) {
   final exams = state.examsFor(null);
   final courses = state.courses;
   final sessions = state.sessions;
+  final events = state.calendarEvents;
   final stats = state.cumulativeStats;
   var numericCount = 0;
   final buckets = [0, 0, 0, 0, 0];
@@ -48,6 +49,7 @@ Map<String, Object?> buildPluginDataSnapshot(AppState state) {
     'examCount': exams.length,
     'courseCount': courses.length,
     'sessionCount': sessions.length,
+    'calendarEventCount': events.length,
     'gpa': stats.gpa,
     'weightedAverage': stats.weightedAverage,
     'totalCredit': stats.totalCredit,
@@ -77,6 +79,7 @@ Map<String, Object?> buildPluginDataSnapshot(AppState state) {
     'exams': [for (final e in exams) _exam(e)],
     'courses': [for (final c in courses) _course(c)],
     'sessions': [for (final s in sessions) _session(s)],
+    'calendarEvents': [for (final e in events) _calendarEvent(e)],
   };
 }
 
@@ -124,4 +127,13 @@ Map<String, Object?> _session(CourseSession s) => {
   'weeks': s.weeks,
   'location': s.location,
   'teacher': s.teacher,
+};
+Map<String, Object?> _calendarEvent(CalendarEvent e) => {
+  'id': e.id,
+  'title': e.title,
+  'startAt': e.startAt.toIso8601String(),
+  'endAt': e.endAt.toIso8601String(),
+  'location': e.location ?? '',
+  'note': e.note ?? '',
+  'completed': e.completed,
 };

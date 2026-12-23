@@ -210,3 +210,8 @@ dart run tool/plugin_sdk.dart help
 
 - `PageDefinition.routes` v2 可选：动作 id -> 目标页面 id；按钮命中 routes 时在插件页面内部切换视图，不执行网络 flow；目标不存在时提示。
 - 校务草稿 0.1.6：综合页校历/老教务/实验教务/一站式大厅/创新实践班/校园班车卡片带按钮可真实进入子页面并可返回综合；子页面目前为草稿骨架。重新签名摘要 f65073b7...。
+
+### data.read 日历事件与校务草稿 0.1.7（2026-12-23）
+
+- `data.read` 快照新增 `calendarEventCount` 与 `calendarEvents`（id/title/startAt/endAt/location/note/completed），来自本地当前日程，不包含 Cookie/账号。
+- 校务 0.1.7 的「查看完整校历」路由目标页改为真实数据页面：日程数量指标、搜索日程、按开始时间排序、日程卡片模板（标题/地点/时间/备注）与空态，并保留返回综合。重新签名摘要 aaae8881...。
