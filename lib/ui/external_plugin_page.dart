@@ -163,6 +163,16 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     final plugin = _plugin;
     final page = _page;
     if (plugin == null || page == null || _busy) return;
+    final targetView = page.routes[action];
+    if (targetView != null) {
+      final target = plugin.views.page(targetView);
+      if (target == null) {
+        _showMessage('目标页面不存在');
+        return;
+      }
+      setState(() => _page = target);
+      return;
+    }
     final flowId = page.actions[action];
     if (flowId == null) {
       _showMessage('该按钮尚未绑定插件动作');

@@ -72,6 +72,7 @@ class PageDefinition {
     required this.title,
     required this.root,
     this.actions = const {},
+    this.routes = const {},
     this.background,
   });
   final String id;
@@ -83,6 +84,9 @@ class PageDefinition {
 
   /// v2 可选：页面动作 id -> 插件 flows.json 中待执行流程 id。
   final Map<String, String> actions;
+
+  /// v2 可选：页面内按钮动作 id -> 目标页面 id（纯页面内导航，不执行网络 flow）。
+  final Map<String, String> routes;
 }
 
 class DeclarativeViews {
@@ -113,7 +117,7 @@ class DeclarativeViews {
       _keys(
         obj,
         schemaVersion == 2
-            ? const {'title', 'root', 'actions', 'background'}
+            ? const {'title', 'root', 'actions', 'routes', 'background'}
             : const {'title', 'root'},
         'pages.$id',
       );
@@ -140,6 +144,20 @@ class DeclarativeViews {
         () => ++count,
         schemaVersion as int,
       );
+      final routes = <String, String>{};
+      if (schemaVersion == 2 && obj['routes'] != null) {
+        final rawRoutes = obj['routes'];
+        if (rawRoutes is! Map || rawRoutes.length > 64) {
+          throw const PluginFailure(
+            'VIEW_INVALID',
+            'pages.routes 须为不超过 64 项对象',
+          );
+        }
+        for (final route in rawRoutes.entries) {
+          final key = _identifier(route.key.toString(), 'pages.routes');
+          routes[key] = _identifier(route.value, 'pages.routes.$key');
+        }
+      }
       String? background;
       if (schemaVersion == 2 && obj['background'] != null) {
         final rawBackground = obj['background'];
@@ -156,6 +174,7 @@ class DeclarativeViews {
         title: title,
         root: root,
         actions: Map.unmodifiable(actions),
+        routes: Map.unmodifiable(routes),
         background: background,
       );
     }
