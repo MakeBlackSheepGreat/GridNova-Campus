@@ -251,3 +251,7 @@ dart run tool/plugin_sdk.dart help
 ### 绩点试算边界回归（2026-12-23）
 
 - test/gpa_projection_flow_test.dart 追加：当前 GPA 4.0/20 学分、预计 2 学分 50 分时预计绩点 3.64，目标 4.5 返回「不可达」；预计分数 101 越界返回 FLOW_INPUT_INVALID。
+
+### 数据快照扩充字段回归（2026-12-23）
+
+- test/plugin_data_snapshot_test.dart 追加断言：calendarEventCount/calendarEvents、planCourseCount/completedPlanCourseCount/planCourses、requiredGpa/requiredGpaText、numericGradeCount/analysisSummary、bucket90Text 等只读字段存在且为空数据默认值正确。

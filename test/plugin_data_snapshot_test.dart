@@ -20,5 +20,15 @@ void main() {
     expect(snapshot['creditRate'], isA<double>());
     expect(snapshot['creditProgressText'], isA<String>());
     expect(snapshot['hasPlan'], isA<bool>());
+    expect(snapshot['calendarEventCount'], 0);
+    expect(snapshot['calendarEvents'], isA<List<Object?>>());
+    expect(snapshot['planCourseCount'], 0);
+    expect(snapshot['completedPlanCourseCount'], 0);
+    expect(snapshot['planCourses'], isA<List<Object?>>());
+    expect(snapshot['requiredGpa'], isA<double>());
+    expect(snapshot['requiredGpaText'], isA<String>());
+    expect(snapshot['numericGradeCount'], 0);
+    expect(snapshot['analysisSummary'], isA<String>());
+    expect(snapshot['bucket90Text'], contains('0'));
   });
 }
