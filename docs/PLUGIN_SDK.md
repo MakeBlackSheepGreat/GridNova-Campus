@@ -125,3 +125,10 @@ dart run tool/plugin_sdk.dart help
 - `ExternalPluginPage` 的页面动作不再固定报 FLOW_PROMPT_UNSUPPORTED：flow 的 `prompt`/`captcha` 步骤会弹宿主对话框；用户取消返回 `FLOW_PROMPT_CANCELLED`，不把取消当成功。
 - 页面动作仍通过 HostBroker、权限确认、会话隔离与请求预算运行，输出只合并到页面显示，不直接写保险库。
 - 新增测试：按钮→prompt 输入姓名→flow emit→页面回填。
+
+### 运行时 v2 第四切片：插件独立存储（2026-12-23）
+
+- 新增 `lib/plugins/runtime/plugin_storage.dart`：`MemoryPluginStorage` 与 `FilePluginStorage`；按 pluginId 隔离，单文件 `plugin_state/<pluginId>/state.json` 原子写入，JSON 值，最多 128 键 / 256 KiB。
+- `HostBroker` 增加 `storageRead/storageWrite/storageRemove`；必须持有 `storage.plugin` 权限，键名须为安全标识，访问其他插件命名空间被拒绝。
+- flow v2 新增 `storage_read`（支持标量 default）、`storage_write`、`storage_remove` 操作码；`ExternalPluginPage` 页面动作注入数据目录下的文件存储（测试/无数据目录回退内存实现），输出仍只回填页面。
+- 测试 `test/plugin_storage_runtime_test.dart`：内存/文件隔离持久化、权限拒绝、非法键拒绝、flow 写读删与无存储错误。

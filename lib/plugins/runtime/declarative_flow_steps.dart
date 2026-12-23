@@ -36,6 +36,24 @@ class _RequestStep extends _FlowStep {
   final String? saveUrlAs;
 }
 
+class _StorageReadStep extends _FlowStep {
+  const _StorageReadStep(super.id, this.key, this.saveAs, this.defaultValue);
+  final String key;
+  final String saveAs;
+  final Object? defaultValue;
+}
+
+class _StorageWriteStep extends _FlowStep {
+  const _StorageWriteStep(super.id, this.key, this.input);
+  final String key;
+  final String input;
+}
+
+class _StorageRemoveStep extends _FlowStep {
+  const _StorageRemoveStep(super.id, this.key);
+  final String key;
+}
+
 class _SetStep extends _FlowStep {
   const _SetStep(super.id, this.value, this.saveAs);
   final Object? value;

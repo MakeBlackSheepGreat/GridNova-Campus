@@ -2,6 +2,8 @@
 /// v2 页面动作可执行插件声明的只读 flow，并把输出合并回当前页面数据。
 library;
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -12,6 +14,7 @@ import '../plugins/runtime/external_plugin.dart';
 import '../plugins/runtime/host_broker.dart';
 import '../plugins/runtime/io_session_network_transport.dart';
 import '../plugins/runtime/plugin_manifest.dart';
+import '../plugins/runtime/plugin_storage.dart';
 import 'state/app_state.dart';
 import 'widgets/plugin_interaction_dialogs.dart';
 
@@ -23,12 +26,14 @@ class ExternalPluginPage extends StatefulWidget {
     this.store,
     this.pluginOverride,
     this.grantOverride,
+    this.storageOverride,
   });
   final String pluginId;
   final String? viewId;
   final PluginStoreService? store;
   final ExternalPlugin? pluginOverride;
   final PluginGrant? grantOverride;
+  final PluginStorage? storageOverride;
 
   @override
   State<ExternalPluginPage> createState() => _ExternalPluginPageState();
@@ -44,6 +49,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
   Map<String, Object> _data = const {};
   PluginGrant? _grant;
   IoSessionNetworkTransport? _transport;
+  PluginStorage? _storage;
 
   @override
   void didChangeDependencies() {
@@ -154,16 +160,27 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       _showMessage('该按钮尚未绑定插件动作');
       return;
     }
+    final dataDir = context.read<AppState>().dataDir;
     setState(() => _busy = true);
     try {
       final grant = await _ensureGrant(plugin);
       if (grant == null) return;
       final transport = _transport ??= IoSessionNetworkTransport();
+      final storage = _storage ??=
+          widget.storageOverride ??
+          (dataDir == null
+              ? MemoryPluginStorage()
+              : FilePluginStorage(
+                  Directory(
+                    '${dataDir.path}${Platform.pathSeparator}plugin_state',
+                  ),
+                ));
       final outputs = await plugin.runFlow(
         flowId,
         broker: HostBroker(
           transport: transport,
           grants: {plugin.manifest.id: grant},
+          storage: storage,
         ),
         prompts: (fields) async {
           final values = await showPluginPromptDialog(context, fields);

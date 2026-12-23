@@ -369,6 +369,48 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         throw const PluginFailure('FLOW_INVALID', 'captcha.hint 无效');
       }
       return _CaptchaStep(id, imageVar, saveName, rawHint);
+    case 'storage_read':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'key',
+        'saveAs',
+        'default',
+      }, 'storage_read');
+      final keyRaw = json['key'];
+      if (keyRaw is! String ||
+          !RegExp(r'^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$').hasMatch(keyRaw)) {
+        throw const PluginFailure('FLOW_INVALID', 'storage_read.key 无效');
+      }
+      final saveName = _variableName(json, 'saveAs', 'storage_read');
+      final defaultRaw = json['default'];
+      if (defaultRaw != null &&
+          defaultRaw is! String &&
+          defaultRaw is! num &&
+          defaultRaw is! bool) {
+        throw const PluginFailure('FLOW_INVALID', 'storage_read.default 须为标量');
+      }
+      return _StorageReadStep(id, keyRaw, saveName, defaultRaw);
+    case 'storage_write':
+      _flowKeys(json, const {'id', 'op', 'key', 'input'}, 'storage_write');
+      final keyRaw = json['key'];
+      if (keyRaw is! String ||
+          !RegExp(r'^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$').hasMatch(keyRaw)) {
+        throw const PluginFailure('FLOW_INVALID', 'storage_write.key 无效');
+      }
+      return _StorageWriteStep(
+        id,
+        keyRaw,
+        _variableName(json, 'input', 'storage_write'),
+      );
+    case 'storage_remove':
+      _flowKeys(json, const {'id', 'op', 'key'}, 'storage_remove');
+      final keyRaw = json['key'];
+      if (keyRaw is! String ||
+          !RegExp(r'^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$').hasMatch(keyRaw)) {
+        throw const PluginFailure('FLOW_INVALID', 'storage_remove.key 无效');
+      }
+      return _StorageRemoveStep(id, keyRaw);
     case 'set':
       _flowKeys(json, const {'id', 'op', 'value', 'saveAs'}, 'set');
       final saveName = _variableName(json, 'saveAs', 'set');

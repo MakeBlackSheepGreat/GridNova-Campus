@@ -29,6 +29,9 @@ const Set<String> kFlowOperationsV2 = {
   'map_records',
   'set',
   'parse_table',
+  'storage_read',
+  'storage_write',
+  'storage_remove',
 };
 
 class PromptFieldSpec {
@@ -341,6 +344,19 @@ class DeclarativeFlow {
         }
         vars[step.saveAs] = answer;
         broker.record('captcha', {'step': step.id});
+      } else if (step is _StorageReadStep) {
+        final stored = await broker.storageRead(pluginId, step.key);
+        vars[step.saveAs] = stored ?? step.defaultValue;
+      } else if (step is _StorageWriteStep) {
+        if (!vars.containsKey(step.input) || vars[step.input] == null) {
+          throw const PluginFailure(
+            'FLOW_VARIABLE_MISSING',
+            'storage_write 输入变量不存在',
+          );
+        }
+        await broker.storageWrite(pluginId, step.key, vars[step.input]);
+      } else if (step is _StorageRemoveStep) {
+        await broker.storageRemove(pluginId, step.key);
       } else if (step is _SetStep) {
         vars[step.saveAs] = _resolveV2(step.value, vars);
         broker.record('set', {'step': step.id, 'name': step.saveAs});

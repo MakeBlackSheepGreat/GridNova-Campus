@@ -4,6 +4,7 @@ library;
 import 'dart:typed_data';
 
 import 'plugin_manifest.dart';
+import 'plugin_storage.dart';
 
 /// 传输层只看到宿主生成的不透明会话键，不向插件暴露 Cookie。
 class TransportRequest {
@@ -56,17 +57,62 @@ class HostBroker {
   HostBroker({
     required NetworkTransport transport,
     required Map<String, PluginGrant> grants,
+    PluginStorage? storage,
   }) : _transport = transport,
-       _grants = Map.unmodifiable(grants);
+       _grants = Map.unmodifiable(grants),
+       _storage = storage;
 
   final NetworkTransport _transport;
   final Map<String, PluginGrant> _grants;
+  final PluginStorage? _storage;
   final List<Map<String, Object?>> _trace = [];
 
   List<Map<String, Object?>> get trace => List.unmodifiable(_trace);
 
   void record(String type, Map<String, Object?> fields) {
     _trace.add(Map.unmodifiable({'type': type, ...fields}));
+  }
+
+  void _checkStorage(String pluginId) {
+    final grant = _grants[pluginId];
+    if (grant == null ||
+        !grant.capabilities.contains(PluginCapability.storagePlugin)) {
+      record('denied', {'code': 'PERMISSION_DENIED'});
+      throw const PluginFailure('PERMISSION_DENIED', '插件未获 storage.plugin 授权');
+    }
+    if (_storage == null) {
+      throw const PluginFailure('STORAGE_UNAVAILABLE', '宿主未提供插件存储');
+    }
+  }
+
+  static final RegExp _storageKey = RegExp(r'^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$');
+
+  Future<Object?> storageRead(String pluginId, String key) async {
+    _checkStorage(pluginId);
+    if (!_storageKey.hasMatch(key)) {
+      throw const PluginFailure('STORAGE_KEY_INVALID', '存储键格式无效');
+    }
+    final value = await _storage!.read(pluginId, key);
+    record('storage_read', {'name': key, 'found': value != null});
+    return value;
+  }
+
+  Future<void> storageWrite(String pluginId, String key, Object? value) async {
+    _checkStorage(pluginId);
+    if (!_storageKey.hasMatch(key)) {
+      throw const PluginFailure('STORAGE_KEY_INVALID', '存储键格式无效');
+    }
+    await _storage!.write(pluginId, key, value);
+    record('storage_write', {'name': key});
+  }
+
+  Future<void> storageRemove(String pluginId, String key) async {
+    _checkStorage(pluginId);
+    if (!_storageKey.hasMatch(key)) {
+      throw const PluginFailure('STORAGE_KEY_INVALID', '存储键格式无效');
+    }
+    await _storage!.remove(pluginId, key);
+    record('storage_remove', {'name': key});
   }
 
   static const _blockedHeaders = {
