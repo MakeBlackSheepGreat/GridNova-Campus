@@ -118,3 +118,10 @@ dart run tool/plugin_sdk.dart help
 - `ExternalPluginPage` 将动作输出合并进当前页面数据并重新渲染；需要权限时先弹宿主确认，页面内 prompts 暂未提供表单 UI，遇到 prompt 会明确报 `FLOW_PROMPT_UNSUPPORTED`，不静默伪造输入。
 - v2 顶层 `{field: ...}` 绑定可直接读取当前页面数据，列表行字段仍优先从行读取。
 - 新增测试覆盖按钮→flow(set+emit)→数据合并→重新渲染。
+
+### 运行时 v2 第三切片：页面动作表单与验证码交互（2026-12-23）
+
+- 新增共享对话框 `lib/ui/widgets/plugin_interaction_dialogs.dart`：动态 prompt 字段（text/secret/phone/otp）与图形验证码输入。
+- `ExternalPluginPage` 的页面动作不再固定报 FLOW_PROMPT_UNSUPPORTED：flow 的 `prompt`/`captcha` 步骤会弹宿主对话框；用户取消返回 `FLOW_PROMPT_CANCELLED`，不把取消当成功。
+- 页面动作仍通过 HostBroker、权限确认、会话隔离与请求预算运行，输出只合并到页面显示，不直接写保险库。
+- 新增测试：按钮→prompt 输入姓名→flow emit→页面回填。

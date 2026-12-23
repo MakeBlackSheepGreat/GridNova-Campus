@@ -234,4 +234,108 @@ void main() {
     expect(find.text('42'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('v2 页面动作支持动态 prompt 输入并回填 emit 输出', (tester) async {
+    final manifest = {
+      'schemaVersion': 2,
+      'id': 'org.demo.prompt',
+      'name': '输入演示插件',
+      'description': '测试页面输入动作',
+      'functionType': 'page',
+      'category': 'tools',
+      'version': '0.1.0',
+      'hostRange': '>=1.0.0 <2.0.0',
+      'license': 'MIT',
+      'permissions': <Object?>[],
+      'dependencies': <Object?>[],
+      'entry': {'flows': 'flows.json', 'views': 'views.json'},
+      'contributes': [
+        {'slot': 'ui.page', 'flow': 'preview', 'view': 'askpage'},
+      ],
+    };
+    final flows = {
+      'schemaVersion': 2,
+      'flows': {
+        'preview': {
+          'id': 'preview',
+          'steps': [
+            {'id': 'seed', 'op': 'set', 'value': 'ready', 'saveAs': 'status'},
+          ],
+        },
+        'echo': {
+          'id': 'echo',
+          'steps': [
+            {
+              'id': 'ask',
+              'op': 'prompt',
+              'fields': [
+                {
+                  'name': 'username',
+                  'label': '姓名',
+                  'kind': 'text',
+                  'secret': false,
+                },
+              ],
+            },
+            {
+              'id': 'publish',
+              'op': 'emit',
+              'input': 'username',
+              'saveAs': 'greeting',
+            },
+          ],
+        },
+      },
+    };
+    final views = {
+      'schemaVersion': 2,
+      'pages': {
+        'askpage': {
+          'title': '输入页',
+          'actions': {'echo': 'echo'},
+          'root': {
+            'type': 'column',
+            'children': [
+              {
+                'type': 'styledText',
+                'value': {'field': 'greeting'},
+                'style': 'headline',
+              },
+              {'type': 'button', 'label': '输入姓名', 'action': 'echo'},
+            ],
+          },
+        },
+      },
+    };
+    final plugin = ExternalPlugin.fromJson(
+      manifestSource: jsonEncode(manifest),
+      flowsSource: jsonEncode(flows),
+      viewsSource: jsonEncode(views),
+    );
+    final state = AppState();
+    addTearDown(state.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: state,
+        child: MaterialApp(
+          home: ExternalPluginPage(
+            pluginId: 'org.demo.prompt',
+            viewId: 'askpage',
+            pluginOverride: plugin,
+            grantOverride: PluginGrant.fromManifestApproved(plugin.manifest),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(find.text('输入姓名'));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('填写插件所需信息'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, '测试同学');
+    await tester.tap(find.widgetWithText(FilledButton, '继续'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('测试同学'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

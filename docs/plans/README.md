@@ -265,4 +265,4 @@
 ## AI 时代课表基础体验改进路线图（2026-12-23）
 
 - 已建立 [AI_TIMETABLE_IMPROVEMENT.md](AI_TIMETABLE_IMPROVEMENT.md)：P0 统一 AI 主入口与模式披露；P1 预览/确认/撤销命令总线与操作历史；P2 课表 Copilot 上下文与规划能力；P3 清理幽灵原生插件、拆分 AppState/TimetablePage、核对三端平台能力。
-| 2026-12-23 | 运行时 v2 第二切片：页面动作与流程绑定 | 视图 v2 PageDefinition 支持 actions；ExternalPlugin 加载动作 flow；ExternalPluginPage 权限确认后经 HostBroker 运行动作并把 emit 输出合并回页面数据；v2 顶层字段绑定可用；新增动作回填测试 | 外部插件页面从静态展示升级到可执行只读动作 |
+| 2026-12-23 | 运行时 v2 第三切片：页面动作 prompt/captcha 交互 | 新增共享插件输入/验证码对话框；ExternalPluginPage 动作支持 flow prompt/captcha，取消安全失败；新增输入回填测试 | 页面动作可承载登录输入流程 |

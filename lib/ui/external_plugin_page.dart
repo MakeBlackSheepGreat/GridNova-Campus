@@ -13,6 +13,7 @@ import '../plugins/runtime/host_broker.dart';
 import '../plugins/runtime/io_session_network_transport.dart';
 import '../plugins/runtime/plugin_manifest.dart';
 import 'state/app_state.dart';
+import 'widgets/plugin_interaction_dialogs.dart';
 
 class ExternalPluginPage extends StatefulWidget {
   const ExternalPluginPage({
@@ -164,10 +165,14 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
           transport: transport,
           grants: {plugin.manifest.id: grant},
         ),
-        prompts: (fields) async => throw const PluginFailure(
-          'FLOW_PROMPT_UNSUPPORTED',
-          '页面动作输入表单将在后续运行时提供；请先使用运行同步入口',
-        ),
+        prompts: (fields) async {
+          final values = await showPluginPromptDialog(context, fields);
+          if (values == null) {
+            throw const PluginFailure('FLOW_PROMPT_CANCELLED', '用户取消了输入');
+          }
+          return values;
+        },
+        captcha: (challenge) => showPluginCaptchaDialog(context, challenge),
         maxRequests: 16,
       );
       if (!mounted) return;
