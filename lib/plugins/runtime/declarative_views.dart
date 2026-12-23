@@ -72,10 +72,14 @@ class PageDefinition {
     required this.title,
     required this.root,
     this.actions = const {},
+    this.background,
   });
   final String id;
   final String title;
   final ViewNode root;
+
+  /// v2 可选页面背景 tone：warm 为校本暖色纸张底，缺省跟随宿主主题。
+  final String? background;
 
   /// v2 可选：页面动作 id -> 插件 flows.json 中待执行流程 id。
   final Map<String, String> actions;
@@ -109,7 +113,7 @@ class DeclarativeViews {
       _keys(
         obj,
         schemaVersion == 2
-            ? const {'title', 'root', 'actions'}
+            ? const {'title', 'root', 'actions', 'background'}
             : const {'title', 'root'},
         'pages.$id',
       );
@@ -136,11 +140,23 @@ class DeclarativeViews {
         () => ++count,
         schemaVersion as int,
       );
+      String? background;
+      if (schemaVersion == 2 && obj['background'] != null) {
+        final rawBackground = obj['background'];
+        if (rawBackground != 'warm' && rawBackground != 'surface') {
+          throw PluginFailure(
+            'VIEW_INVALID',
+            'pages.\$id.background 仅支持 warm 或 surface',
+          );
+        }
+        background = rawBackground as String;
+      }
       pages[id] = PageDefinition(
         id: id,
         title: title,
         root: root,
         actions: Map.unmodifiable(actions),
+        background: background,
       );
     }
     return DeclarativeViews._(Map.unmodifiable(pages));

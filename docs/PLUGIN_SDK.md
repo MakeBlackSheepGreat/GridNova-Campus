@@ -184,3 +184,8 @@ dart run tool/plugin_sdk.dart help
 - 安装后外部插件通过 `ui.navTab` 贡献成绩/综合页；`HomePage` 在外部插件提供同名页时隐藏过渡内置 swustLegacy 的同名标签，停用/卸载后回退。模拟器截图确认主导航恢复为 课表/成绩/综合/AI/设置。
 - 模拟器实际打开外部插件成绩页：成绩/考试分段、暖色总览、GPA/加权分指标、学分进度（绑定 data.read）、成绩分析折叠、成绩空态列表均渲染；实际点按考试与成绩分析、切到综合页，无崩溃。当前为合成空课表数据，不含真实账号/成绩。
 - 验收证据在 `build/emulator-smoke/v2-home-dedup.png`、`v2-grades-page.png`、`v2-grades-interact.png`、`v2-hub-page.png`。
+
+### v2 页面暖色背景（2026-12-23）
+
+- `PageDefinition.background` v2 可选 `warm`/`surface`：`warm` 渲染暖色纸张底与透明顶栏，朝 v5.1.1 校本琥珀暖色靠近；v1 仍严格拒绝额外字段。
+- 校务 v2 草稿 0.1.1 已把成绩/综合页设为 background=warm，并重新签名（摘要 1d55e2f8...）。

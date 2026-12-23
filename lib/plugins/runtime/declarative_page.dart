@@ -26,8 +26,19 @@ class _DeclarativePageState extends State<DeclarativePage> {
 
   @override
   Widget build(BuildContext context) {
+    final warm = widget.definition.background == 'warm';
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final pageBackground = warm
+        ? (dark ? const Color(0xFF1E1710) : const Color(0xFFFFF8EC))
+        : null;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.definition.title)),
+      backgroundColor: pageBackground,
+      appBar: AppBar(
+        title: Text(widget.definition.title),
+        backgroundColor: pageBackground,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+      ),
       body: SafeArea(child: _build(widget.definition.root, null)),
     );
   }
