@@ -158,3 +158,10 @@ dart run tool/plugin_sdk.dart help
 - 新 `ExternalAgentTool implements ReadOnlyAgentTool`：调用时把模型参数作为 flow 初始变量传入，经 HostBroker 执行并返回 emit 输出；不接受 prompt 交互式输入。
 - `AgentWorkbenchPage` 在依赖就绪时加载已启用外部插件的 ai.tool；首切片只暴露 `permissions` 为空的工具，避免模型调用绕过网络/存储等逐次授权。内置校园工具与插件安装工具不受影响。
 - 新增 `test/external_agent_tools_test.dart` 验证 manifest 元数据、只读标记、参数传入与输出。
+
+### 运行时 v2 第八切片：后台同步任务（2026-12-23）
+
+- manifest v2 contribution 新增可选 `intervalMinutes`（1..1440）；新槽位 `background.sync` 以 `id` 为任务名、`flow` 为只读同步流程。
+- 新增 `PluginBackgroundScheduler`：`tickInterval` 周期扫描已启用插件，按插件私有存储里的 `sync.<id>.last` 判断是否到期；相同周期内不重复运行。
+- 后台 flow 经 HostBroker/共享会话/隔离存储执行，不支持交互 prompt（明确 `FLOW_PROMPT_UNSUPPORTED`），不直接写保险库；结果状态写 `sync.<id>.status`（ok/error）、`sync.<id>.error`（稳定错误码）、`sync.<id>.last`（UTC ISO 时间）。
+- `AppState.startPluginBackgroundTasks()` 在真实 main 初始化后启动一次，dispose 停止；测试环境不自动开启定时器。新增 `test/plugin_background_scheduler_test.dart` 验证到期执行、未到期跳过和状态持久化。

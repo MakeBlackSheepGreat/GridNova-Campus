@@ -69,6 +69,7 @@ void main() async {
   );
   // 初始化放到首帧之后，避免启动白屏。
   await state.init();
+  state.startPluginBackgroundTasks();
 }
 
 class GridNovaApp extends StatelessWidget {

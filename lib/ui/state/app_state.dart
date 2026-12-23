@@ -41,6 +41,7 @@ import '../../plugins/contracts/update_contracts.dart';
 import '../../plugins/plugin_kernel.dart' show FlagStore;
 import '../../plugins/runtime/declarative_import.dart';
 import '../../plugins/runtime/io_session_network_transport.dart';
+import '../../plugins/runtime/plugin_background_scheduler.dart';
 
 export 'browsing_state.dart';
 export 'course_queries.dart';
@@ -270,6 +271,17 @@ class AppState extends ChangeNotifier {
 
   PluginStoreService? _pluginStore;
   IoSessionNetworkTransport? _pluginSessionTransport;
+  PluginBackgroundScheduler? _pluginBackgroundScheduler;
+
+  /// 启动外部插件的后台同步调度（幂等）；仅在主应用入口 init 后调用。
+  void startPluginBackgroundTasks() {
+    _pluginBackgroundScheduler ??= PluginBackgroundScheduler(
+      storeProvider: () => pluginStore,
+      transport: pluginSessionTransport,
+      dataDirProvider: () => _dataDir ?? _vault?.directory,
+    );
+    _pluginBackgroundScheduler!.start();
+  }
 
   /// 应用生命周期内共享的宿主会话传输：各插件仍按 pluginId#session 隔离 Cookie 罐，
   /// 但登录页、同步页和后续后台任务可以复用同一登录态。
@@ -680,6 +692,8 @@ class AppState extends ChangeNotifier {
     _startupTimer?.cancel();
     _updateCheckTimer?.cancel();
     _widgetUpdateTimer?.cancel();
+    _pluginBackgroundScheduler?.stop();
+    _pluginBackgroundScheduler = null;
     _pluginStore?.close();
     _pluginSessionTransport?.close();
     _pluginSessionTransport = null;

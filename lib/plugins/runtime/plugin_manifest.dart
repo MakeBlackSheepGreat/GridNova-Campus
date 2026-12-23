@@ -361,6 +361,7 @@ class PluginContribution {
     this.showAppBar = true,
     this.description,
     this.inputSchema,
+    this.intervalMinutes,
   });
 
   final String slot;
@@ -377,6 +378,9 @@ class PluginContribution {
   /// v2 可选：AI 工具用途说明与 JSON Schema 输入描述。
   final String? description;
   final Map<String, Object?>? inputSchema;
+
+  /// v2 可选：background.sync 调度间隔（分钟）。
+  final int? intervalMinutes;
 
   static PluginContribution parse(
     Object? input,
@@ -395,6 +399,7 @@ class PluginContribution {
       'showAppBar',
       'description',
       'inputSchema',
+      'intervalMinutes',
     }, path);
     final slot = _string(json, 'slot', path);
     if (!RegExp(r'^[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9]*)+$').hasMatch(slot)) {
@@ -407,6 +412,7 @@ class PluginContribution {
     var showAppBar = true;
     String? description;
     Map<String, Object?>? inputSchema;
+    int? intervalMinutes;
     if (schemaVersion >= 2) {
       final rawId = json['id'];
       if (rawId != null) {
@@ -463,6 +469,16 @@ class PluginContribution {
       if (rawSchema != null) {
         inputSchema = Map.unmodifiable(_object(rawSchema, '$path.inputSchema'));
       }
+      final rawInterval = json['intervalMinutes'];
+      if (rawInterval != null) {
+        if (rawInterval is! int || rawInterval < 1 || rawInterval > 1440) {
+          throw PluginFailure(
+            'MANIFEST_INVALID',
+            '$path.intervalMinutes 须为 1..1440 整数',
+          );
+        }
+        intervalMinutes = rawInterval;
+      }
     }
     return PluginContribution(
       slot: slot,
@@ -475,6 +491,7 @@ class PluginContribution {
       showAppBar: showAppBar,
       description: description,
       inputSchema: inputSchema,
+      intervalMinutes: intervalMinutes,
     );
   }
 
@@ -489,6 +506,7 @@ class PluginContribution {
     if (!showAppBar) 'showAppBar': false,
     if (description != null) 'description': description,
     if (inputSchema != null) 'inputSchema': inputSchema,
+    if (intervalMinutes != null) 'intervalMinutes': intervalMinutes,
   };
 }
 
