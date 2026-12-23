@@ -385,6 +385,68 @@ class V2ChipsSpec extends ViewNode {
   final String tone;
 }
 
+class V2TagSpec extends ViewNode {
+  const V2TagSpec({
+    required this.label,
+    this.tone = 'accent',
+    this.toneField,
+  });
+  final ValueRef label;
+  final String tone;
+  final String? toneField;
+}
+
+class V2WrapSpec extends ViewNode {
+  const V2WrapSpec({
+    required this.children,
+    this.spacing = 8,
+    this.runSpacing = 6,
+  });
+  final List<ViewNode> children;
+  final double spacing;
+  final double runSpacing;
+}
+
+class V2GroupedDimensionSpec {
+  const V2GroupedDimensionSpec({
+    required this.label,
+    required this.field,
+    this.order = const [],
+    this.tones = const {},
+  });
+  final String label;
+  final String field;
+  final List<String> order;
+  final Map<String, String> tones;
+}
+
+class V2GroupedCollectionSpec extends ViewNode {
+  const V2GroupedCollectionSpec({
+    required this.bind,
+    required this.id,
+    required this.dimensions,
+    required this.item,
+    this.defaultDimension = 0,
+    this.initialExpanded = const [],
+    this.countTemplate = '{{count}} 门',
+    this.sumField = 'credit',
+    this.sumTemplate = '{{sum}} 分',
+    this.emptyText = '这个筛选下没有课程',
+    this.filterAllLabel = '全部',
+  });
+  final String bind;
+  final String id;
+  final List<V2GroupedDimensionSpec> dimensions;
+  final int defaultDimension;
+  final List<String> initialExpanded;
+  final String countTemplate;
+  final String sumField;
+  final String sumTemplate;
+  final String emptyText;
+  final String filterAllLabel;
+  final ViewNode item;
+}
+
 const Set<String> _v2Tones = {
   'surface',
   'card',
@@ -410,6 +472,8 @@ const Set<String> _v2TextStyles = {
   'tiny',
   'small',
   'bannerTitle',
+  'tileTitle',
+  'micro',
 };
 const Set<String> _v2Alignments = {'start', 'center', 'end'};
 const Set<String> _v2IconNames = {
@@ -922,6 +986,166 @@ ViewNode _parseV2Node(
       return V2ChipsSpec(
         items: List.unmodifiable(items),
         tone: _tone(node['tone'] ?? 'accent', '$path.tone'),
+      );
+    case 'tag':
+      _keys(node, const {'type', 'label', 'tone', 'toneField'}, path);
+      var tone = 'accent';
+      String? toneField;
+      final rawTone = node['tone'];
+      if (rawTone is Map) {
+        final ref = _valueRef(rawTone, '$path.tone', required: true)!;
+        if (ref.field == null) {
+          throw PluginFailure('VIEW_INVALID', '$path.tone 仅支持 {field: …}');
+        }
+        toneField = ref.field;
+      } else {
+        tone = _tone(rawTone ?? 'accent', '$path.tone');
+      }
+      if (node['toneField'] != null) {
+        if (toneField != null) {
+          throw PluginFailure('VIEW_INVALID', '$path.tone 与 toneField 只能二选一');
+        }
+        toneField = _identifier(node['toneField'], '$path.toneField');
+      }
+      return V2TagSpec(
+        label: _valueRef(node['label'], '$path.label', required: true)!,
+        tone: tone,
+        toneField: toneField,
+      );
+    case 'wrap':
+      _keys(node, const {'type', 'children', 'spacing', 'runSpacing'}, path);
+      return V2WrapSpec(
+        children: List.unmodifiable(
+          _v2Children(
+            node['children'],
+            '$path.children',
+            depth,
+            count,
+            version,
+          ),
+        ),
+        spacing: node['spacing'] == null
+            ? 8
+            : _number(node['spacing'], '$path.spacing', min: 0, max: 32),
+        runSpacing: node['runSpacing'] == null
+            ? 6
+            : _number(node['runSpacing'], '$path.runSpacing', min: 0, max: 32),
+      );
+    case 'groupedCollection':
+      _keys(node, const {
+        'type',
+        'bind',
+        'id',
+        'dimensions',
+        'defaultDimension',
+        'initialExpanded',
+        'countTemplate',
+        'sumField',
+        'sumTemplate',
+        'emptyText',
+        'filterAllLabel',
+        'item',
+      }, path);
+      final bind = _identifier(node['bind'], '$path.bind');
+      final id = _identifier(node['id'], '$path.id');
+      final rawDimensions = node['dimensions'];
+      if (rawDimensions is! List ||
+          rawDimensions.isEmpty ||
+          rawDimensions.length > 6) {
+        throw PluginFailure('VIEW_INVALID', '$path.dimensions 须为 1..6 项数组');
+      }
+      final dimensions = <V2GroupedDimensionSpec>[];
+      for (var i = 0; i < rawDimensions.length; i++) {
+        final dimPath = '$path.dimensions[$i]';
+        final dim = _obj(rawDimensions[i], dimPath);
+        _keys(dim, const {'label', 'field', 'order', 'tones'}, dimPath);
+        final label = dim['label'];
+        if (label is! String || label.isEmpty || label.length > 16) {
+          throw PluginFailure('VIEW_INVALID', '$dimPath.label 无效');
+        }
+        final field = _identifier(dim['field'], '$dimPath.field');
+        final order = <String>[];
+        if (dim['order'] != null) {
+          final rawOrder = dim['order'];
+          if (rawOrder is! List || rawOrder.length > 16) {
+            throw PluginFailure('VIEW_INVALID', '$dimPath.order 须为不超过 16 项数组');
+          }
+          for (var j = 0; j < rawOrder.length; j++) {
+            final item = rawOrder[j];
+            if (item is! String || item.isEmpty || item.length > 24) {
+              throw PluginFailure('VIEW_INVALID', '$dimPath.order[$j] 无效');
+            }
+            order.add(item);
+          }
+        }
+        final tones = <String, String>{};
+        if (dim['tones'] != null) {
+          final rawTones = dim['tones'];
+          if (rawTones is! Map || rawTones.length > 16) {
+            throw PluginFailure('VIEW_INVALID', '$dimPath.tones 须为不超过 16 项对象');
+          }
+          for (final entry in rawTones.entries) {
+            final key = entry.key.toString();
+            if (key.isEmpty || key.length > 24) {
+              throw PluginFailure('VIEW_INVALID', '$dimPath.tones 键无效');
+            }
+            tones[key] = _tone(entry.value, '$dimPath.tones.$key');
+          }
+        }
+        dimensions.add(
+          V2GroupedDimensionSpec(
+            label: label,
+            field: field,
+            order: List.unmodifiable(order),
+            tones: Map.unmodifiable(tones),
+          ),
+        );
+      }
+      final rawDefault = node['defaultDimension'] ?? 0;
+      if (rawDefault is! int ||
+          rawDefault < 0 ||
+          rawDefault >= dimensions.length) {
+        throw PluginFailure('VIEW_INVALID', '$path.defaultDimension 无效');
+      }
+      final initialExpanded = <String>[];
+      if (node['initialExpanded'] != null) {
+        final rawExpanded = node['initialExpanded'];
+        if (rawExpanded is! List || rawExpanded.length > 32) {
+          throw PluginFailure('VIEW_INVALID', '$path.initialExpanded 须为不超过 32 项数组');
+        }
+        for (var i = 0; i < rawExpanded.length; i++) {
+          final item = rawExpanded[i];
+          if (item is! String || item.isEmpty || item.length > 24) {
+            throw PluginFailure('VIEW_INVALID', '$path.initialExpanded[$i] 无效');
+          }
+          initialExpanded.add(item);
+        }
+      }
+      String text(String key, String fallback) {
+        final value = node[key] ?? fallback;
+        if (value is! String || value.isEmpty || value.length > 80) {
+          throw PluginFailure('VIEW_INVALID', '$path.$key 无效');
+        }
+        return value;
+      }
+      return V2GroupedCollectionSpec(
+        bind: bind,
+        id: id,
+        dimensions: List.unmodifiable(dimensions),
+        defaultDimension: rawDefault,
+        initialExpanded: List.unmodifiable(initialExpanded),
+        countTemplate: text('countTemplate', '{{count}} 门'),
+        sumField: _identifier(node['sumField'], '$path.sumField'),
+        sumTemplate: text('sumTemplate', '{{sum}} 分'),
+        emptyText: text('emptyText', '这个筛选下没有课程'),
+        filterAllLabel: text('filterAllLabel', '全部'),
+        item: _parseV2Node(
+          _obj(node['item'], '$path.item'),
+          '$path.item',
+          depth + 1,
+          count,
+          '2',
+        ),
       );
     case 'link':
       _keys(

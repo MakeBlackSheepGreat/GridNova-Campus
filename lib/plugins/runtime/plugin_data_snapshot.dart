@@ -187,18 +187,53 @@ Map<String, Object?> _calendarEvent(CalendarEvent e) => {
       '${e.startAt.minute.toString().padLeft(2, '0')}',
   'doneText': e.completed ? '已完成' : '待完成',
 };
-Map<String, Object?> _planCourse(PlanCourse c) => {
-  'courseName': c.courseName,
-  'credit': c.credit ?? 0.0,
-  'planCredit': c.planCredit ?? c.credit ?? 0.0,
-  'courseType': c.courseType ?? '',
-  'category': c.category ?? '',
-  'statusText': c.completed ? '已修完' : '未修完',
-  'status': c.status ?? '',
-  'score': c.score,
-  'scoreText': c.scoreText ?? '',
-  'semesterName': c.semesterName ?? '',
-  'suggestedSemester': c.suggestedSemester ?? '',
-  'inPlan': c.inPlan,
-  'completed': c.completed,
-};
+Map<String, Object?> _planCourse(PlanCourse c) {
+  final courseType = c.courseType ?? '';
+  final natureGroup = courseType.contains('必修')
+      ? '必修'
+      : courseType.contains('限选')
+      ? '限选'
+      : courseType.contains('任选')
+      ? '任选'
+      : courseType.isEmpty
+      ? '其他'
+      : courseType;
+  final studyStatus = c.completed
+      ? '已修'
+      : c.status == '1'
+      ? '在修'
+      : '未修';
+  final suggested = c.suggestedSemester?.trim() ?? '';
+  final semester = c.semesterName?.trim() ?? '';
+  final semesterGroup = suggested.isNotEmpty
+      ? suggested
+      : semester.isNotEmpty
+      ? semester
+      : '未安排';
+  final meta = [
+    if (suggested.isNotEmpty) '建议 $suggested',
+    if ((c.category ?? '').isNotEmpty) c.category!,
+  ].join(' · ');
+  return {
+    'courseName': c.courseName,
+    'credit': c.credit ?? 0.0,
+    'planCredit': c.planCredit ?? c.credit ?? 0.0,
+    'courseType': courseType,
+    'category': c.category ?? '',
+    'statusText': c.completed ? '已修完' : '未修完',
+    'status': c.status ?? '',
+    'score': c.score,
+    'scoreText': c.scoreText ?? '',
+    'semesterName': c.semesterName ?? '',
+    'suggestedSemester': c.suggestedSemester ?? '',
+    'inPlan': c.inPlan,
+    'completed': c.completed,
+    'natureGroup': natureGroup,
+    'studyStatus': studyStatus,
+    'semesterGroup': semesterGroup,
+    'statusTag': c.completed ? '' : studyStatus,
+    'courseTypeTone': courseType.contains('必修') ? 'accent' : 'success',
+    'creditText': (c.credit ?? 0.0).toStringAsFixed(1),
+    'planMetaLine': meta,
+  };
+}

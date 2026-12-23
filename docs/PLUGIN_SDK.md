@@ -372,3 +372,10 @@ dart run tool/plugin_sdk.dart help
 - `sheet` 节点新增 `variant: button|row`、`subtitle`、`icon`、`trailingIcon`、`maxLines`：`row` 渲染图标+标题+副标题+尾部图标整行触发器；底部 sheet 改为透明 Scrim + 顶圆角 22、36×4 拖拽条、标题 15px 加粗、内容 gap 12，符合 v5.1.1 班车时刻样式。
 - 新增 `chips` 节点（`items` 1..32 项、`tone`）：accent 10% 底/28% 边框/圆角 9/13px 600；新增 `divider` 的 `indent/endIndent/thickness`；`panel` 支持 `padding: 0` 与 `gap`；`row` 支持 `flex`（与 children 等长的 1..8 权重，Icon 仍不参与 Expanded）；通用图标补充 `openInNew`、`expandMore`、`historyEdu` 等。
 - 校务 0.1.23（插件仓库 `a07b6a9`）：学习区校历入口 + 四行教务链接单卡（图标/内网徽标/副标题/open_in_new/缩进分割线）；特色培养整卡创新班入口；班车两行分别打开底部 sheet（chips 时刻与备注）；校园电话四条 `tel:` 拨号行（急诊 localHospital danger/其余 call、右侧号码）；校园服务单卡四行（名称 + accent detail + muted note + 分割线）。模拟器实测拨号跳转系统拨号盘并显示 `08162419120`；验收见 [v2-0.1.23-hub-rows.md](acceptance/v2-0.1.23-hub-rows.md)。全量 `flutter test --no-pub` 661/661。
+
+### 分组列表与校务 0.1.24（2026-12-24，A4 学分页）
+
+- 新增 `groupedCollection` 节点：`bind/id/dimensions[{label,field,order,tones}]/defaultDimension/initialExpanded/countTemplate/sumField/sumTemplate/emptyText/filterAllLabel/item`；自带维度分段控件（选中 accent、160ms 动画）、二级筛选 chips（`全部` + `组名 · 数量`，切换维度清空筛选）、分组折叠头（颜色圆点/标题/门数/组内 `sumField` 合计 1 位小数/展开箭头，初始仅 `initialExpanded` 组展开）、空态文本与逐行 item 模板渲染。
+- 新增 `tag` 节点（`label`、`tone` 或 `tone: {field:…}`、`toneField`；紧凑 8.5px 600/圆角 3/13% 底色，空 label 自动不渲染）与 `wrap` 节点（`children`、`spacing`、`runSpacing`，标签/metadata 行内流式布局）；`row` 新增 `flex`（与 children 等长 1..8，Icon 不参与 Expanded）；`styledText` 新增 `tileTitle`（12.5 w500）与 `micro`（9.5）样式。
+- 快照 `planCourses` 新增 `natureGroup`（必修/限选/任选/其他）、`studyStatus`（已修/在修/未修）、`semesterGroup`（建议学期→实际学期→未安排）、`statusTag`、`courseTypeTone`、`creditText`、`planMetaLine`。根列为 `column` 时滚动底部使用 `bottomNavPadding(context)`，避免悬浮底栏遮挡最后内容。
+- 校务 0.1.24（插件仓库 `dd4e72f`）：学分页标题「学分修读进度」19px、移除旧「返回成绩」按钮、底色默认；课程列表替换为 `groupedCollection`（按性质/按状态/按学期三维度 + 二级 chips + 折叠分组 + 课程瓦片：课程名/性质 tag/未修状态 tag/建议学期·类别/学分/成绩）。模拟器实测 20 门合成课程：性质 14/2/4、状态 14/2/4、未修组展开显示 软件工程/编译原理，切换维度清空筛选；验收见 [v2-0.1.24-credit-groups.md](acceptance/v2-0.1.24-credit-groups.md)。全量 `flutter test --no-pub` 663/663。

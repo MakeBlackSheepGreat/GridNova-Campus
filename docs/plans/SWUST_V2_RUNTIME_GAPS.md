@@ -32,7 +32,7 @@
 | D-20 | 成绩统计动作 | 平均学分绩点、加权平均分、必修绩点；原始绩点优先、零学分/文字成绩排除、学分加权；与 v5.1.1 `grade_analytics.dart` 对拍 | A2 |
 | D-21 | 成绩分析动作 | 五档分布（0–59/60–69/70–79/80–89/90–100）、非数值计数、学期趋势 | A2 |
 | D-22 | 试算弹窗接线 | 在现有 `gpa_projection` 上补弹窗、默认值 3.50/3/85、字段校验、结果与错误文案 | A2 |
-| D-23 | 学分模型动作 | 已修/在修/未修判定、计划外课程、通识选修要求、进度、按性质/修读情况/建议学期分组与二级筛选 | A4 |
+| D-23 | 学分模型动作 | 已修/在修/未修判定、计划外课程、通识选修要求、进度、按性质/修读情况/建议学期分组与二级筛选（0.1.24：`groupedCollection` + 快照 `natureGroup/studyStatus/semesterGroup/statusTag/courseTypeTone/creditText/planMetaLine` 已落地） | A4 |
 | D-24 | 考试状态动作 | 进行中/即将开始/时间待确认/已结束分组、倒计时、周次换算、最近考试选取 | A3 |
 | D-25 | 搜索/筛选/排序动作 | 类型包含匹配（必修/限选/任选/体育）、3 种排序（学分/分数/绩点，稳定）、名称/内容搜索 | A2/A3/A7 |
 | D-26 | 日期与周次工具 | 学期起始日、周次、自然日差、ISO 日期解析与格式化 | A3/A5 |
@@ -101,5 +101,6 @@
 第 12 切片（A7 创新班）：`collection` 新增 `header` 统计区、`groupField` 分组（组内保持原序、组间按数量降序同数按组名升序）、`groupCountTemplate`、`searchFields` 多字段搜索与 `{{count}}/{{groups}}/{{query}}` 模板；`tap` 行点击节点（`seed` 携带行字段到带参 route）；`paragraphs` 段落节点（小标题竖条）；`icon`/`padding`/`styledText.maxLines`/`panel.paddingLeft|radius`/`tone: card|muted`；`PageDefinition.titleRef` 支持 `{{变量}}` 动态标题与 `titleSize`，AppBar 背景随页面底色；`link` 新增 `variant: card|button`、`subtitle`、`icon`、`reportFailure`（静默失败）。插件 0.1.21 迁移 25 班完整数据并重做创新班列表/详情；验收见 [v2-0.1.21-innovation.md](../acceptance/v2-0.1.21-innovation.md)。
 第 13 切片（A6 管理）：v2 新增 `manage`（管理按钮 + 可重排/固定/显隐/恢复默认的对话框，保存时以 `orderField`/`pinnedField`/`hiddenField` 作为种子传给插件 flow）与 `managedSections`（按顺序/固定优先/隐藏渲染声明式区块）；`storage_read.default` 支持 JSON 值；新增 `small`/`bannerTitle` 文本样式与一批通用图标名。插件 0.1.22 的 `refreshHub`/`saveHub` 通过 `storage.plugin` 保存 `hub_order`/`hub_pinned`/`hub_hidden`，综合页区块改为动态渲染；验收见 [v2-0.1.22-hub-manage.md](../acceptance/v2-0.1.22-hub-manage.md)。
 第 14 切片（A6 行级交互）：新增 `actionRow`（图标/标题/副标题/内联徽标/trailingText/trailingIcon/url 或 action；`tel:` 拨号失败/异常提示与 v5.1.1 对齐，http(s) 走外部浏览器并提示「打不开浏览器，链接：…」）；`sheet` 新增 `variant: row`（行样式触发器、`subtitle`、`icon`/`trailingIcon`、`maxLines`）与透明底顶圆角 22 + 拖拽条 36×4 的通用底部 sheet 外观；新增 `chips`（时刻/标签 chips）；`divider` 支持 `indent`/`endIndent`/`thickness`；`panel` 支持 `padding: 0` + `gap`；`row` 支持 `flex` 权重。插件 0.1.23 重做综合页行级入口/班车 sheet/电话拨号/设施卡片；验收见 [v2-0.1.23-hub-rows.md](../acceptance/v2-0.1.23-hub-rows.md)。
+第 15 切片（A4 学分页）：新增 `groupedCollection`（`dimensions` 分段维度、动态二级 chips `组名 · 数量`、切换维度清空筛选、分组头折叠/展开、分组门数与 sumField 学分合计、空态）与 `tag`（紧凑 8.5px 标签，支持 tone 绑定字段）与 `wrap`（行内标签/元信息流式布局）；`row` 支持 `flex`；`styledText` 新增 `tileTitle`/`micro` 样式；快照 `planCourses` 新增 `natureGroup`/`studyStatus`/`semesterGroup`/`statusTag`/`courseTypeTone`/`creditText`/`planMetaLine`；根列滚动底部改为 `bottomNavPadding(context)` 以避开悬浮底栏。插件 0.1.24 学分页标题改为「学分修读进度」、移除旧返回按钮、替换为三维度分组列表；验收见 [v2-0.1.24-credit-groups.md](../acceptance/v2-0.1.24-credit-groups.md)。
 
-其余 D-08、D-09、D-11、D-26、D-30..D-42 仍待实现，按第 6 节顺序推进；D-05（通用卡片族）、D-06、D-07 已完成主要能力。
+其余 D-08、D-09、D-11、D-26、D-30..D-42 仍待实现，按第 6 节顺序推进；D-05（通用卡片族）、D-06、D-07、D-23 已完成主要能力。

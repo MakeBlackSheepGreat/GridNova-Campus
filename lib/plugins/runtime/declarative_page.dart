@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../ui/breakpoints.dart';
 import 'declarative_views.dart';
 
 /// P1/P9 宿主声明式视图渲染器。v1 保持原有节点，v2 增加布局、总览指标、
@@ -34,6 +35,9 @@ class _DeclarativePageState extends State<DeclarativePage> {
   final Map<String, TextEditingController> _queryControllers = {};
   final Map<String, int> _collectionFilters = {};
   final Map<String, int> _collectionSorts = {};
+  final Map<String, int> _groupedDimensions = {};
+  final Map<String, String?> _groupedFilters = {};
+  final Map<String, bool> _groupedExpanded = {};
 
   TextEditingController _queryController(String key) =>
       _queryControllers.putIfAbsent(key, () => TextEditingController());
@@ -79,7 +83,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
     final Widget body;
     if (root is V2ColumnSpec) {
       body = SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: EdgeInsets.fromLTRB(16, 8, 16, bottomNavPadding(context)),
         child: _build(root, null),
       );
     } else {
@@ -257,6 +261,278 @@ class _DeclarativePageState extends State<DeclarativePage> {
         context,
       )?.showSnackBar(const SnackBar(content: Text('无法打开链接')));
     }
+  }
+
+  Widget _buildGroupedCollection(V2GroupedCollectionSpec node) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final muted = scheme.onSurfaceVariant.withValues(alpha: 0.72);
+    final cardFill = dark
+        ? scheme.surfaceContainerHighest
+        : Color.alphaBlend(
+            scheme.onSurface.withValues(alpha: 0.08),
+            scheme.surface,
+          );
+    final border = scheme.outline.withValues(alpha: dark ? 0.55 : 0.34);
+    final key = 'grouped:${node.id}';
+    final dimIndex = (_groupedDimensions[key] ?? node.defaultDimension).clamp(
+      0,
+      node.dimensions.length - 1,
+    );
+    final dimension = node.dimensions[dimIndex];
+    final raw = widget.data[node.bind];
+    final rows = raw is List
+        ? raw.whereType<Map>().map((e) => e.cast<String, Object?>()).toList()
+        : <Map<String, Object?>>[];
+
+    int rank(String value) {
+      final index = dimension.order.indexOf(value);
+      return index >= 0 ? index : dimension.order.length;
+    }
+
+    List<String> sortedGroups(Iterable<String> keys) {
+      final result = keys.toList();
+      result.sort((a, b) {
+        final byOrder = rank(a).compareTo(rank(b));
+        return byOrder != 0 ? byOrder : a.compareTo(b);
+      });
+      return result;
+    }
+
+    final allGroups = <String, List<Map<String, Object?>>>{};
+    for (final row in rows) {
+      final group = (row[dimension.field] ?? '').toString();
+      (allGroups[group] ??= []).add(row);
+    }
+    final allKeys = sortedGroups(allGroups.keys);
+    final filter = _groupedFilters[key];
+    final shownRows = filter == null
+        ? rows
+        : rows
+              .where(
+                (row) => (row[dimension.field] ?? '').toString() == filter,
+              )
+              .toList();
+    final groups = <String, List<Map<String, Object?>>>{};
+    for (final row in shownRows) {
+      final group = (row[dimension.field] ?? '').toString();
+      (groups[group] ??= []).add(row);
+    }
+    final groupKeys = sortedGroups(groups.keys);
+
+    final segmented = Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: cardFill,
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < node.dimensions.length; i++)
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  if (i == dimIndex) return;
+                  setState(() {
+                    _groupedDimensions[key] = i;
+                    _groupedFilters[key] = null;
+                  });
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: i == dimIndex
+                        ? scheme.primary
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    node.dimensions[i].label,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: i == dimIndex
+                          ? FontWeight.w600
+                          : FontWeight.w400,
+                      color: i == dimIndex
+                          ? scheme.onPrimary
+                          : scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+
+    Widget chip(String label, String? value) {
+      final selected = filter == value;
+      final color = selected ? scheme.primary : scheme.onSurfaceVariant;
+      return Padding(
+        padding: const EdgeInsets.only(right: 7),
+        child: GestureDetector(
+          onTap: () => setState(() => _groupedFilters[key] = value),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+            decoration: BoxDecoration(
+              color: selected
+                  ? scheme.primary.withValues(alpha: 0.14)
+                  : cardFill,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: selected ? scheme.primary : scheme.outline,
+              ),
+            ),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                color: color,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final sections = <Widget>[];
+    for (final group in groupKeys) {
+      final groupRows = groups[group]!;
+      final expandedKey = '$key|$dimIndex|$group';
+      final expanded = _groupedExpanded.putIfAbsent(
+        expandedKey,
+        () => node.initialExpanded.contains(group),
+      );
+      var sum = 0.0;
+      for (final row in groupRows) {
+        final value = row[node.sumField];
+        sum += value is num
+            ? value.toDouble()
+            : double.tryParse(value?.toString() ?? '') ?? 0;
+      }
+      final countText = node.countTemplate
+          .replaceAll('{{count}}', groupRows.length.toString())
+          .replaceAll('{{group}}', group);
+      final sumText = node.sumTemplate
+          .replaceAll('{{sum}}', sum.toStringAsFixed(1))
+          .replaceAll('{{count}}', groupRows.length.toString());
+      final dotColor = _toneColor(
+        context,
+        dimension.tones[group] ?? 'neutral',
+        text: true,
+      );
+      sections.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Column(
+            children: [
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => setState(
+                  () => _groupedExpanded[expandedKey] = !expanded,
+                ),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 13,
+                    vertical: 11,
+                  ),
+                  decoration: BoxDecoration(
+                    color: cardFill,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: border),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          color: dotColor,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 9),
+                      Text(
+                        group,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(width: 7),
+                      Text(
+                        countText,
+                        style: TextStyle(fontSize: 10.5, color: muted),
+                      ),
+                      const Spacer(),
+                      Text(
+                        sumText,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(width: 3),
+                      Icon(
+                        expanded
+                            ? Icons.expand_less_rounded
+                            : Icons.expand_more_rounded,
+                        size: 18,
+                        color: muted,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (expanded) ...[
+                const SizedBox(height: 6),
+                for (final row in groupRows)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 6, bottom: 5),
+                    child: _build(node.item, row),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        segmented,
+        if (allKeys.length > 1) ...[
+          const SizedBox(height: 9),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            child: Row(
+              children: [
+                chip(node.filterAllLabel, null),
+                for (final group in allKeys)
+                  chip('$group · ${allGroups[group]!.length}', group),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 18),
+        if (shownRows.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 40),
+            child: Center(child: Text(node.emptyText)),
+          )
+        else
+          ...sections,
+      ],
+    );
   }
 
   Future<void> _openActionRowUrl(String rawUrl) async {
@@ -466,12 +742,15 @@ class _DeclarativePageState extends State<DeclarativePage> {
         'tiny' => 10.5,
         'small' => 11.0,
         'bannerTitle' => 12.0,
+        'tileTitle' => 12.5,
+        'micro' => 9.5,
         _ => 14.0,
       };
       final weight = switch (node.style) {
         'display' || 'headline' || 'title' => FontWeight.w700,
         'subtitle' || 'cardTitle' || 'meta' || 'bannerTitle' =>
           FontWeight.w600,
+        'tileTitle' => FontWeight.w500,
         _ => FontWeight.w400,
       };
       return Text(
@@ -489,6 +768,8 @@ class _DeclarativePageState extends State<DeclarativePage> {
             'tiny' => 1.5,
             'small' => 1.65,
             'bannerTitle' => 1.35,
+            'tileTitle' => 1.35,
+            'micro' => 1.35,
             _ => 1.35,
           },
           color: color == scheme.onSurface ? null : color,
@@ -575,6 +856,53 @@ class _DeclarativePageState extends State<DeclarativePage> {
       return _gapColumn([
         for (final child in node.children) _build(child, row),
       ], node.children.length > 1 ? 12 : 0);
+    }
+    if (node is V2TagSpec) {
+      final label = _resolve(node.label, row).trim();
+      if (label.isEmpty) return const SizedBox.shrink();
+      var tone = node.tone;
+      final toneField = node.toneField;
+      if (toneField != null) {
+        final raw = row != null && row[toneField] != null
+            ? row[toneField]
+            : widget.data[toneField];
+        final value = (raw ?? '').toString().trim();
+        if (value.isNotEmpty) tone = value;
+      }
+      final color = _toneColor(context, tone, text: true);
+      return Align(
+        alignment: Alignment.centerLeft,
+        widthFactor: 1,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.13),
+            borderRadius: BorderRadius.circular(3),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 8.5,
+              height: 1.3,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+        ),
+      );
+    }
+    if (node is V2WrapSpec) {
+      return Wrap(
+        spacing: node.spacing,
+        runSpacing: node.runSpacing,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          for (final child in node.children) _build(child, row),
+        ],
+      );
+    }
+    if (node is V2GroupedCollectionSpec) {
+      return _buildGroupedCollection(node);
     }
     if (node is V2CollectionSpec) {
       final key = node.id.isEmpty
