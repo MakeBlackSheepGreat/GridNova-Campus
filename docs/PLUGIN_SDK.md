@@ -235,3 +235,7 @@ dart run tool/plugin_sdk.dart help
 ### v2 when/routes 回归测试（2026-12-23）
 
 - 新增 test/declarative_when_route_test.dart：验证 segmented 选中下标驱动 when 子树真实切换成绩/考试视图；验证 routes 可解析动作到目标页面且与 actions flow 映射保持独立。
+
+### collection 回归测试（2026-12-23）
+
+- 新增 test/declarative_collection_test.dart：真实 widget 渲染成绩列表，验证输入搜索只保留匹配课程、选择必修筛选只保留必修、打开排序菜单选择分数从高到低并正常重排，无异常。
