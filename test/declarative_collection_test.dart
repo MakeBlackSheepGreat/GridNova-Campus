@@ -90,4 +90,34 @@ void main() {
     expect(find.text('高等数学'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('v2 collection hideWhenEmpty 在空数据时不渲染占位文案', (tester) async {
+    final doc = {
+      'schemaVersion': 2,
+      'pages': {
+        'home': {
+          'title': '空集合',
+          'root': {
+            'type': 'collection',
+            'id': 'orphanTasks',
+            'bind': 'tasks',
+            'titleField': 'title',
+            'emptyText': '不应显示',
+            'hideWhenEmpty': true,
+            'item': {'type': 'styledText', 'value': '{{title}}'},
+          },
+        },
+      },
+    };
+    final page = DeclarativeViews.parse(doc).page('home')!;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeclarativePage(
+          definition: page,
+          data: const {'tasks': <Object?>[]},
+        ),
+      ),
+    );
+    expect(find.text('不应显示'), findsNothing);
+  });
 }

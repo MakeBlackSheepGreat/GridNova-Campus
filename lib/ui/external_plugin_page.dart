@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../data/models.dart';
 import '../plugins/marketplace/plugin_store_service.dart';
 import '../plugins/runtime/declarative_page.dart';
 import '../plugins/runtime/declarative_views.dart';
@@ -113,7 +114,10 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
   }
 
   String _friendly(Object error) {
-    if (error is PluginFailure) return '${error.code}：${error.message}';
+    if (error is PluginFailure) {
+      if (error.code == 'FLOW_ASSERTION_FAILED') return error.message;
+      return '${error.code}：${error.message}';
+    }
     return '页面动作未能完成，请稍后重试';
   }
 
@@ -159,39 +163,48 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     return _grant = PluginGrant.fromManifestApproved(plugin.manifest);
   }
 
-  Future<void> _runAction(String action) => _runActionWithSeed(action, const {});
+  Future<void> _runAction(String action) =>
+      _runActionWithSeed(action, const {});
 
   Future<void> _runActionWithSeed(
     String action,
     Map<String, Object?> seed,
   ) async {
+    await _runActionWithSeedChecked(action, seed);
+  }
+
+  Future<bool> _runActionWithSeedChecked(
+    String action,
+    Map<String, Object?> seed,
+  ) async {
     final plugin = _plugin;
     final page = _page;
-    if (plugin == null || page == null || _busy) return;
+    if (plugin == null || page == null || _busy) return false;
     final targetView = page.routes[action];
     if (targetView != null) {
       final target = plugin.views.page(targetView);
       if (target == null) {
         _showMessage('目标页面不存在');
-        return;
+        return false;
       }
       setState(() {
         _page = target;
         _data = {..._data, ...seed};
       });
-      return;
+      return true;
     }
     final flowId = page.actions[action];
     if (flowId == null) {
       _showMessage('该按钮尚未绑定插件动作');
-      return;
+      return false;
     }
     final appState = context.read<AppState>();
     final dataDir = appState.dataDir;
     setState(() => _busy = true);
+    var succeeded = false;
     try {
       final grant = await _ensureGrant(plugin);
-      if (grant == null) return;
+      if (grant == null) return false;
       final transport = _transport ??= widget.pluginOverride != null
           ? (() {
               _ownsTransport = true;
@@ -226,9 +239,10 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         maxRequests: 16,
         initialVars: {..._data, ...seed},
       );
-      if (!mounted) return;
+      if (!mounted) return false;
       final refreshed = buildPluginDataSnapshot(appState);
       setState(() => _data = {..._data, ...refreshed, ...seed, ...outputs});
+      succeeded = true;
       final onLoad = page.onLoad;
       if (onLoad != null && onLoad.isNotEmpty && onLoad != action) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -240,6 +254,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+    return succeeded;
   }
 
   void _showMessage(String text) {
@@ -272,6 +287,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
           data: _data,
           onAction: _runAction,
           onSeededAction: _runActionWithSeed,
+          onSeededActionChecked: _runActionWithSeedChecked,
         ),
         if (_busy)
           const Positioned(
@@ -292,24 +308,72 @@ class _AppStateCalendarBridge implements HostCalendarBridge {
 
   @override
   Future<Map<String, Object?>> addEvent(Map<String, Object?> args) async {
-    final title = (args['title'] ?? '').toString().trim();
-    final start = DateTime.tryParse((args['startAt'] ?? '').toString());
-    final end = DateTime.tryParse((args['endAt'] ?? '').toString());
+    return _saveEvent(args, existing: null);
+  }
+
+  @override
+  Future<Map<String, Object?>> updateEvent(Map<String, Object?> args) async {
+    final existingId = (args['existingId'] ?? '').toString().trim();
+    final existing = existingId.isEmpty
+        ? null
+        : state.calendarEvents
+              .where((event) => event.id == existingId)
+              .firstOrNull;
+    if (existingId.isEmpty || existing == null) {
+      return const {'ok': false, 'error': 'EVENT_NOT_FOUND'};
+    }
+    return _saveEvent(args, existing: existing);
+  }
+
+  Future<Map<String, Object?>> _saveEvent(
+    Map<String, Object?> args, {
+    required CalendarEvent? existing,
+  }) async {
+    final title = args.containsKey('title')
+        ? (args['title'] ?? '').toString().trim()
+        : (existing?.title ?? '');
+    final rawStart = args['startAt'];
+    final start = rawStart == null
+        ? existing?.startAt
+        : DateTime.tryParse(rawStart.toString());
+    DateTime? end;
+    if (args.containsKey('endAt')) {
+      end = DateTime.tryParse((args['endAt'] ?? '').toString());
+    } else if (existing != null && start != null) {
+      end = start.add(existing.endAt.difference(existing.startAt));
+    }
     if (title.isEmpty || start == null || end == null || !end.isAfter(start)) {
       return const {'ok': false, 'error': 'INVALID_EVENT'};
     }
-    final relatedExamId = (args['relatedExamId'] ?? '').toString().trim();
-    final relatedExamAt = DateTime.tryParse(
-      (args['relatedExamAt'] ?? '').toString(),
-    );
+    final relatedExamId = args.containsKey('relatedExamId')
+        ? (args['relatedExamId'] ?? '').toString().trim()
+        : (existing?.relatedExamId ?? '');
+    final relatedExamAt = args.containsKey('relatedExamAt')
+        ? DateTime.tryParse((args['relatedExamAt'] ?? '').toString())
+        : existing?.relatedExamAt;
+    final location = args.containsKey('location')
+        ? (args['location'] ?? '').toString().trim()
+        : existing?.location;
+    final remindBeforeMinutes = args.containsKey('remindBeforeMinutes')
+        ? int.tryParse((args['remindBeforeMinutes'] ?? '').toString())
+        : existing?.remindBeforeMinutes;
+    final completed = args.containsKey('completed')
+        ? args['completed'] == true
+        : existing?.completed;
     final ok = await state.addCalendarEvent(
+      existingId: existing?.id,
       title: title,
       startAt: start,
       endAt: end,
+      location: location,
+      remindBeforeMinutes: remindBeforeMinutes,
       relatedExamId: relatedExamId.isEmpty ? null : relatedExamId,
       relatedExamAt: relatedExamAt,
+      completed: completed,
     );
-    return {'ok': ok};
+    return ok
+        ? const {'ok': true}
+        : const {'ok': false, 'error': 'PERSISTENCE_FAILED'};
   }
 
   @override

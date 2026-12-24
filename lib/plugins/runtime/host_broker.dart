@@ -58,6 +58,7 @@ abstract interface class NetworkTransport {
 /// 具体实现由宿主注入；插件需在清单中声明 `data.write` 并由用户批准。
 abstract interface class HostCalendarBridge {
   Future<Map<String, Object?>> addEvent(Map<String, Object?> args);
+  Future<Map<String, Object?>> updateEvent(Map<String, Object?> args);
   Future<bool> removeEvent(String id);
 }
 
@@ -145,6 +146,19 @@ class HostBroker {
     _checkDataWrite(pluginId);
     final result = await _calendar!.addEvent(args);
     record('calendar_add_event', {'ok': result['ok'] == true});
+    return result;
+  }
+
+  Future<Map<String, Object?>> updateCalendarEvent(
+    String pluginId,
+    Map<String, Object?> args,
+  ) async {
+    _checkDataWrite(pluginId);
+    final result = await _calendar!.updateEvent(args);
+    record('calendar_update_event', {
+      'ok': result['ok'] == true,
+      if (result['error'] != null) 'error': result['error'],
+    });
     return result;
   }
 

@@ -144,6 +144,10 @@ class V2DialogSpec extends ViewNode {
     this.cancelLabel = '取消',
     this.tone = 'accent',
     this.closeOnConfirm = false,
+    this.seed = const {},
+    this.successMessage,
+    this.altLabel,
+    this.altWhen,
   });
   final ValueRef label;
   final ValueRef? title;
@@ -154,6 +158,10 @@ class V2DialogSpec extends ViewNode {
   final String cancelLabel;
   final String tone;
   final bool closeOnConfirm;
+  final Map<String, String> seed;
+  final String? successMessage;
+  final ValueRef? altLabel;
+  final String? altWhen;
 }
 
 class V2DialogFieldSpec {
@@ -794,6 +802,10 @@ ViewNode _parseV2Node(
         'cancelLabel',
         'tone',
         'closeOnConfirm',
+        'seed',
+        'successMessage',
+        'altLabel',
+        'altWhen',
       }, path);
       final rawClose = node['closeOnConfirm'];
       if (rawClose != null && rawClose is! bool) {
@@ -883,6 +895,29 @@ ViewNode _parseV2Node(
       final action = rawAction == null
           ? ''
           : _identifier(rawAction, '$path.action');
+      final seed = <String, String>{};
+      final rawSeed = node['seed'];
+      if (rawSeed != null) {
+        if (rawSeed is! Map || rawSeed.length > 8) {
+          throw PluginFailure('VIEW_INVALID', '$path.seed 须为不超过 8 项对象');
+        }
+        for (final entry in rawSeed.entries) {
+          final key = entry.key.toString();
+          if (!RegExp(r'^[a-z][a-zA-Z0-9]{0,31}$').hasMatch(key)) {
+            throw PluginFailure('VIEW_INVALID', '$path.seed 变量名无效');
+          }
+          seed[key] = _identifier(entry.value, '$path.seed.$key');
+        }
+      }
+      final altWhen = node['altWhen'] == null
+          ? null
+          : _identifier(node['altWhen'], '$path.altWhen');
+      if ((altWhen == null) != (node['altLabel'] == null)) {
+        throw PluginFailure('VIEW_INVALID', '$path.altLabel 与 altWhen 须同时提供');
+      }
+      final altLabel = node['altLabel'] == null
+          ? null
+          : _valueRef(node['altLabel'], '$path.altLabel', required: true);
       return V2DialogSpec(
         label: _valueRef(node['label'], '$path.label', required: true)!,
         title: _valueRef(node['title'], '$path.title', required: false),
@@ -893,6 +928,13 @@ ViewNode _parseV2Node(
         cancelLabel: _textOr(node['cancelLabel'], '取消', '$path.cancelLabel'),
         tone: _tone(node['tone'] ?? 'accent', '$path.tone'),
         closeOnConfirm: rawClose == true,
+        seed: Map.unmodifiable(seed),
+        successMessage:
+            _textOr(node['successMessage'], '', '$path.successMessage').isEmpty
+            ? null
+            : _textOr(node['successMessage'], '', '$path.successMessage'),
+        altLabel: altLabel,
+        altWhen: altWhen,
       );
     case 'sheet':
       _keys(node, const {
@@ -1596,6 +1638,7 @@ ViewNode _parseV2Node(
         'bind',
         'id',
         'emptyText',
+        'hideWhenEmpty',
         'searchHint',
         'titleField',
         'searchFields',
@@ -1614,6 +1657,10 @@ ViewNode _parseV2Node(
       final emptyText = node['emptyText'];
       if (emptyText is! String || emptyText.isEmpty || emptyText.length > 120) {
         throw PluginFailure('VIEW_INVALID', '$path.emptyText 无效');
+      }
+      final hideWhenEmpty = node['hideWhenEmpty'] ?? false;
+      if (hideWhenEmpty is! bool) {
+        throw PluginFailure('VIEW_INVALID', '$path.hideWhenEmpty 须为布尔值');
       }
       final rawId = node['id'];
       final cid = rawId == null ? '' : _identifier(rawId, '$path.id');
@@ -1732,6 +1779,7 @@ ViewNode _parseV2Node(
       return V2CollectionSpec(
         bind: bind,
         emptyText: emptyText,
+        hideWhenEmpty: hideWhenEmpty,
         id: cid,
         searchHint: rawHint as String?,
         titleField: titleField,
@@ -1827,6 +1875,7 @@ class V2CollectionSpec extends ViewNode {
     required this.bind,
     required this.emptyText,
     required this.item,
+    this.hideWhenEmpty = false,
     this.id = '',
     this.searchHint,
     this.titleField = 'courseName',
@@ -1839,6 +1888,7 @@ class V2CollectionSpec extends ViewNode {
   });
   final String bind;
   final String emptyText;
+  final bool hideWhenEmpty;
   final String id;
   final String? searchHint;
   final String titleField;

@@ -77,8 +77,32 @@ void main() {
               'contains': '必修',
               'saveAs': 'required',
             },
+            {
+              'id': 'c',
+              'op': 'count_list',
+              'input': 'failed',
+              'saveAs': 'failedCount',
+              'saveNonEmptyAs': 'hasFailed',
+            },
             {'id': 'e1', 'op': 'emit', 'input': 'failed', 'saveAs': 'failed'},
-            {'id': 'e2', 'op': 'emit', 'input': 'required', 'saveAs': 'required'},
+            {
+              'id': 'e2',
+              'op': 'emit',
+              'input': 'required',
+              'saveAs': 'required',
+            },
+            {
+              'id': 'e3',
+              'op': 'emit',
+              'input': 'failedCount',
+              'saveAs': 'failedCount',
+            },
+            {
+              'id': 'e4',
+              'op': 'emit',
+              'input': 'hasFailed',
+              'saveAs': 'hasFailed',
+            },
           ],
         },
       },
@@ -103,6 +127,8 @@ void main() {
     expect(failed.map((row) => row['courseName']), ['B', 'D']);
     final required = (out['required']! as List).cast<Map>();
     expect(required.map((row) => row['courseName']), ['A', 'B']);
+    expect(out['failedCount'], 2);
+    expect(out['hasFailed'], isTrue);
   });
 
   test('filter_list 缺少 equals 与 contains 在解析期拒绝', () {

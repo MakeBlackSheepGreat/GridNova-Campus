@@ -88,6 +88,8 @@ class PageDefinition {
     this.routes = const {},
     this.background,
     this.onLoad,
+    this.onTick,
+    this.tickSeconds,
     this.titleRef,
     this.titleSize,
   });
@@ -108,6 +110,12 @@ class PageDefinition {
 
   /// v2 可选：页面首次展示/切换进入时自动执行的动作 id（如本地统计计算）。
   final String? onLoad;
+
+  /// v2 可选：页面停留期间按固定间隔自动执行的动作 id。
+  final String? onTick;
+
+  /// v2 可选：自动执行间隔，范围为 5..3600 秒。
+  final int? tickSeconds;
 }
 
 class DeclarativeViews {
@@ -145,6 +153,8 @@ class DeclarativeViews {
                 'routes',
                 'background',
                 'onLoad',
+                'onTick',
+                'tickSeconds',
                 'titleSize',
               }
             : const {'title', 'root'},
@@ -219,9 +229,32 @@ class DeclarativeViews {
             !rawTitleSize.isFinite ||
             rawTitleSize < 12 ||
             rawTitleSize > 28) {
-          throw const PluginFailure('VIEW_INVALID', 'pages.titleSize 须为 12..28');
+          throw const PluginFailure(
+            'VIEW_INVALID',
+            'pages.titleSize 须为 12..28',
+          );
         }
         titleSize = rawTitleSize.toDouble();
+      }
+      String? onTick;
+      int? tickSeconds;
+      if (schemaVersion == 2 &&
+          (obj['onTick'] != null || obj['tickSeconds'] != null)) {
+        if (obj['onTick'] == null || obj['tickSeconds'] == null) {
+          throw const PluginFailure(
+            'VIEW_INVALID',
+            'pages.onTick 与 tickSeconds 须同时提供',
+          );
+        }
+        onTick = _identifier(obj['onTick'], 'pages.$id.onTick');
+        final rawSeconds = obj['tickSeconds'];
+        if (rawSeconds is! int || rawSeconds < 5 || rawSeconds > 3600) {
+          throw const PluginFailure(
+            'VIEW_INVALID',
+            'pages.tickSeconds 须为 5..3600 的整数',
+          );
+        }
+        tickSeconds = rawSeconds;
       }
       pages[id] = PageDefinition(
         id: id,
@@ -235,6 +268,8 @@ class DeclarativeViews {
         onLoad: schemaVersion == 2 && obj['onLoad'] != null
             ? _identifier(obj['onLoad'], 'pages.$id.onLoad')
             : null,
+        onTick: onTick,
+        tickSeconds: tickSeconds,
       );
     }
     return DeclarativeViews._(Map.unmodifiable(pages));

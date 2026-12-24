@@ -87,9 +87,12 @@ void main() {
 
     IndexedStack stack() =>
         tester.widget<IndexedStack>(find.byType(IndexedStack).first);
-    List<Type> pageTypes() => [
+    List<Widget> pageChildren() => [
       for (final child in stack().children)
-        ((child as KeyedSubtree).child).runtimeType,
+        (((child as KeyedSubtree).child as TickerMode).child),
+    ];
+    List<Type> pageTypes() => [
+      for (final child in pageChildren()) child.runtimeType,
     ];
     expect(pageTypes(), [
       TimetablePage,
@@ -99,6 +102,13 @@ void main() {
       SettingsPage,
     ]);
     expect(stack().index, 0);
+    expect(
+      [
+        for (final child in stack().children)
+          ((child as KeyedSubtree).child as TickerMode).enabled,
+      ],
+      [true, false, false, false, false],
+    );
     expect(state.browsing.tabId, 'timetable');
     expect(find.text('课表'), findsOneWidget);
     expect(find.text('AI'), findsOneWidget);

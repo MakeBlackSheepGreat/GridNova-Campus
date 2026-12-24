@@ -12,6 +12,8 @@ Map<String, Object?> buildPluginDataSnapshot(AppState state) {
   final events = state.calendarEvents;
   final planCourses = state.planCourses;
   final semesters = state.semesters;
+  final examDateById = {for (final exam in exams) exam.id: exam.examDate};
+  final examIds = {for (final exam in exams) exam.id};
   final planRequirements = state.planRequirements;
   final stats = state.cumulativeStats;
   var numericCount = 0;
@@ -98,7 +100,16 @@ Map<String, Object?> buildPluginDataSnapshot(AppState state) {
     'exams': [for (final e in exams) _exam(e)],
     'courses': [for (final c in courses) _course(c)],
     'sessions': [for (final s in sessions) _session(s)],
-    'calendarEvents': [for (final e in events) _calendarEvent(e)],
+    'calendarEvents': [
+      for (final e in events)
+        _calendarEvent(
+          e,
+          examDateById[e.relatedExamId],
+          examMissing:
+              (e.relatedExamId ?? '').isNotEmpty &&
+              !examIds.contains(e.relatedExamId),
+        ),
+    ],
     'planCourses': [for (final c in planCourses) _planCourse(c)],
   };
 }
@@ -109,7 +120,7 @@ Map<String, Object?> _grade(GradeRecord g) => {
   'semesterId': g.semesterId,
   'score': g.score,
   'scoreText': g.scoreText,
-'scoreDisplay': g.scoreText ?? g.score?.toString() ?? '--',
+  'scoreDisplay': g.scoreText ?? g.score?.toString() ?? '--',
   'scoreTone': !g.passed
       ? 'danger'
       : g.score == null
@@ -127,7 +138,7 @@ Map<String, Object?> _grade(GradeRecord g) => {
   'credit': g.credit,
   'gradePoint': g.gradePoint,
   'courseType': g.courseType,
-'nature': g.nature,
+  'nature': g.nature,
   'passed': g.passed,
 };
 
@@ -171,22 +182,45 @@ Map<String, Object?> _session(CourseSession s) => {
   'location': s.location,
   'teacher': s.teacher,
 };
-Map<String, Object?> _calendarEvent(CalendarEvent e) => {
-  'id': e.id,
-  'title': e.title,
-  'startAt': e.startAt.toIso8601String(),
-  'endAt': e.endAt.toIso8601String(),
-  'location': e.location ?? '',
-  'note': e.note ?? '',
-  'completed': e.completed,
-  'relatedExamId': e.relatedExamId ?? '',
-  'relatedExamAt': e.relatedExamAt?.toIso8601String() ?? '',
-  'startShort':
-      '${e.startAt.month}/${e.startAt.day} '
-      '${e.startAt.hour.toString().padLeft(2, '0')}:'
-      '${e.startAt.minute.toString().padLeft(2, '0')}',
-  'doneText': e.completed ? '已完成' : '待完成',
-};
+Map<String, Object?> _calendarEvent(
+  CalendarEvent e,
+  DateTime? examDate, {
+  bool examMissing = false,
+}) {
+  final related = e.relatedExamAt;
+  final examDateChanged =
+      examDate != null &&
+      related != null &&
+      (related.year != examDate.year ||
+          related.month != examDate.month ||
+          related.day != examDate.day);
+  return {
+    'id': e.id,
+    'title': e.title,
+    'startAt': e.startAt.toIso8601String(),
+    'endAt': e.endAt.toIso8601String(),
+    'startDate':
+        '${e.startAt.year.toString().padLeft(4, '0')}-'
+        '${e.startAt.month.toString().padLeft(2, '0')}-'
+        '${e.startAt.day.toString().padLeft(2, '0')}',
+    'startTime':
+        '${e.startAt.hour.toString().padLeft(2, '0')}:'
+        '${e.startAt.minute.toString().padLeft(2, '0')}',
+    'location': e.location ?? '',
+    'note': e.note ?? '',
+    'completed': e.completed,
+    'relatedExamId': e.relatedExamId ?? '',
+    'relatedExamAt': e.relatedExamAt?.toIso8601String() ?? '',
+    'examDateChanged': examDateChanged,
+    'examMissing': examMissing,
+    'startShort':
+        '${e.startAt.month}/${e.startAt.day} '
+        '${e.startAt.hour.toString().padLeft(2, '0')}:'
+        '${e.startAt.minute.toString().padLeft(2, '0')}',
+    'doneText': e.completed ? '已完成' : '待完成',
+  };
+}
+
 Map<String, Object?> _planCourse(PlanCourse c) {
   final courseType = c.courseType ?? '';
   final natureGroup = courseType.contains('必修')

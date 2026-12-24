@@ -13,12 +13,19 @@ class _NoTransport implements NetworkTransport {
 
 class _FakeCalendar implements HostCalendarBridge {
   final List<Map<String, Object?>> added = [];
+  final List<Map<String, Object?>> updated = [];
   final List<String> removed = [];
 
   @override
   Future<Map<String, Object?>> addEvent(Map<String, Object?> args) async {
     added.add(args);
     return {'ok': true};
+  }
+
+  @override
+  Future<Map<String, Object?>> updateEvent(Map<String, Object?> args) async {
+    updated.add(args);
+    return {'ok': args['existingId'] == 'missing' ? false : true};
   }
 
   @override
@@ -88,7 +95,12 @@ ExternalPlugin _plugin({required bool dataWrite}) {
             'relatedExamAt': 'nextExamStartsAt',
             'saveOkAs': 'reviewAdded',
           },
-          {'id': 'o', 'op': 'emit', 'input': 'reviewAdded', 'saveAs': 'reviewAdded'},
+          {
+            'id': 'o',
+            'op': 'emit',
+            'input': 'reviewAdded',
+            'saveAs': 'reviewAdded',
+          },
         ],
       },
       'removeReview': {
@@ -100,7 +112,111 @@ ExternalPlugin _plugin({required bool dataWrite}) {
             'input': 'eventId',
             'saveOkAs': 'reviewRemoved',
           },
-          {'id': 'o', 'op': 'emit', 'input': 'reviewRemoved', 'saveAs': 'reviewRemoved'},
+          {
+            'id': 'o',
+            'op': 'emit',
+            'input': 'reviewRemoved',
+            'saveAs': 'reviewRemoved',
+          },
+        ],
+      },
+      'updateReview': {
+        'id': 'updateReview',
+        'steps': [
+          {
+            'id': 'up',
+            'op': 'calendar_update_event',
+            'input': 'eventId',
+            'startAt': 'rescheduleStartAt',
+            'saveOkAs': 'reviewUpdated',
+            'saveErrorAs': 'reviewUpdateError',
+          },
+          {
+            'id': 'o',
+            'op': 'emit',
+            'input': 'reviewUpdated',
+            'saveAs': 'reviewUpdated',
+          },
+          {
+            'id': 'e',
+            'op': 'emit',
+            'input': 'reviewUpdateError',
+            'saveAs': 'reviewUpdateError',
+          },
+        ],
+      },
+      'futureCheck': {
+        'id': 'futureCheck',
+        'steps': [
+          {
+            'id': 'now',
+            'op': 'date_math',
+            'format': 'isoDateTime',
+            'saveAs': 'nowAt',
+          },
+          {
+            'id': 'future',
+            'op': 'assert',
+            'input': 'reviewStartAt',
+            'gteVar': 'nowAt',
+            'message': '请选择当前时间之后的复习时段',
+          },
+          {'id': 'ok', 'op': 'set', 'value': 'yes', 'saveAs': 'futureOk'},
+          {
+            'id': 'out',
+            'op': 'emit',
+            'input': 'futureOk',
+            'saveAs': 'futureOk',
+          },
+        ],
+      },
+      'duplicateCheck': {
+        'id': 'duplicateCheck',
+        'steps': [
+          {
+            'id': 'prefix',
+            'op': 'set',
+            'value': '{{reviewDate}}T',
+            'saveAs': 'reviewDatePrefix',
+          },
+          {
+            'id': 'sameExam',
+            'op': 'filter_list',
+            'input': 'calendarEvents',
+            'field': 'relatedExamId',
+            'equalsVar': 'nextExamId',
+            'saveAs': 'examReviews',
+          },
+          {
+            'id': 'sameDay',
+            'op': 'filter_list',
+            'input': 'examReviews',
+            'field': 'startAt',
+            'containsVar': 'reviewDatePrefix',
+            'saveAs': 'sameDayReviews',
+          },
+          {
+            'id': 'open',
+            'op': 'filter_list',
+            'input': 'sameDayReviews',
+            'field': 'completed',
+            'equals': false,
+            'saveAs': 'duplicateReviews',
+          },
+          {
+            'id': 'none',
+            'op': 'assert',
+            'input': 'duplicateReviews',
+            'empty': true,
+            'message': '这场考试当天已有待完成的复习任务',
+          },
+          {'id': 'ok', 'op': 'set', 'value': 'yes', 'saveAs': 'duplicateOk'},
+          {
+            'id': 'out',
+            'op': 'emit',
+            'input': 'duplicateOk',
+            'saveAs': 'duplicateOk',
+          },
         ],
       },
       'filterReviews': {
@@ -114,7 +230,12 @@ ExternalPlugin _plugin({required bool dataWrite}) {
             'equalsVar': 'nextExamId',
             'saveAs': 'reviewTasks',
           },
-          {'id': 'o', 'op': 'emit', 'input': 'reviewTasks', 'saveAs': 'reviewTasks'},
+          {
+            'id': 'o',
+            'op': 'emit',
+            'input': 'reviewTasks',
+            'saveAs': 'reviewTasks',
+          },
         ],
       },
     },
@@ -127,6 +248,9 @@ ExternalPlugin _plugin({required bool dataWrite}) {
         'actions': {
           'addReview': 'addReview',
           'removeReview': 'removeReview',
+          'updateReview': 'updateReview',
+          'futureCheck': 'futureCheck',
+          'duplicateCheck': 'duplicateCheck',
           'filterReviews': 'filterReviews',
         },
         'root': {'type': 'styledText', 'value': 'ok'},
@@ -190,6 +314,55 @@ void main() {
     );
     expect(out['reviewRemoved'], isTrue);
     expect(calendar.removed, ['c1']);
+  });
+
+  test('calendar_update_event 更新开始时间并回传错误变量', () async {
+    final calendar = _FakeCalendar();
+    final plugin = _plugin(dataWrite: true);
+    final out = await plugin.runFlow(
+      'updateReview',
+      broker: HostBroker(
+        transport: _NoTransport(),
+        grants: {
+          plugin.manifest.id: PluginGrant.fromManifestApproved(plugin.manifest),
+        },
+        calendar: calendar,
+      ),
+      prompts: (_) async => {},
+      initialVars: const {
+        'eventId': 'c1',
+        'rescheduleStartAt': '2026-12-26T19:00:00',
+      },
+    );
+    expect(out['reviewUpdated'], isTrue);
+    expect(out['reviewUpdateError'], '');
+    expect(calendar.updated.single, {
+      'existingId': 'c1',
+      'startAt': '2026-12-26T19:00:00',
+    });
+  });
+
+  test('assert 的日期比较支持日期时间字符串并输出自定义提示', () async {
+    final plugin = _plugin(dataWrite: false);
+    final broker = HostBroker(
+      transport: _NoTransport(),
+      grants: {
+        plugin.manifest.id: PluginGrant.fromManifestApproved(plugin.manifest),
+      },
+    );
+    await expectLater(
+      plugin.runFlow(
+        'futureCheck',
+        broker: broker,
+        prompts: (_) async => {},
+        initialVars: const {'reviewStartAt': '2020-01-01T19:00:00'},
+      ),
+      throwsA(
+        isA<PluginFailure>()
+            .having((failure) => failure.code, 'code', 'FLOW_ASSERTION_FAILED')
+            .having((failure) => failure.message, 'message', '请选择当前时间之后的复习时段'),
+      ),
+    );
   });
 
   test('没有 data.write 授权时拒绝日历写入', () async {

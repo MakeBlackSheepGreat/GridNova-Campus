@@ -299,6 +299,7 @@ void main() {
       {'value': 's1', 'label': '第一学期'},
     ]);
     expect(all['semesterScope'], '');
+    expect(all['hasAnyExam'], isTrue);
     expect(all['all'], hasLength(3));
 
     final filtered = computeExamOverview(

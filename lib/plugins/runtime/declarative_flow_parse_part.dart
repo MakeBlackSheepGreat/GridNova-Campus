@@ -568,6 +568,7 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'scope',
         'saveSemesterOptionsAs',
         'saveSemesterScopeAs',
+        'saveHasAnyExamAs',
         'saveAllAs',
         'saveNextAs',
         'saveHasNextAs',
@@ -589,6 +590,7 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'saveNextWeekTextAs',
       }, 'exam_overview');
       const examKeys = {
+        'hasAnyExam': 'saveHasAnyExamAs',
         'all': 'saveAllAs',
         'next': 'saveNextAs',
         'hasNext': 'saveHasNextAs',
@@ -641,6 +643,7 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'equals',
         'equalsVar',
         'contains',
+        'containsVar',
         'saveAs',
       }, 'filter_list');
       final rawField = json['field'];
@@ -653,7 +656,13 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
           ? null
           : _variableName(json, 'equalsVar', 'filter_list');
       final contains = json['contains'];
-      if (equals == null && equalsVar == null && contains == null) {
+      final containsVar = json['containsVar'] == null
+          ? null
+          : _variableName(json, 'containsVar', 'filter_list');
+      if (equals == null &&
+          equalsVar == null &&
+          contains == null &&
+          containsVar == null) {
         throw const PluginFailure(
           'FLOW_INVALID',
           'filter_list 须提供 equals、equalsVar 或 contains',
@@ -678,7 +687,34 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         equals,
         equalsVar,
         contains as String?,
+        containsVar,
         _variableName(json, 'saveAs', 'filter_list'),
+      );
+    case 'count_list':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'saveAs',
+        'saveNonEmptyAs',
+      }, 'count_list');
+      final saveAs = json['saveAs'] == null
+          ? null
+          : _variableName(json, 'saveAs', 'count_list');
+      final saveNonEmptyAs = json['saveNonEmptyAs'] == null
+          ? null
+          : _variableName(json, 'saveNonEmptyAs', 'count_list');
+      if (saveAs == null && saveNonEmptyAs == null) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'count_list 须至少提供 saveAs 或 saveNonEmptyAs',
+        );
+      }
+      return _CountListStep(
+        id,
+        _variableName(json, 'input', 'count_list'),
+        saveAs: saveAs,
+        saveNonEmptyAs: saveNonEmptyAs,
       );
     case 'calendar_add_event':
       _flowKeys(json, const {
@@ -702,6 +738,40 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         relatedExamId: optionalCalendarVar('relatedExamId'),
         relatedExamAt: optionalCalendarVar('relatedExamAt'),
         saveOkAs: optionalCalendarVar('saveOkAs'),
+      );
+    case 'calendar_update_event':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'startAt',
+        'endAt',
+        'saveOkAs',
+        'saveErrorAs',
+      }, 'calendar_update_event');
+      final updateStartAt = json['startAt'] == null
+          ? null
+          : _variableName(json, 'startAt', 'calendar_update_event');
+      final updateEndAt = json['endAt'] == null
+          ? null
+          : _variableName(json, 'endAt', 'calendar_update_event');
+      if (updateStartAt == null && updateEndAt == null) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'calendar_update_event 至少须提供 startAt 或 endAt 变量',
+        );
+      }
+      return _CalendarUpdateStep(
+        id,
+        _variableName(json, 'input', 'calendar_update_event'),
+        updateStartAt,
+        endAt: updateEndAt,
+        saveOkAs: json['saveOkAs'] == null
+            ? null
+            : _variableName(json, 'saveOkAs', 'calendar_update_event'),
+        saveErrorAs: json['saveErrorAs'] == null
+            ? null
+            : _variableName(json, 'saveErrorAs', 'calendar_update_event'),
       );
     case 'calendar_remove_event':
       _flowKeys(json, const {
@@ -958,13 +1028,34 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'contains',
         'notContains',
         'matches',
+        'empty',
+        'gtVar',
+        'gteVar',
+        'ltVar',
+        'lteVar',
+        'message',
       }, 'assert');
       final inputName = _variableName(json, 'input', 'assert');
+      final empty = json['empty'];
+      if (empty != null && empty is! bool) {
+        throw const PluginFailure('FLOW_INVALID', 'assert.empty 须为布尔值');
+      }
+      String? comparisonVar(String key) =>
+          json[key] == null ? null : _variableName(json, key, 'assert');
+      final gtVar = comparisonVar('gtVar');
+      final gteVar = comparisonVar('gteVar');
+      final ltVar = comparisonVar('ltVar');
+      final lteVar = comparisonVar('lteVar');
       if (!json.containsKey('equals') &&
           !json.containsKey('notEquals') &&
           !json.containsKey('contains') &&
           !json.containsKey('notContains') &&
-          !json.containsKey('matches')) {
+          !json.containsKey('matches') &&
+          !json.containsKey('empty') &&
+          gtVar == null &&
+          gteVar == null &&
+          ltVar == null &&
+          lteVar == null) {
         throw const PluginFailure('FLOW_INVALID', 'assert 须至少声明一种断言');
       }
       String? stringRule(String key) {
@@ -993,6 +1084,12 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         contains: stringRule('contains'),
         notContains: stringRule('notContains'),
         matches: matches,
+        empty: empty as bool?,
+        gtVar: gtVar,
+        gteVar: gteVar,
+        ltVar: ltVar,
+        lteVar: lteVar,
+        message: stringRule('message'),
       );
     case 'extract':
       _flowKeys(json, const {

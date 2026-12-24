@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -13,6 +15,7 @@ class DeclarativePage extends StatefulWidget {
     required this.data,
     this.onAction,
     this.onSeededAction,
+    this.onSeededActionChecked,
   });
 
   final PageDefinition definition;
@@ -22,6 +25,10 @@ class DeclarativePage extends StatefulWidget {
   /// 对话框动作：携带字段输入值运行流程（如试算），完成后页面数据刷新。
   final Future<void> Function(String action, Map<String, Object?> seed)?
   onSeededAction;
+
+  /// 对话框动作的带结果版本；返回 false 时阻止 closeOnConfirm 关闭弹窗。
+  final Future<bool> Function(String action, Map<String, Object?> seed)?
+  onSeededActionChecked;
 
   @override
   State<DeclarativePage> createState() => _DeclarativePageState();
@@ -38,12 +45,15 @@ class _DeclarativePageState extends State<DeclarativePage> {
   final Map<String, int> _groupedDimensions = {};
   final Map<String, String?> _groupedFilters = {};
   final Map<String, bool> _groupedExpanded = {};
+  Timer? _tickTimer;
+  bool _tickerEnabled = false;
 
   TextEditingController _queryController(String key) =>
       _queryControllers.putIfAbsent(key, () => TextEditingController());
 
   @override
   void dispose() {
+    _tickTimer?.cancel();
     for (final controller in _queryControllers.values) {
       controller.dispose();
     }
@@ -53,13 +63,36 @@ class _DeclarativePageState extends State<DeclarativePage> {
   @override
   void initState() {
     super.initState();
-    _scheduleOnLoad();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final enabled = TickerMode.valuesOf(context).enabled;
+    if (enabled == _tickerEnabled) return;
+    _tickerEnabled = enabled;
+    _resetTickTimer();
+    if (enabled) _scheduleOnLoad();
   }
 
   @override
   void didUpdateWidget(covariant DeclarativePage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.definition != widget.definition) _scheduleOnLoad();
+    if (oldWidget.definition != widget.definition) {
+      if (_tickerEnabled) _scheduleOnLoad();
+      _resetTickTimer();
+    }
+  }
+
+  void _resetTickTimer() {
+    _tickTimer?.cancel();
+    if (!_tickerEnabled) return;
+    final action = widget.definition.onTick;
+    final seconds = widget.definition.tickSeconds;
+    if (action == null || action.isEmpty || seconds == null) return;
+    _tickTimer = Timer.periodic(Duration(seconds: seconds), (_) {
+      if (mounted) widget.onAction?.call(action);
+    });
   }
 
   void _scheduleOnLoad() {
@@ -145,15 +178,21 @@ class _DeclarativePageState extends State<DeclarativePage> {
     return ref.resolve(row);
   }
 
-  Future<void> _openV2Dialog(V2DialogSpec spec) {
+  Future<void> _openV2Dialog(V2DialogSpec spec, [Map<String, Object?>? row]) {
+    final extraSeed = <String, Object?>{
+      for (final entry in spec.seed.entries)
+        entry.key: row?[entry.value] ?? widget.data[entry.value],
+    };
     return showDialog<void>(
       context: context,
       builder: (_) => _V2DialogHost(
         spec: spec,
-        resolveText: (ref) => _resolve(ref, null),
+        extraSeed: Map.unmodifiable(extraSeed),
+        resolveText: (ref) => _resolve(ref, row),
         buildNode: _build,
         onAction: widget.onAction,
         onSeededAction: widget.onSeededAction,
+        onSeededActionChecked: widget.onSeededActionChecked,
       ),
     );
   }
@@ -961,6 +1000,9 @@ class _DeclarativePageState extends State<DeclarativePage> {
         'groups': groupKeys.length,
         'query': queryRaw,
       };
+      if (rows.isEmpty && node.hideWhenEmpty) {
+        return const SizedBox.shrink();
+      }
       final controller = _queryController(key);
       final scheme = Theme.of(context).colorScheme;
       return Column(
@@ -1153,11 +1195,18 @@ class _DeclarativePageState extends State<DeclarativePage> {
       );
     }
     if (node is V2DialogSpec) {
+      final useAlt =
+          node.altLabel != null &&
+          node.altWhen != null &&
+          (row?.containsKey(node.altWhen!) == true
+                  ? row![node.altWhen!]
+                  : widget.data[node.altWhen!]) ==
+              true;
       return Align(
         alignment: Alignment.centerLeft,
         child: OutlinedButton(
-          onPressed: () => _openV2Dialog(node),
-          child: Text(_resolve(node.label, row)),
+          onPressed: () => _openV2Dialog(node, row),
+          child: Text(_resolve(useAlt ? node.altLabel! : node.label, row)),
         ),
       );
     }
@@ -2197,18 +2246,23 @@ class _V2CalendarViewState extends State<_V2CalendarView> {
 class _V2DialogHost extends StatefulWidget {
   const _V2DialogHost({
     required this.spec,
+    required this.extraSeed,
     required this.resolveText,
     required this.buildNode,
     this.onAction,
     this.onSeededAction,
+    this.onSeededActionChecked,
   });
 
   final V2DialogSpec spec;
+  final Map<String, Object?> extraSeed;
   final String Function(ValueRef ref) resolveText;
   final Widget Function(ViewNode node, Map<String, Object?>? row) buildNode;
   final void Function(String action)? onAction;
   final Future<void> Function(String action, Map<String, Object?> seed)?
   onSeededAction;
+  final Future<bool> Function(String action, Map<String, Object?> seed)?
+  onSeededActionChecked;
 
   @override
   State<_V2DialogHost> createState() => _V2DialogHostState();
@@ -2250,17 +2304,27 @@ class _V2DialogHostState extends State<_V2DialogHost> {
       return;
     }
     final seed = <String, Object?>{
+      ...widget.extraSeed,
       for (final entry in _controllers.entries) entry.key: entry.value.text,
     };
     setState(() => _busy = true);
     try {
+      var ok = true;
+      final checked = widget.onSeededActionChecked;
       final seeded = widget.onSeededAction;
-      if (seeded != null) {
+      if (checked != null) {
+        ok = await checked(spec.action, seed);
+      } else if (seeded != null) {
         await seeded(spec.action, seed);
       } else {
         widget.onAction?.call(spec.action);
       }
-      if (spec.closeOnConfirm && mounted) {
+      if (ok && spec.closeOnConfirm && mounted) {
+        if (spec.successMessage != null) {
+          ScaffoldMessenger.maybeOf(
+            context,
+          )?.showSnackBar(SnackBar(content: Text(spec.successMessage!)));
+        }
         Navigator.of(context).pop();
       }
     } finally {

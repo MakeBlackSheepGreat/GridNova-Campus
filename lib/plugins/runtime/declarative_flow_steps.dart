@@ -104,6 +104,7 @@ class _FilterListStep extends _FlowStep {
     this.equals,
     this.equalsVar,
     this.contains,
+    this.containsVar,
     this.saveAs,
   );
   final String input;
@@ -111,7 +112,20 @@ class _FilterListStep extends _FlowStep {
   final Object? equals;
   final String? equalsVar;
   final String? contains;
+  final String? containsVar;
   final String saveAs;
+}
+
+class _CountListStep extends _FlowStep {
+  const _CountListStep(
+    super.id,
+    this.input, {
+    this.saveAs,
+    this.saveNonEmptyAs,
+  });
+  final String input;
+  final String? saveAs;
+  final String? saveNonEmptyAs;
 }
 
 class _CalendarAddStep extends _FlowStep {
@@ -130,6 +144,22 @@ class _CalendarAddStep extends _FlowStep {
   final String? relatedExamId;
   final String? relatedExamAt;
   final String? saveOkAs;
+}
+
+class _CalendarUpdateStep extends _FlowStep {
+  const _CalendarUpdateStep(
+    super.id,
+    this.input,
+    this.startAt, {
+    this.endAt,
+    this.saveOkAs,
+    this.saveErrorAs,
+  });
+  final String input;
+  final String? startAt;
+  final String? endAt;
+  final String? saveOkAs;
+  final String? saveErrorAs;
 }
 
 class _CalendarRemoveStep extends _FlowStep {
@@ -292,6 +322,12 @@ class _AssertStep extends _FlowStep {
     required this.contains,
     required this.notContains,
     required this.matches,
+    required this.empty,
+    required this.gtVar,
+    required this.gteVar,
+    required this.ltVar,
+    required this.lteVar,
+    required this.message,
   });
   final String input;
   final bool hasEquals;
@@ -301,6 +337,12 @@ class _AssertStep extends _FlowStep {
   final String? contains;
   final String? notContains;
   final String? matches;
+  final bool? empty;
+  final String? gtVar;
+  final String? gteVar;
+  final String? ltVar;
+  final String? lteVar;
+  final String? message;
 }
 
 class _ExtractStep extends _FlowStep {

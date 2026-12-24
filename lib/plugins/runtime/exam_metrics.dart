@@ -273,6 +273,7 @@ Map<String, Object?> computeExamOverview({
   return {
     'semesterOptions': semesterOptions,
     'semesterScope': resolvedScope,
+    'hasAnyExam': exams.isNotEmpty,
     'all': all,
     'next': next == null ? null : enrich(next),
     'hasNext': next != null,

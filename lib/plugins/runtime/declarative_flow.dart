@@ -42,7 +42,9 @@ const Set<String> kFlowOperationsV2 = {
   'credit_summary',
   'exam_overview',
   'filter_list',
+  'count_list',
   'calendar_add_event',
+  'calendar_update_event',
   'calendar_remove_event',
   'match_requirements',
   'semester_overview',
@@ -527,9 +529,23 @@ class DeclarativeFlow {
             matched =
                 value != null && value.toString().contains(step.contains!);
           }
+          if (matched && step.containsVar != null) {
+            final needle = vars[step.containsVar];
+            matched =
+                value != null &&
+                needle != null &&
+                value.toString().contains(needle.toString());
+          }
           if (matched) filtered.add(item);
         }
         vars[step.saveAs] = filtered;
+      } else if (step is _CountListStep) {
+        final raw = vars[step.input];
+        final count = raw is List ? raw.length : 0;
+        if (step.saveAs != null) vars[step.saveAs!] = count;
+        if (step.saveNonEmptyAs != null) {
+          vars[step.saveNonEmptyAs!] = count > 0;
+        }
       } else if (step is _CalendarAddStep) {
         final args = <String, Object?>{
           'title': (vars[step.title] ?? '').toString(),
@@ -543,6 +559,20 @@ class DeclarativeFlow {
         final result = await broker.addCalendarEvent(pluginId, args);
         if (step.saveOkAs != null) {
           vars[step.saveOkAs!] = result['ok'] == true;
+        }
+      } else if (step is _CalendarUpdateStep) {
+        final args = <String, Object?>{
+          'existingId': (vars[step.input] ?? '').toString(),
+          if (step.startAt != null)
+            'startAt': (vars[step.startAt!] ?? '').toString(),
+          if (step.endAt != null) 'endAt': (vars[step.endAt!] ?? '').toString(),
+        };
+        final result = await broker.updateCalendarEvent(pluginId, args);
+        if (step.saveOkAs != null) {
+          vars[step.saveOkAs!] = result['ok'] == true;
+        }
+        if (step.saveErrorAs != null) {
+          vars[step.saveErrorAs!] = (result['error'] ?? '').toString();
         }
       } else if (step is _CalendarRemoveStep) {
         final id = (vars[step.input] ?? '').toString();
@@ -710,8 +740,44 @@ class DeclarativeFlow {
         if (step.matches != null) {
           ok = ok && text != null && RegExp(step.matches!).hasMatch(text);
         }
+        if (step.empty != null) {
+          final isEmpty =
+              value == null ||
+              (value is String && value.trim().isEmpty) ||
+              (value is List && value.isEmpty) ||
+              (value is Map && value.isEmpty);
+          ok = ok && (step.empty! ? isEmpty : !isEmpty);
+        }
+        int? compareToVar(String? variable) {
+          if (variable == null) return null;
+          final other = vars[variable];
+          final leftDate = value is DateTime
+              ? value
+              : DateTime.tryParse(value?.toString() ?? '');
+          final rightDate = other is DateTime
+              ? other
+              : DateTime.tryParse(other?.toString() ?? '');
+          if (leftDate != null && rightDate != null) {
+            return leftDate.compareTo(rightDate);
+          }
+          if (value is num && other is num) return value.compareTo(other);
+          if (value == null || other == null) return null;
+          return value.toString().compareTo(other.toString());
+        }
+
+        final gt = compareToVar(step.gtVar);
+        if (step.gtVar != null) ok = ok && gt != null && gt > 0;
+        final gte = compareToVar(step.gteVar);
+        if (step.gteVar != null) ok = ok && gte != null && gte >= 0;
+        final lt = compareToVar(step.ltVar);
+        if (step.ltVar != null) ok = ok && lt != null && lt < 0;
+        final lte = compareToVar(step.lteVar);
+        if (step.lteVar != null) ok = ok && lte != null && lte <= 0;
         if (!ok) {
-          throw PluginFailure('FLOW_ASSERTION_FAILED', '步骤 ${step.id} 断言未通过');
+          throw PluginFailure(
+            'FLOW_ASSERTION_FAILED',
+            step.message ?? '步骤 ${step.id} 断言未通过',
+          );
         }
         broker.record('assert', {'step': step.id, 'ok': true});
       } else if (step is _ExtractStep) {

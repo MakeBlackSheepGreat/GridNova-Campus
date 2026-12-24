@@ -21,9 +21,24 @@ void main() {
       'confirmLabel': '计算',
       'cancelLabel': '关闭',
       'fields': [
-        {'name': 'targetGpa', 'label': '目标绩点（0–5）', 'default': '3.50', 'keyboard': 'decimal'},
-        {'name': 'projectedCredits', 'label': '预计学分', 'default': '3', 'keyboard': 'decimal'},
-        {'name': 'projectedScore', 'label': '预计分数（0–100）', 'default': '85', 'keyboard': 'decimal'},
+        {
+          'name': 'targetGpa',
+          'label': '目标绩点（0–5）',
+          'default': '3.50',
+          'keyboard': 'decimal',
+        },
+        {
+          'name': 'projectedCredits',
+          'label': '预计学分',
+          'default': '3',
+          'keyboard': 'decimal',
+        },
+        {
+          'name': 'projectedScore',
+          'label': '预计分数（0–100）',
+          'default': '85',
+          'keyboard': 'decimal',
+        },
       ],
       'children': [
         {'type': 'styledText', 'value': '{{result}}'},
@@ -67,7 +82,11 @@ void main() {
     await tester.tap(find.text('计算'));
     await tester.pumpAndSettle();
     expect(capturedAction, 'trial');
-    expect(capturedSeed, {'targetGpa': '3.6', 'projectedCredits': '3', 'projectedScore': '85'});
+    expect(capturedSeed, {
+      'targetGpa': '3.6',
+      'projectedCredits': '3',
+      'projectedScore': '85',
+    });
     expect(find.text('试算后绩点 3.01'), findsOneWidget);
 
     await tester.tap(find.text('关闭'));
@@ -86,7 +105,9 @@ void main() {
     });
     final page = DeclarativeViews.parse(doc).page('home')!;
     await tester.pumpWidget(
-      MaterialApp(home: DeclarativePage(definition: page, data: const {})),
+      MaterialApp(
+        home: DeclarativePage(definition: page, data: const {}),
+      ),
     );
     expect(find.text('sheet-body'), findsNothing);
     await tester.tap(find.text('再加一项'));
@@ -103,7 +124,9 @@ void main() {
     });
     final page = DeclarativeViews.parse(doc).page('home')!;
     await tester.pumpWidget(
-      MaterialApp(home: DeclarativePage(definition: page, data: const {})),
+      MaterialApp(
+        home: DeclarativePage(definition: page, data: const {}),
+      ),
     );
     expect(find.text('招生简章'), findsOneWidget);
 
@@ -195,6 +218,85 @@ void main() {
     expect(actions, ['refresh']);
   });
 
+  testWidgets('v2 onTick 按固定间隔重复执行动作并在销毁时停止', (tester) async {
+    final doc = {
+      'schemaVersion': 2,
+      'pages': {
+        'home': {
+          'title': '定时刷新',
+          'onTick': 'refresh',
+          'tickSeconds': 5,
+          'root': {'type': 'styledText', 'value': 'ok'},
+        },
+      },
+    };
+    final page = DeclarativeViews.parse(doc).page('home')!;
+    final actions = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeclarativePage(
+          definition: page,
+          data: const {},
+          onAction: actions.add,
+        ),
+      ),
+    );
+    expect(actions, isEmpty);
+    await tester.pump(const Duration(seconds: 4));
+    expect(actions, isEmpty);
+    await tester.pump(const Duration(seconds: 1));
+    expect(actions, ['refresh']);
+    await tester.pump(const Duration(seconds: 5));
+    expect(actions, ['refresh', 'refresh']);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('v2 onTick 在 TickerMode 关闭的隐藏路由不执行', (tester) async {
+    final doc = {
+      'schemaVersion': 2,
+      'pages': {
+        'home': {
+          'title': '定时刷新',
+          'onTick': 'refresh',
+          'tickSeconds': 5,
+          'root': {'type': 'styledText', 'value': 'ok'},
+        },
+      },
+    };
+    final page = DeclarativeViews.parse(doc).page('home')!;
+    final actions = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TickerMode(
+          enabled: false,
+          child: DeclarativePage(
+            definition: page,
+            data: const {},
+            onAction: actions.add,
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 10));
+    expect(actions, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  test('v2 onTick 间隔低于 5 秒在解析期拒绝', () {
+    final doc = {
+      'schemaVersion': 2,
+      'pages': {
+        'home': {
+          'title': '坏定时刷新',
+          'onTick': 'refresh',
+          'tickSeconds': 4,
+          'root': {'type': 'styledText', 'value': 'ok'},
+        },
+      },
+    };
+    expect(() => DeclarativeViews.parse(doc), throwsA(isA<PluginFailure>()));
+  });
+
   testWidgets('v2 when 支持按变量值条件渲染', (tester) async {
     final doc = _doc({
       'type': 'when',
@@ -255,7 +357,9 @@ void main() {
     });
     final page = DeclarativeViews.parse(doc).page('home')!;
     await tester.pumpWidget(
-      MaterialApp(home: DeclarativePage(definition: page, data: const {})),
+      MaterialApp(
+        home: DeclarativePage(definition: page, data: const {}),
+      ),
     );
     expect(find.text('隐藏成绩'), findsOneWidget);
     expect(find.text('成绩明细 13'), findsOneWidget);
@@ -333,10 +437,16 @@ void main() {
       'title': '安排复习',
       'action': 'addReview',
       'closeOnConfirm': true,
+      'successMessage': '复习任务已添加',
       'confirmLabel': '保存',
       'cancelLabel': '取消',
       'fields': [
-        {'name': 'reviewDate', 'label': '日期', 'default': '', 'keyboard': 'text'},
+        {
+          'name': 'reviewDate',
+          'label': '日期',
+          'default': '',
+          'keyboard': 'text',
+        },
       ],
     });
     final page = DeclarativeViews.parse(doc).page('home')!;
@@ -359,6 +469,40 @@ void main() {
     await tester.pumpAndSettle();
     expect(called, 1);
     expect(find.text('保存'), findsNothing);
+    expect(find.text('复习任务已添加'), findsOneWidget);
+  });
+
+  testWidgets('v2 dialog altWhen 为 true 时显示替代入口文案', (tester) async {
+    final doc = _doc({
+      'type': 'dialog',
+      'label': '安排复习',
+      'altLabel': '再加一项',
+      'altWhen': 'hasReviewTasks',
+      'action': 'addReview',
+      'confirmLabel': '保存',
+      'fields': [
+        {'name': 'reviewDate', 'label': '日期', 'default': ''},
+      ],
+    });
+    final page = DeclarativeViews.parse(doc).page('home')!;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeclarativePage(
+          definition: page,
+          data: const {'hasReviewTasks': false},
+        ),
+      ),
+    );
+    expect(find.text('安排复习'), findsOneWidget);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeclarativePage(
+          definition: page,
+          data: const {'hasReviewTasks': true},
+        ),
+      ),
+    );
+    expect(find.text('再加一项'), findsOneWidget);
   });
 
   testWidgets('v2 when var 在 collection 行内优先取行字段', (tester) async {
@@ -410,13 +554,14 @@ void main() {
       'type': 'column',
       'gap': 8,
       'children': [
-        for (var i = 0; i < 40; i++)
-          {'type': 'styledText', 'value': 'row-$i'},
+        for (var i = 0; i < 40; i++) {'type': 'styledText', 'value': 'row-$i'},
       ],
     });
     final page = DeclarativeViews.parse(doc).page('home')!;
     await tester.pumpWidget(
-      MaterialApp(home: DeclarativePage(definition: page, data: const {})),
+      MaterialApp(
+        home: DeclarativePage(definition: page, data: const {}),
+      ),
     );
     expect(tester.takeException(), isNull);
     expect(find.byType(SingleChildScrollView), findsOneWidget);

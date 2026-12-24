@@ -348,10 +348,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 IndexedStack(
                   index: activeIndex,
                   children: [
-                    for (final tab in tabs)
+                    for (var i = 0; i < tabs.length; i++)
                       KeyedSubtree(
-                        key: ValueKey('plugin-tab-${tab.id}'),
-                        child: tab.builder(context),
+                        key: ValueKey('plugin-tab-${tabs[i].id}'),
+                        child: TickerMode(
+                          enabled: i == activeIndex,
+                          child: tabs[i].builder(context),
+                        ),
                       ),
                   ],
                 ),
