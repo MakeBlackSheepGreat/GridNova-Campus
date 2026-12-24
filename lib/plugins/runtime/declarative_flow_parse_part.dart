@@ -1230,6 +1230,7 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'op',
         'input',
         'tableSelector',
+        'tableIndex',
         'columns',
         'saveAs',
       }, 'parse_table');
@@ -1253,12 +1254,20 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         }
         columns[key] = header;
       }
+      final tableIndex = json['tableIndex'] ?? 0;
+      if (tableIndex is! int || tableIndex < 0 || tableIndex > 20) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'parse_table.tableIndex 须为 0..20 的整数',
+        );
+      }
       return _ParseTableStep(
         id,
         _str(json, 'input'),
         selector,
         Map.unmodifiable(columns),
         _str(json, 'saveAs'),
+        tableIndex: tableIndex,
       );
   }
   throw PluginFailure('FLOW_UNKNOWN_OP', '未知操作码：$op');

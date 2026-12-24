@@ -52,13 +52,15 @@ Object? _resolve(Object? template, Map<String, Object?> vars) {
 List<Map<String, Object?>> _parseTable(
   String html,
   String selector,
-  Map<String, String> columns,
-) {
+  Map<String, String> columns, {
+  int tableIndex = 0,
+}) {
   final document = html_parser.parse(html);
-  final table = document.querySelector(selector);
-  if (table == null) {
+  final tables = document.querySelectorAll(selector);
+  if (tableIndex < 0 || tableIndex >= tables.length) {
     throw const PluginFailure('PARSER_TABLE_NOT_FOUND', '页面中未找到目标表格');
   }
+  final table = tables[tableIndex];
   final headerCells = table
       .querySelectorAll('thead th')
       .map((e) => e.text.trim())

@@ -883,7 +883,12 @@ class DeclarativeFlow {
         if (outputs.containsKey(step.saveAs)) {
           throw const PluginFailure('FLOW_INVALID', '输出名称重复');
         }
-        final rows = _parseTable(source, step.tableSelector, step.columns);
+        final rows = _parseTable(
+          source,
+          step.tableSelector,
+          step.columns,
+          tableIndex: step.tableIndex,
+        );
         outputs[step.saveAs] = rows;
         broker.record('parse_table', {'step': step.id, 'rows': rows.length});
       }

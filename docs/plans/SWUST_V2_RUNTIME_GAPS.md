@@ -108,5 +108,6 @@
 第 17 切片（A1 D-08 + A3）：v2 新增通用 `select` 节点（动态选项/当前值/字段种子动作）；`exam_overview` 增加可选 scope 过滤、`semesterOptions` 与规范化 scope 输出，只列真有考试的学期并按开始日期倒序；插件 0.1.26 考试页接入「考试范围」下拉与 `setExamSemester` 动作；模拟器实测全部→2026-2027-1→2025-2026-2 切换并仅显示所选学期考试；验收见 [v2-0.1.26-exam-semester.md](../acceptance/v2-0.1.26-exam-semester.md)。
 第 18 切片（A1/A3）：新增 `calendar_update_event`/`HostCalendarBridge.updateEvent` 与错误变量，更新时保留未提交字段；`assert` 支持空值、变量比较与自定义错误；弹窗返回结果、成功 Snackbar、集合行种子、`altWhen` 替代标签、`count_list`；集合 `hideWhenEmpty`；页面 `onTick` 按可见性启停并在重新可见时执行 `onLoad`；插件 0.1.29 完成考试复习校验/改期/空态/失效任务/范围持久化闭环；验收见 [v2-0.1.29-exam-review.md](../acceptance/v2-0.1.29-exam-review.md)。
 第 19 切片（A8 前置）：插件 0.1.30 恢复 CAS 密码登录到 JWGLXT 课表预览的声明式请求链，直接访问 CAS、显式桌面 UA，并区分密码错误与未跳回教务；新增可复现合成验证工具 `tool/verify_v2_scrape.dart`；当前网络无法到达 JWGLXT，真实账号验收留待校园网/aTrust，见 [v2-0.1.30-jwglxt-scrape.md](../acceptance/v2-0.1.30-jwglxt-scrape.md)。
+第 20 切片（A8 新版教务只读接口）：浏览器盘点 jw-base 的 6 组 19 个菜单服务与框架路由；`parse_table` 新增 `tableIndex`，可解析同一选择器下的多张 HTML 表；插件 0.1.31 增加教学评价计数/列表、学生选课开放状态、学业情况/培养方案三表、直接登录实验流程和官方入口；验收见 [jw-base-0.1.31-services.md](../acceptance/jw-base-0.1.31-services.md)。
 
 其余 D-11、D-26、D-30..D-42 仍待实现，按第 6 节顺序推进；D-05（通用卡片族）、D-06、D-07、D-08、D-09、D-23 已完成主要能力。

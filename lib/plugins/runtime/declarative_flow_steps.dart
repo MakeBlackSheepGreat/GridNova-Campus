@@ -395,12 +395,14 @@ class _ParseTableStep extends _FlowStep {
     this.input,
     this.tableSelector,
     this.columns,
-    this.saveAs,
-  );
+    this.saveAs, {
+    this.tableIndex = 0,
+  });
   final String input;
   final String tableSelector;
   final Map<String, String> columns;
   final String saveAs;
+  final int tableIndex;
 }
 
 final RegExp _placeholder = RegExp(r'\{\{([a-z][a-zA-Z0-9]*)\}\}');
