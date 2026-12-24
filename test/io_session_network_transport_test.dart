@@ -12,11 +12,13 @@ void main() {
   final sawCookie = <String>[];
   String? loginBody;
   String? loginContentType;
+  String? loginUserAgent;
 
   setUp(() async {
     sawCookie.clear();
     loginBody = null;
     loginContentType = null;
+    loginUserAgent = null;
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((request) async {
       final path = request.uri.path;
@@ -24,6 +26,7 @@ void main() {
       if (path == '/login' && request.method == 'POST') {
         loginBody = await utf8.decoder.bind(request).join();
         loginContentType = request.headers.value('content-type');
+        loginUserAgent = request.headers.value('user-agent');
         request.response.statusCode = 302;
         request.response.headers.set('location', '/home');
         request.response.headers.add(
@@ -82,7 +85,7 @@ void main() {
         jsonBody: null,
         sessionKey: 'pluginA#session',
         formBody: {'username': 'demo', 'password': 'p@ss'},
-        headers: {'X-Custom': 'yes'},
+        headers: {'X-Custom': 'yes', 'User-Agent': 'SyntheticDesktopUA'},
       ),
     );
     expect(login.status, 200);
@@ -93,6 +96,7 @@ void main() {
     expect(login.headers.containsKey('location'), isFalse);
     expect(login.body, isNot(contains('abc123')));
     expect(loginContentType, contains('application/x-www-form-urlencoded'));
+    expect(loginUserAgent, 'SyntheticDesktopUA');
     expect(loginBody, contains('username=demo'));
     expect(loginBody, contains('password=p%40ss'));
     expect(sawCookie.single, contains('sid=abc123'));

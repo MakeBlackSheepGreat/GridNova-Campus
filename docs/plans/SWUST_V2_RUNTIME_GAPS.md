@@ -107,5 +107,6 @@
 第 16 切片（A1 D-09 + A3）：v2 `dialog` 字段支持 `date/time`、ValueRef 默认值、日期 `min/max` 与 `help`，宿主调用系统日期/24 小时时间选择器并校验；新增 flow v2 `date_math`（偏移、今日下限、ISO 日期/时间）与 `exam_overview.nextDate`；插件 0.1.25 安排复习默认考试日前 3 天并钳制到今日、最大考试日，开始/结束时间使用选择器；模拟器实测范围禁用、选择、保存新增与删除清理；验收见 [v2-0.1.25-exam-date-time.md](../acceptance/v2-0.1.25-exam-date-time.md)。
 第 17 切片（A1 D-08 + A3）：v2 新增通用 `select` 节点（动态选项/当前值/字段种子动作）；`exam_overview` 增加可选 scope 过滤、`semesterOptions` 与规范化 scope 输出，只列真有考试的学期并按开始日期倒序；插件 0.1.26 考试页接入「考试范围」下拉与 `setExamSemester` 动作；模拟器实测全部→2026-2027-1→2025-2026-2 切换并仅显示所选学期考试；验收见 [v2-0.1.26-exam-semester.md](../acceptance/v2-0.1.26-exam-semester.md)。
 第 18 切片（A1/A3）：新增 `calendar_update_event`/`HostCalendarBridge.updateEvent` 与错误变量，更新时保留未提交字段；`assert` 支持空值、变量比较与自定义错误；弹窗返回结果、成功 Snackbar、集合行种子、`altWhen` 替代标签、`count_list`；集合 `hideWhenEmpty`；页面 `onTick` 按可见性启停并在重新可见时执行 `onLoad`；插件 0.1.29 完成考试复习校验/改期/空态/失效任务/范围持久化闭环；验收见 [v2-0.1.29-exam-review.md](../acceptance/v2-0.1.29-exam-review.md)。
+第 19 切片（A8 前置）：插件 0.1.30 恢复 CAS 密码登录到 JWGLXT 课表预览的声明式请求链，直接访问 CAS、显式桌面 UA，并区分密码错误与未跳回教务；新增可复现合成验证工具 `tool/verify_v2_scrape.dart`；当前网络无法到达 JWGLXT，真实账号验收留待校园网/aTrust，见 [v2-0.1.30-jwglxt-scrape.md](../acceptance/v2-0.1.30-jwglxt-scrape.md)。
 
 其余 D-11、D-26、D-30..D-42 仍待实现，按第 6 节顺序推进；D-05（通用卡片族）、D-06、D-07、D-08、D-09、D-23 已完成主要能力。
