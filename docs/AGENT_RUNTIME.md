@@ -123,3 +123,10 @@ AgentLoop.run(config,userInput,tools,budget,cancellation)
 - `AgentConfig.serverTools` 允许宿主声明 DeepSeek 服务端工具；Chat Completions 请求写入 `{"type":"deepseek_web_search"}` / `{"type":"deepseek_read_url"}`，由服务端执行，客户端不执行这些工具。流式最终 delta 的引用与 `server_tool_calls` 进入 `AgentAssistantMessage` 并在聊天页展示参考来源。
 - `AgentUserMessage.images` 支持单图 `AgentImageAttachment`（JPEG/PNG/GIF/WebP，按字节识别，应用上限 8 MiB），OpenAI 兼容请求编码为 `image_url` Base64 data URL；`AgentChatImageStore` 将原字节写入应用私有目录，历史 JSON 保存图片元数据。`deepseek-v4-pro` 不启用联网/图片能力。
 - 新增 `test/deepseek_tools_test.dart` 12 条；C5 全量质量门见 [AI 助手 C5 验收](acceptance/ai-chat-c5-tools.md)。
+
+## 多提供商设置与 Anthropic 兼容端点（C6，2026-12-24）
+
+- 新增 `lib/plugins/agent/agent_provider_settings.dart`：按 OpenAI/Anthropic/DeepSeek 持久化协议、模型名、完整 HTTPS 端点与 DeepSeek 深度思考；文件 `gridnova_campus/agent_chats/providers.json`（v1），只保存公开配置，损坏/非法值回默认。
+- 原生工作台保留 OpenAI / Anthropic / DeepSeek 选择，可编辑 `OpenAI Chat` / `Anthropic Messages` 协议、模型名和完整端点，保存/恢复默认；DeepSeek 提供 Anthropic 兼容端点快捷入口。
+- `AnthropicMessagesAdapter` 支持可配置 provider/baseUrl、DeepSeek `thinking`、Anthropic 图片 `source=base64` 与 `thinking` 响应块；DeepSeek 兼容端点使用 `x-api-key` / `anthropic-version`，通过既有 DeepSeek API Key 存储鉴权。Anthropic SSE 流式与服务端联网工具块回传仍未实现。
+- 新增 `test/agent_provider_settings_test.dart` 4 条；模拟器验收见 [AI 助手 C6 验收](acceptance/ai-chat-c6-providers.md)。

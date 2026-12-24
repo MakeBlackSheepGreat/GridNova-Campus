@@ -12,6 +12,7 @@ import '../plugins/agent/agent_key_vault.dart';
 import '../plugins/agent/agent_loop.dart';
 import '../plugins/agent/agent_plugin_installer.dart';
 import '../plugins/agent/agent_plugin_tools.dart';
+import '../plugins/agent/agent_provider_settings.dart';
 import '../plugins/agent/agent_providers.dart';
 import '../plugins/agent/agent_security.dart';
 import '../plugins/agent/agent_types.dart';
@@ -32,6 +33,7 @@ class AgentWorkbenchPage extends StatefulWidget {
     super.key,
     this.client,
     this.keyVault,
+    this.providerSettingsStore,
     this.toolsOverride,
     this.securityOverride,
     this.initialPrompt,
@@ -41,6 +43,7 @@ class AgentWorkbenchPage extends StatefulWidget {
   /// 测试/宿主可注入模型与工具；生产为空时使用真实 BYOK 提供商与当前 AppState。
   final AgentModelClient? client;
   final AgentKeyVault? keyVault;
+  final AgentProviderSettingsStore? providerSettingsStore;
   final AgentToolRegistry? toolsOverride;
   final HostSecurityPipeline? securityOverride;
 
@@ -54,10 +57,19 @@ class AgentWorkbenchPage extends StatefulWidget {
 
 class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
   late AgentKeyVault _vault;
+  late AgentProviderSettingsStore _providerSettingsStore;
   final _model = TextEditingController(text: 'gpt-4o-mini');
+  final _baseUrl = TextEditingController(
+    text: AgentProviderSettings.defaults()
+        .profileFor(AgentProvider.openai)
+        .baseUrl,
+  );
   final _key = TextEditingController();
   final _prompt = TextEditingController();
   AgentProvider _provider = AgentProvider.openai;
+  AgentProviderProtocol _protocol = AgentProviderProtocol.openAiChat;
+  AgentProviderSettings _providerSettings = AgentProviderSettings.defaults();
+  bool _deepThinking = false;
   _AssistantMode _mode = _AssistantMode.byok;
   String _taskPreset = 'campus_actions';
   bool _allowInstall = true;
@@ -73,8 +85,92 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
   void initState() {
     super.initState();
     _vault = widget.keyVault ?? DeviceAgentKeyVault();
+    _providerSettingsStore =
+        widget.providerSettingsStore ?? DeviceAgentProviderSettingsStore();
     if (widget.initialPrompt != null) _prompt.text = widget.initialPrompt!;
     _loadKey();
+    _loadProviderSettings();
+  }
+
+  Future<void> _loadProviderSettings() async {
+    AgentProviderSettings loaded;
+    try {
+      loaded = await _providerSettingsStore.load();
+    } catch (_) {
+      loaded = AgentProviderSettings.defaults();
+    }
+    if (!mounted) return;
+    setState(() {
+      _providerSettings = loaded;
+      _applyProfile(loaded.profileFor(_provider));
+    });
+  }
+
+  void _applyProfile(AgentProviderProfile profile) {
+    _protocol = profile.protocol;
+    _model.text = profile.model;
+    _baseUrl.text = profile.baseUrl;
+    _deepThinking = profile.deepThinking;
+  }
+
+  AgentProviderProfile _currentProfile() => AgentProviderProfile(
+    provider: _provider,
+    protocol: _protocol,
+    model: _model.text.trim(),
+    baseUrl: _baseUrl.text.trim(),
+    deepThinking: _deepThinking,
+  );
+
+  Future<bool> _saveProviderSettings({bool notify = true}) async {
+    final profile = _currentProfile();
+    final validation = validateAgentProviderProfile(profile);
+    if (validation != null) {
+      if (mounted) {
+        setState(() => _error = validation);
+        if (notify) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(validation)));
+        }
+      }
+      return false;
+    }
+    final next = _providerSettings.withProfile(profile);
+    try {
+      await _providerSettingsStore.save(next);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = '模型与接口设置保存失败，请稍后重试');
+      }
+      return false;
+    }
+    if (!mounted) return false;
+    setState(() {
+      _providerSettings = next;
+      _error = null;
+    });
+    if (notify) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('模型与接口设置已保存')));
+    }
+    return true;
+  }
+
+  void _useDeepSeekAnthropicEndpoint() {
+    setState(() {
+      _protocol = AgentProviderProtocol.anthropicMessages;
+      _baseUrl.text = deepSeekAnthropicMessagesEndpoint;
+      if (_model.text.trim().isEmpty) _model.text = 'deepseek-flash';
+      _error = null;
+    });
+  }
+
+  void _resetProviderProfile() {
+    setState(() {
+      _applyProfile(AgentProviderSettings.defaults().profileFor(_provider));
+      _error = null;
+    });
   }
 
   @override
@@ -144,6 +240,7 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
   @override
   void dispose() {
     _model.dispose();
+    _baseUrl.dispose();
     _key.dispose();
     _prompt.dispose();
     super.dispose();
@@ -176,31 +273,51 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
     }
   }
 
-  void _switchProvider(AgentProvider? value) {
+  Future<void> _switchProvider(AgentProvider? value) async {
     if (value == null || value == _provider) return;
+    final current = _currentProfile();
+    final validation = validateAgentProviderProfile(current);
+    var settings = _providerSettings;
+    if (validation == null) {
+      settings = settings.withProfile(current);
+      try {
+        await _providerSettingsStore.save(settings);
+      } catch (_) {
+        // 切换提供商不因设置落盘失败而中断。
+      }
+    }
+    if (!mounted) return;
     setState(() {
       _provider = value;
-      _model.text = switch (value) {
-        AgentProvider.openai => 'gpt-4o-mini',
-        AgentProvider.anthropic => 'claude-3-5-haiku-latest',
-        AgentProvider.deepseek => 'deepseek-flash',
-      };
+      _providerSettings = settings;
+      _applyProfile(settings.profileFor(value));
       _key.clear();
+      _error = validation;
     });
     _loadKey();
   }
 
   AgentModelClient _client() {
     if (widget.client != null) return widget.client!;
+    final profile = _currentProfile();
+    final adapter = profile.protocol == AgentProviderProtocol.openAiChat
+        ? OpenAiChatAdapter(
+            baseUrl: profile.baseUrl,
+            provider: _provider,
+            thinking: _provider == AgentProvider.deepseek && _deepThinking,
+            reasoningEffort:
+                _provider == AgentProvider.deepseek && _deepThinking
+                ? 'high'
+                : null,
+          )
+        : AnthropicMessagesAdapter(
+            baseUrl: profile.baseUrl,
+            provider: _provider,
+            deepSeekThinking:
+                _provider == AgentProvider.deepseek && _deepThinking,
+          );
     return ProviderAgentClient(
-      adapter: switch (_provider) {
-        AgentProvider.openai => const OpenAiChatAdapter(),
-        AgentProvider.anthropic => const AnthropicMessagesAdapter(),
-        AgentProvider.deepseek => const OpenAiChatAdapter(
-          baseUrl: 'https://api.deepseek.com/chat/completions',
-          provider: AgentProvider.deepseek,
-        ),
-      },
+      adapter: adapter,
       transport: IoAgentHttpTransport(
         timeout: const Duration(seconds: 60),
         maxResponseBytes: 2 * 1024 * 1024,
@@ -352,7 +469,8 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
 
   Future<void> _run() async {
     final input = _prompt.text.trim();
-    final model = _model.text.trim();
+    final profile = _currentProfile();
+    final model = profile.model;
     if (_busy) return;
     if (input.isEmpty) {
       setState(() => _error = '请先输入要让 AI 助手处理的事情');
@@ -362,8 +480,9 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
       await _runLocal(input);
       return;
     }
-    if (model.isEmpty) {
-      setState(() => _error = '请填写模型名称');
+    final profileError = validateAgentProviderProfile(profile);
+    if (profileError != null) {
+      setState(() => _error = profileError);
       return;
     }
     AppState? appState;
@@ -377,6 +496,13 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
       _toolCalls = 0;
     });
     try {
+      final saved = _providerSettings.withProfile(profile);
+      try {
+        await _providerSettingsStore.save(saved);
+        if (mounted) _providerSettings = saved;
+      } catch (_) {
+        // 设置落盘失败不阻断本次对话；界面仍保留本次输入。
+      }
       if (widget.client == null && _key.text.trim().isNotEmpty) {
         await _vault.write(_provider, _key.text);
       }
@@ -542,13 +668,95 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
                     child: Text('DeepSeek 官方 API'),
                   ),
                 ],
-                onChanged: _busy ? null : _switchProvider,
+                onChanged: _busy
+                    ? null
+                    : (value) {
+                        _switchProvider(value);
+                      },
+              ),
+              const SizedBox(height: 10),
+              Text('接口协议', style: Theme.of(context).textTheme.labelLarge),
+              const SizedBox(height: 6),
+              SegmentedButton<AgentProviderProtocol>(
+                segments: const [
+                  ButtonSegment(
+                    value: AgentProviderProtocol.openAiChat,
+                    label: Text('OpenAI Chat'),
+                    icon: Icon(Icons.chat_bubble_outline_rounded),
+                  ),
+                  ButtonSegment(
+                    value: AgentProviderProtocol.anthropicMessages,
+                    label: Text('Anthropic Messages'),
+                    icon: Icon(Icons.data_object_rounded),
+                  ),
+                ],
+                selected: {_protocol},
+                onSelectionChanged: _busy
+                    ? null
+                    : (value) {
+                        setState(() {
+                          _protocol = value.first;
+                          _error = null;
+                        });
+                      },
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: _model,
                 enabled: !_busy,
                 decoration: const InputDecoration(labelText: '模型名称'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _baseUrl,
+                enabled: !_busy,
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: const InputDecoration(
+                  labelText: '完整接口地址（HTTPS）',
+                  hintText: 'https://example.com/v1/chat/completions',
+                  helperText: '填写完整端点 URL；只允许 HTTPS，不允许内嵌账号或密码。',
+                ),
+              ),
+              if (_provider == AgentProvider.deepseek) ...[
+                const SizedBox(height: 4),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: _busy ? null : _useDeepSeekAnthropicEndpoint,
+                    icon: const Icon(Icons.swap_horiz_rounded),
+                    label: const Text('使用 DeepSeek Anthropic 兼容端点'),
+                  ),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('DeepSeek 深度思考'),
+                  subtitle: const Text(
+                    '请求携带 thinking: enabled；Anthropic 兼容端点同样生效。',
+                  ),
+                  value: _deepThinking,
+                  onChanged: _busy
+                      ? null
+                      : (value) => setState(() => _deepThinking = value),
+                ),
+              ],
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _busy
+                        ? null
+                        : () => _saveProviderSettings(notify: true),
+                    icon: const Icon(Icons.save_outlined),
+                    label: const Text('保存模型与接口'),
+                  ),
+                  TextButton(
+                    onPressed: _busy ? null : _resetProviderProfile,
+                    child: const Text('恢复当前提供商默认'),
+                  ),
+                ],
               ),
               const SizedBox(height: 10),
               Row(

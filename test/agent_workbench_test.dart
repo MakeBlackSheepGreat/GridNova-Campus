@@ -8,6 +8,7 @@ import 'package:gridnova_campus/data/vault.dart';
 import 'package:gridnova_campus/ui/state/app_state.dart';
 import 'package:provider/provider.dart';
 import 'package:gridnova_campus/plugins/agent/agent_key_vault.dart';
+import 'package:gridnova_campus/plugins/agent/agent_provider_settings.dart';
 import 'package:gridnova_campus/plugins/agent/agent_security.dart';
 import 'package:gridnova_campus/plugins/agent/agent_types.dart';
 import 'package:gridnova_campus/ui/agent_workbench_page.dart';
@@ -58,6 +59,7 @@ void main() {
         home: AgentWorkbenchPage(
           client: client,
           keyVault: vault,
+          providerSettingsStore: MemoryAgentProviderSettingsStore(),
           toolsOverride: AgentToolRegistry.empty,
         ),
       ),
@@ -97,6 +99,7 @@ void main() {
         home: AgentWorkbenchPage(
           client: _FakeModel(),
           keyVault: MemoryAgentKeyVault(),
+          providerSettingsStore: MemoryAgentProviderSettingsStore(),
           toolsOverride: AgentToolRegistry.empty,
           initialPrompt: '请分析高等数学',
           extraContext: '当前选中课程：高等数学\n时间：星期一 第1-2节',
@@ -136,6 +139,7 @@ void main() {
           home: AgentWorkbenchPage(
             client: _FakeModel(),
             keyVault: MemoryAgentKeyVault(),
+            providerSettingsStore: MemoryAgentProviderSettingsStore(),
           ),
         ),
       ),

@@ -447,12 +447,15 @@ class OpenAiChatAdapter implements AgentStreamingProviderAdapter {
 class AnthropicMessagesAdapter implements AgentProviderAdapter {
   const AnthropicMessagesAdapter({
     this.baseUrl = 'https://api.anthropic.com/v1/messages',
+    this.provider = AgentProvider.anthropic,
+    this.deepSeekThinking = false,
   });
   final String baseUrl;
+  @override
+  final AgentProvider provider;
+  final bool deepSeekThinking;
   static const String _apiVersion = '2023-06-01';
 
-  @override
-  AgentProvider get provider => AgentProvider.anthropic;
   @override
   Uri get endpoint => Uri.parse(baseUrl);
 
@@ -484,7 +487,24 @@ class AnthropicMessagesAdapter implements AgentProviderAdapter {
       }
       flushToolResults();
       if (message is AgentUserMessage) {
-        outMessages.add({'role': 'user', 'content': message.text});
+        outMessages.add({
+          'role': 'user',
+          'content': message.images.isEmpty
+              ? message.text
+              : [
+                  if (message.text.isNotEmpty)
+                    {'type': 'text', 'text': message.text},
+                  for (final image in message.images)
+                    {
+                      'type': 'image',
+                      'source': {
+                        'type': 'base64',
+                        'media_type': image.mimeType,
+                        'data': base64Encode(image.bytes),
+                      },
+                    },
+                ],
+        });
       } else if (message is AgentAssistantMessage) {
         final blocks = <Map<String, Object?>>[
           if (message.text.isNotEmpty) {'type': 'text', 'text': message.text},
@@ -513,6 +533,8 @@ class AnthropicMessagesAdapter implements AgentProviderAdapter {
         'model': config.model,
         'max_tokens': config.maxOutputTokens,
         if (config.systemPrompt.isNotEmpty) 'system': config.systemPrompt,
+        if (provider == AgentProvider.deepseek && deepSeekThinking)
+          'thinking': {'type': 'enabled'},
         'messages': outMessages,
         if (tools.isNotEmpty)
           'tools': [
@@ -537,12 +559,16 @@ class AnthropicMessagesAdapter implements AgentProviderAdapter {
       );
     }
     final text = StringBuffer();
+    final reasoning = StringBuffer();
     final calls = <AgentToolCall>[];
     for (final raw in content) {
       if (raw is! Map) continue;
       if (raw['type'] == 'text') {
         final value = raw['text'];
         if (value is String) text.write(value);
+      } else if (raw['type'] == 'thinking') {
+        final value = raw['thinking'];
+        if (value is String) reasoning.write(value);
       } else if (raw['type'] == 'tool_use') {
         final id = raw['id'];
         final name = raw['name'];
@@ -574,6 +600,7 @@ class AnthropicMessagesAdapter implements AgentProviderAdapter {
     }
     return AgentModelResponse(
       text: text.toString(),
+      reasoning: reasoning.toString(),
       toolCalls: List.unmodifiable(calls),
       usage: AgentUsage(inputTokens: inputTokens, outputTokens: outputTokens),
       stopReason: response.body['stop_reason'] is String

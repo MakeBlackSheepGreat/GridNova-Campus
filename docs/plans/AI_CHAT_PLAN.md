@@ -17,6 +17,7 @@
 - 结论：无法以「DeepSeek 官方账号登录」作为第三方登录方式。应用采用官方文档的 API Key 路径：打开开放平台 → 用户自行登录并创建 API Key → 粘贴到应用内保存。不索取账号密码、不抓取 Cookie、不模拟登录。
 - 《构建 Chatbot / 联网工具》（https://api-docs.deepseek.com/zh-cn/guides/web_tools）：`deepseek_web_search` 与 `deepseek_read_url` 是服务端托管工具，客户端只声明 `{"type": "..."}`，搜索、抓取与思考过程由服务端执行；要求使用 `deepseek-flash`。Chat Completions 流式在最终 delta 返回 `annotations` / `server_tool_calls`。无服务端工具执行的校园动作继续走客户端宿主工具循环。
 - 《模型能力 / 图像理解》（https://api-docs.deepseek.com/zh-cn/guides/vision）：`deepseek-flash` 支持 JPEG/PNG/GIF/WebP 与 OpenAI 兼容 `image_url` Base64 data URL；应用侧采用更保守的单图 8 MiB 上限，避免移动端一次性构造过大请求。
+- 《兼容协议 / 使用 Anthropic API》（https://api-docs.deepseek.com/zh-cn/guides/anthropic_api）：`base_url = https://api.deepseek.com/anthropic`，Anthropic SDK 在该 base URL 后请求 `/v1/messages`，因此完整端点为 `https://api.deepseek.com/anthropic/v1/messages`；`x-api-key`/Bearer 均可，支持 `thinking: {type: enabled}`、图片块与工具结果；`claude-*` 模型名存在服务端映射，应用直接填写 `deepseek-flash` / `deepseek-v4-pro` 更清晰。
 
 ## 3. 当前基础与本轮新增
 
@@ -77,9 +78,15 @@
 - [x] 新增 `test/deepseek_tools_test.dart` 12 条；`flutter analyze --no-pub` 无问题，全量 `flutter test --no-pub` **687/687** 通过；模拟器验收见 [ai-chat-c5-tools.md](../acceptance/ai-chat-c5-tools.md)。
 - [ ] 真实 DeepSeek API 联网搜索、图片理解与校园工具往返归 C7 用户本机手工冒烟；自动化只用合成 SSE、测试工具和合成图片。
 
-### C6 多提供商兼容与设置 — 未开始
+### C6 多提供商兼容与设置 — 已完成代码与离线/模拟器验收（2026-12-24）
 
-- 工作台保留 OpenAI / Anthropic / DeepSeek 选择；模型名与 baseUrl 可覆写；DeepSeek Anthropic 兼容端点评估。
+- [x] `AgentProviderSettings`：按 OpenAI / Anthropic / DeepSeek 分别保存协议（`OpenAiChat` / `AnthropicMessages`）、模型名、完整端点 URL 与 DeepSeek 深度思考开关；文件 `gridnova_campus/agent_chats/providers.json`（`gridnova.agent-provider-settings` v1），原子替换、损坏/非法项回默认、不保存 API Key。
+- [x] 端点校验：要求 HTTPS、非空 host、禁止内嵌 `user:pass` 与 fragment；只保存公开配置，API Key 继续按提供商写入 `AgentKeyVault`。
+- [x] 原生工作台：提供商切换自动加载该提供商已保存配置并保存上一个有效配置；可编辑协议、模型名、完整端点，提供「保存模型与接口」「恢复当前提供商默认」；DeepSeek 显示「使用 DeepSeek Anthropic 兼容端点」快捷设置与「DeepSeek 深度思考」开关。
+- [x] 多协议客户端：OpenAI Chat 使用可选 `baseUrl` 的 `OpenAiChatAdapter`；Anthropic Messages 使用可配置 `provider` / `baseUrl` / `deepSeekThinking` 的 `AnthropicMessagesAdapter`，DeepSeek 兼容端点发送 `x-api-key`、`anthropic-version`、`thinking`，支持 Anthropic `image` Base64 块并解析 `thinking` 响应块。
+- [x] Anthropic 兼容评估结论：DeepSeek 官方端点可用于非流式 BYOK 工作台与工具轮；当前 `AnthropicMessagesAdapter` 未实现 Anthropic SSE 流式与 DeepSeek 服务端联网工具块回传，保留为后续能力，不宣称完整等价。
+- [x] 新增 `test/agent_provider_settings_test.dart` 4 条；工作台原有测试注入内存设置仓库；`flutter analyze --no-pub` 无问题，全量 `flutter test --no-pub` **691/691** 通过；模拟器实际保存并跨重启读取 DeepSeek Anthropic 端点，见 [ai-chat-c6-providers.md](../acceptance/ai-chat-c6-providers.md)。
+- [ ] 真实 OpenAI/Anthropic/DeepSeek 往返、自定义网关兼容性与 C5 真实联网/图片/工具请求归 C7 用户本机手工冒烟。
 
 ### C7 验收 — 未开始
 
@@ -103,5 +110,5 @@
 | C3 深度思考展示 | 已完成（2026-12-24） | `test/deepseek_streaming_test.dart`、[ai-chat-c2-c3.md](../acceptance/ai-chat-c2-c3.md) |
 | C4 会话与历史 | 已完成代码与合成数据设备验收（2026-12-24） | `test/deepseek_history_test.dart`（6 条）、[ai-chat-c4-history.md](../acceptance/ai-chat-c4-history.md) |
 | C5 工具与多模态 | 已完成代码与合成/模拟器离线验收（2026-12-24）；真实 API 往返待 C7 | `test/deepseek_tools_test.dart`（12 条）、[ai-chat-c5-tools.md](../acceptance/ai-chat-c5-tools.md) |
-| C6 多提供商兼容 | 未开始 | |
+| C6 多提供商兼容 | 已完成代码与离线/模拟器验收（2026-12-24）；真实提供商往返待 C7 | `test/agent_provider_settings_test.dart`（4 条）、[ai-chat-c6-providers.md](../acceptance/ai-chat-c6-providers.md) |
 | C7 验收 | 未开始 | |

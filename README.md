@@ -50,7 +50,7 @@
 
 - **DeepSeek 对话页**：OpenAI 兼容 `api.deepseek.com`、SSE 流式输出/停止、`reasoning_content` 深度思考、本地会话历史与重命名/删除、`deepseek_web_search` / `deepseek_read_url` 官方服务端联网、校园工具开关与来源引用；密钥只保存在本机安全存储。
 - **图片理解**：`deepseek-flash` 支持从相册选择单张 JPEG/PNG/GIF/WebP 图片（应用限制 8 MiB）、预览、私有目录保存与历史缩略图恢复。
-- **BYOK 工作台**：OpenAI 兼容接口或 Anthropic；密钥不进入日志、插件包或会话轨迹。
+- **BYOK 工作台**：OpenAI Chat / Anthropic Messages 协议，支持 OpenAI、Anthropic、DeepSeek 与 DeepSeek Anthropic 兼容端点；每个提供商可覆盖模型名、完整 HTTPS 端点和 DeepSeek 深度思考并本地保存；密钥不进入日志、插件包或会话轨迹。
 - **内置 skills 与 JSON 结构化文件**：`plugin_author`、`plugin_install`、`campus_actions`，指导 Agent 生成符合标准的声明式插件。
 - **插件自主安装闭环**：Agent 输出 `{manifest, flows, views}` 提案 → 宿主校验 → 本地发布者密钥签名 → 安装并启用 → 调用插件声明动作。
 - **受控校园动作**：查询课表、单次/持续调课、修改课程时间、查询/添加本地日程。只有当前启用插件声明的动作才会暴露给 Agent。
