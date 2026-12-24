@@ -14,6 +14,7 @@ import '../plugins/runtime/declarative_runner.dart';
 import '../plugins/runtime/external_plugin.dart';
 import '../plugins/runtime/host_broker.dart';
 import '../plugins/runtime/io_session_network_transport.dart';
+import '../plugins/runtime/plugin_consent.dart';
 import '../plugins/runtime/plugin_manifest.dart';
 import '../plugins/runtime/plugin_storage.dart';
 import 'state/app_state.dart';
@@ -25,12 +26,14 @@ class DeclarativePluginRunPage extends StatefulWidget {
     this.pluginOverride,
     this.transportOverride,
     this.grantOverride,
+    this.consentStoreOverride,
   });
 
   final String pluginId;
   final ExternalPlugin? pluginOverride;
   final NetworkTransport? transportOverride;
   final PluginGrant? grantOverride;
+  final PluginConsentStore? consentStoreOverride;
 
   @override
   State<DeclarativePluginRunPage> createState() =>
@@ -47,6 +50,7 @@ class _DeclarativePluginRunPageState extends State<DeclarativePluginRunPage> {
   bool _loadStarted = false;
   bool _loading = true;
   bool _busy = false;
+  bool _starting = false;
   bool _committing = false;
   String? _loadError;
   String? _error;
@@ -116,45 +120,80 @@ class _DeclarativePluginRunPageState extends State<DeclarativePluginRunPage> {
   }
 
   Future<bool> _askPermission(ExternalPlugin plugin) async {
-    if (_grant != null) return true;
+    if (widget.grantOverride != null) return true;
     final permissions = plugin.manifest.permissions;
-    final approved = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('允许运行「${plugin.manifest.name}」？'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('插件只会通过宿主代理访问下列能力与源；Cookie 由宿主会话管理。'),
-              const SizedBox(height: 10),
-              if (permissions.isEmpty) const Text('该插件未申请任何宿主权限。'),
-              for (final p in permissions) ...[
-                Text(
-                  '• ${p.capability.wireName}',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                for (final origin in p.origins) Text('  $origin'),
+    if (permissions.isEmpty) {
+      _grant = PluginGrant.fromManifestApproved(plugin.manifest);
+      return true;
+    }
+    final consentStore = _resolveConsentStore(plugin);
+    if (consentStore == null && _grant != null) return true;
+    Future<bool> prompt() async {
+      if (!mounted) return false;
+      final approved = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('允许运行「${plugin.manifest.name}」？'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('插件只会通过宿主代理访问下列能力与源；Cookie 由宿主会话管理。'),
+                const SizedBox(height: 10),
+                if (permissions.isEmpty) const Text('该插件未申请任何宿主权限。'),
+                for (final p in permissions) ...[
+                  Text(
+                    '• ${p.capability.wireName}',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  for (final origin in p.origins) Text('  $origin'),
+                ],
               ],
-            ],
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('暂不运行'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('同意并运行'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('暂不运行'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('同意并运行'),
-          ),
-        ],
-      ),
-    );
-    if (approved != true) return false;
+      );
+      return approved == true;
+    }
+
+    final approved = consentStore != null
+        ? await consentStore.ensureConsent(
+            pluginId: plugin.manifest.id,
+            publisherKeyId: plugin.publisherKeyId,
+            source: plugin.source,
+            permissions: permissions,
+            prompt: prompt,
+            kind: 'run',
+          )
+        : await prompt();
+    if (!approved) {
+      _grant = null;
+      return false;
+    }
     _grant = PluginGrant.fromManifestApproved(plugin.manifest);
     return true;
+  }
+
+  PluginConsentStore? _resolveConsentStore(ExternalPlugin plugin) {
+    if (widget.consentStoreOverride != null) {
+      return widget.consentStoreOverride;
+    }
+    if (widget.pluginOverride != null &&
+        (plugin.publisherKeyId == null || plugin.source == null)) {
+      return null;
+    }
+    return context.read<AppState>().pluginStore?.consentStore;
   }
 
   Future<Map<String, String>> _collectPrompts(
@@ -182,42 +221,49 @@ class _DeclarativePluginRunPageState extends State<DeclarativePluginRunPage> {
   Future<void> _run() async {
     final plugin = _plugin;
     final transport = _transport;
-    if (plugin == null || transport == null || _busy) return;
-    final appState = context.read<AppState>();
-    if (!await _askPermission(plugin)) return;
-    if (!mounted) return;
-    setState(() {
-      _busy = true;
-      _error = null;
-      _result = null;
-      _preview = null;
-    });
+    if (plugin == null || transport == null || _busy || _starting) return;
+    _starting = true;
     try {
-      final dataDir = appState.dataDir;
-      final storage = _storage ??= dataDir == null
-          ? MemoryPluginStorage()
-          : FilePluginStorage(
-              Directory('${dataDir.path}${Platform.pathSeparator}plugin_state'),
-            );
-      final runner = DeclarativePluginRunner(
-        plugin: plugin,
-        state: appState,
-        transport: transport,
-        grant: _grant!,
-        prompts: _collectPrompts,
-        captcha: _collectCaptcha,
-        storage: storage,
-      );
-      final preview = await runner.run();
+      final appState = context.read<AppState>();
+      if (!await _askPermission(plugin)) return;
       if (!mounted) return;
       setState(() {
-        _runner = runner;
-        _preview = preview;
+        _busy = true;
+        _error = null;
+        _result = null;
+        _preview = null;
       });
-    } catch (error) {
-      if (mounted) setState(() => _error = _friendly(error));
+      try {
+        final dataDir = appState.dataDir;
+        final storage = _storage ??= dataDir == null
+            ? MemoryPluginStorage()
+            : FilePluginStorage(
+                Directory(
+                  '${dataDir.path}${Platform.pathSeparator}plugin_state',
+                ),
+              );
+        final runner = DeclarativePluginRunner(
+          plugin: plugin,
+          state: appState,
+          transport: transport,
+          grant: _grant!,
+          prompts: _collectPrompts,
+          captcha: _collectCaptcha,
+          storage: storage,
+        );
+        final preview = await runner.run();
+        if (!mounted) return;
+        setState(() {
+          _runner = runner;
+          _preview = preview;
+        });
+      } catch (error) {
+        if (mounted) setState(() => _error = _friendly(error));
+      } finally {
+        if (mounted) setState(() => _busy = false);
+      }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      _starting = false;
     }
   }
 

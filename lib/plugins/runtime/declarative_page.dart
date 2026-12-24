@@ -17,6 +17,7 @@ class DeclarativePage extends StatefulWidget {
     this.onAction,
     this.onSeededAction,
     this.onSeededActionChecked,
+    this.onBeforeAction,
   });
 
   final PageDefinition definition;
@@ -30,6 +31,9 @@ class DeclarativePage extends StatefulWidget {
   /// 对话框动作的带结果版本；返回 false 时阻止 closeOnConfirm 关闭弹窗。
   final Future<bool> Function(String action, Map<String, Object?> seed)?
   onSeededActionChecked;
+
+  /// 打开动作表单前先核对宿主授权，避免权限确认叠在表单之上。
+  final Future<bool> Function(String action)? onBeforeAction;
 
   @override
   State<DeclarativePage> createState() => _DeclarativePageState();
@@ -216,7 +220,14 @@ class _DeclarativePageState extends State<DeclarativePage> {
     return _v2ValidTones.contains(value) ? value : fallback;
   }
 
-  Future<void> _openV2Dialog(V2DialogSpec spec, [Map<String, Object?>? row]) {
+  Future<void> _openV2Dialog(
+    V2DialogSpec spec, [
+    Map<String, Object?>? row,
+  ]) async {
+    if (spec.action.isNotEmpty && widget.onBeforeAction != null) {
+      final allowed = await widget.onBeforeAction!(spec.action);
+      if (!allowed || !mounted) return;
+    }
     final extraSeed = <String, Object?>{
       for (final entry in spec.seed.entries)
         entry.key: row?[entry.value] ?? widget.data[entry.value],
@@ -236,6 +247,10 @@ class _DeclarativePageState extends State<DeclarativePage> {
   }
 
   Future<void> _openManage(V2ManageSpec spec) async {
+    if (spec.action.isNotEmpty && widget.onBeforeAction != null) {
+      final allowed = await widget.onBeforeAction!(spec.action);
+      if (!allowed || !mounted) return;
+    }
     final defaultIds = [for (final item in spec.items) item.id];
     final labels = {for (final item in spec.items) item.id: item.label};
     final seed = await showDialog<Map<String, Object?>>(

@@ -16,6 +16,7 @@ import '../plugins/runtime/declarative_views.dart';
 import '../plugins/runtime/external_plugin.dart';
 import '../plugins/runtime/host_broker.dart';
 import '../plugins/runtime/io_session_network_transport.dart';
+import '../plugins/runtime/plugin_consent.dart';
 import '../plugins/runtime/plugin_data_snapshot.dart';
 import '../plugins/runtime/plugin_manifest.dart';
 import '../plugins/runtime/plugin_storage.dart';
@@ -30,6 +31,7 @@ class ExternalPluginPage extends StatefulWidget {
     this.store,
     this.pluginOverride,
     this.grantOverride,
+    this.consentStoreOverride,
     this.storageOverride,
   });
   final String pluginId;
@@ -37,6 +39,7 @@ class ExternalPluginPage extends StatefulWidget {
   final PluginStoreService? store;
   final ExternalPlugin? pluginOverride;
   final PluginGrant? grantOverride;
+  final PluginConsentStore? consentStoreOverride;
   final PluginStorage? storageOverride;
 
   @override
@@ -137,45 +140,87 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
   }
 
   Future<PluginGrant?> _ensureGrant(ExternalPlugin plugin) async {
-    if (_grant != null) return _grant;
     if (widget.grantOverride != null) return _grant = widget.grantOverride;
     final permissions = plugin.manifest.permissions;
     if (permissions.isEmpty) {
       return _grant = PluginGrant.fromManifestApproved(plugin.manifest);
     }
-    final approved = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('允许运行「${plugin.manifest.name}」的页面动作？'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('该动作只会通过宿主代理访问下列能力与源；Cookie 由宿主会话管理。'),
-            const SizedBox(height: 10),
-            for (final p in permissions) ...[
-              Text(
-                '• ${p.capability.wireName}',
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              for (final origin in p.origins) Text('  $origin'),
+    final consentStore = _resolveConsentStore(plugin);
+    if (consentStore == null && _grant != null) return _grant;
+    Future<bool> prompt() async {
+      if (!mounted) return false;
+      final approved = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('允许运行「${plugin.manifest.name}」的页面动作？'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('该动作只会通过宿主代理访问下列能力与源；Cookie 由宿主会话管理。'),
+              const SizedBox(height: 10),
+              for (final p in permissions) ...[
+                Text(
+                  '• ${p.capability.wireName}',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                for (final origin in p.origins) Text('  $origin'),
+              ],
             ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('暂不运行'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('同意并运行'),
+            ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('暂不运行'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('同意并运行'),
-          ),
-        ],
-      ),
-    );
-    if (approved != true) return null;
+      );
+      return approved == true;
+    }
+
+    final approved = consentStore != null
+        ? await consentStore.ensureConsent(
+            pluginId: plugin.manifest.id,
+            publisherKeyId: plugin.publisherKeyId,
+            source: plugin.source,
+            permissions: permissions,
+            prompt: prompt,
+            kind: 'page',
+          )
+        : await prompt();
+    if (!approved) {
+      _grant = null;
+      return null;
+    }
     return _grant = PluginGrant.fromManifestApproved(plugin.manifest);
+  }
+
+  PluginConsentStore? _resolveConsentStore(ExternalPlugin plugin) {
+    if (widget.consentStoreOverride != null) {
+      return widget.consentStoreOverride;
+    }
+    if (widget.pluginOverride != null &&
+        widget.store == null &&
+        (plugin.publisherKeyId == null || plugin.source == null)) {
+      // 注入的合成插件没有安装身份，不借用无关的全局商店目录。
+      return null;
+    }
+    final store = widget.store ?? context.read<AppState>().pluginStore;
+    return store?.consentStore;
+  }
+
+  Future<bool> _preflightAction(String action) async {
+    final plugin = _plugin;
+    final page = _page;
+    if (plugin == null || page == null) return false;
+    if (!page.actions.containsKey(action)) return true;
+    final grant = await _ensureGrant(plugin);
+    return grant != null;
   }
 
   Future<void> _runAction(String action) =>
@@ -220,6 +265,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     try {
       final grant = await _ensureGrant(plugin);
       if (grant == null) return false;
+      if (!mounted) return false;
       final hostBefore = appState.pluginHostContext(plugin.manifest.id);
       if (mounted) {
         setState(() {
@@ -614,6 +660,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
           onAction: _runAction,
           onSeededAction: _runActionWithSeed,
           onSeededActionChecked: _runActionWithSeedChecked,
+          onBeforeAction: _preflightAction,
         ),
         if (_busy)
           const Positioned(

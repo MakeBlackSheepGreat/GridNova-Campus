@@ -408,3 +408,12 @@ dart run tool/plugin_sdk.dart help
 - `formSheet.actions[].countdownSeconds`（1..600）与 `countdownLabel`（默认 `重新发送({{seconds}}s)`）由宿主本地按 1 秒 tick 倒计时：仅动作成功后启动，只禁用对应 action 并替换其文案；失败不启动；再次成功重置；倒计时结束恢复原 label；表单关闭或销毁时释放 timer。
 - 图标白名单补充通用 token：`wifiTethering`、`warningAmber`、`verifiedUser`、`personOff`、`sms`、`refresh`、`cloudDownload`、`compareArrows`、`checkCircle`、`errorOutline`、`phoneAndroid`、`password`、`login`、`logout`、`edit`。
 - 测试：`test/declarative_sources_components_test.dart` 覆盖新节点解析、动态样式、`switchRow` 种子、`formSheet` 多动作/反馈/进度/关闭与倒计时生命周期。
+
+### 页面动作运行授权复用与撤回（2026-12-24）
+
+- 安装弹窗只确认发布者、制品与清单权限，不自动生成运行授权；首次执行需要权限的页面动作或运行同步时仍由用户在宿主弹窗中明确同意（「同意并运行」），取消不记授权。
+- 宿主在插件商店私有目录写入 `plugin_consents.json`，只保存授权指纹：`sha256(插件 id + 发布者 keyId + 安装来源 + 规范化权限/精确源快照)`，不保存 Cookie、账号或令牌，也不写入插件可写的 `plugin_state`。
+- `ExternalPluginPage` 与 `DeclarativePluginRunPage` 每次动作前核对授权记录；页面重建、换页、应用冷启动只要指纹一致就不再重复询问；权限增删、精确源变化、发布者或安装来源变化时指纹失效并重新确认。
+- 停用、卸载、回滚会清理该插件的运行授权；插件管理页第三方卡片提供「撤回授权」入口，撤回后即使原页面仍驻留，下一次动作也会重新确认。越权源与未授权能力继续由 `HostBroker` 拒绝。
+- 并发确认（多页面同时触发、重复点击）按授权指纹合并为一次弹窗；v2 对话框类动作在打开表单前预检授权，避免权限弹窗叠在表单之上；写回预览与「确认写回」每次都保留独立确认。
+- 验证：`test/plugin_action_consent_test.dart`（11 条）覆盖授权指纹持久化/损坏回退、安装记录不自动授权、首次同意跨重建/换页/冷启动复用、取消不记同意、同页撤回、权限/源变化、并发单弹窗、写回确认、运行页复用、管理页撤回入口与表单预检；相关插件/页面既有回归同步通过。验收记录见 [plugin-action-consent-2026-12-24.md](acceptance/plugin-action-consent-2026-12-24.md)。

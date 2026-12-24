@@ -129,6 +129,18 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
     });
   }
 
+  Future<void> _revokeThirdConsent(InstalledPlugin plugin) async {
+    final store = _store;
+    if (store == null) return;
+    await _runThird(plugin.pluginId, () async {
+      await store.consentStore.revokePlugin(plugin.pluginId);
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('已撤回运行授权，下次运行将重新确认')));
+    });
+  }
+
   Future<void> _toggle(GridPlugin plugin, bool value) async {
     if (_busy.contains(plugin.id)) return;
     setState(() => _busy.add(plugin.id));
@@ -368,6 +380,11 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
                           await _store!.rollback(plugin.pluginId);
                         }),
                   child: Text('回滚到 ${plugin.previousVersion}'),
+                ),
+              if (manifest == null || manifest.permissions.isNotEmpty)
+                TextButton(
+                  onPressed: busy ? null : () => _revokeThirdConsent(plugin),
+                  child: const Text('撤回授权'),
                 ),
               TextButton(
                 onPressed: busy ? null : () => _uninstallThird(plugin),

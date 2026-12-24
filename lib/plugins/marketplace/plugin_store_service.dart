@@ -13,6 +13,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show ValueNotifier;
 
 import '../runtime/external_plugin.dart';
+import '../runtime/plugin_consent.dart';
 import '../sdk/plugin_bundle.dart';
 import '../sdk/plugin_package.dart';
 import '../sdk/plugin_signing.dart';
@@ -253,10 +254,13 @@ class PluginStoreService {
            RetryingPluginSourceTransport(
              HttpPluginSourceTransport(timeout: const Duration(seconds: 15)),
            ),
-       _ownsTransport = transport == null;
+       _ownsTransport = transport == null {
+    consentStore = PluginConsentStore(rootDirectory);
+  }
 
   final Directory rootDirectory;
   final String hostVersion;
+  late final PluginConsentStore consentStore;
   final PluginSourceTransport _transport;
   final bool _ownsTransport;
   final Set<String> _trusted = <String>{};
@@ -348,6 +352,7 @@ class PluginStoreService {
   Future<void> setEnabled(String pluginId, bool enabled) async {
     await _serial(() async {
       await _marketplace!.setEnabled(pluginId, enabled);
+      if (!enabled) await _revokeConsent(pluginId);
       revision.value++;
     });
   }
@@ -355,12 +360,14 @@ class PluginStoreService {
   Future<void> uninstall(String pluginId, {bool purgeData = false}) async {
     await _serial(() async {
       await _marketplace!.uninstall(pluginId, purgeData: purgeData);
+      await _revokeConsent(pluginId);
       revision.value++;
     });
   }
 
   Future<InstalledPlugin> rollback(String pluginId) => _serial(() async {
     final result = await _marketplace!.rollback(pluginId);
+    await _revokeConsent(pluginId);
     revision.value++;
     return result;
   });
@@ -371,6 +378,14 @@ class PluginStoreService {
   /// 读取已安装插件的清单元数据（包含停用插件），供管理页展示名称与子功能。
   Future<ExternalPlugin> describeInstalled(String pluginId) =>
       _serial(() async => _marketplace!.describeActive(pluginId));
+
+  Future<void> _revokeConsent(String pluginId) async {
+    try {
+      await consentStore.revokePlugin(pluginId);
+    } catch (_) {
+      // 授权记录清理失败不阻断停用或卸载；旧记录仍受版本与权限快照约束。
+    }
+  }
 
   /// 从目录条目声明的镜像依次下载并完整校验；全部失败时抛出最后一个错误。
   Future<ResolvedPluginCandidate> downloadAndVerify(

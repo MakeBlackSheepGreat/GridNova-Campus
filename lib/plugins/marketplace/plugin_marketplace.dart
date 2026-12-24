@@ -285,7 +285,12 @@ class PluginMarketplace {
     }
     final entry = await _readVerifiedPackage(pluginId, existing.activeVersion);
     try {
-      return entry.package.toExternalPlugin(hostVersion: hostVersion);
+      return entry.package
+          .toExternalPlugin(hostVersion: hostVersion)
+          .withInstallIdentity(
+            publisherKeyId: entry.publisher.keyId,
+            source: existing.source,
+          );
     } on PluginSdkException catch (error) {
       throw MarketException(error.code, '已安装插件与目标宿主不兼容');
     }
@@ -301,7 +306,12 @@ class PluginMarketplace {
     }
     final entry = await _readVerifiedPackage(pluginId, existing.activeVersion);
     try {
-      return entry.package.toExternalPlugin(hostVersion: hostVersion);
+      return entry.package
+          .toExternalPlugin(hostVersion: hostVersion)
+          .withInstallIdentity(
+            publisherKeyId: entry.publisher.keyId,
+            source: existing.source,
+          );
     } on PluginSdkException catch (error) {
       throw MarketException(error.code, '已安装插件与目标宿主不兼容');
     }

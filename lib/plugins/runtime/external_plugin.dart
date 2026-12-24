@@ -21,12 +21,28 @@ class ExternalPlugin {
     required this.views,
     required this.hostVersion,
     required Map<String, DeclarativeFlow> flows,
+    this.publisherKeyId,
+    this.source,
   }) : _flows = flows;
 
   final ExternalPluginManifest manifest;
   final DeclarativeViews views;
   final String hostVersion;
+  final String? publisherKeyId;
+  final String? source;
   final Map<String, DeclarativeFlow> _flows;
+
+  ExternalPlugin withInstallIdentity({
+    String? publisherKeyId,
+    String? source,
+  }) => ExternalPlugin._(
+    manifest: manifest,
+    views: views,
+    hostVersion: hostVersion,
+    flows: _flows,
+    publisherKeyId: publisherKeyId ?? this.publisherKeyId,
+    source: source ?? this.source,
+  );
 
   static ExternalPlugin fromJson({
     required String manifestSource,

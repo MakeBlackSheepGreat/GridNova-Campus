@@ -532,22 +532,28 @@ class PluginGrant {
   /// 宿主在向用户展示清单权限并取得确认后授予该清单请求的全部能力。
   /// 调用方负责记录/展示用户确认；插件自身不能调用此构造。
   factory PluginGrant.fromManifestApproved(ExternalPluginManifest manifest) =>
-      PluginGrant.allRequestedForFixture(manifest);
+      PluginGrant.fromApprovedPermissions(manifest.permissions);
 
-  /// 仅用于合成夹具的一键授权；正式市场须展示清单后由用户逐项确认。
-  factory PluginGrant.allRequestedForFixture(ExternalPluginManifest manifest) {
+  /// 按已确认的权限请求构造授权，只授予这些能力及其精确源。
+  factory PluginGrant.fromApprovedPermissions(
+    Iterable<PermissionRequest> requests,
+  ) {
     final capabilities = <PluginCapability>{};
     final origins = <PluginCapability, Set<String>>{};
-    for (final request in manifest.permissions) {
+    for (final request in requests) {
       capabilities.add(request.capability);
       if (request.origins.isNotEmpty) {
         origins
             .putIfAbsent(request.capability, () => <String>{})
-            .addAll(request.origins);
+            .addAll(request.origins.map(normalizeHttpsOrigin));
       }
     }
     return PluginGrant._(capabilities, origins);
   }
+
+  /// 仅用于合成夹具的一键授权；正式市场须展示清单后由用户逐项确认。
+  factory PluginGrant.allRequestedForFixture(ExternalPluginManifest manifest) =>
+      PluginGrant.fromApprovedPermissions(manifest.permissions);
 
   bool allows(PluginCapability capability, String origin) =>
       capabilities.contains(capability) &&
