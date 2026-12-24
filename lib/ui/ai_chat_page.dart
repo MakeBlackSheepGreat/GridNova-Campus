@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../plugins/agent/agent_http_transport.dart';
+import '../plugins/agent/agent_chat_history.dart';
 import '../plugins/agent/agent_key_vault.dart';
 import '../plugins/agent/agent_loop.dart';
 import '../plugins/agent/agent_providers.dart';
@@ -39,12 +40,19 @@ const List<String> aiChatSuggestions = [
 ];
 
 class AiChatPage extends StatefulWidget {
-  const AiChatPage({super.key, this.client, this.keyVault, this.initialModel});
+  const AiChatPage({
+    super.key,
+    this.client,
+    this.keyVault,
+    this.initialModel,
+    this.historyStore,
+  });
 
   /// 测试/宿主可注入模型客户端与密钥仓库；生产为空时使用 DeepSeek 官方 API。
   final AgentModelClient? client;
   final AgentKeyVault? keyVault;
   final String? initialModel;
+  final AgentChatHistoryStore? historyStore;
 
   @override
   State<AiChatPage> createState() => _AiChatPageState();
@@ -53,11 +61,7 @@ class AiChatPage extends StatefulWidget {
 enum _ChatRole { user, assistant }
 
 class _ChatMessage {
-  _ChatMessage({
-    required this.role,
-    required this.text,
-    this.pending = false,
-  });
+  _ChatMessage({required this.role, required this.text, this.pending = false});
   final _ChatRole role;
   String text;
   String reasoning = '';
@@ -68,10 +72,13 @@ class _ChatMessage {
 
 class _AiChatPageState extends State<AiChatPage> {
   late AgentKeyVault _keyVault;
+  late AgentChatHistoryStore _historyStore;
   late String _modelId;
   final TextEditingController _input = TextEditingController();
   final ScrollController _scroll = ScrollController();
   final List<_ChatMessage> _messages = [];
+  List<AgentChatSessionRecord> _sessions = [];
+  String? _currentSessionId;
   bool _deepThinking = false;
   bool _hasKey = false;
   bool _busy = false;
@@ -81,11 +88,163 @@ class _AiChatPageState extends State<AiChatPage> {
   void initState() {
     super.initState();
     _keyVault = widget.keyVault ?? DeviceAgentKeyVault();
+    _historyStore = widget.historyStore ?? DeviceAgentChatHistoryStore();
     final requested = widget.initialModel ?? deepSeekChatModels.first.id;
     _modelId = deepSeekChatModels.any((m) => m.id == requested)
         ? requested
         : deepSeekChatModels.first.id;
     _loadKeyStatus();
+    _loadHistory();
+  }
+
+  Future<void> _loadHistory() async {
+    List<AgentChatSessionRecord> loaded;
+    try {
+      loaded = await _historyStore.loadSessions();
+    } catch (_) {
+      loaded = const [];
+    }
+    if (!mounted) return;
+    loaded = [...loaded]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    setState(() {
+      _sessions = loaded;
+      if (loaded.isNotEmpty && _messages.isEmpty) {
+        _currentSessionId = loaded.first.id;
+        _messages.addAll(_messagesFrom(loaded.first));
+      }
+    });
+  }
+
+  List<_ChatMessage> _messagesFrom(AgentChatSessionRecord record) => [
+    for (final item in record.messages)
+      _ChatMessage(
+        role: item.role == 'user' ? _ChatRole.user : _ChatRole.assistant,
+        text: item.text,
+      )..reasoning = item.reasoning,
+  ];
+
+  Future<void> _persistCurrent() async {
+    final id = _currentSessionId;
+    if (id == null || !mounted) return;
+    final now = DateTime.now().toUtc();
+    final records = <AgentChatMessageRecord>[];
+    var title = '新对话';
+    var titled = false;
+    for (final message in _messages) {
+      if (message.pending || message.error) continue;
+      final text = message.text.trim();
+      if (text.isEmpty) continue;
+      if (!titled && message.role == _ChatRole.user) {
+        title = text.length > 24 ? '${text.substring(0, 24)}…' : text;
+        titled = true;
+      }
+      records.add(
+        AgentChatMessageRecord(
+          role: message.role == _ChatRole.user ? 'user' : 'assistant',
+          text: message.text,
+          reasoning: message.reasoning,
+          createdAt: now,
+        ),
+      );
+    }
+    if (records.isEmpty) return;
+    final previous = _sessions.where((s) => s.id == id).firstOrNull;
+    final keepPreviousTitle =
+        previous != null &&
+        previous.title.trim().isNotEmpty &&
+        previous.title.trim() != '新对话';
+    final updated = AgentChatSessionRecord(
+      id: id,
+      title: keepPreviousTitle
+          ? previous.title
+          : (titled ? title : (previous?.title ?? '新对话')),
+      createdAt: previous?.createdAt ?? now,
+      updatedAt: now,
+      messages: List.unmodifiable(records),
+    );
+    final next = [
+      updated,
+      for (final session in _sessions)
+        if (session.id != id) session,
+    ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    if (mounted) setState(() => _sessions = next);
+    try {
+      await _historyStore.saveSessions(next);
+    } catch (_) {
+      // 历史写入失败不影响当前对话继续使用。
+    }
+  }
+
+  void _ensureSession() {
+    if (_currentSessionId != null) return;
+    _currentSessionId = 'chat-${DateTime.now().microsecondsSinceEpoch}';
+  }
+
+  void _selectSession(String id) {
+    final record = _sessions.where((s) => s.id == id).firstOrNull;
+    if (record == null) return;
+    if (_busy) {
+      _cancellation?.cancel();
+      _persistCurrent();
+    }
+    setState(() {
+      _currentSessionId = id;
+      _messages
+        ..clear()
+        ..addAll(_messagesFrom(record));
+      _busy = false;
+      _cancellation = null;
+    });
+    // Drawer 的点击回调由 onTap 负责关闭。
+  }
+
+  Future<void> _renameSession(String id) async {
+    final record = _sessions.where((s) => s.id == id).firstOrNull;
+    if (record == null) return;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (_) => _RenameSessionDialog(initialTitle: record.title),
+    );
+    if (!mounted || result == null) return;
+    final title = result.trim();
+    if (title.isEmpty) return;
+    final next = [
+      for (final session in _sessions)
+        if (session.id == id)
+          AgentChatSessionRecord(
+            id: session.id,
+            title: title.length > 40 ? title.substring(0, 40) : title,
+            createdAt: session.createdAt,
+            updatedAt: session.updatedAt,
+            messages: session.messages,
+          )
+        else
+          session,
+    ];
+    setState(() => _sessions = next);
+    try {
+      await _historyStore.saveSessions(next);
+    } catch (_) {}
+  }
+
+  Future<void> _deleteSession(String id) async {
+    final next = [
+      for (final session in _sessions)
+        if (session.id != id) session,
+    ];
+    setState(() {
+      _sessions = next;
+      if (_currentSessionId == id) {
+        _cancellation?.cancel();
+        _currentSessionId = null;
+        _messages.clear();
+        _busy = false;
+        _cancellation = null;
+      }
+    });
+    try {
+      await _historyStore.saveSessions(next);
+    } catch (_) {}
   }
 
   @override
@@ -102,7 +261,7 @@ class _AiChatPageState extends State<AiChatPage> {
   );
 
   String get _shortModelLabel =>
-      _modelId == 'deepseek-flash' ? 'DeepSeek Flash' : 'DeepSeek V4 Pro';
+      _modelId == 'deepseek-flash' ? 'V4.1' : 'V4 Pro';
 
   Future<void> _loadKeyStatus() async {
     if (widget.client != null) {
@@ -154,6 +313,8 @@ class _AiChatPageState extends State<AiChatPage> {
       await _openKeySheet();
       if (!mounted || !_hasKey) return;
     }
+    _ensureSession();
+    final sessionId = _currentSessionId!;
     final history = <AgentMessage>[];
     for (final message in _messages) {
       if (message.pending || message.error) continue;
@@ -227,6 +388,7 @@ class _AiChatPageState extends State<AiChatPage> {
         if (run.status == AgentRunStatus.blocked) {
           reply.text = run.blockMessage ?? '该请求已被宿主安全策略终止。';
           reply.error = true;
+          reply.reasoning = '';
         } else if (run.status == AgentRunStatus.cancelled) {
           if (reply.text.trim().isEmpty) reply.text = '已停止生成。';
         } else {
@@ -241,6 +403,7 @@ class _AiChatPageState extends State<AiChatPage> {
         reply.pending = false;
         reply.error = true;
         reply.text = _friendlyError(error);
+        reply.reasoning = '';
       });
     } catch (_) {
       if (!mounted) return;
@@ -248,6 +411,7 @@ class _AiChatPageState extends State<AiChatPage> {
         reply.pending = false;
         reply.error = true;
         reply.text = '请求未完成，请检查网络与 DeepSeek API Key 后重试。';
+        reply.reasoning = '';
       });
     } finally {
       if (mounted) {
@@ -257,6 +421,9 @@ class _AiChatPageState extends State<AiChatPage> {
         });
       }
       _scrollToBottom();
+      if (mounted && _currentSessionId == sessionId) {
+        await _persistCurrent();
+      }
     }
   }
 
@@ -284,9 +451,13 @@ class _AiChatPageState extends State<AiChatPage> {
   }
 
   void _newChat() {
-    if (_busy) _cancellation?.cancel();
+    if (_busy) {
+      _cancellation?.cancel();
+      _persistCurrent();
+    }
     setState(() {
       _messages.clear();
+      _currentSessionId = null;
       _busy = false;
       _cancellation = null;
     });
@@ -408,9 +579,18 @@ class _AiChatPageState extends State<AiChatPage> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
+      drawer: _buildHistoryDrawer(context, scheme),
       appBar: AppBar(
-        titleSpacing: 12,
+        leading: Builder(
+          builder: (context) => IconButton(
+            tooltip: '历史对话',
+            onPressed: () => Scaffold.of(context).openDrawer(),
+            icon: const Icon(Icons.menu_rounded),
+          ),
+        ),
+        titleSpacing: 4,
         title: const Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             _BrandBadge(radius: 14),
             SizedBox(width: 10),
@@ -418,22 +598,36 @@ class _AiChatPageState extends State<AiChatPage> {
           ],
         ),
         actions: [
-          TextButton.icon(
-            onPressed: _busy ? null : _openModelSheet,
-            icon: const Icon(Icons.auto_awesome_rounded, size: 16),
-            label: Text(_shortModelLabel, style: const TextStyle(fontSize: 12)),
+          Tooltip(
+            message: '选择模型：${_model.label}',
+            child: TextButton.icon(
+              onPressed: _busy ? null : _openModelSheet,
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                minimumSize: const Size(0, 40),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              icon: const Icon(Icons.auto_awesome_rounded, size: 15),
+              label: Text(
+                _shortModelLabel,
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
           ),
           IconButton(
             tooltip: '新对话',
+            visualDensity: VisualDensity.compact,
             onPressed: _newChat,
             icon: const Icon(Icons.edit_square),
           ),
           IconButton(
             tooltip: '模型与工具设置',
+            visualDensity: VisualDensity.compact,
             onPressed: _openWorkbench,
             icon: const Icon(Icons.tune_rounded),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 2),
         ],
       ),
       body: SafeArea(
@@ -451,6 +645,111 @@ class _AiChatPageState extends State<AiChatPage> {
                     ),
             ),
             _buildComposer(context, scheme),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHistoryDrawer(BuildContext context, ColorScheme scheme) {
+    return Drawer(
+      width: 300,
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 8, 8),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      '历史对话',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: '新对话',
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      _newChat();
+                    },
+                    icon: const Icon(Icons.add_rounded),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: _sessions.isEmpty
+                  ? Center(
+                      child: Text(
+                        '还没有历史对话',
+                        style: TextStyle(
+                          color: scheme.onSurfaceVariant,
+                          fontSize: 13,
+                        ),
+                      ),
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      itemCount: _sessions.length,
+                      itemBuilder: (context, index) {
+                        final session = _sessions[index];
+                        final selected = session.id == _currentSessionId;
+                        return Material(
+                          color: selected
+                              ? scheme.primaryContainer.withValues(alpha: 0.5)
+                              : Colors.transparent,
+                          child: ListTile(
+                            selected: selected,
+                            title: Text(
+                              session.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 14),
+                            ),
+                            subtitle: Text(
+                              '${session.messages.length} 条消息',
+                              style: const TextStyle(fontSize: 11),
+                            ),
+                            onTap: () {
+                              Navigator.of(context).pop();
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                _selectSession(session.id);
+                              });
+                            },
+                            trailing: PopupMenuButton<String>(
+                              tooltip: '对话操作',
+                              icon: const Icon(Icons.more_horiz_rounded),
+                              onSelected: (value) {
+                                if (value == 'rename') {
+                                  Navigator.of(context).pop();
+                                  _renameSession(session.id);
+                                } else if (value == 'delete') {
+                                  Navigator.of(context).pop();
+                                  _deleteSession(session.id);
+                                }
+                              },
+                              itemBuilder: (_) => const [
+                                PopupMenuItem(
+                                  value: 'rename',
+                                  child: Text('重命名'),
+                                ),
+                                PopupMenuItem(
+                                  value: 'delete',
+                                  child: Text('删除'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+            ),
           ],
         ),
       ),
@@ -852,6 +1151,60 @@ class _BrandBadge extends StatelessWidget {
         size: radius * 1.05,
         color: scheme.onPrimary,
       ),
+    );
+  }
+}
+
+class _RenameSessionDialog extends StatefulWidget {
+  const _RenameSessionDialog({required this.initialTitle});
+
+  final String initialTitle;
+
+  @override
+  State<_RenameSessionDialog> createState() => _RenameSessionDialogState();
+}
+
+class _RenameSessionDialogState extends State<_RenameSessionDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController.fromValue(
+      TextEditingValue(
+        text: widget.initialTitle,
+        selection: TextSelection.collapsed(offset: widget.initialTitle.length),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('重命名对话'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLength: 40,
+        decoration: const InputDecoration(hintText: '对话名称'),
+        onSubmitted: (value) => Navigator.of(context).pop(value),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text),
+          child: const Text('保存'),
+        ),
+      ],
     );
   }
 }

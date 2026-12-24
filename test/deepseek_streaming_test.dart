@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gridnova_campus/plugins/agent/agent_chat_history.dart';
 import 'package:gridnova_campus/plugins/agent/agent_key_vault.dart';
 import 'package:gridnova_campus/plugins/agent/agent_loop.dart';
 import 'package:gridnova_campus/plugins/agent/agent_providers.dart';
@@ -97,10 +98,7 @@ void main() {
         body: const {
           'choices': [
             {
-              'message': {
-                'content': '正文',
-                'reasoning_content': '思考',
-              },
+              'message': {'content': '正文', 'reasoning_content': '思考'},
             },
           ],
         },
@@ -152,17 +150,15 @@ void main() {
   });
 
   test('AgentLoop 流式：onDelta 增量、最终消息保留 reasoning 与 usage', () async {
-    final client = _FakeStreamingClient(
-      const [
-        AgentModelStreamChunk(reasoningDelta: '推理'),
-        AgentModelStreamChunk(textDelta: '答'),
-        AgentModelStreamChunk(textDelta: '案'),
-        AgentModelStreamChunk(
-          usage: AgentUsage(inputTokens: 10, outputTokens: 3),
-          stopReason: 'stop',
-        ),
-      ],
-    );
+    final client = _FakeStreamingClient(const [
+      AgentModelStreamChunk(reasoningDelta: '推理'),
+      AgentModelStreamChunk(textDelta: '答'),
+      AgentModelStreamChunk(textDelta: '案'),
+      AgentModelStreamChunk(
+        usage: AgentUsage(inputTokens: 10, outputTokens: 3),
+        stopReason: 'stop',
+      ),
+    ]);
     final deltas = <String>[];
     final loop = AgentLoop(
       client: client,
@@ -226,6 +222,7 @@ void main() {
         home: AiChatPage(
           client: client,
           keyVault: vault,
+          historyStore: MemoryAgentChatHistoryStore(),
         ),
       ),
     );

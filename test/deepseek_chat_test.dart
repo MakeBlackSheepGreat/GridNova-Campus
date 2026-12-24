@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gridnova_campus/plugins/agent/agent_chat_history.dart';
 import 'package:gridnova_campus/plugins/agent/agent_key_vault.dart';
 import 'package:gridnova_campus/plugins/agent/agent_loop.dart';
 import 'package:gridnova_campus/plugins/agent/agent_providers.dart';
@@ -25,8 +26,7 @@ bool _hasSelectableText(WidgetTester tester, String needle) {
   return find
       .byWidgetPredicate(
         (widget) =>
-            widget is SelectableText &&
-            (widget.data ?? '').contains(needle),
+            widget is SelectableText && (widget.data ?? '').contains(needle),
       )
       .evaluate()
       .isNotEmpty;
@@ -76,10 +76,7 @@ void main() {
 
   test('AgentLoop 把历史消息放在本轮 user 输入之前', () async {
     final client = _FakeModelClient(const ['好的']);
-    final loop = AgentLoop(
-      client: client,
-      tools: AgentToolRegistry.empty,
-    );
+    final loop = AgentLoop(client: client, tools: AgentToolRegistry.empty);
     final result = await loop.run(
       config: const AgentConfig(
         provider: AgentProvider.deepseek,
@@ -104,11 +101,18 @@ void main() {
     final vault = MemoryAgentKeyVault();
     await vault.write(AgentProvider.deepseek, 'sk-test-deepseek');
     await tester.pumpWidget(
-      MaterialApp(home: AiChatPage(client: client, keyVault: vault)),
+      MaterialApp(
+        home: AiChatPage(
+          client: client,
+          keyVault: vault,
+          historyStore: MemoryAgentChatHistoryStore(),
+        ),
+      ),
     );
     await tester.pumpAndSettle();
     expect(find.text('Hi，我是 AI 助手'), findsOneWidget);
-    expect(find.text('DeepSeek Flash'), findsOneWidget);
+    expect(find.text('V4.1'), findsOneWidget);
+    expect(find.byTooltip('选择模型：DeepSeek V4.1 Flash'), findsOneWidget);
     expect(find.text('帮我制定一份期末复习计划'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), '你好');
@@ -143,7 +147,12 @@ void main() {
   testWidgets('未配置密钥时显示配置入口并可保存 DeepSeek API Key', (tester) async {
     final vault = MemoryAgentKeyVault();
     await tester.pumpWidget(
-      MaterialApp(home: AiChatPage(keyVault: vault)),
+      MaterialApp(
+        home: AiChatPage(
+          keyVault: vault,
+          historyStore: MemoryAgentChatHistoryStore(),
+        ),
+      ),
     );
     await tester.pumpAndSettle();
     expect(find.text('尚未配置 DeepSeek API Key · 点此配置'), findsOneWidget);
@@ -154,7 +163,8 @@ void main() {
     expect(find.textContaining('未提供第三方应用的账号登录或 OAuth'), findsOneWidget);
     final keyField = find.byWidgetPredicate(
       (widget) =>
-          widget is TextField && widget.decoration?.labelText == 'DeepSeek API Key',
+          widget is TextField &&
+          widget.decoration?.labelText == 'DeepSeek API Key',
     );
     expect(keyField, findsOneWidget);
     await tester.enterText(keyField, 'sk-saved-test-key');

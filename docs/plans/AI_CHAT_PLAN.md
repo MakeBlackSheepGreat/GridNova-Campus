@@ -53,9 +53,16 @@
 - [x] 思考开关仍通过 `thinking` / `reasoning_effort` 下发；增量正文经 H5 `checkOutput`，reasoning 经脱敏。
 - [x] 单测 6 条（`test/deepseek_streaming_test.dart`）与模拟器回归见 [ai-chat-c2-c3.md](../../docs/acceptance/ai-chat-c2-c3.md)。
 
-### C4 会话与历史 — 未开始
+### C4 会话与历史 — 已完成代码与合成数据设备验收（2026-12-24）
 
-- 会话列表、重命名、删除、新建（DeepSeek App 左侧历史）；本地持久化、跨重启保留。
+- [x] 左侧 `Drawer` 历史对话：会话列表（标题、消息数、选中态、空态）、`新对话`、点击切换。
+- [x] 会话重命名（弹窗、40 字上限、保留用户标题不被后续发送覆盖）与删除（当前会话删除后回到空态）。
+- [x] 首次发送自动创建会话，按首条用户消息自动生成标题；发送完成保存正文与 `reasoning`。
+- [x] 本地 JSON 持久化：应用支持目录 `gridnova_campus/agent_chats/chats.json`，格式 `gridnova.agent-chat-history` / `formatVersion: 1`；最多 100 会话、每会话 400 消息、约 200000 字节；`.tmp` 后 rename；损坏/非本格式返回空列表；不保存 API Key。
+- [x] 启动时按 `updatedAt` 倒序加载并自动打开最近会话；多轮上下文从历史恢复。
+- [x] 修复发送期间切换会话的写回竞态：仅当会话仍为当前会话时写回，旧会话在取消后单独保存。
+- [x] 新增 `test/deepseek_history_test.dart` 6 条（文件保存/重开、无 Key、损坏文件、配额、UI 列表/切换/重命名/删除、重启恢复、生成期间切换竞态）。
+- [x] 模拟器合成数据验收：注入 `chats.json` 后冷启动，AI 页自动恢复最近会话「合成验收：绩点说明」并显示思考折叠/正文；历史抽屉列出两个会话与「2 条消息」；修复标题栏 1px 溢出后复验无 `RenderFlex`/`FATAL` 日志。见 [ai-chat-c4-history.md](../acceptance/ai-chat-c4-history.md)。
 
 ### C5 工具与多模态 — 未开始
 
@@ -84,7 +91,7 @@
 | C1 对话页 + DeepSeek API 基础 | 已完成（2026-12-24） | `test/deepseek_chat_test.dart`、`docs/acceptance/ai-chat-slice1.md` |
 | C2 流式输出与停止 | 已完成代码与离线验收（2026-12-24）；真实 API 往返待 C7 手工冒烟 | `test/deepseek_streaming_test.dart`、[ai-chat-c2-c3.md](../acceptance/ai-chat-c2-c3.md) |
 | C3 深度思考展示 | 已完成（2026-12-24） | `test/deepseek_streaming_test.dart`、[ai-chat-c2-c3.md](../acceptance/ai-chat-c2-c3.md) |
-| C4 会话与历史 | 未开始 | |
+| C4 会话与历史 | 已完成代码与合成数据设备验收（2026-12-24） | `test/deepseek_history_test.dart`（6 条）、[ai-chat-c4-history.md](../acceptance/ai-chat-c4-history.md) |
 | C5 工具与多模态 | 未开始 | |
 | C6 多提供商兼容 | 未开始 | |
 | C7 验收 | 未开始 | |
