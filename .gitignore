@@ -11,6 +11,7 @@
 .svn/
 .swiftpm/
 migrate_working_dir/
+/tmp/
 
 # IntelliJ related
 *.iml
@@ -97,10 +98,6 @@ commit_msg.txt
 
 # 临时分析目录
 qqdoc/
-
-# 培养方案抓取原始资料，仅本地解析使用
-tools/swust_plans/raw/
-tools/swust_plans/raw_html/
 
 # SLU 训练产物（权重、ONNX、大语料）
 tools/slu/out/
