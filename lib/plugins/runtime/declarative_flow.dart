@@ -36,6 +36,9 @@ const Set<String> kFlowOperationsV2 = {
   'storage_read',
   'storage_write',
   'storage_remove',
+  'map_value',
+  'session_activate',
+  'session_logout',
   'gpa_projection',
   'grade_stats',
   'grade_analysis',
@@ -289,7 +292,7 @@ class DeclarativeFlow {
           for (final entry in step.fields.entries) {
             Object? raw;
             if (entry.value.valueTemplate != null) {
-              raw = _resolveV2(entry.value.valueTemplate, vars);
+              raw = _resolveV2(entry.value.valueTemplate, {...vars, ...row});
             } else {
               try {
                 raw = _readJsonPath(item, entry.value.path!);
@@ -321,6 +324,32 @@ class DeclarativeFlow {
               } else {
                 raw = match.group(entry.value.group);
               }
+            }
+            if (entry.value.map != null) {
+              final key = _scalarText(raw);
+              final lookup = entry.value.map!;
+              if (lookup.containsKey(key)) {
+                raw = lookup[key];
+              } else if (entry.value.hasDefault) {
+                raw = entry.value.defaultValue;
+              } else {
+                throw PluginFailure(
+                  'FLOW_MAP_NOT_FOUND',
+                  '字段 ${entry.key} 未找到映射值：$key',
+                );
+              }
+            }
+            if (entry.value.offset != null) {
+              final number = raw is int
+                  ? raw
+                  : int.tryParse(_scalarText(raw).trim());
+              if (number == null) {
+                throw PluginFailure(
+                  'FLOW_MAP_INVALID',
+                  '字段 ${entry.key} 无法应用数值偏移',
+                );
+              }
+              raw = number + entry.value.offset!;
             }
             row[entry.key] = _coerceMappedValue(
               raw,
@@ -662,6 +691,47 @@ class DeclarativeFlow {
         if (step.saveUpcomingAs != null) {
           vars[step.saveUpcomingAs!] = overview['upcoming']!;
         }
+      } else if (step is _MapValueStep) {
+        if (!vars.containsKey(step.input) || vars[step.input] == null) {
+          throw PluginFailure(
+            'FLOW_VARIABLE_MISSING',
+            'map_value 输入变量 ${step.input} 不存在',
+          );
+        }
+        final raw = vars[step.input];
+        if (raw is Map || raw is List) {
+          throw const PluginFailure('FLOW_INPUT_INVALID', 'map_value 输入须为标量');
+        }
+        final key = raw.toString();
+        final found = step.values.containsKey(key);
+        if (found) {
+          vars[step.saveAs] = step.values[key];
+        } else if (step.hasDefault) {
+          vars[step.saveAs] = step.defaultValue;
+        } else {
+          throw PluginFailure('FLOW_MAP_NOT_FOUND', 'map_value 未找到映射值：$key');
+        }
+        broker.record('map_value', {'step': step.id, 'found': found});
+      } else if (step is _SessionActivateStep) {
+        if (!vars.containsKey(step.input) || vars[step.input] == null) {
+          throw PluginFailure(
+            'FLOW_VARIABLE_MISSING',
+            'session_activate 输入变量 ${step.input} 不存在',
+          );
+        }
+        final raw = vars[step.input];
+        if (raw is! String || raw.trim().isEmpty || raw.length > 256) {
+          throw const PluginFailure(
+            'FLOW_INPUT_INVALID',
+            'session_activate 输入须为非空文本',
+          );
+        }
+        final fields = await broker.activateSession(pluginId, raw.trim());
+        vars[step.saveAs] = fields['authPhoneMasked'] ?? '';
+        _applySessionVars(vars, fields);
+      } else if (step is _SessionLogoutStep) {
+        final fields = await broker.logoutSession(pluginId);
+        _applySessionVars(vars, fields);
       } else if (step is _StorageReadStep) {
         final stored = await broker.storageRead(pluginId, step.key);
         vars[step.saveAs] = stored ?? step.defaultValue;
@@ -894,6 +964,19 @@ class DeclarativeFlow {
       }
     }
     return FlowResult(outputs: Map.unmodifiable(outputs));
+  }
+}
+
+void _applySessionVars(Map<String, Object?> vars, Map<String, Object?> fields) {
+  for (final key in const [
+    'authState',
+    'authPhoneMasked',
+    'authLastAtText',
+    'authLastAtIso',
+    'needsReauth',
+    'authenticated',
+  ]) {
+    if (fields.containsKey(key)) vars[key] = fields[key];
   }
 }
 

@@ -59,6 +59,7 @@ part 'app_state_adjustments_part.dart';
 part 'app_state_mcp_part.dart';
 part 'app_state_semester_part.dart';
 part 'app_state_import_part.dart';
+part 'app_state_plugin_session_part.dart';
 part 'app_state_academic_getters_part.dart';
 
 class AppState extends ChangeNotifier {
@@ -271,6 +272,7 @@ class AppState extends ChangeNotifier {
 
   PluginStoreService? _pluginStore;
   IoSessionNetworkTransport? _pluginSessionTransport;
+  final Map<String, _PluginSessionMemory> _pluginSessionMemory = {};
   PluginBackgroundScheduler? _pluginBackgroundScheduler;
 
   /// 启动外部插件的后台同步调度（幂等）；仅在主应用入口 init 后调用。
@@ -694,6 +696,7 @@ class AppState extends ChangeNotifier {
     _widgetUpdateTimer?.cancel();
     _pluginBackgroundScheduler?.stop();
     _pluginBackgroundScheduler = null;
+    _pluginSessionMemory.clear();
     _pluginStore?.close();
     _pluginSessionTransport?.close();
     _pluginSessionTransport = null;

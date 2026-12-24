@@ -123,6 +123,18 @@ void main() {
     );
     expect(other.status, 403);
     expect(sawCookie.last, isEmpty);
+
+    transport.clearSession('pluginA#session');
+    final cleared = await transport.send(
+      TransportRequest(
+        method: 'GET',
+        url: Uri.parse('${base}api/me'),
+        jsonBody: null,
+        sessionKey: 'pluginA#session',
+      ),
+    );
+    expect(cleared.status, 403);
+    expect(sawCookie.last, isEmpty);
   });
 
   test('不安全重定向与超过上限的重定向被宿主会话拒绝', () async {

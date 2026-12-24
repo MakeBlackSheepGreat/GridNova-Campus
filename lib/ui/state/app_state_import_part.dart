@@ -45,6 +45,7 @@ extension AppStateImportPart on AppState {
     final MergeReport report;
     try {
       report = repo.merge(bundle, sourceId: sourceId);
+      doc.lastSuccessfulSyncAt = DateTime.now();
       notifyStateChanged();
       await _vault?.save();
     } catch (_) {

@@ -9,7 +9,9 @@ import 'package:provider/provider.dart';
 
 import '../data/models.dart';
 import '../plugins/marketplace/plugin_store_service.dart';
+import '../plugins/runtime/declarative_import.dart';
 import '../plugins/runtime/declarative_page.dart';
+import '../plugins/runtime/declarative_runner.dart';
 import '../plugins/runtime/declarative_views.dart';
 import '../plugins/runtime/external_plugin.dart';
 import '../plugins/runtime/host_broker.dart';
@@ -93,14 +95,24 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       }
       if (page == null) throw StateError('page missing');
       if (!mounted) return;
+      final baseData = <String, Object?>{
+        if (plugin.manifest.permissions.any(
+          (p) => p.capability == PluginCapability.dataRead,
+        ))
+          ...buildPluginDataSnapshot(appState),
+        'syncBusy': false,
+        'hasSyncResult': false,
+        'syncResultSummary': '',
+        'syncResultChanges': '',
+        'syncResultStatus': '',
+        'syncResultNeedsLogin': false,
+        'syncResultOffline': false,
+        ...appState.pluginHostContext(plugin.manifest.id),
+      };
       setState(() {
         _plugin = plugin;
         _page = page;
-        if (plugin.manifest.permissions.any(
-          (p) => p.capability == PluginCapability.dataRead,
-        )) {
-          _data = buildPluginDataSnapshot(appState);
-        }
+        _data = baseData;
         _loading = false;
       });
     } catch (_) {
@@ -116,6 +128,9 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
   String _friendly(Object error) {
     if (error is PluginFailure) {
       if (error.code == 'FLOW_ASSERTION_FAILED') return error.message;
+      return '${error.code}：${error.message}';
+    }
+    if (error is DeclarativeImportException) {
       return '${error.code}：${error.message}';
     }
     return '页面动作未能完成，请稍后重试';
@@ -189,7 +204,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       }
       setState(() {
         _page = target;
-        _data = {..._data, ...seed};
+        _data = {..._data, ..._seedForPage(seed)};
       });
       return true;
     }
@@ -205,6 +220,19 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     try {
       final grant = await _ensureGrant(plugin);
       if (grant == null) return false;
+      final hostBefore = appState.pluginHostContext(plugin.manifest.id);
+      if (mounted) {
+        setState(() {
+          _data = {..._data, ...hostBefore, 'syncBusy': true};
+        });
+      }
+      final safeSeed = _seedForPage(seed);
+      final initialVars = <String, Object?>{
+        ..._data,
+        ...seed,
+        ...hostBefore,
+        'syncBusy': true,
+      };
       final transport = _transport ??= widget.pluginOverride != null
           ? (() {
               _ownsTransport = true;
@@ -227,6 +255,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
           grants: {plugin.manifest.id: grant},
           storage: storage,
           calendar: _AppStateCalendarBridge(appState),
+          session: _AppStateSessionBridge(appState),
         ),
         prompts: (fields) async {
           final values = await showPluginPromptDialog(context, fields);
@@ -237,24 +266,321 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         },
         captcha: (challenge) => showPluginCaptchaDialog(context, challenge),
         maxRequests: 16,
-        initialVars: {..._data, ...seed},
+        initialVars: initialVars,
       );
       if (!mounted) return false;
-      final refreshed = buildPluginDataSnapshot(appState);
-      setState(() => _data = {..._data, ...refreshed, ...seed, ...outputs});
-      succeeded = true;
-      final onLoad = page.onLoad;
-      if (onLoad != null && onLoad.isNotEmpty && onLoad != action) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _runAction(onLoad);
-        });
+      final hasDataRead = plugin.manifest.permissions.any(
+        (p) => p.capability == PluginCapability.dataRead,
+      );
+      final isWriteback = outputs['writeback'] == true;
+      var writebackCommitted = false;
+      Map<String, Object?> resultFields = const {};
+      if (isWriteback) {
+        if (!grant.capabilities.contains(PluginCapability.dataWrite)) {
+          const denied = PluginFailure(
+            'PERMISSION_DENIED',
+            '插件未获 data.write 授权',
+          );
+          final hostAfter = appState.pluginHostContext(plugin.manifest.id);
+          if (mounted) {
+            setState(() {
+              _data = {
+                ..._data,
+                ...safeSeed,
+                ...outputs,
+                ...hostAfter,
+                ..._writebackFailureFields(denied),
+                'syncBusy': false,
+              };
+            });
+            _showMessage(_friendly(denied));
+          }
+          return false;
+        }
+        final transaction = DeclarativeWritebackTransaction(state: appState);
+        final DeclarativeWritebackPreview preview;
+        try {
+          preview = await transaction.preview(
+            pluginId: plugin.manifest.id,
+            outputs: outputs,
+          );
+        } catch (error) {
+          resultFields = _writebackFailureFields(error);
+          if (mounted) {
+            final hostAfter = appState.pluginHostContext(plugin.manifest.id);
+            setState(() {
+              _data = {
+                ..._data,
+                ...safeSeed,
+                ...outputs,
+                ...hostAfter,
+                ...resultFields,
+                'syncBusy': false,
+              };
+            });
+            _showMessage(_friendly(error));
+          }
+          return false;
+        }
+        if (!mounted) return false;
+        final confirmed = await _confirmWriteback(plugin, preview);
+        if (!mounted) return false;
+        if (confirmed != true) {
+          transaction.discard();
+          resultFields = _writebackCancelledFields();
+        } else {
+          try {
+            final saved = await transaction.commit(preview, confirmed: true);
+            resultFields = _writebackSuccessFields(saved);
+            writebackCommitted = true;
+          } catch (error) {
+            resultFields = _writebackFailureFields(error);
+            if (mounted) _showMessage(_friendly(error));
+          }
+        }
+      }
+      if (!mounted) return false;
+      final refreshed = hasDataRead
+          ? buildPluginDataSnapshot(appState)
+          : const <String, Object?>{};
+      final hostAfter = appState.pluginHostContext(plugin.manifest.id);
+      setState(() {
+        _data = isWriteback
+            ? {
+                ..._data,
+                ...outputs,
+                ...safeSeed,
+                ...refreshed,
+                ...hostAfter,
+                ...resultFields,
+                'syncBusy': false,
+              }
+            : {
+                ..._data,
+                ...refreshed,
+                ...safeSeed,
+                ...outputs,
+                ...hostAfter,
+                'syncBusy': false,
+              };
+      });
+      succeeded = isWriteback ? writebackCommitted : true;
+      if (succeeded) {
+        final nextAction = _selectFollowUpAction(outputs, appState, page);
+        final onLoad = page.onLoad;
+        final followUp =
+            nextAction ??
+            (onLoad != null && onLoad.isNotEmpty && onLoad != action
+                ? onLoad
+                : null);
+        if (followUp != null && followUp != action) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _runAction(followUp);
+          });
+        }
       }
     } catch (error) {
       if (mounted) _showMessage(_friendly(error));
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          if (_data['syncBusy'] == true) {
+            _data = {..._data, 'syncBusy': false};
+          }
+        });
+      }
     }
     return succeeded;
+  }
+
+  String? _selectFollowUpAction(
+    Map<String, Object?> outputs,
+    AppState appState,
+    PageDefinition page,
+  ) {
+    final recommended =
+        appState.pluginHostContext(_plugin!.manifest.id)['recommendedFull'] ==
+        true;
+    String? nonEmpty(Object? value) {
+      if (value is! String) return null;
+      final trimmed = value.trim();
+      return trimmed.isEmpty ? null : trimmed;
+    }
+
+    final fallback = nonEmpty(outputs['afterLoginAction']);
+    final selected = recommended
+        ? (nonEmpty(outputs['afterLoginFullAction']) ?? fallback)
+        : (nonEmpty(outputs['afterLoginWeeklyAction']) ?? fallback);
+    if (selected == null || !page.actions.containsKey(selected)) return null;
+    return selected;
+  }
+
+  Future<bool?> _confirmWriteback(
+    ExternalPlugin plugin,
+    DeclarativeWritebackPreview preview,
+  ) {
+    final writeback = preview.writeback;
+    return showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('确认写回同步结果？'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('插件：${plugin.manifest.name}'),
+              const SizedBox(height: 8),
+              Text(
+                '课程 +${writeback.addedCourses} · 时段 +${writeback.addedSessions}',
+              ),
+              Text(
+                '成绩 +${writeback.addedGrades} · 考试 +${writeback.addedExams} · 更新 ${writeback.updated}',
+              ),
+              const SizedBox(height: 10),
+              const Text('确认后才会写入本机保险库；取消不会修改现有数据。'),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('确认写回'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Map<String, Object?> _writebackSuccessFields(
+    DeclarativeWritebackResult saved,
+  ) => {
+    'syncBusy': false,
+    'hasSyncResult': true,
+    'syncResultStatus': 'success',
+    'syncResultSummary':
+        '已写回：课程 +${saved.addedCourses}，时段 +${saved.addedSessions}，'
+        '成绩 +${saved.addedGrades}，考试 +${saved.addedExams}，更新 ${saved.updated}',
+    'syncResultChanges':
+        '课程 +${saved.addedCourses} · 时段 +${saved.addedSessions} · '
+        '成绩 +${saved.addedGrades} · 考试 +${saved.addedExams} · 更新 ${saved.updated}',
+    'syncResultNeedsLogin': false,
+    'syncResultOffline': false,
+  };
+
+  Map<String, Object?> _writebackCancelledFields() => const {
+    'syncBusy': false,
+    'hasSyncResult': true,
+    'syncResultStatus': 'cancelled',
+    'syncResultSummary': '已取消写回',
+    'syncResultChanges': '',
+    'syncResultNeedsLogin': false,
+    'syncResultOffline': false,
+  };
+
+  Map<String, Object?> _writebackFailureFields(Object error) => {
+    'syncBusy': false,
+    'hasSyncResult': true,
+    'syncResultStatus': 'failed',
+    'syncResultSummary': '写回失败：${_friendly(error)}',
+    'syncResultChanges': '',
+    'syncResultNeedsLogin': _isLoginError(error),
+    'syncResultOffline': _isOfflineError(error),
+  };
+
+  bool _isLoginError(Object error) {
+    if (error is! PluginFailure || error.code != 'FLOW_HTTP_STATUS') {
+      return false;
+    }
+    final match = RegExp(r'返回状态\s+(401|403)').firstMatch(error.message);
+    return match != null;
+  }
+
+  bool _isOfflineError(Object error) {
+    if (error is! PluginFailure) return false;
+    return const {
+      'SESSION_TRANSPORT_NETWORK',
+      'SESSION_TRANSPORT_TIMEOUT',
+      'SESSION_TRANSPORT_TLS',
+      'SESSION_TRANSPORT_HTTP',
+    }.contains(error.code);
+  }
+
+  Map<String, Object?> _seedForPage(Map<String, Object?> seed) {
+    final out = <String, Object?>{};
+    for (final entry in seed.entries) {
+      if (_isSensitiveSeedKey(entry.key) || _isReservedHostKey(entry.key)) {
+        continue;
+      }
+      out[entry.key] = entry.value;
+    }
+    return out;
+  }
+
+  bool _isSensitiveSeedKey(String key) {
+    final normalized = key.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    if (normalized.isEmpty) return true;
+    const tokens = [
+      'phone',
+      'mobile',
+      'otp',
+      'captcha',
+      'password',
+      'passwd',
+      'pwd',
+      'secret',
+      'token',
+      'cookie',
+      'authorization',
+      'dynamiccode',
+      'smscode',
+      'verificationcode',
+      'authcode',
+      'logincode',
+      'username',
+      'account',
+      'credential',
+    ];
+    if (tokens.any(normalized.contains)) return true;
+    return const {'code', 'verifycode', 'validcode'}.contains(normalized);
+  }
+
+  bool _isReservedHostKey(String key) {
+    final normalized = key.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    return const {
+      'authstate',
+      'authphonemasked',
+      'authlastattext',
+      'authlastatiso',
+      'needsreauth',
+      'authenticated',
+      'activesemesterid',
+      'activesemestername',
+      'activesemesterstartdate',
+      'activesemestertotalweeks',
+      'recommendedfull',
+      'hassuccessfulsync',
+      'lastsuccessfulsynctext',
+      'lastsuccessfulsyncat',
+      'syncbusy',
+      'hassyncresult',
+      'syncresultsummary',
+      'syncresultchanges',
+      'syncresultstatus',
+      'syncresultneedslogin',
+      'syncresultoffline',
+      'writeback',
+      'semesters',
+      'courses',
+      'sessions',
+      'grades',
+      'exams',
+    }.contains(normalized);
   }
 
   void _showMessage(String text) {
@@ -299,6 +625,24 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       ],
     );
   }
+}
+
+class _AppStateSessionBridge implements HostSessionBridge {
+  _AppStateSessionBridge(this.state);
+
+  final AppState state;
+
+  @override
+  Map<String, Object?> fieldsFor(String pluginId) =>
+      state.pluginSessionFields(pluginId);
+
+  @override
+  Map<String, Object?> activate(String pluginId, String identifier) =>
+      state.activatePluginSession(pluginId, identifier);
+
+  @override
+  Future<Map<String, Object?>> logout(String pluginId) =>
+      state.logoutPluginSession(pluginId);
 }
 
 class _AppStateCalendarBridge implements HostCalendarBridge {

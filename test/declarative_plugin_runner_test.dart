@@ -61,6 +61,7 @@ ExternalPlugin _plugin() {
         'capability': 'network.request',
         'origins': ['https://school.example'],
       },
+      {'capability': 'data.write', 'origins': <Object?>[]},
     ],
     'dependencies': [],
     'entry': {'flows': 'f.json', 'views': 'v.json'},
@@ -298,5 +299,36 @@ void main() {
     expect(doc.sessions.single.weeks, {2, 4});
     expect(doc.semesters.any((s) => s.id == '2026-2027-1'), isTrue);
     expect(runner.pending, isNull);
+  });
+
+  test('未获 data.write 授权时确认提交被拒绝且不写入数据', () async {
+    final plugin = _plugin();
+    final runner = DeclarativePluginRunner(
+      plugin: plugin,
+      state: state,
+      transport: _RunnerTransport(),
+      grant: PluginGrant.fromApproved(
+        PluginCapability.networkRequest,
+        ['https://school.example'],
+      ),
+      prompts: (fields) async => {
+        'semesterId': '2026-2027-1',
+        'semesterName': '2026-2027 第一学期',
+        'semesterStart': '2026-08-31',
+      },
+      captcha: (_) async => 'Ab12',
+    );
+    final preview = await runner.run();
+    await expectLater(
+      runner.commit(preview, confirmed: true),
+      throwsA(
+        isA<DeclarativeImportException>().having(
+          (error) => error.code,
+          'code',
+          'PERMISSION_DENIED',
+        ),
+      ),
+    );
+    expect(state.repository!.document.courses, isEmpty);
   });
 }

@@ -46,6 +46,9 @@ class _DeclarativePageState extends State<DeclarativePage> {
   final Map<String, int> _groupedDimensions = {};
   final Map<String, String?> _groupedFilters = {};
   final Map<String, bool> _groupedExpanded = {};
+  final ValueNotifier<Map<String, Object?>> _pageData = ValueNotifier(
+    const <String, Object?>{},
+  );
   Timer? _tickTimer;
   bool _tickerEnabled = false;
 
@@ -58,12 +61,14 @@ class _DeclarativePageState extends State<DeclarativePage> {
     for (final controller in _queryControllers.values) {
       controller.dispose();
     }
+    _pageData.dispose();
     super.dispose();
   }
 
   @override
   void initState() {
     super.initState();
+    _pageData.value = widget.data;
   }
 
   @override
@@ -79,6 +84,13 @@ class _DeclarativePageState extends State<DeclarativePage> {
   @override
   void didUpdateWidget(covariant DeclarativePage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.data, widget.data)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (identical(_pageData.value, widget.data)) return;
+        _pageData.value = widget.data;
+      });
+    }
     if (oldWidget.definition != widget.definition) {
       if (_tickerEnabled) _scheduleOnLoad();
       _resetTickTimer();
@@ -179,6 +191,31 @@ class _DeclarativePageState extends State<DeclarativePage> {
     return ref.resolve(row);
   }
 
+  bool _resolveBoolField(
+    String? field,
+    Map<String, Object?>? row, {
+    required bool fallback,
+  }) {
+    if (field == null) return fallback;
+    final raw = row != null && row[field] != null
+        ? row[field]
+        : widget.data[field];
+    return _v2Bool(raw, fallback: fallback);
+  }
+
+  String _resolveToneField(
+    String? field,
+    String fallback,
+    Map<String, Object?>? row,
+  ) {
+    if (field == null) return fallback;
+    final raw = row != null && row[field] != null
+        ? row[field]
+        : widget.data[field];
+    final value = raw?.toString() ?? '';
+    return _v2ValidTones.contains(value) ? value : fallback;
+  }
+
   Future<void> _openV2Dialog(V2DialogSpec spec, [Map<String, Object?>? row]) {
     final extraSeed = <String, Object?>{
       for (final entry in spec.seed.entries)
@@ -276,6 +313,25 @@ class _DeclarativePageState extends State<DeclarativePage> {
           ),
         );
       },
+    );
+  }
+
+  Future<void> _openV2FormSheet(
+    V2FormSheetSpec spec, [
+    Map<String, Object?>? row,
+  ]) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _V2FormSheetHost(
+        spec: spec,
+        row: row,
+        dataNotifier: _pageData,
+        onAction: widget.onAction,
+        onSeededAction: widget.onSeededAction,
+        onSeededActionChecked: widget.onSeededActionChecked,
+      ),
     );
   }
 
@@ -700,7 +756,8 @@ class _DeclarativePageState extends State<DeclarativePage> {
     if (node is V2PanelSpec) {
       final scheme = Theme.of(context).colorScheme;
       final dark = Theme.of(context).brightness == Brightness.dark;
-      final (Color fill, Color border) = switch (node.tone) {
+      final tone = _resolveToneField(node.toneField, node.tone, row);
+      final (Color fill, Color border) = switch (tone) {
         'warm' =>
           dark
               ? (const Color(0xFF2A2114), const Color(0xFF7A5B2A))
@@ -739,6 +796,25 @@ class _DeclarativePageState extends State<DeclarativePage> {
           scheme.outline.withValues(alpha: 0.22),
         ),
       };
+      final gradient = node.gradient
+          ? LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: _v2PanelGradient(scheme, dark, tone),
+            )
+          : null;
+      final borderTone = _resolveToneField(node.borderToneField, '', row);
+      final borderColor =
+          borderTone.isEmpty ||
+              borderTone == 'card' ||
+              borderTone == 'surface' ||
+              borderTone == 'neutral'
+          ? border
+          : _v2ToneColor(
+              context,
+              borderTone,
+              text: true,
+            ).withValues(alpha: dark ? 0.45 : 0.26);
       return Container(
         padding: EdgeInsets.fromLTRB(
           node.paddingLeft ?? node.padding,
@@ -747,9 +823,10 @@ class _DeclarativePageState extends State<DeclarativePage> {
           node.padding,
         ),
         decoration: BoxDecoration(
-          color: fill,
+          color: gradient == null ? fill : null,
+          gradient: gradient,
           borderRadius: BorderRadius.circular(node.radius),
-          border: Border.all(color: border),
+          border: Border.all(color: borderColor),
         ),
         child: _gapColumn([
           for (final child in node.children) _build(child, row),
@@ -1217,6 +1294,54 @@ class _DeclarativePageState extends State<DeclarativePage> {
         ),
       );
     }
+    if (node is V2FormSheetSpec) {
+      final scheme = Theme.of(context).colorScheme;
+      final label = _resolve(node.label, row);
+      var iconName = node.icon;
+      if (node.iconField != null) {
+        final raw = row != null && row[node.iconField!] != null
+            ? row[node.iconField!]
+            : widget.data[node.iconField!];
+        final value = raw?.toString().trim() ?? '';
+        if (value.isNotEmpty) iconName = value;
+      }
+      void onTap() => _openV2FormSheet(node, row);
+      final outlined = node.tone == 'surface' || node.tone == 'neutral';
+      if (outlined) {
+        final style = OutlinedButton.styleFrom(minimumSize: const Size(0, 44));
+        if (iconName == null) {
+          return OutlinedButton(
+            onPressed: onTap,
+            style: style,
+            child: Text(label),
+          );
+        }
+        return OutlinedButton.icon(
+          onPressed: onTap,
+          style: style,
+          icon: Icon(_v2IconData(iconName), size: 17),
+          label: Text(label),
+        );
+      }
+      final color = _toneColor(context, node.tone, text: true);
+      final foreground = node.tone == 'accent' || node.tone == 'primary'
+          ? scheme.onPrimary
+          : Colors.white;
+      final style = FilledButton.styleFrom(
+        backgroundColor: color,
+        foregroundColor: foreground,
+        minimumSize: const Size(0, 44),
+      );
+      if (iconName == null) {
+        return FilledButton(onPressed: onTap, style: style, child: Text(label));
+      }
+      return FilledButton.icon(
+        onPressed: onTap,
+        style: style,
+        icon: Icon(_v2IconData(iconName), size: 17),
+        label: Text(label),
+      );
+    }
     if (node is V2SheetSpec) {
       if (node.variant == 'row') {
         final scheme = Theme.of(context).colorScheme;
@@ -1365,6 +1490,116 @@ class _DeclarativePageState extends State<DeclarativePage> {
         ),
       );
     }
+    if (node is V2SwitchRowSpec) {
+      final scheme = Theme.of(context).colorScheme;
+      final muted = scheme.onSurfaceVariant.withValues(alpha: 0.72);
+      final label = _resolve(node.label, row);
+      final subtitle = node.subtitle == null
+          ? ''
+          : _resolve(node.subtitle!, row);
+      final badge = node.badge == null ? '' : _resolve(node.badge!, row);
+      final value = node.valueField == null
+          ? node.value
+          : _resolveBoolField(node.valueField, row, fallback: node.value);
+      final enabled =
+          node.enabled &&
+          _resolveBoolField(node.enabledField, row, fallback: true);
+      final iconTone = _resolveToneField(
+        node.iconToneField,
+        node.iconTone,
+        row,
+      );
+      final badgeTone = _resolveToneField(
+        node.badgeToneField,
+        node.badgeTone,
+        row,
+      );
+      final iconColor = _toneColor(context, iconTone, text: true);
+      final badgeColor = _toneColor(context, badgeTone, text: true);
+      var iconName = node.icon;
+      if (node.iconField != null) {
+        final raw = row != null && row[node.iconField!] != null
+            ? row[node.iconField!]
+            : widget.data[node.iconField!];
+        final value = raw?.toString().trim() ?? '';
+        if (value.isNotEmpty) iconName = value;
+      }
+      final canAct =
+          node.action.isNotEmpty &&
+          (widget.onAction != null || widget.onSeededAction != null);
+      void onChanged(bool next) {
+        final seed = <String, Object?>{
+          for (final entry in node.seed.entries)
+            entry.key: row != null && row[entry.value] != null
+                ? row[entry.value]
+                : widget.data[entry.value],
+          node.valueKey: next,
+        };
+        final seeded = widget.onSeededAction;
+        if (seeded != null) {
+          unawaited(seeded(node.action, seed));
+        } else {
+          widget.onAction?.call(node.action);
+        }
+      }
+
+      return Row(
+        children: [
+          if (iconName != null) ...[
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: iconColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: iconColor.withValues(alpha: 0.28)),
+              ),
+              alignment: Alignment.center,
+              child: Icon(_v2IconData(iconName), size: 18, color: iconColor),
+            ),
+            const SizedBox(width: 12),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 7,
+                  runSpacing: 3,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      label,
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
+                        height: 1.25,
+                      ),
+                    ),
+                    if (badge.isNotEmpty)
+                      _V2InlineBadge(label: badge, color: badgeColor),
+                  ],
+                ),
+                if (subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 10.5, color: muted),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Switch.adaptive(
+            value: value,
+            onChanged: enabled && canAct ? onChanged : null,
+          ),
+        ],
+      );
+    }
     if (node is V2ChipsSpec) {
       final color = _toneColor(context, node.tone, text: true);
       return Wrap(
@@ -1464,10 +1699,19 @@ class _DeclarativePageState extends State<DeclarativePage> {
       );
     }
     if (node is V2IconSpec) {
-      return Icon(
-        _v2IconData(node.name),
-        size: node.size,
-        color: _toneColor(context, node.tone, text: true),
+      final color = _toneColor(context, node.tone, text: true);
+      final icon = Icon(_v2IconData(node.name), size: node.size, color: color);
+      if (!node.boxed) return icon;
+      return Container(
+        width: 38,
+        height: 38,
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: color.withValues(alpha: 0.28)),
+        ),
+        alignment: Alignment.center,
+        child: icon,
       );
     }
     if (node is V2ParagraphsSpec) {
@@ -1680,10 +1924,12 @@ class _DeclarativePageState extends State<DeclarativePage> {
           if (node.label != null || node.trailing != null)
             const SizedBox(height: 8),
           ClipRRect(
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(
+              node.height == 8 ? 6 : node.height / 2,
+            ),
             child: LinearProgressIndicator(
               value: progressValue,
-              minHeight: 8,
+              minHeight: node.height,
               backgroundColor: scheme.onSurface.withValues(alpha: 0.10),
               color: color,
             ),
@@ -1692,7 +1938,8 @@ class _DeclarativePageState extends State<DeclarativePage> {
       );
     }
     if (node is V2BadgeSpec) {
-      final color = _toneColor(context, node.tone, text: true);
+      final tone = _resolveToneField(node.toneField, node.tone, row);
+      final color = _toneColor(context, tone, text: true);
       return Align(
         alignment: Alignment.centerLeft,
         child: Container(
@@ -1972,13 +2219,35 @@ class _DeclarativePageState extends State<DeclarativePage> {
     if (node is V2ButtonSpec) {
       final seeded = widget.onSeededAction;
       final canSeed = node.seed.isNotEmpty && seeded != null;
+      final loading =
+          node.loading ||
+          _resolveBoolField(node.loadingField, row, fallback: false);
       final enabled =
           node.enabled &&
+          _resolveBoolField(node.enabledField, row, fallback: true) &&
+          !_resolveBoolField(node.disabledField, row, fallback: false) &&
+          !loading &&
           node.action.isNotEmpty &&
           (widget.onAction != null || seeded != null);
       final scheme = Theme.of(context).colorScheme;
       final color = _toneColor(context, node.tone, text: true);
-      final child = Text(_resolve(node.label, row));
+      final outlined = node.tone == 'surface' || node.tone == 'neutral';
+      final foreground = node.tone == 'accent' || node.tone == 'primary'
+          ? scheme.onPrimary
+          : Colors.white;
+      final label = _resolve(node.label, row);
+      final leading = loading
+          ? SizedBox(
+              width: 15,
+              height: 15,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: outlined ? scheme.onSurfaceVariant : foreground,
+              ),
+            )
+          : node.icon == null
+          ? null
+          : Icon(_v2IconData(node.icon!), size: 17);
       final onTap = !enabled
           ? null
           : canSeed
@@ -1998,36 +2267,43 @@ class _DeclarativePageState extends State<DeclarativePage> {
                 seeded?.call(node.action, const {});
               }
             };
-      if (node.tone == 'surface' || node.tone == 'neutral') {
-        return OutlinedButton(onPressed: onTap, child: child);
+      final minimumSize = node.height == null ? null : Size(0, node.height!);
+      if (outlined) {
+        final style = OutlinedButton.styleFrom(minimumSize: minimumSize);
+        if (leading == null) {
+          return OutlinedButton(
+            onPressed: onTap,
+            style: style,
+            child: Text(label),
+          );
+        }
+        return OutlinedButton.icon(
+          onPressed: onTap,
+          style: style,
+          icon: leading,
+          label: Text(label),
+        );
       }
-      return FilledButton(
+      final style = FilledButton.styleFrom(
+        backgroundColor: color,
+        foregroundColor: foreground,
+        minimumSize: minimumSize,
+      );
+      if (leading == null) {
+        return FilledButton(onPressed: onTap, style: style, child: Text(label));
+      }
+      return FilledButton.icon(
         onPressed: onTap,
-        style: FilledButton.styleFrom(
-          backgroundColor: color,
-          foregroundColor: node.tone == 'accent'
-              ? scheme.onPrimary
-              : Colors.white,
-        ),
-        child: child,
+        style: style,
+        icon: leading,
+        label: Text(label),
       );
     }
     throw StateError('Unsupported view node');
   }
 
   Color _toneColor(BuildContext context, String tone, {bool text = false}) {
-    final scheme = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return switch (tone) {
-      'warm' => dark ? const Color(0xFFF2C27B) : const Color(0xFF9A6413),
-      'primary' || 'accent' => scheme.primary,
-      'success' => dark ? const Color(0xFF7ADFA8) : const Color(0xFF237A52),
-      'warning' => dark ? const Color(0xFFFFC46B) : const Color(0xFF9A6400),
-      'danger' => scheme.error,
-      'neutral' => scheme.onSurfaceVariant,
-      'muted' => scheme.onSurfaceVariant.withValues(alpha: 0.72),
-      _ => scheme.onSurface,
-    };
+    return _v2ToneColor(context, tone, text: text);
   }
 
   Widget _gapColumn(List<Widget> children, double gap) {
@@ -2051,6 +2327,64 @@ class _DeclarativePageState extends State<DeclarativePage> {
     }
     return out;
   }
+}
+
+bool _v2Bool(Object? raw, {bool fallback = false}) {
+  if (raw is bool) return raw;
+  if (raw is num) return raw != 0;
+  if (raw is String) {
+    final value = raw.trim().toLowerCase();
+    if (value == 'true' || value == '1') return true;
+    if (value == 'false' || value == '0' || value.isEmpty) return false;
+  }
+  return fallback;
+}
+
+const Set<String> _v2ValidTones = {
+  'surface',
+  'card',
+  'warm',
+  'primary',
+  'accent',
+  'success',
+  'warning',
+  'danger',
+  'neutral',
+  'muted',
+};
+
+Color _v2ToneColor(BuildContext context, String tone, {bool text = false}) {
+  final scheme = Theme.of(context).colorScheme;
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  return switch (tone) {
+    'warm' => dark ? const Color(0xFFF2C27B) : const Color(0xFF9A6413),
+    'primary' || 'accent' => scheme.primary,
+    'success' => dark ? const Color(0xFF7ADFA8) : const Color(0xFF237A52),
+    'warning' => dark ? const Color(0xFFFFC46B) : const Color(0xFF9A6400),
+    'danger' => scheme.error,
+    'neutral' => scheme.onSurfaceVariant,
+    'muted' => scheme.onSurfaceVariant.withValues(alpha: 0.72),
+    _ => scheme.onSurface,
+  };
+}
+
+List<Color> _v2PanelGradient(ColorScheme scheme, bool dark, String tone) {
+  if (tone == 'accent' || tone == 'primary') {
+    return [
+      Color.alphaBlend(
+        scheme.primaryContainer.withValues(alpha: dark ? 0.55 : 0.72),
+        scheme.surface,
+      ),
+      scheme.surfaceContainer,
+    ];
+  }
+  return [
+    Color.alphaBlend(
+      scheme.onSurface.withValues(alpha: dark ? 0.10 : 0.06),
+      scheme.surfaceContainerHighest,
+    ),
+    scheme.surfaceContainerLowest,
+  ];
 }
 
 double _barRatio(double value, double max) {
@@ -2248,6 +2582,560 @@ class _V2CalendarViewState extends State<_V2CalendarView> {
           children: cells,
         ),
       ],
+    );
+  }
+}
+
+class _V2FormSheetHost extends StatefulWidget {
+  const _V2FormSheetHost({
+    required this.spec,
+    required this.dataNotifier,
+    this.row,
+    this.onAction,
+    this.onSeededAction,
+    this.onSeededActionChecked,
+  });
+
+  final V2FormSheetSpec spec;
+  final Map<String, Object?>? row;
+  final ValueNotifier<Map<String, Object?>> dataNotifier;
+  final void Function(String action)? onAction;
+  final Future<void> Function(String action, Map<String, Object?> seed)?
+  onSeededAction;
+  final Future<bool> Function(String action, Map<String, Object?> seed)?
+  onSeededActionChecked;
+
+  @override
+  State<_V2FormSheetHost> createState() => _V2FormSheetHostState();
+}
+
+class _V2FormSheetHostState extends State<_V2FormSheetHost> {
+  late final Map<String, TextEditingController> _controllers;
+  final Map<String, Timer> _countdownTimers = {};
+  final Map<String, int> _countdownRemaining = {};
+  String? _runningAction;
+
+  @override
+  void initState() {
+    super.initState();
+    final pageData = widget.dataNotifier.value;
+    _controllers = {
+      for (final field in widget.spec.fields)
+        field.name: TextEditingController(
+          text: _resolveText(field.defaultValue, pageData),
+        ),
+    };
+  }
+
+  @override
+  void dispose() {
+    for (final timer in _countdownTimers.values) {
+      timer.cancel();
+    }
+    _countdownTimers.clear();
+    for (final controller in _controllers.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  void _startCountdown(V2FormActionSpec action) {
+    final seconds = action.countdownSeconds;
+    if (seconds == null || seconds <= 0) return;
+    _countdownTimers.remove(action.action)?.cancel();
+    setState(() => _countdownRemaining[action.action] = seconds);
+    _countdownTimers[action.action] = Timer.periodic(
+      const Duration(seconds: 1),
+      (timer) {
+        if (!mounted) {
+          timer.cancel();
+          return;
+        }
+        final remaining = (_countdownRemaining[action.action] ?? 1) - 1;
+        if (remaining <= 0) {
+          timer.cancel();
+          _countdownTimers.remove(action.action);
+          setState(() => _countdownRemaining.remove(action.action));
+        } else {
+          setState(() => _countdownRemaining[action.action] = remaining);
+        }
+      },
+    );
+  }
+
+  String _resolveText(ValueRef ref, Map<String, Object?> pageData) {
+    if (ref.literal != null) return ref.literal!;
+    if (ref.template != null) {
+      return ref.template!.replaceAllMapped(
+        RegExp(r'\{\{([a-zA-Z][a-zA-Z0-9_]*)\}\}'),
+        (match) {
+          final name = match[1]!;
+          final rowValue = widget.row?[name];
+          if (rowValue is String || rowValue is num || rowValue is bool) {
+            return rowValue.toString();
+          }
+          final pageValue = pageData[name];
+          return pageValue == null ? '' : pageValue.toString();
+        },
+      );
+    }
+    final field = ref.field;
+    if (field != null) {
+      if (widget.row != null && widget.row!.containsKey(field)) {
+        final value = widget.row![field];
+        if (value != null) return value.toString();
+      }
+      final pageValue = pageData[field];
+      if (pageValue != null) return pageValue.toString();
+    }
+    return '';
+  }
+
+  Object? _rawFor(String? field, Map<String, Object?> pageData) {
+    if (field == null) return null;
+    if (widget.row != null &&
+        widget.row!.containsKey(field) &&
+        widget.row![field] != null) {
+      return widget.row![field];
+    }
+    return pageData[field];
+  }
+
+  String _stringFor(String? field, Map<String, Object?> pageData) {
+    final value = _rawFor(field, pageData);
+    return value == null ? '' : value.toString();
+  }
+
+  bool _boolFor(
+    String? field,
+    Map<String, Object?> pageData, {
+    bool fallback = false,
+  }) {
+    if (field == null) return fallback;
+    return _v2Bool(_rawFor(field, pageData), fallback: fallback);
+  }
+
+  Map<String, Object?> _seedFor(
+    V2FormActionSpec action,
+    Map<String, Object?> pageData,
+  ) {
+    final seed = <String, Object?>{};
+    if (action.seedFields.isEmpty) {
+      for (final entry in _controllers.entries) {
+        seed[entry.key] = entry.value.text;
+      }
+      return seed;
+    }
+    for (final entry in action.seedFields.entries) {
+      final controller = _controllers[entry.value];
+      seed[entry.key] = controller == null
+          ? _rawFor(entry.value, pageData)
+          : controller.text;
+    }
+    return seed;
+  }
+
+  Future<void> _run(
+    V2FormActionSpec action,
+    Map<String, Object?> pageData,
+  ) async {
+    if (_runningAction != null) return;
+    final checked = widget.onSeededActionChecked;
+    final seeded = widget.onSeededAction;
+    final onAction = widget.onAction;
+    if (checked == null && seeded == null && onAction == null) return;
+    setState(() => _runningAction = action.action);
+    var ok = true;
+    try {
+      final seed = _seedFor(action, pageData);
+      if (checked != null) {
+        ok = await checked(action.action, seed);
+      } else if (seeded != null) {
+        await seeded(action.action, seed);
+      } else {
+        onAction?.call(action.action);
+      }
+    } catch (_) {
+      ok = false;
+    } finally {
+      if (mounted) setState(() => _runningAction = null);
+    }
+    if (!ok || !mounted) return;
+    _startCountdown(action);
+    if (action.closeOnSuccess) {
+      Navigator.of(context).pop();
+      return;
+    }
+    final closeField = action.closeOnSuccessField;
+    if (closeField != null) {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+      if (_boolFor(closeField, widget.dataNotifier.value)) {
+        Navigator.of(context).pop();
+      }
+    }
+  }
+
+  Widget _buildField(V2FormFieldSpec field, Color muted) {
+    final controller = _controllers[field.name]!;
+    final letterSpacing = switch (field.keyboard) {
+      'phone' => 1.5,
+      'otp' => 3.0,
+      _ => 0.0,
+    };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            field.label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: muted,
+            ),
+          ),
+          const SizedBox(height: 7),
+          TextField(
+            controller: controller,
+            enabled: _runningAction == null,
+            obscureText: field.secret,
+            keyboardType: switch (field.keyboard) {
+              'phone' => TextInputType.phone,
+              'number' || 'otp' => TextInputType.number,
+              _ => TextInputType.text,
+            },
+            maxLength: field.maxLength,
+            style: TextStyle(fontSize: 16, letterSpacing: letterSpacing),
+            decoration: InputDecoration(
+              hintText: field.hint.isEmpty ? null : field.hint,
+              counterText: '',
+              prefixIcon: field.prefixIcon == null
+                  ? null
+                  : Icon(
+                      _v2IconData(field.prefixIcon!),
+                      size: 18,
+                      color: muted,
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAction(
+    V2FormActionSpec action,
+    Map<String, Object?> pageData,
+    ColorScheme scheme,
+    Color muted,
+  ) {
+    final available =
+        widget.onAction != null ||
+        widget.onSeededAction != null ||
+        widget.onSeededActionChecked != null;
+    final enabledField = _boolFor(
+      action.enabledField,
+      pageData,
+      fallback: true,
+    );
+    final countdown = _countdownRemaining[action.action];
+    final counting = countdown != null && countdown > 0;
+    final loading =
+        _runningAction == action.action ||
+        _boolFor(action.loadingField, pageData);
+    final enabled =
+        available &&
+        _runningAction == null &&
+        enabledField &&
+        !loading &&
+        !counting;
+    final rawLabelField = _rawFor(action.labelField, pageData);
+    var label = '';
+    if (counting) {
+      label = (action.countdownLabel ?? '重新发送({{seconds}}s)').replaceAll(
+        '{{seconds}}',
+        countdown.toString(),
+      );
+    } else {
+      label = rawLabelField == null ? '' : rawLabelField.toString().trim();
+      if (label.isEmpty && action.label != null) {
+        label = _resolveText(action.label!, pageData);
+      }
+    }
+    final outlined = action.tone == 'surface' || action.tone == 'neutral';
+    final color = _v2ToneColor(context, action.tone, text: true);
+    final foreground = action.tone == 'accent' || action.tone == 'primary'
+        ? scheme.onPrimary
+        : Colors.white;
+    final leading = loading
+        ? SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: outlined ? scheme.onSurfaceVariant : foreground,
+            ),
+          )
+        : action.icon == null
+        ? null
+        : Icon(_v2IconData(action.icon!), size: 17);
+    final onPressed = enabled ? () => _run(action, pageData) : null;
+    if (outlined) {
+      final style = OutlinedButton.styleFrom(minimumSize: const Size(0, 48));
+      if (leading == null) {
+        return OutlinedButton(
+          onPressed: onPressed,
+          style: style,
+          child: Text(label),
+        );
+      }
+      return OutlinedButton.icon(
+        onPressed: onPressed,
+        style: style,
+        icon: leading,
+        label: Text(label),
+      );
+    }
+    final style = FilledButton.styleFrom(
+      backgroundColor: color,
+      foregroundColor: foreground,
+      minimumSize: const Size(0, 48),
+    );
+    if (leading == null) {
+      return FilledButton(
+        onPressed: onPressed,
+        style: style,
+        child: Text(label),
+      );
+    }
+    return FilledButton.icon(
+      onPressed: onPressed,
+      style: style,
+      icon: leading,
+      label: Text(label),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<Map<String, Object?>>(
+      valueListenable: widget.dataNotifier,
+      builder: (context, pageData, _) {
+        final spec = widget.spec;
+        final theme = Theme.of(context);
+        final scheme = theme.colorScheme;
+        final muted = scheme.onSurfaceVariant.withValues(alpha: 0.72);
+        final info = _stringFor(spec.infoTextField, pageData).trim();
+        final error = _stringFor(spec.errorTextField, pageData).trim();
+        final infoColor = _v2ToneColor(context, spec.infoTone, text: true);
+        final errorColor = _v2ToneColor(context, spec.errorTone, text: true);
+        final progressRaw = _rawFor(spec.progressField, pageData);
+        var showProgress = false;
+        double? progressValue;
+        final parsedProgress = progressRaw is num
+            ? progressRaw.toDouble()
+            : progressRaw is String
+            ? double.tryParse(progressRaw.trim())
+            : null;
+        if (parsedProgress != null && parsedProgress.isFinite) {
+          showProgress = true;
+          progressValue = parsedProgress <= 0
+              ? null
+              : parsedProgress.clamp(0, 1).toDouble();
+        }
+        final progressText = _stringFor(
+          spec.progressTextField,
+          pageData,
+        ).trim();
+        final footer = spec.footerText == null
+            ? ''
+            : _resolveText(spec.footerText!, pageData).trim();
+        final media = MediaQuery.of(context);
+        final maxHeight =
+            (media.size.height -
+                    media.padding.top -
+                    media.viewInsets.bottom -
+                    24)
+                .clamp(160.0, double.infinity)
+                .toDouble();
+        return Padding(
+          padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: maxHeight),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHighest,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(22),
+                  ),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(22, 14, 22, 28),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Center(
+                          child: Container(
+                            width: 36,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: scheme.outline,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        Text(
+                          _resolveText(spec.title, pageData),
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (spec.subtitle != null) ...[
+                          const SizedBox(height: 5),
+                          Text(
+                            _resolveText(spec.subtitle!, pageData),
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              height: 1.6,
+                              color: muted,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 22),
+                        for (final field in spec.fields)
+                          _buildField(field, muted),
+                        if (info.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.check_circle_outline_rounded,
+                                  size: 14,
+                                  color: infoColor,
+                                ),
+                                const SizedBox(width: 7),
+                                Expanded(
+                                  child: Text(
+                                    info,
+                                    style: TextStyle(
+                                      color: infoColor,
+                                      fontSize: 11.5,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        if (error.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: errorColor.withValues(alpha: 0.10),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: errorColor.withValues(alpha: 0.26),
+                                ),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(
+                                    Icons.error_outline_rounded,
+                                    size: 14,
+                                    color: errorColor,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      error,
+                                      style: TextStyle(
+                                        color: errorColor,
+                                        fontSize: 12,
+                                        height: 1.5,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        if (showProgress)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(3),
+                                  child: LinearProgressIndicator(
+                                    value: progressValue,
+                                    minHeight: 3,
+                                    backgroundColor: scheme.surface,
+                                    color: _v2ToneColor(
+                                      context,
+                                      'accent',
+                                      text: true,
+                                    ),
+                                  ),
+                                ),
+                                if (progressText.isNotEmpty) ...[
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    progressText,
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      color: muted,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        for (var i = 0; i < spec.actions.length; i++) ...[
+                          if (i > 0) const SizedBox(height: 10),
+                          _buildAction(
+                            spec.actions[i],
+                            pageData,
+                            scheme,
+                            muted,
+                          ),
+                        ],
+                        if (footer.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          Text(
+                            footer,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              color: muted,
+                              height: 1.5,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -2533,6 +3421,12 @@ class _V2DialogHostState extends State<_V2DialogHost> {
         ),
         FilledButton(
           onPressed: _busy ? null : _run,
+          style: spec.tone == 'danger'
+              ? FilledButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.error,
+                  foregroundColor: Theme.of(context).colorScheme.onError,
+                )
+              : null,
           child: Text(spec.confirmLabel),
         ),
       ],
@@ -2544,12 +3438,17 @@ IconData _v2IconData(String name) => switch (name) {
   'apps' => Icons.apps_outlined,
   'autoAwesome' => Icons.auto_awesome_outlined,
   'call' || 'callOutlined' => Icons.call_outlined,
+  'checkCircle' => Icons.check_circle_outline_rounded,
   'chevronRight' => Icons.chevron_right_rounded,
   'close' => Icons.close_rounded,
+  'cloudDownload' => Icons.cloud_download_outlined,
+  'compareArrows' => Icons.compare_arrows_rounded,
   'description' => Icons.description_outlined,
   'descriptionOutlined' => Icons.description_outlined,
   'directionsBus' || 'directionsBusOutlined' => Icons.directions_bus_outlined,
   'dragHandle' => Icons.drag_handle_rounded,
+  'edit' => Icons.edit_outlined,
+  'errorOutline' => Icons.error_outline_rounded,
   'event' => Icons.event_outlined,
   'eventNote' => Icons.event_note_outlined,
   'expandMore' => Icons.expand_more_rounded,
@@ -2557,23 +3456,33 @@ IconData _v2IconData(String name) => switch (name) {
   'historyEdu' => Icons.history_edu_outlined,
   'info' => Icons.info_outline_rounded,
   'link' => Icons.link_rounded,
+  'login' => Icons.login_rounded,
   'locationOn' || 'locationOnOutlined' => Icons.location_on_outlined,
   'localHospital' => Icons.local_hospital_outlined,
   'localPhone' => Icons.local_phone_outlined,
+  'logout' => Icons.logout_rounded,
   'menuBook' => Icons.menu_book_outlined,
   'openInNew' => Icons.open_in_new_rounded,
+  'password' => Icons.password_rounded,
+  'personOff' => Icons.person_off_outlined,
   'phone' => Icons.phone_outlined,
+  'phoneAndroid' => Icons.phone_android_rounded,
   'place' => Icons.place_outlined,
   'pushPin' => Icons.push_pin,
   'pushPinOutlined' => Icons.push_pin_outlined,
+  'refresh' => Icons.refresh_rounded,
   'schedule' => Icons.schedule_outlined,
   'school' => Icons.school_outlined,
   'science' => Icons.science_outlined,
   'search' => Icons.search_rounded,
+  'sms' => Icons.sms_outlined,
   'tune' => Icons.tune_rounded,
+  'verifiedUser' => Icons.verified_user_rounded,
   'visibility' => Icons.visibility_outlined,
   'visibilityOff' => Icons.visibility_off_outlined,
+  'warningAmber' => Icons.warning_amber_rounded,
   'wifiOff' => Icons.wifi_off_rounded,
+  'wifiTethering' => Icons.wifi_tethering_rounded,
   _ => Icons.circle_outlined,
 };
 

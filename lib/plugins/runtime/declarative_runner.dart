@@ -2,6 +2,8 @@
 /// 用户显式确认后事务式写回。插件代码不直接持有 AppState 或 Vault。
 library;
 
+import 'dart:convert';
+
 import '../../ui/state/app_state.dart';
 import 'declarative_flow.dart';
 import 'declarative_import.dart';
@@ -22,6 +24,109 @@ class DeclarativeRunPreview {
   final Map<String, Object?> outputs;
   final DeclarativeWritebackResult writeback;
   bool get isEmpty => writeback.totalAdded == 0 && writeback.updated == 0;
+}
+
+/// 供声明式页面 action 复用的事务式写回：先 dryRun 预览，确认后才提交。
+class DeclarativeWritebackPreview {
+  DeclarativeWritebackPreview._({
+    required this.pluginId,
+    required this.outputs,
+    required this.writeback,
+    required this.stateStamp,
+    required this.sessionStamp,
+  });
+  final String pluginId;
+  final Map<String, Object?> outputs;
+  final DeclarativeWritebackResult writeback;
+  final String stateStamp;
+  final String sessionStamp;
+}
+
+class DeclarativeWritebackTransaction {
+  DeclarativeWritebackTransaction({required this.state});
+
+  final AppState state;
+  DeclarativeWritebackPreview? _pending;
+
+  DeclarativeWritebackPreview? get pending => _pending;
+
+  Future<DeclarativeWritebackPreview> preview({
+    required String pluginId,
+    required Map<String, Object?> outputs,
+  }) async {
+    final stateStamp = _documentStamp();
+    final sessionStamp = _sessionStamp(pluginId);
+    final result = await state.applyDeclarativeImport(
+      sourceId: pluginId,
+      outputs: outputs,
+      dryRun: true,
+    );
+    if (_documentStamp() != stateStamp ||
+        _sessionStamp(pluginId) != sessionStamp) {
+      throw const DeclarativeImportException(
+        'WRITEBACK_PREVIEW_STALE',
+        '预览期间本地数据或登录状态已变化，请重新运行并确认',
+      );
+    }
+    final preview = DeclarativeWritebackPreview._(
+      pluginId: pluginId,
+      outputs: Map<String, Object?>.unmodifiable(outputs),
+      writeback: result,
+      stateStamp: stateStamp,
+      sessionStamp: sessionStamp,
+    );
+    _pending = preview;
+    return preview;
+  }
+
+  Future<DeclarativeWritebackResult> commit(
+    DeclarativeWritebackPreview preview, {
+    required bool confirmed,
+  }) async {
+    if (!confirmed) {
+      throw const DeclarativeImportException(
+        'WRITEBACK_CONFIRMATION_REQUIRED',
+        '写回数据须由用户显式确认',
+      );
+    }
+    if (!identical(preview, _pending)) {
+      throw const DeclarativeImportException(
+        'WRITEBACK_PREVIEW_STALE',
+        '写回预览已过期或被新的运行替换，请重新运行并确认',
+      );
+    }
+    if (_sessionStamp(preview.pluginId) != preview.sessionStamp) {
+      throw const DeclarativeImportException(
+        'WRITEBACK_ACCOUNT_CHANGED',
+        '确认前登录账号或会话状态已变化，已取消写回，请重新同步',
+      );
+    }
+    if (_documentStamp() != preview.stateStamp) {
+      throw const DeclarativeImportException(
+        'WRITEBACK_PREVIEW_STALE',
+        '本地数据在预览后发生变化，请重新运行并确认',
+      );
+    }
+    final result = await state.applyDeclarativeImport(
+      sourceId: preview.pluginId,
+      outputs: preview.outputs,
+      dryRun: false,
+    );
+    _pending = null;
+    return result;
+  }
+
+  void discard() {
+    _pending = null;
+  }
+
+  String _documentStamp() {
+    final doc = state.repository?.document;
+    return doc == null ? 'no-vault' : jsonEncode(doc.toJson());
+  }
+
+  String _sessionStamp(String pluginId) =>
+      jsonEncode(state.pluginSessionFields(pluginId));
 }
 
 class DeclarativePluginRunner {
@@ -87,6 +192,12 @@ class DeclarativePluginRunner {
       throw const DeclarativeImportException(
         'WRITEBACK_CONFIRMATION_REQUIRED',
         '写回数据须由用户显式确认',
+      );
+    }
+    if (!grant.capabilities.contains(PluginCapability.dataWrite)) {
+      throw const DeclarativeImportException(
+        'PERMISSION_DENIED',
+        '插件未获 data.write 授权',
       );
     }
     if (!identical(preview, _pending) ||

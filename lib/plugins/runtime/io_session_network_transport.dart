@@ -296,7 +296,12 @@ class IoSessionNetworkTransport implements NetworkTransport {
     }
   }
 
+  void clearSession(String sessionKey) {
+    _jars.remove(sessionKey);
+  }
+
   void close() {
+    _jars.clear();
     if (_ownsClient) _client.close(force: true);
   }
 }

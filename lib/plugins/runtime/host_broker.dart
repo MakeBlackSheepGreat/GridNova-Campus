@@ -62,21 +62,31 @@ abstract interface class HostCalendarBridge {
   Future<bool> removeEvent(String id);
 }
 
+/// 宿主进程内插件认证会话桥：只保存脱敏标识与时间，不落盘。
+abstract interface class HostSessionBridge {
+  Map<String, Object?> fieldsFor(String pluginId);
+  Map<String, Object?> activate(String pluginId, String identifier);
+  Future<Map<String, Object?>> logout(String pluginId);
+}
+
 class HostBroker {
   HostBroker({
     required NetworkTransport transport,
     required Map<String, PluginGrant> grants,
     PluginStorage? storage,
     HostCalendarBridge? calendar,
+    HostSessionBridge? session,
   }) : _transport = transport,
        _grants = Map.unmodifiable(grants),
        _storage = storage,
-       _calendar = calendar;
+       _calendar = calendar,
+       _session = session;
 
   final NetworkTransport _transport;
   final Map<String, PluginGrant> _grants;
   final PluginStorage? _storage;
   final HostCalendarBridge? _calendar;
+  final HostSessionBridge? _session;
   final List<Map<String, Object?>> _trace = [];
 
   List<Map<String, Object?>> get trace => List.unmodifiable(_trace);
@@ -167,6 +177,39 @@ class HostBroker {
     final ok = await _calendar!.removeEvent(id);
     record('calendar_remove_event', {'ok': ok});
     return ok;
+  }
+
+  void _checkSession(String pluginId) {
+    final grant = _grants[pluginId];
+    if (grant == null ||
+        (!grant.capabilities.contains(PluginCapability.networkRequest) &&
+            !grant.capabilities.contains(PluginCapability.browserSession))) {
+      record('denied', {'code': 'PERMISSION_DENIED'});
+      throw const PluginFailure('PERMISSION_DENIED', '插件未获会话授权');
+    }
+    if (_session == null) {
+      throw const PluginFailure('HOST_SESSION_UNAVAILABLE', '宿主未提供会话能力');
+    }
+  }
+
+  Future<Map<String, Object?>> activateSession(
+    String pluginId,
+    String identifier,
+  ) async {
+    _checkSession(pluginId);
+    final fields = _session!.activate(pluginId, identifier);
+    record('session_activate', {
+      'authState': fields['authState'],
+      'authPhoneMasked': fields['authPhoneMasked'],
+    });
+    return fields;
+  }
+
+  Future<Map<String, Object?>> logoutSession(String pluginId) async {
+    _checkSession(pluginId);
+    final fields = await _session!.logout(pluginId);
+    record('session_logout', {'authState': fields['authState']});
+    return fields;
   }
 
   static const _blockedHeaders = {

@@ -265,6 +265,8 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
           'regex',
           'group',
           'default',
+          'map',
+          'offset',
         }, 'map_records.field');
         final rawPath = spec['path'];
         final rawValue = spec['value'];
@@ -343,6 +345,46 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
             group = rawGroup;
           }
         }
+        Map<String, Object?>? lookup;
+        if (spec.containsKey('map')) {
+          final rawMap = spec['map'];
+          if (rawMap is! Map || rawMap.isEmpty || rawMap.length > 256) {
+            throw const PluginFailure(
+              'FLOW_INVALID',
+              'map_records.field.map 须为 1..256 项对象',
+            );
+          }
+          final entries = <String, Object?>{};
+          for (final item in rawMap.entries) {
+            final key = item.key;
+            final value = item.value;
+            if (key is! String || key.isEmpty || key.length > 128) {
+              throw const PluginFailure(
+                'FLOW_INVALID',
+                'map_records.field.map 键无效',
+              );
+            }
+            if (value is Map || value is List) {
+              throw const PluginFailure(
+                'FLOW_INVALID',
+                'map_records.field.map 值须为标量',
+              );
+            }
+            entries[key] = value;
+          }
+          lookup = Map.unmodifiable(entries);
+        }
+        int? offset;
+        if (spec.containsKey('offset')) {
+          final rawOffset = spec['offset'];
+          if (rawOffset is! int || rawOffset < -10000 || rawOffset > 10000) {
+            throw const PluginFailure(
+              'FLOW_INVALID',
+              'map_records.field.offset 须为整数',
+            );
+          }
+          offset = rawOffset;
+        }
         fields[key] = _MapFieldSpec(
           path: path,
           valueTemplate: valueTemplate,
@@ -351,6 +393,8 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
           group: group,
           hasDefault: spec.containsKey('default'),
           defaultValue: spec['default'],
+          map: lookup,
+          offset: offset,
         );
       }
       return _MapRecordsStep(
@@ -925,6 +969,64 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
             ? null
             : _variableName(json, 'saveUpcomingAs', 'holiday_overview'),
       );
+    case 'map_value':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'values',
+        'saveAs',
+        'default',
+      }, 'map_value');
+      final input = _variableName(json, 'input', 'map_value');
+      final saveName = _variableName(json, 'saveAs', 'map_value');
+      final rawValues = json['values'];
+      if (rawValues is! Map || rawValues.isEmpty || rawValues.length > 256) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'map_value.values 须为 1..256 项对象',
+        );
+      }
+      final values = <String, Object?>{};
+      for (final entry in rawValues.entries) {
+        final key = entry.key;
+        if (key is! String || key.isEmpty || key.length > 128) {
+          throw const PluginFailure('FLOW_INVALID', 'map_value.values 键无效');
+        }
+        final value = entry.value;
+        if (value is Map || value is List) {
+          throw const PluginFailure('FLOW_INVALID', 'map_value.values 值须为标量');
+        }
+        values[key] = value;
+      }
+      final hasDefault = json.containsKey('default');
+      final defaultValue = json['default'];
+      if (hasDefault && (defaultValue is Map || defaultValue is List)) {
+        throw const PluginFailure('FLOW_INVALID', 'map_value.default 须为标量');
+      }
+      return _MapValueStep(
+        id,
+        input,
+        Map.unmodifiable(values),
+        saveName,
+        hasDefault: hasDefault,
+        defaultValue: defaultValue,
+      );
+    case 'session_activate':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'saveAs',
+      }, 'session_activate');
+      final input = _variableName(json, 'input', 'session_activate');
+      final saveName = json['saveAs'] == null
+          ? 'authPhoneMasked'
+          : _variableName(json, 'saveAs', 'session_activate');
+      return _SessionActivateStep(id, input, saveName);
+    case 'session_logout':
+      _flowKeys(json, const {'id', 'op'}, 'session_logout');
+      return _SessionLogoutStep(id);
     case 'storage_read':
       _flowKeys(json, const {
         'id',

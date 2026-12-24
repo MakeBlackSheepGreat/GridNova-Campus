@@ -216,6 +216,32 @@ class _HolidayOverviewStep extends _FlowStep {
   final String? saveUpcomingAs;
 }
 
+class _MapValueStep extends _FlowStep {
+  const _MapValueStep(
+    super.id,
+    this.input,
+    this.values,
+    this.saveAs, {
+    required this.hasDefault,
+    this.defaultValue,
+  });
+  final String input;
+  final Map<String, Object?> values;
+  final String saveAs;
+  final bool hasDefault;
+  final Object? defaultValue;
+}
+
+class _SessionActivateStep extends _FlowStep {
+  const _SessionActivateStep(super.id, this.input, this.saveAs);
+  final String input;
+  final String saveAs;
+}
+
+class _SessionLogoutStep extends _FlowStep {
+  const _SessionLogoutStep(super.id);
+}
+
 class _StorageReadStep extends _FlowStep {
   const _StorageReadStep(super.id, this.key, this.saveAs, this.defaultValue);
   final String key;
@@ -265,6 +291,8 @@ class _MapFieldSpec {
     this.group = 0,
     this.hasDefault = false,
     this.defaultValue,
+    this.map,
+    this.offset,
   });
   final String? path;
   final String? valueTemplate;
@@ -273,6 +301,8 @@ class _MapFieldSpec {
   final int group;
   final bool hasDefault;
   final Object? defaultValue;
+  final Map<String, Object?>? map;
+  final int? offset;
 }
 
 class _MapRecordsStep extends _FlowStep {

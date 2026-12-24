@@ -24,6 +24,9 @@ class V2PanelSpec extends ViewNode {
   const V2PanelSpec({
     required this.children,
     this.tone = 'surface',
+    this.toneField,
+    this.borderToneField,
+    this.gradient = false,
     this.padding = 16,
     this.paddingLeft,
     this.radius = 20,
@@ -31,6 +34,9 @@ class V2PanelSpec extends ViewNode {
   });
   final List<ViewNode> children;
   final String tone;
+  final String? toneField;
+  final String? borderToneField;
+  final bool gradient;
   final double padding;
   final double? paddingLeft;
   final double radius;
@@ -76,18 +82,25 @@ class V2ProgressSpec extends ViewNode {
     this.label,
     this.trailing,
     this.tone = 'accent',
+    this.height = 8,
   });
   final double value;
   final ValueRef? valueRef;
   final ValueRef? label;
   final ValueRef? trailing;
   final String tone;
+  final double height;
 }
 
 class V2BadgeSpec extends ViewNode {
-  const V2BadgeSpec({required this.label, this.tone = 'accent'});
+  const V2BadgeSpec({
+    required this.label,
+    this.tone = 'accent',
+    this.toneField,
+  });
   final ValueRef label;
   final String tone;
+  final String? toneField;
 }
 
 class V2DividerSpec extends ViewNode {
@@ -226,10 +239,16 @@ class V2LinkSpec extends ViewNode {
 }
 
 class V2IconSpec extends ViewNode {
-  const V2IconSpec({required this.name, this.size = 18, this.tone = 'neutral'});
+  const V2IconSpec({
+    required this.name,
+    this.size = 18,
+    this.tone = 'neutral',
+    this.boxed = false,
+  });
   final String name;
   final double size;
   final String tone;
+  final bool boxed;
 }
 
 class V2ParagraphsSpec extends ViewNode {
@@ -302,12 +321,24 @@ class V2ButtonSpec extends ViewNode {
     this.tone = 'accent',
     this.enabled = true,
     this.seed = const {},
+    this.icon,
+    this.enabledField,
+    this.disabledField,
+    this.loading = false,
+    this.loadingField,
+    this.height,
   });
   final ValueRef label;
   final String action;
   final String tone;
   final bool enabled;
   final Map<String, String> seed;
+  final String? icon;
+  final String? enabledField;
+  final String? disabledField;
+  final bool loading;
+  final String? loadingField;
+  final double? height;
 }
 
 class V2TapSpec extends ViewNode {
@@ -403,6 +434,128 @@ class V2ActionRowSpec extends ViewNode {
   final ValueRef? url;
   final String action;
   final String target;
+}
+
+class V2SwitchRowSpec extends ViewNode {
+  const V2SwitchRowSpec({
+    required this.label,
+    this.subtitle,
+    this.icon,
+    this.iconField,
+    this.iconTone = 'accent',
+    this.iconToneField,
+    this.badge,
+    this.badgeTone = 'neutral',
+    this.badgeToneField,
+    this.value = false,
+    this.valueField,
+    this.enabled = true,
+    this.enabledField,
+    this.action = '',
+    this.seed = const {},
+    this.valueKey = 'value',
+  });
+  final ValueRef label;
+  final ValueRef? subtitle;
+  final String? icon;
+  final String? iconField;
+  final String iconTone;
+  final String? iconToneField;
+  final ValueRef? badge;
+  final String badgeTone;
+  final String? badgeToneField;
+  final bool value;
+  final String? valueField;
+  final bool enabled;
+  final String? enabledField;
+  final String action;
+  final Map<String, String> seed;
+  final String valueKey;
+}
+
+class V2FormSheetSpec extends ViewNode {
+  const V2FormSheetSpec({
+    required this.label,
+    this.icon,
+    this.iconField,
+    this.tone = 'accent',
+    required this.title,
+    this.subtitle,
+    required this.fields,
+    required this.actions,
+    this.infoTextField,
+    this.infoTone = 'success',
+    this.errorTextField,
+    this.errorTone = 'danger',
+    this.progressField,
+    this.progressTextField,
+    this.footerText,
+  });
+  final ValueRef label;
+  final String? icon;
+  final String? iconField;
+  final String tone;
+  final ValueRef title;
+  final ValueRef? subtitle;
+  final List<V2FormFieldSpec> fields;
+  final List<V2FormActionSpec> actions;
+  final String? infoTextField;
+  final String infoTone;
+  final String? errorTextField;
+  final String errorTone;
+  final String? progressField;
+  final String? progressTextField;
+  final ValueRef? footerText;
+}
+
+class V2FormFieldSpec {
+  const V2FormFieldSpec({
+    required this.name,
+    required this.label,
+    required this.defaultValue,
+    this.keyboard = 'text',
+    this.maxLength,
+    this.secret = false,
+    this.prefixIcon,
+    this.hint = '',
+  });
+  final String name;
+  final String label;
+  final ValueRef defaultValue;
+  final String keyboard;
+  final int? maxLength;
+  final bool secret;
+  final String? prefixIcon;
+  final String hint;
+}
+
+class V2FormActionSpec {
+  const V2FormActionSpec({
+    this.label,
+    required this.action,
+    this.icon,
+    this.tone = 'accent',
+    this.enabledField,
+    this.loadingField,
+    this.labelField,
+    this.seedFields = const {},
+    this.closeOnSuccess = false,
+    this.closeOnSuccessField,
+    this.countdownSeconds,
+    this.countdownLabel,
+  });
+  final ValueRef? label;
+  final String action;
+  final String? icon;
+  final String tone;
+  final String? enabledField;
+  final String? loadingField;
+  final String? labelField;
+  final Map<String, String> seedFields;
+  final bool closeOnSuccess;
+  final String? closeOnSuccessField;
+  final int? countdownSeconds;
+  final String? countdownLabel;
 }
 
 class V2ChipsSpec extends ViewNode {
@@ -503,13 +656,18 @@ const Set<String> _v2IconNames = {
   'autoAwesome',
   'call',
   'callOutlined',
+  'checkCircle',
   'chevronRight',
   'close',
+  'cloudDownload',
+  'compareArrows',
   'description',
   'descriptionOutlined',
   'directionsBus',
   'directionsBusOutlined',
   'dragHandle',
+  'edit',
+  'errorOutline',
   'event',
   'eventNote',
   'expandMore',
@@ -517,24 +675,34 @@ const Set<String> _v2IconNames = {
   'historyEdu',
   'info',
   'link',
+  'login',
   'locationOn',
   'locationOnOutlined',
   'localHospital',
   'localPhone',
+  'logout',
   'menuBook',
   'openInNew',
+  'password',
+  'personOff',
   'phone',
+  'phoneAndroid',
   'place',
   'pushPin',
   'pushPinOutlined',
+  'refresh',
   'schedule',
   'school',
   'science',
   'search',
+  'sms',
   'tune',
+  'verifiedUser',
   'visibility',
   'visibilityOff',
+  'warningAmber',
   'wifiOff',
+  'wifiTethering',
 };
 
 double _number(Object? raw, String path, {double? min, double? max}) {
@@ -633,11 +801,18 @@ ViewNode _parseV2Node(
         'type',
         'children',
         'tone',
+        'toneField',
+        'borderToneField',
+        'gradient',
         'padding',
         'paddingLeft',
         'radius',
         'gap',
       }, path);
+      final rawGradient = node['gradient'] ?? false;
+      if (rawGradient is! bool) {
+        throw PluginFailure('VIEW_INVALID', '$path.gradient 须为布尔值');
+      }
       return V2PanelSpec(
         children: List.unmodifiable(
           _v2Children(
@@ -649,6 +824,13 @@ ViewNode _parseV2Node(
           ),
         ),
         tone: _tone(node['tone'], '$path.tone'),
+        toneField: node['toneField'] == null
+            ? null
+            : _identifier(node['toneField'], '$path.toneField'),
+        borderToneField: node['borderToneField'] == null
+            ? null
+            : _identifier(node['borderToneField'], '$path.borderToneField'),
+        gradient: rawGradient,
         padding: node['padding'] == null
             ? 16
             : _number(node['padding'], '$path.padding', min: 0, max: 32),
@@ -733,7 +915,14 @@ ViewNode _parseV2Node(
         tone: _tone(node['tone'], '$path.tone'),
       );
     case 'progress':
-      _keys(node, const {'type', 'value', 'label', 'trailing', 'tone'}, path);
+      _keys(node, const {
+        'type',
+        'value',
+        'label',
+        'trailing',
+        'tone',
+        'height',
+      }, path);
       final rawValue = node['value'];
       final double value;
       final ValueRef? valueRef;
@@ -754,12 +943,18 @@ ViewNode _parseV2Node(
           required: false,
         ),
         tone: _tone(node['tone'], '$path.tone'),
+        height: node['height'] == null
+            ? 8
+            : _number(node['height'], '$path.height', min: 1, max: 12),
       );
     case 'badge':
-      _keys(node, const {'type', 'label', 'tone'}, path);
+      _keys(node, const {'type', 'label', 'tone', 'toneField'}, path);
       return V2BadgeSpec(
         label: _valueRef(node['label'], '$path.label', required: true)!,
         tone: _tone(node['tone'], '$path.tone'),
+        toneField: node['toneField'] == null
+            ? null
+            : _identifier(node['toneField'], '$path.toneField'),
       );
     case 'divider':
       _keys(node, const {'type', 'indent', 'endIndent', 'thickness'}, path);
@@ -1069,6 +1264,356 @@ ViewNode _parseV2Node(
         action: action,
         target: target,
       );
+    case 'switchRow':
+      _keys(node, const {
+        'type',
+        'label',
+        'subtitle',
+        'icon',
+        'iconField',
+        'iconTone',
+        'iconToneField',
+        'badge',
+        'badgeTone',
+        'badgeToneField',
+        'value',
+        'valueField',
+        'enabled',
+        'enabledField',
+        'action',
+        'seed',
+        'valueKey',
+      }, path);
+      String? icon;
+      if (node['icon'] != null) {
+        icon = _textOr(node['icon'], '', '$path.icon');
+        if (!_v2IconNames.contains(icon)) {
+          throw PluginFailure('VIEW_INVALID', '$path.icon 无效');
+        }
+      }
+      final rawValue = node['value'] ?? false;
+      if (rawValue is! bool) {
+        throw PluginFailure('VIEW_INVALID', '$path.value 须为布尔值');
+      }
+      final rawEnabled = node['enabled'] ?? true;
+      if (rawEnabled is! bool) {
+        throw PluginFailure('VIEW_INVALID', '$path.enabled 须为布尔值');
+      }
+      final rawAction = node['action'];
+      final action = rawAction == null
+          ? ''
+          : _identifier(rawAction, '$path.action');
+      final seed = <String, String>{};
+      final rawSeed = node['seed'];
+      if (rawSeed != null) {
+        if (rawSeed is! Map || rawSeed.length > 8) {
+          throw PluginFailure('VIEW_INVALID', '$path.seed 须为不超过 8 项对象');
+        }
+        for (final entry in rawSeed.entries) {
+          final key = entry.key.toString();
+          if (!RegExp(r'^[a-z][a-zA-Z0-9]{0,31}$').hasMatch(key)) {
+            throw PluginFailure('VIEW_INVALID', '$path.seed 变量名无效');
+          }
+          seed[key] = _identifier(entry.value, '$path.seed.$key');
+        }
+      }
+      return V2SwitchRowSpec(
+        label: _valueRef(node['label'], '$path.label', required: true)!,
+        subtitle: _valueRef(
+          node['subtitle'],
+          '$path.subtitle',
+          required: false,
+        ),
+        icon: icon,
+        iconField: node['iconField'] == null
+            ? null
+            : _identifier(node['iconField'], '$path.iconField'),
+        iconTone: _tone(node['iconTone'] ?? 'accent', '$path.iconTone'),
+        iconToneField: node['iconToneField'] == null
+            ? null
+            : _identifier(node['iconToneField'], '$path.iconToneField'),
+        badge: _valueRef(node['badge'], '$path.badge', required: false),
+        badgeTone: _tone(node['badgeTone'] ?? 'neutral', '$path.badgeTone'),
+        badgeToneField: node['badgeToneField'] == null
+            ? null
+            : _identifier(node['badgeToneField'], '$path.badgeToneField'),
+        value: rawValue,
+        valueField: node['valueField'] == null
+            ? null
+            : _identifier(node['valueField'], '$path.valueField'),
+        enabled: rawEnabled,
+        enabledField: node['enabledField'] == null
+            ? null
+            : _identifier(node['enabledField'], '$path.enabledField'),
+        action: action,
+        seed: Map.unmodifiable(seed),
+        valueKey: node['valueKey'] == null
+            ? 'value'
+            : _identifier(node['valueKey'], '$path.valueKey'),
+      );
+    case 'formSheet':
+      _keys(node, const {
+        'type',
+        'label',
+        'icon',
+        'iconField',
+        'tone',
+        'title',
+        'subtitle',
+        'fields',
+        'actions',
+        'infoTextField',
+        'infoTone',
+        'errorTextField',
+        'errorTone',
+        'progressField',
+        'progressTextField',
+        'footerText',
+      }, path);
+      String? triggerIcon;
+      if (node['icon'] != null) {
+        triggerIcon = _textOr(node['icon'], '', '$path.icon');
+        if (!_v2IconNames.contains(triggerIcon)) {
+          throw PluginFailure('VIEW_INVALID', '$path.icon 无效');
+        }
+      }
+      final rawFields = node['fields'];
+      if (rawFields is! List || rawFields.isEmpty || rawFields.length > 8) {
+        throw PluginFailure('VIEW_INVALID', '$path.fields 须为 1..8 项数组');
+      }
+      final fieldNames = <String>{};
+      final fields = <V2FormFieldSpec>[];
+      for (var i = 0; i < rawFields.length; i++) {
+        final fieldPath = '$path.fields[$i]';
+        final field = _obj(rawFields[i], fieldPath);
+        _keys(field, const {
+          'name',
+          'label',
+          'default',
+          'keyboard',
+          'maxLength',
+          'secret',
+          'prefixIcon',
+          'hint',
+        }, fieldPath);
+        final name = _identifier(field['name'], '$fieldPath.name');
+        if (!fieldNames.add(name)) {
+          throw PluginFailure('VIEW_INVALID', '$fieldPath.name 重复');
+        }
+        final fieldLabel = field['label'];
+        if (fieldLabel is! String ||
+            fieldLabel.isEmpty ||
+            fieldLabel.length > 40) {
+          throw PluginFailure('VIEW_INVALID', '$fieldPath.label 无效');
+        }
+        final defaultValue = _valueRef(
+          field['default'] ?? '',
+          '$fieldPath.default',
+          required: true,
+        )!;
+        final keyboard = _textOr(
+          field['keyboard'],
+          'text',
+          '$fieldPath.keyboard',
+        );
+        if (!const {'text', 'phone', 'number', 'otp'}.contains(keyboard)) {
+          throw PluginFailure(
+            'VIEW_INVALID',
+            '$fieldPath.keyboard 仅支持 text/phone/number/otp',
+          );
+        }
+        final maxLength = field['maxLength'];
+        if (maxLength != null &&
+            (maxLength is! int || maxLength < 1 || maxLength > 32)) {
+          throw PluginFailure(
+            'VIEW_INVALID',
+            '$fieldPath.maxLength 须为 1..32 整数',
+          );
+        }
+        final secret = field['secret'] ?? false;
+        if (secret is! bool) {
+          throw PluginFailure('VIEW_INVALID', '$fieldPath.secret 须为布尔值');
+        }
+        String? prefixIcon;
+        if (field['prefixIcon'] != null) {
+          prefixIcon = _textOr(
+            field['prefixIcon'],
+            '',
+            '$fieldPath.prefixIcon',
+          );
+          if (!_v2IconNames.contains(prefixIcon)) {
+            throw PluginFailure('VIEW_INVALID', '$fieldPath.prefixIcon 无效');
+          }
+        }
+        final hint = _textOr(field['hint'], '', '$fieldPath.hint');
+        if (hint.length > 80) {
+          throw PluginFailure('VIEW_INVALID', '$fieldPath.hint 过长');
+        }
+        fields.add(
+          V2FormFieldSpec(
+            name: name,
+            label: fieldLabel,
+            defaultValue: defaultValue,
+            keyboard: keyboard,
+            maxLength: maxLength as int?,
+            secret: secret,
+            prefixIcon: prefixIcon,
+            hint: hint,
+          ),
+        );
+      }
+      final rawActions = node['actions'];
+      if (rawActions is! List || rawActions.isEmpty || rawActions.length > 6) {
+        throw PluginFailure('VIEW_INVALID', '$path.actions 须为 1..6 项数组');
+      }
+      final actions = <V2FormActionSpec>[];
+      for (var i = 0; i < rawActions.length; i++) {
+        final actionPath = '$path.actions[$i]';
+        final action = _obj(rawActions[i], actionPath);
+        _keys(action, const {
+          'label',
+          'action',
+          'icon',
+          'tone',
+          'enabledField',
+          'loadingField',
+          'labelField',
+          'seedFields',
+          'closeOnSuccess',
+          'closeOnSuccessField',
+          'countdownSeconds',
+          'countdownLabel',
+        }, actionPath);
+        final actionId = _identifier(action['action'], '$actionPath.action');
+        final actionLabel = _valueRef(
+          action['label'],
+          '$actionPath.label',
+          required: false,
+        );
+        final labelField = action['labelField'] == null
+            ? null
+            : _identifier(action['labelField'], '$actionPath.labelField');
+        if (actionLabel == null && labelField == null) {
+          throw PluginFailure(
+            'VIEW_INVALID',
+            '$actionPath.label 或 labelField 必填',
+          );
+        }
+        String? actionIcon;
+        if (action['icon'] != null) {
+          actionIcon = _textOr(action['icon'], '', '$actionPath.icon');
+          if (!_v2IconNames.contains(actionIcon)) {
+            throw PluginFailure('VIEW_INVALID', '$actionPath.icon 无效');
+          }
+        }
+        final seedFields = <String, String>{};
+        final rawSeedFields = action['seedFields'];
+        if (rawSeedFields != null) {
+          if (rawSeedFields is! Map || rawSeedFields.length > 8) {
+            throw PluginFailure(
+              'VIEW_INVALID',
+              '$actionPath.seedFields 须为不超过 8 项对象',
+            );
+          }
+          for (final entry in rawSeedFields.entries) {
+            final key = entry.key.toString();
+            if (!RegExp(r'^[a-z][a-zA-Z0-9]{0,31}$').hasMatch(key)) {
+              throw PluginFailure(
+                'VIEW_INVALID',
+                '$actionPath.seedFields 变量名无效',
+              );
+            }
+            seedFields[key] = _identifier(
+              entry.value,
+              '$actionPath.seedFields.$key',
+            );
+          }
+        }
+        final rawClose = action['closeOnSuccess'] ?? false;
+        if (rawClose is! bool) {
+          throw PluginFailure(
+            'VIEW_INVALID',
+            '$actionPath.closeOnSuccess 须为布尔值',
+          );
+        }
+        final rawCountdown = action['countdownSeconds'];
+        if (rawCountdown != null &&
+            (rawCountdown is! int || rawCountdown < 1 || rawCountdown > 600)) {
+          throw PluginFailure(
+            'VIEW_INVALID',
+            '$actionPath.countdownSeconds 须为 1..600 整数',
+          );
+        }
+        final countdownLabel = _textOr(
+          action['countdownLabel'],
+          '重新发送({{seconds}}s)',
+          '$actionPath.countdownLabel',
+        );
+        if (countdownLabel.length > 80) {
+          throw PluginFailure('VIEW_INVALID', '$actionPath.countdownLabel 过长');
+        }
+        actions.add(
+          V2FormActionSpec(
+            label: actionLabel,
+            action: actionId,
+            icon: actionIcon,
+            tone: _tone(action['tone'] ?? 'accent', '$actionPath.tone'),
+            enabledField: action['enabledField'] == null
+                ? null
+                : _identifier(
+                    action['enabledField'],
+                    '$actionPath.enabledField',
+                  ),
+            loadingField: action['loadingField'] == null
+                ? null
+                : _identifier(
+                    action['loadingField'],
+                    '$actionPath.loadingField',
+                  ),
+            labelField: labelField,
+            seedFields: Map.unmodifiable(seedFields),
+            closeOnSuccess: rawClose,
+            closeOnSuccessField: action['closeOnSuccessField'] == null
+                ? null
+                : _identifier(
+                    action['closeOnSuccessField'],
+                    '$actionPath.closeOnSuccessField',
+                  ),
+            countdownSeconds: rawCountdown as int?,
+            countdownLabel: countdownLabel,
+          ),
+        );
+      }
+      String? optionalField(String key) {
+        final raw = node[key];
+        return raw == null ? null : _identifier(raw, '$path.$key');
+      }
+
+      return V2FormSheetSpec(
+        label: _valueRef(node['label'], '$path.label', required: true)!,
+        icon: triggerIcon,
+        iconField: optionalField('iconField'),
+        tone: _tone(node['tone'] ?? 'accent', '$path.tone'),
+        title: _valueRef(node['title'], '$path.title', required: true)!,
+        subtitle: _valueRef(
+          node['subtitle'],
+          '$path.subtitle',
+          required: false,
+        ),
+        fields: List.unmodifiable(fields),
+        actions: List.unmodifiable(actions),
+        infoTextField: optionalField('infoTextField'),
+        infoTone: _tone(node['infoTone'] ?? 'success', '$path.infoTone'),
+        errorTextField: optionalField('errorTextField'),
+        errorTone: _tone(node['errorTone'] ?? 'danger', '$path.errorTone'),
+        progressField: optionalField('progressField'),
+        progressTextField: optionalField('progressTextField'),
+        footerText: _valueRef(
+          node['footerText'],
+          '$path.footerText',
+          required: false,
+        ),
+      );
     case 'chips':
       _keys(node, const {'type', 'items', 'tone'}, path);
       final rawItems = node['items'];
@@ -1302,10 +1847,14 @@ ViewNode _parseV2Node(
         target: target,
       );
     case 'icon':
-      _keys(node, const {'type', 'name', 'size', 'tone'}, path);
+      _keys(node, const {'type', 'name', 'size', 'tone', 'boxed'}, path);
       final name = _textOr(node['name'], '', '$path.name');
       if (!_v2IconNames.contains(name)) {
         throw PluginFailure('VIEW_INVALID', '$path.name 无效');
+      }
+      final boxed = node['boxed'] ?? false;
+      if (boxed is! bool) {
+        throw PluginFailure('VIEW_INVALID', '$path.boxed 须为布尔值');
       }
       return V2IconSpec(
         name: name,
@@ -1313,6 +1862,7 @@ ViewNode _parseV2Node(
             ? 18
             : _number(node['size'], '$path.size', min: 12, max: 40),
         tone: _tone(node['tone'] ?? 'neutral', '$path.tone'),
+        boxed: boxed,
       );
     case 'paragraphs':
       _keys(node, const {'type', 'bind', 'emptyText'}, path);
@@ -1487,11 +2037,28 @@ ViewNode _parseV2Node(
         'action',
         'tone',
         'enabled',
+        'enabledField',
+        'disabledField',
         'seed',
+        'icon',
+        'loading',
+        'loadingField',
+        'height',
       }, path);
       final enabled = node['enabled'];
       if (enabled != null && enabled is! bool) {
         throw PluginFailure('VIEW_INVALID', '$path.enabled 须为布尔值');
+      }
+      final rawLoading = node['loading'] ?? false;
+      if (rawLoading is! bool) {
+        throw PluginFailure('VIEW_INVALID', '$path.loading 须为布尔值');
+      }
+      String? icon;
+      if (node['icon'] != null) {
+        icon = _textOr(node['icon'], '', '$path.icon');
+        if (!_v2IconNames.contains(icon)) {
+          throw PluginFailure('VIEW_INVALID', '$path.icon 无效');
+        }
       }
       final rawAction = node['action'];
       final action = rawAction == null
@@ -1518,6 +2085,20 @@ ViewNode _parseV2Node(
         tone: tone,
         enabled: enabled != false,
         seed: Map.unmodifiable(seed),
+        icon: icon,
+        enabledField: node['enabledField'] == null
+            ? null
+            : _identifier(node['enabledField'], '$path.enabledField'),
+        disabledField: node['disabledField'] == null
+            ? null
+            : _identifier(node['disabledField'], '$path.disabledField'),
+        loading: rawLoading,
+        loadingField: node['loadingField'] == null
+            ? null
+            : _identifier(node['loadingField'], '$path.loadingField'),
+        height: node['height'] == null
+            ? null
+            : _number(node['height'], '$path.height', min: 32, max: 64),
       );
     case 'tap':
       _keys(node, const {'type', 'action', 'seed', 'children', 'radius'}, path);

@@ -47,6 +47,7 @@ ExternalPlugin _plugin() {
         'capability': 'network.request',
         'origins': ['https://school.example'],
       },
+      {'capability': 'data.write', 'origins': <Object?>[]},
     ],
     'dependencies': [],
     'entry': {'flows': 'f.json', 'views': 'v.json'},
