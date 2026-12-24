@@ -105,6 +105,10 @@ class _FilterListStep extends _FlowStep {
     this.equalsVar,
     this.contains,
     this.containsVar,
+    this.notEquals,
+    this.notEqualsVar,
+    this.notEmpty,
+    this.matches,
     this.saveAs,
   );
   final String input;
@@ -113,6 +117,10 @@ class _FilterListStep extends _FlowStep {
   final String? equalsVar;
   final String? contains;
   final String? containsVar;
+  final Object? notEquals;
+  final String? notEqualsVar;
+  final bool? notEmpty;
+  final String? matches;
   final String saveAs;
 }
 
@@ -260,6 +268,19 @@ class _StorageRemoveStep extends _FlowStep {
   final String key;
 }
 
+class _DefaultVarStep extends _FlowStep {
+  const _DefaultVarStep(super.id, this.input, this.defaultValue, this.saveAs);
+  final String input;
+  final Object? defaultValue;
+  final String saveAs;
+}
+
+class _ParseJsonStep extends _FlowStep {
+  const _ParseJsonStep(super.id, this.input, this.saveAs);
+  final String input;
+  final String saveAs;
+}
+
 class _SetStep extends _FlowStep {
   const _SetStep(super.id, this.value, this.saveAs);
   final Object? value;
@@ -312,11 +333,15 @@ class _MapRecordsStep extends _FlowStep {
     this.saveAs,
     this.itemsPath,
     this.fields,
+    this.itemsMissingAsEmpty,
+    this.skipNonMapItems,
   );
   final String input;
   final String saveAs;
   final String? itemsPath;
   final Map<String, _MapFieldSpec> fields;
+  final bool itemsMissingAsEmpty;
+  final bool skipNonMapItems;
 }
 
 class FlowCaptchaChallenge {
@@ -435,7 +460,104 @@ class _ParseTableStep extends _FlowStep {
   final int tableIndex;
 }
 
-final RegExp _placeholder = RegExp(r'\{\{([a-z][a-zA-Z0-9]*)\}\}');
+class _TableColumnSpec {
+  const _TableColumnSpec({required this.aliases, required this.optional});
+  final List<String> aliases;
+  final bool optional;
+}
+
+class _ParseTablesStep extends _FlowStep {
+  const _ParseTablesStep(
+    super.id,
+    this.input,
+    this.tableSelector,
+    this.columns,
+    this.saveAs, {
+    this.all = false,
+    this.tableIndex = 0,
+    this.allowEmpty = false,
+  });
+  final String input;
+  final String tableSelector;
+  final Map<String, _TableColumnSpec> columns;
+  final String saveAs;
+  final bool all;
+  final int tableIndex;
+  final bool allowEmpty;
+}
+
+class _AppendListStep extends _FlowStep {
+  const _AppendListStep(super.id, this.inputs, this.saveAs, {this.uniqueBy});
+  final List<String> inputs;
+  final String saveAs;
+  final String? uniqueBy;
+}
+
+class _ExtractLinksStep extends _FlowStep {
+  const _ExtractLinksStep(
+    super.id,
+    this.input,
+    this.baseUrl,
+    this.selector,
+    this.includeTextAny,
+    this.excludeUrlContains,
+    this.max,
+    this.saveAs,
+  );
+  final String input;
+  final String baseUrl;
+  final String selector;
+  final List<String> includeTextAny;
+  final List<String> excludeUrlContains;
+  final int max;
+  final String saveAs;
+}
+
+class _FetchUrlsStep extends _FlowStep {
+  const _FetchUrlsStep(
+    super.id,
+    this.input,
+    this.headers,
+    this.responseType,
+    this.max,
+    this.saveAs,
+  );
+  final String input;
+  final Map<String, String> headers;
+  final String responseType;
+  final int max;
+  final String saveAs;
+}
+
+class _HttpPagesStep extends _FlowStep {
+  const _HttpPagesStep(
+    super.id,
+    this.firstUrl,
+    this.nextUrlTemplate,
+    this.pageStart,
+    this.maxPages,
+    this.totalPattern,
+    this.stopIfContainsAny,
+    this.headers,
+    this.responseType, {
+    this.savePagesAs,
+    this.saveHtmlAs,
+    this.saveCountAs,
+  });
+  final String firstUrl;
+  final String? nextUrlTemplate;
+  final int pageStart;
+  final int maxPages;
+  final String? totalPattern;
+  final List<String> stopIfContainsAny;
+  final Map<String, String> headers;
+  final String responseType;
+  final String? savePagesAs;
+  final String? saveHtmlAs;
+  final String? saveCountAs;
+}
+
+final RegExp _placeholder = RegExp(r'\{\{([a-z][a-zA-Z0-9]*)(\?)?\}\}');
 
 void _validateTemplateString(String value, String path) {
   if (value.length > 4096) throw PluginFailure('FLOW_INVALID', '$path 过长');
@@ -482,8 +604,10 @@ String _interpolate(
 }) {
   return template.replaceAllMapped(_placeholder, (match) {
     final key = match.group(1)!;
-    if (!vars.containsKey(key)) {
-      throw const PluginFailure('FLOW_VARIABLE_MISSING', '模板引用了不存在的变量');
+    final optional = match.group(2) != null;
+    if (!vars.containsKey(key) || (optional && vars[key] == null)) {
+      if (optional) return '';
+      throw PluginFailure('FLOW_VARIABLE_MISSING', '模板引用了不存在的变量：$key');
     }
     final text = _scalarText(vars[key]);
     if (rejectCrlf && (text.contains('\r') || text.contains('\n'))) {
@@ -498,8 +622,10 @@ Object? _resolveV2(Object? template, Map<String, Object?> vars) {
     final exact = _placeholder.firstMatch(template);
     if (exact != null && exact.start == 0 && exact.end == template.length) {
       final key = exact.group(1)!;
-      if (!vars.containsKey(key)) {
-        throw const PluginFailure('FLOW_VARIABLE_MISSING', '请求模板引用了不存在的变量');
+      final optional = exact.group(2) != null;
+      if (!vars.containsKey(key) || (optional && vars[key] == null)) {
+        if (optional) return '';
+        throw PluginFailure('FLOW_VARIABLE_MISSING', '请求模板引用了不存在的变量：$key');
       }
       final value = vars[key];
       if (value is Map || value is List) {
@@ -519,6 +645,34 @@ Object? _resolveV2(Object? template, Map<String, Object?> vars) {
     return [for (final item in template) _resolveV2(item, vars)];
   }
   return template;
+}
+
+Set<String> _missingTemplateVars(Object? template, Map<String, Object?> vars) {
+  final missing = <String>{};
+  void walk(Object? value) {
+    if (value is String) {
+      for (final match in _placeholder.allMatches(value)) {
+        if (match.group(2) != null) continue;
+        final key = match.group(1)!;
+        if (!vars.containsKey(key)) missing.add(key);
+      }
+      return;
+    }
+    if (value is Map) {
+      for (final item in value.values) {
+        walk(item);
+      }
+      return;
+    }
+    if (value is List) {
+      for (final item in value) {
+        walk(item);
+      }
+    }
+  }
+
+  walk(template);
+  return missing;
 }
 
 Object? _readJsonPath(Object? source, String path) {
@@ -639,6 +793,43 @@ Object? _coerceMappedValue(Object? raw, String type, String field) {
   return raw;
 }
 
+Object? _applyMapTransforms(Object? raw, _MapFieldSpec spec, String field) {
+  if (raw == null) return null;
+  if (spec.regex != null) {
+    final text = _scalarText(raw);
+    final match = RegExp(spec.regex!).firstMatch(text);
+    if (match == null || spec.group > match.groupCount) {
+      if (!spec.hasDefault) {
+        throw PluginFailure('FLOW_EXTRACT_NOT_FOUND', '字段 $field 正则未匹配');
+      }
+      raw = spec.defaultValue;
+    } else {
+      raw = match.group(spec.group);
+    }
+    if (raw == null) return null;
+  }
+  if (spec.map != null) {
+    final key = _scalarText(raw);
+    final lookup = spec.map!;
+    if (lookup.containsKey(key)) {
+      raw = lookup[key];
+    } else if (spec.hasDefault) {
+      raw = spec.defaultValue;
+    } else {
+      throw PluginFailure('FLOW_MAP_NOT_FOUND', '字段 $field 未找到映射值：$key');
+    }
+    if (raw == null) return null;
+  }
+  if (spec.offset != null) {
+    final number = raw is int ? raw : int.tryParse(_scalarText(raw).trim());
+    if (number == null) {
+      throw PluginFailure('FLOW_MAP_INVALID', '字段 $field 无法应用数值偏移');
+    }
+    raw = number + spec.offset!;
+  }
+  return raw;
+}
+
 String _variableName(Map<String, Object?> json, String key, String op) {
   final value = json[key];
   if (value is! String || !RegExp(r'^[a-z][a-zA-Z0-9]*$').hasMatch(value)) {
@@ -666,4 +857,44 @@ String _str(Map<String, Object?> json, String key) {
   final value = json[key];
   if (value is String && value.isNotEmpty) return value;
   throw PluginFailure('FLOW_INVALID', '字段 $key 须为非空文本');
+}
+
+List<String> _stringList(
+  Object? raw,
+  String path, {
+  required int maxItems,
+  required int maxLength,
+}) {
+  if (raw == null) return const [];
+  if (raw is! List || raw.isEmpty || raw.length > maxItems) {
+    throw PluginFailure('FLOW_INVALID', '$path 须为 1..$maxItems 项数组');
+  }
+  final out = <String>[];
+  for (final item in raw) {
+    if (item is! String || item.isEmpty || item.length > maxLength) {
+      throw PluginFailure('FLOW_INVALID', '$path 项无效');
+    }
+    out.add(item);
+  }
+  return List.unmodifiable(out);
+}
+
+Map<String, String> _parseHeaders(Object? raw, String path) {
+  if (raw == null) return const {};
+  if (raw is! Map || raw.length > 32) {
+    throw PluginFailure('FLOW_INVALID', '$path 须为不超过 32 项对象');
+  }
+  final headers = <String, String>{};
+  for (final entry in raw.entries) {
+    final key = entry.key.toString();
+    final value = entry.value;
+    if (!RegExp(r"^[A-Za-z0-9!#$%&'*+.^_\x60|~-]{1,64}$").hasMatch(key) ||
+        value is! String ||
+        value.length > 2048) {
+      throw PluginFailure('FLOW_INVALID', '$path 字段无效');
+    }
+    _validateTemplateString(value, '$path.$key');
+    headers[key] = value;
+  }
+  return Map.unmodifiable(headers);
 }

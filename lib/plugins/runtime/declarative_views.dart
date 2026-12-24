@@ -79,6 +79,18 @@ class MenuSpec extends ViewNode {
   final List<MenuGroupSpec> groups;
 }
 
+class SourceSyncEntry {
+  const SourceSyncEntry({
+    required this.action,
+    required this.sourceId,
+    required this.enabledField,
+  });
+
+  final String action;
+  final String sourceId;
+  final String enabledField;
+}
+
 class PageDefinition {
   const PageDefinition({
     required this.id,
@@ -92,6 +104,7 @@ class PageDefinition {
     this.tickSeconds,
     this.titleRef,
     this.titleSize,
+    this.sourceSync = const {},
   });
   final String id;
   final String title;
@@ -116,6 +129,9 @@ class PageDefinition {
 
   /// v2 可选：自动执行间隔，范围为 5..3600 秒。
   final int? tickSeconds;
+
+  /// v2 可选：全局按钮动作 id -> 按启用顺序串行执行的数据源动作。
+  final Map<String, List<SourceSyncEntry>> sourceSync;
 }
 
 class DeclarativeViews {
@@ -156,6 +172,7 @@ class DeclarativeViews {
                 'onTick',
                 'tickSeconds',
                 'titleSize',
+                'sourceSync',
               }
             : const {'title', 'root'},
         'pages.$id',
@@ -256,6 +273,61 @@ class DeclarativeViews {
         }
         tickSeconds = rawSeconds;
       }
+      final sourceSync = <String, List<SourceSyncEntry>>{};
+      if (schemaVersion == 2 && obj['sourceSync'] != null) {
+        final rawSourceSync = obj['sourceSync'];
+        if (rawSourceSync is! Map || rawSourceSync.length > 64) {
+          throw PluginFailure(
+            'VIEW_INVALID',
+            'pages.$id.sourceSync 须为不超过 64 项对象',
+          );
+        }
+        for (final group in rawSourceSync.entries) {
+          final groupAction = group.key.toString();
+          if (groupAction.trim().isEmpty || groupAction.length > 128) {
+            throw PluginFailure(
+              'VIEW_INVALID',
+              'pages.$id.sourceSync 动作 id 须为非空字符串',
+            );
+          }
+          final rawEntries = group.value;
+          if (rawEntries is! List ||
+              rawEntries.isEmpty ||
+              rawEntries.length > 3) {
+            throw PluginFailure(
+              'VIEW_INVALID',
+              'pages.$id.sourceSync.$groupAction 须为 1..3 项数组',
+            );
+          }
+          final entries = <SourceSyncEntry>[];
+          for (var i = 0; i < rawEntries.length; i++) {
+            final path = 'pages.$id.sourceSync.$groupAction[$i]';
+            final item = _obj(rawEntries[i], path);
+            _keys(item, const {'action', 'sourceId', 'enabledField'}, path);
+            String requiredText(Object? value, String field) {
+              if (value is String) {
+                final trimmed = value.trim();
+                if (trimmed.isNotEmpty && trimmed.length <= 128) {
+                  return trimmed;
+                }
+              }
+              throw PluginFailure('VIEW_INVALID', '$path.$field 须为非空字符串');
+            }
+
+            entries.add(
+              SourceSyncEntry(
+                action: requiredText(item['action'], 'action'),
+                sourceId: requiredText(item['sourceId'], 'sourceId'),
+                enabledField: requiredText(
+                  item['enabledField'],
+                  'enabledField',
+                ),
+              ),
+            );
+          }
+          sourceSync[groupAction] = List.unmodifiable(entries);
+        }
+      }
       pages[id] = PageDefinition(
         id: id,
         title: title,
@@ -270,6 +342,7 @@ class DeclarativeViews {
             : null,
         onTick: onTick,
         tickSeconds: tickSeconds,
+        sourceSync: Map.unmodifiable(sourceSync),
       );
     }
     return DeclarativeViews._(Map.unmodifiable(pages));

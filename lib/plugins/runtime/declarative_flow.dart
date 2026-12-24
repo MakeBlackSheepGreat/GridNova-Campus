@@ -7,6 +7,7 @@ library;
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 
 import 'flow_crypto.dart';
@@ -31,8 +32,15 @@ const Set<String> kFlowOperationsV2 = {
   'emit',
   'captcha',
   'map_records',
+  'default_var',
+  'parse_json',
   'set',
   'parse_table',
+  'parse_tables',
+  'append_list',
+  'extract_links',
+  'fetch_urls',
+  'http_pages',
   'storage_read',
   'storage_write',
   'storage_remove',
@@ -136,6 +144,28 @@ class DeclarativeFlow {
     final vars = <String, Object?>{...?initialVars};
     final outputs = <String, Object>{};
     var requests = 0;
+    Future<TransportResponse> sendRequest({
+      required String method,
+      required Uri url,
+      Map<String, Object?>? jsonBody,
+      Map<String, String>? formBody,
+      Map<String, String> headers = const {},
+    }) {
+      requests++;
+      if (requests > maxRequests) {
+        throw const PluginFailure('FLOW_BUDGET_EXCEEDED', '请求次数超过本轮上限');
+      }
+      return broker.request(
+        pluginId: pluginId,
+        capability: PluginCapability.networkRequest,
+        method: method,
+        url: url,
+        jsonBody: jsonBody,
+        formBody: formBody,
+        headers: headers,
+      );
+    }
+
     for (final step in _steps) {
       if (step is _PromptStep) {
         final values = await prompts(step.fields);
@@ -168,10 +198,6 @@ class DeclarativeFlow {
           ],
         });
       } else if (step is _RequestStep) {
-        requests++;
-        if (requests > maxRequests) {
-          throw const PluginFailure('FLOW_BUDGET_EXCEEDED', '请求次数超过本轮上限');
-        }
         Uri resolvedUrl;
         Map<String, Object?>? resolvedBody;
         Map<String, String>? resolvedForm;
@@ -212,9 +238,7 @@ class DeclarativeFlow {
             resolvedHeaders = out;
           }
         }
-        final response = await broker.request(
-          pluginId: pluginId,
-          capability: PluginCapability.networkRequest,
+        final response = await sendRequest(
           method: step.method,
           url: resolvedUrl,
           jsonBody: resolvedBody,
@@ -270,15 +294,29 @@ class DeclarativeFlow {
           }
         }
       } else if (step is _MapRecordsStep) {
+        Object? itemsSource;
         if (!vars.containsKey(step.input)) {
-          throw const PluginFailure(
-            'FLOW_VARIABLE_MISSING',
-            'map_records 输入变量不存在',
-          );
-        }
-        var itemsSource = vars[step.input];
-        if (step.itemsPath != null) {
-          itemsSource = _readJsonPath(itemsSource, step.itemsPath!);
+          if (step.itemsMissingAsEmpty) {
+            itemsSource = const <Object?>[];
+          } else {
+            throw PluginFailure(
+              'FLOW_VARIABLE_MISSING',
+              'map_records 输入变量 ${step.input} 不存在',
+            );
+          }
+        } else {
+          itemsSource = vars[step.input];
+          if (step.itemsPath != null) {
+            try {
+              itemsSource = _readJsonPath(itemsSource, step.itemsPath!);
+            } on PluginFailure {
+              if (!step.itemsMissingAsEmpty) rethrow;
+              itemsSource = const <Object?>[];
+            }
+          }
+          if (itemsSource == null && step.itemsMissingAsEmpty) {
+            itemsSource = const <Object?>[];
+          }
         }
         if (itemsSource is! List) {
           throw const PluginFailure('FLOW_MAP_INVALID', 'map_records 目标不是数组');
@@ -286,20 +324,32 @@ class DeclarativeFlow {
         if (itemsSource.length > 5000) {
           throw const PluginFailure('FLOW_MAP_INVALID', 'map_records 行数超过上限');
         }
+        final pathEntries = <MapEntry<String, _MapFieldSpec>>[];
+        final valueEntries = <MapEntry<String, _MapFieldSpec>>[];
+        for (final entry in step.fields.entries) {
+          if (entry.value.valueTemplate == null) {
+            pathEntries.add(entry);
+          } else {
+            valueEntries.add(entry);
+          }
+        }
         final rows = <Map<String, Object?>>[];
         for (final item in itemsSource) {
+          if (item is! Map) {
+            if (step.skipNonMapItems) continue;
+            throw const PluginFailure('FLOW_MAP_INVALID', 'map_records 行须为对象');
+          }
+          final mapItem = item.map(
+            (key, value) => MapEntry(key.toString(), value),
+          );
           final row = <String, Object?>{};
-          for (final entry in step.fields.entries) {
+          for (final entry in pathEntries) {
             Object? raw;
-            if (entry.value.valueTemplate != null) {
-              raw = _resolveV2(entry.value.valueTemplate, {...vars, ...row});
-            } else {
-              try {
-                raw = _readJsonPath(item, entry.value.path!);
-              } on PluginFailure {
-                if (!entry.value.hasDefault) rethrow;
-                raw = entry.value.defaultValue;
-              }
+            try {
+              raw = _readJsonPath(mapItem, entry.value.path!);
+            } on PluginFailure {
+              if (!entry.value.hasDefault) rethrow;
+              raw = entry.value.defaultValue;
             }
             if (raw == null) {
               if (!entry.value.hasDefault) {
@@ -310,52 +360,43 @@ class DeclarativeFlow {
               }
               raw = entry.value.defaultValue;
             }
-            if (entry.value.regex != null) {
-              final text = _scalarText(raw);
-              final match = RegExp(entry.value.regex!).firstMatch(text);
-              if (match == null || entry.value.group > match.groupCount) {
-                if (!entry.value.hasDefault) {
-                  throw PluginFailure(
-                    'FLOW_EXTRACT_NOT_FOUND',
-                    '字段 ${entry.key} 正则未匹配',
-                  );
-                }
-                raw = entry.value.defaultValue;
-              } else {
-                raw = match.group(entry.value.group);
-              }
-            }
-            if (entry.value.map != null) {
-              final key = _scalarText(raw);
-              final lookup = entry.value.map!;
-              if (lookup.containsKey(key)) {
-                raw = lookup[key];
-              } else if (entry.value.hasDefault) {
-                raw = entry.value.defaultValue;
-              } else {
-                throw PluginFailure(
-                  'FLOW_MAP_NOT_FOUND',
-                  '字段 ${entry.key} 未找到映射值：$key',
-                );
-              }
-            }
-            if (entry.value.offset != null) {
-              final number = raw is int
-                  ? raw
-                  : int.tryParse(_scalarText(raw).trim());
-              if (number == null) {
-                throw PluginFailure(
-                  'FLOW_MAP_INVALID',
-                  '字段 ${entry.key} 无法应用数值偏移',
-                );
-              }
-              raw = number + entry.value.offset!;
-            }
+            raw = _applyMapTransforms(raw, entry.value, entry.key);
             row[entry.key] = _coerceMappedValue(
               raw,
               entry.value.type,
               entry.key,
             );
+          }
+          var remaining = valueEntries.toList();
+          final maxPasses = remaining.length + 1;
+          for (var pass = 0; pass < maxPasses && remaining.isNotEmpty; pass++) {
+            var progress = false;
+            final next = <MapEntry<String, _MapFieldSpec>>[];
+            for (final entry in remaining) {
+              final scope = <String, Object?>{...vars, ...row};
+              if (_missingTemplateVars(
+                entry.value.valueTemplate,
+                scope,
+              ).isNotEmpty) {
+                next.add(entry);
+                continue;
+              }
+              var raw = _resolveV2(entry.value.valueTemplate, scope);
+              raw = _applyMapTransforms(raw, entry.value, entry.key);
+              row[entry.key] = _coerceMappedValue(
+                raw,
+                entry.value.type,
+                entry.key,
+              );
+              progress = true;
+            }
+            remaining = next;
+            if (!progress) break;
+          }
+          if (remaining.isNotEmpty) {
+            final entry = remaining.first;
+            _resolveV2(entry.value.valueTemplate, {...vars, ...row});
+            throw PluginFailure('FLOW_MAP_INVALID', '字段 ${entry.key} 模板依赖无法解析');
           }
           rows.add(row);
         }
@@ -544,15 +585,38 @@ class DeclarativeFlow {
         final expected = step.equalsVar != null
             ? vars[step.equalsVar]
             : step.equals;
+        final notEqualsExpected = step.notEqualsVar != null
+            ? vars[step.notEqualsVar]
+            : step.notEquals;
+        final hasNotEquals =
+            step.notEqualsVar != null || step.notEquals != null;
+        final matchesRegex = step.matches == null
+            ? null
+            : RegExp(step.matches!);
+        bool sameValue(Object? left, Object? right) =>
+            left == right ||
+            (left != null &&
+                right != null &&
+                left.toString() == right.toString());
+        bool isEmptyValue(Object? value) =>
+            value == null ||
+            (value is String && value.trim().isEmpty) ||
+            (value is List && value.isEmpty) ||
+            (value is Map && value.isEmpty);
         final filtered = <Object?>[];
         for (final item in raw) {
           if (item is! Map) continue;
           final value = item[step.field];
           var matched = true;
           if (expected != null) {
-            matched =
-                value == expected ||
-                (value != null && value.toString() == expected.toString());
+            matched = sameValue(value, expected);
+          }
+          if (matched && hasNotEquals) {
+            matched = !sameValue(value, notEqualsExpected);
+          }
+          if (matched && step.notEmpty != null) {
+            final empty = isEmptyValue(value);
+            matched = step.notEmpty! ? !empty : empty;
           }
           if (matched && step.contains != null) {
             matched =
@@ -564,6 +628,9 @@ class DeclarativeFlow {
                 value != null &&
                 needle != null &&
                 value.toString().contains(needle.toString());
+          }
+          if (matched && matchesRegex != null) {
+            matched = value != null && matchesRegex.hasMatch(value.toString());
           }
           if (matched) filtered.add(item);
         }
@@ -745,6 +812,40 @@ class DeclarativeFlow {
         await broker.storageWrite(pluginId, step.key, vars[step.input]);
       } else if (step is _StorageRemoveStep) {
         await broker.storageRemove(pluginId, step.key);
+      } else if (step is _DefaultVarStep) {
+        final raw = vars[step.input];
+        final useDefault =
+            !vars.containsKey(step.input) ||
+            raw == null ||
+            (raw is String && raw.trim().isEmpty);
+        vars[step.saveAs] = useDefault ? step.defaultValue : raw;
+        broker.record('default_var', {
+          'step': step.id,
+          'usedDefault': useDefault,
+        });
+      } else if (step is _ParseJsonStep) {
+        if (!vars.containsKey(step.input)) {
+          throw PluginFailure(
+            'FLOW_VARIABLE_MISSING',
+            'parse_json 输入变量 ${step.input} 不存在',
+          );
+        }
+        final raw = vars[step.input];
+        if (raw is! String) {
+          throw const PluginFailure('FLOW_INPUT_INVALID', 'parse_json 输入须为文本');
+        }
+        if (raw.length > 2 * 1024 * 1024) {
+          throw const PluginFailure(
+            'FLOW_INPUT_INVALID',
+            'parse_json 输入超过大小上限',
+          );
+        }
+        try {
+          vars[step.saveAs] = jsonDecode(raw);
+        } on FormatException {
+          throw const PluginFailure('FLOW_JSON_INVALID', '输入不是有效 JSON');
+        }
+        broker.record('parse_json', {'step': step.id});
       } else if (step is _SetStep) {
         vars[step.saveAs] = _resolveV2(step.value, vars);
         broker.record('set', {'step': step.id, 'name': step.saveAs});
@@ -961,6 +1062,373 @@ class DeclarativeFlow {
         );
         outputs[step.saveAs] = rows;
         broker.record('parse_table', {'step': step.id, 'rows': rows.length});
+      } else if (step is _ParseTablesStep) {
+        if (!vars.containsKey(step.input)) {
+          throw PluginFailure(
+            'FLOW_VARIABLE_MISSING',
+            'parse_tables 输入变量 ${step.input} 不存在',
+          );
+        }
+        final rawInput = vars[step.input];
+        final sources = rawInput == null && step.allowEmpty
+            ? const <String>[]
+            : _tableHtmlSources(rawInput);
+        var totalLength = 0;
+        for (final html in sources) {
+          totalLength += html.length;
+        }
+        if (totalLength > 8 * 1024 * 1024) {
+          throw const PluginFailure(
+            'FLOW_INPUT_INVALID',
+            'parse_tables HTML 总量超过上限',
+          );
+        }
+        final tables = <dom.Element>[];
+        for (final html in sources) {
+          final document = html_parser.parse(html);
+          List<dom.Element> found;
+          try {
+            found = document.querySelectorAll(step.tableSelector);
+          } catch (_) {
+            throw const PluginFailure(
+              'FLOW_INVALID',
+              'parse_tables.tableSelector 无效',
+            );
+          }
+          tables.addAll(found);
+          if (tables.length > 64) {
+            throw const PluginFailure(
+              'FLOW_INPUT_INVALID',
+              'parse_tables 匹配表数量超过上限',
+            );
+          }
+        }
+        final rows = <Map<String, Object?>>[];
+        if (step.all) {
+          var matchedTables = 0;
+          for (final table in tables) {
+            final parsed = _parseTableByColumns(
+              table,
+              step.columns,
+              allowEmpty: step.allowEmpty,
+              skipIfNoHeader: true,
+            );
+            if (parsed == null) continue;
+            matchedTables++;
+            rows.addAll(parsed);
+            if (rows.length > 10000) {
+              throw const PluginFailure('PARSER_TABLE_INVALID', '表格超过行数上限');
+            }
+          }
+          if (matchedTables == 0 && !step.allowEmpty) {
+            throw const PluginFailure('PARSER_TABLE_NOT_FOUND', '未找到含所需表头的表格');
+          }
+        } else {
+          if (step.tableIndex >= tables.length) {
+            throw const PluginFailure('PARSER_TABLE_NOT_FOUND', '页面中未找到目标表格');
+          }
+          final parsed = _parseTableByColumns(
+            tables[step.tableIndex],
+            step.columns,
+            allowEmpty: step.allowEmpty,
+            skipIfNoHeader: false,
+          )!;
+          rows.addAll(parsed);
+        }
+        vars[step.saveAs] = rows;
+        broker.record('parse_tables', {'step': step.id, 'rows': rows.length});
+      } else if (step is _AppendListStep) {
+        final combined = <Object?>[];
+        final seen = <String>{};
+        for (final input in step.inputs) {
+          if (!vars.containsKey(input) || vars[input] == null) continue;
+          final raw = vars[input];
+          if (raw is! List) {
+            throw PluginFailure(
+              'FLOW_INPUT_INVALID',
+              'append_list 输入变量 $input 须为数组',
+            );
+          }
+          for (final item in raw) {
+            if (step.uniqueBy != null && item is Map) {
+              final keyValue = item[step.uniqueBy];
+              if (keyValue != null) {
+                if (keyValue is Map || keyValue is List) {
+                  throw const PluginFailure(
+                    'FLOW_INPUT_INVALID',
+                    'append_list.uniqueBy 字段须为标量',
+                  );
+                }
+                if (!seen.add(keyValue.toString())) continue;
+              }
+            }
+            if (combined.length >= 10000) {
+              throw const PluginFailure(
+                'FLOW_INPUT_INVALID',
+                'append_list 结果超过行数上限',
+              );
+            }
+            combined.add(item);
+          }
+        }
+        vars[step.saveAs] = combined;
+        broker.record('append_list', {
+          'step': step.id,
+          'count': combined.length,
+        });
+      } else if (step is _ExtractLinksStep) {
+        if (!vars.containsKey(step.input)) {
+          throw PluginFailure(
+            'FLOW_VARIABLE_MISSING',
+            'extract_links 输入变量 ${step.input} 不存在',
+          );
+        }
+        final raw = vars[step.input];
+        if (raw is! String) {
+          throw const PluginFailure(
+            'FLOW_INPUT_INVALID',
+            'extract_links 输入须为 HTML 文本',
+          );
+        }
+        if (raw.length > 2 * 1024 * 1024) {
+          throw const PluginFailure(
+            'FLOW_INPUT_INVALID',
+            'extract_links 输入超过上限',
+          );
+        }
+        final baseUri = _parseRequestUri(
+          _interpolate(step.baseUrl, vars, uriEncode: true),
+        );
+        final baseOrigin = originOf(baseUri);
+        final document = html_parser.parse(raw);
+        List<dom.Element> anchors;
+        try {
+          anchors = document.querySelectorAll(step.selector);
+        } catch (_) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'extract_links.selector 无效',
+          );
+        }
+        final links = <Map<String, Object?>>[];
+        final seenUrls = <String>{};
+        final seenLabels = <String>{};
+        for (final anchor in anchors) {
+          final href = anchor.attributes['href']?.trim();
+          if (href == null || href.isEmpty) continue;
+          if (href.toLowerCase().startsWith('javascript:')) continue;
+          Uri resolved;
+          try {
+            resolved = baseUri.resolve(href);
+          } catch (_) {
+            continue;
+          }
+          if (resolved.scheme != 'https' ||
+              resolved.host.isEmpty ||
+              resolved.userInfo.isNotEmpty) {
+            continue;
+          }
+          String resolvedOrigin;
+          try {
+            resolvedOrigin = originOf(resolved);
+          } catch (_) {
+            continue;
+          }
+          if (resolvedOrigin != baseOrigin) continue;
+          final url = resolved.removeFragment().toString();
+          if (step.excludeUrlContains.any(
+            (part) => href.contains(part) || url.contains(part),
+          )) {
+            continue;
+          }
+          final label = _normalizeTableText(anchor.text);
+          if (label.isEmpty) continue;
+          if (step.includeTextAny.isNotEmpty &&
+              !step.includeTextAny.any(label.contains)) {
+            continue;
+          }
+          if (!seenUrls.add(url) || !seenLabels.add(label)) continue;
+          links.add({'label': label, 'url': url});
+          if (links.length >= step.max) break;
+        }
+        vars[step.saveAs] = links;
+        broker.record('extract_links', {
+          'step': step.id,
+          'links': links.length,
+        });
+      } else if (step is _FetchUrlsStep) {
+        if (!vars.containsKey(step.input)) {
+          throw PluginFailure(
+            'FLOW_VARIABLE_MISSING',
+            'fetch_urls 输入变量 ${step.input} 不存在',
+          );
+        }
+        final raw = vars[step.input];
+        if (raw is! List) {
+          throw const PluginFailure(
+            'FLOW_INPUT_INVALID',
+            'fetch_urls 输入须为 URL 数组',
+          );
+        }
+        final headers = _resolveRequestHeaders(step.headers, vars);
+        final pages = <Map<String, Object?>>[];
+        var attempted = 0;
+        var succeeded = 0;
+        for (var i = 0; i < raw.length && pages.length < step.max; i++) {
+          final item = raw[i];
+          String rawUrl;
+          var label = '';
+          if (item is String) {
+            rawUrl = item;
+          } else if (item is Map) {
+            final urlValue = item['url'];
+            if (urlValue is! String) {
+              throw const PluginFailure(
+                'FLOW_INPUT_INVALID',
+                'fetch_urls 输入项缺少 url',
+              );
+            }
+            rawUrl = urlValue;
+            final rawLabel = item['label'];
+            if (rawLabel is String) label = rawLabel;
+          } else {
+            throw const PluginFailure('FLOW_INPUT_INVALID', 'fetch_urls 输入项无效');
+          }
+          final uri = Uri.tryParse(rawUrl);
+          if (uri == null ||
+              uri.scheme != 'https' ||
+              uri.host.isEmpty ||
+              uri.userInfo.isNotEmpty) {
+            pages.add({
+              'label': label,
+              'url': rawUrl,
+              'status': 0,
+              'body': '',
+              'finalUrl': '',
+              'ok': false,
+              'error': 'FLOW_URL_INVALID',
+            });
+            continue;
+          }
+          try {
+            final response = await sendRequest(
+              method: 'GET',
+              url: uri,
+              headers: headers,
+            );
+            attempted++;
+            final ok = response.status >= 200 && response.status < 300;
+            if (ok) succeeded++;
+            pages.add({
+              'label': label,
+              'url': uri.toString(),
+              'status': response.status,
+              'body': response.body,
+              'finalUrl': (response.finalUri ?? uri).toString(),
+              'ok': ok,
+              'error': ok ? '' : 'HTTP_STATUS',
+            });
+          } on PluginFailure catch (failure) {
+            if (failure.code == 'FLOW_BUDGET_EXCEEDED' ||
+                failure.code == 'PERMISSION_DENIED' ||
+                failure.code == 'PERMISSION_ORIGIN_DENIED') {
+              rethrow;
+            }
+            attempted++;
+            pages.add({
+              'label': label,
+              'url': uri.toString(),
+              'status': 0,
+              'body': '',
+              'finalUrl': '',
+              'ok': false,
+              'error': failure.code,
+            });
+          } catch (_) {
+            attempted++;
+            pages.add({
+              'label': label,
+              'url': uri.toString(),
+              'status': 0,
+              'body': '',
+              'finalUrl': '',
+              'ok': false,
+              'error': 'TRANSPORT_ERROR',
+            });
+          }
+        }
+        vars[step.saveAs] = pages;
+        broker.record('fetch_urls', {
+          'step': step.id,
+          'requests': attempted,
+          'ok': succeeded,
+        });
+      } else if (step is _HttpPagesStep) {
+        final headers = _resolveRequestHeaders(step.headers, vars);
+        final pages = <String>[];
+        final totalRegex = step.totalPattern == null
+            ? null
+            : RegExp(step.totalPattern!);
+        int? readTotal(String body) {
+          if (totalRegex == null) return null;
+          final match = totalRegex.firstMatch(body);
+          if (match == null) return null;
+          final raw = match.groupCount >= 1 ? match.group(1) : null;
+          final value = raw == null ? null : int.tryParse(raw);
+          if (value == null || value < 1) {
+            throw const PluginFailure('FLOW_RESPONSE_INVALID', '分页总数格式无效');
+          }
+          return value;
+        }
+
+        Future<String> fetchPage(int page, Uri uri) async {
+          final response = await sendRequest(
+            method: 'GET',
+            url: uri,
+            headers: headers,
+          );
+          if (response.status < 200 || response.status >= 300) {
+            throw PluginFailure(
+              'FLOW_HTTP_STATUS',
+              '步骤 ${step.id} 第 $page 页返回状态 ${response.status}',
+            );
+          }
+          return response.body;
+        }
+
+        var body = await fetchPage(
+          1,
+          _parseRequestUri(_interpolate(step.firstUrl, vars, uriEncode: true)),
+        );
+        pages.add(body);
+        var total = readTotal(body);
+        var stop =
+            _containsAnyMarker(body, step.stopIfContainsAny) ||
+            (total != null && total <= 1);
+        var page = step.pageStart;
+        while (!stop && page <= step.maxPages) {
+          final pageVars = <String, Object?>{...vars, 'page': '$page'};
+          final nextUri = _parseRequestUri(
+            _interpolate(step.nextUrlTemplate!, pageVars, uriEncode: true),
+          );
+          body = await fetchPage(page, nextUri);
+          pages.add(body);
+          total ??= readTotal(body);
+          stop =
+              _containsAnyMarker(body, step.stopIfContainsAny) ||
+              (total != null && page >= total);
+          page++;
+        }
+        if (step.savePagesAs != null) {
+          vars[step.savePagesAs!] = pages;
+        }
+        if (step.saveHtmlAs != null) {
+          vars[step.saveHtmlAs!] = pages.join('\n');
+        }
+        if (step.saveCountAs != null) {
+          vars[step.saveCountAs!] = pages.length;
+        }
+        broker.record('http_pages', {'step': step.id, 'pages': pages.length});
       }
     }
     return FlowResult(outputs: Map.unmodifiable(outputs));

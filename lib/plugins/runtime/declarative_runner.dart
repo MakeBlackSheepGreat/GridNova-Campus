@@ -15,11 +15,13 @@ import 'plugin_storage.dart';
 class DeclarativeRunPreview {
   DeclarativeRunPreview._({
     required this.pluginId,
+    required this.sourceId,
     required this.pageTitle,
     required this.outputs,
     required this.writeback,
   });
   final String pluginId;
+  final String sourceId;
   final String pageTitle;
   final Map<String, Object?> outputs;
   final DeclarativeWritebackResult writeback;
@@ -30,12 +32,14 @@ class DeclarativeRunPreview {
 class DeclarativeWritebackPreview {
   DeclarativeWritebackPreview._({
     required this.pluginId,
+    required this.sourceId,
     required this.outputs,
     required this.writeback,
     required this.stateStamp,
     required this.sessionStamp,
   });
   final String pluginId;
+  final String sourceId;
   final Map<String, Object?> outputs;
   final DeclarativeWritebackResult writeback;
   final String stateStamp;
@@ -56,8 +60,12 @@ class DeclarativeWritebackTransaction {
   }) async {
     final stateStamp = _documentStamp();
     final sessionStamp = _sessionStamp(pluginId);
+    final sourceId = DeclarativeImportMapper.effectiveSourceId(
+      pluginId: pluginId,
+      outputs: outputs,
+    );
     final result = await state.applyDeclarativeImport(
-      sourceId: pluginId,
+      sourceId: sourceId,
       outputs: outputs,
       dryRun: true,
     );
@@ -70,6 +78,7 @@ class DeclarativeWritebackTransaction {
     }
     final preview = DeclarativeWritebackPreview._(
       pluginId: pluginId,
+      sourceId: sourceId,
       outputs: Map<String, Object?>.unmodifiable(outputs),
       writeback: result,
       stateStamp: stateStamp,
@@ -108,7 +117,7 @@ class DeclarativeWritebackTransaction {
       );
     }
     final result = await state.applyDeclarativeImport(
-      sourceId: preview.pluginId,
+      sourceId: preview.sourceId,
       outputs: preview.outputs,
       dryRun: false,
     );
@@ -168,13 +177,18 @@ class DeclarativePluginRunner {
       captcha: captcha,
       maxRequests: maxRequests,
     );
+    final sourceId = DeclarativeImportMapper.effectiveSourceId(
+      pluginId: plugin.manifest.id,
+      outputs: page.data,
+    );
     final preview = await state.applyDeclarativeImport(
-      sourceId: plugin.manifest.id,
+      sourceId: sourceId,
       outputs: page.data,
       dryRun: true,
     );
     final result = DeclarativeRunPreview._(
       pluginId: plugin.manifest.id,
+      sourceId: sourceId,
       pageTitle: page.definition.title,
       outputs: Map<String, Object?>.unmodifiable(page.data),
       writeback: preview,
@@ -208,7 +222,7 @@ class DeclarativePluginRunner {
       );
     }
     final result = await state.applyDeclarativeImport(
-      sourceId: preview.pluginId,
+      sourceId: preview.sourceId,
       outputs: preview.outputs,
       dryRun: false,
     );

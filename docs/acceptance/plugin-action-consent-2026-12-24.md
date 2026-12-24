@@ -31,4 +31,11 @@
 
 - 本轮未做模拟器/真机验收；后续设备验收按 `docs/ANDROID_EMULATOR_RUNBOOK.md` 使用合成插件执行安装→首次动作确认→重开/切页/重启复用→撤回/权限变更重问。
 - 后台 `background.sync` 自动调度目前仍按既有实现自动构造清单授权，未纳入本轮的页面动作授权指纹校验；若纳入需同步补调度器测试与旧安装迁移策略。
-- 未改动多源顺序同步编排；按后续单独任务推进。
+- 多源顺序同步编排在同日补充任务中接入，见下节。
+
+## 补充：页面多源同步 `sourceSync`（同日）
+
+- `lib/plugins/runtime/declarative_views.dart`：v2 页面解析可选 `sourceSync`（对象键为全局动作 id，值 1..3 项，每项 `action/sourceId/enabledField` 非空字符串；v1 严格拒绝）。
+- `lib/ui/external_plugin_page.dart`：命中 `sourceSync` 的全局动作按启用顺序串行执行各源；每源独立 dryRun→确认写回→事务提交，失败/取消继续后续源，结果写入 `sourceSyncResults` 与 `<sourceId>StatusLabel/Tone`；全部禁用提示「没有启用的数据源」；整组 `syncBusy=true` 并在结束/异常后复位；递归与重复项受保护；登录后自动动作进入同一入口。
+- `test/source_sync_flow_test.dart`：**6/6 通过**（解析边界；顺序执行、失败/取消继续、逐源写回来源隔离与聚合结果；临时同名映射优先编排；全部禁用提示；递归拒绝与重复去重；登录后自动动作进入同一编排入口）。
+- 相关声明式页面/运行/授权回归同批运行 **48/48 通过**。

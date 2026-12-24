@@ -70,6 +70,42 @@ Map<String, Object?> _outputs({String suffix = ''}) => {
   ],
 };
 
+Map<String, Object?> _sourceOutputs(String sourceKey, String suffix) => {
+  'sourceId': sourceKey,
+  'semesters': [
+    {
+      'id': '2026-2027-1',
+      'name': '2026-2027 学年第一学期',
+      'startDate': '2026-08-31',
+      'totalWeeks': 20,
+    },
+  ],
+  'courses': [
+    {'id': '$sourceKey-c1', 'semesterId': '2026-2027-1', 'name': '课程-$suffix'},
+  ],
+  'sessions': [
+    {
+      'id': '$sourceKey-s1',
+      'courseId': '$sourceKey-c1',
+      'semesterId': '2026-2027-1',
+      'weekday': 2,
+      'startSlot': 3,
+      'endSlot': 4,
+      'weeks': '1-2',
+    },
+  ],
+  'grades': [
+    {'semesterId': '2026-2027-1', 'courseName': '成绩-$suffix', 'score': 88},
+  ],
+  'exams': [
+    {
+      'semesterId': '2026-2027-1',
+      'courseName': '考试-$suffix',
+      'examDate': '2026-12-28',
+    },
+  ],
+};
+
 void main() {
   late Directory dir;
   late AppState state;
@@ -198,5 +234,85 @@ void main() {
     expect(doc.courses.length, beforeCount);
     expect(doc.courses.any((c) => c.name.contains('大学物理2')), isFalse);
     await tmpDir.delete(recursive: true);
+  });
+
+  test('输出 sourceId 在插件命名空间内隔离且不与其他插件 ID 拼接碰撞', () async {
+    const pluginId = 'org.example.campus-v2';
+    final legacyId = DeclarativeImportMapper.effectiveSourceId(
+      pluginId: pluginId,
+      outputs: Map<String, Object?>.of(_sourceOutputs('aexp', 'legacy'))
+        ..remove('sourceId'),
+    );
+    final aexpId = DeclarativeImportMapper.effectiveSourceId(
+      pluginId: pluginId,
+      outputs: _sourceOutputs('aexp', '实验'),
+    );
+    final matrixId = DeclarativeImportMapper.effectiveSourceId(
+      pluginId: pluginId,
+      outputs: _sourceOutputs('matrix', '旧'),
+    );
+    expect(legacyId, pluginId);
+    expect(aexpId, '$pluginId:aexp');
+    expect(matrixId, '$pluginId:matrix');
+    expect(
+      () => DeclarativeImportMapper.effectiveSourceId(
+        pluginId: pluginId,
+        outputs: {'sourceId': '../other'},
+      ),
+      throwsA(
+        isA<DeclarativeImportException>().having(
+          (error) => error.code,
+          'code',
+          'IMPORT_SOURCE_INVALID',
+        ),
+      ),
+    );
+
+    await state.applyDeclarativeImport(
+      sourceId: aexpId,
+      outputs: _sourceOutputs('aexp', '实验'),
+      dryRun: false,
+    );
+    await state.applyDeclarativeImport(
+      sourceId: matrixId,
+      outputs: _sourceOutputs('matrix', '旧'),
+      dryRun: false,
+    );
+    await state.applyDeclarativeImport(
+      sourceId: aexpId,
+      outputs: _sourceOutputs('aexp', '实验2'),
+      dryRun: false,
+    );
+    final doc = state.repository!.document;
+    expect(doc.courses.map((course) => course.id).toSet(), {
+      'aexp-c1',
+      'matrix-c1',
+    });
+    expect(doc.sessions.map((session) => session.id).toSet(), {
+      'aexp-s1',
+      'matrix-s1',
+    });
+    expect(
+      doc.grades.where((grade) => grade.courseName.contains('实验')).length,
+      1,
+    );
+    expect(
+      doc.grades.where((grade) => grade.courseName.contains('旧')).length,
+      1,
+    );
+    expect(
+      doc.courses
+          .firstWhere((course) => course.id == 'aexp-c1')
+          .provenance
+          ?.sourceId,
+      aexpId,
+    );
+    expect(
+      doc.courses
+          .firstWhere((course) => course.id == 'matrix-c1')
+          .provenance
+          ?.sourceId,
+      matrixId,
+    );
   });
 }

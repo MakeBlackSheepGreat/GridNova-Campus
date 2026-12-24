@@ -47,13 +47,49 @@ class DeclarativeWritebackResult {
 class DeclarativeImportMapper {
   const DeclarativeImportMapper._();
   static const int maxRows = 5000;
+  static final RegExp _sourceIdPattern = RegExp(
+    r'^[a-z][a-zA-Z0-9_.:-]{1,95}$',
+  );
+  static final RegExp _sourceKeyPattern = RegExp(r'^[a-z][a-z0-9_-]{0,31}$');
+
+  /// 将插件输出的短 sourceId 限定在插件命名空间内，避免跨插件碰撞。
+  /// 未提供 sourceId 时保留既有插件来源；`pluginId:sourceId` 中的冒号
+  /// 不属于合法插件 ID 字符，因此不会与其它插件 ID 拼接冲突。
+  static String effectiveSourceId({
+    required String pluginId,
+    required Map<String, Object?> outputs,
+  }) {
+    if (!_sourceIdPattern.hasMatch(pluginId)) {
+      throw const DeclarativeImportException(
+        'IMPORT_SOURCE_INVALID',
+        '插件 sourceId 无效',
+      );
+    }
+    final raw = outputs['sourceId'];
+    if (raw == null) return pluginId;
+    if (raw is! String || !_sourceKeyPattern.hasMatch(raw)) {
+      throw const DeclarativeImportException(
+        'IMPORT_SOURCE_INVALID',
+        '输出 sourceId 无效',
+      );
+    }
+    if (raw == pluginId) return pluginId;
+    final scoped = '$pluginId:$raw';
+    if (!_sourceIdPattern.hasMatch(scoped)) {
+      throw const DeclarativeImportException(
+        'IMPORT_SOURCE_INVALID',
+        '输出 sourceId 过长或无效',
+      );
+    }
+    return scoped;
+  }
 
   static FetchBundle fromOutputs(
     Map<String, Object?> outputs, {
     required String sourceId,
     DateTime? fetchedAt,
   }) {
-    if (!RegExp(r'^[a-z][a-zA-Z0-9_.-]{1,63}$').hasMatch(sourceId)) {
+    if (!_sourceIdPattern.hasMatch(sourceId)) {
       throw const DeclarativeImportException(
         'IMPORT_SOURCE_INVALID',
         'sourceId 无效',

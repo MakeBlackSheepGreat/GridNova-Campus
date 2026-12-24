@@ -417,3 +417,25 @@ dart run tool/plugin_sdk.dart help
 - 停用、卸载、回滚会清理该插件的运行授权；插件管理页第三方卡片提供「撤回授权」入口，撤回后即使原页面仍驻留，下一次动作也会重新确认。越权源与未授权能力继续由 `HostBroker` 拒绝。
 - 并发确认（多页面同时触发、重复点击）按授权指纹合并为一次弹窗；v2 对话框类动作在打开表单前预检授权，避免权限弹窗叠在表单之上；写回预览与「确认写回」每次都保留独立确认。
 - 验证：`test/plugin_action_consent_test.dart`（11 条）覆盖授权指纹持久化/损坏回退、安装记录不自动授权、首次同意跨重建/换页/冷启动复用、取消不记同意、同页撤回、权限/源变化、并发单弹窗、写回确认、运行页复用、管理页撤回入口与表单预检；相关插件/页面既有回归同步通过。验收记录见 [plugin-action-consent-2026-12-24.md](acceptance/plugin-action-consent-2026-12-24.md)。
+
+### 页面多源同步编排 `sourceSync`（2026-12-24）
+
+- v2 页面新增可选字段 `sourceSync`：对象键为全局按钮动作 id，值为 1..3 项数组；每项必须声明非空字符串 `action`、`sourceId`、`enabledField`。v1 页面仍严格拒绝该字段，解析期不写任何学校规则，完全由插件 JSON 声明。
+- `ExternalPluginPage` 点击命中 `sourceSync` 的全局动作时优先按声明顺序读取当前页面数据 `enabledField == true` 的源，逐源串行执行各自 `page.actions` 绑定的 flow；页面 `actions` 中保留同名临时映射也不会绕过编排。
+- 单源 flow 失败、写回取消或校验失败只记录该源失败并继续后续启用源；全部禁用时提示「没有启用的数据源」且不执行任何流程。整组执行期间 `syncBusy=true`，结束或异常后恢复 `syncBusy=false` 与页面非 busy 状态。
+- 每个源独立走 dryRun 预览、确认写回与事务提交；`outputs.sourceId` 存在时按 `pluginId:sourceId` 隔离写入来源，缺省保持 `pluginId`。写回取消永远不作为成功结果；每源结果写入 `sourceSyncResults:[{sourceId,action,ok,summary,needsLogin,offline}]`，并更新 `<sourceId>StatusLabel/Tone` 供插件页面展示。
+- 递归动作（数据源 action 指向自身或任意 `sourceSync` 组）会被拒绝并记为失败，重复的 action/sourceId 只执行一次；登录后 `afterLoginAction` 等自动动作命中 `sourceSync` 键时也进入同一编排入口。
+- 验证：`test/source_sync_flow_test.dart`（6 条）覆盖解析边界、顺序执行/失败与取消继续/逐源写回隔离、临时同名映射优先编排、全禁用提示、递归与去重、登录后自动动作进入同一入口。
+
+### flow v2 容错、分页、多表聚合与多源来源（2026-12-24）
+
+- `map_records` 改为顺序无关的两阶段求值：先计算全部 `path` 字段（含 `regex`/`group`/`default`/`map`/`offset`/`type`），再迭代解析 `value` 行模板（最多按字段数轮，支持依赖其它行字段/其它 `value` 字段）；循环或缺失依赖以 `FLOW_VARIABLE_MISSING` 稳定失败。新增可选 `itemsMissingAsEmpty`（输入变量/`items` 路径缺失或为 `null` 时输出 `[]`）与 `skipNonMapItems`（跳过非对象行）；`regex`/`map`/`offset` 遇到 `null` 时直接输出 `null`，不再触发类型异常。
+- 模板支持可选占位符 `{{name?}}`：变量缺失或为 `null` 时解析为空串；普通 `{{name}}` 仍抛 `FLOW_VARIABLE_MISSING`，错误信息包含变量名但不含变量值。新增 `default_var`：`{"op":"default_var","input":"缺失变量名","default":标量,"saveAs":"输出变量"}`，输入缺失、`null`、空串或全空白时取默认值。
+- 新增 `parse_json`：`{"op":"parse_json","input":"文本变量","saveAs":"对象变量"}`，输入上限 2 MiB，非法 JSON 抛 `FLOW_JSON_INVALID`。
+- `filter_list` 扩展可选谓词：`notEquals`（标量）、`notEqualsVar`、`notEmpty`（布尔）与 `matches`（正则，≤256 字符）；缺字段按 `null` 处理，可与既有 `equals`/`equalsVar`/`contains`/`containsVar` 组合过滤坏行。
+- 新增 `parse_tables`（结果写入变量）：`input` 接受 HTML 字符串或字符串数组，或 `fetch_urls` 结果中带 `body` 的对象数组（跳过 `ok:false`）；`tableSelector` 命中多张表时按 `all` 聚合或 `tableIndex: 0..20` 选择单表。`columns` 值支持字符串、1..8 项别名数组，或 `{aliases:[…],optional:true|false}`；自动在前 8 行 `th`/`td` 中定位含全部必需列的表头行，归一空白、忽略空行与「暂无数据/暂无记录/没有记录」占位行。`allowEmpty:true` 时无匹配表或无数据行返回 `[]`；`all:false` 保持严格列错误。上限 32 个文档、总 HTML 8 MiB、64 张表、10000 行。
+- 新增 `http_pages`（有界分页）：`firstUrl` 与 `nextUrlTemplate` 支持普通 `{{变量}}` 模板，`nextUrlTemplate` 额外提供合成 `{{page}}` 页号；支持 `pageStart`（2..20，默认 2）、`maxPages`（1..20）、`totalPattern`（取首个捕获组作为总页数）、`stopIfContainsAny`、`headers` 与 `responseType: html|text`；至少提供 `savePagesAs` 或 `saveHtmlAs`，可选 `saveCountAs`。每次内部 GET 计入 flow 请求上限并走 `HostBroker` 的权限/精确源校验；非 2xx 抛 `FLOW_HTTP_STATUS`（仅含步骤和页号），trace 只记录页数。
+- 新增 `append_list`：`inputs` 为 1..16 个变量名，缺失/`null` 输入按空列表处理，非数组报错；可选 `uniqueBy` 对对象行中非 `null` 字段按首次出现去重；结果上限 10000。
+- 新增 `extract_links` 与 `fetch_urls`：`extract_links` 从 HTML 提取与 `baseUrl` 同源的 HTTPS 链接，解析相对地址、去掉 fragment，按 URL 与纯文本 label 去重并按 `includeTextAny`/`excludeUrlContains` 过滤，`max` 为 1..16，输出 `[{label,url}]`。`fetch_urls` 接受 URL/`{url,label}` 数组，`max` 为 1..16，逐项 GET 返回 `[{label,url,status,body,finalUrl,ok,error}]`；权限拒绝与预算超限整体失败，单 URL 非 2xx 或传输失败仅标记该条 `ok:false`。所有网络请求计入 flow 预算，trace 不记录 URL、请求参数或响应正文。
+- 多源写回：`DeclarativeImportMapper.effectiveSourceId` 将输出 `sourceId` 短键映射为 `pluginId:sourceId`（冒号不是合法插件 ID 字符，避免与其他插件 ID 拼接碰撞）；输出不含 `sourceId` 时保持 `pluginId` 不变，兼容既有插件来源。写回预览与提交均使用同一有效 `sourceId` 生成 provenance 并按来源替换，三源数据互不覆盖。
+- 回归：`test/declarative_flow_v2_resilience_test.dart` 覆盖 canonical 字段重排顺序无关、value 依赖链/循环、可选模板、`default_var`、缺失 items/非对象行/null 默认与 `parse_json`；`test/declarative_flow_v2_batch_test.dart` 覆盖 `filter_list` 谓词、`parse_tables` 多页 `tablelist`/可选列/占位空表、`append_list`、链接同源过滤/逐项容错及 `http_pages` 总页数与请求预算；`test/declarative_import_test.dart` 覆盖 `pluginId:sourceId` 隔离与旧来源保持。

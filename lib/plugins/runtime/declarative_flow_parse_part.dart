@@ -227,9 +227,25 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'items',
         'fields',
         'saveAs',
+        'itemsMissingAsEmpty',
+        'skipNonMapItems',
       }, 'map_records');
       final inputName = _variableName(json, 'input', 'map_records');
       final saveName = _variableName(json, 'saveAs', 'map_records');
+      final rawItemsMissingAsEmpty = json['itemsMissingAsEmpty'] ?? false;
+      if (rawItemsMissingAsEmpty is! bool) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'map_records.itemsMissingAsEmpty 须为布尔值',
+        );
+      }
+      final rawSkipNonMapItems = json['skipNonMapItems'] ?? false;
+      if (rawSkipNonMapItems is! bool) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'map_records.skipNonMapItems 须为布尔值',
+        );
+      }
       final rawItems = json['items'];
       String? itemsPath;
       if (rawItems != null) {
@@ -403,6 +419,8 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         saveName,
         itemsPath,
         Map.unmodifiable(fields),
+        rawItemsMissingAsEmpty,
+        rawSkipNonMapItems,
       );
     case 'captcha':
       _flowKeys(json, const {'id', 'op', 'image', 'hint', 'saveAs'}, 'captcha');
@@ -688,6 +706,10 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'equalsVar',
         'contains',
         'containsVar',
+        'notEquals',
+        'notEqualsVar',
+        'notEmpty',
+        'matches',
         'saveAs',
       }, 'filter_list');
       final rawField = json['field'];
@@ -703,14 +725,21 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
       final containsVar = json['containsVar'] == null
           ? null
           : _variableName(json, 'containsVar', 'filter_list');
+      final notEquals = json['notEquals'];
+      final notEqualsVar = json['notEqualsVar'] == null
+          ? null
+          : _variableName(json, 'notEqualsVar', 'filter_list');
+      final notEmpty = json['notEmpty'];
+      final rawMatches = json['matches'];
       if (equals == null &&
           equalsVar == null &&
           contains == null &&
-          containsVar == null) {
-        throw const PluginFailure(
-          'FLOW_INVALID',
-          'filter_list 须提供 equals、equalsVar 或 contains',
-        );
+          containsVar == null &&
+          notEquals == null &&
+          notEqualsVar == null &&
+          notEmpty == null &&
+          rawMatches == null) {
+        throw const PluginFailure('FLOW_INVALID', 'filter_list 须至少提供一种过滤条件');
       }
       if (equals != null &&
           equals is! String &&
@@ -724,6 +753,38 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
       if (contains != null && contains is! String) {
         throw const PluginFailure('FLOW_INVALID', 'filter_list.contains 须为文本');
       }
+      if (notEquals != null &&
+          notEquals is! String &&
+          notEquals is! num &&
+          notEquals is! bool) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'filter_list.notEquals 须为文本、数字或布尔值',
+        );
+      }
+      if (notEquals != null && notEqualsVar != null) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'filter_list.notEquals 与 notEqualsVar 只能选择一个',
+        );
+      }
+      if (notEmpty != null && notEmpty is! bool) {
+        throw const PluginFailure('FLOW_INVALID', 'filter_list.notEmpty 须为布尔值');
+      }
+      String? matches;
+      if (rawMatches != null) {
+        if (rawMatches is! String ||
+            rawMatches.isEmpty ||
+            rawMatches.length > 256) {
+          throw const PluginFailure('FLOW_INVALID', 'filter_list.matches 无效');
+        }
+        try {
+          RegExp(rawMatches);
+        } on FormatException {
+          throw const PluginFailure('FLOW_INVALID', 'filter_list.matches 正则无效');
+        }
+        matches = rawMatches;
+      }
       return _FilterListStep(
         id,
         _variableName(json, 'input', 'filter_list'),
@@ -732,6 +793,10 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         equalsVar,
         contains as String?,
         containsVar,
+        notEquals,
+        notEqualsVar,
+        notEmpty as bool?,
+        matches,
         _variableName(json, 'saveAs', 'filter_list'),
       );
     case 'count_list':
@@ -1066,6 +1131,37 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         throw const PluginFailure('FLOW_INVALID', 'storage_remove.key 无效');
       }
       return _StorageRemoveStep(id, keyRaw);
+    case 'default_var':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'default',
+        'saveAs',
+      }, 'default_var');
+      if (!json.containsKey('default')) {
+        throw const PluginFailure('FLOW_INVALID', 'default_var 缺少 default');
+      }
+      final defaultValue = json['default'];
+      if (defaultValue is Map || defaultValue is List) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'default_var.default 须为标量或 null',
+        );
+      }
+      return _DefaultVarStep(
+        id,
+        _variableName(json, 'input', 'default_var'),
+        defaultValue,
+        _variableName(json, 'saveAs', 'default_var'),
+      );
+    case 'parse_json':
+      _flowKeys(json, const {'id', 'op', 'input', 'saveAs'}, 'parse_json');
+      return _ParseJsonStep(
+        id,
+        _variableName(json, 'input', 'parse_json'),
+        _variableName(json, 'saveAs', 'parse_json'),
+      );
     case 'set':
       _flowKeys(json, const {'id', 'op', 'value', 'saveAs'}, 'set');
       final saveName = _variableName(json, 'saveAs', 'set');
@@ -1370,6 +1466,361 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         Map.unmodifiable(columns),
         _str(json, 'saveAs'),
         tableIndex: tableIndex,
+      );
+    case 'parse_tables':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'tableSelector',
+        'columns',
+        'saveAs',
+        'all',
+        'tableIndex',
+        'allowEmpty',
+      }, 'parse_tables');
+      final selector = _str(json, 'tableSelector');
+      if (selector.length > 128) {
+        throw const PluginFailure('FLOW_INVALID', 'tableSelector 过长');
+      }
+      final rawColumns = json['columns'];
+      if (rawColumns is! Map || rawColumns.isEmpty || rawColumns.length > 16) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'parse_tables.columns 须为 1..16 项对象',
+        );
+      }
+      final columns = <String, _TableColumnSpec>{};
+      for (final entry in rawColumns.entries) {
+        final key = entry.key.toString();
+        if (!RegExp(r'^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$').hasMatch(key)) {
+          throw const PluginFailure('FLOW_INVALID', 'parse_tables 列字段名无效');
+        }
+        final rawSpec = entry.value;
+        List<String> aliases;
+        var optional = false;
+        if (rawSpec is String) {
+          aliases = [rawSpec];
+        } else if (rawSpec is List) {
+          aliases = rawSpec.map((item) {
+            if (item is! String) {
+              throw const PluginFailure('FLOW_INVALID', 'parse_tables 列别名须为文本');
+            }
+            return item;
+          }).toList();
+        } else if (rawSpec is Map) {
+          final spec = _requireObject(rawSpec, 'parse_tables.column');
+          _flowKeys(spec, const {'aliases', 'optional'}, 'parse_tables.column');
+          final rawAliases = spec['aliases'];
+          if (rawAliases is! List) {
+            throw const PluginFailure(
+              'FLOW_INVALID',
+              'parse_tables.column.aliases 须为数组',
+            );
+          }
+          aliases = rawAliases.map((item) {
+            if (item is! String) {
+              throw const PluginFailure(
+                'FLOW_INVALID',
+                'parse_tables.column.aliases 项须为文本',
+              );
+            }
+            return item;
+          }).toList();
+          final rawOptional = spec['optional'] ?? false;
+          if (rawOptional is! bool) {
+            throw const PluginFailure(
+              'FLOW_INVALID',
+              'parse_tables.column.optional 须为布尔值',
+            );
+          }
+          optional = rawOptional;
+        } else {
+          throw const PluginFailure('FLOW_INVALID', 'parse_tables 列映射无效');
+        }
+        if (aliases.isEmpty || aliases.length > 8) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'parse_tables 列别名须为 1..8 项',
+          );
+        }
+        for (final alias in aliases) {
+          if (alias.isEmpty || alias.length > 64) {
+            throw const PluginFailure('FLOW_INVALID', 'parse_tables 列别名长度无效');
+          }
+        }
+        columns[key] = _TableColumnSpec(
+          aliases: List.unmodifiable(aliases),
+          optional: optional,
+        );
+      }
+      final rawAll = json['all'] ?? false;
+      if (rawAll is! bool) {
+        throw const PluginFailure('FLOW_INVALID', 'parse_tables.all 须为布尔值');
+      }
+      final rawAllowEmpty = json['allowEmpty'] ?? false;
+      if (rawAllowEmpty is! bool) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'parse_tables.allowEmpty 须为布尔值',
+        );
+      }
+      final tableIndex = json['tableIndex'] ?? 0;
+      if (tableIndex is! int || tableIndex < 0 || tableIndex > 20) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'parse_tables.tableIndex 须为 0..20 的整数',
+        );
+      }
+      return _ParseTablesStep(
+        id,
+        _variableName(json, 'input', 'parse_tables'),
+        selector,
+        Map.unmodifiable(columns),
+        _variableName(json, 'saveAs', 'parse_tables'),
+        all: rawAll,
+        tableIndex: tableIndex,
+        allowEmpty: rawAllowEmpty,
+      );
+    case 'append_list':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'inputs',
+        'saveAs',
+        'uniqueBy',
+      }, 'append_list');
+      final rawInputs = json['inputs'];
+      if (rawInputs is! List || rawInputs.isEmpty || rawInputs.length > 16) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'append_list.inputs 须为 1..16 项数组',
+        );
+      }
+      final inputs = <String>[];
+      for (final raw in rawInputs) {
+        if (raw is! String || !RegExp(r'^[a-z][a-zA-Z0-9]*$').hasMatch(raw)) {
+          throw const PluginFailure('FLOW_INVALID', 'append_list.inputs 变量名无效');
+        }
+        inputs.add(raw);
+      }
+      String? uniqueBy;
+      if (json['uniqueBy'] != null) {
+        final rawUniqueBy = json['uniqueBy'];
+        if (rawUniqueBy is! String ||
+            !RegExp(r'^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$').hasMatch(rawUniqueBy)) {
+          throw const PluginFailure('FLOW_INVALID', 'append_list.uniqueBy 无效');
+        }
+        uniqueBy = rawUniqueBy;
+      }
+      return _AppendListStep(
+        id,
+        List.unmodifiable(inputs),
+        _variableName(json, 'saveAs', 'append_list'),
+        uniqueBy: uniqueBy,
+      );
+    case 'extract_links':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'baseUrl',
+        'selector',
+        'includeTextAny',
+        'excludeUrlContains',
+        'max',
+        'saveAs',
+      }, 'extract_links');
+      final baseUrl = _str(json, 'baseUrl');
+      if (baseUrl.length > 2048) {
+        throw const PluginFailure('FLOW_INVALID', 'extract_links.baseUrl 过长');
+      }
+      _validateTemplateString(baseUrl, 'extract_links.baseUrl');
+      final rawSelector = json['selector'] ?? 'a[href]';
+      if (rawSelector is! String ||
+          rawSelector.isEmpty ||
+          rawSelector.length > 128) {
+        throw const PluginFailure('FLOW_INVALID', 'extract_links.selector 无效');
+      }
+      final includeTextAny = _stringList(
+        json['includeTextAny'],
+        'extract_links.includeTextAny',
+        maxItems: 16,
+        maxLength: 32,
+      );
+      final excludeUrlContains = _stringList(
+        json['excludeUrlContains'],
+        'extract_links.excludeUrlContains',
+        maxItems: 16,
+        maxLength: 64,
+      );
+      final max = json['max'] ?? 8;
+      if (max is! int || max < 1 || max > 16) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'extract_links.max 须为 1..16 的整数',
+        );
+      }
+      return _ExtractLinksStep(
+        id,
+        _variableName(json, 'input', 'extract_links'),
+        baseUrl,
+        rawSelector,
+        includeTextAny,
+        excludeUrlContains,
+        max,
+        _variableName(json, 'saveAs', 'extract_links'),
+      );
+    case 'fetch_urls':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'headers',
+        'responseType',
+        'max',
+        'saveAs',
+      }, 'fetch_urls');
+      final responseType = _str(json, 'responseType');
+      if (!const {'html', 'text'}.contains(responseType)) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'fetch_urls.responseType 仅支持 html/text',
+        );
+      }
+      final max = json['max'] ?? 8;
+      if (max is! int || max < 1 || max > 16) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'fetch_urls.max 须为 1..16 的整数',
+        );
+      }
+      return _FetchUrlsStep(
+        id,
+        _variableName(json, 'input', 'fetch_urls'),
+        _parseHeaders(json['headers'], 'fetch_urls.headers'),
+        responseType,
+        max,
+        _variableName(json, 'saveAs', 'fetch_urls'),
+      );
+    case 'http_pages':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'firstUrl',
+        'nextUrlTemplate',
+        'pageStart',
+        'maxPages',
+        'totalPattern',
+        'stopIfContainsAny',
+        'headers',
+        'responseType',
+        'savePagesAs',
+        'saveHtmlAs',
+        'saveCountAs',
+      }, 'http_pages');
+      final firstUrl = _str(json, 'firstUrl');
+      if (firstUrl.length > 2048) {
+        throw const PluginFailure('FLOW_INVALID', 'http_pages.firstUrl 过长');
+      }
+      _validateTemplateString(firstUrl, 'http_pages.firstUrl');
+      final rawNext = json['nextUrlTemplate'];
+      String? nextUrlTemplate;
+      if (rawNext != null) {
+        if (rawNext is! String || rawNext.isEmpty || rawNext.length > 2048) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'http_pages.nextUrlTemplate 无效',
+          );
+        }
+        _validateTemplateString(rawNext, 'http_pages.nextUrlTemplate');
+        nextUrlTemplate = rawNext;
+      }
+      final pageStart = json['pageStart'] ?? 2;
+      if (pageStart is! int || pageStart < 2 || pageStart > 20) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'http_pages.pageStart 须为 2..20 的整数',
+        );
+      }
+      final maxPages = json['maxPages'] ?? 1;
+      if (maxPages is! int || maxPages < 1 || maxPages > 20) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'http_pages.maxPages 须为 1..20 的整数',
+        );
+      }
+      if (maxPages > 1 && nextUrlTemplate == null) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'http_pages.maxPages>1 时须提供 nextUrlTemplate',
+        );
+      }
+      String? totalPattern;
+      final rawTotalPattern = json['totalPattern'];
+      if (rawTotalPattern != null) {
+        if (rawTotalPattern is! String ||
+            rawTotalPattern.isEmpty ||
+            rawTotalPattern.length > 256) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'http_pages.totalPattern 无效',
+          );
+        }
+        try {
+          RegExp(rawTotalPattern);
+        } on FormatException {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'http_pages.totalPattern 正则无效',
+          );
+        }
+        totalPattern = rawTotalPattern;
+      }
+      final stopIfContainsAny = _stringList(
+        json['stopIfContainsAny'],
+        'http_pages.stopIfContainsAny',
+        maxItems: 8,
+        maxLength: 64,
+      );
+      final responseType = _str(json, 'responseType');
+      if (!const {'html', 'text'}.contains(responseType)) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'http_pages.responseType 仅支持 html/text',
+        );
+      }
+      String? savePagesAs;
+      String? saveHtmlAs;
+      String? saveCountAs;
+      if (json['savePagesAs'] != null) {
+        savePagesAs = _variableName(json, 'savePagesAs', 'http_pages');
+      }
+      if (json['saveHtmlAs'] != null) {
+        saveHtmlAs = _variableName(json, 'saveHtmlAs', 'http_pages');
+      }
+      if (json['saveCountAs'] != null) {
+        saveCountAs = _variableName(json, 'saveCountAs', 'http_pages');
+      }
+      if (savePagesAs == null && saveHtmlAs == null) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'http_pages 须至少提供 savePagesAs 或 saveHtmlAs',
+        );
+      }
+      return _HttpPagesStep(
+        id,
+        firstUrl,
+        nextUrlTemplate,
+        pageStart,
+        maxPages,
+        totalPattern,
+        stopIfContainsAny,
+        _parseHeaders(json['headers'], 'http_pages.headers'),
+        responseType,
+        savePagesAs: savePagesAs,
+        saveHtmlAs: saveHtmlAs,
+        saveCountAs: saveCountAs,
       );
   }
   throw PluginFailure('FLOW_UNKNOWN_OP', '未知操作码：$op');
