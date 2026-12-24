@@ -1,7 +1,7 @@
-# 统一身份认证接入说明
+# 统一身份认证接入说明（已归档）
 
-> 本文记录西南科技大学统一身份认证（金智 CAS / authserver）的实测协议，属于历史上的原生实现资料。
-> 校内认证实现已按 [P10 外置清单](plans/P10-inventory.md) 迁出主干，归档在统一插件仓库 `sources/swust-auth/`；本文不再对应当前 `lib/` 实现。
+> 归档说明（2026-12-24）：本文记录外置前的统一认证实测协议，属于历史原生实现资料，已不对应当前 `lib/` 实现，仅作协议历史资料。
+> 迁移记录见 [P10 外置清单](../../plans/P10-inventory.md)；校内认证实现已迁出主干并归档在统一插件仓库 `sources/swust-auth/`；现行边界见 [PRODUCT_EDITION.md](../../PRODUCT_EDITION.md) 与 [ARCHITECTURE_REVIEW.md](../../plans/ARCHITECTURE_REVIEW.md)。
 > 学校四套教务系统都没有独立账号密码，全部走这里。
 
 ---

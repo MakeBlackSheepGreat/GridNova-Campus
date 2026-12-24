@@ -1,132 +1,22 @@
-# 真机调试工作流
+# 调试与设备排查
 
-## 两个包，各司其职
+> 2026-12-24 核对。外置前的校本登录/抓取调试工作流已归档至 [archive/pre-plugin-2026-12/DEBUGGING-legacy-workflow.md](archive/pre-plugin-2026-12/DEBUGGING-legacy-workflow.md)，仅作历史参考；当前调试以 Android 模拟器 Runbook、UI 树与 logcat 为主。
 
-| | debug 版 | release 版 |
-| --- | --- | --- |
-| 包名 | `cn.gridnova.campus.debug` | `cn.gridnova.campus` |
-| 版本名 | `0.1.0-debug` | `0.1.0` |
-| 大小 | 96.7 MB | 20.8 MB |
-| 可调试 | ✅ `debuggable=true` | ❌ |
-| 调试面板 | ✅ 设置页可见 | ❌ 完全不存在 |
-| 抓取快照落盘 | ✅ 每次 HTTP 往返都记 | ❌ |
-| 数据目录 | 独立（`.../cn.gridnova.campus.debug/`） | 独立（`.../cn.gridnova.campus/`） |
+## 包与数据隔离
 
-两者**包名不同**，所以能同时装在一台手机上，数据互不干扰。
+- debug 包：`cn.gridnova.campus.debug`；release 包：`cn.gridnova.campus`。两者 applicationId 不同，可同时安装且数据目录独立。
+- 调试页面只在调试构建可见；`DebugRecorder.enabled` 同时要求 `kDebugMode` 且内置插件 `debug.fetchCapture` 启用。`fetchCapture` 在 `lib/plugins/app_plugins.dart` 的 `_defaultOverrides` 中默认关闭，调试面板位于 `lib/debug/debug_page.dart`，抓取记录器位于 `lib/debug/debug_recorder.dart`。
+- 抓取记录为明文 HTTP 往返与 Cookie 信息，等价于短期会话凭据：只在本机调试使用，调试结束清空，不提交、不外传、不写入验收文档。
 
-`DebugRecorder` 里所有记录逻辑都包在 `if (!kDebugMode) return;` 之下，
-release 包里这段代码会被编译期裁掉，不会有任何残留写入。
+## 推荐流程（Android 模拟器）
 
----
+按 [ANDROID_EMULATOR_RUNBOOK.md](ANDROID_EMULATOR_RUNBOOK.md) 操作：AVD `gridnova_api36`、SDK ADB、`flutter build apk --debug`、`adb install -r`、force-stop/start、`android layout` / `android screen capture` 与 logcat。
 
-## 一、装哪几个
+- Flutter 页面文字在 `android layout` 中通常出现在 `content-desc`，按文字点击使用 `desc=` 选择器；找不到时读取 `center` 坐标再用 `adb shell input tap`。
+- 崩溃与异常：`adb logcat -d -t 200 '*:E'`，筛选 `FATAL EXCEPTION|AndroidRuntime|flutter`；同时确认 `topResumedActivity`。
+- 插件授权/会话/写回问题：对照 [plugin-action-consent 验收](acceptance/plugin-action-consent-2026-12-24.md) 与[架构评审](plans/ARCHITECTURE_REVIEW.md) 的授权、隔离检查项；涉及真实账号/真实教务数据仅在用户授权的本机环境手工验证并记录覆盖边界。
+- 持久化与升级问题：先查看 [DATA_COMPATIBILITY.md](DATA_COMPATIBILITY.md) 与 [TESTING.md](TESTING.md) 的旧保险库夹具回归，再在隔离包/隔离模拟器上复现；不要为排查问题清空真实用户数据。
 
-```bash
-adb install -r dist/GridNova-Campus-0.1.0-debug.apk
-adb install -r dist/GridNova-Campus-0.1.0-release.apk
-```
+## 相关文档
 
-或者把 APK 拷到手机，用文件管理器点击安装。
-
-**建议先只装 debug 版**：它带调试面板，能记录登录过程，出问题时能拿到证据。
-等调试稳定了再用 release 版。
-
----
-
-## 二、登录（你来做）
-
-打开 debug 版 → 「数据源」页 → 「手机号登录」
-
-1. 输入你的手机号（学校统一身份认证绑定的那个）
-2. 点「获取动态码」，会收到一条短信
-3. 填动态码 → 登录
-
-登录成功后：
-
-- 顶部身份卡变成 `138****8000 · 已登录`
-- 新教务系统会自动被启用
-- 回到「课表」页点右上角同步图标
-
-同步过程如果需要时间，顶部会出现进度条。
-
----
-
-## 三、取数据（我来做）
-
-debug 版把**每一次 HTTP 往返**原样写到外部目录：
-
-```
-/storage/emulated/0/Android/data/cn.gridnova.campus.debug/files/debug/
-```
-
-这个目录**不需要任何存储权限**，`adb pull` 可直接读：
-
-```bash
-adb pull /storage/emulated/0/Android/data/cn.gridnova.campus.debug/files/debug ./debug-dump
-```
-
-### 目录里有什么
-
-| 文件名 | 内容 |
-| --- | --- |
-| `000_README.txt` | 说明与时间戳 |
-| `000_<时间>_session.txt` | 当前会话的全部 Cookie + 已启用数据源状态 + 记录条数 |
-| `000_<时间>_*.json` | 结构化调试数据 |
-| `NNNN_<状态码>_<域名><路径>.log` | 单次 HTTP 往返的原始响应（含 URL、状态码、Server、Location 头） |
-
-`.log` 文件的前 6 行是元信息，`# ---- body ----` 之后是原始正文。
-超过 512 KB 的响应会被截断，并标注原始长度。
-
-### 也可以在手机上直接导出
-
-「设置」→「调试」→「调试面板」：
-
-- **导出会话**：把当前 Cookie 与数据源状态写成一份 `session.txt`
-- 显示调试目录的完整路径，可一键复制
-- 显示记录条数与占用空间
-- **清空**：删掉所有快照（测试完记得点）
-
----
-
-## 四、我需要的信息
-
-调试时最有用的是这几份：
-
-1. **`000_*_session.txt`** —— 确认登录拿到了哪些 Cookie（哪个域、叫什么名字）。
-   这能验证「一次登录全站通行」是否真的成立。
-2. **登录那几次的 `.log`** —— 看 `302 → ?ticket=ST-...` 是否出现，
-   以及 CAS 到底下发了什么。
-3. **各教务接口的 `.log`** —— 这是最关键的。我目前只能用仿真的 HTML 测试解析器，
-   真实页面长什么样、字段叫什么、表格怎么嵌套，只有这些文件能告诉我。
-4. **解析失败的报错文案** —— 同步后如果某个系统显示「未识别出可解析的数据表」
-   或「未找到课表表格（#kbtable）」，把那条提示原文给我。
-
-有了这些，我就能把 `jwglxt` / `matrix` / `aexp` 三个适配器的解析规则从「猜测」
-改成「对着真实结构写」。
-
----
-
-## 五、安全提醒
-
-调试目录里是**明文**内容，包括你登录后的 Cookie。它等价于一份短期有效的登录凭证。
-
-- 只在你自己的手机上保留，调试完点「清空」
-- 不要把这批文件发给第三方
-- `adb pull` 到开发机后，分析完也应删除
-
-release 版不产生这些文件。
-
----
-
-## 六、如果登录卡住
-
-按顺序排查：
-
-1. **收不到短信** → 手机号是否在学校统一身份认证里绑定了？没绑定的话
-   `getMobileSmsLoginSetting` 会返回 `bind:false`，需要先去网页端绑定。
-2. **提示「动态码不正确」** → 动态码通常 5 分钟过期；连续失败可能需要重新获取。
-3. **提示「会话已失效」** → CAS 会话过期（数小时到数天），重新验证一次手机号即可。
-4. **同步报「未找到课表表格」** → 页面结构和我的解析规则对不上，
-   把对应的 `.log` 文件给我。
-
-debug 版里这些判断都会给出具体文案，不是笼统的「失败」。
+- [测试体系](TESTING.md) · [构建笔记](BUILD_NOTES.md) · [平台能力核对矩阵](PLATFORM_CAPABILITY_MATRIX.md) · [Android 模拟器 Runbook](ANDROID_EMULATOR_RUNBOOK.md)

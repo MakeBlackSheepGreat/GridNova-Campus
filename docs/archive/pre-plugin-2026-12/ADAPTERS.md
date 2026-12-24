@@ -1,12 +1,14 @@
-# 教务系统接入实测记录
+# 教务系统接入实测记录（已归档）
 
+> 归档说明（2026-12-24）：本文是外置前的教务系统接入调研记录，已不对应当前 `lib/` 实现，仅作协议历史资料。现行边界见 [PRODUCT_EDITION.md](../../PRODUCT_EDITION.md) 与 [ARCHITECTURE_REVIEW.md](../../plans/ARCHITECTURE_REVIEW.md)。
+>
 > ⚠️ **重要更新**：学校四套教务系统**都没有独立账号密码**，任何入口都会 302 到统一身份认证
 > `cas.swust.edu.cn/authserver/login?service=...`。因此本文各节里「登录协议」的描述仅作为
 > 早期调研记录保留；**实际的认证流程请以 [AUTH.md](AUTH.md) 为准**。
 >
 > 适配器现在只负责"在已建立的会话上抓数据"，不再各自处理登录。
 
-> 采集时间：2026-12-03，采集环境：西南科技大学校园网。
+> 采集时间：2026-12-03，采集环境：示例学校校园网。
 > 所有结论均来自对线上系统的真实请求，未登录部分可复现，登录后部分标注为「未验证」。
 
 四个入口的发现路径：教务处首页 `https://jwc.swust.edu.cn/` 的「快速导航」区块直接列出了全部系统链接。
@@ -90,7 +92,7 @@ https://matrix.dean.swust.edu.cn/acadmicManager/
 ### 指纹（实测）
 
 ```
-Title: 西南科技大学教务管理系统 - 欢迎您
+Title: 示例学校教务管理系统 - 欢迎您
 资源目录：/acadmicRes/assets/...（注意 acadmic 是原站的拼写）
 元数据注释：Page Metadata Generated On: ...（ColdFusion 特征）
 ```
@@ -129,7 +131,7 @@ https://sjjx.dean.swust.edu.cn/aexp/login.jsp
 ### 指纹（实测）
 
 ```
-Title: 西南科技大学实践教学综合管理系统
+Title: 示例学校实践教学综合管理系统
 Footer: 中新天达提供技术支持（zxtdsjjx.cn）
 ```
 

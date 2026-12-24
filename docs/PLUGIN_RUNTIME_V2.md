@@ -1,6 +1,6 @@
 # 声明式 flow v2：认证会话、密码预处理、验证码与变量提取
 
-> 状态：2026-12-22 第3切片。v1 保持兼容；v2 已覆盖会话 HTTP、密码预处理、验证码挑战、变量提取/断言、数组字段映射以及中性结果到 AppState 的预览/写回/回滚。正式运行 UI 与西南科大纯 JSON 插件重写仍在后续切片。
+> 状态（2026-12-24 更新）：本文保留 2026-12-22 起声明式 flow v1→v2 的切片记录与协议说明。后续运行时 v2 切片（页面动作、表单/验证码、插件存储、`settings.entry`、`ai.tool`、`background.sync`、`data.read`、v2 组件、`sourceSync`、`dialog`/`sheet`/`calendar`/`managedSections`/`actionRow`/`formSheet`、`data.write` 与会话恢复等）追加在 [PLUGIN_SDK.md](PLUGIN_SDK.md) 与 `docs/acceptance/v2-*.md`；当前通用底座缺口与进度见 [SWUST_V2_RUNTIME_GAPS.md](plans/SWUST_V2_RUNTIME_GAPS.md)，授权/隔离残留优先级见 [ARCHITECTURE_REVIEW.md](plans/ARCHITECTURE_REVIEW.md)。文中「尚未实现」「仍未接线」段落仅代表对应切片时点，不代表当前状态。
 
 ## 已实现（schemaVersion: 2）
 
@@ -29,7 +29,7 @@
 - 无处理器抛 `FLOW_CAPTCHA_UNAVAILABLE`，用户取消抛 `FLOW_CAPTCHA_CANCELLED`，答案需 1..16 位字母数字，否则 `FLOW_CAPTCHA_INVALID`；答案只写私有变量，trace 只记录步骤。
 - 正式应用内验证码弹窗/图片控件与已安装插件运行入口尚未接线，当前由宿主/测试注入回调。
 
-## 尚未实现
+## 第3切片时尚未实现（历史记录）
 
 - 通用数据映射（课表/成绩/考试）与 AppState 写回/预览/回滚；
 - 正式应用内运行已安装第三方声明式插件与验证码挑战 UI；
@@ -65,7 +65,7 @@
 - 保存失败时恢复导入前的全部文档快照并抛 IMPORT_SAVE_FAILED；重复导入按来源替换，文档规模不增长。
 - 测试：test/declarative_flow_v2_map_records_test.dart（2 条）与 test/declarative_import_test.dart（3 条，包含故障注入回滚）。
 
-### 仍未接线
+### 第3切片时仍未接线（历史记录）
 
 - 声明式认证流程与宿主标准 outputs 的端到端“运行→预览→用户确认→写回”UI/服务编排；当前运行时、映射器和 AppState 方法均已具备，正式入口仍待实现。
 - 正式验证码图片弹窗；西南科技大学 CAS/教务纯 JSON 流程与签名发布。

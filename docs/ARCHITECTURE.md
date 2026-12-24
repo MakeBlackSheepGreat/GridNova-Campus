@@ -1,218 +1,33 @@
-# 架构
+# 架构总览（2026-12-24）
 
-> 2026-12-24 现状审计：当前 `main`（HEAD `666f21a`）已形成「Flutter 宿主壳 + 编译期 PluginKernel 内置模块 + 外部声明式插件运行时与市场 + 加密保险库 + BYOK Agent」结构；下文 2026-12-22 说明中的 `lib/school`、`lib/net`、`jwglxt` 单体描述已不再代表当前实现，保留作迁移对照。新版代码实证架构、真实调用路径、普通权限/确认打断点、插件与校本边界、数据会话风险及分阶段改进优先级见[新版架构评审](plans/ARCHITECTURE_REVIEW.md)。工作树另有未提交的授权复用、会话持久化、学籍/培养方案映射在研改动，已在该评审中与 HEAD 已提交状态分开记录。
->
-> 2026-12-22 说明：本文描述插件化重构前的 Flutter 单体结构与当时的数据流，保留作迁移对照，不是目标架构或完成声明。新目标、宿主边界与阶段见[插件化架构](PLUGIN_ARCHITECTURE.md)和[重构总计划](plans/README.md)；迁移业务时同步更新本文的现状描述。
->
-> 这份文档回答一个问题：**想把格新校园搬到另一所学校，要改哪些地方？**
+> 本文是现行架构入口，按当前实现记录现状，规划能力不写成已实现。代码基线：`main` `da896fd`（779 项测试基线）。本批已落地默认校本模块/预置发现源移除、授权生命周期收敛、来源隔离写回与 `purgeData` 清理等现行改动；更细的历史审计见[新版架构评审](plans/ARCHITECTURE_REVIEW.md)（其内容为审计时点基线，不代表当前待办），插件设计约束见[插件化架构](PLUGIN_ARCHITECTURE.md)，默认应用边界见[产品与插件边界](PRODUCT_EDITION.md)，重构历史与验收记录见[总计划](plans/README.md)。
 
----
+## 四层结构
 
-## 分层
+| 层 | 职责 | 主要落点 | 约束 |
+| --- | --- | --- | --- |
+| 1. UI 层 | 主壳、页面、弹窗、输入与布局 | `lib/ui/`（主壳与页面、`lib/ui/state/` 的 AppState 分片、`lib/ui/widgets/`） | 通过状态、插件槽位和运行时结果读取能力；遵守[布局规则](layout-rules.md)；不内置学校规则、域名或抓取解析 |
+| 2. 通用核心层 | 与学校无关的数据、存储、同步、平台与更新底座 | `lib/core/`、`lib/data/`、`lib/sync/`、`lib/platform/`、`lib/update/`、`lib/debug/`、`lib/fetch/adapter.dart`（中性 `FetchBundle` 契约）、`lib/mcp/`、`lib/plugins/plugin_kernel.dart`（编译期内核、槽位与开关） | 不包含学校名称、域名、认证/抓取/校历规则；加密保险库、旧数据兼容与密钥门禁见 [DATA_COMPATIBILITY.md](DATA_COMPATIBILITY.md) |
+| 3. 通用插件能力层 | 插件运行时、SDK、市场、Agent、浏览器与通用内置模块 | `lib/plugins/runtime/`（声明式 flow/视图、HostBroker、授权/会话/存储、后台调度、写回事务）、`lib/plugins/sdk/`、`lib/plugins/marketplace/`、`lib/plugins/agent/`、`lib/plugins/browser/`、`lib/plugins/contracts/`、`lib/plugins/modules/`（课表、AI 助手、内置浏览器、学习组织、外观、更新、调试等通用模块） | 对 UI 提供稳定槽位/接口；对外部插件只暴露受控宿主能力；权限、签名、会话隔离与写回事务由宿主掌握 |
+| 4. 独立第三方插件层 | 独立仓库签名发布的声明式插件（含校本能力与社区扩展） | 独立插件仓库的 `.gnplugin`/catalog；当前验证对象 `cn.swust.campus-v2`（如 `third_party/swust_plugins_repo/plugins-v2/`） | 不携带任意 Dart/ArkTS/原生库/脚本；经宿主商店/离线 zip 验签、授权、安装、更新、回滚、停用与卸载，默认不进入主干源码 |
 
-```
-lib/
-  core/        平台无关的纯数据与算法（时间、版本号）
-  school/      学校档案 ── 换学校只改这里（新目录）
-  fetch/       教务系统适配器 ── 换教务系统只改这里
-  net/         网络层（会话、加密、RSA）
-  data/        存储层（加密保险库、仓储、模型）
-  sync/        同步编排与提醒
-  update/      应用更新：版本比较、更新源判定、Release 读取、下载校验与安装状态机
-  ui/          界面
-```
+依赖方向：UI → 通用核心层 / 通用插件能力层；通用插件能力层 → 通用核心层；独立第三方插件通过宿主运行时与 HostBroker 使用通用插件能力，不直接访问 UI、保险库或宿主文件系统。
 
-依赖方向是单向的，上层可以依赖下层，反过来不行：
+## 现状要点
 
-```
-ui  →  sync  →  fetch  →  net
- │      │        │
- └──────┴────────┴────→  data  →  core
-                │
-                └────→  school  →  core
-```
+- **内置模块与外部插件分属两套机制**：编译期 `PluginKernel` 负责通用内置模块、槽位、依赖图、串行异步生命周期与 `pluginFlags` 显隐；外部声明式插件由 `PluginStoreService`、`PluginMarketplace`、`ExternalPlugin` 负责验签、安装、更新、回滚、启停、页面与流程运行（见 [ADR-004](adr/0004-plugin-kernel-p2.md)、[插件架构](PLUGIN_ARCHITECTURE.md)）。
+- **普通插件授权与同步写回**：安装/更新确认写入 `install` 用途授权（`permissionsConfirmed` 默认 `false`，Agent 安装不写授权）；管理页提供「启用运行授权 / 撤回授权」；外部页面/`onLoad` 无授权时显示非阻塞提示并引导到管理页，旧版 page/run 记录继续兼容；停用与回滚按当前激活版本范围收敛授权（同范围保留、范围变化清理旧记录），卸载与用户显式撤回清除授权；`sourceSync` 在有效授权、`data.write` 校验与逐源 dryRun 预览通过后直接提交写回；后台 `background.sync` 只复用有效授权。
+- **声明式运行时 v2 已覆盖的能力**：页面/动作/表单/验证码、插件独立存储、`settings.entry`、`ai.tool`、`background.sync`、`data.read`、`ui.navTab`、`sourceSync`、dialog/sheet/calendar/collection/groupedCollection/manage/actionRow/formSheet、`data.write` 与持久会话恢复等；逐日期切片与协议见 [PLUGIN_RUNTIME_V2.md](PLUGIN_RUNTIME_V2.md)、[PLUGIN_SDK.md](PLUGIN_SDK.md) 与 `docs/acceptance/v2-*.md`。这里的 `calendar` 等组件属于通用宿主运行时能力，不代表任何校本插件的成绩、考试、学分、校历或综合页已与 v5.1.1 对齐；校本插件完成度见 [SWUST_V511_PARITY_PLAN.md](plans/SWUST_V511_PARITY_PLAN.md) 与验收记录。
+- **来源隔离的学业数据**：`PlanCourse`/`PlanRequirement` 带可选 `sourceId`，`VaultDocument.profilesBySource` 按宿主 `sourceId`（含插件身份）保存学籍快照；`Repository.merge`、保存失败回滚、`SyncDocumentCheckpoint`、删除来源与备份/迁移路径均按来源保留或清理，空快照不覆盖已有数据，旧库无来源条目保持兼容；详见 [DATA_COMPATIBILITY.md](DATA_COMPATIBILITY.md)。
+- **默认包的校本模块与预置市场源已移除**：基线 `da896fd` 曾在 `appPlugins` 默认注册内置兼容模块 `swustLegacy`、在 `PluginMarketplaceConfig.defaults` 预置一个校本 AtomGit 发现源；本批已移除 `swustLegacy` 注册与源码、将默认发现源改为空列表，并清理首页/设置中的旧过渡特判。默认包按纯核心边界只注册通用内置模块；发现源由用户在插件商店显式添加 GitHub/AtomGit raw `catalog.json` HTTPS 地址，或通过「导入压缩包」离线安装签名 `.gnplugin.zip`。
+- **AI 与浏览器**：AI 页签由 `AiChatPage` 提供（DeepSeek 风格对话页），`AgentWorkbenchPage` 承载 BYOK 工作台；Agent 具有宿主安全管线 H0–H5、无文件/Shell/进程工具、逐次写确认；内置浏览器使用系统 WebView（Android/iOS/macOS/Windows），Linux 与 HarmonyOS 尚为降级页，受控 CDP 仍为宿主离线/诊断基础（见 [AGENT_RUNTIME.md](AGENT_RUNTIME.md)、[AGENT_SECURITY.md](AGENT_SECURITY.md)、[BUILTIN_BROWSER.md](BUILTIN_BROWSER.md)、[BROWSER_CDP.md](BROWSER_CDP.md)）。
 
-应用更新是独立于校园数据的模块：它只读取公开的发行版元数据，不接触保险库内容；界面通过 `AppState.updates` 持有的可选控制器使用它，测试环境未注入控制器时不会发起任何更新请求。
+## 当前状态与边界（2026-12-24）
 
----
+- **本批已落地**：默认 `swustLegacy` 与预置校本发现源移除（默认无发现源，用户在插件商店添加 GitHub/AtomGit raw `catalog.json` HTTPS 地址或离线导入签名包）；授权生命周期收敛（安装/更新确认写授权，停用/回滚保留同范围授权并清理变化范围，卸载/显式撤回清除授权，后台仅复用有效授权）；`sourceSync` 在有效授权与 dryRun 后自动写回；`purgeData:true` 清理市场侧 `data/<id>/` 与显式 `pluginStateDirectory` 下的真实 `plugin_state/<id>/`，并校验 pluginId、路径与符号链接（见 [PLUGIN_MARKETPLACE.md](PLUGIN_MARKETPLACE.md)）；`planCourses`/`planRequirements`/`profilesBySource` 按宿主 `sourceId` 隔离，覆盖删除来源、回滚、备份/迁移与检查点路径（见 [DATA_COMPATIBILITY.md](DATA_COMPATIBILITY.md)）。
+- **后续与未对齐边界**：`v5.1.1` 对齐矩阵仍为后续推进项，以 [SWUST_V511_PARITY_PLAN.md](plans/SWUST_V511_PARITY_PLAN.md) 为状态源、[SWUST_V511_PARITY_MATRIX.md](plans/SWUST_V511_PARITY_MATRIX.md) 为基线快照、[SWUST_V511_TEST_VECTORS.md](plans/SWUST_V511_TEST_VECTORS.md) 为算法对拍依据；当前不把成绩、考试、学分、校历、综合页等校本插件能力表述为已与 v5.1.1 对齐或已验收，`cn.swust.campus-v2` 0.1.35 仅完成签名与合成验证，真实登录后同步与设备验收仍待补。真实账号与真实登录后同步仅按验收边界记录，通用底座未完成 D 项见 [SWUST_V2_RUNTIME_GAPS.md](plans/SWUST_V2_RUNTIME_GAPS.md)。
 
-## 两个抽象层，别混
+## 历史对照
 
-| 层 | 接口 | 回答的问题 | 换它意味着 |
-|---|---|---|---|
-| **学校** | `SchoolProfile` | 这个学校作息怎么排？校历是什么？学分规则是什么？ | 换一所学校 |
-| **教务系统** | `AcademicAdapter` | 课表从哪个接口拿？怎么解析？ | 换一个教务系统 |
-
-**同一所学校可以有多个教务系统**。西科就是三个：正方新教务（`jwglxt`）、矩阵老教务（`aexp`）、实验教务。它们各自实现 `AcademicAdapter`，但作息、校历、学分规则是共用的，放在 `SchoolProfile` 里。
-
-反过来，**换学校不一定换教务系统**——如果另一所也用正方 jwglxt，`JwglxtAdapter` 可以直接复用，只需换 `SchoolProfile`。
-
----
-
-## 接一所新学校
-
-### 1. 写学校档案
-
-新建 `lib/school/<id>_profile.dart`：
-
-```dart
-class XxSchool extends SchoolProfile {
-  const XxSchool();
-
-  @override
-  String get id => 'xx';                 // 稳定 id，存进数据文件，之后不得改
-  @override
-  String get name => 'XX大学';
-  @override
-  String get shortName => 'XX';
-  @override
-  String get tagline => 'XX大学本地校园管理中心';
-
-  // 认证
-  @override
-  Uri get casBaseUrl => Uri.parse('https://cas.xx.edu.cn');
-  @override
-  String? get vpnHint => null;           // 不需要 VPN 就返回 null
-
-  // 教务系统（已有适配器可直接复用）
-  @override
-  List<SourceKind> get sourceKinds => const [SourceKind.jwglxt];
-
-  // 作息与校历
-  @override
-  Schedule get defaultSchedule => /* 从几点上课、每节多少分钟 */;
-  @override
-  Map<String, TermDate> get calendar => /* '2026-2027-1': (year:..., weeks:...) */;
-  @override
-  List<SwustHoliday> get holidays => /* 法定节假日 */;
-  @override
-  List<PeriodBand> get bands => /* 上午/下午/晚上怎么切 */;
-
-  // 学分规则
-  @override
-  List<GeneralRequirement> get generalRequirements => /* 通识选修之类的校级要求 */;
-
-  // 常用入口
-  @override
-  List<CampusLink> get campusLinks => /* 教务处、图书馆 */;
-}
-```
-
-### 2. 注册
-
-`lib/school/swust_profile.dart` 底部的 `registerBuiltinSchools()` 里多一行：
-
-```dart
-void registerBuiltinSchools() {
-  SchoolRegistry.instance
-    ..register(const SwustSchool())
-    ..register(const XxSchool());   // ← 新增
-}
-```
-
-### 3. 写教务系统适配器（如果需要）
-
-如果新学校用的教务系统和西科不同，实现 `AcademicAdapter`：
-
-```dart
-class XxJwAdapter implements AcademicAdapter {
-  @override
-  SourceKind get kind => SourceKind.xxJw;
-  @override
-  Set<FetchCapability> get capabilities => {FetchCapability.timetable, ...};
-  @override
-  String get casService => 'https://jw.xx.edu.cn/sso';
-  @override
-  Future<DetectResult> detect(...) async { ... }
-  @override
-  Future<bool> isSessionAlive(...) async { ... }
-  @override
-  Future<FetchBundle> fetchAll(FetchContext ctx, {Semester? semester, bool full = true}) async {
-    // 返回标准化的 FetchBundle —— 上层不关心你从哪个接口、用什么格式拿到的
-  }
-  @override
-  Future<String?> currentTermLabel(...) async { ... }
-}
-```
-
-然后在 `registerBuiltinAdapters()` 里注册。
-
-### 4. 不用改的地方
-
-- `data/` 全部（加密、仓储、模型）
-- `sync/` 全部（同步编排、提醒）
-- `ui/` 的绝大部分——页面读 `state.school.xxx`，不认具体学校
-
----
-
-## 数据标准化
-
-抓回来的东西统一走 `FetchBundle`：
-
-```dart
-class FetchBundle {
-  final List<Semester> semesters;
-  final List<Course> courses;
-  final List<CourseSession> sessions;    // 星期 + 节次 + 周次
-  final List<GradeRecord> grades;
-  final List<ExamRecord> exams;
-  final List<PlanCourse> planCourses;
-  final List<PlanRequirement> planRequirements;
-  final List<String> warnings;           // 解析过程中的可疑之处
-}
-```
-
-**关键约定**：`CourseSession` 只存「星期 + 起止节次 + 周次集合」，**不存具体日期**。日期由 `Semester.dateOf(week, weekday)` 现算。
-
-这条约定让课表模型和学校解耦：不管哪个学校，课表都是这个形状。导出 .ics 时也是在导出阶段才把周次展开成具体日期。
-
-`warnings` 是新加的：解析器碰到看不懂的行不要静默丢弃，塞进这里，UI 可以提示「有 3 条数据没解析出来」。
-
----
-
-## 性能约定
-
-改代码时守住这几条，不然会不知不觉变卡：
-
-### 启动
-
-- **首帧之后再做非关键工作**。`AppState.init()` 里用 `Future.delayed` 延后提醒重排和自动同步。
-- **迁移要带版本号**。`_ensureDefaults` 靠 `settings.migrationVersion` 判断，跑完一次就不再全量扫 `sources` / `sessions` / `courses`。加新迁移时把 `_migrationVersion` +1。
-
-### 动画
-
-- **高频变化的字段用 `context.select` 自订阅，不要在外层 `watch`**。
-  典型例子：`_SyncBar` 原来从 `HomePage.build` 接 `syncProgress`，同步时每秒十几次更新把整个 home（含四个页面壳）全重建；改成 `_SyncBar` 内部 `select` 后只重建那一条。
-
-- **每个课程块包 `RepaintBoundary`**。横向翻页时只有新滑入的列重绘。
-
-- **滚动列表里别做重计算**。排序、fold 这类操作提到 `State` 字段里缓存，或在数据变更时算一次。
-
-### 判断标准
-
-改完之后在真机上滚一遍课表、等一次同步。如果同步进度条出现时页面掉帧，多半是某个 `watch` 订阅了 `syncProgress` 这条链路。
-
----
-
-## 已知的技术债
-
-诚实记录，方便以后拆：
-
-| 项 | 位置 | 说明 |
-|---|---|---|
-| `AppState` 1414 行 | `ui/state/app_state.dart` | 巨型 ChangeNotifier，什么都管。拆成「认证/同步/设置/界面状态」四个会更好，但改动面太大 |
-| `jwglxt.dart` 1358 行 | `fetch/jwglxt.dart` | 正方教务的解析逻辑集中在一个文件，可以按「课表/成绩/考试/培养方案」拆 |
-| `theme.dart` 956 行 | `ui/theme.dart` | 用可变静态字段做主题，全项目 200 多处直接读 `AppTheme.xxx`。改用 `ThemeExtension` 更干净，但要动所有调用点 |
-
-这些都是「能跑、逻辑清楚、但文件太大」，不影响正确性。
-
-## 已收尾的历史问题
-
-记录在这里，避免以后重复排查：
-
-| 问题 | 根因 | 修法 |
-|---|---|---|
-| 其他学期点「回本周」跳到该学期最后一周 | `Repository.currentWeek()` 把超范围的周次 `clamp` 到 `totalWeeks`，历史学期的「今天」算出来是 30 多周，被压成第 20 周 | 新增 `Repository.semesterOf(now)`（不 clamp），`goToCurrentWeek()` 先切回今天所在学期再跳周次 |
-| 跨带课程格子比同带高 8px | `bandGap = 8` 是**物理间隙**，第 3-4、4-5、7-8 节的高度 = 2×slotHeight + 8，而同带课程是 2×slotHeight | `bandGap` 改为 0，分带改由虚线加深（0.55 / 0.32）表达；新增 `slotHeightOf()` 统一课程块高度算法 |
-| 通识选修 5 学分界面从来没显示过 | `GeneralRequirement` 有**两份互不兼容的定义**：`school/school.dart`（name/credit）和 `ui/credit_model.dart`（required/earned，且 `earned` 全写死 0）。学分页零引用 | 合并为 `school/school.dart` 一份 + `GeneralRequirementStatus` 从真实成绩现算，学分页新增「通识选修」卡片 |
-| 抓取层直接引用 `swustCalendar` | 换学校要同时改 `jwglxt.dart` 和 `aexp.dart` | 新增 `builtinTermOf()` 统一入口，两个抓取器都改走它 |
+- 插件化重构前的单体结构说明已归档至 [archive/pre-plugin-2026-12/ARCHITECTURE.md](archive/pre-plugin-2026-12/ARCHITECTURE.md)，仅作迁移对照。
+- 重构阶段与逐轮证据见 [plans/README.md](plans/README.md) 的进度表与 [docs/acceptance/](acceptance/)；旧 12 阶段整改基线冻结在 [archive/campus-remediation-2026-12/README.md](archive/campus-remediation-2026-12/README.md)。

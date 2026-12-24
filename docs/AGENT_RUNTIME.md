@@ -1,6 +1,7 @@
-# BYOK Agent 基础运行时（P6 检查点）
+# BYOK Agent 运行时与检查点
 
-- 状态：P6 进行中。规范化模型、OpenAI/Anthropic 适配、API Key 脱敏客户端、有限循环和只读工具接口已离线实现；新增可注入 `IoAgentHttpTransport`（仅 HTTPS、无重定向、限时限长与请求头约束，仅在显式回环测试开关下允许本地 HTTP）；P7 检查点新增可选 `HostSecurityPipeline`（固定预设、输入/工具/输出闸门与失败关闭，见 [安全规范](AGENT_SECURITY.md)）。尚未接入应用 UI、真实网络、系统安全存储、生产语义分类器/流式输出/H6、PTC 沙箱或插件设计流水线。
+> 状态（2026-12-24 核对）：Agent 核心循环、宿主安全管线、BYOK 工作台与 DeepSeek 风格 AI 对话页已接入应用；AI 页签由 `AiChatPage` 提供，`AgentWorkbenchPage` 从对话页设置入口进入。C1–C6 的代码/离线/模拟器验收见 [AI_CHAT_PLAN](plans/AI_CHAT_PLAN.md) 与 `docs/acceptance/ai-chat-*.md`；真实供应商 API 往返（C7）待用户本机手工冒烟，Anthropic 流式、PTC 与浏览器只读工具的生产装配仍未完成（见 [PTC_SANDBOX](PTC_SANDBOX.md)、[BROWSER_CDP](BROWSER_CDP.md)、[AGENT_SECURITY](AGENT_SECURITY.md)）。下文保留各轮记录，早期「尚未接入/尚未完成」段落仅代表对应检查点时点。
+- 检查点（P6 时点）：规范化模型、OpenAI/Anthropic 适配、API Key 脱敏客户端、有限循环和只读工具接口已离线实现；新增可注入 `IoAgentHttpTransport`（仅 HTTPS、无重定向、限时限长与请求头约束，仅在显式回环测试开关下允许本地 HTTP）；P7 检查点新增可选 `HostSecurityPipeline`（固定预设、输入/工具/输出闸门与失败关闭，见 [安全规范](AGENT_SECURITY.md)）。
 - 代码：`lib/plugins/agent/agent_types.dart`、`agent_providers.dart`、`agent_loop.dart`、`agent_security.dart`、`agent_http_transport.dart`；测试 `test/agent_loop_test.dart`、`test/agent_security_test.dart`、`test/agent_http_transport_test.dart`。
 - 风险与阶段依据：[威胁模型](security/threat-model.md) TM-06/07/08/09/17、[总计划](plans/README.md) P6/P7/P9。
 

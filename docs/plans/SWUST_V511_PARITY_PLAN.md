@@ -44,7 +44,7 @@
 
 - 主干已有声明式运行时 v2：`panel/metric/progress/badge/segmented/collapsible/collection/when/button`、页面内 `routes`、页面动作动态 prompt、`gpa_projection`、`storage`、`data.read` 快照、`settings.entry`、`when` 条件；`cn.swust.campus-v2` 0.1.11 在 `plugins-v2/` 源码目录，未进 catalog。
 - 已入 catalog：`cn.swust.campus-index` 0.3.0（beta，静态入口索引）、`cn.swust.jwglxt-sync` 0.1.0（experimental，CAS 密码登录 + 课表抓取预览，未用真实账号验收）。
-- 与 v5.1.1 的缺口见 [SWUST_V2_PARITY_GAPS.md](SWUST_V2_PARITY_GAPS.md)：成绩页样式与分析、试算弹窗、隐私遮蔽；校历月历；教务/大厅/创新班/班车子页真实查询；认证验证码/短信/aTrust；成绩/考试/培养方案抓取与写回；会话持久化；`background.sync`；正式 catalog 上架。
+- 与 v5.1.1 的缺口见 [SWUST_V511_PARITY_MATRIX.md](SWUST_V511_PARITY_MATRIX.md)（2026-12-23 基于 0.1.11 的逐项基线，最新进度见第 7 节状态表）：成绩页样式与分析、试算弹窗、隐私遮蔽；校历月历；教务/大厅/创新班/班车子页真实查询；认证验证码/短信/aTrust；成绩/考试/培养方案抓取与写回；会话持久化；`background.sync`；正式 catalog 上架。
 - 前置未收尾：0.1.11 对应主仓库两个文件未提交（`lib/plugins/runtime/declarative_flow.dart` 的 reachable 文本、`docs/PLUGIN_SDK.md` 记录），缺 `reachable` 断言与 0.1.11 模拟器验收记录。
 
 ## 3. 对齐矩阵（初始）
@@ -165,7 +165,7 @@
 4. 设备：Android 模拟器截图 + UI 树 + logcat 无异常。
 5. 记录：`docs/acceptance/` 验收文档 + 本计划状态表 + `docs/plans/README.md` 更新日志。
 
-质量门：`flutter analyze --no-pub` 无问题；`flutter test --no-pub` 全通过（当前 704/704）；插件仓库 `tools/validate_repo.py` 通过；CI Release 工作流全绿。
+质量门：`flutter analyze --no-pub` 无问题；`flutter test --no-pub` 全通过（基线 `da896fd` 既有记录 779/779，2026-12-24；本批数据隔离与清理改动由主会话最终复测）；插件仓库 `tools/validate_repo.py` 通过；CI Release 工作流全绿。
 
 ## 6. 执行协议
 

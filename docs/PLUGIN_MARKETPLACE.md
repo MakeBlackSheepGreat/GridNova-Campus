@@ -1,17 +1,20 @@
-# 插件市场核心与真实商店安装（P5 进行中）
+# 插件市场核心与真实商店安装
 
-- 状态：P5 进行中。本地安装事务、信任/批准门禁、依赖检查、更新回滚、启停与保留数据卸载已实现；**2026-12-22 新增真实商店安装与管理垂直切片**：`PluginStoreService` 从发现目录解析来源，下载制品/签名/公钥，校验大小、SHA-256、包身份、发布者指纹与 Ed25519，持久化用户信任，再经市场核心安装/更新；商店页显示确认弹窗与已安装状态，插件管理页管理第三方插件。实机已从官方 GitHub 安装 `cn.swust.campus-index` 并验证停用持久化、启停、保留数据卸载与重装；真实双版本更新/回滚实机、AtomGit 制品实机、权限升级确认与声明式页面运行入口仍待完成。
+- 状态（2026-12-24 核对）：本地安装事务、信任/批准门禁、依赖检查、更新回滚、启停、保留数据卸载与真实商店安装/管理垂直切片已落地；普通插件安装/更新确认写入运行授权并支持管理页启用/撤回，`sourceSync` 自动写回（见[架构评审](plans/ARCHITECTURE_REVIEW.md) 与 [plugin-action-consent 验收](acceptance/plugin-action-consent-2026-12-24.md)）。基线 `da896fd` 的默认发现源曾预置单一校本 AtomGit 仓库；本批已改为默认空发现列表，发现源由用户显式配置（旧用户已保存来源保留）；真实双版本更新/回滚实机、AtomGit 制品实机与权限升级重新确认场景仍待补证。下文保留下载链路、信任门禁与 catalog@2 规范说明。
 - 实现：`lib/plugins/marketplace/plugin_marketplace.dart`、`plugin_store_service.dart`、`marketplace_discovery.dart`、`lib/ui/plugin_store_page.dart`、`lib/ui/plugin_manager_page.dart`；测试 `test/plugin_marketplace_test.dart`、`test/plugin_store_service_test.dart`（4 条）、`test/plugin_store_ui_test.dart`（2 条）。证据：[垂直切片验收](acceptance/P5-store-install-vertical-slice.md)。依赖 P1 运行时、P4 制品/签名/候选模型。
-- 插件管理页与子功能（2026-12-22）：管理页把第三方插件区域放在最上方；第三方卡片读取已安装制品清单的 `features` 字段展示子功能列表，停用插件也通过 `describeActive` 保留元数据展示。清单 v1 的可选 `features` 是 1..20 项、每项 1..80 字的字符串数组，旧清单缺字段时为空。正式版 `cn.swust.campus-index@0.2.0` 更名为「西南科技大学校本助手」，声明校园入口索引与教务系统同步等待接入项（明确标注待接入，不计为当前可执行能力）。
-- 发现源约定（2026-12-22 调整）：发布链路以 GitHub 为主仓库、AtomGit 自动同步；用户端插件商店默认只展示一个 **西南科技大学插件市场（AtomGit）**（当前为临时测试内置，后续会移除此默认预置）。旧版本保存的官方 GitHub + AtomGit 双源配置在解码时自动迁移为 AtomGit 单源（保留启停状态与用户自定义仓库），不再显示两个官方源。
+- 插件管理页与子功能（2026-12-22）：管理页把第三方插件区域放在最上方；第三方卡片读取已安装制品清单的 `features` 字段展示子功能列表，停用插件也通过 `describeActive` 保留元数据展示。清单 v1 的可选 `features` 是 1..20 项、每项 1..80 字的字符串数组，旧清单缺字段时为空。正式版 `cn.swust.campus-index@0.2.0` 更名为「校本助手」，声明校园入口索引与教务系统同步等待接入项（明确标注待接入，不计为当前可执行能力）。
+- 发现源约定（2026-12-22 调整）：发布链路以 GitHub 为主仓库、AtomGit 自动同步；用户端插件商店曾默认只展示一个 **校本插件市场（AtomGit）** 临时测试源，该默认预置已于 2026-12-24 本批移除，发现源改为用户显式配置；旧版本保存的官方 GitHub + AtomGit 双源配置在解码时自动迁移为 AtomGit 单源（保留启停状态与用户自定义仓库），不再显示两个官方源。
 
 ## 1. 数据布局
 
-`rootDirectory` 由宿主提供（生产应位于应用私有目录，具体接入鸿蒙时再确定）：
+宿主数据目录（生产位于应用私有目录，具体接入鸿蒙时再确定）下的固定约定：
+- `<dataDir>/plugin_store/`：`PluginStoreService.rootDirectory`，包含 `marketplace/`（`PluginMarketplace.rootDirectory`）、`trusted_publishers.json` 与 `plugin_consents.json`。后者只保存插件身份与 `sha256(插件 id + 发布者 keyId + 实际 registry.source + 规范化权限/精确源)` 及用途（`install` 或旧版运行同意），不保存 Cookie/账号/令牌，也不进入插件可写目录；商店确认安装/更新时以 `permissionsConfirmed: true` 写入 `install` 记录（默认 `false`，Agent 安装固定不写入）；旧版已保存的 page/run 同意记录继续兼容；停用/回滚按当前激活版本范围收敛授权，卸载或用户在管理页显式「撤回授权」时清除对应记录，管理页可再次「启用运行授权」/「撤回授权」。
+- `<dataDir>/plugin_state/<pluginId>/state.json`：`FilePluginStorage` 的插件私有状态目录，页面动作、同步运行页、后台任务与 Agent 工具共用同一约定。`AppState.pluginStore` 生产接线通过 `PluginDataPaths.pluginStateDirectory(dataDir)` 显式传入 `PluginStoreService.pluginStateDirectory`，再透传到 `PluginMarketplace.pluginStateDirectory`，不从市场或商店根目录推断父路径；未显式提供时 `purgeData:true` 只清理市场侧 `data/<pluginId>/`，不会触碰任何推测出的 `plugin_state` 路径。
+
+`PluginMarketplace.rootDirectory`（`marketplace/`）下：
 - `registry.json`：canonical JSON，`schemaVersion:1`，记录每个插件 id 的 `activeVersion`、`enabled`、`versions`、`previousVersion`、`source`；写入 `.tmp` 后 rename 原子替换。
 - `packages/<pluginId>/<version>.gnplugin`、`.sig.json`、`.publisher.json`：保存通过验签的制品、签名与发布者公钥。
-- `data/<pluginId>/`：插件私有数据目录；市场核心负责命名空间保留，卸载默认保留，`purgeData:true` 才清除。
-- `plugin_consents.json`：宿主拥有的安装确认/运行授权指纹记录，只保存插件身份与 `sha256(插件 id + 发布者 keyId + 实际 registry.source + 规范化权限/精确源)` 及用途（`install` 或旧版运行同意），不保存 Cookie/账号/令牌，也不进入插件可写目录。商店确认安装/更新时以 `permissionsConfirmed: true` 写入 `install` 记录（默认 `false`，Agent 安装固定不写入）；旧版已保存的 page/run 同意记录继续兼容；停用、卸载、回滚或用户在管理页点击「撤回授权」时清除对应记录，管理页可再次「启用运行授权」。
+- `data/<pluginId>/`：市场侧插件数据目录；命名空间保留，卸载默认保留，`purgeData:true` 才与其他显式清理目标一并清除。清理时在各自根目录内使用隐藏隔离区 `.plugin_purge/<pluginId>/staged-*` 作为同根暂存，提交前失败可原子重命名回原路径，提交后清理失败则保留于此供查询和重试。
 - `.staging/`：安装暂存，普通执行后清理。交易失败只在 registry 写失败时删除本次新写入版本，不删除旧活跃/回滚版本。
 
 ## 2. 生命周期与安全门禁
@@ -19,8 +22,13 @@
 1. **安装 `install(candidate,userApproved:)`**：要求用户显式批准、候选发布者 keyId 位于宿主 `trustedPublishers` 集合；再次校验候选签名、制品结构及目标 `hostVersion` 兼容；依赖须已安装且活跃版本满足声明范围，候选替换后在整个活跃依赖图上做环检测，成环返回 `DEPENDENCY_CYCLE` 且不写入包；P1 清单一层已拦截自依赖，市场层保留自依赖检查作为防御。同一 id 其他版本已存在时报 `PLUGIN_ALREADY_INSTALLED`（升级走 update），同版本同摘要幂等，同版本不同内容报 `VERSION_CONFLICT`。
 2. **更新 `update(candidate,userApproved:)`**：目标已安装，候选版本必须高于当前活跃版本；复验信任/签名/兼容/依赖；以候选清单替换目标当前清单后在活跃依赖图上做 DFS 环检测，新增相互依赖在提交制品/登记前报 `DEPENDENCY_CYCLE`；成功后记录 `previousVersion`，旧版本制品留作回滚。安装与更新分离，直接 install 其他版本被拒。
 3. **回滚 `rollback(id)`**：有上一版本时先校验该版本落盘制品与签名仍完整，再切换 active/previous；没有回滚点报 `NO_ROLLBACK`。
-4. **启停 `setEnabled(id,bool)`**：状态持久化；停用后 `loadActive` 报 `PLUGIN_DISABLED`，不加载运行时对象；停用同时清除该插件的运行授权记录，启用恢复同一活跃版本但需在插件管理页启用运行授权后页面/同步才可执行。
-5. **卸载 `uninstall(id,purgeData:)`**：已启用插件若依赖该 id 报 `DEPENDENCY_IN_USE`；从 registry 移除并删除该 id 包目录并清除运行授权；默认保留数据，重装后原数据可读。
+4. **启停 `setEnabled(id,bool)`**：状态持久化；停用后 `loadActive` 报 `PLUGIN_DISABLED`，不加载运行时对象；停用/回滚按当前激活版本范围收敛授权（同范围保留，范围变化清理旧记录），显式撤回或卸载清除运行授权。
+5. **卸载 `uninstall(id,purgeData:)`**：已启用插件若依赖该 id 报 `DEPENDENCY_IN_USE`；默认保留数据时，市场 `data/<id>/` 与显式 `pluginStateDirectory/<id>/` 均不触碰，重装后原数据可读。`purgeData:true` 仅清理被选插件的市场 `data/<id>/` 与显式 `pluginStateDirectory/<id>/`，不影响其他插件目录：
+   - **预检**：任何登记/包变更前校验 pluginId、各根目录、目标目录与隔离目录；拒绝符号链接目标/隔离目录、非目录路径或解析后越出根目录的路径，失败保留原登记与包并抛 `MarketException`：`PLUGIN_ID_INVALID` / `PLUGIN_DATA_PATH_UNSAFE`；递归删除内部符号链接时只删除链接本身，不跟随到链接目标。
+   - **提交前暂存/回滚**：把每个现有目标原子重命名到各自根目录下的 `.plugin_purge/<pluginId>/staged-*`；任一目标暂存失败时把已暂存目录全部重命名回原路径，登记与包不变并抛 `PLUGIN_DATA_PURGE_FAILED` 或对应预检错误；若回滚本身失败，数据保留在隔离目录并抛 `PLUGIN_DATA_PURGE_ROLLBACK_FAILED`，明确提示数据位置而不是伪称已恢复。
+   - **提交点**：以 registry 写入成功并同步内存登记为提交点；registry 写入失败会回滚所有暂存目录到原路径，卸载不生效。
+   - **提交后清理与重试**：提交成功后卸载已生效，暂存目录删除失败时抛 `PLUGIN_DATA_PURGE_INCOMPLETE`（插件保持已卸载，不伪称数据已清），剩余暂存保留在 `.plugin_purge` 中，可通过 `pendingPurgePaths()` 查询，并用 `retryPendingPurge({pluginId})` 重试清理（`PluginStoreService` 提供同名透传方法）；包目录清理失败抛 `PLUGIN_UNINSTALL_INCOMPLETE`。提交后清理失败的这两个错误码仍会让 `PluginStoreService.uninstall` 撤回运行授权并递增 revision 以触发宿主清理会话，然后向上抛出错误。
+   - **进程中断的恢复边界**：提交前进程中断时 registry 仍保留该插件，隔离目录中的暂存属于未提交数据；此时 `retryPendingPurge` 单项与批量都会跳过并保留这些暂存（不当作已提交垃圾删除），不会误删。当前实现不自动把这类未提交暂存恢复到原路径，需人工核对 `.plugin_purge/<id>/staged-*` 后再处理；进程内可捕获的暂存/提交失败则走上述自动回滚。
 6. **加载 `loadActive(id)`**：从 registry 找 activeVersion，要求 enabled，再读取制品+签名+公钥重新验签、校验 id/version 槽一致与目标宿主兼容，最后返回 P1 `ExternalPlugin`。落盘制品被改、发布者从信任集合移除、包缺失/损坏均以 `MARKET_CORRUPT` 或 `PUBLISHER_UNTRUSTED` 等错误拦截。
 
 读取上限：`registry.json` ≤1 MiB（超限 `REGISTRY_INVALID`），落盘 `.gnplugin` ≤9 MiB（超限 `MARKET_CORRUPT`），`.sig.json`/`.publisher.json` 各 ≤128 KiB；以流式分块累计，超出上限即停止读取，不先整体载入内存。
@@ -29,9 +37,9 @@
 
 ## 3. 验证
 
-`flutter test --no-pub test/plugin_marketplace_test.dart --reporter expanded --timeout 30s`：**9/9 通过**；`flutter analyze --no-pub lib/plugins/marketplace lib/plugins/sdk test/plugin_marketplace_test.dart` 无问题（格式见最终检查）。
+`flutter test --no-pub test/plugin_marketplace_test.dart test/plugin_purge_data_test.dart --reporter expanded --timeout 30s`：当前 18/18 通过；`flutter analyze --no-pub lib/plugins/marketplace lib/plugins/runtime/plugin_data_paths.dart lib/plugins/sdk test/plugin_marketplace_test.dart test/plugin_purge_data_test.dart` 无问题。
 
-覆盖：受信安装/加载/重开登记；未批准、未受信、签名错配、宿主不兼容写入前拦截；依赖缺失/版本不兼容/启用依赖阻止卸载；更新上一版本/回滚/旧版本更新被拒/非递增与安装旧版本被拒/同版本不同内容冲突；停用持久化与未知目标/无回滚点；落盘篡改与发布者移出信任；默认保留数据与 purgeData；更新引入相互依赖时检测环、拦截且旧版本仍为活跃，无新版本残留；登记与制品超过读取上限时在解析前拦截。仅使用临时目录、合成 demo 插件与测试 Ed25519 密钥。
+覆盖：受信安装/加载/重开登记；未批准、未受信、签名错配、宿主不兼容写入前拦截；依赖缺失/版本不兼容/启用依赖阻止卸载；更新上一版本/回滚/旧版本更新被拒/非递增与安装旧版本被拒/同版本不同内容冲突；停用持久化与未知目标/无回滚点；落盘篡改与发布者移出信任；默认保留数据与 purgeData 清理被选插件的市场数据及实际 `FilePluginStorage` 根目录、其他插件数据保持；自定义根目录不猜测父路径；符号链接、非目录目标与越界 pluginId 拒绝清理且保留登记；多根暂存第二根失败时首根回滚、registry 提交失败回滚全部暂存、提交后清理失败保留暂存并可查询重试、进程中断后已安装插件的未提交暂存被单项与批量重试跳过保留；`PluginStoreService` 显式 `pluginStateDirectory` 透传、`AppState` 生产构造传入 `<dataDir>/plugin_state`；更新引入相互依赖时检测环、拦截且旧版本仍为活跃，无新版本残留；登记与制品超过读取上限时在解析前拦截。测试通过构造可选 `beforePurgeCleanup` 合成提交后清理失败；仅使用临时目录、合成 demo 插件与测试 Ed25519 密钥。
 
 ## 4. 未完成
 

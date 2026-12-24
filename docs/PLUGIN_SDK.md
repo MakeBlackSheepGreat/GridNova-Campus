@@ -1,6 +1,7 @@
-# 插件 SDK 与发布来源（P4 检查点）
+# 插件 SDK 与发布来源
 
-- 状态：P4 进行中。规范化打包、Ed25519 签名验签、CLI 与 GitHub/AtomGit 来源解析模型已实现并通过离线测试；真实远端仓库发布与拉取冒烟、模板仓库、信任策略接入尚未完成。
+> 状态（2026-12-24 核对）：`.gnplugin` 确定性打包、Ed25519 签名验签、CLI、GitHub/AtomGit 来源解析、离线 `.gnplugin.zip` 导入与 catalog@2 字段已在主仓与插件发布链路落地；最新已签名验签的插件制品为 `cn.swust.campus-v2` 0.1.35（见 [v2-0.1.35 验收](acceptance/v2-0.1.35.md)）。本文第 1–5 节为 SDK/来源规范与边界；其后按日期追加的「插件运行时 v2」记录是 runtime v2 的历史切片与协议补充，当前状态以 [PLUGIN_RUNTIME_V2.md](PLUGIN_RUNTIME_V2.md)、[SWUST_V2_RUNTIME_GAPS.md](plans/SWUST_V2_RUNTIME_GAPS.md) 与验收记录为准。
+- 历史检查点（P4 时点）：规范化打包、Ed25519 签名验签、CLI 与 GitHub/AtomGit 来源解析模型已实现并通过离线测试；当时真实远端仓库发布与拉取冒烟、模板仓库、信任策略接入尚未完成。
 - 范围：外部声明式插件制品。内置 `GridPlugin` 随主包编译，不使用此制品格式。
 - 实现：`lib/plugins/sdk/plugin_package.dart`、`plugin_signing.dart`、`plugin_source.dart`、`plugin_cli.dart`、`tool/plugin_sdk.dart`；测试 `test/plugin_sdk_test.dart`。
 
@@ -287,7 +288,7 @@ dart run tool/plugin_sdk.dart help
 
 ### 页面 onLoad、when 变量条件与校务 0.1.12 接线（2026-12-24，A1 第 4 切片）
 
-- v2 页面新增可选 `onLoad` 字段（动作 id）：页面首次展示或切到该页后自动执行一次该动作（经宿主 `onAction`，走正常的权限与流程执行），用于本地统计/刷新类计算；同一页面实例不会重复触发。
+- v2 页面新增可选 `onLoad` 字段（动作 id）：页面首次展示或切到该页后自动执行一次该动作（经宿主 `onActionWithSource`/兼容 `onAction`，走正常的权限与流程执行），用于本地统计/刷新类计算；同一页面实例不会重复触发。真实触发来源的后续收敛见〈普通动作授权复用与真实触发来源〉。
 - v2 `when` 节点新增按页面数据变量条件渲染：`{"type":"when","var":"trialReachable","varEquals":"不可达","children":[…]}`；`varEquals` 支持文本、数字、布尔；原有 `segment/equals` 用法不变。
 - `grade_stats` 新增输出 `saveSimGpaAs`、`saveSimCreditsAs`、`saveSimCreditsTextAs`，与 v5.1.1 `simulateGpa` 的输入口径一致（学分 > 0 且 score/gradePoint 非空的课程计入，挂科学分也进入分母）。
 - 校务插件 `cn.swust.campus-v2` 0.1.12（插件仓库提交 `09d01ba`）：成绩页 `onLoad=refresh` 驱动 `refreshAcademics`（grade_stats / grade_analysis / credit_summary），总览绑定 3.37/80.3/3.29 与 37.0 / 54.0；成绩分析改用 `bars` + 学期趋势 `collection`；试算改为 `dialog` 节点，确认后以字段文本为种子运行 `gpaTrial`，弹窗内显示「试算后绩点 3.01」与不可达文案。
@@ -321,7 +322,7 @@ dart run tool/plugin_sdk.dart help
 - `filter_list` 新增 `equalsVar`（以另一变量作比较值，如按 `nextExamId` 过滤 `calendarEvents`）。
 - 视图 `button` 新增 `seed` 对象（局部变量 → 行字段）：collection 行内按钮点击时把行字段作为种子变量经 `onSeededAction` 传给动作。
 - `exam_overview` 新增扁平输出 `saveNextStartsAtAs`；`calendarEvents` 快照新增 `relatedExamId`、`relatedExamAt`、`startShort`（`M/d HH:mm`）、`doneText`（待完成/已完成）。
-- 外部插件页动作完成后重新读取 `buildPluginDataSnapshot` 合并进页面数据，并在 `page.onLoad` 与本次动作不同时自动重跑 `onLoad` 刷新派生数据。
+- 外部插件页动作完成后重新读取 `buildPluginDataSnapshot` 合并进页面数据，并在 `page.onLoad` 与本次动作不同时自动重跑 `onLoad` 刷新派生数据；后续切片将该自动刷新与显式登录同步链分离：自动刷新使用 `onLoad` 来源且只能只读更新，拒绝进入 `sourceSync` 写回组、拒绝普通写回，并保留用户已产生的成功结果与状态字段。
 - 校务 0.1.16（插件仓库 `26a7a66`）：最近考试卡展示 `reviewTasks`（`filter_list` + `relatedExamId == nextExamId`）、行内删除按钮（seed `eventId`）、安排复习对话框 → `addReview` / `removeReview` 流程。
 - 验收记录：[v2-0.1.16.md](acceptance/v2-0.1.16.md)。
 
@@ -413,8 +414,8 @@ dart run tool/plugin_sdk.dart help
 
 - 普通页面动作和用户主动同步不再二次弹窗。用户在插件商店安装/更新确认弹窗中核对发布者、制品、权限与精确源并确认后，`PluginStorePage` 显式调用 `PluginStoreService.installOrUpdate(..., permissionsConfirmed: true)`，宿主在 `plugin_consents.json` 写入 `purpose/kind="install"` 的安装授权指纹（插件 id + 发布者 keyId + **实际 registry.source** + 规范化权限/精确源快照）；`permissionsConfirmed` 默认 `false`，Agent 安装固定传 `false`，不会自动授予用户权限。权限扩展只能在新版本安装/更新弹窗再次展示并确认后生成新快照，旧快照因指纹不同失效。
 - `ExternalPluginPage`、`DeclarativePluginRunPage`、持久会话恢复与后台 `background.sync` 统一检查 `hasRuntimeAuthorization`：有效安装授权，或旧版本已保存的明确 page/run 同意记录（兼容 241518d 及以前的 `plugin_consents.json` 指纹）均直接复用；不保存 Cookie/账号/令牌，也不写入插件可写 `plugin_state`。
-- 无授权（旧安装无记录、撤回后、Agent 安装带权限、权限/来源/发布者变化）时页面不弹模态询问，显示非阻塞提示与「去插件管理启用」入口；插件管理第三方卡片显示「启用运行授权」按钮，用户点击后写入宿主授权指纹，返回页面自动刷新即可正常使用。卡片同时保留「撤回授权」，停用/卸载/回滚仍会清理该插件授权记录；越权源与未授权能力继续由 `HostBroker` 拒绝。
-- 用户主动运行旧 `source.adapter` 的「开始同步」会直接 dryRun 预览后事务提交，不再要求「确认写回」；`DeclarativePluginRunner` 补齐文档/会话戳校验，空结果/无变更不提交且不标为成功。非用户发起或未声明 `sourceSync` 的一般写回动作仍保留每次「确认写回同步结果？」显式确认，禁止任意动作借自动保存写库。
+- 无授权（旧安装无记录、撤回后、Agent 安装带权限、权限/来源/发布者变化）时页面不弹模态询问，显示非阻塞提示与「去插件管理启用」入口；插件管理第三方卡片显示「启用运行授权」按钮，用户点击后写入宿主授权指纹，返回页面自动刷新即可正常使用。卡片同时保留「撤回授权」；越权源与未授权能力继续由 `HostBroker` 拒绝。历史检查点（已被后续切片更新）：当时停用/卸载/回滚均清理授权；现行策略为停用与同范围回滚保留授权、停用清运行会话，范围变化/显式撤回/卸载失效，见〈普通动作授权复用与真实触发来源〉。
+- 用户主动运行旧 `source.adapter` 的「开始同步」会直接 dryRun 预览后事务提交，不再要求「确认写回」；`DeclarativePluginRunner` 补齐文档/会话戳校验，空结果/无变更不提交且不标为成功。历史检查点（已被后续切片更新）：当时非用户发起或未声明 `sourceSync` 的一般写回动作保留每次「确认写回同步结果？」显式确认；现行策略按真实触发来源区分，明确点击直接提交，`onLoad`/`onTick`/自动后续禁止写回，确认弹窗已删除。
 - 旧版已安装用户升级：已有有效 page/run 同意记录继续有效、不重复弹窗；商店确认过的安装/更新在升级后写入安装授权，页面与用户主动同步零询问；仅无任何宿主确认记录的旧安装会首次显示非阻塞启用提示，在插件管理中启用一次后持久生效，不反复弹窗。
 - 验证：`test/plugin_action_consent_test.dart` 覆盖安装授权与来源一致、legacy 同意兼容、Agent/无授权非阻塞提示与管理页启用、撤回/权限变化失效、权限扩展安装确认及损坏记录回退；验收记录见 [plugin-action-consent-2026-12-24.md](acceptance/plugin-action-consent-2026-12-24.md)。
 
@@ -425,12 +426,19 @@ dart run tool/plugin_sdk.dart help
 - 单源 flow 失败或校验失败只记录该源失败并继续后续启用源；全部禁用时提示「没有启用的数据源」且不执行任何流程。整组执行期间 `syncBusy=true`，结束或异常后恢复 `syncBusy=false` 与页面非 busy 状态。
 - 单源成功不提前更新全局 `lastSuccessfulSyncAt`，仅整批全部源实际提交成功才由宿主更新；未提交/取消/失败绝不标为成功。每源短状态写入 `<sourceId>StatusLabel/Tone`（仅「同步成功/需要重新登录/同步失败/未同步」），查询预览文案不进入徽章；实际写回摘要写入 `sourceSyncResults:[{sourceId,action,ok,summary,needsLogin,offline}]`，`syncResultSummary/Changes` 汇总短摘要与可读标签详情，SnackBar 仅一次反馈并提供「详情」底部 sheet。
 - 递归动作（数据源 action 指向自身或任意 `sourceSync` 组）会被拒绝并记为失败，重复的 action/sourceId 只执行一次；登录后 `afterLoginAction` 等自动动作命中 `sourceSync` 键时也进入同一编排入口。
-- 验证：`test/source_sync_flow_test.dart`（10 条）覆盖解析边界、自动保存与单次反馈/详情标签、临时同名映射优先编排、全禁用提示、递归与去重、登录自动动作、非 sourceSync 仍需确认、缺少 data.write/空结果不成功、全局时间仅全批成功更新。
+- 验证（当时检查点）：`test/source_sync_flow_test.dart` 覆盖解析边界、自动保存与单次反馈/详情标签、临时同名映射优先编排、全禁用提示、递归与去重、登录自动动作、缺少 data.write/空结果不成功、全局时间仅全批成功更新；其中「非 sourceSync 仍需确认」已由后续切片替换为按真实触发来源处理，见下一节。
+
+### 普通动作授权复用与真实触发来源（2026-12-24 后续切片）
+
+- **授权生命周期**：`PluginStoreService.setEnabled` 与 `rollback` 不再无条件 `revokePlugin`，而是按当前激活版本的发布者、来源与规范化权限快照收敛授权；同一范围的停用再启用、回滚复用原安装授权，停用仍清理运行会话。权限/来源/发布者变化清理旧范围授权；显式撤回与卸载清除授权并触发宿主会话失效；AI 安装仍不传 `permissionsConfirmed`，保持独立确认。
+- **真实触发来源**：`DeclarativePage` 新增 `DeclarativeActionSource {user, onLoad, onTick, followUp}` 与 `onActionWithSource`（保留旧 `onAction` 兼容），来源由宿主调用点决定，不从插件页面数据或 seed 读取；`ExternalPluginPage` 对明确按钮/表单动作标记 `user`，页面 `onLoad`/`onTick` 分别标记真实来源，自动后续标记 `followUp`。
+- **写回边界**：`user` 触发的普通写回在有效授权、`data.write`、dryRun 预览与事务保护通过后直接提交，不再显示「确认写回同步结果？」；`onLoad`/`onTick`/`followUp` 的普通写回返回 `WRITEBACK_AUTOMATIC_DENIED`。`sourceSync` 绑定到 `onLoad`/`onTick` 时在进入编排前拒绝，同名明确点击仍按 `user` 执行；其他成功动作后的 `onLoad` 自动刷新不得借 `followUp` 进入 `sourceSync` 写回组，也不得用失败结果或输出覆盖用户成功状态与短状态字段。仅用户明确触发的登录→同步链（`afterLogin*` 输出）保留 `followUp` 自动编排，非 `sourceSync` 该链写回仍被拒绝。
+- **验收**：`test/declarative_components_test.dart` 验证 onLoad/onTick/同名点击的真实来源；`test/source_sync_flow_test.dart`（当前 16 条）覆盖同名点击、onTick、自动后续拒绝、`sourceSync` 绑定 onLoad 拦截与同名显式点击恢复，以及“其他成功动作后的 onLoad 自动刷新不进入写回组/不覆盖成功状态”两条回归；`test/declarative_page_sync_writeback_test.dart` 验证明确点击自动写回与旧弹窗移除；`test/plugin_action_consent_test.dart` 覆盖停用/同范围回滚复用、范围变化失效、显式撤回/卸载清理；`test/io_session_network_transport_test.dart` 覆盖指定时钟与临界过期。最终相关 13 个测试文件共 91 条通过，格式与静态分析检查无问题。
 
 ### 持久会话安全约束与恢复复核（2026-12-24，D-32）
 
 - **宿主专用加密存储**：`AppState` 仅在宿主侧把会话写入独立 `plugin_sessions.sbk`（设备绑定 `KeyStore` + AES-GCM/`VaultFormat`，临时文件→旧主文件拷贝→原子替换）。文件与 `vault.sbk` 同目录但独立，不进入保险库明文备份、跨设备迁移包或插件可写存储；插件、页面数据、flow 输出、trace 与日志均不可读取 Cookie 或会话密文。读取/解密/格式校验失败按空会话失败关闭，无明文回退。
-- **服务端有效期与范围**：只持久化服务端明确声明 `Expires` 或 `Max-Age` 的 Cookie，`session-only`（无过期时间）不落盘、不延长服务端有效期；7 天仅为宿主会话 TTL 上限，逐 Cookie 过期仍以其自身时间为准。记录按 `pluginId#session` 隔离，并严格绑定已签名发布者 `publisherKeyId`、安装来源 `source`、精确权限/源指纹（`pluginConsentFingerprint`）、当前 `PluginConsentStore` 未撤回同意、插件已安装且启用、`plugin.manifest` 的 `network.request`/`browser.session` 精确 origins 与 `vault.sbk` 容器 salt 绑定。停用、卸载、回滚、撤回运行授权、权限/来源/发布者变化、登出、过期、导入/恢复/销毁/切换保险库均清除运行时 Cookie 与对应持久记录，禁止恢复。
+- **服务端有效期与范围**：只持久化服务端明确声明 `Expires` 或 `Max-Age` 的 Cookie，`session-only`（无过期时间）不落盘、不延长服务端有效期；7 天仅为宿主会话 TTL 上限，逐 Cookie 过期仍以其自身时间为准。记录按 `pluginId#session` 隔离，并严格绑定已签名发布者 `publisherKeyId`、安装来源 `source`、精确权限/源指纹（`pluginConsentFingerprint`）、当前 `PluginConsentStore` 未撤回同意、插件已安装且启用、`plugin.manifest` 的 `network.request`/`browser.session` 精确 origins 与 `vault.sbk` 容器 salt 绑定。停用、卸载、显式撤回运行授权、权限/来源/发布者变化、登出、过期、导入/恢复/销毁/切换保险库均清除运行时 Cookie 与对应持久记录，禁止恢复；同范围回滚保留授权，会话按当前身份/权限指纹继续校验。Cookie 导出、恢复与过期判断统一使用传入时钟（默认真实当前时间），不再混用真实墙钟。
 - **恢复先待验证**：本地校验通过只恢复 Cookie 并进入 `authState='reauthRequired'`、`needsReauth=true`、`sessionRestorePending=true`、`authenticated=''`（保留 `authPhoneMasked`），不得直接显示已登录。插件 0.1.35 恢复 flow 必须使用已恢复 Cookie 执行已授权的服务端探测，确认成功后才发出复核信号。
 - **`verifyExisting` 协议**：`session_activate` 新增可选布尔 `verifyExisting`（默认 `false`）。`true` 时省略 `input`、不接受/不记录新标识符，直接调用 `HostBroker.verifySession(pluginId)`；仅当待验证态仍存在、插件/授权指纹/保险库绑定未变化且未过期时才提升为 `authState='signedIn'`、`needsReauth=false`、`sessionRestorePending=false`、`authenticated='1'`。无待验证会话、过期、Cookie 失效或绑定变化时抛 `SESSION_VERIFY_FAILED`，flow 失败并应调用 `session_logout` 后引导重新登录。`false`/缺省保持原 `activateSession(pluginId, input)` 登录语义。
 - **失败关闭与验收**：持久化、登出或复核失败的写盘错误清理运行时会话与 Cookie，不留下可恢复的旧密文；所有验收使用合成 Cookie/假插件/临时目录，覆盖 `test/plugin_session_persistence_test.dart`、`test/io_session_network_transport_test.dart`、`test/declarative_flow_v2_resilience_test.dart` 与 `test/plugin_action_consent_test.dart`。

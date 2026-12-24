@@ -3,11 +3,33 @@
 > 评审日期：2026-12-24。代码基线：`main` 已提交 HEAD `666f21afbefd8acb736ebcfd6180bf3ec6c859f2`（下称 `666f21a`）。本文区分「HEAD 已提交基线」与「本批工作树交付（未提交）」：已提交结论均以 `git show 666f21a:<path>` 核对；本批工作树已按当前实现复核，0.1.35 已完成签名验签，设备/真实账号验收仍未执行。
 >
 > 审计边界：静态阅读 `lib/`、`docs/`、`test/`、`.github/workflows/`；未操作设备、真实账号、真实课表/成绩、`docs/probe/captures/` 或 `output/`；未重跑全量测试，已有测试数字只作为既有验收记录引用。
+>
+> 提交后核对（2026-12-24）：本文所称「本批工作树交付（未提交）」已随 `da896fd` 合入 `main`（含授权复用、`sourceSync` 直写、`plugin_session_store.dart`、写回事务与本文）；下文「工作树未提交」为审计时点表述。`da896fd` 基线保留默认注册的 `swustLegacy` 与默认校本市场源（§2 表末行）；本批已移除默认 `swustLegacy` 注册与源码、将默认发现源改为空列表并清理首页/设置旧过渡特判，同时完成授权收敛、来源数据隔离与 `purgeData` 路径清理（§7 P4 主体及 P0/P1 清理项已落地）。下文 §0–§10 相关审计描述仍指基线时点，不作为现行待办；现行实现与边界见 §0.1 与 [ARCHITECTURE.md](../ARCHITECTURE.md)。
 
-## 0. 本批交付摘要（2026-12-24，工作树未提交）
+## 0.1 四层归位与现行状态（2026-12-24）
+
+- **UI 层**：主壳、课表/设置/AI 对话与工作台、插件商店/管理页、外部插件页面与弹窗（对应 §3.1 下半部分）。
+- **通用核心层**：`AppState`、`Vault`、`Repository`、`AppSettings`、提醒/同步、平台桥与更新（对应 §3.1 上半部分）。
+- **通用插件能力层**：编译期 `PluginKernel`、`PluginStoreService`/`PluginMarketplace`、声明式运行时 v2 与 HostBroker、授权/会话/存储/后台调度、Agent 与浏览器（对应 §3.1 中部）。
+- **独立第三方插件层**：独立仓库签名发布的 `.gnplugin` 包及其页面/流程（如 `cn.swust.campus-v2` 0.1.35），通过宿主市场与受控能力运行，不进入主干源码。
+
+**本批已实现（现行）**：
+
+- **默认包与发现源**：已移除默认 `swustLegacy` 注册与源码、首页/设置旧过渡特判，默认发现列表为空；用户在插件商店显式添加 GitHub/AtomGit raw `catalog.json` HTTPS 地址或离线导入签名包。
+- **授权与会话**：安装/更新确认写入 `install` 授权；停用/回滚按当前激活版本范围收敛授权（同范围保留、范围变化清理旧记录）；卸载与用户显式撤回清除授权/会话；外部页面无授权时非阻塞提示并引导管理页；后台仅复用有效授权；持久会话仅保存服务端显式有效期 Cookie 并以设备绑定加密文件进入待验证态。
+- **数据与清理**：`planCourses`、`planRequirements` 按宿主 `sourceId` 作用域替换快照，`profilesBySource` 按来源保存学籍并保护兼容主记录；删除来源、备份/迁移、保存失败回滚与 `SyncDocumentCheckpoint` 均清理或恢复对应映射（见 [DATA_COMPATIBILITY.md](../DATA_COMPATIBILITY.md)）。`purgeData:true` 清理市场侧 `data/<id>` 与显式 `pluginStateDirectory` 下的真实 `plugin_state/<id>`，校验 pluginId、路径与符号链接，保留数据卸载不触碰 `plugin_state`（见 [PLUGIN_MARKETPLACE.md](../PLUGIN_MARKETPLACE.md)）。
+
+**历史基线与未对齐边界**：
+
+- 本文 §0 摘要及 §1–§10 保留 `666f21a`→`da896fd` 审计时点记录；其中「停用/卸载/回滚仍清理授权」「默认 `swustLegacy`/默认校本源」「`purgeData` 漏删 `plugin_state`」「`planCourses`/`planRequirements`/`profile` 全局覆盖」等描述已被本批清理取代，仅作历史对照，不再作为现行待办。
+- v5.1.1 对齐矩阵仍为后续推进项，以 [SWUST_V511_PARITY_PLAN.md](SWUST_V511_PARITY_PLAN.md) 为状态源、[SWUST_V511_PARITY_MATRIX.md](SWUST_V511_PARITY_MATRIX.md) 为基线快照、[SWUST_V511_TEST_VECTORS.md](SWUST_V511_TEST_VECTORS.md) 为对拍依据；`cn.swust.campus-v2` 0.1.35 仅完成签名与合成验证，真实登录后同步与设备验收未完成，当前不将成绩、考试、学分、校历、综合页等校本能力表述为已对齐或已验收。通用底座未完成项见 [SWUST_V2_RUNTIME_GAPS.md](SWUST_V2_RUNTIME_GAPS.md)。
+
+## 0. 本批交付摘要（2026-12-24，工作树未提交；历史时点，已随 da896fd 合入）
+
+> 历史基线说明：本节至 §10 记录 `666f21a` 基线与 `da896fd` 合入前的审计时点事实（含当时授权清理、默认校本模块/源、`purgeData` 路径与全局覆盖问题）。本批后续清理已改变这些行为；现行实现与边界以 §0.1、[ARCHITECTURE.md](../ARCHITECTURE.md) 与 [DATA_COMPATIBILITY.md](../DATA_COMPATIBILITY.md) 为准。
 
 - **0.1.35 插件交付**：`cn.swust.campus-v2` 0.1.35 已由发布者签名并通过 `tool/plugin_sdk.dart validate` / `verify`；digest 为 `93a1998ff3bf1e5c1ac1c23b856de62199a8b7813d2761d9b005ab3800005041`，keyId 为 `ed25519:c152c23e418c28d8`，`plugin.gnplugin.zip` 四项与磁盘字节一致，签名后目录冻结。尚未做 0.1.35 模拟器/真机 UI 验收，也未做真实账号登录后的三源同步、学籍/培养方案写回或待验证 Cookie 恢复实测；0.1.34 的设备记录不能替代这些验证。
-- **普通插件授权最终变动**：商店安装/更新确认写入 `install` 用途授权（`permissionsConfirmed: true`），Agent 提案安装传 `false`，不自动授予用户权限；管理页显示「启用运行授权 / 撤回授权」；外部插件页面、`onLoad`、重建/冷启动命中授权时不再弹权限窗，无授权时显示非阻塞提示并引导到管理页；旧版 page/run 同意记录继续被 `hasRuntimeAuthorization` 兼容。当前验收边界仍选择在停用、卸载、回滚时清理授权，重新启用需要在管理页显式启用。
+- **普通插件授权最终变动（历史时点；现行行为见 §0.1）**：商店安装/更新确认写入 `install` 用途授权（`permissionsConfirmed: true`），Agent 提案安装传 `false`，不自动授予用户权限；管理页显示「启用运行授权 / 撤回授权」；外部插件页面、`onLoad`、重建/冷启动命中授权时不再弹权限窗，无授权时显示非阻塞提示并引导到管理页；旧版 page/run 同意记录继续被 `hasRuntimeAuthorization` 兼容。当时验收边界选择在停用、卸载、回滚时清理授权；该策略已由本批授权生命周期收敛调整。
 - **普通同步自动保存最终变动**：用户主动触发的 `sourceSync` 在有效授权、`data.write` 检查和逐源 dryRun 事务预览通过后直接提交写回，不再逐源弹「确认写回同步结果？」；整批结束只显示一次 SnackBar 摘要和「详情」sheet，源卡使用短状态（同步成功/同步失败/需要重新登录/未同步），只有全批实际提交成功才更新 `lastSuccessfulSyncAt`。旧 `source.adapter` 运行页点击同步后自动提交；非 `sourceSync` 的通用写回动作仍维持每次写回确认。
 - **配套变动**：`background.sync` 只复用有效授权，无授权跳过且不写状态；外部导航 `ValueKey` 绑定 `pluginId/activeVersion/view/store.revision`，热更新/回滚/重装会重建页面状态；会话持久化只保存服务端明确设置 `Expires/Max-Age` 的 Cookie，纯会话 Cookie 重启后仍要求重新验证；学籍/培养方案写回与待验证会话恢复完成合成验证，D-35 后台同步/进度和 D-37 培养方案 PDF 仍待后续。
 
@@ -22,21 +44,21 @@
    - 「销毁本地数据」只删除保险库文件、备份和设备密钥并清理 `open_count`（`HEAD:lib/data/vault.dart:577-593`、`HEAD:lib/ui/state/app_state_backup_part.dart:147-164`），不会删除 `plugin_store`、`plugin_state` 和授权记录；插件数据仍留在磁盘。
    - HEAD 的后台调度器只检查 `enabled`，直接用 `PluginGrant.fromManifestApproved` 运行 `background.sync`，不校验授权记录（`HEAD:lib/plugins/runtime/plugin_background_scheduler.dart:56-99`）。停用或卸载会撤销授权（`HEAD:lib/plugins/marketplace/plugin_store_service.dart:352-373`），重新启用后在用户重新确认前就可能联网；本批工作树已补后台授权校验。
    - `Repository.merge` 对 `planCourses`、`planRequirements` 做全局整体替换（`HEAD:lib/data/repository_merge_part.dart:52-65`），没有按 `sourceId` 隔离；0.1.35 引入这三类写回后，多插件并存会产生互相覆盖风险。
-6. **当前默认包仍携带校本兼容内容和默认校本源**：`appPlugins` 默认注册 `swustLegacy`（`lib/plugins/app_plugins.dart:158-166`），`swust_legacy` 内含校名、校历、校园电话和 Agent 动作；`PluginMarketplaceConfig.defaults` 默认内置一个校本插件市场 AtomGit 源（`lib/plugins/marketplace/marketplace_discovery.dart:42-50`）。`docs/PRODUCT_EDITION.md:49-63` 记录了临时例外，架构评审需要把它列为发布前必须收口的迁移项。
+6. **审计时点基线：默认包携带校本兼容内容和默认校本源（现行已移除，见 §0.1）**：`appPlugins` 曾默认注册 `swustLegacy`（`lib/plugins/app_plugins.dart:158-166`），`swust_legacy` 内含校名、校历、校园电话和 Agent 动作；`PluginMarketplaceConfig.defaults` 曾内置一个校本插件市场 AtomGit 源（`lib/plugins/marketplace/marketplace_discovery.dart:42-50`）。`docs/PRODUCT_EDITION.md` 当时记录了临时例外；本批已移除并恢复纯核心默认入口。
 7. **性能与维护热点集中在巨型状态/渲染文件和全量重建**：`HomePage` 用 `IndexedStack` 常驻全部标签页（`lib/ui/home_page.dart:353-364`），UI 中有 29 处 `context.watch<AppState>()` 级别的整状态订阅；`main.dart` 把每次 `AppState` 通知都接到 `refreshHomeWidgets`（`lib/main.dart:63`），纯 UI 状态变化也会在 350ms 后重建整个 Widget 快照并调用平台桥（`HEAD:lib/ui/state/app_state.dart:128-145`）。外部插件每次 `describeActive`/`loadActive` 都重新读取并验签制品（`HEAD:lib/plugins/marketplace/plugin_marketplace.dart:280-318`、`:490-541`）。
 
 ## 2. 基线与本批交付状态
 
-| 项目 | 已提交 HEAD `666f21a` | 本批工作树交付（未提交，已按当前实现核对） |
+| 项目 | 已提交 HEAD `666f21a` | 当批工作树交付（da896fd 合入前历史快照） |
 | --- | --- | --- |
-| 插件授权 | 安装确认不入授权；首次页面动作 `ensureConsent` 写运行授权；停用/卸载/回滚 `revokePlugin`；没有安装授权复用 | 商店安装/更新确认写入 `install` 授权，`permissionsConfirmed` 默认 `false`；Agent 安装不写授权；管理页提供「启用运行授权 / 撤回授权」；外部页面/运行页无授权时显示非阻塞提示并转到管理页；停用/卸载/回滚仍清理授权；旧 page/run 记录兼容 |
+| 插件授权 | 安装确认不入授权；首次页面动作 `ensureConsent` 写运行授权；停用/卸载/回滚 `revokePlugin`；没有安装授权复用 | 商店安装/更新确认写入 `install` 授权，`permissionsConfirmed` 默认 `false`；Agent 安装不写授权；管理页提供「启用运行授权 / 撤回授权」；外部页面/运行页无授权时显示非阻塞提示并转到管理页；当批停用/卸载/回滚均清理授权（现行已改为停用/回滚保留同范围授权、卸载/显式撤回清除，见 §0.1）；旧 page/run 记录兼容 |
 | 源同步写回 | `sourceSync` 逐源调用 `_confirmWriteback`，多源即多次确认 | `sourceSync` 逐源 dryRun 后自动提交，不弹逐源确认；整批一次 SnackBar 摘要 + 详情 sheet；源卡短状态；只有全批成功才更新全局成功时间；非 `sourceSync` 通用动作仍逐次确认 |
 | 后台同步 | 只检查 enabled，直接构造清单授权（安全缺口） | 调度器校验 `hasRuntimeAuthorization`，无授权跳过且不写状态；D-35 后台同步/进度仍列为未完成 |
 | 会话登录 | 仅进程内脱敏会话，重启丢失；Cookie 仅在 `IoSessionNetworkTransport` 内存 | 新增 `plugin_session_store.dart`（设备绑定加密文件）与 `session_activate.verifyExisting` 流程；0.1.35 只持久化服务端明确设置 `Expires/Max-Age` 的 Cookie，纯会话 Cookie 重启后仍要求重新登录；0.1.35 尚未设备/真实账号验收 |
 | 数据写回 | 覆盖 semesters/courses/sessions/grades/exams；dryRun 预览后确认；`DeclarativePluginRunner.commit` 缺少事务戳校验 | 增加 `planCourses`/`planRequirements`/`profile` 映射；`DeclarativePluginRunner` 增加状态/会话戳和空结果保护；旧 `source.adapter` 运行页自动提交；0.1.35 已签名验签，真实登录后的写回未实测 |
 | 页面/版本热更新 | 外部页 `State` 没有随商店 revision 重建的 key（`HEAD:lib/ui/home_page.dart:105-113`） | `home_page.dart` 将 `activeVersion`、`view`、`store.revision` 放入 `ValueKey`，并有 `test/plugin_hot_update_navigation_test.dart` |
 | 0.1.35 签名验收 | 尚无 0.1.35 签名记录 | 已签名并由 `tool/plugin_sdk.dart verify` 通过，digest `93a1998ff3bf1e5c1ac1c23b856de62199a8b7813d2761d9b005ab3800005041`、keyId `ed25519:c152c23e418c28d8`；zip 四项一致；未做 0.1.35 模拟器/真机测试 |
-| 默认市场/校本模块 | 默认启用 `swustLegacy`，默认校本源 | 未见移除；属于架构迁移项 |
+| 默认市场/校本模块 | 默认启用 `swustLegacy`，默认校本源 | 当批未移除（历史状态；本批已移除，见 §0.1） |
 
 > 本批工作树改动来自并行交付，均已按当前实现核对；详细验收与未覆盖项见 `docs/acceptance/plugin-action-consent-2026-12-24.md`、`docs/acceptance/v2-0.1.35.md` 与 `docs/plans/SWUST_V511_PARITY_PLAN.md:253-259`。未提交改动不当作 HEAD 已发布结论。
 
@@ -203,14 +225,14 @@ HomePage 生成 ExternalPluginPage（当前 HEAD：固定 KeyedSubtree）
 | 源同步批量动作 | ExternalPluginPage 的 `sourceSync` | 登录后自动动作或用户点全量/轻量同步 | 串行执行多个源 | HEAD 为 N 个源 N 次确认；本批已消除逐源弹窗 | 本批已落地：逐源自动保存、失败继续、整批一次 SnackBar 摘要与详情 sheet；只有全部实际提交成功才更新成功时间 | `lib/ui/external_plugin_page.dart:535-657`、`lib/plugins/runtime/declarative_views.dart` 的 `sourceSync` 解析 |
 | 学校登录输入 | 登录 flow 的 prompt | 登录动作、会话失效、首次登录 | 输入手机号/密码/动态码；无宿主明文凭据存储 | 进程重启会重复（HEAD）；工作树仅复用显式过期 Cookie | 登录输入只在真实会话失效时出现；跨重启用宿主加密会话存储；纯会话级 Cookie 遵循服务端策略，不人为延长 | `lib/ui/widgets/plugin_interaction_dialogs.dart:10-18`、`lib/plugins/runtime/declarative_flow.dart:169-200`、`lib/ui/state/app_state_plugin_session_part.dart:13-75` |
 | 图片验证码 | flow 的 captcha | 服务端返回验证码挑战 | 需要用户识别图片 | 非重复鉴权；属于服务端挑战 | 保留；输入只进私有变量，不进 trace/output | `lib/plugins/runtime/declarative_flow.dart:420-436`、`lib/ui/widgets/plugin_interaction_dialogs.dart:21-29` |
-| 插件停用/启用 | 插件管理页 | 开关 | 停用入口/页面 | 停用会 `revokePlugin`（HEAD 与当前工作树均如此），重新启用需要管理页显式授权 | 当前验收边界保留此清理策略；若后续要求启停零确认，需单独调整授权保留语义并补迁移测试 | `lib/ui/plugin_manager_page.dart:316-322`、`lib/plugins/marketplace/plugin_store_service.dart:352-357` |
-| 插件回滚 | 插件管理页 | 回滚到上一版本 | 切换 activeVersion | `rollback` 调用 `revokePlugin`，版本回滚后需要重新授权 | 当前验收边界保留此清理策略；权限指纹未变时是否复用授权可作为后续产品决策 | `lib/ui/plugin_manager_page.dart:374-382`、`lib/plugins/marketplace/plugin_store_service.dart:368-373` |
+| 插件停用/启用 | 插件管理页 | 开关 | 停用入口/页面 | 当批 `revokePlugin`（历史时点；现行停用保留同范围授权并收敛变化范围，见 §0.1） | 该历史验收边界已由本批授权生命周期收敛调整 | `lib/ui/plugin_manager_page.dart:316-322`、`lib/plugins/marketplace/plugin_store_service.dart:352-357` |
+| 插件回滚 | 插件管理页 | 回滚到上一版本 | 切换 activeVersion | 当批 `rollback` 调用 `revokePlugin`（历史时点；现行保留同范围授权，见 §0.1） | 该历史验收边界已由本批授权生命周期收敛调整 | `lib/ui/plugin_manager_page.dart:374-382`、`lib/plugins/marketplace/plugin_store_service.dart:368-373` |
 | 卸载与清除数据 | 插件管理页 | 点卸载/清除数据并卸载 | 删除包或用户数据不可逆 | 保留确认 | 保留二次确认；同时修复 `purgeData` 漏删 `plugin_state`，并在确认文案列出真实删除范围 | `lib/ui/plugin_manager_page.dart:104-129`、`lib/plugins/marketplace/plugin_marketplace.dart:239-278` |
 | 撤回授权 | 插件管理页 | 点「撤回授权」 | 用户主动取消宿主能力授权 | 否，主动操作 | 保留；应清理运行授权、插件会话和待验证态，保留卸载数据策略的独立选择 | `lib/ui/plugin_manager_page.dart:132-141`、`lib/ui/state/app_state_plugin_session_part.dart:71-75` |
 | 后台同步 | PluginBackgroundScheduler | 每分钟扫描到期 `background.sync` | 无需交互，应沿用授权 | HEAD 绕过授权校验；本批已补 `hasRuntimeAuthorization`，无授权跳过 | 后台不弹窗；必须有有效持久授权才运行，无授权时不发起网络、不写成功状态 | `lib/plugins/runtime/plugin_background_scheduler.dart:56-125` |
 | 学校会话复用 | AppState + HostBroker | 页面切换、应用冷启动、同步前探针 | 使用服务端 Cookie/会话，不重复要求用户授权 | HEAD 重启后重复；0.1.35 只复用明确过期 Cookie | 三源共享同一插件会话；先静默 `session_verify/verifyExisting`，仅真实失效时弹登录；WebView 与 HTTP 会话需给出统一或明确的边界 | `lib/ui/state/app_state_plugin_session_part.dart:60-75`、`lib/plugins/runtime/host_broker.dart:182-232` |
 
-> 上表「是否重复」保留 HEAD 对照；本批工作树已经把安装/启用授权复用和 `sourceSync` 自动保存落地，设备复验仍待执行。插件停用、卸载、回滚清理授权是本批验收边界的一部分，重新启用走管理页显式授权。
+> 上表「是否重复」保留 HEAD 对照；当批工作树已经把安装/启用授权复用和 `sourceSync` 自动保存落地，设备复验仍待执行。当批停用/卸载/回滚清理授权是该审计时点边界；现行停用/回滚保留同范围授权、卸载/显式撤回清除，见 §0.1。
 
 ### 4.2 用户数据、编辑与危险操作
 
@@ -271,7 +293,7 @@ HomePage 生成 ExternalPluginPage（当前 HEAD：固定 KeyedSubtree）
 
 ### 5.2 校本遗留与产品边界
 
-当前与 `docs/PRODUCT_EDITION.md` 的差异是文档明确记录的临时兼容例外，仍需要在发布前收口：
+审计时点与 `docs/PRODUCT_EDITION.md` 的差异（历史基线；本批已移除默认校本模块、首页/设置旧过渡特判与默认发现源并恢复纯核心默认入口，见 §0.1）：
 
 - `appPlugins` 默认注册 `swustLegacy`（`lib/plugins/app_plugins.dart:158-166`），且默认 `enabled=true`；`swust_legacy_plugin.dart` 贡献「成绩」「综合」、设置分组和 5 个 Agent 动作，并包含具体校本工具分组名称（`lib/plugins/modules/swust_legacy/swust_legacy_plugin.dart:148-254`）。
 - `swust_campus_info.dart`、`campus_time_swust.dart`、`swust_general_requirements.dart` 含校名、校园电话、校车、节假日/通识规则。
@@ -406,7 +428,7 @@ HomePage 生成 ExternalPluginPage（当前 HEAD：固定 KeyedSubtree）
 - 写回确认改为按来源策略：默认普通同步自动写回，整轮同步完成后显示一份统一结果/详情；保留手动「每次确认」开关。`sourceSync` 不再逐源弹窗。
 - 页面外部动作无授权时显示统一的「去授权」状态，不与表单/验证码弹窗叠加；授权后本次运行继续或提示重试，行为要固定并有测试。
 
-> 本批交付已经落地安装/更新授权写回、管理页启用/撤回、无授权非阻塞提示和 `sourceSync` 自动保存；当前仍按验收边界在停用/卸载/回滚时清除授权。上面「停用/回滚不调用 `revokePlugin`」属于后续产品决策项，若实施需要明确修改当前安全边界并补迁移测试。
+> 历史审计时点：当批交付已经落地安装/更新授权写回、管理页启用/撤回、无授权非阻塞提示和 `sourceSync` 自动保存，当批仍按验收边界在停用/卸载/回滚时清除授权。后续本批已完成授权生命周期收敛：停用/回滚按当前激活版本范围保留同范围授权并清理变化范围，卸载与用户显式撤回清除授权（见 §0.1）；上面「停用/回滚保留授权」不再是后续待办。
 
 **验收**：
 

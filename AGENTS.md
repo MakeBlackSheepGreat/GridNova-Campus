@@ -18,20 +18,22 @@
 | `README.md` | 项目公开入口、用户功能与安装说明、开发命令、项目结构和文档索引 | 用户可见功能、安装方式或公开入口变化时同步检查 |
 | `changelog/README.md` | 版本更新日志索引 | 每次新增版本说明时在索引顶部登记 |
 | `changelog/RELEASE_NOTES_<tag>.md` | 对应版本的发布说明 | 内容以本次实际发布改动为准，并匹配发布工作流读取的文件名 |
-| `docs/ARCHITECTURE.md` | 重构前的模块关系与数据流 | 迁移模块时更新现状并标注日期；目标设计看插件架构与总计划 |
-| `docs/PLUGIN_ARCHITECTURE.md` | 插件接口、宿主边界与目标扩展 | 设计变更先更新 ADR 或计划；不把规划能力写成已实现 |
+| `docs/ARCHITECTURE.md` | 现行四层架构入口（UI、通用核心、通用插件能力、独立第三方插件）与当前优先级 | 分层边界或优先级变化时同步；细节看架构评审、插件架构与总计划 |
+| `docs/PLUGIN_ARCHITECTURE.md` | 插件内核、槽位、宿主边界、声明式运行时与外部插件约束 | 设计变更先更新 ADR 或计划；不把规划能力写成已实现 |
+| `docs/plans/ARCHITECTURE_REVIEW.md` | 2026-12-24 现状审计、授权/隔离打断点、数据边界风险与分阶段改进 | 新证据改变优先级时更新；已提交批次与当前残留分开记录 |
 | `docs/adr/README.md`、`docs/security/threat-model.md` | 已接受的架构决策与威胁模型 | 新决策保留被替代记录；威胁处置变化时同步阶段与验证依据 |
 | `docs/PLUGIN_SDK.md`、`docs/PLUGIN_MARKETPLACE.md` | 外部插件制品/签名/来源与本地市场生命周期 | 协议或事务变化时同步规范、测试和验收记录；私钥材料不得入库 |
-| `docs/BROWSER_CDP.md` | 浏览器兼容配置与受控回环 CDP 客户端（P8 离线基础） | 不把外部 HDC 探针或合成 WebSocket 写成应用内正式浏览器桥 |
+| `docs/BROWSER_CDP.md`、`docs/BUILTIN_BROWSER.md` | 浏览器兼容配置、受控回环 CDP 客户端（P8 离线基础）与内置浏览器打开策略/系统 WebView 接入 | 不把外部 HDC 探针或合成 WebSocket 写成应用内正式浏览器桥 |
 | `docs/AGENT_RUNTIME.md`、`docs/AGENT_SECURITY.md`、`docs/PTC_SANDBOX.md` | BYOK Agent 基础循环、宿主安全钩子、PTC 受限程序沙箱 | 启用正式联网前须强制接入安全管线并完成安全存储/剩余 P7；不得把测试 Memory 或离线沙箱描述为生产能力 |
-| `docs/ADAPTERS.md`、`docs/AUTH.md` | 数据源适配、教务请求和认证流程记录 | 适配行为或认证实现变化时更新，结论应注明验证依据 |
+| `docs/archive/pre-plugin-2026-12/ADAPTERS.md`、`AUTH.md` | 外置前的校本教务与统一认证调研记录（冻结归档） | 仅作历史协议资料，不对应当前 `lib/` 实现；现行认证/抓取边界见架构评审与 PRODUCT_EDITION |
 | `docs/BUILD_NOTES.md`、`docs/PLATFORMS.md`、`docs/SIGNING.md`、`docs/CI.md` | 本机构建、平台能力、签名管理及自动化构建发布说明 | 工具版本、平台支持、签名或工作流变化时对照配置核实后更新 |
 | `docs/TESTING.md`、`docs/DEBUGGING.md` | 测试入口、调试方式及安全注意事项 | 测试命令、设备验收或调试流程变化时更新，不固定沿用历史用例数量 |
-| `docs/PRODUCT_EDITION.md` | 默认纯核心与第三方校本插件边界 | 默认包只含通用课表/提醒等；学校名称/域名/认证/抓取/校历规则不得内置，校本能力由可选第三方插件提供 |
+| `docs/PRODUCT_EDITION.md` | 默认纯核心与第三方校本插件边界 | 目标仍是默认包只含通用课表/提醒等；默认 `swustLegacy` 与预置校本发现源已在本批移除；学校名称/域名/认证/抓取/校历规则不得内置，P4 剩余入口继续收口 |
 | `docs/DATA_COMPATIBILITY.md` | 旧版本保险库/设置/插件数据升级兼容门禁 | 持久化、密钥存储或格式变更前必读并补旧版夹具回归；升级不得丢旧数据 |
 | `docs/layout-rules.md` | 布局、同步、保险库和交互方面的工程约束 | 修改相关功能前阅读；新增或变更约束时说明影响范围 |
-| `docs/plans/README.md` | 现行插件化重构与 AI 设计总计划 | 只完成有代码、测试或设备证据的条目；阶段推进时写实际结果与日期 |
+| `docs/plans/README.md` | 现行插件化重构与 AI 设计总计划；顶部为四层与当前优先级入口 | 只完成有代码、测试或设备证据的条目；阶段推进时写实际结果与日期；5.1.1 对齐以 `SWUST_V511_PARITY_PLAN.md` 为状态源、`SWUST_V511_PARITY_MATRIX.md` 为基线矩阵、`SWUST_V511_TEST_VECTORS.md` 为对拍依据、`SWUST_V2_RUNTIME_GAPS.md` 为底座缺口清单 |
 | `docs/archive/campus-remediation-2026-12/` | 已冻结的旧 12 阶段计划与配套审计 | 只作历史依据，不继续作为当前计划；原始状态保持原样 |
+| `docs/archive/pre-plugin-2026-12/` | 重构前架构、旧调试/平台构建指引、旧交接单等冻结归档 | 保持原样，不继续作为当前计划或实现依据 |
 | `docs/acceptance/`（按需新建） | 新阶段的设备与集成验收记录 | 写明模拟器 profile、版本、包、合成数据范围与未覆盖项 |
 
 根 `README.md` 维护面向用户的文档索引。内部计划和验收细节归入 `docs/`，新增长期维护文档时在适当的索引中登记。具体历史记录若与当前代码或配置不一致，应核对后注明状态和日期，避免将历史信息当作现状。
