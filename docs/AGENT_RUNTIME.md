@@ -40,7 +40,7 @@ AgentLoop.run(config,userInput,tools,budget,cancellation)
 
 - `ProviderAgentClient` 每次从 `AgentApiKeyProvider.keyFor(provider)` 取密钥，只写入对应鉴权头；请求体不包含 Key。未配置返回 `API_KEY_MISSING`。
 - HTTP 非 2xx 与传输异常均生成脱敏摘要：原样密钥替换为 `[REDACTED]`，Bearer 片段替换，截断到 300 字符；解析错误使用确定 `AgentException.code`，不把原始响应对象或密钥输出给调用方。
-- 模型工具参数不是 JSON 对象、缺少字段或响应结构异常返回 `MODEL_INVALID_TOOL_CALL / MODEL_RESPONSE_INVALID`。OpenAI 兼容适配器与 `IoAgentHttpTransport` 已支持 SSE 流式（`stream:true`、`data:`/`[DONE]`、`delta.content`/`reasoning_content`、usage）并接入 DeepSeek 聊天 C2/C3；Anthropic 流式仍未实现，流式 `tool_calls` 聚合未实现。
+- 模型工具参数不是 JSON 对象、缺少字段或响应结构异常返回 `MODEL_INVALID_TOOL_CALL / MODEL_RESPONSE_INVALID`。OpenAI 兼容适配器与 `IoAgentHttpTransport` 已支持 SSE 流式（`stream:true`、`data:`/`[DONE]`、`delta.content`/`reasoning_content`、`delta.tool_calls` 分片聚合、`annotations`/`server_tool_calls`、usage）并接入 DeepSeek 聊天 C2/C3/C5；Anthropic 流式仍未实现。
 
 ### 循环与预算
 
@@ -115,3 +115,11 @@ AgentLoop.run(config,userInput,tools,budget,cancellation)
 - 新增 `test/agent_byok_loopback_test.dart`：真实本地 `HttpServer` + `IoAgentHttpTransport(allowInsecureLoopback:true)` + `ProviderAgentClient(OpenAiChatAdapter)` + 内存 BYOK 密钥库 + `CampusAgentActionBridge`（含 swustLegacy 只读执行器）+ `HostSecurityPipeline` 的完整 AgentLoop 路径。
 - 模型首轮返回 `swust.calendar_lookup` 工具调用，AgentLoop 经真实动作桥查询内置校历并将结果作为 tool 消息发回第二轮回环请求，最终答复包含“国庆节”；断言请求带正确 Bearer 测试密钥、首轮 tools 暴露插件动作、system 为宿主固定预设、tool 结果含真实节假日。
 - 这是真实传输/适配器/工具桥回环验证，不需要真实外部 API Key；生产真实供应商联网冒烟仍依赖用户自己的有效 Key，未在 CI 固化。
+
+## AI 对话页工具、联网与图片（C5，2026-12-24）
+
+- `lib/plugins/agent/agent_chat_preferences.dart` 持久化对话页 `webSearch`/`campusTools` 开关到应用支持目录 `gridnova_campus/agent_chats/preferences.json`（格式 `gridnova.agent-chat-preferences` v1），默认关闭，不含 API Key。
+- `lib/plugins/agent/agent_campus_tools.dart` 复用 `CampusAgentActionBridge` 与无额外权限的 v2 `ai.tool` 只读 flow，生成聊天页工具目录；写动作仍由宿主确认框逐次确认。AgentLoop 在有客户端工具时继续消费流式响应，聚合 `delta.tool_calls` 后执行工具，并在工具轮历史中回传 `reasoning_content`、`annotations`、`server_tool_calls`。
+- `AgentConfig.serverTools` 允许宿主声明 DeepSeek 服务端工具；Chat Completions 请求写入 `{"type":"deepseek_web_search"}` / `{"type":"deepseek_read_url"}`，由服务端执行，客户端不执行这些工具。流式最终 delta 的引用与 `server_tool_calls` 进入 `AgentAssistantMessage` 并在聊天页展示参考来源。
+- `AgentUserMessage.images` 支持单图 `AgentImageAttachment`（JPEG/PNG/GIF/WebP，按字节识别，应用上限 8 MiB），OpenAI 兼容请求编码为 `image_url` Base64 data URL；`AgentChatImageStore` 将原字节写入应用私有目录，历史 JSON 保存图片元数据。`deepseek-v4-pro` 不启用联网/图片能力。
+- 新增 `test/deepseek_tools_test.dart` 12 条；C5 全量质量门见 [AI 助手 C5 验收](acceptance/ai-chat-c5-tools.md)。

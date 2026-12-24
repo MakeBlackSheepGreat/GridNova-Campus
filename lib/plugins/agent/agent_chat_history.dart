@@ -9,27 +9,77 @@ import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
 
+import 'agent_types.dart';
+
 const int kAgentChatHistoryMaxSessions = 100;
 const int kAgentChatHistoryMaxMessages = 400;
 const int kAgentChatHistoryMaxTextChars = 200000;
+
+class AgentChatImageRecord {
+  const AgentChatImageRecord({
+    required this.id,
+    required this.name,
+    required this.mimeType,
+  });
+
+  final String id;
+  final String name;
+  final String mimeType;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': name,
+    'mimeType': mimeType,
+  };
+
+  static AgentChatImageRecord? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final id = raw['id'];
+    final name = raw['name'];
+    final mimeType = raw['mimeType'];
+    if (id is! String ||
+        id.isEmpty ||
+        name is! String ||
+        mimeType is! String ||
+        !AgentImageAttachment.supportedMimeTypes.contains(mimeType)) {
+      return null;
+    }
+    return AgentChatImageRecord(id: id, name: name, mimeType: mimeType);
+  }
+}
 
 class AgentChatMessageRecord {
   const AgentChatMessageRecord({
     required this.role,
     required this.text,
     this.reasoning = '',
+    this.annotations = const [],
+    this.serverToolCalls = const [],
+    this.toolsUsed = const [],
+    this.images = const [],
     this.createdAt,
   });
 
   final String role;
   final String text;
   final String reasoning;
+  final List<Map<String, Object?>> annotations;
+  final List<Map<String, Object?>> serverToolCalls;
+  final List<String> toolsUsed;
+  final List<AgentChatImageRecord> images;
   final DateTime? createdAt;
 
   Map<String, Object?> toJson() => {
     'role': role,
     'text': text,
     if (reasoning.isNotEmpty) 'reasoning': reasoning,
+    if (annotations.isNotEmpty)
+      'annotations': _boundedMapList(annotations, maxBytes: 24000),
+    if (serverToolCalls.isNotEmpty)
+      'serverToolCalls': _boundedMapList(serverToolCalls, maxBytes: 48000),
+    if (toolsUsed.isNotEmpty) 'toolsUsed': toolsUsed,
+    if (images.isNotEmpty)
+      'images': [for (final image in images) image.toJson()],
     if (createdAt != null) 'createdAt': createdAt!.toUtc().toIso8601String(),
   };
 
@@ -43,14 +93,53 @@ class AgentChatMessageRecord {
       return null;
     }
     final reasoning = raw['reasoning'];
+    final annotations = _mapList(raw['annotations']);
+    final serverToolCalls = _mapList(raw['serverToolCalls']);
+    final rawTools = raw['toolsUsed'];
+    final toolsUsed = rawTools is List
+        ? rawTools.whereType<String>().take(32).toList(growable: false)
+        : const <String>[];
+    final rawImages = raw['images'];
+    final images = <AgentChatImageRecord>[];
+    if (rawImages is List) {
+      for (final item in rawImages.take(4)) {
+        final parsed = AgentChatImageRecord.fromJson(item);
+        if (parsed != null) images.add(parsed);
+      }
+    }
     final createdAt = raw['createdAt'];
     return AgentChatMessageRecord(
       role: role,
       text: text,
       reasoning: reasoning is String ? reasoning : '',
+      annotations: annotations,
+      serverToolCalls: serverToolCalls,
+      toolsUsed: toolsUsed,
+      images: List.unmodifiable(images),
       createdAt: createdAt is String ? DateTime.tryParse(createdAt) : null,
     );
   }
+}
+
+List<Map<String, Object?>> _mapList(Object? raw) => raw is List
+    ? raw
+          .whereType<Map>()
+          .take(24)
+          .map((item) => item.cast<String, Object?>())
+          .toList(growable: false)
+    : const [];
+
+List<Map<String, Object?>> _boundedMapList(
+  List<Map<String, Object?>> values, {
+  required int maxBytes,
+}) {
+  try {
+    if (utf8.encode(jsonEncode(values)).length <= maxBytes) return values;
+  } catch (_) {
+    return const [];
+  }
+  // 超限元数据整体丢弃，保持消息正文与会话记录可读。
+  return const [];
 }
 
 class AgentChatSessionRecord {

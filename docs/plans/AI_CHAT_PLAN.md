@@ -15,6 +15,8 @@
 - 《DeepSeek API》认证（https://api-docs.deepseek.com/zh-cn/api/deepseek-api）：HTTP Bearer Auth，使用前创建 API Key。
 - 在 api-docs.deepseek.com 范围内未检索到面向第三方应用的账号登录 / OAuth 接口；官方账号登录只在 platform.deepseek.com 网页完成。
 - 结论：无法以「DeepSeek 官方账号登录」作为第三方登录方式。应用采用官方文档的 API Key 路径：打开开放平台 → 用户自行登录并创建 API Key → 粘贴到应用内保存。不索取账号密码、不抓取 Cookie、不模拟登录。
+- 《构建 Chatbot / 联网工具》（https://api-docs.deepseek.com/zh-cn/guides/web_tools）：`deepseek_web_search` 与 `deepseek_read_url` 是服务端托管工具，客户端只声明 `{"type": "..."}`，搜索、抓取与思考过程由服务端执行；要求使用 `deepseek-flash`。Chat Completions 流式在最终 delta 返回 `annotations` / `server_tool_calls`。无服务端工具执行的校园动作继续走客户端宿主工具循环。
+- 《模型能力 / 图像理解》（https://api-docs.deepseek.com/zh-cn/guides/vision）：`deepseek-flash` 支持 JPEG/PNG/GIF/WebP 与 OpenAI 兼容 `image_url` Base64 data URL；应用侧采用更保守的单图 8 MiB 上限，避免移动端一次性构造过大请求。
 
 ## 3. 当前基础与本轮新增
 
@@ -64,9 +66,16 @@
 - [x] 新增 `test/deepseek_history_test.dart` 6 条（文件保存/重开、无 Key、损坏文件、配额、UI 列表/切换/重命名/删除、重启恢复、生成期间切换竞态）。
 - [x] 模拟器合成数据验收：注入 `chats.json` 后冷启动，AI 页自动恢复最近会话「合成验收：绩点说明」并显示思考折叠/正文；历史抽屉列出两个会话与「2 条消息」；修复标题栏 1px 溢出后复验无 `RenderFlex`/`FATAL` 日志。见 [ai-chat-c4-history.md](../acceptance/ai-chat-c4-history.md)。
 
-### C5 工具与多模态 — 未开始
+### C5 工具与多模态 — 已完成代码与合成/模拟器离线验收（2026-12-24）
 
-- 校园工具开关（复用受控 Agent 工具桥）、联网搜索评估；按 DeepSeek API 实际能力决定附件/图片支持。
+- [x] 校园工具开关：默认关闭；打开后经 `AgentCampusToolCatalog` 复用 `CampusAgentActionBridge`，只暴露当前已启用插件声明且有宿主执行器的动作，以及无额外权限的 v2 `ai.tool` 只读 flow；写动作仍逐次显示宿主确认框，H3/H4/H5 拦截保持生效。
+- [x] 工具偏好持久化：`gridnova_campus/agent_chats/preferences.json`（`gridnova.agent-chat-preferences` v1），保存 `webSearch`、`campusTools`；原子替换、损坏回安全默认值、不含凭据。
+- [x] 流式工具调用：OpenAI 兼容 SSE 聚合 `delta.tool_calls` 分片；有校园工具时仍走流式，`reasoning_content` 在多轮工具历史中回传；工具结果摘要显示在回答下方。
+- [x] DeepSeek 官方联网工具：按 2026-12-24 官方文档声明服务端工具 `deepseek_web_search`、`deepseek_read_url`（仅 `deepseek-flash`）；搜索/抓取由服务端执行，客户端不执行工具；解析流式 `annotations` 与 `server_tool_calls`，回答下方显示「参考来源」。
+- [x] 图片理解：按 DeepSeek 官方文档为 `deepseek-flash` 提供单图输入（JPEG/PNG/GIF/WebP，按文件实际内容判定，应用限制 8 MiB）；OpenAI 兼容 `image_url` data URL；应用私有文件存储 `gridnova_campus/agent_chats/images/`，历史仅保存元数据并跨重启恢复缩略图；`deepseek-v4-pro` 下禁用并提示。
+- [x] UI：底部增加「深度思考 / 联网搜索 / 校园工具」胶囊开关、图片按钮、待发送缩略图、移除操作；修复输入栏被应用浮动底栏遮挡，嵌入主壳时预留底栏与手势区。
+- [x] 新增 `test/deepseek_tools_test.dart` 12 条；`flutter analyze --no-pub` 无问题，全量 `flutter test --no-pub` **687/687** 通过；模拟器验收见 [ai-chat-c5-tools.md](../acceptance/ai-chat-c5-tools.md)。
+- [ ] 真实 DeepSeek API 联网搜索、图片理解与校园工具往返归 C7 用户本机手工冒烟；自动化只用合成 SSE、测试工具和合成图片。
 
 ### C6 多提供商兼容与设置 — 未开始
 
@@ -83,6 +92,7 @@
 - 不索取 DeepSeek 账号密码或 Cookie；官方未提供 OAuth 时不做模拟登录。
 - 用户输入与模型输出走宿主安全管线（H0–H5），命中即失败关闭。
 - 模型名称与参数随官方文档变化，更新前先核对 https://api-docs.deepseek.com/zh-cn/ 。
+- 联网搜索与图片理解只对官方文档明确支持的 `deepseek-flash` 启用；切换到 `deepseek-v4-pro` 时不声明相应能力。
 
 ## 6. 状态表
 
@@ -92,6 +102,6 @@
 | C2 流式输出与停止 | 已完成代码与离线验收（2026-12-24）；真实 API 往返待 C7 手工冒烟 | `test/deepseek_streaming_test.dart`、[ai-chat-c2-c3.md](../acceptance/ai-chat-c2-c3.md) |
 | C3 深度思考展示 | 已完成（2026-12-24） | `test/deepseek_streaming_test.dart`、[ai-chat-c2-c3.md](../acceptance/ai-chat-c2-c3.md) |
 | C4 会话与历史 | 已完成代码与合成数据设备验收（2026-12-24） | `test/deepseek_history_test.dart`（6 条）、[ai-chat-c4-history.md](../acceptance/ai-chat-c4-history.md) |
-| C5 工具与多模态 | 未开始 | |
+| C5 工具与多模态 | 已完成代码与合成/模拟器离线验收（2026-12-24）；真实 API 往返待 C7 | `test/deepseek_tools_test.dart`（12 条）、[ai-chat-c5-tools.md](../acceptance/ai-chat-c5-tools.md) |
 | C6 多提供商兼容 | 未开始 | |
 | C7 验收 | 未开始 | |

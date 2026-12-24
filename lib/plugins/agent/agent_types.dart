@@ -5,6 +5,8 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 enum AgentProvider { openai, anthropic, deepseek }
 
@@ -35,8 +37,82 @@ sealed class AgentMessage {
 }
 
 class AgentUserMessage extends AgentMessage {
-  const AgentUserMessage(this.text);
+  const AgentUserMessage(this.text, {this.images = const []});
   final String text;
+  final List<AgentImageAttachment> images;
+}
+
+class AgentImageAttachment {
+  const AgentImageAttachment({
+    this.id,
+    required this.name,
+    required this.mimeType,
+    required this.bytes,
+  });
+
+  static const int maxBytes = 8 * 1024 * 1024;
+  static const Set<String> supportedMimeTypes = {
+    'image/jpeg',
+    'image/png',
+    'image/gif',
+    'image/webp',
+  };
+
+  final String? id;
+  final String name;
+  final String mimeType;
+  final Uint8List bytes;
+
+  String get dataUrl => 'data:$mimeType;base64,${base64Encode(bytes)}';
+
+  AgentImageAttachment copyWith({String? id}) => AgentImageAttachment(
+    id: id ?? this.id,
+    name: name,
+    mimeType: mimeType,
+    bytes: bytes,
+  );
+
+  /// 依据文件实际内容判定 MIME；只接受 DeepSeek 文档列出的四种格式。
+  static String? detectMimeType(Uint8List bytes) {
+    if (bytes.length >= 3 &&
+        bytes[0] == 0xFF &&
+        bytes[1] == 0xD8 &&
+        bytes[2] == 0xFF) {
+      return 'image/jpeg';
+    }
+    if (bytes.length >= 8 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47 &&
+        bytes[4] == 0x0D &&
+        bytes[5] == 0x0A &&
+        bytes[6] == 0x1A &&
+        bytes[7] == 0x0A) {
+      return 'image/png';
+    }
+    if (bytes.length >= 6) {
+      final head = ascii.decode(bytes.sublist(0, 6), allowInvalid: true);
+      if (head == 'GIF87a' || head == 'GIF89a') return 'image/gif';
+    }
+    if (bytes.length >= 12) {
+      final head = ascii.decode(bytes.sublist(0, 12), allowInvalid: true);
+      if (head.startsWith('RIFF') && head.endsWith('WEBP')) {
+        return 'image/webp';
+      }
+    }
+    return null;
+  }
+
+  static AgentImageAttachment? tryCreate({
+    required Uint8List bytes,
+    required String name,
+  }) {
+    if (bytes.isEmpty || bytes.length > maxBytes) return null;
+    final mime = detectMimeType(bytes);
+    if (mime == null) return null;
+    return AgentImageAttachment(name: name, mimeType: mime, bytes: bytes);
+  }
 }
 
 class AgentAssistantMessage extends AgentMessage {
@@ -44,10 +120,14 @@ class AgentAssistantMessage extends AgentMessage {
     this.text = '',
     this.reasoning = '',
     this.toolCalls = const [],
+    this.annotations = const [],
+    this.serverToolCalls = const [],
   });
   final String text;
   final String reasoning;
   final List<AgentToolCall> toolCalls;
+  final List<Map<String, Object?>> annotations;
+  final List<Map<String, Object?>> serverToolCalls;
 }
 
 class AgentToolResultMessage extends AgentMessage {
@@ -143,12 +223,14 @@ class AgentConfig {
     required this.provider,
     required this.model,
     this.systemPrompt = '',
+    this.serverTools = const [],
     this.budget = const AgentBudget(),
     this.maxOutputTokens = 1024,
   });
   final AgentProvider provider;
   final String model;
   final String systemPrompt;
+  final List<String> serverTools;
   final AgentBudget budget;
   final int maxOutputTokens;
 }
@@ -169,12 +251,16 @@ class AgentModelResponse {
     this.text = '',
     this.reasoning = '',
     this.toolCalls = const [],
+    this.annotations = const [],
+    this.serverToolCalls = const [],
     this.usage = const AgentUsage(),
     this.stopReason = '',
   });
   final String text;
   final String reasoning;
   final List<AgentToolCall> toolCalls;
+  final List<Map<String, Object?>> annotations;
+  final List<Map<String, Object?>> serverToolCalls;
   final AgentUsage usage;
   final String stopReason;
 }
@@ -183,12 +269,18 @@ class AgentModelStreamChunk {
   const AgentModelStreamChunk({
     this.textDelta = '',
     this.reasoningDelta = '',
+    this.toolCalls = const [],
+    this.annotations = const [],
+    this.serverToolCalls = const [],
     this.usage,
     this.stopReason = '',
     this.done = false,
   });
   final String textDelta;
   final String reasoningDelta;
+  final List<AgentToolCall> toolCalls;
+  final List<Map<String, Object?>> annotations;
+  final List<Map<String, Object?>> serverToolCalls;
   final AgentUsage? usage;
   final String stopReason;
   final bool done;
@@ -337,5 +429,25 @@ class AgentRunResult {
       }
     }
     return null;
+  }
+
+  List<Map<String, Object?>> get finalAnnotations {
+    for (var i = messages.length - 1; i >= 0; i--) {
+      final message = messages[i];
+      if (message is AgentAssistantMessage) {
+        return message.annotations;
+      }
+    }
+    return const [];
+  }
+
+  List<Map<String, Object?>> get finalServerToolCalls {
+    for (var i = messages.length - 1; i >= 0; i--) {
+      final message = messages[i];
+      if (message is AgentAssistantMessage) {
+        return message.serverToolCalls;
+      }
+    }
+    return const [];
   }
 }

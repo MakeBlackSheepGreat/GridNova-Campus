@@ -23,6 +23,7 @@ class AgentLoop {
   Future<AgentRunResult> run({
     required AgentConfig config,
     required String userInput,
+    List<AgentImageAttachment> images = const [],
     List<AgentMessage> history = const [],
     AgentCancellation? cancellation,
     void Function(AgentEvent event)? onEvent,
@@ -79,9 +80,11 @@ class AgentLoop {
         );
       }
       effectiveConfig = security!.secureConfig(config);
-      messages.add(AgentUserMessage(security!.redact(userInput)));
+      messages.add(
+        AgentUserMessage(security!.redact(userInput), images: images),
+      );
     } else {
-      messages.add(AgentUserMessage(userInput));
+      messages.add(AgentUserMessage(userInput, images: images));
     }
 
     outer:
@@ -116,14 +119,15 @@ class AgentLoop {
           ),
           tools: tools.definitions,
         );
-        if (onDelta != null &&
-            tools.length == 0 &&
-            client is AgentStreamingModelClient) {
+        if (onDelta != null && client is AgentStreamingModelClient) {
           final streaming = client as AgentStreamingModelClient;
           final textBuffer = StringBuffer();
           final reasoningBuffer = StringBuffer();
           var streamUsage = const AgentUsage();
           var stopReason = '';
+          final streamedCalls = <AgentToolCall>[];
+          final streamedAnnotations = <Map<String, Object?>>[];
+          final streamedServerCalls = <Map<String, Object?>>[];
           AgentModelResponse? streamed;
           final iterator = StreamIterator<AgentModelStreamChunk>(
             streaming.stream(request, cancellation: cancel),
@@ -173,6 +177,15 @@ class AgentLoop {
                     : security!.redact(chunk.reasoningDelta),
               );
             }
+            if (chunk.toolCalls.isNotEmpty) {
+              streamedCalls.addAll(chunk.toolCalls);
+            }
+            if (chunk.annotations.isNotEmpty) {
+              streamedAnnotations.addAll(chunk.annotations);
+            }
+            if (chunk.serverToolCalls.isNotEmpty) {
+              streamedServerCalls.addAll(chunk.serverToolCalls);
+            }
             if (chunk.usage != null) {
               streamUsage = streamUsage + chunk.usage!;
             }
@@ -185,6 +198,9 @@ class AgentLoop {
           streamed = AgentModelResponse(
             text: textBuffer.toString(),
             reasoning: reasoningBuffer.toString(),
+            toolCalls: List.unmodifiable(streamedCalls),
+            annotations: List.unmodifiable(streamedAnnotations),
+            serverToolCalls: List.unmodifiable(streamedServerCalls),
             usage: streamUsage,
             stopReason: stopReason,
           );
@@ -254,6 +270,19 @@ class AgentLoop {
               ? response.reasoning
               : security!.redact(response.reasoning),
           toolCalls: List.unmodifiable(storedCalls),
+          annotations: security == null
+              ? response.annotations
+              : (security!.redactor.redactValue(response.annotations) as List)
+                    .whereType<Map>()
+                    .map((item) => item.cast<String, Object?>())
+                    .toList(growable: false),
+          serverToolCalls: security == null
+              ? response.serverToolCalls
+              : (security!.redactor.redactValue(response.serverToolCalls)
+                        as List)
+                    .whereType<Map>()
+                    .map((item) => item.cast<String, Object?>())
+                    .toList(growable: false),
         ),
       );
 

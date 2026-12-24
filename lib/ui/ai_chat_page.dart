@@ -4,20 +4,33 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../plugins/agent/agent_http_transport.dart';
+import '../plugins/agent/agent_actions.dart';
+import '../plugins/agent/agent_campus_tools.dart';
+import '../plugins/agent/agent_chat_preferences.dart';
 import '../plugins/agent/agent_chat_history.dart';
+import '../plugins/agent/agent_chat_images.dart';
+import '../plugins/agent/agent_http_transport.dart';
 import '../plugins/agent/agent_key_vault.dart';
 import '../plugins/agent/agent_loop.dart';
 import '../plugins/agent/agent_providers.dart';
 import '../plugins/agent/agent_security.dart';
 import '../plugins/agent/agent_types.dart';
+import 'breakpoints.dart';
+import 'state/app_state.dart';
 import 'agent_workbench_page.dart';
+import 'widgets/home_intent.dart';
 
 const String deepSeekChatEndpoint = 'https://api.deepseek.com/chat/completions';
 const String deepSeekApiKeysUrl = 'https://platform.deepseek.com/api_keys';
 const String deepSeekDocsUrl = 'https://api-docs.deepseek.com/zh-cn/guides/';
+const List<String> deepSeekServerTools = [
+  'deepseek_web_search',
+  'deepseek_read_url',
+];
 
 /// DeepSeek 官方 API 提供的对话模型（名称取自官方文档）。
 class DeepSeekChatModel {
@@ -46,6 +59,11 @@ class AiChatPage extends StatefulWidget {
     this.keyVault,
     this.initialModel,
     this.historyStore,
+    this.preferencesStore,
+    this.toolsOverride,
+    this.campusToolsOverride,
+    this.imageStore,
+    this.pickImageOverride,
   });
 
   /// 测试/宿主可注入模型客户端与密钥仓库；生产为空时使用 DeepSeek 官方 API。
@@ -53,6 +71,11 @@ class AiChatPage extends StatefulWidget {
   final AgentKeyVault? keyVault;
   final String? initialModel;
   final AgentChatHistoryStore? historyStore;
+  final AgentChatPreferencesStore? preferencesStore;
+  final AgentToolRegistry? toolsOverride;
+  final Future<AgentCampusToolCatalog> Function()? campusToolsOverride;
+  final AgentChatImageStore? imageStore;
+  final Future<AgentImageAttachment?> Function()? pickImageOverride;
 
   @override
   State<AiChatPage> createState() => _AiChatPageState();
@@ -65,14 +88,26 @@ class _ChatMessage {
   final _ChatRole role;
   String text;
   String reasoning = '';
+  List<Map<String, Object?>> annotations = const [];
+  List<Map<String, Object?>> serverToolCalls = const [];
+  List<String> toolsUsed = const [];
+  List<AgentImageAttachment> images = const [];
   bool reasoningExpanded = false;
   bool error = false;
   bool pending;
 }
 
+class _ChatCitation {
+  const _ChatCitation({required this.title, required this.url});
+  final String title;
+  final String url;
+}
+
 class _AiChatPageState extends State<AiChatPage> {
   late AgentKeyVault _keyVault;
   late AgentChatHistoryStore _historyStore;
+  late AgentChatPreferencesStore _preferencesStore;
+  late AgentChatImageStore _imageStore;
   late String _modelId;
   final TextEditingController _input = TextEditingController();
   final ScrollController _scroll = ScrollController();
@@ -81,6 +116,12 @@ class _AiChatPageState extends State<AiChatPage> {
   String? _currentSessionId;
   bool _deepThinking = false;
   bool _hasKey = false;
+  AgentChatPreferences _preferences = const AgentChatPreferences();
+  AgentToolRegistry _campusTools = AgentToolRegistry.empty;
+  bool _campusToolsRequested = false;
+  AgentImageAttachment? _pendingImage;
+  bool _pickingImage = false;
+  int _selectionGeneration = 0;
   bool _busy = false;
   AgentCancellation? _cancellation;
 
@@ -89,12 +130,135 @@ class _AiChatPageState extends State<AiChatPage> {
     super.initState();
     _keyVault = widget.keyVault ?? DeviceAgentKeyVault();
     _historyStore = widget.historyStore ?? DeviceAgentChatHistoryStore();
+    _preferencesStore =
+        widget.preferencesStore ?? DeviceAgentChatPreferencesStore();
+    _imageStore = widget.imageStore ?? DeviceAgentChatImageStore();
     final requested = widget.initialModel ?? deepSeekChatModels.first.id;
     _modelId = deepSeekChatModels.any((m) => m.id == requested)
         ? requested
         : deepSeekChatModels.first.id;
     _loadKeyStatus();
     _loadHistory();
+    _loadPreferences();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_campusToolsRequested) return;
+    _campusToolsRequested = true;
+    _loadCampusTools();
+  }
+
+  Future<void> _loadPreferences() async {
+    AgentChatPreferences loaded;
+    try {
+      loaded = await _preferencesStore.load();
+    } catch (_) {
+      loaded = const AgentChatPreferences();
+    }
+    if (!mounted) return;
+    setState(() => _preferences = loaded);
+  }
+
+  Future<void> _loadCampusTools() async {
+    if (widget.toolsOverride != null) {
+      _campusTools = widget.toolsOverride!;
+      return;
+    }
+    if (widget.campusToolsOverride != null) {
+      try {
+        final catalog = await widget.campusToolsOverride!();
+        if (mounted) setState(() => _campusTools = catalog.registry);
+      } catch (_) {}
+      return;
+    }
+    AppState? state;
+    try {
+      state = context.read<AppState>();
+    } catch (_) {
+      return;
+    }
+    try {
+      final catalog = await loadAgentCampusToolCatalog(
+        state: state,
+        confirmMutation: _confirmCampusMutation,
+      );
+      if (mounted) setState(() => _campusTools = catalog.registry);
+    } catch (_) {
+      // 插件存储暂不可用时保持无校园工具。
+    }
+  }
+
+  Future<bool> _confirmCampusMutation(
+    AgentActionSpec spec,
+    Map<String, Object?> arguments,
+    String preview,
+  ) async {
+    final approved = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('确认执行「${spec.title}」？'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SelectableText(preview),
+              const SizedBox(height: 12),
+              const Text(
+                '确认后才会写入本地数据；可在「设置 → 最近操作」中撤销。',
+                style: TextStyle(fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('确认执行'),
+          ),
+        ],
+      ),
+    );
+    return approved == true;
+  }
+
+  Future<void> _setPreferences(AgentChatPreferences next) async {
+    final previous = _preferences;
+    setState(() => _preferences = next);
+    try {
+      await _preferencesStore.save(next);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _preferences = previous);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('工具开关保存失败，请稍后重试')));
+    }
+  }
+
+  Future<void> _toggleWebSearch() {
+    return _setPreferences(
+      _preferences.copyWith(webSearch: !_preferences.webSearch),
+    );
+  }
+
+  Future<void> _toggleCampusTools() async {
+    if (!_preferences.campusTools && _campusTools.length == 0) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('当前没有可用的校园工具')));
+      return;
+    }
+    await _setPreferences(
+      _preferences.copyWith(campusTools: !_preferences.campusTools),
+    );
   }
 
   Future<void> _loadHistory() async {
@@ -106,22 +270,60 @@ class _AiChatPageState extends State<AiChatPage> {
     }
     if (!mounted) return;
     loaded = [...loaded]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    final initial = loaded.isNotEmpty && _messages.isEmpty
+        ? loaded.first
+        : null;
+    final restored = initial == null
+        ? const <_ChatMessage>[]
+        : await _messagesFrom(initial);
+    if (!mounted) return;
     setState(() {
       _sessions = loaded;
-      if (loaded.isNotEmpty && _messages.isEmpty) {
-        _currentSessionId = loaded.first.id;
-        _messages.addAll(_messagesFrom(loaded.first));
+      if (initial != null && _messages.isEmpty) {
+        _currentSessionId = initial.id;
+        _messages.addAll(restored);
       }
     });
   }
 
-  List<_ChatMessage> _messagesFrom(AgentChatSessionRecord record) => [
-    for (final item in record.messages)
-      _ChatMessage(
-        role: item.role == 'user' ? _ChatRole.user : _ChatRole.assistant,
-        text: item.text,
-      )..reasoning = item.reasoning,
-  ];
+  Future<List<_ChatMessage>> _messagesFrom(
+    AgentChatSessionRecord record,
+  ) async {
+    final messages = <_ChatMessage>[];
+    for (final item in record.messages) {
+      final images = <AgentImageAttachment>[];
+      for (final image in item.images) {
+        Uint8List? bytes;
+        try {
+          bytes = await _imageStore.load(image.id);
+        } catch (_) {
+          bytes = null;
+        }
+        if (bytes != null) {
+          images.add(
+            AgentImageAttachment(
+              id: image.id,
+              name: image.name,
+              mimeType: image.mimeType,
+              bytes: bytes,
+            ),
+          );
+        }
+      }
+      messages.add(
+        _ChatMessage(
+            role: item.role == 'user' ? _ChatRole.user : _ChatRole.assistant,
+            text: item.text,
+          )
+          ..reasoning = item.reasoning
+          ..annotations = item.annotations
+          ..serverToolCalls = item.serverToolCalls
+          ..toolsUsed = item.toolsUsed
+          ..images = List.unmodifiable(images),
+      );
+    }
+    return messages;
+  }
 
   Future<void> _persistCurrent() async {
     final id = _currentSessionId;
@@ -133,9 +335,19 @@ class _AiChatPageState extends State<AiChatPage> {
     for (final message in _messages) {
       if (message.pending || message.error) continue;
       final text = message.text.trim();
-      if (text.isEmpty) continue;
+      final imageRecords = [
+        for (final image in message.images)
+          if (image.id != null)
+            AgentChatImageRecord(
+              id: image.id!,
+              name: image.name,
+              mimeType: image.mimeType,
+            ),
+      ];
+      if (text.isEmpty && imageRecords.isEmpty) continue;
       if (!titled && message.role == _ChatRole.user) {
-        title = text.length > 24 ? '${text.substring(0, 24)}…' : text;
+        final source = text.isEmpty ? '图片对话' : text;
+        title = source.length > 24 ? '${source.substring(0, 24)}…' : source;
         titled = true;
       }
       records.add(
@@ -143,6 +355,10 @@ class _AiChatPageState extends State<AiChatPage> {
           role: message.role == _ChatRole.user ? 'user' : 'assistant',
           text: message.text,
           reasoning: message.reasoning,
+          annotations: message.annotations,
+          serverToolCalls: message.serverToolCalls,
+          toolsUsed: message.toolsUsed,
+          images: List.unmodifiable(imageRecords),
           createdAt: now,
         ),
       );
@@ -180,18 +396,22 @@ class _AiChatPageState extends State<AiChatPage> {
     _currentSessionId = 'chat-${DateTime.now().microsecondsSinceEpoch}';
   }
 
-  void _selectSession(String id) {
+  Future<void> _selectSession(String id) async {
     final record = _sessions.where((s) => s.id == id).firstOrNull;
     if (record == null) return;
+    final generation = ++_selectionGeneration;
     if (_busy) {
       _cancellation?.cancel();
       _persistCurrent();
     }
+    final restored = await _messagesFrom(record);
+    if (!mounted || generation != _selectionGeneration) return;
     setState(() {
       _currentSessionId = id;
       _messages
         ..clear()
-        ..addAll(_messagesFrom(record));
+        ..addAll(restored);
+      _pendingImage = null;
       _busy = false;
       _cancellation = null;
     });
@@ -235,9 +455,11 @@ class _AiChatPageState extends State<AiChatPage> {
     setState(() {
       _sessions = next;
       if (_currentSessionId == id) {
+        _selectionGeneration++;
         _cancellation?.cancel();
         _currentSessionId = null;
         _messages.clear();
+        _pendingImage = null;
         _busy = false;
         _cancellation = null;
       }
@@ -306,13 +528,71 @@ class _AiChatPageState extends State<AiChatPage> {
     });
   }
 
+  Future<AgentImageAttachment?> _pickImageAttachment() async {
+    if (widget.pickImageOverride != null) return widget.pickImageOverride!();
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1600,
+        imageQuality: 85,
+      );
+      if (picked == null) return null;
+      return AgentImageAttachment.tryCreate(
+        bytes: await picked.readAsBytes(),
+        name: picked.name,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _pickImage() async {
+    if (_pickingImage || _busy || _modelId != 'deepseek-flash') return;
+    setState(() => _pickingImage = true);
+    AgentImageAttachment? selected;
+    try {
+      selected = await _pickImageAttachment();
+    } finally {
+      if (mounted) setState(() => _pickingImage = false);
+    }
+    if (!mounted || selected == null) return;
+    setState(() => _pendingImage = selected);
+  }
+
   Future<void> _send([String? preset]) async {
     final text = (preset ?? _input.text).trim();
-    if (text.isEmpty || _busy) return;
+    final pendingImage = _pendingImage;
+    if ((text.isEmpty && pendingImage == null) || _busy) return;
+    if (pendingImage != null && _modelId != 'deepseek-flash') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('图片理解仅支持 DeepSeek V4.1 Flash，请切换模型')),
+      );
+      return;
+    }
     if (widget.client == null && !_hasKey) {
       await _openKeySheet();
       if (!mounted || !_hasKey) return;
     }
+    AgentImageAttachment? attachedImage = pendingImage;
+    if (attachedImage != null && attachedImage.id == null) {
+      try {
+        final id = await _imageStore.save(
+          attachedImage.bytes,
+          mimeType: attachedImage.mimeType,
+        );
+        attachedImage = attachedImage.copyWith(id: id);
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('图片保存失败，未发送本次消息')));
+        }
+        return;
+      }
+    }
+    final images = attachedImage == null
+        ? const <AgentImageAttachment>[]
+        : [attachedImage];
     _ensureSession();
     final sessionId = _currentSessionId!;
     final history = <AgentMessage>[];
@@ -320,11 +600,17 @@ class _AiChatPageState extends State<AiChatPage> {
       if (message.pending || message.error) continue;
       history.add(
         message.role == _ChatRole.user
-            ? AgentUserMessage(message.text)
-            : AgentAssistantMessage(text: message.text),
+            ? AgentUserMessage(message.text, images: message.images)
+            : AgentAssistantMessage(
+                text: message.text,
+                reasoning: message.reasoning,
+                annotations: message.annotations,
+                serverToolCalls: message.serverToolCalls,
+              ),
       );
     }
-    final userMessage = _ChatMessage(role: _ChatRole.user, text: text);
+    final userMessage = _ChatMessage(role: _ChatRole.user, text: text)
+      ..images = List.unmodifiable(images);
     final reply = _ChatMessage(
       role: _ChatRole.assistant,
       text: '',
@@ -337,12 +623,19 @@ class _AiChatPageState extends State<AiChatPage> {
       _busy = true;
       _cancellation = cancellation;
       _input.clear();
+      _pendingImage = null;
     });
     _scrollToBottom();
     try {
+      final tools = _preferences.campusTools
+          ? _campusTools
+          : AgentToolRegistry.empty;
+      final serverTools = _preferences.webSearch && _modelId == 'deepseek-flash'
+          ? deepSeekServerTools
+          : const <String>[];
       final loop = AgentLoop(
         client: _client(),
-        tools: AgentToolRegistry.fromTools(const []),
+        tools: tools,
         security: HostSecurityPipeline(
           classifier: LexicalSafetyClassifier(),
           taskPreset: 'general_chat',
@@ -352,15 +645,17 @@ class _AiChatPageState extends State<AiChatPage> {
         config: AgentConfig(
           provider: AgentProvider.deepseek,
           model: _modelId,
-          budget: const AgentBudget(
-            maxSteps: 2,
-            maxToolCalls: 0,
+          serverTools: serverTools,
+          budget: AgentBudget(
+            maxSteps: tools.length == 0 ? 2 : 6,
+            maxToolCalls: tools.length == 0 ? 0 : 8,
             maxTokens: 40000,
             timeout: Duration(seconds: 120),
           ),
           maxOutputTokens: 4096,
         ),
         userInput: text,
+        images: images,
         history: history,
         cancellation: cancellation,
         onDelta: (textDelta, reasoningDelta) {
@@ -396,6 +691,14 @@ class _AiChatPageState extends State<AiChatPage> {
           if (out.isNotEmpty) reply.text = out;
           if (reply.text.trim().isEmpty) reply.text = '本次没有返回文本内容。';
         }
+        reply.annotations = run.finalAnnotations;
+        reply.serverToolCalls = run.finalServerToolCalls;
+        reply.toolsUsed = List.unmodifiable({
+          for (final event in run.events)
+            if (event.type == AgentEventType.toolResult &&
+                event.details['name'] is String)
+              event.details['name'] as String,
+        });
       });
     } on AgentException catch (error) {
       if (!mounted) return;
@@ -455,9 +758,11 @@ class _AiChatPageState extends State<AiChatPage> {
       _cancellation?.cancel();
       _persistCurrent();
     }
+    _selectionGeneration++;
     setState(() {
       _messages.clear();
       _currentSessionId = null;
+      _pendingImage = null;
       _busy = false;
       _cancellation = null;
     });
@@ -578,6 +883,14 @@ class _AiChatPageState extends State<AiChatPage> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final insideHome = HomePageIntent.of(context) != null;
+    final reserveFloatingNav =
+        insideHome &&
+        !Breakpoint.of(context).useSideRail &&
+        MediaQuery.viewInsetsOf(context).bottom == 0;
+    final bottomClearance = reserveFloatingNav
+        ? kBottomNavHeight + MediaQuery.paddingOf(context).bottom
+        : 0.0;
     return Scaffold(
       drawer: _buildHistoryDrawer(context, scheme),
       appBar: AppBar(
@@ -631,6 +944,7 @@ class _AiChatPageState extends State<AiChatPage> {
         ],
       ),
       body: SafeArea(
+        bottom: !reserveFloatingNav,
         child: Column(
           children: [
             Expanded(
@@ -645,6 +959,7 @@ class _AiChatPageState extends State<AiChatPage> {
                     ),
             ),
             _buildComposer(context, scheme),
+            if (bottomClearance > 0) SizedBox(height: bottomClearance),
           ],
         ),
       ),
@@ -779,13 +1094,44 @@ class _AiChatPageState extends State<AiChatPage> {
               bottomRight: Radius.circular(6),
             ),
           ),
-          child: SelectableText(
-            message.text,
-            style: TextStyle(
-              color: scheme.onPrimaryContainer,
-              fontSize: 15,
-              height: 1.45,
-            ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (final image in message.images)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Semantics(
+                    label: '用户发送的图片：${image.name}',
+                    image: true,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Image.memory(
+                        image.bytes,
+                        width: 210,
+                        height: 150,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Container(
+                          width: 210,
+                          height: 72,
+                          alignment: Alignment.center,
+                          color: scheme.surface.withValues(alpha: 0.5),
+                          child: const Text('图片无法预览'),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              if (message.text.isNotEmpty)
+                SelectableText(
+                  message.text,
+                  style: TextStyle(
+                    color: scheme.onPrimaryContainer,
+                    fontSize: 15,
+                    height: 1.45,
+                  ),
+                ),
+            ],
           ),
         ),
       );
@@ -903,6 +1249,81 @@ class _AiChatPageState extends State<AiChatPage> {
                       color: scheme.onSurface,
                     ),
                   ),
+                if (!message.pending && !message.error) ...[
+                  if (message.toolsUsed.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.hub_outlined,
+                            size: 14,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              '已调用校园工具：${message.toolsUsed.join('、')}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  Builder(
+                    builder: (context) {
+                      final citations = _citationsFor(message);
+                      if (citations.isEmpty) return const SizedBox.shrink();
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '参考来源',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: [
+                                for (var i = 0; i < citations.length; i++)
+                                  ActionChip(
+                                    visualDensity: VisualDensity.compact,
+                                    avatar: Text(
+                                      '${i + 1}',
+                                      style: const TextStyle(fontSize: 11),
+                                    ),
+                                    label: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 210,
+                                      ),
+                                      child: Text(
+                                        citations[i].title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 12),
+                                      ),
+                                    ),
+                                    onPressed: () => _launch(citations[i].url),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ],
                 if (!message.pending &&
                     !message.error &&
                     message.text.isNotEmpty)
@@ -924,8 +1345,58 @@ class _AiChatPageState extends State<AiChatPage> {
     );
   }
 
+  List<_ChatCitation> _citationsFor(_ChatMessage message) {
+    final seen = <String>{};
+    final result = <_ChatCitation>[];
+    void add(Object? rawTitle, Object? rawUrl) {
+      if (rawUrl is! String || result.length >= 6) return;
+      final uri = Uri.tryParse(rawUrl.trim());
+      if (uri == null ||
+          (uri.scheme != 'https' && uri.scheme != 'http') ||
+          uri.host.isEmpty) {
+        return;
+      }
+      final url = uri.toString();
+      if (!seen.add(url)) return;
+      final title = rawTitle is String && rawTitle.trim().isNotEmpty
+          ? rawTitle.trim()
+          : uri.host;
+      result.add(
+        _ChatCitation(
+          title: title.length > 48 ? '${title.substring(0, 48)}…' : title,
+          url: url,
+        ),
+      );
+    }
+
+    for (final annotation in message.annotations) {
+      final citation = annotation['url_citation'];
+      if (citation is Map) add(citation['title'], citation['url']);
+    }
+    for (final step in message.serverToolCalls) {
+      final calls = step['calls'];
+      if (calls is! List) continue;
+      for (final call in calls) {
+        if (call is! Map) continue;
+        final page = call['page'];
+        if (page is Map) add(page['title'], page['url']);
+        final sources = call['sources'];
+        if (sources is List) {
+          for (final source in sources) {
+            if (source is Map) add(source['title'], source['url']);
+          }
+        }
+      }
+    }
+    return result;
+  }
+
   Widget _buildComposer(BuildContext context, ColorScheme scheme) {
     final needsKey = widget.client == null && !_hasKey;
+    final supportsWebSearch = _modelId == 'deepseek-flash';
+    final campusLabel = _campusTools.length > 0
+        ? '校园工具 · ${_campusTools.length}'
+        : '校园工具';
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
       decoration: BoxDecoration(
@@ -975,15 +1446,103 @@ class _AiChatPageState extends State<AiChatPage> {
                 ),
               ),
             ),
+          if (_pendingImage != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.memory(
+                      _pendingImage!.bytes,
+                      width: 64,
+                      height: 64,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Container(
+                        width: 64,
+                        height: 64,
+                        alignment: Alignment.center,
+                        color: scheme.surfaceContainerHighest,
+                        child: Icon(
+                          Icons.broken_image_outlined,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _pendingImage!.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '图片附件 · 发送到 DeepSeek 官方 API',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _busy
+                        ? null
+                        : () => setState(() => _pendingImage = null),
+                    child: const Text('移除'),
+                  ),
+                ],
+              ),
+            ),
           Align(
             alignment: Alignment.centerLeft,
-            child: _ToneChip(
-              label: '深度思考',
-              icon: Icons.lightbulb_outline_rounded,
-              selected: _deepThinking,
-              onTap: _busy
-                  ? null
-                  : () => setState(() => _deepThinking = !_deepThinking),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                _ToneChip(
+                  label: '深度思考',
+                  icon: Icons.lightbulb_outline_rounded,
+                  selected: _deepThinking,
+                  onTap: _busy
+                      ? null
+                      : () => setState(() => _deepThinking = !_deepThinking),
+                ),
+                Tooltip(
+                  message: supportsWebSearch
+                      ? '联网搜索与链接阅读 · DeepSeek 官方服务端工具'
+                      : '联网搜索仅支持 DeepSeek V4.1 Flash',
+                  child: _ToneChip(
+                    label: '联网搜索',
+                    icon: Icons.public_rounded,
+                    selected: _preferences.webSearch && supportsWebSearch,
+                    onTap: _busy || !supportsWebSearch
+                        ? null
+                        : _toggleWebSearch,
+                  ),
+                ),
+                Tooltip(
+                  message: _campusTools.length == 0
+                      ? '未发现当前已启用插件提供的校园工具'
+                      : '向模型暴露已启用插件的受控校园动作，写操作仍逐次确认',
+                  child: _ToneChip(
+                    label: campusLabel,
+                    icon: Icons.hub_outlined,
+                    selected: _preferences.campusTools,
+                    onTap: _busy ? null : _toggleCampusTools,
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 8),
@@ -1014,6 +1573,23 @@ class _AiChatPageState extends State<AiChatPage> {
                   ),
                 ),
                 const SizedBox(width: 6),
+                IconButton(
+                  tooltip: _modelId == 'deepseek-flash'
+                      ? '添加图片'
+                      : '图片理解仅支持 DeepSeek V4.1 Flash',
+                  visualDensity: VisualDensity.compact,
+                  onPressed:
+                      _busy || _pickingImage || _modelId != 'deepseek-flash'
+                      ? null
+                      : _pickImage,
+                  icon: _pickingImage
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.image_outlined),
+                ),
                 IconButton.filled(
                   tooltip: _busy ? '停止生成' : '发送',
                   onPressed: _busy ? _stop : () => _send(),

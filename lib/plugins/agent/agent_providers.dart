@@ -38,6 +38,12 @@ Map<String, Object?> _jsonObject(Object? value, String code) {
   throw AgentException(code, '模型工具参数不是 JSON 对象');
 }
 
+class _OpenAiToolCallBuilder {
+  String id = '';
+  String name = '';
+  final StringBuffer arguments = StringBuffer();
+}
+
 class OpenAiChatAdapter implements AgentStreamingProviderAdapter {
   const OpenAiChatAdapter({
     this.baseUrl = 'https://api.openai.com/v1/chat/completions',
@@ -68,19 +74,42 @@ class OpenAiChatAdapter implements AgentStreamingProviderAdapter {
     required String apiKey,
     bool stream = false,
   }) {
+    if (config.serverTools.isNotEmpty &&
+        config.provider != AgentProvider.deepseek) {
+      throw const AgentException(
+        'PROVIDER_CONFIG_MISMATCH',
+        '服务端联网工具只支持 DeepSeek 官方 API',
+      );
+    }
     final outMessages = <Map<String, Object?>>[];
     if (config.systemPrompt.isNotEmpty) {
       outMessages.add({'role': 'system', 'content': config.systemPrompt});
     }
     for (final message in messages) {
       if (message is AgentUserMessage) {
-        outMessages.add({'role': 'user', 'content': message.text});
+        outMessages.add({
+          'role': 'user',
+          'content': message.images.isEmpty
+              ? message.text
+              : [
+                  if (message.text.isNotEmpty)
+                    {'type': 'text', 'text': message.text},
+                  for (final image in message.images)
+                    {
+                      'type': 'image_url',
+                      'image_url': {'url': image.dataUrl},
+                    },
+                ],
+        });
       } else if (message is AgentAssistantMessage) {
         outMessages.add({
           'role': 'assistant',
           'content': message.text.isEmpty && message.toolCalls.isNotEmpty
               ? null
               : message.text,
+          if (message.reasoning.isNotEmpty &&
+              (tools.isNotEmpty || config.serverTools.isNotEmpty))
+            'reasoning_content': message.reasoning,
           if (message.toolCalls.isNotEmpty)
             'tool_calls': [
               for (final call in message.toolCalls)
@@ -93,6 +122,10 @@ class OpenAiChatAdapter implements AgentStreamingProviderAdapter {
                   },
                 },
             ],
+          if (message.annotations.isNotEmpty)
+            'annotations': message.annotations,
+          if (message.serverToolCalls.isNotEmpty)
+            'server_tool_calls': message.serverToolCalls,
         });
       } else if (message is AgentToolResultMessage) {
         outMessages.add({
@@ -120,7 +153,7 @@ class OpenAiChatAdapter implements AgentStreamingProviderAdapter {
             reasoningEffort != null &&
             reasoningEffort!.isNotEmpty)
           'reasoning_effort': reasoningEffort,
-        if (tools.isNotEmpty)
+        if (tools.isNotEmpty || config.serverTools.isNotEmpty)
           'tools': [
             for (final tool in tools)
               {
@@ -131,6 +164,8 @@ class OpenAiChatAdapter implements AgentStreamingProviderAdapter {
                   'parameters': tool.inputSchema,
                 },
               },
+            if (provider == AgentProvider.deepseek)
+              for (final name in config.serverTools) {'type': name},
           ],
       },
     );
@@ -141,6 +176,43 @@ class OpenAiChatAdapter implements AgentStreamingProviderAdapter {
     Stream<String> lines, {
     AgentCancellation? cancellation,
   }) async* {
+    final toolBuilders = <int, _OpenAiToolCallBuilder>{};
+
+    List<AgentToolCall> takeToolCalls() {
+      if (toolBuilders.isEmpty) return const [];
+      final keys = toolBuilders.keys.toList()..sort();
+      final calls = <AgentToolCall>[];
+      for (final index in keys) {
+        final builder = toolBuilders[index];
+        if (builder == null) continue;
+        if (builder.id.isEmpty || builder.name.isEmpty) {
+          throw const AgentException(
+            'MODEL_RESPONSE_INVALID',
+            'OpenAI 流式 tool_call 缺少 id/name',
+          );
+        }
+        final rawArgs = builder.arguments.toString().trim();
+        Object? decoded;
+        try {
+          decoded = rawArgs.isEmpty ? <String, Object?>{} : jsonDecode(rawArgs);
+        } catch (_) {
+          throw const AgentException(
+            'MODEL_INVALID_TOOL_CALL',
+            'OpenAI 流式工具参数不是有效 JSON',
+          );
+        }
+        calls.add(
+          AgentToolCall(
+            id: builder.id,
+            name: builder.name,
+            arguments: _jsonObject(decoded, 'MODEL_INVALID_TOOL_CALL'),
+          ),
+        );
+      }
+      toolBuilders.clear();
+      return List.unmodifiable(calls);
+    }
+
     await for (final rawLine in lines) {
       if (cancellation?.isCancelled == true) return;
       final line = rawLine.trim();
@@ -151,28 +223,24 @@ class OpenAiChatAdapter implements AgentStreamingProviderAdapter {
       final payload = line.substring(5).trim();
       if (payload.isEmpty) continue;
       if (payload == '[DONE]') {
-        yield const AgentModelStreamChunk(done: true);
+        yield AgentModelStreamChunk(toolCalls: takeToolCalls(), done: true);
         continue;
       }
       final Object? decoded;
       try {
         decoded = jsonDecode(payload);
       } catch (_) {
-        throw const AgentException(
-          'MODEL_RESPONSE_INVALID',
-          'SSE 数据不是有效 JSON',
-        );
+        throw const AgentException('MODEL_RESPONSE_INVALID', 'SSE 数据不是有效 JSON');
       }
       if (decoded is! Map) {
-        throw const AgentException(
-          'MODEL_RESPONSE_INVALID',
-          'SSE 数据顶层须为对象',
-        );
+        throw const AgentException('MODEL_RESPONSE_INVALID', 'SSE 数据顶层须为对象');
       }
       final map = decoded.cast<String, Object?>();
       var textDelta = '';
       var reasoningDelta = '';
       var stopReason = '';
+      final annotations = <Map<String, Object?>>[];
+      final serverToolCalls = <Map<String, Object?>>[];
       final choices = map['choices'];
       if (choices is List && choices.isNotEmpty && choices.first is Map) {
         final choice = (choices.first as Map).cast<String, Object?>();
@@ -182,10 +250,49 @@ class OpenAiChatAdapter implements AgentStreamingProviderAdapter {
           if (content is String) textDelta = content;
           final reasoning = delta['reasoning_content'];
           if (reasoning is String) reasoningDelta = reasoning;
+          final rawCalls = delta['tool_calls'];
+          if (rawCalls is List) {
+            for (final raw in rawCalls) {
+              if (raw is! Map) continue;
+              final index = raw['index'] is int ? raw['index'] as int : 0;
+              final builder = toolBuilders.putIfAbsent(
+                index,
+                _OpenAiToolCallBuilder.new,
+              );
+              final id = raw['id'];
+              final function = raw['function'];
+              if (id is String && id.isNotEmpty) builder.id = id;
+              if (function is Map) {
+                final name = function['name'];
+                if (name is String && name.isNotEmpty) builder.name = name;
+                final rawArgs = function['arguments'];
+                if (rawArgs is String) builder.arguments.write(rawArgs);
+              }
+            }
+          }
+          final rawAnnotations = delta['annotations'];
+          if (rawAnnotations is List) {
+            for (final raw in rawAnnotations) {
+              if (raw is Map) {
+                annotations.add(raw.cast<String, Object?>());
+              }
+            }
+          }
+          final rawServerCalls = delta['server_tool_calls'];
+          if (rawServerCalls is List) {
+            for (final raw in rawServerCalls) {
+              if (raw is Map) {
+                serverToolCalls.add(raw.cast<String, Object?>());
+              }
+            }
+          }
         }
         final finish = choice['finish_reason'];
         if (finish is String) stopReason = finish;
       }
+      final completedCalls = stopReason.isEmpty
+          ? const <AgentToolCall>[]
+          : takeToolCalls();
       AgentUsage? usage;
       final rawUsage = map['usage'];
       if (rawUsage is Map) {
@@ -198,15 +305,25 @@ class OpenAiChatAdapter implements AgentStreamingProviderAdapter {
       }
       if (textDelta.isNotEmpty ||
           reasoningDelta.isNotEmpty ||
+          completedCalls.isNotEmpty ||
+          annotations.isNotEmpty ||
+          serverToolCalls.isNotEmpty ||
           stopReason.isNotEmpty ||
           usage != null) {
         yield AgentModelStreamChunk(
           textDelta: textDelta,
           reasoningDelta: reasoningDelta,
+          toolCalls: completedCalls,
+          annotations: List.unmodifiable(annotations),
+          serverToolCalls: List.unmodifiable(serverToolCalls),
           usage: usage,
           stopReason: stopReason,
         );
       }
+    }
+    final trailingCalls = takeToolCalls();
+    if (trailingCalls.isNotEmpty) {
+      yield AgentModelStreamChunk(toolCalls: trailingCalls);
     }
   }
 
@@ -241,6 +358,20 @@ class OpenAiChatAdapter implements AgentStreamingProviderAdapter {
     }
     final rawReasoning = message['reasoning_content'];
     final reasoning = rawReasoning is String ? rawReasoning : '';
+    final annotations = <Map<String, Object?>>[];
+    final rawAnnotations = message['annotations'];
+    if (rawAnnotations is List) {
+      for (final raw in rawAnnotations) {
+        if (raw is Map) annotations.add(raw.cast<String, Object?>());
+      }
+    }
+    final serverToolCalls = <Map<String, Object?>>[];
+    final rawServerToolCalls = message['server_tool_calls'];
+    if (rawServerToolCalls is List) {
+      for (final raw in rawServerToolCalls) {
+        if (raw is Map) serverToolCalls.add(raw.cast<String, Object?>());
+      }
+    }
     final calls = <AgentToolCall>[];
     final rawCalls = message['tool_calls'];
     if (rawCalls is List) {
@@ -303,6 +434,8 @@ class OpenAiChatAdapter implements AgentStreamingProviderAdapter {
       text: text,
       reasoning: reasoning,
       toolCalls: List.unmodifiable(calls),
+      annotations: List.unmodifiable(annotations),
+      serverToolCalls: List.unmodifiable(serverToolCalls),
       usage: AgentUsage(inputTokens: inputTokens, outputTokens: outputTokens),
       stopReason: choice['finish_reason'] is String
           ? choice['finish_reason'] as String
@@ -551,10 +684,7 @@ class ProviderAgentClient implements AgentStreamingModelClient {
           redactProviderError(error.message, key),
         );
       }
-      throw AgentException(
-        error.code,
-        redactProviderError(error.message, key),
-      );
+      throw AgentException(error.code, redactProviderError(error.message, key));
     } catch (error) {
       throw AgentException(
         'PROVIDER_TRANSPORT_ERROR',

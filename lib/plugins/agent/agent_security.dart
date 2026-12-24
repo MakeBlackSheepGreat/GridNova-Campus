@@ -151,9 +151,9 @@ abstract final class HostPromptPresets {
   static const Map<String, SystemPromptPreset> _presets = {
     'general_chat': SystemPromptPreset(
       id: 'general_chat',
-      version: '2026-12-24.1',
+      version: '2026-12-24.2',
       instructions:
-          '任务：作为通用 AI 助手与用户对话，使用用户的语言，直接、准确、条理清晰地回答；可以给出建议与步骤，但不声称执行宿主未授予的文件、Shell 或系统操作；涉及校园数据时以宿主提供的上下文为准。',
+          '任务：作为通用 AI 助手与用户对话，使用用户的语言，直接、准确、条理清晰地回答；可以给出建议与步骤，但不声称执行宿主未授予的文件、Shell 或系统操作；涉及校园数据时以宿主提供的上下文为准。宿主提供受控校园工具时先读后写，写操作只响应用户原始消息中的明确意图并等待宿主确认；宿主开启官方联网工具时以实际检索结果和引用为准，不编造来源。',
     ),
     'plugin_design': SystemPromptPreset(
       id: 'plugin_design',
@@ -288,6 +288,7 @@ class HostSecurityPipeline {
     provider: config.provider,
     model: config.model,
     systemPrompt: HostPromptPresets.compose(taskId: taskPreset),
+    serverTools: config.serverTools,
     budget: config.budget,
     maxOutputTokens: config.maxOutputTokens,
   );
@@ -331,10 +332,14 @@ class HostSecurityPipeline {
     return [
       for (final message in messages)
         if (message is AgentUserMessage)
-          AgentUserMessage(redactor.redact(message.text))
+          AgentUserMessage(
+            redactor.redact(message.text),
+            images: message.images,
+          )
         else if (message is AgentAssistantMessage)
           AgentAssistantMessage(
             text: redactor.redact(message.text),
+            reasoning: redactor.redact(message.reasoning),
             toolCalls: [
               for (final call in message.toolCalls)
                 AgentToolCall(
@@ -344,6 +349,15 @@ class HostSecurityPipeline {
                       .cast<String, Object?>(),
                 ),
             ],
+            annotations: (redactor.redactValue(message.annotations) as List)
+                .whereType<Map>()
+                .map((item) => item.cast<String, Object?>())
+                .toList(growable: false),
+            serverToolCalls:
+                (redactor.redactValue(message.serverToolCalls) as List)
+                    .whereType<Map>()
+                    .map((item) => item.cast<String, Object?>())
+                    .toList(growable: false),
           )
         else if (message is AgentToolResultMessage)
           AgentToolResultMessage(
