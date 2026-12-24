@@ -581,6 +581,7 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'saveNextCountdownAs',
         'saveNextDetailAs',
         'saveNextStartsAtAs',
+        'saveNextDateAs',
         'saveNextSemesterLineAs',
         'saveNextWeekTextAs',
       }, 'exam_overview');
@@ -601,6 +602,7 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'nextCountdown': 'saveNextCountdownAs',
         'nextDetail': 'saveNextDetailAs',
         'nextStartsAt': 'saveNextStartsAtAs',
+        'nextDate': 'saveNextDateAs',
         'nextSemesterLine': 'saveNextSemesterLineAs',
         'nextWeekText': 'saveNextWeekTextAs',
       };
@@ -696,7 +698,12 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         saveOkAs: optionalCalendarVar('saveOkAs'),
       );
     case 'calendar_remove_event':
-      _flowKeys(json, const {'id', 'op', 'input', 'saveOkAs'}, 'calendar_remove_event');
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'saveOkAs',
+      }, 'calendar_remove_event');
       return _CalendarRemoveStep(
         id,
         _variableName(json, 'input', 'calendar_remove_event'),
@@ -887,6 +894,49 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
       final value = json['value'];
       _validateTemplateValue(value, 'set.value');
       return _SetStep(id, value, saveName);
+    case 'date_math':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'offsetDays',
+        'clampMinToday',
+        'format',
+        'saveAs',
+      }, 'date_math');
+      final input = json['input'] == null
+          ? null
+          : _variableName(json, 'input', 'date_math');
+      final rawOffset = json['offsetDays'] ?? 0;
+      if (rawOffset is! int || rawOffset < -3650 || rawOffset > 3650) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'date_math.offsetDays 须为 -3650..3650 整数',
+        );
+      }
+      final rawClamp = json['clampMinToday'] ?? false;
+      if (rawClamp is! bool) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'date_math.clampMinToday 须为布尔值',
+        );
+      }
+      final format = json['format'] ?? 'isoDate';
+      if (format is! String ||
+          !const {'isoDate', 'isoDateTime'}.contains(format)) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'date_math.format 仅支持 isoDate/isoDateTime',
+        );
+      }
+      return _DateMathStep(
+        id,
+        input,
+        rawOffset,
+        rawClamp,
+        format,
+        _variableName(json, 'saveAs', 'date_math'),
+      );
     case 'emit':
       _flowKeys(json, const {'id', 'op', 'input', 'saveAs'}, 'emit');
       final inputName = _variableName(json, 'input', 'emit');

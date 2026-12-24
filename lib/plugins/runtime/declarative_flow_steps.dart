@@ -204,6 +204,22 @@ class _SetStep extends _FlowStep {
   final String saveAs;
 }
 
+class _DateMathStep extends _FlowStep {
+  const _DateMathStep(
+    super.id,
+    this.input,
+    this.offsetDays,
+    this.clampMinToday,
+    this.format,
+    this.saveAs,
+  );
+  final String? input;
+  final int offsetDays;
+  final bool clampMinToday;
+  final String format;
+  final String saveAs;
+}
+
 class _MapFieldSpec {
   const _MapFieldSpec({
     this.path,

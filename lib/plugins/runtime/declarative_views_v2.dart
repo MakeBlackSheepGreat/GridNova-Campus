@@ -162,11 +162,17 @@ class V2DialogFieldSpec {
     required this.label,
     required this.defaultValue,
     required this.keyboard,
+    this.min,
+    this.max,
+    this.help,
   });
   final String name;
   final String label;
-  final String defaultValue;
+  final ValueRef defaultValue;
   final String keyboard;
+  final ValueRef? min;
+  final ValueRef? max;
+  final ValueRef? help;
 }
 
 class V2SheetSpec extends ViewNode {
@@ -210,21 +216,14 @@ class V2LinkSpec extends ViewNode {
 }
 
 class V2IconSpec extends ViewNode {
-  const V2IconSpec({
-    required this.name,
-    this.size = 18,
-    this.tone = 'neutral',
-  });
+  const V2IconSpec({required this.name, this.size = 18, this.tone = 'neutral'});
   final String name;
   final double size;
   final String tone;
 }
 
 class V2ParagraphsSpec extends ViewNode {
-  const V2ParagraphsSpec({
-    required this.bind,
-    this.emptyText = '暂无内容',
-  });
+  const V2ParagraphsSpec({required this.bind, this.emptyText = '暂无内容'});
   final String bind;
   final String emptyText;
 }
@@ -237,11 +236,7 @@ class V2CalendarSpec extends ViewNode {
 }
 
 class V2ToggleSpec extends ViewNode {
-  const V2ToggleSpec({
-    required this.id,
-    required this.label,
-    this.altLabel,
-  });
+  const V2ToggleSpec({required this.id, required this.label, this.altLabel});
   final String id;
   final ValueRef label;
   final ValueRef? altLabel;
@@ -386,11 +381,7 @@ class V2ChipsSpec extends ViewNode {
 }
 
 class V2TagSpec extends ViewNode {
-  const V2TagSpec({
-    required this.label,
-    this.tone = 'accent',
-    this.toneField,
-  });
+  const V2TagSpec({required this.label, this.tone = 'accent', this.toneField});
   final ValueRef label;
   final String tone;
   final String? toneField;
@@ -582,13 +573,7 @@ ViewNode _parseV2Node(
         throw PluginFailure('VIEW_INVALID', '$path.alignment 无效');
       }
       final children = List<ViewNode>.unmodifiable(
-        _v2Children(
-          node['children'],
-          '$path.children',
-          depth,
-          count,
-          version,
-        ),
+        _v2Children(node['children'], '$path.children', depth, count, version),
       );
       final flex = <int>[];
       final rawFlex = node['flex'];
@@ -613,19 +598,15 @@ ViewNode _parseV2Node(
         flex: List.unmodifiable(flex),
       );
     case 'panel':
-      _keys(
-        node,
-        const {
-          'type',
-          'children',
-          'tone',
-          'padding',
-          'paddingLeft',
-          'radius',
-          'gap',
-        },
-        path,
-      );
+      _keys(node, const {
+        'type',
+        'children',
+        'tone',
+        'padding',
+        'paddingLeft',
+        'radius',
+        'gap',
+      }, path);
       return V2PanelSpec(
         children: List.unmodifiable(
           _v2Children(
@@ -656,11 +637,14 @@ ViewNode _parseV2Node(
             : _number(node['gap'], '$path.gap', min: 0, max: 32),
       );
     case 'styledText':
-      _keys(
-        node,
-        const {'type', 'value', 'style', 'color', 'align', 'maxLines'},
-        path,
-      );
+      _keys(node, const {
+        'type',
+        'value',
+        'style',
+        'color',
+        'align',
+        'maxLines',
+      }, path);
       final style = _textOr(node['style'], 'body', '$path.style');
       final align = _textOr(node['align'], 'start', '$path.align');
       var color = 'onSurface';
@@ -747,11 +731,7 @@ ViewNode _parseV2Node(
         tone: _tone(node['tone'], '$path.tone'),
       );
     case 'divider':
-      _keys(
-        node,
-        const {'type', 'indent', 'endIndent', 'thickness'},
-        path,
-      );
+      _keys(node, const {'type', 'indent', 'endIndent', 'thickness'}, path);
       return V2DividerSpec(
         indent: node['indent'] == null
             ? 0
@@ -809,27 +789,67 @@ ViewNode _parseV2Node(
         for (var i = 0; i < rawFields.length; i++) {
           final fieldPath = '$path.fields[$i]';
           final field = _obj(rawFields[i], fieldPath);
-          _keys(field, const {'name', 'label', 'default', 'keyboard'}, fieldPath);
+          _keys(field, const {
+            'name',
+            'label',
+            'default',
+            'keyboard',
+            'min',
+            'max',
+            'help',
+          }, fieldPath);
           final name = field['name'];
           final label = field['label'];
-          final defaultValue = field['default'] ?? '';
-          final keyboard = _textOr(field['keyboard'], 'text', '$fieldPath.keyboard');
+          final defaultValue = _valueRef(
+            field['default'] ?? '',
+            '$fieldPath.default',
+            required: true,
+          )!;
+          final keyboard = _textOr(
+            field['keyboard'],
+            'text',
+            '$fieldPath.keyboard',
+          );
           if (name is! String ||
               !RegExp(r'^[a-z][a-zA-Z0-9]{0,31}$').hasMatch(name) ||
               label is! String ||
               label.isEmpty ||
               label.length > 40 ||
-              defaultValue is! String ||
-              defaultValue.length > 64 ||
-              !const {'text', 'number', 'decimal'}.contains(keyboard)) {
+              (defaultValue.literal != null &&
+                  defaultValue.literal!.length > 64) ||
+              !const {
+                'text',
+                'number',
+                'decimal',
+                'date',
+                'time',
+              }.contains(keyboard)) {
             throw PluginFailure('VIEW_INVALID', '$fieldPath 无效');
           }
+          final minValue = _valueRef(
+            field['min'],
+            '$fieldPath.min',
+            required: false,
+          );
+          final maxValue = _valueRef(
+            field['max'],
+            '$fieldPath.max',
+            required: false,
+          );
+          final help = _valueRef(
+            field['help'],
+            '$fieldPath.help',
+            required: false,
+          );
           fields.add(
             V2DialogFieldSpec(
               name: name,
               label: label,
               defaultValue: defaultValue,
               keyboard: keyboard,
+              min: minValue,
+              max: maxValue,
+              help: help,
             ),
           );
         }
@@ -841,7 +861,9 @@ ViewNode _parseV2Node(
               _v2Children(rawChildren, '$path.children', depth, count, version),
             );
       final rawAction = node['action'];
-      final action = rawAction == null ? '' : _identifier(rawAction, '$path.action');
+      final action = rawAction == null
+          ? ''
+          : _identifier(rawAction, '$path.action');
       return V2DialogSpec(
         label: _valueRef(node['label'], '$path.label', required: true)!,
         title: _valueRef(node['title'], '$path.title', required: false),
@@ -882,7 +904,8 @@ ViewNode _parseV2Node(
         throw PluginFailure('VIEW_INVALID', '$path.trailingIcon 无效');
       }
       final maxLines = node['maxLines'];
-      if (maxLines != null && (maxLines is! int || maxLines < 1 || maxLines > 4)) {
+      if (maxLines != null &&
+          (maxLines is! int || maxLines < 1 || maxLines > 4)) {
         throw PluginFailure('VIEW_INVALID', '$path.maxLines 须为 1..4 整数');
       }
       return V2SheetSpec(
@@ -898,7 +921,13 @@ ViewNode _parseV2Node(
         trailingIcon: trailingIcon,
         maxLines: (maxLines as int?) ?? 1,
         children: List.unmodifiable(
-          _v2Children(node['children'], '$path.children', depth, count, version),
+          _v2Children(
+            node['children'],
+            '$path.children',
+            depth,
+            count,
+            version,
+          ),
         ),
       );
     case 'actionRow':
@@ -936,10 +965,7 @@ ViewNode _parseV2Node(
           !(url!.literal!.startsWith('http://') ||
               url.literal!.startsWith('https://') ||
               url.literal!.startsWith('tel:'))) {
-        throw PluginFailure(
-          'VIEW_INVALID',
-          '$path.url 仅支持 http(s) 或 tel: 地址',
-        );
+        throw PluginFailure('VIEW_INVALID', '$path.url 仅支持 http(s) 或 tel: 地址');
       }
       final rawAction = node['action'];
       final action = rawAction == null
@@ -1111,7 +1137,10 @@ ViewNode _parseV2Node(
       if (node['initialExpanded'] != null) {
         final rawExpanded = node['initialExpanded'];
         if (rawExpanded is! List || rawExpanded.length > 32) {
-          throw PluginFailure('VIEW_INVALID', '$path.initialExpanded 须为不超过 32 项数组');
+          throw PluginFailure(
+            'VIEW_INVALID',
+            '$path.initialExpanded 须为不超过 32 项数组',
+          );
         }
         for (var i = 0; i < rawExpanded.length; i++) {
           final item = rawExpanded[i];
@@ -1148,20 +1177,16 @@ ViewNode _parseV2Node(
         ),
       );
     case 'link':
-      _keys(
-        node,
-        const {
-          'type',
-          'label',
-          'url',
-          'tone',
-          'subtitle',
-          'variant',
-          'icon',
-          'reportFailure',
-        },
-        path,
-      );
+      _keys(node, const {
+        'type',
+        'label',
+        'url',
+        'tone',
+        'subtitle',
+        'variant',
+        'icon',
+        'reportFailure',
+      }, path);
       final url = _valueRef(node['url'], '$path.url', required: true)!;
       if (url.literal != null &&
           !(url.literal!.startsWith('http://') ||
@@ -1178,10 +1203,7 @@ ViewNode _parseV2Node(
       }
       final rawReportFailure = node['reportFailure'];
       if (rawReportFailure != null && rawReportFailure is! bool) {
-        throw PluginFailure(
-          'VIEW_INVALID',
-          '$path.reportFailure 须为布尔值',
-        );
+        throw PluginFailure('VIEW_INVALID', '$path.reportFailure 须为布尔值');
       }
       return V2LinkSpec(
         label: _valueRef(node['label'], '$path.label', required: true)!,
@@ -1230,7 +1252,9 @@ ViewNode _parseV2Node(
     case 'calendar':
       _keys(node, const {'type', 'month', 'marks', 'id'}, path);
       final rawMarks = node['marks'];
-      final marks = rawMarks == null ? '' : _identifier(rawMarks, '$path.marks');
+      final marks = rawMarks == null
+          ? ''
+          : _identifier(rawMarks, '$path.marks');
       final rawId = node['id'];
       final id = rawId == null ? '' : _identifier(rawId, '$path.id');
       return V2CalendarSpec(
@@ -1243,7 +1267,11 @@ ViewNode _parseV2Node(
       return V2ToggleSpec(
         id: _identifier(node['id'], '$path.id'),
         label: _valueRef(node['label'], '$path.label', required: true)!,
-        altLabel: _valueRef(node['altLabel'], '$path.altLabel', required: false),
+        altLabel: _valueRef(
+          node['altLabel'],
+          '$path.altLabel',
+          required: false,
+        ),
       );
     case 'spacer':
       _keys(node, const {'type', 'height'}, path);
@@ -1253,11 +1281,14 @@ ViewNode _parseV2Node(
             : _number(node['height'], '$path.height', min: 0, max: 64),
       );
     case 'padding':
-      _keys(
-        node,
-        const {'type', 'left', 'right', 'top', 'bottom', 'children'},
-        path,
-      );
+      _keys(node, const {
+        'type',
+        'left',
+        'right',
+        'top',
+        'bottom',
+        'children',
+      }, path);
       double inset(String key) => node[key] == null
           ? 0
           : _number(node[key], '$path.$key', min: 0, max: 64);
@@ -1549,17 +1580,11 @@ ViewNode _parseV2Node(
         if (rawSearchFields is! List ||
             rawSearchFields.isEmpty ||
             rawSearchFields.length > 8) {
-          throw PluginFailure(
-            'VIEW_INVALID',
-            '$path.searchFields 须为 1..8 项数组',
-          );
+          throw PluginFailure('VIEW_INVALID', '$path.searchFields 须为 1..8 项数组');
         }
         for (var i = 0; i < rawSearchFields.length; i++) {
           searchFields.add(
-            _identifier(
-              rawSearchFields[i],
-              '$path.searchFields[$i]',
-            ),
+            _identifier(rawSearchFields[i], '$path.searchFields[$i]'),
           );
         }
       }
@@ -1577,7 +1602,13 @@ ViewNode _parseV2Node(
       final header = node['header'] == null
           ? const <ViewNode>[]
           : List<ViewNode>.unmodifiable(
-              _v2Children(node['header'], '$path.header', depth, count, version),
+              _v2Children(
+                node['header'],
+                '$path.header',
+                depth,
+                count,
+                version,
+              ),
             );
       final filters = <V2CollectionFilter>[];
       final rawFilters = node['filters'];

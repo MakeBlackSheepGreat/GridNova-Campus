@@ -47,6 +47,7 @@ const Set<String> kFlowOperationsV2 = {
   'match_requirements',
   'semester_overview',
   'holiday_overview',
+  'date_math',
 };
 
 class PromptFieldSpec {
@@ -479,6 +480,7 @@ class DeclarativeFlow {
           'nextCountdown': (nextMap?['countdownText'] ?? '').toString(),
           'nextDetail': (nextMap?['nextDetail'] ?? '').toString(),
           'nextStartsAt': (nextMap?['startsAtIso'] ?? '').toString(),
+          'nextDate': (nextMap?['dateIso'] ?? '').toString(),
           'nextSemesterLine': (nextMap?['nextSemesterLine'] ?? '').toString(),
           'nextWeekText': (nextMap?['weekText'] ?? '').toString(),
         };
@@ -558,7 +560,11 @@ class DeclarativeFlow {
         );
         final builtin = step.builtin == null
             ? const <Map<String, Object?>>[]
-            : _gradeRowsFrom(vars[step.builtin], step.builtin!, 'semester_overview');
+            : _gradeRowsFrom(
+                vars[step.builtin],
+                step.builtin!,
+                'semester_overview',
+              );
         DateTime? now;
         if (step.now != null) {
           final rawNow = vars[step.now];
@@ -633,6 +639,41 @@ class DeclarativeFlow {
       } else if (step is _SetStep) {
         vars[step.saveAs] = _resolveV2(step.value, vars);
         broker.record('set', {'step': step.id, 'name': step.saveAs});
+      } else if (step is _DateMathStep) {
+        final raw = step.input == null ? DateTime.now() : vars[step.input];
+        final text = (raw ?? '').toString().trim();
+        if (text.isEmpty) {
+          vars[step.saveAs] = '';
+        } else {
+          final parsed = raw is DateTime ? raw : DateTime.tryParse(text);
+          if (parsed == null) {
+            throw const PluginFailure(
+              'FLOW_INPUT_INVALID',
+              'date_math 输入须为 ISO 日期或时间',
+            );
+          }
+          final local = parsed.toLocal();
+          var value = DateTime(
+            local.year,
+            local.month,
+            local.day,
+            local.hour,
+            local.minute,
+            local.second,
+            local.millisecond,
+            local.microsecond,
+          ).add(Duration(days: step.offsetDays));
+          if (step.clampMinToday) {
+            final now = DateTime.now();
+            final today = DateTime(now.year, now.month, now.day);
+            if (value.isBefore(today)) value = today;
+          }
+          vars[step.saveAs] = step.format == 'isoDateTime'
+              ? value.toIso8601String()
+              : '${value.year.toString().padLeft(4, '0')}-'
+                    '${value.month.toString().padLeft(2, '0')}-'
+                    '${value.day.toString().padLeft(2, '0')}';
+        }
       } else if (step is _EmitStep) {
         if (!vars.containsKey(step.input) || vars[step.input] == null) {
           throw const PluginFailure('FLOW_VARIABLE_MISSING', 'emit 输入变量不存在');

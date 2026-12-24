@@ -78,7 +78,8 @@ class _DeclarativePageState extends State<DeclarativePage> {
     final pageBackground = warm
         ? (dark ? const Color(0xFF1E1710) : const Color(0xFFFFF8EC))
         : null;
-    final appBarBackground = pageBackground ?? Theme.of(context).scaffoldBackgroundColor;
+    final appBarBackground =
+        pageBackground ?? Theme.of(context).scaffoldBackgroundColor;
     final root = widget.definition.root;
     final Widget body;
     if (root is V2ColumnSpec) {
@@ -106,9 +107,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
         leading:
             widget.definition.routes['back'] == null || widget.onAction == null
             ? null
-            : BackButton(
-                onPressed: () => widget.onAction!('back'),
-              ),
+            : BackButton(onPressed: () => widget.onAction!('back')),
         backgroundColor: appBarBackground,
         scrolledUnderElevation: 0,
         elevation: 0,
@@ -310,9 +309,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
     final shownRows = filter == null
         ? rows
         : rows
-              .where(
-                (row) => (row[dimension.field] ?? '').toString() == filter,
-              )
+              .where((row) => (row[dimension.field] ?? '').toString() == filter)
               .toList();
     final groups = <String, List<Map<String, Object?>>>{};
     for (final row in shownRows) {
@@ -346,9 +343,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: i == dimIndex
-                        ? scheme.primary
-                        : Colors.transparent,
+                    color: i == dimIndex ? scheme.primary : Colors.transparent,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
@@ -434,9 +429,8 @@ class _DeclarativePageState extends State<DeclarativePage> {
             children: [
               InkWell(
                 borderRadius: BorderRadius.circular(12),
-                onTap: () => setState(
-                  () => _groupedExpanded[expandedKey] = !expanded,
-                ),
+                onTap: () =>
+                    setState(() => _groupedExpanded[expandedKey] = !expanded),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 13,
@@ -548,7 +542,9 @@ class _DeclarativePageState extends State<DeclarativePage> {
     try {
       ok = await launchUrl(
         uri,
-        mode: isTel ? LaunchMode.platformDefault : LaunchMode.externalApplication,
+        mode: isTel
+            ? LaunchMode.platformDefault
+            : LaunchMode.externalApplication,
       );
     } catch (_) {
       ok = false;
@@ -556,11 +552,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
     if (!ok) _showActionRowFailure(url, isTel, error: false);
   }
 
-  void _showActionRowFailure(
-    String url,
-    bool isTel, {
-    required bool error,
-  }) {
+  void _showActionRowFailure(String url, bool isTel, {required bool error}) {
     if (!mounted) return;
     final value = isTel && url.startsWith('tel:') ? url.substring(4) : url;
     final text = isTel
@@ -748,8 +740,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
       };
       final weight = switch (node.style) {
         'display' || 'headline' || 'title' => FontWeight.w700,
-        'subtitle' || 'cardTitle' || 'meta' || 'bannerTitle' =>
-          FontWeight.w600,
+        'subtitle' || 'cardTitle' || 'meta' || 'bannerTitle' => FontWeight.w600,
         'tileTitle' => FontWeight.w500,
         _ => FontWeight.w400,
       };
@@ -896,9 +887,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
         spacing: node.spacing,
         runSpacing: node.runSpacing,
         crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          for (final child in node.children) _build(child, row),
-        ],
+        children: [for (final child in node.children) _build(child, row)],
       );
     }
     if (node is V2GroupedCollectionSpec) {
@@ -923,10 +912,8 @@ class _DeclarativePageState extends State<DeclarativePage> {
         rows = rows
             .where(
               (row) => searchFields.any(
-                (field) => (row[field] ?? '')
-                    .toString()
-                    .toLowerCase()
-                    .contains(query),
+                (field) =>
+                    (row[field] ?? '').toString().toLowerCase().contains(query),
               ),
             )
             .toList();
@@ -1201,10 +1188,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
                         _resolve(node.label, row),
                         maxLines: node.maxLines,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          height: 1.3,
-                        ),
+                        style: const TextStyle(fontSize: 13.5, height: 1.3),
                       ),
                       if (subtitle.isNotEmpty) ...[
                         const SizedBox(height: 3),
@@ -1216,11 +1200,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
                     ],
                   ),
                 ),
-                Icon(
-                  _v2IconData(node.trailingIcon),
-                  size: 18,
-                  color: muted,
-                ),
+                Icon(_v2IconData(node.trailingIcon), size: 18, color: muted),
               ],
             ),
           ),
@@ -1248,11 +1228,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
       final iconColor = node.iconTone == 'neutral'
           ? scheme.onSurfaceVariant
           : _toneColor(context, node.iconTone, text: true);
-      final trailingColor = _toneColor(
-        context,
-        node.trailingTone,
-        text: true,
-      );
+      final trailingColor = _toneColor(context, node.trailingTone, text: true);
       void onTap() {
         final rawUrl = node.url == null ? '' : _resolve(node.url!, row).trim();
         if (rawUrl.isNotEmpty) {
@@ -1261,6 +1237,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
         }
         if (node.action.isNotEmpty) widget.onAction?.call(node.action);
       }
+
       return InkWell(
         onTap: onTap,
         child: Padding(
@@ -1280,10 +1257,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
                             label,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              height: 1.35,
-                            ),
+                            style: const TextStyle(fontSize: 14, height: 1.35),
                           ),
                         ),
                         if (badge.isNotEmpty) ...[
@@ -1372,50 +1346,50 @@ class _DeclarativePageState extends State<DeclarativePage> {
             reportFailure: node.reportFailure,
           ),
           child: Container(
-              padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-              decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.09),
-                borderRadius: BorderRadius.circular(13),
-                border: Border.all(color: accent.withValues(alpha: 0.30)),
-              ),
-              child: Row(
-                children: [
-                  Icon(_v2IconData(node.icon), size: 18, color: accent),
-                  const SizedBox(width: 11),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _resolve(node.label, row),
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                            color: accent,
-                          ),
+            padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.09),
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: accent.withValues(alpha: 0.30)),
+            ),
+            child: Row(
+              children: [
+                Icon(_v2IconData(node.icon), size: 18, color: accent),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _resolve(node.label, row),
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: accent,
                         ),
-                        if (node.subtitle != null) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            _resolve(node.subtitle!, row),
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: scheme.onSurfaceVariant.withValues(
-                                alpha: 0.65,
-                              ),
+                      ),
+                      if (node.subtitle != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          _resolve(node.subtitle!, row),
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: scheme.onSurfaceVariant.withValues(
+                              alpha: 0.65,
                             ),
                           ),
-                        ],
+                        ),
                       ],
-                    ),
+                    ],
                   ),
-                  Icon(
-                    Icons.open_in_new_rounded,
-                    size: 16,
-                    color: accent.withValues(alpha: 0.7),
-                  ),
-                ],
-              ),
+                ),
+                Icon(
+                  Icons.open_in_new_rounded,
+                  size: 16,
+                  color: accent.withValues(alpha: 0.7),
+                ),
+              ],
+            ),
           ),
         );
       }
@@ -1855,10 +1829,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _V2ManagedSectionHeader(
-                title: section.title,
-                icon: section.icon,
-              ),
+              _V2ManagedSectionHeader(title: section.title, icon: section.icon),
               if (children.isNotEmpty) _gapColumn(children, 12),
             ],
           ),
@@ -2091,7 +2062,9 @@ class _V2CalendarViewState extends State<_V2CalendarView> {
                   '$day',
                   style: TextStyle(
                     fontSize: 13,
-                    fontWeight: tone == null ? FontWeight.w400 : FontWeight.w700,
+                    fontWeight: tone == null
+                        ? FontWeight.w400
+                        : FontWeight.w700,
                     color: tone == null
                         ? (isToday ? scheme.primary : scheme.onSurface)
                         : _markColor(scheme, tone),
@@ -2191,11 +2164,20 @@ class _V2DialogHost extends StatefulWidget {
 }
 
 class _V2DialogHostState extends State<_V2DialogHost> {
-  late final Map<String, TextEditingController> _controllers = {
-    for (final field in widget.spec.fields)
-      field.name: TextEditingController(text: field.defaultValue),
-  };
+  late final Map<String, TextEditingController> _controllers;
   bool _busy = false;
+  String? _fieldError;
+
+  @override
+  void initState() {
+    super.initState();
+    _controllers = {
+      for (final field in widget.spec.fields)
+        field.name: TextEditingController(
+          text: widget.resolveText(field.defaultValue),
+        ),
+    };
+  }
 
   @override
   void dispose() {
@@ -2209,6 +2191,11 @@ class _V2DialogHostState extends State<_V2DialogHost> {
     final spec = widget.spec;
     if (spec.action.isEmpty) {
       Navigator.of(context).pop();
+      return;
+    }
+    final fieldError = _validateFields();
+    if (fieldError != null) {
+      setState(() => _fieldError = fieldError);
       return;
     }
     final seed = <String, Object?>{
@@ -2234,6 +2221,109 @@ class _V2DialogHostState extends State<_V2DialogHost> {
     }
   }
 
+  String? _validateFields() {
+    for (final field in widget.spec.fields) {
+      final value = _controllers[field.name]?.text.trim() ?? '';
+      if (field.keyboard == 'date') {
+        final date = _parseIsoDate(value);
+        if (date == null) return '请选择有效日期';
+        final min = _resolveDate(field.min);
+        final max = _resolveDate(field.max);
+        if ((min != null && date.isBefore(min)) ||
+            (max != null && date.isAfter(max))) {
+          return '日期超出允许范围';
+        }
+      } else if (field.keyboard == 'time' &&
+          !RegExp(r'^([01]\d|2[0-3]):[0-5]\d$').hasMatch(value)) {
+        return '请选择有效时间';
+      }
+    }
+    return null;
+  }
+
+  DateTime? _resolveDate(ValueRef? ref) =>
+      ref == null ? null : _parseIsoDate(widget.resolveText(ref));
+
+  DateTime? _parseIsoDate(String raw) {
+    final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(raw);
+    if (match == null) return null;
+    final year = int.parse(match[1]!);
+    final month = int.parse(match[2]!);
+    final day = int.parse(match[3]!);
+    final value = DateTime(year, month, day);
+    if (value.year != year || value.month != month || value.day != day) {
+      return null;
+    }
+    return value;
+  }
+
+  String _formatDate(DateTime value) =>
+      '${value.year.toString().padLeft(4, '0')}-'
+      '${value.month.toString().padLeft(2, '0')}-'
+      '${value.day.toString().padLeft(2, '0')}';
+
+  TimeOfDay? _parseTime(String raw) {
+    final match = RegExp(r'^([01]\d|2[0-3]):([0-5]\d)$').firstMatch(raw);
+    if (match == null) return null;
+    return TimeOfDay(hour: int.parse(match[1]!), minute: int.parse(match[2]!));
+  }
+
+  String _formatTime(TimeOfDay value) =>
+      '${value.hour.toString().padLeft(2, '0')}:'
+      '${value.minute.toString().padLeft(2, '0')}';
+
+  Future<void> _pickDate(V2DialogFieldSpec field) async {
+    final controller = _controllers[field.name]!;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    var firstDate = _resolveDate(field.min) ?? DateTime(2000);
+    var lastDate = _resolveDate(field.max) ?? DateTime(2100, 12, 31);
+    if (lastDate.isBefore(firstDate)) {
+      setState(() => _fieldError = '日期范围无效');
+      return;
+    }
+    var initialDate = _parseIsoDate(controller.text.trim()) ?? today;
+    if (initialDate.isBefore(firstDate)) initialDate = firstDate;
+    if (initialDate.isAfter(lastDate)) initialDate = lastDate;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: firstDate,
+      lastDate: lastDate,
+      helpText: field.help == null
+          ? field.label
+          : widget.resolveText(field.help!),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      controller.text = _formatDate(picked);
+      _fieldError = null;
+    });
+  }
+
+  Future<void> _pickTime(V2DialogFieldSpec field) async {
+    final controller = _controllers[field.name]!;
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _parseTime(controller.text.trim()) ?? TimeOfDay.now(),
+      helpText: field.help == null
+          ? field.label
+          : widget.resolveText(field.help!),
+      builder: (pickerContext, child) {
+        final media = MediaQuery.of(pickerContext);
+        return MediaQuery(
+          data: media.copyWith(alwaysUse24HourFormat: true),
+          child: child!,
+        );
+      },
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      controller.text = _formatTime(picked);
+      _fieldError = null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final spec = widget.spec;
@@ -2251,16 +2341,60 @@ class _V2DialogHostState extends State<_V2DialogHost> {
             for (final field in spec.fields)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: TextField(
-                  controller: _controllers[field.name],
-                  keyboardType: switch (field.keyboard) {
-                    'number' => TextInputType.number,
-                    'decimal' => const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    _ => TextInputType.text,
+                child: Builder(
+                  builder: (fieldContext) {
+                    final pickerField =
+                        field.keyboard == 'date' || field.keyboard == 'time';
+                    return TextField(
+                      controller: _controllers[field.name],
+                      readOnly: pickerField,
+                      onTap: switch (field.keyboard) {
+                        'date' => () => _pickDate(field),
+                        'time' => () => _pickTime(field),
+                        _ => null,
+                      },
+                      onChanged: (_) {
+                        if (_fieldError != null) {
+                          setState(() => _fieldError = null);
+                        }
+                      },
+                      keyboardType: switch (field.keyboard) {
+                        'number' => TextInputType.number,
+                        'decimal' => const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        'date' || 'time' => TextInputType.datetime,
+                        _ => TextInputType.text,
+                      },
+                      decoration: InputDecoration(
+                        labelText: field.label,
+                        suffixIcon: switch (field.keyboard) {
+                          'date' => IconButton(
+                            tooltip: '选择日期',
+                            onPressed: () => _pickDate(field),
+                            icon: const Icon(Icons.calendar_today_outlined),
+                          ),
+                          'time' => IconButton(
+                            tooltip: '选择时间',
+                            onPressed: () => _pickTime(field),
+                            icon: const Icon(Icons.schedule_rounded),
+                          ),
+                          _ => null,
+                        },
+                      ),
+                    );
                   },
-                  decoration: InputDecoration(labelText: field.label),
+                ),
+              ),
+            if (_fieldError != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  _fieldError!,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.error,
+                    fontSize: 12,
+                  ),
                 ),
               ),
             for (final child in spec.children)
@@ -2577,11 +2711,7 @@ class _V2ManageDialogState extends State<_V2ManageDialog> {
                   ],
                 ),
                 if (index < _order.length - 1)
-                  Divider(
-                    height: 1,
-                    thickness: 0.5,
-                    color: scheme.outline,
-                  ),
+                  Divider(height: 1, thickness: 0.5, color: scheme.outline),
               ],
             );
           },
@@ -2646,5 +2776,3 @@ class _V2CollectionGroupHeader extends StatelessWidget {
     );
   }
 }
-
-

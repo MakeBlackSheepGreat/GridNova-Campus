@@ -271,14 +271,14 @@ dart run tool/plugin_sdk.dart help
 ### 学分模型、考试总览与模板文本（2026-12-24，A1 第 2 切片）
 
 - flow v2 新增 `credit_summary`：输入 `input`（培养方案课程数组变量，如 `planCourses`）；输出 `saveEarnedAs/TextAs`、`saveOngoingAs/TextAs`、`savePendingAs/TextAs`、`saveRequiredTotalAs/TextAs`、`saveRequiredEarnedAs/TextAs`、`saveElectiveEarnedAs/TextAs`、`saveElectiveTotalAs/TextAs`、`savePlanEarnedAs/TextAs`、`saveRemainingAs/TextAs`、`saveRatioAs/TextAs`、`saveCourseCountAs`。口径同 v5.1.1 `CreditSummary`： completed=status '4'，ongoing=status '1'，pending 只统计 inPlan；`planEarned=必修已修+选修已修`；学分 1 位小数，`ratioText` 为百分比（如 `68.5%`）。
-- flow v2 新增 `exam_overview`：输入 `exams`（必填）、`semesters`（可选，用于周次）、`now`（可选 ISO 时间变量，缺省取当前时间）；输出 `saveAllAs`、`saveNextAs`、`saveHasNextAs`、`saveOngoingAs`/`saveUpcomingAs`/`savePendingAs`/`saveFinishedAs` 与对应 `save*CountAs`，以及下一场的扁平字段 `saveNextIdAs`、`saveNextCourseNameAs`、`saveNextCountdownAs`、`saveNextDetailAs`、`saveNextSemesterLineAs`、`saveNextWeekTextAs`。每条考试保留原字段并追加 `phase`、`phaseLabel`、`isNext`、`dateShort`、`dateFull`、`weekdayName`、`weekText`、`semesterName`、`timeRange`、`locationLine`、`nextDetail`、`dayText`、`countdownText`、`nextSemesterLine`；分组排序与 v5.1.1 一致（已结束倒序，其余升序；最近一场从 upcoming 组移除）。
+- flow v2 新增 `exam_overview`：输入 `exams`（必填）、`semesters`（可选，用于周次）、`now`（可选 ISO 时间变量，缺省取当前时间）；输出 `saveAllAs`、`saveNextAs`、`saveHasNextAs`、`saveOngoingAs`/`saveUpcomingAs`/`savePendingAs`/`saveFinishedAs` 与对应 `save*CountAs`，以及下一场的扁平字段 `saveNextIdAs`、`saveNextCourseNameAs`、`saveNextCountdownAs`、`saveNextDetailAs`、`saveNextStartsAtAs`、`saveNextDateAs`、`saveNextSemesterLineAs`、`saveNextWeekTextAs`。每条考试保留原字段并追加 `phase`、`phaseLabel`、`isNext`、`dateShort`、`dateFull`、`dateIso`、`weekdayName`、`weekText`、`semesterName`、`timeRange`、`locationLine`、`nextDetail`、`dayText`、`countdownText`、`nextSemesterLine`；分组排序与 v5.1.1 一致（已结束倒序，其余升序；最近一场从 upcoming 组移除）。
 - 数据快照新增 `semesterCount`、`semesters`（id/name/startDate/totalWeeks）；`planCourses` 记录新增 `status`、`score`。
 - 视图 v2 `ValueRef` 文本支持 `{{变量名}}` 模板插值（page data 与 collection 行字段），用于组合文案（如 `还剩 {{remaining}} 学分`）；非法占位符在解析期拒绝。
 - 测试：`test/credit_exam_metrics_test.dart` 5 条、`test/declarative_bars_test.dart` 新增 2 条（模板插值与非法模板）。
 
 ### 通用界面组件 dialog / sheet / link / calendar（2026-12-24，A1 第 3 切片）
 
-- v2 视图新增 `dialog` 节点：`{"type":"dialog","label":"…","title":"…","fields":[{"name","label","default","keyboard"}],"children":[…],"action":"…","confirmLabel":"…","cancelLabel":"…","tone":"accent"}`。点击打开宿主 AlertDialog：最多 8 个字段（`keyboard` 取 `text`/`number`/`decimal`）；「确认」把字段当前文本作为种子变量（`{字段名: 文本}`）传给 action 对应的 flow，`children` 用页面数据与字段值渲染结果，可反复点按刷新；「取消」关闭并释放输入控制器。外部插件页已接线：`initialVars` 合并 seed，flow 输出与 seed 一并写回页面数据。
+- v2 视图新增 `dialog` 节点：`{"type":"dialog","label":"…","title":"…","fields":[{"name","label","default","keyboard"}],"children":[…],"action":"…","confirmLabel":"…","cancelLabel":"…","tone":"accent"}`。点击打开宿主 AlertDialog：最多 8 个字段（`keyboard` 取 `text`/`number`/`decimal`，2026-12-24 起扩展 `date`/`time`）；「确认」把字段当前文本作为种子变量（`{字段名: 文本}`）传给 action 对应的 flow，`children` 用页面数据与字段值渲染结果，可反复点按刷新；「取消」关闭并释放输入控制器。外部插件页已接线：`initialVars` 合并 seed，flow 输出与 seed 一并写回页面数据。
 - 新增 `sheet` 节点：`{"type":"sheet","label":"…","title":"…","children":[…]}`，点击弹出底部 sheet 渲染 `children`。
 - 新增 `link` 节点：`{"type":"link","label":"…","url":"…","tone":"accent"}`，用外部浏览器打开 http(s) 链接，失败提示「无法打开链接」；字面量 URL 非 http(s) 在解析期拒绝。
 - 新增 `calendar` 节点：`{"type":"calendar","month":"{{month}}","marks":"marksVar","id":"cal"}`。周一为每周首日，支持上下月切换、点击选中日期与标记点；`marks` 指向 page data 中的 `[{date:'YYYY-MM-DD', tone}]` 列表（tone：accent/success/warning/danger/neutral）。
@@ -379,3 +379,10 @@ dart run tool/plugin_sdk.dart help
 - 新增 `tag` 节点（`label`、`tone` 或 `tone: {field:…}`、`toneField`；紧凑 8.5px 600/圆角 3/13% 底色，空 label 自动不渲染）与 `wrap` 节点（`children`、`spacing`、`runSpacing`，标签/metadata 行内流式布局）；`row` 新增 `flex`（与 children 等长 1..8，Icon 不参与 Expanded）；`styledText` 新增 `tileTitle`（12.5 w500）与 `micro`（9.5）样式。
 - 快照 `planCourses` 新增 `natureGroup`（必修/限选/任选/其他）、`studyStatus`（已修/在修/未修）、`semesterGroup`（建议学期→实际学期→未安排）、`statusTag`、`courseTypeTone`、`creditText`、`planMetaLine`。根列为 `column` 时滚动底部使用 `bottomNavPadding(context)`，避免悬浮底栏遮挡最后内容。
 - 校务 0.1.24（插件仓库 `dd4e72f`）：学分页标题「学分修读进度」19px、移除旧「返回成绩」按钮、底色默认；课程列表替换为 `groupedCollection`（按性质/按状态/按学期三维度 + 二级 chips + 折叠分组 + 课程瓦片：课程名/性质 tag/未修状态 tag/建议学期·类别/学分/成绩）。模拟器实测 20 门合成课程：性质 14/2/4、状态 14/2/4、未修组展开显示 软件工程/编译原理，切换维度清空筛选；验收见 [v2-0.1.24-credit-groups.md](acceptance/v2-0.1.24-credit-groups.md)。全量 `flutter test --no-pub` 663/663。
+
+### 日期/时段选择器与 `date_math`（2026-12-24，A1 D-09 + 插件 0.1.25）
+
+- `dialog.fields[]` 新增可选 `keyboard: date|time`、`min`/`max`（ValueRef 日期范围）与 `help`（选择器 helpText）；`default` 改为 ValueRef，可在弹窗打开时解析页面变量。日期字段只读并通过 `showDatePicker` 选择，范围外日期禁用，回填 `YYYY-MM-DD`；时间字段通过 24 小时 `showTimePicker` 回填 `HH:mm`；确认前校验日期/时间格式与范围。
+- flow v2 新增 `date_math`：`input` 可选（缺省当前时间）、`offsetDays`（-3650..3650）、`clampMinToday`、`format: isoDate|isoDateTime`、`saveAs`；空输入输出空串，非法输入抛 `FLOW_INPUT_INVALID`。
+- `exam_overview` 新增扁平输出 `saveNextDateAs` 与每条记录 `dateIso`。
+- 校务插件 0.1.25：安排复习日期默认考试日前 3 天并钳制到今日，可选范围今日至考试日；开始/结束时间使用系统时间选择器。模拟器实测范围禁用、24 小时表盘、保存新增复习任务与删除清理；验收见 [v2-0.1.25-exam-date-time.md](acceptance/v2-0.1.25-exam-date-time.md)。全量 694/694。

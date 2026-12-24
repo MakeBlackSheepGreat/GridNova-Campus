@@ -51,9 +51,11 @@ String _countdown(DateTime? start, DateTime now) {
   final minutes = start.difference(now).inMinutes;
   if (minutes < 60) return '还有 $minutes 分钟';
   if (minutes < 1440) return '还有 ${minutes ~/ 60} 小时';
-  final days = DateTime(start.year, start.month, start.day)
-      .difference(DateTime(now.year, now.month, now.day))
-      .inDays;
+  final days = DateTime(
+    start.year,
+    start.month,
+    start.day,
+  ).difference(DateTime(now.year, now.month, now.day)).inDays;
   return '还有 $days 天';
 }
 
@@ -132,12 +134,12 @@ Map<String, Object?> computeExamOverview({
     );
   }
   final phaseByRow = <_ExamRow, String>{
-    for (final row in rows) row: _phaseOf(row.map, clock, row.startsAt, row.endsAt),
+    for (final row in rows)
+      row: _phaseOf(row.map, clock, row.startsAt, row.endsAt),
   };
-  final upcomingAll = rows
-      .where((row) => phaseByRow[row] == 'upcoming')
-      .toList()
-    ..sort(_compareAsc);
+  final upcomingAll =
+      rows.where((row) => phaseByRow[row] == 'upcoming').toList()
+        ..sort(_compareAsc);
   final _ExamRow? next = upcomingAll.isEmpty ? null : upcomingAll.first;
 
   final groups = <String, List<Map<String, Object?>>>{
@@ -182,9 +184,11 @@ Map<String, Object?> computeExamOverview({
       if (phase == 'ongoing') {
         dayText = '进行中';
       } else {
-        final days = DateTime(date.year, date.month, date.day)
-            .difference(DateTime(clock.year, clock.month, clock.day))
-            .inDays;
+        final days = DateTime(
+          date.year,
+          date.month,
+          date.day,
+        ).difference(DateTime(clock.year, clock.month, clock.day)).inDays;
         dayText = days == 0 ? '今天' : '$days 天后';
       }
     }
@@ -195,6 +199,11 @@ Map<String, Object?> computeExamOverview({
       'isNext': identical(row, next),
       'dateShort': dateShort,
       'dateFull': dateFull,
+      'dateIso': date == null
+          ? ''
+          : '${date.year.toString().padLeft(4, '0')}-'
+                '${date.month.toString().padLeft(2, '0')}-'
+                '${date.day.toString().padLeft(2, '0')}',
       'weekdayName': date == null ? '' : _weekdayName(date.weekday),
       'weekText': week > 0 ? '第$week周' : '',
       'semesterName': semesterName,
@@ -202,10 +211,11 @@ Map<String, Object?> computeExamOverview({
       'locationLine': locationLine,
       'nextDetail': nextDetail,
       'dayText': dayText,
-      'countdownText': identical(row, next) ? _countdown(row.startsAt, clock) : '',
+      'countdownText': identical(row, next)
+          ? _countdown(row.startsAt, clock)
+          : '',
       'startsAtIso': row.startsAt?.toIso8601String() ?? '',
-      'nextSemesterLine':
-          semesterName.isNotEmpty && week > 0
+      'nextSemesterLine': semesterName.isNotEmpty && week > 0
           ? '$semesterName · 第 $week 周'
           : '',
     };
