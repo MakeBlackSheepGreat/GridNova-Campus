@@ -85,7 +85,9 @@ void main() {
     });
     final page = DeclarativeViews.parse(doc).page('home')!;
     await tester.pumpWidget(
-      MaterialApp(home: DeclarativePage(definition: page, data: const {})),
+      MaterialApp(
+        home: DeclarativePage(definition: page, data: const {}),
+      ),
     );
     expect(find.text('首班 7:20 · 末班 16:00 · 共 7 班'), findsOneWidget);
     await tester.tap(find.text('青义校区（油库） → 西山校区（行政楼）'));
@@ -106,7 +108,9 @@ void main() {
     });
     final page = DeclarativeViews.parse(doc).page('home')!;
     await tester.pumpWidget(
-      MaterialApp(home: DeclarativePage(definition: page, data: const {})),
+      MaterialApp(
+        home: DeclarativePage(definition: page, data: const {}),
+      ),
     );
     final divider = tester.widget<Divider>(find.byType(Divider));
     expect(divider.indent, 16);
@@ -121,9 +125,6 @@ void main() {
       'icon': 'link',
       'url': 'ftp://example.com',
     });
-    expect(
-      () => DeclarativeViews.parse(doc),
-      throwsA(isA<PluginFailure>()),
-    );
+    expect(() => DeclarativeViews.parse(doc), throwsA(isA<PluginFailure>()));
   });
 }

@@ -129,9 +129,7 @@ Future<Map<String, Object>> _runTrial(
     broker: HostBroker(
       transport: _NoTransport(),
       grants: {
-        plugin.manifest.id: PluginGrant.fromManifestApproved(
-          plugin.manifest,
-        ),
+        plugin.manifest.id: PluginGrant.fromManifestApproved(plugin.manifest),
       },
     ),
     prompts: (_) async => {

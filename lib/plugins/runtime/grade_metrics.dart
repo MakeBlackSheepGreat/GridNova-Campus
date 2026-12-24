@@ -82,8 +82,7 @@ Map<String, Object> computeGradeStats(List<Map<String, Object?>> grades) {
       simulationCredits += credit;
       simulationPoints += point * credit;
     }
-    final typeText =
-        '${grade['courseType'] ?? ''}${grade['nature'] ?? ''}';
+    final typeText = '${grade['courseType'] ?? ''}${grade['nature'] ?? ''}';
     if (!typeText.contains('必修')) continue;
     if (credit <= 0 || point <= 0) continue;
     requiredPoints += point * credit;
@@ -91,9 +90,12 @@ Map<String, Object> computeGradeStats(List<Map<String, Object?>> grades) {
   }
 
   final gpa = gradedCredit > 0 ? weightedPoints / gradedCredit : 0.0;
-  final weightedAverage =
-      hundredScaleCredit > 0 ? hundredScaleSum / hundredScaleCredit : 0.0;
-  final requiredGpa = requiredCredit > 0 ? requiredPoints / requiredCredit : 0.0;
+  final weightedAverage = hundredScaleCredit > 0
+      ? hundredScaleSum / hundredScaleCredit
+      : 0.0;
+  final requiredGpa = requiredCredit > 0
+      ? requiredPoints / requiredCredit
+      : 0.0;
   return {
     'gpa': gpa,
     'gpaText': gpa.toStringAsFixed(2),
@@ -109,7 +111,9 @@ Map<String, Object> computeGradeStats(List<Map<String, Object?>> grades) {
     'courseCount': grades.length,
     'simCredits': simulationCredits,
     'simCreditsText': simulationCredits.toStringAsFixed(1),
-    'simGpa': simulationCredits > 0 ? simulationPoints / simulationCredits : 0.0,
+    'simGpa': simulationCredits > 0
+        ? simulationPoints / simulationCredits
+        : 0.0,
   };
 }
 

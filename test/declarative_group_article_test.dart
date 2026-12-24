@@ -39,10 +39,7 @@ void main() {
       'item': {
         'type': 'tap',
         'action': 'openDetail',
-        'seed': {
-          'className': 'name',
-          'classParagraphs': 'paragraphs',
-        },
+        'seed': {'className': 'name', 'classParagraphs': 'paragraphs'},
         'children': [
           {
             'type': 'panel',
@@ -318,10 +315,7 @@ void main() {
             'item': {
               'type': 'tap',
               'action': 'openDetail',
-              'seed': {
-                'className': 'name',
-                'classParagraphs': 'paragraphs',
-              },
+              'seed': {'className': 'name', 'classParagraphs': 'paragraphs'},
               'children': [
                 {
                   'type': 'styledText',
@@ -334,10 +328,7 @@ void main() {
         'detail': {
           'title': '{{className}}',
           'routes': {'back': 'list'},
-          'root': {
-            'type': 'paragraphs',
-            'bind': 'classParagraphs',
-          },
+          'root': {'type': 'paragraphs', 'bind': 'classParagraphs'},
         },
       },
     };
@@ -393,13 +384,15 @@ void main() {
     expect(node.icon, 'description');
     expect(node.subtitle?.literal, '历年招生简章');
 
-    final silentDefault = DeclarativeViews.parse(
-      _doc({
-        'type': 'link',
-        'label': '默认提示',
-        'url': 'https://example.com',
-      }),
-    ).page('home')!.root as V2LinkSpec;
+    final silentDefault =
+        DeclarativeViews.parse(
+              _doc({
+                'type': 'link',
+                'label': '默认提示',
+                'url': 'https://example.com',
+              }),
+            ).page('home')!.root
+            as V2LinkSpec;
     expect(silentDefault.reportFailure, isTrue);
 
     final bad = _doc({
@@ -408,9 +401,6 @@ void main() {
       'url': 'https://example.com',
       'reportFailure': 'no',
     });
-    expect(
-      () => DeclarativeViews.parse(bad),
-      throwsA(isA<PluginFailure>()),
-    );
+    expect(() => DeclarativeViews.parse(bad), throwsA(isA<PluginFailure>()));
   });
 }

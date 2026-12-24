@@ -75,10 +75,7 @@ void main() {
     final page = DeclarativeViews.parse(doc).page('dist')!;
     await tester.pumpWidget(
       MaterialApp(
-        home: DeclarativePage(
-          definition: page,
-          data: const {'a': 4, 'b': 1},
-        ),
+        home: DeclarativePage(definition: page, data: const {'a': 4, 'b': 1}),
       ),
     );
     final fractions = tester
@@ -123,9 +120,6 @@ void main() {
         },
       },
     };
-    expect(
-      () => DeclarativeViews.parse(doc),
-      throwsA(isA<PluginFailure>()),
-    );
+    expect(() => DeclarativeViews.parse(doc), throwsA(isA<PluginFailure>()));
   });
 }

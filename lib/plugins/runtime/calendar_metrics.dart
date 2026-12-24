@@ -111,7 +111,8 @@ Map<String, Object> computeHolidayOverview({
     for (var day = 1; day <= daysInMonth; day++) {
       final date = DateTime(monthDate.year, monthDate.month, day);
       final hit = parsed.any(
-        (holiday) => !date.isBefore(holiday.start) && !date.isAfter(holiday.end),
+        (holiday) =>
+            !date.isBefore(holiday.start) && !date.isAfter(holiday.end),
       );
       if (hit) {
         marks.add({
@@ -124,10 +125,9 @@ Map<String, Object> computeHolidayOverview({
       }
     }
   }
-  final upcoming = parsed
-      .where((holiday) => !holiday.end.isBefore(today))
-      .toList()
-    ..sort((a, b) => a.start.compareTo(b.start));
+  final upcoming =
+      parsed.where((holiday) => !holiday.end.isBefore(today)).toList()
+        ..sort((a, b) => a.start.compareTo(b.start));
   final items = <Map<String, Object>>[];
   for (final holiday in upcoming.take(8)) {
     final days = holiday.end.difference(holiday.start).inDays + 1;

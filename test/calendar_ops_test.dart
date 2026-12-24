@@ -42,7 +42,11 @@ void main() {
     expect(overview['month'], '2026-12');
     final list = (overview['list']! as List).cast<Map>();
     expect(list, hasLength(3));
-    expect(list.map((e) => e['id']), ['2027-2028-1', '2026-2027-2', '2026-2027-1']);
+    expect(list.map((e) => e['id']), [
+      '2027-2028-1',
+      '2026-2027-2',
+      '2026-2027-1',
+    ]);
     final newest = list[0];
     expect(newest['synced'], isFalse);
     expect(newest['name'], '2027-2028学年第一学期');
@@ -142,10 +146,30 @@ void main() {
               'saveMarksAs': 'calendarMarks',
               'saveUpcomingAs': 'upcomingHolidays',
             },
-            {'id': 'e1', 'op': 'emit', 'input': 'termEntries', 'saveAs': 'termEntries'},
-            {'id': 'e2', 'op': 'emit', 'input': 'calendarMonth', 'saveAs': 'calendarMonth'},
-            {'id': 'e3', 'op': 'emit', 'input': 'calendarMarks', 'saveAs': 'calendarMarks'},
-            {'id': 'e4', 'op': 'emit', 'input': 'upcomingHolidays', 'saveAs': 'upcomingHolidays'},
+            {
+              'id': 'e1',
+              'op': 'emit',
+              'input': 'termEntries',
+              'saveAs': 'termEntries',
+            },
+            {
+              'id': 'e2',
+              'op': 'emit',
+              'input': 'calendarMonth',
+              'saveAs': 'calendarMonth',
+            },
+            {
+              'id': 'e3',
+              'op': 'emit',
+              'input': 'calendarMarks',
+              'saveAs': 'calendarMarks',
+            },
+            {
+              'id': 'e4',
+              'op': 'emit',
+              'input': 'upcomingHolidays',
+              'saveAs': 'upcomingHolidays',
+            },
           ],
         },
       },

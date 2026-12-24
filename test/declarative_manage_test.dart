@@ -231,9 +231,24 @@ void main() {
               'saveAs': 'hubHidden',
               'default': '',
             },
-            {'id': 'eo', 'op': 'emit', 'input': 'hubOrder', 'saveAs': 'hubOrder'},
-            {'id': 'ep', 'op': 'emit', 'input': 'hubPinned', 'saveAs': 'hubPinned'},
-            {'id': 'eh', 'op': 'emit', 'input': 'hubHidden', 'saveAs': 'hubHidden'},
+            {
+              'id': 'eo',
+              'op': 'emit',
+              'input': 'hubOrder',
+              'saveAs': 'hubOrder',
+            },
+            {
+              'id': 'ep',
+              'op': 'emit',
+              'input': 'hubPinned',
+              'saveAs': 'hubPinned',
+            },
+            {
+              'id': 'eh',
+              'op': 'emit',
+              'input': 'hubHidden',
+              'saveAs': 'hubHidden',
+            },
           ],
         },
         'saveHub': {

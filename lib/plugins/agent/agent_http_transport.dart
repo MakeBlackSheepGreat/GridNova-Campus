@@ -177,9 +177,7 @@ class IoAgentHttpTransport implements AgentStreamingHttpTransport {
             '模型请求正文超过宿主上限',
           );
         }
-        final req = await _client
-            .openUrl('POST', request.uri)
-            .timeout(timeout);
+        final req = await _client.openUrl('POST', request.uri).timeout(timeout);
         httpRequest = req;
         if (cancellation != null) {
           cancellation.whenCancelled.then((_) {

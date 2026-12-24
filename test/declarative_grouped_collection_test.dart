@@ -30,10 +30,7 @@ void main() {
           'order': ['已修', '在修', '未修'],
           'tones': {'已修': 'accent', '在修': 'success', '未修': 'warning'},
         },
-        {
-          'label': '按学期',
-          'field': 'semesterGroup',
-        },
+        {'label': '按学期', 'field': 'semesterGroup'},
       ],
       'initialExpanded': ['未修'],
       'sumField': 'credit',
@@ -63,11 +60,7 @@ void main() {
               },
             ],
           },
-          {
-            'type': 'styledText',
-            'value': '{{planMetaLine}}',
-            'style': 'micro',
-          },
+          {'type': 'styledText', 'value': '{{planMetaLine}}', 'style': 'micro'},
         ],
       },
     });
@@ -190,7 +183,10 @@ void main() {
       ],
       'sumField': 'credit',
       'emptyText': '这个筛选下没有课程',
-      'item': {'type': 'styledText', 'value': {'field': 'courseName'}},
+      'item': {
+        'type': 'styledText',
+        'value': {'field': 'courseName'},
+      },
     });
     final page = DeclarativeViews.parse(doc).page('home')!;
     await tester.pumpWidget(
@@ -212,9 +208,6 @@ void main() {
       'sumField': 'credit',
       'item': {'type': 'styledText', 'value': 'x'},
     });
-    expect(
-      () => DeclarativeViews.parse(bad),
-      throwsA(isA<PluginFailure>()),
-    );
+    expect(() => DeclarativeViews.parse(bad), throwsA(isA<PluginFailure>()));
   });
 }
