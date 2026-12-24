@@ -28,7 +28,8 @@ class _HostCookie {
   final bool hostOnly;
   final bool secure;
   final DateTime? expiresAt;
-  bool get expired => expiresAt != null && !expiresAt!.isAfter(DateTime.now());
+  bool isExpiredAt(DateTime now) =>
+      expiresAt != null && !expiresAt!.isAfter(now);
   bool matches(Uri uri) {
     if (uri.scheme != 'https' && secure) return false;
     final host = uri.host.toLowerCase();
@@ -45,7 +46,7 @@ class _HostCookie {
 class _HostCookieJar {
   final Map<String, _HostCookie> _cookies = {};
   String _key(_HostCookie c) => '${c.name}|${c.domain}|${c.path}';
-  void store(Uri uri, String header) {
+  void store(Uri uri, String header, {required DateTime now}) {
     final parts = header.split(';');
     final first = parts.first;
     final eq = first.indexOf('=');
@@ -77,7 +78,7 @@ class _HostCookieJar {
       } else if (key == 'max-age') {
         final seconds = int.tryParse(val);
         if (seconds != null) {
-          expiresAt = DateTime.now().add(Duration(seconds: seconds));
+          expiresAt = now.add(Duration(seconds: seconds));
         }
       } else if (key == 'expires') {
         try {
@@ -96,15 +97,15 @@ class _HostCookieJar {
       secure: secure,
       expiresAt: expiresAt,
     );
-    if (cookie.expired) {
+    if (cookie.isExpiredAt(now)) {
       _cookies.remove(_key(cookie));
     } else {
       _cookies[_key(cookie)] = cookie;
     }
   }
 
-  String headerFor(Uri uri) {
-    _cookies.removeWhere((_, c) => c.expired);
+  String headerFor(Uri uri, {required DateTime now}) {
+    _cookies.removeWhere((_, c) => c.isExpiredAt(now));
     final matched = _cookies.values.where((c) => c.matches(uri)).toList()
       ..sort((a, b) => b.path.length.compareTo(a.path.length));
     return matched.map((c) => '${c.name}=${c.value}').join('; ');
@@ -119,8 +120,10 @@ class IoSessionNetworkTransport implements NetworkTransport {
     this.allowInsecureLoopback = false,
     HttpClient? client,
     this.onSessionChanged,
+    DateTime Function()? clock,
   }) : _client = client ?? HttpClient(),
-       _ownsClient = client == null {
+       _ownsClient = client == null,
+       _clock = clock ?? DateTime.now {
     _client.connectionTimeout = timeout;
   }
 
@@ -130,6 +133,7 @@ class IoSessionNetworkTransport implements NetworkTransport {
   final bool allowInsecureLoopback;
   final HttpClient _client;
   final bool _ownsClient;
+  final DateTime Function() _clock;
   final Map<String, _HostCookieJar> _jars = {};
   final Future<void> Function(String sessionKey)? onSessionChanged;
 
@@ -183,7 +187,7 @@ class IoSessionNetworkTransport implements NetworkTransport {
         for (final entry in headers.entries) {
           req.headers.set(entry.key, entry.value);
         }
-        final cookie = jar.headerFor(current);
+        final cookie = jar.headerFor(current, now: _clock());
         if (cookie.isNotEmpty) {
           req.headers.set(HttpHeaders.cookieHeader, cookie);
         }
@@ -215,7 +219,7 @@ class IoSessionNetworkTransport implements NetworkTransport {
         final setCookies = res.headers[HttpHeaders.setCookieHeader];
         if (setCookies != null) {
           for (final item in setCookies) {
-            jar.store(current, item);
+            jar.store(current, item, now: _clock());
           }
           if (setCookies.isNotEmpty) cookiesChanged = true;
         }
@@ -323,10 +327,9 @@ class IoSessionNetworkTransport implements NetworkTransport {
     if (jar == null) return const [];
     final hosts = _allowedOriginHosts(allowedOrigins);
     if (hosts.isEmpty) return const [];
-    final at = now ?? DateTime.now();
+    final at = now ?? _clock();
     final out = <PersistedSessionCookie>[];
     for (final cookie in jar._cookies.values) {
-      if (cookie.expired) continue;
       final expiresAt = cookie.expiresAt;
       if (expiresAt == null || !expiresAt.isAfter(at)) continue;
       if (!_cookieMatchesAllowedHost(cookie, hosts)) continue;
@@ -362,7 +365,7 @@ class IoSessionNetworkTransport implements NetworkTransport {
     if (!_isPersistableSessionKey(sessionKey)) return 0;
     final hosts = _allowedOriginHosts(allowedOrigins);
     if (hosts.isEmpty) return 0;
-    final at = now ?? DateTime.now();
+    final at = now ?? _clock();
     final jar = _HostCookieJar();
     for (final cookie in cookies) {
       if (!cookie.expiresAt.isAfter(at)) continue;
@@ -389,8 +392,8 @@ class IoSessionNetworkTransport implements NetworkTransport {
   bool hasUnexpiredCookies(String sessionKey, {DateTime? now}) {
     final jar = _jars[sessionKey];
     if (jar == null) return false;
-    final at = now ?? DateTime.now();
-    jar._cookies.removeWhere((_, cookie) => cookie.expired);
+    final at = now ?? _clock();
+    jar._cookies.removeWhere((_, cookie) => cookie.isExpiredAt(at));
     return jar._cookies.values.any(
       (cookie) => cookie.expiresAt == null || cookie.expiresAt!.isAfter(at),
     );

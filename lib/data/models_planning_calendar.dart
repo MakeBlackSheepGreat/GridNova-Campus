@@ -31,8 +31,27 @@ class StudentProfile {
   final String? sourceId;
 
   bool get isEmpty =>
-      (studentNo == null || studentNo!.isEmpty) &&
-      (name == null || name!.isEmpty);
+      (studentNo == null || studentNo!.trim().isEmpty) &&
+      (name == null || name!.trim().isEmpty) &&
+      (college == null || college!.trim().isEmpty) &&
+      (major == null || major!.trim().isEmpty) &&
+      (className == null || className!.trim().isEmpty) &&
+      (grade == null || grade!.trim().isEmpty) &&
+      (education == null || education!.trim().isEmpty) &&
+      enrollmentDate == null;
+
+  StudentProfile withSourceId(String? sourceId) => StudentProfile(
+    studentNo: studentNo,
+    name: name,
+    college: college,
+    major: major,
+    className: className,
+    grade: grade,
+    education: education,
+    enrollmentDate: enrollmentDate,
+    updatedAt: updatedAt,
+    sourceId: sourceId,
+  );
 
   StudentProfile merge(StudentProfile other) => StudentProfile(
     studentNo: other.studentNo?.isNotEmpty == true
@@ -143,6 +162,7 @@ class PlanCourse {
     this.semesterName,
     this.suggestedSemester,
     this.inPlan = true,
+    this.sourceId,
   });
 
   final String courseName;
@@ -179,8 +199,27 @@ class PlanCourse {
   /// 是否属于培养方案内的计划课程。
   final bool inPlan;
 
+  /// 写入该快照的来源（宿主下发的 sourceId）；旧库条目为 null。
+  final String? sourceId;
+
   /// 是否已修完。
   bool get completed => status == '4';
+
+  PlanCourse withSourceId(String? sourceId) => PlanCourse(
+    courseName: courseName,
+    courseCode: courseCode,
+    credit: credit,
+    planCredit: planCredit,
+    courseType: courseType,
+    category: category,
+    status: status,
+    score: score,
+    scoreText: scoreText,
+    semesterName: semesterName,
+    suggestedSemester: suggestedSemester,
+    inPlan: inPlan,
+    sourceId: sourceId,
+  );
 
   Map<String, dynamic> toJson() => {
     'courseName': courseName,
@@ -195,6 +234,7 @@ class PlanCourse {
     if (semesterName != null) 'semesterName': semesterName,
     if (suggestedSemester != null) 'suggestedSemester': suggestedSemester,
     'inPlan': inPlan,
+    if (sourceId != null) 'sourceId': sourceId,
   };
 
   factory PlanCourse.fromJson(Map<String, dynamic> j) => PlanCourse(
@@ -210,6 +250,7 @@ class PlanCourse {
     semesterName: j['semesterName'] as String?,
     suggestedSemester: j['suggestedSemester'] as String?,
     inPlan: j['inPlan'] as bool? ?? true,
+    sourceId: j['sourceId'] as String?,
   );
 }
 
@@ -224,6 +265,7 @@ class PlanRequirement {
     this.requiredCredit,
     this.earnedCredit,
     this.passed = false,
+    this.sourceId,
   });
 
   final String id;
@@ -238,12 +280,25 @@ class PlanRequirement {
   /// 是否已满足要求。
   final bool passed;
 
+  /// 写入该快照的来源（宿主下发的 sourceId）；旧库条目为 null。
+  final String? sourceId;
+
+  PlanRequirement withSourceId(String? sourceId) => PlanRequirement(
+    id: id,
+    name: name,
+    requiredCredit: requiredCredit,
+    earnedCredit: earnedCredit,
+    passed: passed,
+    sourceId: sourceId,
+  );
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
     if (requiredCredit != null) 'requiredCredit': requiredCredit,
     if (earnedCredit != null) 'earnedCredit': earnedCredit,
     'passed': passed,
+    if (sourceId != null) 'sourceId': sourceId,
   };
 
   factory PlanRequirement.fromJson(Map<String, dynamic> j) => PlanRequirement(
@@ -252,6 +307,7 @@ class PlanRequirement {
     requiredCredit: (j['requiredCredit'] as num?)?.toDouble(),
     earnedCredit: (j['earnedCredit'] as num?)?.toDouble(),
     passed: j['passed'] as bool? ?? false,
+    sourceId: j['sourceId'] as String?,
   );
 }
 

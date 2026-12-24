@@ -62,6 +62,7 @@ class _PluginStorePageState extends State<PluginStorePage> {
     }
     final found = <String, Map<String, Object?>>{};
     var any = false;
+    final hasEnabledRepository = _config.repositories.any((r) => r.enabled);
     if (widget.loader != null) {
       try {
         _merge(found, await widget.loader!(), '自定义索引', null);
@@ -97,7 +98,11 @@ class _PluginStorePageState extends State<PluginStorePage> {
         ..clear()
         ..addAll(found);
       _loading = false;
-      _error = any ? null : '启用的发现仓库均无法获取索引，请检查网络或仓库地址';
+      _error = any
+          ? null
+          : (widget.loader != null || hasEnabledRepository
+                ? '启用的发现仓库均无法获取索引，请检查网络或仓库地址'
+                : null);
     });
     if (any && widget.loader == null) {
       await _save(_config.copyWith(lastCheckedAt: DateTime.now()));
@@ -457,9 +462,7 @@ class _PluginStorePageState extends State<PluginStorePage> {
                       trailing: IconButton(
                         tooltip: '移除发现仓库',
                         icon: const Icon(Icons.delete_outline),
-                        onPressed: _config.repositories.length <= 1
-                            ? null
-                            : () => _save(_config.remove(r.id)),
+                        onPressed: () => _save(_config.remove(r.id)),
                       ),
                     ),
                   Align(
@@ -511,7 +514,22 @@ class _PluginStorePageState extends State<PluginStorePage> {
                 ),
               ),
             if (!_loading && _error == null && _plugins.isEmpty)
-              const Card(child: ListTile(title: Text('已启用的仓库暂无插件'))),
+              Card(
+                child: ListTile(
+                  title: Text(
+                    _config.repositories.isEmpty
+                        ? '尚未添加发现仓库'
+                        : (_config.repositories.any((r) => r.enabled)
+                              ? '已启用的仓库暂无插件'
+                              : '尚未启用发现仓库'),
+                  ),
+                  subtitle: _config.repositories.isEmpty
+                      ? const Text('可添加发现仓库，或使用上方「导入压缩包」离线安装已签名插件')
+                      : (_config.repositories.any((r) => r.enabled)
+                            ? null
+                            : const Text('勾选启用已有仓库，或添加新的发现仓库')),
+                ),
+              ),
             for (final p in _plugins.values) _pluginCard(p),
           ],
         ),

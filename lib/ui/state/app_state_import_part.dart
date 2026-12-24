@@ -37,15 +37,14 @@ extension AppStateImportPart on AppState {
         addedPlanCourses: _planCourseChangeCount(
           repo.document.planCourses,
           snapshot.planCourses,
+          sourceId,
         ),
         addedPlanRequirements: _planRequirementChangeCount(
           repo.document.planRequirements,
           snapshot.planRequirements,
+          sourceId,
         ),
-        profileUpdated: _profileChanged(
-          repo.document.profile,
-          snapshot.profile,
-        ),
+        profileUpdated: _profileUpdatedFor(repo.document, snapshot, sourceId),
         dryRun: true,
         saved: false,
       );
@@ -82,36 +81,75 @@ extension AppStateImportPart on AppState {
       addedPlanCourses: _planCourseChangeCount(
         before.planCourses,
         doc.planCourses,
+        sourceId,
       ),
       addedPlanRequirements: _planRequirementChangeCount(
         before.planRequirements,
         doc.planRequirements,
+        sourceId,
       ),
-      profileUpdated: _profileChanged(before.profile, doc.profile),
+      profileUpdated: _profileUpdatedFor(before, doc, sourceId),
       dryRun: false,
       saved: true,
     );
   }
 
-  int _planCourseChangeCount(List<PlanCourse> before, List<PlanCourse> after) {
-    if (after.isEmpty) return 0;
-    final left = jsonEncode([for (final course in before) course.toJson()]);
-    final right = jsonEncode([for (final course in after) course.toJson()]);
-    return left == right ? 0 : after.length;
+  int _planCourseChangeCount(
+    List<PlanCourse> before,
+    List<PlanCourse> after,
+    String sourceId,
+  ) {
+    final left = _sourcePlanCoursesJson(before, sourceId);
+    final right = _sourcePlanCoursesJson(after, sourceId);
+    if (left == right) return 0;
+    return after.where((course) => course.sourceId == sourceId).length;
   }
 
   int _planRequirementChangeCount(
     List<PlanRequirement> before,
     List<PlanRequirement> after,
+    String sourceId,
   ) {
-    if (after.isEmpty) return 0;
-    final left = jsonEncode([
-      for (final requirement in before) requirement.toJson(),
-    ]);
-    final right = jsonEncode([
-      for (final requirement in after) requirement.toJson(),
-    ]);
-    return left == right ? 0 : after.length;
+    final left = _sourcePlanRequirementsJson(before, sourceId);
+    final right = _sourcePlanRequirementsJson(after, sourceId);
+    if (left == right) return 0;
+    return after
+        .where((requirement) => requirement.sourceId == sourceId)
+        .length;
+  }
+
+  String _sourcePlanCoursesJson(List<PlanCourse> list, String sourceId) =>
+      jsonEncode([
+        for (final course in list)
+          if (course.sourceId == sourceId) course.toJson(),
+      ]);
+
+  String _sourcePlanRequirementsJson(
+    List<PlanRequirement> list,
+    String sourceId,
+  ) => jsonEncode([
+    for (final requirement in list)
+      if (requirement.sourceId == sourceId) requirement.toJson(),
+  ]);
+
+  bool _profileUpdatedFor(
+    VaultDocument before,
+    VaultDocument after,
+    String sourceId,
+  ) {
+    if (_profileChanged(before.profile, after.profile)) return true;
+    final left = _sourceProfileSnapshot(before, sourceId);
+    final right = _sourceProfileSnapshot(after, sourceId);
+    return jsonEncode(left?.toJson()) != jsonEncode(right?.toJson());
+  }
+
+  StudentProfile? _sourceProfileSnapshot(VaultDocument doc, String sourceId) {
+    final direct = doc.profilesBySource[sourceId];
+    if (direct != null) return direct;
+    if (doc.profile.sourceId == sourceId && !doc.profile.isEmpty) {
+      return doc.profile;
+    }
+    return null;
   }
 
   bool _profileChanged(StudentProfile before, StudentProfile after) =>
@@ -147,6 +185,9 @@ extension AppStateImportPart on AppState {
     doc.planRequirements
       ..clear()
       ..addAll(before.planRequirements);
+    doc.profilesBySource
+      ..clear()
+      ..addAll(before.profilesBySource);
     doc.calendarEvents
       ..clear()
       ..addAll(before.calendarEvents);

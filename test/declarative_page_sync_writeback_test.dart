@@ -377,6 +377,11 @@ Future<void> _pumpUntil(
 DeclarativePage _pageWidget(WidgetTester tester) =>
     tester.widget<DeclarativePage>(find.byType(DeclarativePage));
 
+String _encodePageData(Map<String, Object?> data) => jsonEncode(
+  data,
+  toEncodable: (value) => value is Set ? value.toList() : value,
+);
+
 void main() {
   late Directory dir;
   late AppState state;
@@ -551,7 +556,7 @@ void main() {
     );
   });
 
-  testWidgets('声明式页面同步先预览后确认写回，取消/空数据/保存失败保护不破坏现有数据', (tester) async {
+  testWidgets('声明式页面明确点击同步自动写回，空数据/保存失败保护不破坏现有数据', (tester) async {
     final plugin = _plugin();
     await tester.pumpWidget(
       ChangeNotifierProvider<AppState>.value(
@@ -580,33 +585,11 @@ void main() {
     await tester.tap(find.text('执行同步'));
     await _pumpUntil(
       tester,
-      () => find.text('确认写回同步结果？').evaluate().isNotEmpty,
+      () =>
+          _pageWidget(tester).data['syncResultStatus'] == 'success' &&
+          state.repository!.document.courses.length == 1,
     );
-    expect(find.text('确认写回同步结果？'), findsOneWidget);
-    expect(find.textContaining('课程 +1 · 时段 +1'), findsOneWidget);
-    expect(state.repository!.document.courses, isEmpty);
-
-    await tester.tap(find.text('取消'));
-    await _pumpUntil(
-      tester,
-      () => _pageWidget(tester).data['syncResultSummary'] == '已取消写回',
-    );
-    expect(state.repository!.document.courses, isEmpty);
-    expect(_pageWidget(tester).data['hasSyncResult'], isTrue);
-    expect(_pageWidget(tester).data['syncResultStatus'], 'cancelled');
-
-    await tester.tap(find.text('执行同步'));
-    await _pumpUntil(
-      tester,
-      () => find.text('确认写回同步结果？').evaluate().isNotEmpty,
-    );
-    await tester.tap(find.text('确认写回'));
-    await _pumpUntil(
-      tester,
-      () => _pageWidget(
-        tester,
-      ).data['syncResultSummary'].toString().startsWith('已写回：'),
-    );
+    expect(find.text('确认写回同步结果？'), findsNothing);
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.textContaining('已写回：课程 +1'), findsOneWidget);
     expect(state.repository!.document.courses.single.id, 'C1');
@@ -834,8 +817,8 @@ void main() {
     await _pumpUntil(tester, () => page().data['seedMark'] == 'spoofSeedDone');
     await spoofFuture;
     var data = page().data;
-    expect(jsonEncode(data), isNot(contains('13800000000')));
-    expect(jsonEncode(data), isNot(contains('123456')));
+    expect(_encodePageData(data), isNot(contains('13800000000')));
+    expect(_encodePageData(data), isNot(contains('123456')));
     expect(data.containsKey('phone'), isFalse);
     expect(data.containsKey('otp'), isFalse);
     expect(data['className'], '保留值');
@@ -843,30 +826,26 @@ void main() {
     expect(data['authenticated'], '');
     expect(data['authPhoneMasked'], '');
 
-    final cancelFuture = page().onSeededAction!('sync', seed);
+    final syncFuture = page().onSeededAction!('sync', seed);
     await _pumpUntil(
       tester,
-      () => find.text('确认写回同步结果？').evaluate().isNotEmpty,
+      () => page().data['syncResultStatus'] == 'success',
     );
-    await tester.tap(find.text('取消'));
-    await _pumpUntil(
-      tester,
-      () => page().data['syncResultStatus'] == 'cancelled',
-    );
-    await cancelFuture;
+    await syncFuture;
     data = page().data;
-    expect(jsonEncode(data), isNot(contains('13800000000')));
-    expect(jsonEncode(data), isNot(contains('123456')));
+    expect(_encodePageData(data), isNot(contains('13800000000')));
+    expect(_encodePageData(data), isNot(contains('123456')));
     expect(data['className'], '保留值');
     expect(data['authState'], 'signedOut');
-    expect(state.repository!.document.courses, isEmpty);
+    expect(state.repository!.document.courses, hasLength(1));
+    expect(find.text('确认写回同步结果？'), findsNothing);
 
     final failFuture = page().onSeededAction!('failSeed', seed);
     await _pumpUntil(tester, () => page().data['syncBusy'] == false);
     await failFuture;
     data = page().data;
-    expect(jsonEncode(data), isNot(contains('13800000000')));
-    expect(jsonEncode(data), isNot(contains('123456')));
+    expect(_encodePageData(data), isNot(contains('13800000000')));
+    expect(_encodePageData(data), isNot(contains('123456')));
     expect(data.containsKey('phone'), isFalse);
     expect(data.containsKey('otp'), isFalse);
   });

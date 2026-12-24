@@ -282,6 +282,57 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('动作来源区分 onLoad、onTick 与同名按钮点击', (tester) async {
+    final doc = {
+      'schemaVersion': 2,
+      'pages': {
+        'home': {
+          'title': '动作来源',
+          'onLoad': 'refresh',
+          'onTick': 'refresh',
+          'tickSeconds': 5,
+          'root': {
+            'type': 'column',
+            'children': [
+              {'type': 'button', 'label': '手动刷新', 'action': 'refresh'},
+            ],
+          },
+        },
+      },
+    };
+    final page = DeclarativeViews.parse(doc).page('home')!;
+    final actions = <(String, DeclarativeActionSource)>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeclarativePage(
+          definition: page,
+          data: const {'triggerSource': 'onLoad'},
+          onActionWithSource: (action, source) {
+            actions.add((action, source));
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(actions, [('refresh', DeclarativeActionSource.onLoad)]);
+
+    await tester.pump(const Duration(seconds: 5));
+    expect(actions, [
+      ('refresh', DeclarativeActionSource.onLoad),
+      ('refresh', DeclarativeActionSource.onTick),
+    ]);
+
+    await tester.tap(find.text('手动刷新'));
+    await tester.pump();
+    expect(actions, [
+      ('refresh', DeclarativeActionSource.onLoad),
+      ('refresh', DeclarativeActionSource.onTick),
+      ('refresh', DeclarativeActionSource.user),
+    ]);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   test('v2 onTick 间隔低于 5 秒在解析期拒绝', () {
     final doc = {
       'schemaVersion': 2,

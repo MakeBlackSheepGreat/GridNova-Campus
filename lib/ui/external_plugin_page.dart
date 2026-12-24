@@ -48,6 +48,17 @@ class ExternalPluginPage extends StatefulWidget {
 }
 
 class _ExternalPluginPageState extends State<ExternalPluginPage> {
+  static const Set<String> _hostResultFields = {
+    'hasSyncResult',
+    'syncResultStatus',
+    'syncResultSummary',
+    'syncResultChanges',
+    'syncResultNeedsLogin',
+    'syncResultOffline',
+    'syncSummary',
+    'sourceSyncResults',
+  };
+
   bool _started = false;
   bool _loading = true;
   bool _busy = false;
@@ -275,8 +286,8 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     return grant != null;
   }
 
-  Future<void> _runAction(String action) =>
-      _runActionWithSeed(action, const {});
+  Future<void> _runAction(String action, DeclarativeActionSource source) =>
+      _runActionWithSeedChecked(action, const {}, source: source);
 
   Future<void> _runActionWithSeed(
     String action,
@@ -285,13 +296,48 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     await _runActionWithSeedChecked(action, seed);
   }
 
+  Future<void> _runExplicitLoginFollowUp(String action) {
+    return _runActionWithSeedChecked(
+      action,
+      const {},
+      source: DeclarativeActionSource.followUp,
+    );
+  }
+
+  Future<void> _runAutomaticOnLoadRefresh(String action) {
+    return _runActionWithSeedChecked(
+      action,
+      const {},
+      source: DeclarativeActionSource.onLoad,
+      onLoadRefresh: true,
+    );
+  }
+
+  Map<String, Object?> _stripHostResultFields(Map<String, Object?> outputs) => {
+    for (final entry in outputs.entries)
+      if (!_hostResultFields.contains(entry.key)) entry.key: entry.value,
+  };
+
+  Map<String, Object?> _preservedRefreshFields() {
+    final keys = <String>{
+      ..._hostResultFields,
+      for (final key in _data.keys)
+        if (key.endsWith('StatusLabel') || key.endsWith('StatusTone')) key,
+    };
+    return {
+      for (final key in keys)
+        if (_data.containsKey(key)) key: _data[key],
+    };
+  }
+
   Future<bool> _runActionWithSeedChecked(
     String action,
     Map<String, Object?> seed, {
     bool fromSourceSync = false,
     PluginGrant? groupGrant,
     _ActionOutcome? outcome,
-    bool autoSave = false,
+    DeclarativeActionSource source = DeclarativeActionSource.user,
+    bool onLoadRefresh = false,
     bool updateGlobalSyncTime = true,
   }) async {
     final plugin = _plugin;
@@ -319,6 +365,13 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     if (!fromSourceSync) {
       final groupEntries = page.sourceSync[action];
       if (groupEntries != null) {
+        if (source == DeclarativeActionSource.onLoad ||
+            source == DeclarativeActionSource.onTick) {
+          const denied = '自动动作不允许写回';
+          if (!onLoadRefresh) _showMessage(denied);
+          outcome?.summary = denied;
+          return false;
+        }
         final result = await _runSourceSyncGroup(page, action, seed);
         outcome?.copyFrom(result);
         return result.ok;
@@ -334,7 +387,6 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     final dataDir = appState.dataDir;
     if (!fromSourceSync) setState(() => _busy = true);
     var succeeded = false;
-    var writebackCancelled = false;
     final resultSyncBusy = fromSourceSync;
     try {
       final grant = groupGrant ?? await _ensureGrant(plugin);
@@ -396,6 +448,9 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         (p) => p.capability == PluginCapability.dataRead,
       );
       final isWriteback = outputs['writeback'] == true;
+      if (isWriteback && onLoadRefresh) {
+        return false;
+      }
       var writebackCommitted = false;
       Map<String, Object?> resultFields = const {};
       if (isWriteback) {
@@ -423,38 +478,45 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
             ..summary = _friendly(denied);
           return false;
         }
-        final transaction = DeclarativeWritebackTransaction(state: appState);
-        final DeclarativeWritebackPreview preview;
-        try {
-          preview = await transaction.preview(
-            pluginId: plugin.manifest.id,
-            outputs: outputs,
+        if (source != DeclarativeActionSource.user) {
+          const denied = PluginFailure(
+            'WRITEBACK_AUTOMATIC_DENIED',
+            '自动动作不允许写回',
           );
-        } catch (error) {
-          resultFields = _writebackFailureFields(error);
-          if (mounted) {
-            final hostAfter = appState.pluginHostContext(plugin.manifest.id);
-            setState(() {
-              _data = {
-                ..._data,
-                ...safeSeed,
-                ...outputs,
-                ...hostAfter,
-                ...resultFields,
-                'syncBusy': resultSyncBusy,
-              };
-            });
-            if (!fromSourceSync) _showMessage(_friendly(error));
+          resultFields = _writebackFailureFields(denied);
+          if (mounted && !fromSourceSync) _showMessage(_friendly(denied));
+        } else {
+          final transaction = DeclarativeWritebackTransaction(state: appState);
+          final DeclarativeWritebackPreview preview;
+          try {
+            preview = await transaction.preview(
+              pluginId: plugin.manifest.id,
+              outputs: outputs,
+            );
+          } catch (error) {
+            resultFields = _writebackFailureFields(error);
+            if (mounted) {
+              final hostAfter = appState.pluginHostContext(plugin.manifest.id);
+              setState(() {
+                _data = {
+                  ..._data,
+                  ...safeSeed,
+                  ...outputs,
+                  ...hostAfter,
+                  ...resultFields,
+                  'syncBusy': resultSyncBusy,
+                };
+              });
+              if (!fromSourceSync) _showMessage(_friendly(error));
+            }
+            outcome
+              ?..ok = false
+              ..summary = _friendly(error)
+              ..needsLogin = _isLoginError(error)
+              ..offline = _isOfflineError(error);
+            return false;
           }
-          outcome
-            ?..ok = false
-            ..summary = _friendly(error)
-            ..needsLogin = _isLoginError(error)
-            ..offline = _isOfflineError(error);
-          return false;
-        }
-        if (!mounted) return false;
-        if (autoSave && fromSourceSync) {
+          if (!mounted) return false;
           try {
             final saved = await _commitAutoSave(
               appState,
@@ -474,29 +536,6 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
             resultFields = _writebackFailureFields(error);
             if (!fromSourceSync && mounted) _showMessage(_friendly(error));
           }
-        } else {
-          final confirmed = await _confirmWriteback(plugin, preview);
-          if (!mounted) return false;
-          if (confirmed != true) {
-            transaction.discard();
-            resultFields = _writebackCancelledFields();
-            writebackCancelled = true;
-          } else {
-            try {
-              final saved = await transaction.commit(preview, confirmed: true);
-              if (!saved.saved) {
-                throw const DeclarativeImportException(
-                  'WRITEBACK_NOT_SAVED',
-                  '写回结果未保存',
-                );
-              }
-              resultFields = _writebackSuccessFields(saved);
-              writebackCommitted = true;
-            } catch (error) {
-              resultFields = _writebackFailureFields(error);
-              if (!fromSourceSync && mounted) _showMessage(_friendly(error));
-            }
-          }
         }
       }
       if (!mounted) return false;
@@ -504,6 +543,12 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
           ? buildPluginDataSnapshot(appState)
           : const <String, Object?>{};
       final hostAfter = appState.pluginHostContext(plugin.manifest.id);
+      final safeOutputs = onLoadRefresh
+          ? _stripHostResultFields(outputs)
+          : outputs;
+      final preservedRefresh = onLoadRefresh
+          ? _preservedRefreshFields()
+          : const <String, Object?>{};
       setState(() {
         _data = isWriteback
             ? {
@@ -519,8 +564,9 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
                 ..._data,
                 ...refreshed,
                 ...safeSeed,
-                ...outputs,
+                ...safeOutputs,
                 ...hostAfter,
+                ...preservedRefresh,
                 'syncBusy': resultSyncBusy,
               };
       });
@@ -540,11 +586,6 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
             ..summary = isWriteback
                 ? (writebackSummary.isNotEmpty ? writebackSummary : '已写回')
                 : (outputSummary.isNotEmpty ? outputSummary : writebackSummary);
-        } else if (writebackCancelled) {
-          outcome
-            ..ok = false
-            ..summary = writebackSummary.isNotEmpty ? writebackSummary : '已取消写回'
-            ..cancelled = true;
         } else {
           outcome
             ..ok = false
@@ -562,22 +603,29 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
                 outputs['offline'] == true;
         }
       }
-      if (succeeded && !fromSourceSync) {
+      if (succeeded &&
+          !fromSourceSync &&
+          source == DeclarativeActionSource.user) {
         final nextAction = _selectFollowUpAction(outputs, appState, page);
-        final onLoad = page.onLoad;
-        final followUp =
-            nextAction ??
-            (onLoad != null && onLoad.isNotEmpty && onLoad != action
-                ? onLoad
-                : null);
-        if (followUp != null && followUp != action) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) _runAction(followUp);
-          });
+        if (nextAction != null) {
+          if (nextAction != action) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) _runExplicitLoginFollowUp(nextAction);
+            });
+          }
+        } else {
+          final onLoad = page.onLoad;
+          if (onLoad != null && onLoad.isNotEmpty && onLoad != action) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) _runAutomaticOnLoadRefresh(onLoad);
+            });
+          }
         }
       }
     } catch (error) {
-      if (mounted && !fromSourceSync) _showMessage(_friendly(error));
+      if (mounted && !fromSourceSync && !onLoadRefresh) {
+        _showMessage(_friendly(error));
+      }
       outcome
         ?..ok = false
         ..summary = _friendly(error)
@@ -677,7 +725,6 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
             fromSourceSync: true,
             groupGrant: grant,
             outcome: runOutcome,
-            autoSave: true,
             updateGlobalSyncTime: priorAllOk && isLast,
           );
           outcome = runOutcome;
@@ -808,7 +855,6 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
   ({String label, String tone}) _sourceSyncShortStatus(_ActionOutcome outcome) {
     if (outcome.ok) return (label: '同步成功', tone: 'success');
     if (outcome.needsLogin) return (label: '需要重新登录', tone: 'warning');
-    if (outcome.cancelled) return (label: '未同步', tone: 'neutral');
     return (label: '同步失败', tone: 'danger');
   }
 
@@ -861,60 +907,6 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     return selected;
   }
 
-  Future<bool?> _confirmWriteback(
-    ExternalPlugin plugin,
-    DeclarativeWritebackPreview preview,
-  ) {
-    final writeback = preview.writeback;
-    final planParts = <String>[
-      if (writeback.addedPlanCourses > 0) '课程 ${writeback.addedPlanCourses} 门',
-      if (writeback.addedPlanRequirements > 0)
-        '学分要求 ${writeback.addedPlanRequirements} 项',
-    ];
-    return showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('确认写回同步结果？'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('插件：${plugin.manifest.name}'),
-              const SizedBox(height: 8),
-              Text(
-                '课程 +${writeback.addedCourses} · 时段 +${writeback.addedSessions}',
-              ),
-              Text(
-                '成绩 +${writeback.addedGrades} · 考试 +${writeback.addedExams} · 更新 ${writeback.updated}',
-              ),
-              if (planParts.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text('培养方案：${planParts.join(' · ')}'),
-              ],
-              if (writeback.profileUpdated) ...[
-                const SizedBox(height: 4),
-                const Text('学籍信息：将更新现有档案'),
-              ],
-              const SizedBox(height: 10),
-              const Text('确认后才会写入本机保险库；取消不会修改现有数据。'),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('确认写回'),
-          ),
-        ],
-      ),
-    );
-  }
-
   Map<String, Object?> _writebackSuccessFields(
     DeclarativeWritebackResult saved,
   ) {
@@ -944,16 +936,6 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       'syncResultOffline': false,
     };
   }
-
-  Map<String, Object?> _writebackCancelledFields() => const {
-    'syncBusy': false,
-    'hasSyncResult': true,
-    'syncResultStatus': 'cancelled',
-    'syncResultSummary': '已取消写回',
-    'syncResultChanges': '',
-    'syncResultNeedsLogin': false,
-    'syncResultOffline': false,
-  };
 
   Map<String, Object?> _writebackFailureFields(Object error) => {
     'syncBusy': false,
@@ -1183,7 +1165,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         DeclarativePage(
           definition: page,
           data: _data,
-          onAction: _runAction,
+          onActionWithSource: _runAction,
           onSeededAction: _runActionWithSeed,
           onSeededActionChecked: _runActionWithSeedChecked,
           onBeforeAction: _preflightAction,
@@ -1240,14 +1222,12 @@ class _ActionOutcome {
   String summary;
   bool needsLogin;
   bool offline;
-  bool cancelled = false;
 
   void copyFrom(_ActionOutcome other) {
     ok = other.ok;
     summary = other.summary;
     needsLogin = other.needsLogin;
     offline = other.offline;
-    cancelled = other.cancelled;
   }
 }
 

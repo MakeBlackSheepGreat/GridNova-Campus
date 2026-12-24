@@ -45,6 +45,7 @@ import '../../plugins/runtime/external_plugin.dart';
 import '../../plugins/runtime/io_session_network_transport.dart';
 import '../../plugins/runtime/plugin_background_scheduler.dart';
 import '../../plugins/runtime/plugin_consent.dart';
+import '../../plugins/runtime/plugin_data_paths.dart';
 import '../../plugins/runtime/plugin_manifest.dart';
 import '../../plugins/runtime/plugin_session_store.dart';
 
@@ -322,6 +323,7 @@ class AppState extends ChangeNotifier {
         rootDirectory: Directory(
           '${dir.path}${Platform.pathSeparator}plugin_store',
         ),
+        pluginStateDirectory: PluginDataPaths.pluginStateDirectory(dir),
       ),
     );
   }

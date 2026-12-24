@@ -146,7 +146,6 @@ class _SessionPluginStore extends PluginStoreService {
         source: existing.source,
       );
     }
-    if (!enabled) await consentStore.revokePlugin(pluginId);
     revision.value++;
   }
 
@@ -805,6 +804,15 @@ void main() {
     expect(state1.pluginSessionFields(_pluginId)['authState'], 'signedIn');
 
     await store1.setEnabled(_pluginId, false);
+    expect(
+      await store1.consentStore.hasRuntimeAuthorization(
+        pluginId: _pluginId,
+        publisherKeyId: plugin.publisherKeyId,
+        source: plugin.source,
+        permissions: plugin.manifest.permissions,
+      ),
+      isTrue,
+    );
     await _waitFor(
       () => state1.pluginSessionFields(_pluginId)['authState'] == 'signedOut',
     );

@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../runtime/external_plugin.dart';
+import '../runtime/plugin_data_paths.dart';
 import '../runtime/plugin_manifest.dart';
 import '../sdk/plugin_package.dart';
 import '../sdk/plugin_signing.dart';
@@ -20,7 +21,9 @@ class PluginMarketplace {
   PluginMarketplace({
     required this.rootDirectory,
     required this.trustedPublishers,
+    this.pluginStateDirectory,
     this.hostVersion = '1.0.0',
+    this.beforePurgeCleanup,
   });
 
   static const int maxRegistryFileBytes = 1024 * 1024;
@@ -29,7 +32,11 @@ class PluginMarketplace {
 
   final Directory rootDirectory;
   final Set<String> trustedPublishers;
+  final Directory? pluginStateDirectory;
   final String hostVersion;
+
+  /// 测试可注入提交后清理失败点；生产为空。
+  final Future<void> Function(String stagedPath)? beforePurgeCleanup;
   final Map<String, InstalledPlugin> _plugins = {};
   Future<void> _tail = Future.value();
   bool _loaded = false;
@@ -236,46 +243,232 @@ class PluginMarketplace {
         return _commitRegistry(updated);
       });
 
-  Future<void> uninstall(String pluginId, {bool purgeData = false}) =>
-      _enqueue(() async {
-        final existing = _plugins[pluginId];
-        if (existing == null) {
-          throw const MarketException('PLUGIN_NOT_INSTALLED', '卸载目标尚未安装');
-        }
-        final dependents = <String>[];
-        for (final other in _plugins.values) {
-          if (other.pluginId == pluginId || !other.enabled) continue;
-          final pkg = await _readVerifiedPackage(
-            other.pluginId,
-            other.activeVersion,
+  Future<void> uninstall(
+    String pluginId, {
+    bool purgeData = false,
+  }) => _enqueue(() async {
+    final existing = _plugins[pluginId];
+    if (existing == null) {
+      throw const MarketException('PLUGIN_NOT_INSTALLED', '卸载目标尚未安装');
+    }
+    final dependents = <String>[];
+    for (final other in _plugins.values) {
+      if (other.pluginId == pluginId || !other.enabled) continue;
+      final pkg = await _readVerifiedPackage(
+        other.pluginId,
+        other.activeVersion,
+      );
+      if ((pkg.manifest?.dependencies ?? const []).any(
+        (dependency) => dependency.id == pluginId,
+      )) {
+        dependents.add(other.pluginId);
+      }
+    }
+    if (dependents.isNotEmpty) {
+      throw MarketException(
+        'DEPENDENCY_IN_USE',
+        '已启用插件依赖该插件: ${dependents.join(', ')}',
+      );
+    }
+    final purgeRoots = purgeData ? _purgeRoots() : const <Directory>[];
+    if (purgeData) {
+      for (final root in purgeRoots) {
+        await _validatePurgeDirectory(root, pluginId);
+      }
+    }
+
+    final stages = <PluginPurgeStage>[];
+    if (purgeData) {
+      try {
+        for (final root in purgeRoots) {
+          stages.add(
+            await PluginDataPaths.stagePluginDirectoryForPurge(
+              rootDirectory: root,
+              pluginId: pluginId,
+            ),
           );
-          if ((pkg.manifest?.dependencies ?? const []).any(
-            (dependency) => dependency.id == pluginId,
-          )) {
-            dependents.add(other.pluginId);
-          }
         }
-        if (dependents.isNotEmpty) {
+      } catch (error) {
+        final rollbackErrors = await _rollbackStages(stages);
+        if (rollbackErrors.isNotEmpty) {
           throw MarketException(
-            'DEPENDENCY_IN_USE',
-            '已启用插件依赖该插件: ${dependents.join(', ')}',
+            'PLUGIN_DATA_PURGE_ROLLBACK_FAILED',
+            '暂存清理失败且部分数据未能恢复原路径，数据保留在隔离目录：${rollbackErrors.join('；')}',
           );
         }
-        final next = Map<String, InstalledPlugin>.of(_plugins)
-          ..remove(pluginId);
-        await _writeRegistry(next);
-        final packageDir = Directory(
-          _packages.path + Platform.pathSeparator + pluginId,
+        throw _asMarketPurgeError(error);
+      }
+    }
+
+    final next = Map<String, InstalledPlugin>.of(_plugins)..remove(pluginId);
+    try {
+      await _writeRegistry(next);
+    } catch (_) {
+      final rollbackErrors = await _rollbackStages(stages);
+      if (rollbackErrors.isNotEmpty) {
+        throw MarketException(
+          'PLUGIN_DATA_PURGE_ROLLBACK_FAILED',
+          '卸载登记写入失败且部分暂存数据未能恢复原路径，数据保留在隔离目录：${rollbackErrors.join('；')}',
         );
-        if (await packageDir.exists()) await packageDir.delete(recursive: true);
-        if (purgeData) {
-          final dataDir = pluginDataDirectory(pluginId);
-          if (await dataDir.exists()) await dataDir.delete(recursive: true);
+      }
+      rethrow;
+    }
+    _plugins
+      ..clear()
+      ..addAll(next);
+
+    final packageDir = Directory(
+      _packages.path + Platform.pathSeparator + pluginId,
+    );
+    String? packageFailure;
+    try {
+      if (await packageDir.exists()) {
+        await packageDir.delete(recursive: true);
+      }
+    } catch (error) {
+      packageFailure = error.toString();
+    }
+    final cleanupFailures = <String>[];
+    for (final stage in stages) {
+      try {
+        final stagedPath = stage.stagedPath;
+        if (stagedPath != null && beforePurgeCleanup != null) {
+          await beforePurgeCleanup!(stagedPath);
         }
-        _plugins
-          ..clear()
-          ..addAll(next);
-      });
+        await stage.deleteStaged();
+      } on PluginDataPathException catch (error) {
+        cleanupFailures.add(error.message);
+      } catch (_) {
+        final stagedPath = stage.stagedPath;
+        cleanupFailures.add(
+          stagedPath == null ? '暂存数据清理失败' : '暂存数据清理失败，数据保留在 $stagedPath',
+        );
+      }
+    }
+    if (cleanupFailures.isNotEmpty) {
+      throw MarketException(
+        'PLUGIN_DATA_PURGE_INCOMPLETE',
+        '插件已卸载，但部分暂存数据清理未完成，可调用 retryPendingPurge 重试：${cleanupFailures.join('；')}',
+      );
+    }
+    if (packageFailure != null) {
+      throw MarketException(
+        'PLUGIN_UNINSTALL_INCOMPLETE',
+        '插件已卸载，但包目录清理失败：$packageFailure',
+      );
+    }
+  });
+
+  List<Directory> _purgeRoots() {
+    final roots = <Directory>[_data];
+    final stateRoot = pluginStateDirectory;
+    if (stateRoot != null) {
+      final statePath = stateRoot.absolute.path;
+      if (!roots.any((root) => root.absolute.path == statePath)) {
+        roots.add(stateRoot);
+      }
+    }
+    return roots;
+  }
+
+  Future<List<String>> _rollbackStages(List<PluginPurgeStage> stages) async {
+    final errors = <String>[];
+    for (final stage in stages.reversed) {
+      try {
+        await stage.rollback();
+      } on PluginDataPathException catch (error) {
+        errors.add(error.message);
+      } catch (_) {
+        errors.add('暂存数据回滚失败：${stage.stagedPath}');
+      }
+    }
+    return errors;
+  }
+
+  MarketException _asMarketPurgeError(Object error) {
+    if (error is MarketException) return error;
+    if (error is PluginDataPathException) {
+      return MarketException(error.code, error.message);
+    }
+    return const MarketException('PLUGIN_DATA_PURGE_FAILED', '插件数据目录暂存或清理失败');
+  }
+
+  Future<void> _validatePurgeDirectory(Directory root, String pluginId) async {
+    try {
+      await PluginDataPaths.validatePluginDirectory(
+        rootDirectory: root,
+        pluginId: pluginId,
+      );
+    } on PluginDataPathException catch (error) {
+      throw MarketException(error.code, error.message);
+    }
+  }
+
+  /// 列出当前配置根目录下尚未清理完成的隔离暂存目录。
+  Future<List<String>> pendingPurgePaths() => _enqueue(() async {
+    final pending = <String>[];
+    for (final root in _purgeRoots()) {
+      try {
+        final ids = await PluginDataPaths.pendingPluginIds(rootDirectory: root);
+        final base = root.absolute.path;
+        for (final id in ids) {
+          pending.add(
+            '$base${Platform.pathSeparator}${PluginDataPaths.quarantineDirectoryName}${Platform.pathSeparator}$id',
+          );
+        }
+      } on PluginDataPathException catch (error) {
+        throw MarketException(error.code, error.message);
+      }
+    }
+    pending.sort();
+    return List.unmodifiable(pending);
+  });
+
+  /// 重试清理已提交卸载留下的隔离暂存目录；返回清理的插件目录数量。
+  ///
+  /// 仍登记在已安装集合中的插件视为未提交暂存（例如进程在提交前中断），
+  /// 单项与批量重试都会跳过并保留，不将其当作已提交垃圾删除。
+  Future<int> retryPendingPurge({String? pluginId}) async {
+    if (pluginId != null) {
+      try {
+        PluginDataPaths.validatePluginId(pluginId);
+      } on PluginDataPathException catch (error) {
+        throw MarketException(error.code, error.message);
+      }
+    }
+    return _enqueue(() async {
+      var removed = 0;
+      for (final root in _purgeRoots()) {
+        try {
+          if (pluginId != null) {
+            if (_plugins.containsKey(pluginId)) continue;
+            if (await PluginDataPaths.retryPendingPluginPurge(
+              rootDirectory: root,
+              pluginId: pluginId,
+            )) {
+              removed++;
+            }
+          } else {
+            final ids = await PluginDataPaths.pendingPluginIds(
+              rootDirectory: root,
+            );
+            for (final id in ids) {
+              if (_plugins.containsKey(id)) continue;
+              if (await PluginDataPaths.retryPendingPluginPurge(
+                rootDirectory: root,
+                pluginId: id,
+              )) {
+                removed++;
+              }
+            }
+          }
+        } on PluginDataPathException catch (error) {
+          throw MarketException(error.code, error.message);
+        }
+      }
+      return removed;
+    });
+  }
 
   /// 读取已安装插件的已验证清单元数据；插件停用时也可用于管理页展示。
   Future<ExternalPlugin> describeActive(String pluginId) => _enqueue(() async {

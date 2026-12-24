@@ -152,17 +152,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   /// 业务页面完全由导航槽位决定；宿主仅保留设置壳并置于末位。
   List<NavTabContribution> _availableTabs() {
-    // 原生 swustLegacy 只是过渡兼容页；安装的正式 v2 插件贡献同名页时优先展示插件页，
-    // 停用/卸载后自动回退内置兼容页。
-    final externalLabels = {for (final tab in _externalTabs) tab.label};
-    const legacyIds = {'academics', 'hub'};
-    final builtins = appPlugins
-        .slot<NavTabContribution>(Slots.navTab)
-        .where(
-          (tab) =>
-              !(legacyIds.contains(tab.id) &&
-                  externalLabels.contains(tab.label)),
-        );
+    final builtins = appPlugins.slot<NavTabContribution>(Slots.navTab);
     final contributed = <NavTabContribution>[...builtins, ..._externalTabs]
       ..sort((a, b) {
         final byOrder = a.order.compareTo(b.order);
@@ -184,13 +174,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       if (index >= 0) return index;
       return 0; // 当前插件被停用：回到首个可用业务页或宿主设置。
     }
-    const legacyIds = ['timetable', 'academics', 'hub', 'settings'];
+    const legacyIds = <int, String>{0: 'timetable', 3: kSettingsTabId};
     final legacy = browsing.tab;
-    if (legacy >= 0 && legacy < legacyIds.length) {
-      final index = tabs.indexWhere((tab) => tab.id == legacyIds[legacy]);
+    final legacyId = legacyIds[legacy];
+    if (legacyId != null) {
+      final index = tabs.indexWhere((tab) => tab.id == legacyId);
       if (index >= 0) return index;
     }
-    if (legacy >= 0 && legacy < tabs.length) return legacy;
     return 0;
   }
 

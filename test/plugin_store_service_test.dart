@@ -191,13 +191,22 @@ void main() {
         source: loaded.source,
         permissions: loaded.manifest.permissions,
       ),
-      isFalse,
+      isTrue,
     );
     await expectLater(
       fixture.service.loadActive('org.demo.store'),
       _marketFails('PLUGIN_DISABLED'),
     );
     await fixture.service.setEnabled('org.demo.store', true);
+    expect(
+      await fixture.service.consentStore.hasRuntimeAuthorization(
+        pluginId: 'org.demo.store',
+        publisherKeyId: candidate.publisher.keyId,
+        source: loaded.source,
+        permissions: loaded.manifest.permissions,
+      ),
+      isTrue,
+    );
 
     final restarted = PluginStoreService(
       rootDirectory: Directory('${fixture.root.path}/host'),

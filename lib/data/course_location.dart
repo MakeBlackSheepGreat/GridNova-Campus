@@ -2,7 +2,22 @@ import '../fetch/parsers.dart' show normalizeText;
 import 'models.dart';
 
 extension CourseLocation on CourseSession {
-  bool get _isLab => provenance?.sourceId == 'aexp' || id.startsWith('aes-');
+  bool get _isManualEntry =>
+      adjustedFrom != null ||
+      id == 'custom' ||
+      id.startsWith('custom-') ||
+      id.startsWith('adj-') ||
+      (provenance != null && _manualSourceIds.contains(provenance!.sourceId));
+
+  bool get _looksLikeLabPlace {
+    final raw = location;
+    if (raw == null) return false;
+    final cleaned = cleanLabPlace(raw);
+    if (cleaned == null) return false;
+    return _labHint.hasMatch(raw) || _room.hasMatch(cleaned);
+  }
+
+  bool get _isLab => !_isManualEntry && _looksLikeLabPlace;
 
   // 旧课表也按同一规则展示，不改写持久化记录和用户手动填写的地点。
   String? get displayLocation =>
@@ -16,6 +31,10 @@ extension CourseLocation on CourseSession {
     return '${match[1]} ${match[2]}';
   }
 }
+
+const Set<String> _manualSourceIds = {'custom', 'local-adjust'};
+
+final _labHint = RegExp(r'实验室|实验楼|实训|车间|工坊');
 
 final _room = RegExp(
   r'^([东西南北中](?:\d{1,2}(?!\d)|[一二三四五六七八九十]+)[A-Za-z]?)座?\s*([A-Za-z]?\d{1,2}-\d{1,3}|\d{3,4})(?!\d)',

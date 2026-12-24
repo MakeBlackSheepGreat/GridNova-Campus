@@ -54,7 +54,7 @@ void main() {
           .slot<SettingsSectionContribution>(Slots.settingsSection)
           .whereType<SettingsSectionContribution>()
           .map((e) => e.id),
-      ['browser.settings.section', 'swustLegacy'],
+      ['browser.settings.section'],
     );
 
     await appPlugins.setEnabled('appearance.glass', false);
@@ -89,7 +89,6 @@ void main() {
       unorderedEquals([
         'debug.fetchCapture.section',
         'browser.settings.section',
-        'swustLegacy',
       ]),
     );
     await appPlugins.setEnabled(fetchCapturePluginId, false);
@@ -120,6 +119,7 @@ void main() {
     expect(find.text('检查更新'), findsNothing, reason: '更新入口已折叠进关于二级页');
     expect(find.text('格新校园'), findsOneWidget);
     expect(find.text('AI 助手（实验）'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'校本工具$')), findsNothing);
     expect(find.text('调试面板'), findsNothing);
     expect(find.text('调试目录'), findsNothing);
 

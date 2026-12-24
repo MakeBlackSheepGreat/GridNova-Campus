@@ -5,18 +5,16 @@ import 'package:gridnova_campus/data/vault.dart';
 import 'package:gridnova_campus/plugins/marketplace/marketplace_discovery.dart';
 
 void main() {
-  test('旧设置缺 pluginMarketConfig 时回退官方 AtomGit 单源、开启每日自动检查', () {
+  test('旧设置缺 pluginMarketConfig 时默认市场为空并保持自动检查设置', () {
     final old = AppSettings.fromJson(const {'manualWeek': 3});
     expect(old.pluginMarketConfig, '{}');
     final config = PluginMarketplaceConfig.decode(old.pluginMarketConfig);
-    expect(config.repositories.map((r) => r.id), ['official-atomgit']);
-    expect(config.repositories.single.name, '西南科技大学插件市场');
-    expect(config.repositories.single.catalogUrl, contains('api.atomgit.com'));
-    expect(config.repositories.every((r) => r.enabled), isTrue);
+    expect(config.repositories, isEmpty);
+    expect(PluginMarketplaceConfig.defaults.repositories, isEmpty);
     expect(config.autoCheckEnabled, isTrue);
     expect(config.intervalMinutes, 1440);
     expect(config.lastCheckedAt, isNull);
-    expect(config.isDue(DateTime(2026, 12, 22)), isTrue);
+    expect(config.isDue(DateTime(2026, 12, 22)), isFalse);
   });
 
   test('新增发现仓库仅接受 GitHub raw/AtomGit raw HTTPS，去重、启停、移除并持久编码往返', () {
@@ -25,8 +23,8 @@ void main() {
       '社区扩展源',
       'https://raw.githubusercontent.com/example/plugins/main/catalog.json',
     );
-    expect(c.repositories, hasLength(2));
-    expect(c.repositories.last.name, '社区扩展源');
+    expect(c.repositories, hasLength(1));
+    expect(c.repositories.single.name, '社区扩展源');
     expect(
       () => c.add(
         '重复',
@@ -54,28 +52,29 @@ void main() {
     c = c.setEnabled(custom, false);
     expect(c.repositories.last.enabled, isFalse);
     final round = PluginMarketplaceConfig.decode(c.encode());
-    expect(round.repositories.length, 2);
+    expect(round.repositories.length, 1);
     expect(round.repositories.last.enabled, isFalse);
     expect(round.repositories.last.catalogUrl, c.repositories.last.catalogUrl);
     c = c.remove(custom);
-    expect(c.repositories.map((r) => r.id), ['official-atomgit']);
+    expect(c.repositories, isEmpty);
+    expect(PluginMarketplaceConfig.decode(c.encode()).repositories, isEmpty);
   });
 
-  test('旧版双官方源保存的配置自动收敛为 AtomGit 单源，同时保留自定义仓库', () {
+  test('旧版已保存的官方与自定义来源全部保留，不按 id 丢弃用户源', () {
     final legacy = jsonEncode({
       'repositories': [
         {
           'id': 'official-github',
-          'name': '西南科技大学校本市场（GitHub）',
+          'name': '旧版校本市场（GitHub）',
           'catalogUrl':
-              'https://raw.githubusercontent.com/MakeBlackSheepGreat/GridNova-Campus-SWUST-Plugins/main/catalog.json',
+              'https://raw.githubusercontent.com/legacy-org/campus-plugins/main/catalog.json',
           'enabled': true,
         },
         {
           'id': 'official-atomgit',
-          'name': '西南科技大学校本市场（AtomGit）',
+          'name': '旧版校本市场（AtomGit）',
           'catalogUrl':
-              'https://api.atomgit.com/api/v5/repos/MakeBlackSheepGreat/GridNova-Campus-SWUST-Plugins/raw/catalog.json?ref=main',
+              'https://api.atomgit.com/api/v5/repos/legacy-org/campus-plugins/raw/catalog.json?ref=main',
           'enabled': true,
         },
         {
@@ -91,17 +90,82 @@ void main() {
     });
     final config = PluginMarketplaceConfig.decode(legacy);
     expect(config.repositories.map((r) => r.id), [
+      'official-github',
       'official-atomgit',
       'custom-1',
     ]);
-    expect(config.repositories.first.name, '西南科技大学插件市场');
-    expect(config.repositories.first.catalogUrl, contains('api.atomgit.com'));
+    expect(config.repositories[0].name, '旧版校本市场（GitHub）');
+    expect(config.repositories[1].name, '旧版校本市场（AtomGit）');
+    expect(config.repositories[1].catalogUrl, contains('api.atomgit.com'));
+    expect(config.repositories.first.enabled, isTrue);
     expect(config.repositories.last.name, '社区扩展源');
+    final round = PluginMarketplaceConfig.decode(config.encode());
+    expect(round.repositories.map((r) => r.id), [
+      'official-github',
+      'official-atomgit',
+      'custom-1',
+    ]);
+  });
+
+  test('仅保存 GitHub 来源时保留原来源，清空仓库后不会回填默认源', () {
+    final legacy = jsonEncode({
+      'repositories': [
+        {
+          'id': 'official-github',
+          'name': '已保存的发现源',
+          'catalogUrl':
+              'https://raw.githubusercontent.com/legacy-org/campus-plugins/main/catalog.json',
+          'enabled': true,
+        },
+      ],
+      'autoCheckEnabled': true,
+      'intervalMinutes': 1440,
+    });
+    final config = PluginMarketplaceConfig.decode(legacy);
+    expect(config.repositories, hasLength(1));
+    expect(
+      config.repositories.single.catalogUrl,
+      contains('raw.githubusercontent.com/legacy-org/campus-plugins'),
+    );
+    final removed = config.remove(config.repositories.single.id);
+    final decoded = PluginMarketplaceConfig.decode(removed.encode());
+    expect(decoded.repositories, isEmpty);
+    expect(decoded.autoCheckEnabled, isTrue);
+  });
+
+  test('损坏配置回退为空市场，非法仓库条目被忽略且合法条目保留', () {
+    expect(PluginMarketplaceConfig.decode('not-json').repositories, isEmpty);
+    expect(PluginMarketplaceConfig.decode('[]').repositories, isEmpty);
+    final mixed = jsonEncode({
+      'repositories': [
+        {
+          'id': 'bad',
+          'name': '非法源',
+          'catalogUrl': 'http://evil.example/catalog.json',
+          'enabled': true,
+        },
+        {
+          'id': 'ok',
+          'name': '社区源',
+          'catalogUrl':
+              'https://raw.githubusercontent.com/example/plugins/main/catalog.json',
+          'enabled': true,
+        },
+      ],
+      'intervalMinutes': 999999,
+    });
+    final decoded = PluginMarketplaceConfig.decode(mixed);
+    expect(decoded.repositories.map((r) => r.id), ['ok']);
+    expect(decoded.intervalMinutes, 1440);
   });
 
   test('自动检查受开关、启用仓库、检查间隔与上次检查时间约束', () {
     final now = DateTime(2026, 12, 22, 12);
-    final config = PluginMarketplaceConfig.defaults.copyWith(
+    final base = PluginMarketplaceConfig.defaults.add(
+      '社区扩展源',
+      'https://raw.githubusercontent.com/example/plugins/main/catalog.json',
+    );
+    final config = base.copyWith(
       intervalMinutes: 360,
       lastCheckedAt: now.subtract(const Duration(hours: 5)),
     );
@@ -125,6 +189,7 @@ void main() {
       ],
     );
     expect(noneEnabled.isDue(now), isFalse);
+    expect(PluginMarketplaceConfig.defaults.isDue(now), isFalse);
     final decoded = PluginMarketplaceConfig.decode(
       config.copyWith(intervalMinutes: 10080).encode(),
     );

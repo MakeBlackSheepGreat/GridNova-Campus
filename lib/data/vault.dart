@@ -43,6 +43,7 @@ class VaultDocument {
     List<ExamRecord>? exams,
     List<PlanCourse>? planCourses,
     List<PlanRequirement>? planRequirements,
+    Map<String, StudentProfile>? profilesBySource,
     List<CalendarEvent>? calendarEvents,
     AppSettings? settings,
   }) : sources = sources ?? <SourceAccount>[],
@@ -54,6 +55,9 @@ class VaultDocument {
        exams = exams ?? <ExamRecord>[],
        planCourses = planCourses ?? <PlanCourse>[],
        planRequirements = planRequirements ?? <PlanRequirement>[],
+       profilesBySource = Map<String, StudentProfile>.of(
+         profilesBySource ?? const <String, StudentProfile>{},
+       ),
        calendarEvents = calendarEvents ?? <CalendarEvent>[],
        settings = settings ?? const AppSettings();
 
@@ -84,6 +88,12 @@ class VaultDocument {
 
   /// 学分要求节点（学年 / 必修 / 选修 等分组）。
   final List<PlanRequirement> planRequirements;
+
+  /// 按来源保存的学籍快照；键为宿主 sourceId。旧库缺省为空映射。
+  ///
+  /// 顶层 [profile] 仍是兼容与展示主记录，只在空库或同来源更新时变化；
+  /// 其他来源的快照保留在此，不互相覆盖。
+  final Map<String, StudentProfile> profilesBySource;
 
   /// 用户自建的日历事件（AI 或手动添加）。
   final List<CalendarEvent> calendarEvents;
@@ -122,6 +132,11 @@ class VaultDocument {
     'exams': exams.map((e) => e.toJson()).toList(),
     'planCourses': planCourses.map((e) => e.toJson()).toList(),
     'planRequirements': planRequirements.map((e) => e.toJson()).toList(),
+    if (profilesBySource.isNotEmpty)
+      'profilesBySource': {
+        for (final entry in profilesBySource.entries)
+          entry.key: entry.value.toJson(),
+      },
     'calendarEvents': calendarEvents.map((e) => e.toJson()).toList(),
     'settings': settings.toJson(),
   };
@@ -169,6 +184,7 @@ class VaultDocument {
       planRequirements: _list(
         json['planRequirements'],
       ).map((e) => PlanRequirement.fromJson(e)).toList(),
+      profilesBySource: _profileMap(json['profilesBySource']),
       calendarEvents: _list(
         json['calendarEvents'],
       ).map((e) => CalendarEvent.fromJson(e)).toList(),
@@ -192,6 +208,20 @@ class VaultDocument {
       }
     }
     return doc;
+  }
+
+  static Map<String, StudentProfile> _profileMap(dynamic raw) {
+    if (raw is! Map) return <String, StudentProfile>{};
+    final out = <String, StudentProfile>{};
+    for (final entry in raw.entries) {
+      final key = entry.key;
+      if (key is! String || key.isEmpty || entry.value is! Map) continue;
+      final parsed = StudentProfile.fromJson(
+        (entry.value as Map).cast<String, dynamic>(),
+      );
+      out[key] = parsed.sourceId == key ? parsed : parsed.withSourceId(key);
+    }
+    return out;
   }
 
   static List<Map<String, dynamic>> _list(dynamic raw) {
@@ -229,6 +259,10 @@ class VaultDocument {
       if (data.containsKey(key) && data[key] is! List) {
         throw const FormatException('备份中的记录格式有误');
       }
+    }
+    if (data.containsKey('profilesBySource') &&
+        data['profilesBySource'] is! Map) {
+      throw const FormatException('备份中的学籍快照格式有误');
     }
     final doc = VaultDocument.fromJson(data);
     if (doc.settings.schedule.slots.isEmpty ||

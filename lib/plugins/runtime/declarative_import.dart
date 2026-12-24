@@ -269,6 +269,7 @@ class DeclarativeImportMapper {
           semesterName: _optional(row, 'semesterName'),
           suggestedSemester: _optional(row, 'suggestedSemester'),
           inPlan: _optionalBool(row, 'inPlan') ?? true,
+          sourceId: sourceId,
         ),
       );
     }
@@ -282,6 +283,7 @@ class DeclarativeImportMapper {
           requiredCredit: _optionalDouble(row, 'requiredCredit'),
           earnedCredit: _optionalDouble(row, 'earnedCredit'),
           passed: _optionalBool(row, 'passed') ?? false,
+          sourceId: sourceId,
         ),
       );
     }

@@ -83,6 +83,15 @@ void main() {
     );
     // 旧数值 tab=1 指向已外置的学业页：回落到课表，不重新挂回成绩/考试。
     state.browsing.tab = 1;
+    state.refreshUi();
+    await settle(tester);
+    expect(
+      tester.widget<IndexedStack>(find.byType(IndexedStack).first).index,
+      0,
+    );
+    expect(state.browsing.tabId, 'timetable');
+    state.browsing.tab = 2;
+    state.refreshUi();
     await settle(tester);
     expect(
       tester.widget<IndexedStack>(find.byType(IndexedStack).first).index,
@@ -174,11 +183,11 @@ void main() {
     await tester.runAsync(() => state.createVault());
     await settle(tester);
 
-    // 预览版：课表、兼容插件恢复的成绩/综合、统一 AI 与宿主设置；旧 AI 悬浮球已退役。
+    // 默认纯核心：通用课表、统一 AI 与宿主设置；校本页面由第三方插件提供。
     expect(find.text('课表'), findsOneWidget);
     expect(find.text('AI'), findsOneWidget);
-    expect(find.text('成绩'), findsWidgets);
-    expect(find.text('综合'), findsWidgets);
+    expect(find.text('成绩'), findsNothing);
+    expect(find.text('综合'), findsNothing);
     expect(find.text('设置'), findsOneWidget);
     expect(find.byIcon(Icons.auto_awesome_rounded), findsNothing);
 

@@ -45,6 +45,9 @@ class SyncDocumentCheckpoint {
     document.planRequirements
       ..clear()
       ..addAll(_snapshot.planRequirements);
+    document.profilesBySource
+      ..clear()
+      ..addAll(_snapshot.profilesBySource);
     document.calendarEvents
       ..clear()
       ..addAll(_snapshot.calendarEvents);

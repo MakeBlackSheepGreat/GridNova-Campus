@@ -49,19 +49,13 @@ extension RepositoryMergePart on Repository {
       );
     }
 
-    // 培养方案：整体替换，不做增量。
-    //
-    // 它是教务系统按当前培养方案算出来的快照，不是逐条累积的记录。
-    // 增量合并会在培养方案调整后留下已删除的课程。
+    // 培养方案/学分要求：按来源替换快照，保留其他来源与旧库无来源条目。
+    // 空快照直接跳过，避免部分同步或空结果覆盖已有方案。
     if (bundle.planCourses.isNotEmpty) {
-      _doc.planCourses
-        ..clear()
-        ..addAll(bundle.planCourses);
+      _replacePlanCourses(bundle.planCourses, sourceId);
     }
     if (bundle.planRequirements.isNotEmpty) {
-      _doc.planRequirements
-        ..clear()
-        ..addAll(bundle.planRequirements);
+      _replacePlanRequirements(bundle.planRequirements, sourceId);
     }
 
     // 学期
@@ -190,14 +184,7 @@ extension RepositoryMergePart on Repository {
     // 学籍
     final profile = bundle.profile;
     if (profile != null && !profile.isEmpty) {
-      final old = _doc.profile;
-      _doc.profile = old.merge(profile);
-      if (old.studentNo != _doc.profile.studentNo ||
-          old.major != _doc.profile.major ||
-          old.grade != _doc.profile.grade) {
-        _doc.pdfPlan = null;
-        _doc.pdfPlanIssue = null;
-      }
+      _mergeScopedProfile(profile, sourceId);
     }
     if (bundle.pdfPlan != null || bundle.pdfPlanIssue != null) {
       _doc.pdfPlan = bundle.pdfPlan ?? _doc.pdfPlan;
@@ -238,5 +225,122 @@ extension RepositoryMergePart on Repository {
     if (a == null) return b;
     if (b == null) return a;
     return a.fetchedAt.isAfter(b.fetchedAt) ? a : b;
+  }
+
+  void _replacePlanCourses(List<PlanCourse> incoming, String? sourceId) {
+    final scopes = _planScopes(
+      sourceId,
+      incoming.map((course) => _normalizeSource(course.sourceId)),
+    );
+    _doc.planCourses.removeWhere(
+      (course) => scopes.contains(_normalizeSource(course.sourceId)),
+    );
+    for (final course in incoming) {
+      final normalized = sourceId == null
+          ? course
+          : (course.sourceId == sourceId
+                ? course
+                : course.withSourceId(sourceId));
+      _doc.planCourses.add(normalized);
+    }
+  }
+
+  void _replacePlanRequirements(
+    List<PlanRequirement> incoming,
+    String? sourceId,
+  ) {
+    final scopes = _planScopes(
+      sourceId,
+      incoming.map((requirement) => _normalizeSource(requirement.sourceId)),
+    );
+    _doc.planRequirements.removeWhere(
+      (requirement) => scopes.contains(_normalizeSource(requirement.sourceId)),
+    );
+    for (final requirement in incoming) {
+      final normalized = sourceId == null
+          ? requirement
+          : (requirement.sourceId == sourceId
+                ? requirement
+                : requirement.withSourceId(sourceId));
+      _doc.planRequirements.add(normalized);
+    }
+  }
+
+  Set<String?> _planScopes(String? sourceId, Iterable<String?> itemSources) {
+    final explicit = _normalizeSource(sourceId);
+    if (explicit != null) return {explicit};
+    return itemSources.map(_normalizeSource).toSet();
+  }
+
+  String? _normalizeSource(String? sourceId) {
+    if (sourceId == null) return null;
+    final trimmed = sourceId.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
+
+  /// 兼容主记录 profile 仅在空记录、同来源更新或历史无来源调用时变化；
+  /// 其他来源只写 profilesBySource[sourceId]，避免多插件互相覆盖。
+  void _mergeScopedProfile(StudentProfile incoming, String? sourceId) {
+    if (incoming.isEmpty) return;
+    final explicitSource = _normalizeSource(sourceId);
+    final source = explicitSource ?? _normalizeSource(incoming.sourceId);
+    final normalized = incoming.withSourceId(source);
+
+    if (source == null) {
+      final owner = _normalizeSource(_doc.profile.sourceId);
+      if (_doc.profile.isEmpty) {
+        final old = _doc.profile;
+        _doc.profile = normalized;
+        _clearPdfPlanIfIdentityChanged(old, normalized);
+      } else if (owner == null) {
+        final old = _doc.profile;
+        final merged = old.merge(normalized).withSourceId(null);
+        _doc.profile = merged;
+        _clearPdfPlanIfIdentityChanged(old, merged);
+      }
+      return;
+    }
+
+    final old = _doc.profile;
+    final owner = _normalizeSource(old.sourceId);
+    if (old.isEmpty) {
+      final previous = _doc.profilesBySource[source];
+      final merged = previous == null
+          ? normalized
+          : previous.merge(normalized).withSourceId(source);
+      _doc.profile = merged;
+      _doc.profilesBySource[source] = merged;
+      _clearPdfPlanIfIdentityChanged(old, merged);
+      return;
+    }
+    if (owner == source) {
+      final merged = old.merge(normalized).withSourceId(source);
+      final changed = merged.toJson().toString() != old.toJson().toString();
+      if (changed || _doc.profilesBySource.containsKey(source)) {
+        _doc.profilesBySource[source] = merged;
+      }
+      _doc.profile = merged;
+      _clearPdfPlanIfIdentityChanged(old, merged);
+      return;
+    }
+
+    // 其他来源或旧库手工学籍仍占用兼容主记录：只更新该来源自己的快照。
+    final previous = _doc.profilesBySource[source];
+    final merged = previous == null
+        ? normalized
+        : previous.merge(normalized).withSourceId(source);
+    _doc.profilesBySource[source] = merged;
+  }
+
+  void _clearPdfPlanIfIdentityChanged(
+    StudentProfile before,
+    StudentProfile after,
+  ) {
+    if (before.studentNo != after.studentNo ||
+        before.major != after.major ||
+        before.grade != after.grade) {
+      _doc.pdfPlan = null;
+      _doc.pdfPlanIssue = null;
+    }
   }
 }

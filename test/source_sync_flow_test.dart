@@ -109,6 +109,7 @@ Map<String, Object?> _flows({
   bool includeLogin = false,
   bool includeLegacy = false,
   bool includeDirectSync = false,
+  String afterLoginAction = 'fullSync',
 }) => {
   'schemaVersion': 2,
   'flows': {
@@ -140,9 +141,9 @@ Map<String, Object?> _flows({
         'id': 'login',
         'steps': [
           _stepSet('full', 'autoChosen'),
-          _stepSet('fullSync', 'afterLoginAction'),
-          _stepSet('fullSync', 'afterLoginFullAction'),
-          _stepSet('fullSync', 'afterLoginWeeklyAction'),
+          _stepSet(afterLoginAction, 'afterLoginAction'),
+          _stepSet(afterLoginAction, 'afterLoginFullAction'),
+          _stepSet(afterLoginAction, 'afterLoginWeeklyAction'),
           _stepEmit('autoChosen'),
           _stepEmit('afterLoginAction'),
           _stepEmit('afterLoginFullAction'),
@@ -156,31 +157,37 @@ Map<String, Object?> _views({
   required Map<String, Object?> actions,
   required Map<String, Object?> sourceSync,
   bool includeDirectSync = false,
-}) => {
-  'schemaVersion': 2,
-  'pages': {
-    'auth': {
-      'title': '数据源',
-      'actions': actions,
-      'onLoad': 'refreshSources',
-      'sourceSync': sourceSync,
-      'root': {
-        'type': 'column',
-        'children': [
-          {'type': 'button', 'label': '轻量同步', 'action': 'lightSync'},
-          {'type': 'button', 'label': '完整同步', 'action': 'fullSync'},
-          {'type': 'button', 'label': '登录', 'action': 'login'},
-          if (includeDirectSync)
-            {'type': 'button', 'label': '直接同步', 'action': 'directSync'},
-          {
-            'type': 'styledText',
-            'value': {'field': 'jwglxtStatusLabel'},
-          },
-        ],
-      },
+  String onLoad = 'refreshSources',
+  String? onTick,
+  int? tickSeconds,
+}) {
+  final page = <String, Object?>{
+    'title': '数据源',
+    'actions': actions,
+    'onLoad': onLoad,
+    'sourceSync': sourceSync,
+    'root': {
+      'type': 'column',
+      'children': [
+        {'type': 'button', 'label': '轻量同步', 'action': 'lightSync'},
+        {'type': 'button', 'label': '完整同步', 'action': 'fullSync'},
+        {'type': 'button', 'label': '登录', 'action': 'login'},
+        if (includeDirectSync)
+          {'type': 'button', 'label': '直接同步', 'action': 'directSync'},
+        {
+          'type': 'styledText',
+          'value': {'field': 'jwglxtStatusLabel'},
+        },
+      ],
     },
-  },
-};
+  };
+  if (onTick != null) page['onTick'] = onTick;
+  if (tickSeconds != null) page['tickSeconds'] = tickSeconds;
+  return {
+    'schemaVersion': 2,
+    'pages': {'auth': page},
+  };
+}
 
 ExternalPlugin _plugin({
   required Map<String, Object?> actions,
@@ -191,6 +198,10 @@ ExternalPlugin _plugin({
   bool includeLegacy = false,
   bool includeDirectSync = false,
   bool includeDataWrite = true,
+  String onLoad = 'refreshSources',
+  String afterLoginAction = 'fullSync',
+  String? onTick,
+  int? tickSeconds,
 }) => ExternalPlugin.fromJson(
   manifestSource: jsonEncode(_manifest(includeDataWrite: includeDataWrite)),
   flowsSource: jsonEncode(
@@ -200,6 +211,7 @@ ExternalPlugin _plugin({
       includeLogin: includeLogin,
       includeLegacy: includeLegacy,
       includeDirectSync: includeDirectSync,
+      afterLoginAction: afterLoginAction,
     ),
   ),
   viewsSource: jsonEncode(
@@ -207,6 +219,9 @@ ExternalPlugin _plugin({
       actions: actions,
       sourceSync: sourceSync,
       includeDirectSync: includeDirectSync,
+      onLoad: onLoad,
+      onTick: onTick,
+      tickSeconds: tickSeconds,
     ),
   ),
 );
@@ -651,7 +666,7 @@ void main() {
     expect(find.text('确认写回同步结果？'), findsNothing);
   });
 
-  testWidgets('非 sourceSync 通用动作维持每次写回确认，禁止隐式写入', (tester) async {
+  testWidgets('非 sourceSync 明确点击写回自动保存，不再重复确认', (tester) async {
     final plugin = _plugin(
       actions: {
         'refreshSources': 'refreshSources',
@@ -670,24 +685,201 @@ void main() {
     await _mountSyncPage(tester, state, plugin);
     await _waitReady(tester);
     await tester.tap(find.text('直接同步'));
+    await _waitUntil(tester, () => state.committedSourceIds.length == 1);
+    expect(find.text('确认写回同步结果？'), findsNothing);
+    expect(state.committedSourceIds, [_pluginId]);
+    expect(_pageWidget(tester).data['syncResultStatus'], 'success');
+  });
+
+  testWidgets('非 sourceSync onLoad 自动写回被拒绝，同名按钮点击可保存', (tester) async {
+    final plugin = _plugin(
+      actions: {'refreshSources': 'refreshSources', 'directSync': 'syncDirect'},
+      sourceSync: const {},
+      includeDirectSync: true,
+      onLoad: 'directSync',
+    );
+    final state = _SyncState();
+    addTearDown(state.dispose);
+    await _mountSyncPage(tester, state, plugin);
     await _waitUntil(
       tester,
-      () => find.text('确认写回同步结果？').evaluate().isNotEmpty,
+      () => _pageWidget(tester).data['syncResultStatus'] == 'failed',
     );
-    await tester.tap(find.text('取消'));
-    await _waitUntil(
-      tester,
-      () => _pageWidget(tester).data['syncResultStatus'] == 'cancelled',
-    );
+    final data = _pageWidget(tester).data;
+    expect(data['syncResultSummary'], contains('WRITEBACK_AUTOMATIC_DENIED'));
+    expect(state.previewSourceIds, isEmpty);
     expect(state.committedSourceIds, isEmpty);
+    expect(find.text('确认写回同步结果？'), findsNothing);
+
+    await tester.tap(find.text('直接同步'));
+    await _waitUntil(tester, () => state.committedSourceIds.length == 1);
+    expect(state.committedSourceIds, [_pluginId]);
+    expect(_pageWidget(tester).data['syncResultStatus'], 'success');
+    expect(find.text('确认写回同步结果？'), findsNothing);
+  });
+
+  testWidgets('非 sourceSync onTick 自动写回被拒绝，同名按钮点击可保存', (tester) async {
+    final plugin = _plugin(
+      actions: {'refreshSources': 'refreshSources', 'directSync': 'syncDirect'},
+      sourceSync: const {},
+      includeDirectSync: true,
+      onTick: 'directSync',
+      tickSeconds: 5,
+    );
+    final state = _SyncState();
+    addTearDown(state.dispose);
+    await _mountSyncPage(tester, state, plugin);
+    await _waitReady(tester);
+    await tester.pump(const Duration(seconds: 5));
+    await _waitUntil(
+      tester,
+      () => _pageWidget(tester).data['syncResultStatus'] == 'failed',
+    );
+    final data = _pageWidget(tester).data;
+    expect(data['syncResultSummary'], contains('WRITEBACK_AUTOMATIC_DENIED'));
+    expect(state.previewSourceIds, isEmpty);
+    expect(state.committedSourceIds, isEmpty);
+    expect(find.text('确认写回同步结果？'), findsNothing);
+
+    await tester.tap(find.text('直接同步'));
+    await _waitUntil(tester, () => state.committedSourceIds.length == 1);
+    expect(state.committedSourceIds, [_pluginId]);
+    expect(_pageWidget(tester).data['syncResultStatus'], 'success');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('sourceSync 绑定 onLoad 被拦截，同名显式点击仍可执行', (tester) async {
+    final plugin = _plugin(
+      actions: {'refreshSources': 'refreshSources', 'syncJwglxt': 'syncJwglxt'},
+      sourceSync: {
+        'fullSync': [
+          _entry('syncJwglxt', 'jwglxt', 'recommendedFull', label: '新教务'),
+        ],
+      },
+      onLoad: 'fullSync',
+    );
+    final state = _SyncState();
+    addTearDown(state.dispose);
+    await _mountSyncPage(tester, state, plugin);
+    await _waitUntil(
+      tester,
+      () => find.text('自动动作不允许写回').evaluate().isNotEmpty,
+    );
+    expect(state.previewSourceIds, isEmpty);
+    expect(state.committedSourceIds, isEmpty);
+    expect(_pageWidget(tester).data['sourceSyncResults'], isNull);
+
+    await tester.tap(find.text('完整同步'));
+    await _waitUntil(
+      tester,
+      () =>
+          state.committedSourceIds.length == 1 &&
+          (_pageWidget(tester).data['sourceSyncResults'] as List?)?.length == 1,
+    );
+    final data = _pageWidget(tester).data;
+    expect((data['sourceSyncResults'] as List).single['ok'], isTrue);
+    expect(state.committedSourceIds, [_pluginId]);
+    expect(find.text('确认写回同步结果？'), findsNothing);
+  });
+
+  testWidgets('其他成功动作后的 onLoad 刷新不会进入 sourceSync 写回组', (tester) async {
+    final plugin = _plugin(
+      actions: {
+        'refreshSources': 'refreshSources',
+        'directSync': 'syncDirect',
+        'syncJwglxt': 'syncJwglxt',
+      },
+      sourceSync: {
+        'fullSync': [
+          _entry('syncJwglxt', 'jwglxt', 'recommendedFull', label: '新教务'),
+        ],
+      },
+      includeDirectSync: true,
+      onLoad: 'fullSync',
+    );
+    final state = _SyncState();
+    addTearDown(state.dispose);
+    await _mountSyncPage(tester, state, plugin);
+    await _waitUntil(
+      tester,
+      () => find.text('自动动作不允许写回').evaluate().isNotEmpty,
+    );
+
+    await tester.tap(find.text('直接同步'));
+    await _waitUntil(tester, () => state.committedSourceIds.length == 1);
+    await _pumpFrames(tester, 10);
+    final data = _pageWidget(tester).data;
+    expect(data['syncResultStatus'], 'success');
+    expect(data['syncResultSummary'], startsWith('已写回：'));
+    expect(data['sourceSyncResults'], isNull);
+    expect(state.previewSourceIds, [_pluginId]);
+    expect(state.committedSourceIds, [_pluginId]);
+  });
+
+  testWidgets('其他成功动作后的 onLoad 普通写回不覆盖用户成功状态', (tester) async {
+    final plugin = _plugin(
+      actions: {
+        'refreshSources': 'refreshSources',
+        'directSync': 'syncDirect',
+        'autoWrite': 'syncDirect',
+      },
+      sourceSync: const {},
+      includeDirectSync: true,
+      onLoad: 'autoWrite',
+    );
+    final state = _SyncState();
+    addTearDown(state.dispose);
+    await _mountSyncPage(tester, state, plugin);
+    await _waitUntil(
+      tester,
+      () => _pageWidget(tester).data['syncResultStatus'] == 'failed',
+    );
+
     await tester.tap(find.text('直接同步'));
     await _waitUntil(
       tester,
-      () => find.text('确认写回同步结果？').evaluate().isNotEmpty,
+      () =>
+          state.committedSourceIds.length == 1 &&
+          _pageWidget(tester).data['syncResultStatus'] == 'success',
     );
-    await tester.tap(find.text('确认写回'));
-    await _waitUntil(tester, () => state.committedSourceIds.length == 1);
+    await _pumpFrames(tester, 10);
+    final data = _pageWidget(tester).data;
+    expect(data['syncResultStatus'], 'success');
+    expect(data['syncResultSummary'], startsWith('已写回：'));
+    expect(
+      data['syncResultSummary'],
+      isNot(contains('WRITEBACK_AUTOMATIC_DENIED')),
+    );
+    expect(state.previewSourceIds, [_pluginId]);
     expect(state.committedSourceIds, [_pluginId]);
+  });
+
+  testWidgets('非 sourceSync 自动后续动作写回被拒绝，不发生提交', (tester) async {
+    final plugin = _plugin(
+      actions: {
+        'refreshSources': 'refreshSources',
+        'directSync': 'syncDirect',
+        'login': 'login',
+      },
+      sourceSync: const {},
+      includeDirectSync: true,
+      includeLogin: true,
+      afterLoginAction: 'directSync',
+    );
+    final state = _SyncState();
+    addTearDown(state.dispose);
+    await _mountSyncPage(tester, state, plugin);
+    await _waitReady(tester);
+    await tester.tap(find.text('登录'));
+    await _waitUntil(
+      tester,
+      () => _pageWidget(tester).data['syncResultStatus'] == 'failed',
+    );
+    final data = _pageWidget(tester).data;
+    expect(data['autoChosen'], 'full');
+    expect(data['syncResultSummary'], contains('WRITEBACK_AUTOMATIC_DENIED'));
+    expect(state.committedSourceIds, isEmpty);
+    expect(find.text('确认写回同步结果？'), findsNothing);
   });
 
   testWidgets('缺少 data.write 授权时不自动提交且不标为成功', (tester) async {

@@ -7,6 +7,9 @@ import '../../ui/breakpoints.dart';
 import '../browser/link_opener.dart';
 import 'declarative_views.dart';
 
+/// 动作的真实触发来源；由宿主调用点决定，不从插件页面数据或 seed 读取。
+enum DeclarativeActionSource { user, onLoad, onTick, followUp }
+
 /// P1/P9 宿主声明式视图渲染器。v1 保持原有节点，v2 增加布局、总览指标、
 /// 进度、徽标、分段栏、折叠区与动作按钮；不执行任何插件脚本。
 class DeclarativePage extends StatefulWidget {
@@ -15,6 +18,7 @@ class DeclarativePage extends StatefulWidget {
     required this.definition,
     required this.data,
     this.onAction,
+    this.onActionWithSource,
     this.onSeededAction,
     this.onSeededActionChecked,
     this.onBeforeAction,
@@ -22,7 +26,13 @@ class DeclarativePage extends StatefulWidget {
 
   final PageDefinition definition;
   final Map<String, Object?> data;
+
+  /// 旧调用方的无来源动作回调。
   final void Function(String action)? onAction;
+
+  /// 带真实触发来源的动作回调；提供时优先于 [onAction]。
+  final void Function(String action, DeclarativeActionSource source)?
+  onActionWithSource;
 
   /// 对话框动作：携带字段输入值运行流程（如试算），完成后页面数据刷新。
   final Future<void> Function(String action, Map<String, Object?> seed)?
@@ -55,6 +65,25 @@ class _DeclarativePageState extends State<DeclarativePage> {
   );
   Timer? _tickTimer;
   bool _tickerEnabled = false;
+
+  bool get _hasActionHandler =>
+      widget.onAction != null || widget.onActionWithSource != null;
+
+  void _dispatchAction(
+    String action, [
+    DeclarativeActionSource source = DeclarativeActionSource.user,
+  ]) {
+    final withSource = widget.onActionWithSource;
+    if (withSource != null) {
+      withSource(action, source);
+    } else {
+      widget.onAction?.call(action);
+    }
+  }
+
+  void Function(String)? get _userActionHandler => _hasActionHandler
+      ? (action) => _dispatchAction(action, DeclarativeActionSource.user)
+      : null;
 
   TextEditingController _queryController(String key) =>
       _queryControllers.putIfAbsent(key, () => TextEditingController());
@@ -108,7 +137,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
     final seconds = widget.definition.tickSeconds;
     if (action == null || action.isEmpty || seconds == null) return;
     _tickTimer = Timer.periodic(Duration(seconds: seconds), (_) {
-      if (mounted) widget.onAction?.call(action);
+      if (mounted) _dispatchAction(action, DeclarativeActionSource.onTick);
     });
   }
 
@@ -117,7 +146,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
     if (action == null || action.isEmpty) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      widget.onAction?.call(action);
+      _dispatchAction(action, DeclarativeActionSource.onLoad);
     });
   }
 
@@ -154,10 +183,9 @@ class _DeclarativePageState extends State<DeclarativePage> {
                 fontSize: widget.definition.titleSize,
                 fontWeight: FontWeight.w700,
               ),
-        leading:
-            widget.definition.routes['back'] == null || widget.onAction == null
+        leading: widget.definition.routes['back'] == null || !_hasActionHandler
             ? null
-            : BackButton(onPressed: () => widget.onAction!('back')),
+            : BackButton(onPressed: () => _dispatchAction('back')),
         backgroundColor: appBarBackground,
         scrolledUnderElevation: 0,
         elevation: 0,
@@ -239,7 +267,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
         extraSeed: Map.unmodifiable(extraSeed),
         resolveText: (ref) => _resolve(ref, row),
         buildNode: _build,
-        onAction: widget.onAction,
+        onAction: _userActionHandler,
         onSeededAction: widget.onSeededAction,
         onSeededActionChecked: widget.onSeededActionChecked,
       ),
@@ -268,7 +296,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
     if (seeded != null) {
       await seeded(spec.action, seed);
     } else {
-      widget.onAction?.call(spec.action);
+      _dispatchAction(spec.action);
     }
   }
 
@@ -343,7 +371,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
         spec: spec,
         row: row,
         dataNotifier: _pageData,
-        onAction: widget.onAction,
+        onAction: _userActionHandler,
         onSeededAction: widget.onSeededAction,
         onSeededActionChecked: widget.onSeededActionChecked,
       ),
@@ -1431,7 +1459,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
           _openActionRowUrl(rawUrl, builtIn: node.target == 'builtIn');
           return;
         }
-        if (node.action.isNotEmpty) widget.onAction?.call(node.action);
+        if (node.action.isNotEmpty) _dispatchAction(node.action);
       }
 
       return InkWell(
@@ -1541,7 +1569,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
       }
       final canAct =
           node.action.isNotEmpty &&
-          (widget.onAction != null || widget.onSeededAction != null);
+          (_hasActionHandler || widget.onSeededAction != null);
       void onChanged(bool next) {
         final seed = <String, Object?>{
           for (final entry in node.seed.entries)
@@ -1554,7 +1582,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
         if (seeded != null) {
           unawaited(seeded(node.action, seed));
         } else {
-          widget.onAction?.call(node.action);
+          _dispatchAction(node.action);
         }
       }
 
@@ -2201,7 +2229,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
                     if (seeded != null) {
                       seeded(node.action, {node.seedField: value});
                     } else {
-                      widget.onAction?.call(node.action);
+                      _dispatchAction(node.action);
                     }
                   },
           ),
@@ -2220,9 +2248,9 @@ class _DeclarativePageState extends State<DeclarativePage> {
               };
               seeded(node.action, seedValues);
             }
-          : widget.onAction == null
+          : !_hasActionHandler
           ? null
-          : () => widget.onAction!(node.action);
+          : () => _dispatchAction(node.action);
       return InkWell(
         borderRadius: BorderRadius.circular(node.radius),
         onTap: onTap,
@@ -2243,7 +2271,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
           !_resolveBoolField(node.disabledField, row, fallback: false) &&
           !loading &&
           node.action.isNotEmpty &&
-          (widget.onAction != null || seeded != null);
+          (_hasActionHandler || seeded != null);
       final scheme = Theme.of(context).colorScheme;
       final color = _toneColor(context, node.tone, text: true);
       final outlined = node.tone == 'surface' || node.tone == 'neutral';
@@ -2276,8 +2304,8 @@ class _DeclarativePageState extends State<DeclarativePage> {
               seeded(node.action, seedValues);
             }
           : () {
-              if (widget.onAction != null) {
-                widget.onAction!(node.action);
+              if (_hasActionHandler) {
+                _dispatchAction(node.action);
               } else {
                 seeded?.call(node.action, const {});
               }

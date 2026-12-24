@@ -247,6 +247,7 @@ class PluginCatalogEntry {
 class PluginStoreService {
   PluginStoreService({
     required this.rootDirectory,
+    this.pluginStateDirectory,
     PluginSourceTransport? transport,
     this.hostVersion = '1.0.0',
   }) : _transport =
@@ -259,6 +260,9 @@ class PluginStoreService {
   }
 
   final Directory rootDirectory;
+
+  /// 宿主实际使用的 `plugin_state` 根目录；未显式提供时不推断、不清理。
+  final Directory? pluginStateDirectory;
   final String hostVersion;
   late final PluginConsentStore consentStore;
   final PluginSourceTransport _transport;
@@ -315,6 +319,7 @@ class PluginStoreService {
     _marketplace = PluginMarketplace(
       rootDirectory: _marketRoot,
       trustedPublishers: Set.unmodifiable(_trusted),
+      pluginStateDirectory: pluginStateDirectory,
       hostVersion: hostVersion,
     );
   }
@@ -352,25 +357,48 @@ class PluginStoreService {
   Future<void> setEnabled(String pluginId, bool enabled) async {
     await _serial(() async {
       await _marketplace!.setEnabled(pluginId, enabled);
-      if (!enabled) await _revokeConsent(pluginId);
+      await _retainCurrentConsent(pluginId);
       revision.value++;
     });
   }
 
   Future<void> uninstall(String pluginId, {bool purgeData = false}) async {
     await _serial(() async {
-      await _marketplace!.uninstall(pluginId, purgeData: purgeData);
+      try {
+        await _marketplace!.uninstall(pluginId, purgeData: purgeData);
+      } on MarketException catch (error) {
+        if (error.code == 'PLUGIN_DATA_PURGE_INCOMPLETE' ||
+            error.code == 'PLUGIN_UNINSTALL_INCOMPLETE') {
+          await _revokeConsent(pluginId);
+          revision.value++;
+        }
+        rethrow;
+      }
       await _revokeConsent(pluginId);
       revision.value++;
     });
   }
 
+  /// 宿主可见的待清理暂存目录；提交后清理失败时用于展示与重试。
+  Future<List<String>> pendingPurgePaths() =>
+      _serial(() async => _marketplace!.pendingPurgePaths());
+
+  /// 重试清理已提交卸载留下的隔离暂存目录；返回清理的插件目录数量。
+  Future<int> retryPendingPurge({String? pluginId}) =>
+      _serial(() async => _marketplace!.retryPendingPurge(pluginId: pluginId));
+
   Future<InstalledPlugin> rollback(String pluginId) => _serial(() async {
     final result = await _marketplace!.rollback(pluginId);
-    await _revokeConsent(pluginId);
+    await _retainCurrentConsent(pluginId);
     revision.value++;
     return result;
   });
+
+  /// 用户显式撤回该插件的全部运行授权，并通知宿主清理运行会话。
+  Future<void> revokeConsent(String pluginId) async {
+    await consentStore.revokePlugin(pluginId);
+    revision.value++;
+  }
 
   Future<ExternalPlugin> loadActive(String pluginId) =>
       _serial(() async => _marketplace!.loadActive(pluginId));
@@ -383,7 +411,22 @@ class PluginStoreService {
     try {
       await consentStore.revokePlugin(pluginId);
     } catch (_) {
-      // 授权记录清理失败不阻断停用或卸载；旧记录仍受版本与权限快照约束。
+      // 授权记录清理失败不阻断卸载；旧记录仍受发布者、来源与权限快照约束。
+    }
+  }
+
+  /// 按当前激活版本的完整范围收敛授权：同范围保留，范围变化清理旧记录。
+  Future<void> _retainCurrentConsent(String pluginId) async {
+    try {
+      final plugin = await _marketplace!.describeActive(pluginId);
+      await consentStore.retainAuthorizationFor(
+        pluginId: plugin.manifest.id,
+        publisherKeyId: plugin.publisherKeyId,
+        source: plugin.source,
+        permissions: plugin.manifest.permissions,
+      );
+    } catch (_) {
+      await _revokeConsent(pluginId);
     }
   }
 
@@ -510,6 +553,7 @@ class PluginStoreService {
     if (permissionsConfirmed) {
       await _rememberInstallConsent(candidate);
     }
+    await _retainCurrentConsent(candidate.package.pluginId);
     revision.value++;
     return result;
   });
@@ -552,6 +596,7 @@ class PluginStoreService {
       _marketplace = PluginMarketplace(
         rootDirectory: _marketRoot,
         trustedPublishers: Set.unmodifiable(_trusted),
+        pluginStateDirectory: pluginStateDirectory,
         hostVersion: hostVersion,
       );
     }

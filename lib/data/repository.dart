@@ -241,6 +241,14 @@ class Repository {
   void removeSource(String id) {
     _doc.sources.removeWhere((e) => e.id == id);
     invalidateIndex();
+    _doc.profilesBySource.remove(id);
+    _doc.planCourses.removeWhere((course) => course.sourceId == id);
+    _doc.planRequirements.removeWhere(
+      (requirement) => requirement.sourceId == id,
+    );
+    if (_doc.profile.sourceId == id) {
+      _doc.profile = const StudentProfile();
+    }
     // 连带清理该来源的课程与时段（成绩/考试保留，属于历史记录）。
     final removedCourseIds = _doc.courses
         .where((c) => c.provenance?.sourceId == id)

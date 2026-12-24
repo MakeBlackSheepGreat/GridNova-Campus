@@ -123,7 +123,6 @@ class PluginConsentStore {
 
   final Directory rootDirectory;
   final Map<String, PluginConsentRecord> _records = {};
-  final Map<String, Future<bool>> _pendingConsents = {};
   bool _loaded = false;
 
   File get _file => File(
@@ -220,62 +219,6 @@ class PluginConsentStore {
     }
   }
 
-  /// 查找已记录授权；没有记录时只弹一次明确确认，并发调用共享同一个确认结果。
-  Future<bool> ensureConsent({
-    required String pluginId,
-    String? publisherKeyId,
-    String? source,
-    required Iterable<PermissionRequest> permissions,
-    required Future<bool> Function() prompt,
-    required String kind,
-    String purpose = '',
-    String scope = '',
-  }) {
-    final fingerprint = pluginConsentFingerprint(
-      pluginId: pluginId,
-      publisherKeyId: publisherKeyId,
-      source: source,
-      permissions: permissions,
-      purpose: purpose,
-      scope: scope,
-    );
-    final pending = _pendingConsents[fingerprint];
-    if (pending != null) return pending;
-    final future = () async {
-      try {
-        final remembered = await hasConsent(
-          pluginId: pluginId,
-          publisherKeyId: publisherKeyId,
-          source: source,
-          permissions: permissions,
-          purpose: purpose,
-          scope: scope,
-        );
-        if (remembered) return true;
-        final approved = await prompt();
-        if (!approved) return false;
-        try {
-          await remember(
-            pluginId: pluginId,
-            publisherKeyId: publisherKeyId,
-            source: source,
-            permissions: permissions,
-            kind: kind,
-            purpose: purpose,
-            scope: scope,
-          );
-        } catch (_) {
-          // 持久化失败仍允许本次已确认动作，但下次会重新询问。
-        }
-        return true;
-      } finally {
-        _pendingConsents.remove(fingerprint);
-      }
-    }();
-    _pendingConsents[fingerprint] = future;
-    return future;
-  }
-
   /// 用户在安装/更新确认弹窗中已核对并同意当前权限与精确源。
   Future<bool> hasInstallConsent({
     required String pluginId,
@@ -327,7 +270,51 @@ class PluginConsentStore {
     );
   }
 
-  /// 撤回某插件的全部运行授权（停用、卸载或用户主动撤回时调用）。
+  /// 仅保留当前身份、发布者、来源与权限快照仍匹配的授权记录。
+  ///
+  /// 停用再启用或回滚到同范围版本时命中并复用原授权；权限、来源、发布者
+  /// 任一变化会清理旧范围记录，避免后续操作重新激活旧范围时绕过确认。
+  Future<void> retainAuthorizationFor({
+    required String pluginId,
+    String? publisherKeyId,
+    String? source,
+    required Iterable<PermissionRequest> permissions,
+  }) async {
+    _ensureLoaded();
+    final normalized = pluginId.trim();
+    final snapshot = canonicalPermissionRequests(permissions);
+    final keep = <String>{
+      pluginConsentFingerprint(
+        pluginId: normalized,
+        publisherKeyId: publisherKeyId,
+        source: source,
+        permissions: snapshot,
+      ),
+      pluginConsentFingerprint(
+        pluginId: normalized,
+        publisherKeyId: publisherKeyId,
+        source: source,
+        permissions: snapshot,
+        purpose: kPluginInstallConsentPurpose,
+      ),
+    };
+    final previous = Map<String, PluginConsentRecord>.of(_records);
+    _records.removeWhere(
+      (fingerprint, record) =>
+          record.pluginId == normalized && !keep.contains(fingerprint),
+    );
+    if (_records.length == previous.length) return;
+    try {
+      _save();
+    } catch (_) {
+      _records
+        ..clear()
+        ..addAll(previous);
+      rethrow;
+    }
+  }
+
+  /// 撤回某插件的全部运行授权（卸载或用户主动撤回时调用）。
   Future<void> revokePlugin(String pluginId) async {
     _ensureLoaded();
     final normalized = pluginId.trim();

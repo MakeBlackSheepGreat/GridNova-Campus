@@ -17,7 +17,7 @@ class BrowsingState {
     }
   }
 
-  /// 主导航贡献的稳定 id，例如 timetable / academics / hub / settings。
+  /// 主导航贡献的稳定 id，例如 timetable / settings。
   String? tabId;
   String gradeQuery = '';
   int segment = 0;

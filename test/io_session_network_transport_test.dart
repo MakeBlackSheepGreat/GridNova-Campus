@@ -276,4 +276,66 @@ void main() {
       callbackTransport.close();
     }
   });
+
+  test('持久 Cookie 判定统一使用指定时钟，临界过期按失效处理', () async {
+    const sessionKey = 'org.demo.clock#session';
+    final now = DateTime.utc(2020, 1, 1, 12);
+    final clocked = IoSessionNetworkTransport(
+      allowInsecureLoopback: true,
+      clock: () => now,
+    );
+    addTearDown(clocked.close);
+
+    PersistedSessionCookie cookie(DateTime expiresAt) => PersistedSessionCookie(
+      name: 'sid',
+      value: 'synthetic',
+      domain: 'school.example',
+      path: '/',
+      hostOnly: true,
+      secure: true,
+      expiresAt: expiresAt,
+    );
+
+    const origins = ['https://school.example'];
+    expect(
+      clocked.restorePersistentCookies(
+        sessionKey,
+        [cookie(now)],
+        allowedOrigins: origins,
+        now: now,
+      ),
+      0,
+    );
+    expect(
+      clocked.restorePersistentCookies(
+        sessionKey,
+        [cookie(now.add(const Duration(seconds: 1)))],
+        allowedOrigins: origins,
+        now: now,
+      ),
+      1,
+    );
+    expect(clocked.hasUnexpiredCookies(sessionKey), isTrue);
+    final exported = clocked.exportPersistentCookies(
+      sessionKey,
+      allowedOrigins: origins,
+    );
+    expect(exported, hasLength(1));
+    expect(exported.single.expiresAt, now.add(const Duration(seconds: 1)));
+    expect(
+      clocked.exportPersistentCookies(
+        sessionKey,
+        allowedOrigins: origins,
+        now: now.add(const Duration(seconds: 1)),
+      ),
+      isEmpty,
+    );
+    expect(
+      clocked.hasUnexpiredCookies(
+        sessionKey,
+        now: now.add(const Duration(seconds: 1)),
+      ),
+      isFalse,
+    );
+  });
 }

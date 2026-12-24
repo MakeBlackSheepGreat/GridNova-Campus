@@ -159,7 +159,7 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
     final store = _store;
     if (store == null) return;
     await _runThird(plugin.pluginId, () async {
-      await store.consentStore.revokePlugin(plugin.pluginId);
+      await store.revokeConsent(plugin.pluginId);
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,

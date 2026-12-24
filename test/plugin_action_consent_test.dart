@@ -154,7 +154,7 @@ Future<void> _pumpFrames(WidgetTester tester, [int frames = 8]) async {
 
 Future<void> _settleIo(WidgetTester tester) async {
   await tester.runAsync(
-    () => Future<void>.delayed(const Duration(milliseconds: 60)),
+    () => Future<void>.delayed(const Duration(milliseconds: 200)),
   );
   await _pumpFrames(tester, 10);
 }
@@ -712,5 +712,128 @@ void main() {
       ),
       isFalse,
     );
+  });
+
+  test('停用再启用与同范围回滚复用授权，显式撤回和卸载清除', () async {
+    final root = await Directory.systemTemp.createTemp(
+      'plugin_consent_lifecycle_',
+    );
+    addTearDown(() {
+      if (root.existsSync()) root.deleteSync(recursive: true);
+    });
+    final service = PluginStoreService(
+      rootDirectory: Directory('${root.path}${Platform.pathSeparator}host'),
+    );
+    addTearDown(service.close);
+
+    Future<bool> authorized(ExternalPlugin plugin) =>
+        service.consentStore.hasRuntimeAuthorization(
+          pluginId: _pluginId,
+          publisherKeyId: plugin.publisherKeyId,
+          source: plugin.source,
+          permissions: plugin.manifest.permissions,
+        );
+
+    final first = await _signedCandidate();
+    final key = first.$1;
+    await service.installOrUpdate(
+      first.$2,
+      userApproved: true,
+      permissionsConfirmed: true,
+    );
+    final initial = await service.loadActive(_pluginId);
+    expect(await authorized(initial), isTrue);
+
+    await service.setEnabled(_pluginId, false);
+    expect((await service.installed(_pluginId))!.enabled, isFalse);
+    expect(await authorized(initial), isTrue);
+    await service.setEnabled(_pluginId, true);
+    expect(await authorized(await service.loadActive(_pluginId)), isTrue);
+
+    final sameScope = await _signedCandidate(key: key, version: '0.1.1');
+    await service.installOrUpdate(
+      sameScope.$2,
+      userApproved: true,
+      permissionsConfirmed: false,
+    );
+    final updated = await service.loadActive(_pluginId);
+    expect(updated.manifest.version, '0.1.1');
+    expect(await authorized(updated), isTrue);
+    final rolled = await service.rollback(_pluginId);
+    expect(rolled.activeVersion, '0.1.0');
+    expect(await authorized(await service.loadActive(_pluginId)), isTrue);
+
+    await service.revokeConsent(_pluginId);
+    final revoked = await service.loadActive(_pluginId);
+    expect(await authorized(revoked), isFalse);
+
+    await service.consentStore.rememberInstallConsent(
+      pluginId: _pluginId,
+      publisherKeyId: revoked.publisherKeyId,
+      source: revoked.source,
+      permissions: revoked.manifest.permissions,
+    );
+    expect(await authorized(revoked), isTrue);
+    await service.uninstall(_pluginId);
+    expect(
+      await service.consentStore.hasRuntimeAuthorization(
+        pluginId: _pluginId,
+        publisherKeyId: revoked.publisherKeyId,
+        source: revoked.source,
+        permissions: revoked.manifest.permissions,
+      ),
+      isFalse,
+    );
+  });
+
+  test('恢复权限更大的旧版本前旧范围授权已失效，须重新授权', () async {
+    final root = await Directory.systemTemp.createTemp(
+      'plugin_consent_rollback_scope_',
+    );
+    addTearDown(() {
+      if (root.existsSync()) root.deleteSync(recursive: true);
+    });
+    final service = PluginStoreService(
+      rootDirectory: Directory('${root.path}${Platform.pathSeparator}host'),
+    );
+    addTearDown(service.close);
+
+    Future<bool> authorized(ExternalPlugin plugin) =>
+        service.consentStore.hasRuntimeAuthorization(
+          pluginId: _pluginId,
+          publisherKeyId: plugin.publisherKeyId,
+          source: plugin.source,
+          permissions: plugin.manifest.permissions,
+        );
+
+    const expanded = [
+      {
+        'capability': 'network.request',
+        'origins': ['https://school.example', 'https://extra.example'],
+      },
+      {'capability': 'data.write', 'origins': <Object?>[]},
+    ];
+    final expandedFirst = await _signedCandidate(permissions: expanded);
+    await service.installOrUpdate(
+      expandedFirst.$2,
+      userApproved: true,
+      permissionsConfirmed: true,
+    );
+    expect(await authorized(await service.loadActive(_pluginId)), isTrue);
+
+    final reduced = await _signedCandidate(
+      key: expandedFirst.$1,
+      version: '0.1.1',
+    );
+    await service.installOrUpdate(
+      reduced.$2,
+      userApproved: true,
+      permissionsConfirmed: true,
+    );
+    expect(await authorized(await service.loadActive(_pluginId)), isTrue);
+
+    final rolled = await service.rollback(_pluginId);
+    expect(rolled.activeVersion, '0.1.0');
+    expect(await authorized(await service.loadActive(_pluginId)), isFalse);
   });
 }

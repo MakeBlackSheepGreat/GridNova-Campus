@@ -524,7 +524,7 @@ void main() {
     expect(find.text('演示设置入口'), findsOneWidget);
     expect(find.text('v0.1.0 · 设置贡献插件'), findsOneWidget);
     expect(find.text('AI 助手（实验）'), findsOneWidget);
-    // 外部插件贡献 settings.entry 后，原生 swustLegacy 过渡设置分组自动避让。
+    // 默认底座不再渲染任何旧校本设置分组，外部设置贡献独立展示。
     expect(find.text('西南科技大学校本工具'), findsNothing);
     await tester.tap(find.text('演示设置入口'));
     await tester.pump();
@@ -813,6 +813,36 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('受管设置入口'), findsNothing);
     expect(find.text('已安装插件'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('默认市场为空时商店页不发起发现请求并保留离线导入入口', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final fixture = (await tester.runAsync(_fixtureUi))!;
+    addTearDown(fixture.dispose);
+    final state = _StoreState(fixture.service);
+    addTearDown(state.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: state,
+        child: MaterialApp(home: PluginStorePage(store: fixture.service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('尚未添加发现仓库'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, '导入压缩包'), findsOneWidget);
+    expect(find.text('添加发现仓库'), findsOneWidget);
+    expect(find.textContaining('启用的发现仓库均无法获取索引'), findsNothing);
+    await tester.tap(find.text('添加发现仓库'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AlertDialog, '添加发现仓库'), findsOneWidget);
+    expect(find.text('仓库名称'), findsOneWidget);
+    expect(find.text('catalog.json HTTPS 地址'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, '取消'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AlertDialog, '添加发现仓库'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }
