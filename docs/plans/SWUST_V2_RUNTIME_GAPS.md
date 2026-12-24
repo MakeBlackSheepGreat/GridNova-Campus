@@ -81,7 +81,7 @@
 | D-01 对话框组件 | 完成：`dialog` 节点（字段、确认/取消、种子变量运行动作、弹窗内刷新结果） | `test/declarative_components_test.dart` |
 | D-02 底部 sheet 组件 | 完成：`sheet` 节点 | 同上 |
 | D-04 月历组件 | 基础完成：`calendar` 节点（上下月、选中日、标记点）；日期点击动作与图例在 A5 细化 | 同上 |
-| D-10 外链打开动作 | 完成：`link` 节点（外部浏览器 + 失败提示） | 同上 |
+| D-10 外链打开动作 | 完成：`link`/`actionRow` 支持 `target: builtIn/external`（缺省 external），`builtIn` 走内置浏览器并保留失败提示 | 同上；2026-12-24 增补 |
 | D-20 成绩统计动作 | 完成：flow v2 `grade_stats`，数值与 v5.1.1 实测（3.37 / 80.3 / 3.29 / 36.0 / 32.0）一致 | `test/grade_metrics_test.dart` |
 | D-21 成绩分析动作 | 完成：flow v2 `grade_analysis`（五档 + 非数值 + 学期趋势列表） | `test/grade_metrics_test.dart` |
 | D-23 学分模型动作 | 完成：flow v2 `credit_summary`（37.0/54.0、必修 30.5、选修 6.5/10.5、在修 7.0、还差 17.0、68.5% 与 v5.1.1 实测一致） | `test/credit_exam_metrics_test.dart` |
@@ -109,5 +109,7 @@
 第 18 切片（A1/A3）：新增 `calendar_update_event`/`HostCalendarBridge.updateEvent` 与错误变量，更新时保留未提交字段；`assert` 支持空值、变量比较与自定义错误；弹窗返回结果、成功 Snackbar、集合行种子、`altWhen` 替代标签、`count_list`；集合 `hideWhenEmpty`；页面 `onTick` 按可见性启停并在重新可见时执行 `onLoad`；插件 0.1.29 完成考试复习校验/改期/空态/失效任务/范围持久化闭环；验收见 [v2-0.1.29-exam-review.md](../acceptance/v2-0.1.29-exam-review.md)。
 第 19 切片（A8 前置）：插件 0.1.30 恢复 CAS 密码登录到 JWGLXT 课表预览的声明式请求链，直接访问 CAS、显式桌面 UA，并区分密码错误与未跳回教务；新增可复现合成验证工具 `tool/verify_v2_scrape.dart`；当前网络无法到达 JWGLXT，真实账号验收留待校园网/aTrust，见 [v2-0.1.30-jwglxt-scrape.md](../acceptance/v2-0.1.30-jwglxt-scrape.md)。
 第 20 切片（A8 新版教务只读接口）：浏览器盘点 jw-base 的 6 组 19 个菜单服务与框架路由；`parse_table` 新增 `tableIndex`，可解析同一选择器下的多张 HTML 表；插件 0.1.31 增加教学评价计数/列表、学生选课开放状态、学业情况/培养方案三表、直接登录实验流程和官方入口；验收见 [jw-base-0.1.31-services.md](../acceptance/jw-base-0.1.31-services.md)。
+
+第 21 切片（A8 插件 0.1.32）：主仓并行补齐声明式 `link`/`actionRow` 的显式 `target`（`builtIn`/`external`，缺省 `external`）与内置浏览器打开路径（协议见 `docs/PLUGIN_SDK.md`）；插件 0.1.32 清理旧空壳页/重复设置入口，全部 http(s) 跳转收口综合页分组并使用 `target: builtIn`，保留新版教务原生只读查询；短信登录改为单流程（仅手机号/动态码，服务列表接口证明已认证，凭据不落存储/输出/trace），登录后仅轻量/全量两种真实只读同步预览；合成回归与 `tool/plugin_sdk.dart validate` 通过，发布者签名后 `tool/plugin_sdk.dart verify` 通过（keyId=ed25519:c152c23e418c28d8，digest=5e0efbb2d18d7c82302ba46126cf285d01a4c3ba7b2bf278f488a0cf981bbd5a），离线 zip 已补齐四项；模拟器 `emulator-5554`（AVD `gridnova_api36`，debug 包 `cn.gridnova.campus.debug`）覆盖安装并经商店导入 0.1.32，冷启设置仅见「登录与同步」，综合页教学评价由系统 WebView `133.0.6943.137` 在前台 `MainActivity` 内显示官网统一认证及后退/前进/刷新，短信登录到达手机号单输入框（未填手机号、未发码，真实认证未验证）；关闭及更新刷新修复仅按 `test/browser_link_policy_test.dart`、`test/plugin_store_ui_test.dart` 既有测试证据记录，未单独模拟器复测；验收见 [v2-0.1.32.md](../acceptance/v2-0.1.32.md)。D-32 跨重启 Cookie 会话、D-35 同步任务/进度、D-36 多数据集写回、D-37 培养方案 PDF 仍缺：同步只做页面预览且全量未含历史学期课表枚举/学籍/培养方案 PDF；官方图形验证码/交互验证仅引导综合页内置浏览器手动完成，不做会话提取。
 
 其余 D-11、D-26、D-30..D-42 仍待实现，按第 6 节顺序推进；D-05（通用卡片族）、D-06、D-07、D-08、D-09、D-23 已完成主要能力。

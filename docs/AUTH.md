@@ -1,7 +1,8 @@
 # 统一身份认证接入说明
 
-> 本文记录西南科技大学统一身份认证（金智 CAS / authserver）的实测协议。
-> 这是整个项目的**认证基石**：学校四套教务系统都没有独立账号密码，全部走这里。
+> 本文记录西南科技大学统一身份认证（金智 CAS / authserver）的实测协议，属于历史上的原生实现资料。
+> 校内认证实现已按 [P10 外置清单](plans/P10-inventory.md) 迁出主干，归档在统一插件仓库 `sources/swust-auth/`；本文不再对应当前 `lib/` 实现。
+> 学校四套教务系统都没有独立账号密码，全部走这里。
 
 ---
 
@@ -135,7 +136,7 @@ GET /authserver/logout
 ### 5. 账号密码通道（备用）
 
 页面里仍保留 `lm=usernameLogin` + `username` + `password` + `captcha`。
-有些账号可能仍可用密码登录，本项目的 [`UnifiedAuthService.loginWithPassword`](../lib/auth/unified_auth.dart)
+有些账号可能仍可用密码登录，历史实现中的 `UnifiedAuthService.loginWithPassword`
 保留了这条路径，但**主路径是短信**。
 
 ---

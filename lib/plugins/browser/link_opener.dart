@@ -1,4 +1,5 @@
-/// 统一链接打开策略：默认内置浏览器，用户可设为外部；单链接可声明优先内置。
+/// 统一链接打开策略：默认内置浏览器，用户可设为外部；单链接可声明优先内置
+/// 或显式指定目标浏览器。
 library;
 
 import 'package:flutter/material.dart';
@@ -29,14 +30,16 @@ abstract final class BrowserLinkLauncher {
     BuildContext context,
     Uri uri, {
     bool preferBuiltIn = false,
+    LinkOpenTarget? target,
   }) async {
     if (_isHttp(uri)) {
-      final mode = context.read<AppState>().browserOpenMode;
-      if (resolveLinkOpenTarget(
-            userPreference: mode,
+      final resolved =
+          target ??
+          resolveLinkOpenTarget(
+            userPreference: context.read<AppState>().browserOpenMode,
             preferBuiltIn: preferBuiltIn,
-          ) ==
-          LinkOpenTarget.builtIn) {
+          );
+      if (resolved == LinkOpenTarget.builtIn) {
         await Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => InAppBrowserPage(initialUri: uri),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../ui/breakpoints.dart';
+import '../browser/link_opener.dart';
 import 'declarative_views.dart';
 
 /// P1/P9 宿主声明式视图渲染器。v1 保持原有节点，v2 增加布局、总览指标、
@@ -278,7 +279,11 @@ class _DeclarativePageState extends State<DeclarativePage> {
     );
   }
 
-  Future<void> _openLink(String rawUrl, {bool reportFailure = true}) async {
+  Future<void> _openLink(
+    String rawUrl, {
+    bool reportFailure = true,
+    bool builtIn = false,
+  }) async {
     final uri = Uri.tryParse(rawUrl.trim());
     if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
       if (reportFailure && mounted) {
@@ -288,12 +293,11 @@ class _DeclarativePageState extends State<DeclarativePage> {
       }
       return;
     }
-    var ok = false;
-    try {
-      ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (_) {
-      ok = false;
-    }
+    final ok = await BrowserLinkLauncher.open(
+      context,
+      uri,
+      target: builtIn ? LinkOpenTarget.builtIn : LinkOpenTarget.external,
+    );
     if (!ok && reportFailure && mounted) {
       ScaffoldMessenger.maybeOf(
         context,
@@ -568,7 +572,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
     );
   }
 
-  Future<void> _openActionRowUrl(String rawUrl) async {
+  Future<void> _openActionRowUrl(String rawUrl, {bool builtIn = false}) async {
     final url = rawUrl.trim();
     final uri = Uri.tryParse(url);
     final isTel = uri?.scheme == 'tel';
@@ -578,15 +582,18 @@ class _DeclarativePageState extends State<DeclarativePage> {
       return;
     }
     var ok = false;
-    try {
-      ok = await launchUrl(
+    if (isTel) {
+      try {
+        ok = await launchUrl(uri, mode: LaunchMode.platformDefault);
+      } catch (_) {
+        ok = false;
+      }
+    } else {
+      ok = await BrowserLinkLauncher.open(
+        context,
         uri,
-        mode: isTel
-            ? LaunchMode.platformDefault
-            : LaunchMode.externalApplication,
+        target: builtIn ? LinkOpenTarget.builtIn : LinkOpenTarget.external,
       );
-    } catch (_) {
-      ok = false;
     }
     if (!ok) _showActionRowFailure(url, isTel, error: false);
   }
@@ -1281,7 +1288,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
       void onTap() {
         final rawUrl = node.url == null ? '' : _resolve(node.url!, row).trim();
         if (rawUrl.isNotEmpty) {
-          _openActionRowUrl(rawUrl);
+          _openActionRowUrl(rawUrl, builtIn: node.target == 'builtIn');
           return;
         }
         if (node.action.isNotEmpty) widget.onAction?.call(node.action);
@@ -1393,6 +1400,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
           onTap: () => _openLink(
             _resolve(node.url, row),
             reportFailure: node.reportFailure,
+            builtIn: node.target == 'builtIn',
           ),
           child: Container(
             padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
@@ -1448,6 +1456,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
           onPressed: () => _openLink(
             _resolve(node.url, row),
             reportFailure: node.reportFailure,
+            builtIn: node.target == 'builtIn',
           ),
           icon: const Icon(Icons.open_in_new_rounded, size: 16),
           label: Text(_resolve(node.label, row)),

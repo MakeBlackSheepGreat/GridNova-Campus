@@ -9,6 +9,7 @@ import 'package:gridnova_campus/plugins/runtime/external_plugin.dart';
 import 'package:gridnova_campus/plugins/sdk/plugin_package.dart';
 import 'package:gridnova_campus/plugins/sdk/plugin_signing.dart';
 import 'package:gridnova_campus/plugins/sdk/plugin_source.dart';
+import 'package:gridnova_campus/ui/declarative_plugin_run_page.dart';
 import 'package:gridnova_campus/ui/plugin_manager_page.dart';
 import 'package:gridnova_campus/ui/external_plugin_page.dart';
 import 'package:gridnova_campus/ui/home_page.dart';
@@ -25,8 +26,11 @@ Map<String, Object?> _fixture(String name) =>
 
 /// 只验证界面状态机；真实下载/验签/持久化由 plugin_store_service_test 覆盖。
 class _FakeStore extends PluginStoreService {
-  _FakeStore(this.prepared) : super(rootDirectory: Directory.systemTemp);
+  _FakeStore(this.prepared, {Map<String, ResolvedPluginCandidate>? candidates})
+    : candidates = {...?candidates, prepared.package.pluginId: prepared},
+      super(rootDirectory: Directory.systemTemp);
   final ResolvedPluginCandidate prepared;
+  final Map<String, ResolvedPluginCandidate> candidates;
   final Map<String, InstalledPlugin> items = {};
   final Set<String> trusted = {};
 
@@ -44,7 +48,17 @@ class _FakeStore extends PluginStoreService {
 
   @override
   Future<ExternalPlugin> describeInstalled(String pluginId) async =>
-      prepared.package.toExternalPlugin();
+      candidates[pluginId]!.package.toExternalPlugin();
+
+  @override
+  Future<ExternalPlugin> loadActive(String pluginId) async {
+    final item = items[pluginId];
+    final candidate = candidates[pluginId];
+    if (item == null || !item.enabled || candidate == null) {
+      throw const MarketException('PLUGIN_UNAVAILABLE', '插件不可用');
+    }
+    return candidate.package.toExternalPlugin();
+  }
 
   @override
   Future<List<InstalledPlugin>> listInstalled() async {
@@ -75,6 +89,7 @@ class _FakeStore extends PluginStoreService {
       source: candidate.source.canonical,
     );
     items[id] = next;
+    revision.value++;
     return next;
   }
 
@@ -95,6 +110,7 @@ class _FakeStore extends PluginStoreService {
   @override
   Future<void> uninstall(String pluginId, {bool purgeData = false}) async {
     items.remove(pluginId);
+    revision.value++;
   }
 
   @override
@@ -112,6 +128,7 @@ class _FakeStore extends PluginStoreService {
       source: e.source,
     );
     items[pluginId] = next;
+    revision.value++;
     return next;
   }
 }
@@ -216,6 +233,34 @@ Future<void> _waitForText(WidgetTester tester, String text) async {
   }
 }
 
+Future<ResolvedPluginCandidate> _signedCandidate(
+  Map<String, Object?> manifest,
+) async {
+  final key = await PublisherKeyPair.generate();
+  final package = PluginPackage.fromSources(
+    manifest: manifest,
+    flows: _fixture('flows.json'),
+    views: _fixture('views.json'),
+  );
+  final signature = await key.sign(package);
+  return ResolvedPluginCandidate(
+    source: const PluginSourceRef(
+      provider: PluginSourceProvider.github,
+      owner: 'demo',
+      repo: 'plugins',
+    ),
+    descriptorUri: Uri.parse(
+      'https://raw.githubusercontent.com/demo/plugins/main/publisher.json',
+    ),
+    artifactUri: Uri.parse(
+      'https://raw.githubusercontent.com/demo/plugins/main/plugin.gnplugin',
+    ),
+    package: package,
+    signature: signature,
+    publisher: PublisherDescriptor.fromKey(key.publicKey),
+  );
+}
+
 void main() {
   testWidgets('商店页下载验签后弹出确认，取消不安装，确认后显示已安装', (tester) async {
     tester.view.physicalSize = const Size(1080, 7200);
@@ -316,7 +361,7 @@ void main() {
     expect(await fixture.service.listInstalled(), isEmpty);
   });
 
-  testWidgets('设置页动态展示已安装外部插件入口，安装/启用后界面可见变化', (tester) async {
+  testWidgets('旧式外部插件不在设置页自动生成入口，宿主原设置入口保留', (tester) async {
     tester.view.physicalSize = const Size(1080, 8000);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -335,9 +380,11 @@ void main() {
       ),
     );
     await _waitForText(tester, '已安装插件');
-    expect(find.text('已安装插件'), findsOneWidget);
-    expect(find.text('演示商店插件'), findsOneWidget);
-    expect(find.textContaining('点按运行同步'), findsOneWidget);
+    expect(find.text('已安装插件'), findsNothing);
+    expect(find.text('演示商店插件'), findsNothing);
+    expect(find.textContaining('点按运行同步'), findsNothing);
+    expect(find.textContaining('点按打开插件页面'), findsNothing);
+    expect(find.text('AI 助手（实验）'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -475,12 +522,296 @@ void main() {
     await _waitForText(tester, '演示设置入口');
     expect(find.text('演示设置入口'), findsOneWidget);
     expect(find.text('v0.1.0 · 设置贡献插件'), findsOneWidget);
+    expect(find.text('AI 助手（实验）'), findsOneWidget);
     // 外部插件贡献 settings.entry 后，原生 swustLegacy 过渡设置分组自动避让。
     expect(find.text('西南科技大学校本工具'), findsNothing);
     await tester.tap(find.text('演示设置入口'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.byType(ExternalPluginPage), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('已安装插件组只渲染显式 settings.entry，旧插件仍可在插件管理中打开和管理', (tester) async {
+    tester.view.physicalSize = const Size(1080, 7000);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final candidates = (await tester.runAsync(() async {
+      final sync = await _signedCandidate({
+        ..._fixture('manifest.json'),
+        'schemaVersion': 1,
+        'id': 'org.demo.legacy-sync',
+        'name': '旧版实验同步',
+        'version': '0.1.0',
+        'contributes': [
+          {
+            'slot': 'source.adapter',
+            'flow': 'loginAndFetch',
+            'view': 'timetable',
+          },
+        ],
+      });
+      final page = await _signedCandidate({
+        ..._fixture('manifest.json'),
+        'schemaVersion': 1,
+        'id': 'org.demo.legacy-assistant',
+        'name': '旧版助手',
+        'version': '0.1.0',
+        'contributes': [
+          {'slot': 'ui.page', 'flow': 'loginAndFetch', 'view': 'timetable'},
+        ],
+      });
+      final explicit = await _signedCandidate({
+        ..._fixture('manifest.json'),
+        'schemaVersion': 2,
+        'id': 'org.demo.new-settings',
+        'name': '新版设置插件',
+        'version': '0.1.0',
+        'hostRange': '>=1.0.0 <2.0.0',
+        'features': <Object?>[],
+        'contributes': [
+          {
+            'slot': 'settings.entry',
+            'flow': 'loginAndFetch',
+            'view': 'timetable',
+            'id': 'login-sync',
+            'label': '登录与同步',
+            'icon': 'sync',
+            'order': 10,
+          },
+        ],
+      });
+      return [sync, page, explicit];
+    }))!;
+    final store = _FakeStore(
+      candidates.first,
+      candidates: {for (final c in candidates) c.package.pluginId: c},
+    );
+    addTearDown(store.close);
+    for (final candidate in candidates) {
+      await store.installOrUpdate(candidate, userApproved: true);
+    }
+    final state = _StoreState(store);
+    addTearDown(state.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: state,
+        child: const MaterialApp(home: Scaffold(body: SettingsPage())),
+      ),
+    );
+    await _waitForText(tester, '登录与同步');
+    expect(find.text('已安装插件'), findsOneWidget);
+    expect(find.text('登录与同步'), findsOneWidget);
+    expect(find.text('旧版实验同步'), findsNothing);
+    expect(find.text('旧版助手'), findsNothing);
+    expect(find.text('新版设置插件'), findsNothing);
+    expect(find.textContaining('点按运行同步'), findsNothing);
+    expect(find.textContaining('点按打开插件页面'), findsNothing);
+    expect(find.text('AI 助手（实验）'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: state,
+        child: MaterialApp(home: PluginManagerPage(store: store)),
+      ),
+    );
+    await _waitForText(tester, '第三方插件 · 3');
+    expect(find.text('第三方插件 · 3'), findsOneWidget);
+    expect(find.text('旧版实验同步'), findsOneWidget);
+    expect(find.text('旧版助手'), findsOneWidget);
+    expect(find.text('运行同步'), findsOneWidget);
+    expect(find.text('打开'), findsOneWidget);
+    expect(find.text('卸载'), findsNWidgets(3));
+    await tester.tap(find.text('打开'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(ExternalPluginPage), findsOneWidget);
+    Navigator.of(tester.element(find.byType(ExternalPluginPage))).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('运行同步'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(DeclarativePluginRunPage), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('插件管理操作按钮在窄屏换行且不溢出', (tester) async {
+    tester.view.physicalSize = const Size(360, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final candidate = (await tester.runAsync(
+      () => _signedCandidate({
+        ..._fixture('manifest.json'),
+        'schemaVersion': 2,
+        'id': 'org.demo.wide-actions',
+        'name': '窄屏操作插件',
+        'version': '0.2.0',
+        'hostRange': '>=1.0.0 <2.0.0',
+        'features': ['同步', '页面'],
+        'contributes': [
+          {
+            'slot': 'source.adapter',
+            'flow': 'loginAndFetch',
+            'view': 'timetable',
+          },
+          {'slot': 'ui.page', 'flow': 'loginAndFetch', 'view': 'timetable'},
+        ],
+      }),
+    ))!;
+    final store = _FakeStore(candidate);
+    addTearDown(store.close);
+    store.items[candidate.package.pluginId] = InstalledPlugin(
+      pluginId: candidate.package.pluginId,
+      activeVersion: '0.2.0',
+      enabled: true,
+      versions: const ['0.1.0', '0.2.0'],
+      previousVersion: '0.1.0',
+      source: candidate.source.canonical,
+    );
+    await tester.pumpWidget(MaterialApp(home: PluginManagerPage(store: store)));
+    await _waitForText(tester, '第三方插件 · 1');
+    expect(find.text('打开'), findsOneWidget);
+    expect(find.text('运行同步'), findsOneWidget);
+    expect(find.text('回滚到 0.1.0'), findsOneWidget);
+    expect(find.text('卸载'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('设置页监听插件商店更新并即时刷新版本与显式设置贡献', (tester) async {
+    tester.view.physicalSize = const Size(1080, 5000);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final candidates = (await tester.runAsync(() async {
+      final oldPlugin = await _signedCandidate({
+        ..._fixture('manifest.json'),
+        'schemaVersion': 2,
+        'id': 'org.demo.updating',
+        'name': '教务插件',
+        'version': '0.1.31',
+        'hostRange': '>=1.0.0 <2.0.0',
+        'features': <Object?>[],
+        'contributes': [
+          {
+            'slot': 'settings.entry',
+            'flow': 'loginAndFetch',
+            'view': 'timetable',
+            'id': 'login-sync',
+            'label': '旧版登录入口',
+            'icon': 'sync',
+            'order': 10,
+          },
+        ],
+      });
+      final updatedPlugin = await _signedCandidate({
+        ..._fixture('manifest.json'),
+        'schemaVersion': 2,
+        'id': 'org.demo.updating',
+        'name': '教务插件',
+        'version': '0.1.32',
+        'hostRange': '>=1.0.0 <2.0.0',
+        'features': <Object?>[],
+        'contributes': [
+          {
+            'slot': 'settings.entry',
+            'flow': 'loginAndFetch',
+            'view': 'timetable',
+            'id': 'login-sync',
+            'label': '新版登录与同步',
+            'icon': 'sync',
+            'order': 10,
+          },
+        ],
+      });
+      return [oldPlugin, updatedPlugin];
+    }))!;
+    final store = _FakeStore(candidates.first);
+    addTearDown(store.close);
+    await store.installOrUpdate(candidates.first, userApproved: true);
+    final state = _StoreState(store);
+    addTearDown(state.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: state,
+        child: const MaterialApp(home: Scaffold(body: SettingsPage())),
+      ),
+    );
+    await _waitForText(tester, '旧版登录入口');
+    expect(find.text('旧版登录入口'), findsOneWidget);
+    expect(find.text('v0.1.31 · 教务插件'), findsOneWidget);
+
+    final updated = candidates.last;
+    store.candidates[updated.package.pluginId] = updated;
+    await store.installOrUpdate(updated, userApproved: true);
+    await _waitForText(tester, '新版登录与同步');
+    expect(find.text('旧版登录入口'), findsNothing);
+    expect(find.text('新版登录与同步'), findsOneWidget);
+    expect(find.text('v0.1.31 · 教务插件'), findsNothing);
+    expect(find.text('v0.1.32 · 教务插件'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('从插件管理返回设置后显式贡献及时刷新', (tester) async {
+    tester.view.physicalSize = const Size(1080, 6000);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final candidate = (await tester.runAsync(
+      () => _signedCandidate({
+        ..._fixture('manifest.json'),
+        'schemaVersion': 2,
+        'id': 'org.demo.manage',
+        'name': '管理刷新插件',
+        'version': '0.1.32',
+        'hostRange': '>=1.0.0 <2.0.0',
+        'features': <Object?>[],
+        'contributes': [
+          {
+            'slot': 'settings.entry',
+            'flow': 'loginAndFetch',
+            'view': 'timetable',
+            'id': 'managed-entry',
+            'label': '受管设置入口',
+            'icon': 'sync',
+            'order': 10,
+          },
+        ],
+      }),
+    ))!;
+    final store = _FakeStore(candidate);
+    addTearDown(store.close);
+    await store.installOrUpdate(candidate, userApproved: true);
+    final state = _StoreState(store);
+    addTearDown(state.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: state,
+        child: const MaterialApp(home: Scaffold(body: SettingsPage())),
+      ),
+    );
+    await _waitForText(tester, '受管设置入口');
+    expect(find.text('受管设置入口'), findsOneWidget);
+    await tester.tap(find.text('插件管理'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(PluginManagerPage), findsOneWidget);
+    await _waitForText(tester, '第三方插件 · 1');
+    final managerCard = find.ancestor(
+      of: find.text('org.demo.manage'),
+      matching: find.byType(Card),
+    );
+    await tester.tap(
+      find.descendant(of: managerCard, matching: find.byType(SwitchListTile)),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect((await store.listInstalled()).single.enabled, isFalse);
+
+    Navigator.of(tester.element(find.byType(PluginManagerPage))).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('受管设置入口'), findsNothing);
+    expect(find.text('已安装插件'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

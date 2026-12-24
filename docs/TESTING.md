@@ -1,17 +1,16 @@
 # 测试体系
 
-五条腿并行，全部通过才允许构建。
+CI 的核心质量门并行执行，四项全部通过后由 `test` 聚合放行平台构建；Android 模拟器运行时测试按需触发，不阻塞发版。
 
 | Job | 跑什么 | 为什么单独一条腿 |
 |---|---|---|
 | `analyze` | `flutter analyze` + 凭证扫描 | 最快，先挂先停 |
-| `flutter-test` | Dart VM 单测，4 分片 | 298 个用例，串行太慢 |
+| `flutter-test` | Dart VM 单元/组件测试，4 分片 | 全量用例串行太慢 |
 | `dart-package` | 格式、依赖树、新鲜度 | 包本身的健康，和代码对不对无关 |
 | `android-jvm` | `gradlew testDebugUnitTest` | Kotlin 侧纯逻辑，Dart 测不到 |
-| `replay` | 拿真实抓取快照喂解析器 | 教务系统改版时这里最先红 |
-| `runtime` | Android 模拟器上真跑界面（**按需触发**） | 渲染问题只有真跑才暴露 |
+| `runtime` | Android 模拟器上运行集成测试（**按需触发**） | 渲染问题只有真跑才暴露 |
 
-最后 `test` 聚合，下游六个平台构建只要 `needs: test`。
+最后 `test` 聚合，下游平台构建只要 `needs: test`。
 
 ## 运行时那条腿为什么按需跑
 
@@ -50,10 +49,10 @@ flutter test --total-shards 4 --shard-index 0   # 依次 0..3
 
 ```bash
 # 静态分析
-flutter analyze
+flutter analyze --no-pub
 
-# 分片单测（本地串行跑完即可）
-flutter test
+# 单元/组件测试（本地串行跑完即可）
+flutter test --no-pub
 
 # 格式门
 dart format --output=none --set-exit-if-changed lib test integration_test
@@ -61,9 +60,6 @@ dart format --output=none --set-exit-if-changed lib test integration_test
 # Android JVM 单测
 cd android && ./gradlew :app:testDebugUnitTest \
   -x compileFlutterBuildDebug -x compileFlutterBuildRelease
-
-# 记忆回放
-flutter test test/aexp_test.dart test/calendar_test.dart test/parser_test.dart
 
 # 运行时（真机或模拟器）
 pwsh -File tool/android_acceptance.ps1 -Device <专用测试设备序列号>
@@ -75,13 +71,11 @@ pwsh -File tool/android_acceptance.ps1 -Device <专用测试设备序列号>
 
 ### `-x compileFlutterBuildDebug`
 
-Android JVM 单测只需要 Kotlin 类，不需要把 Flutter 那一坨（含 llama.cpp
-的 native 构建）编一遍。不跳过的话要白等十几分钟，还会和其它任务抢
-本地模型推理依赖已移除，不再需要清理 llamadart 构建缓存。
+Android JVM 单测只需要 Kotlin 类，不需要重新打包 Flutter 产物。跳过 Flutter 构建可以避免重复编译和争用构建目录。
 
 ### `pumpAndSettle` 在运行时测试里不得用
 
-主页有持续的玻璃光斑和 AI 球动画，永远等不到「静止」。
+主页有持续动画，永远等不到「静止」。
 `pumpAndSettle` 会一路等到超时——第一版每个用例卡满 3 分钟然后失败。
 
 改用固定推帧：
@@ -115,16 +109,3 @@ await tester.runAsync(() => state.init());
 
 「MCP 服务」入口在设置页「AI 工具」下面，一屏放不下。
 断言前先 `drag` 几次，看到再断言。
-
-## 模型为什么不在 CI 里跑
-
-`integration_test/llm_inference_test.dart` 需要本地下载 468MB 的
-Qwen2.5 模型，不适合每次 CI 都下。
-
-那条链路按需手动跑：
-
-```bash
-flutter test integration_test/llm_inference_test.dart -d <设备>
-```
-
-前提是先在应用里下载好模型。

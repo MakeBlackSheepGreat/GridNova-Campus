@@ -1,8 +1,36 @@
+// ignore_for_file: depend_on_referenced_packages
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gridnova_campus/plugins/browser/in_app_browser_page.dart';
 import 'package:gridnova_campus/plugins/runtime/declarative_page.dart';
 import 'package:gridnova_campus/plugins/runtime/declarative_views.dart';
 import 'package:gridnova_campus/plugins/runtime/plugin_manifest.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:url_launcher_platform_interface/link.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+
+class _FakeUrlLauncher extends UrlLauncherPlatform
+    with MockPlatformInterfaceMixin {
+  final List<(String, PreferredLaunchMode)> launches = [];
+
+  @override
+  LinkDelegate? get linkDelegate => null;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    launches.add((url, options.mode));
+    return false;
+  }
+}
+
+_FakeUrlLauncher _installFakeUrlLauncher() {
+  final original = UrlLauncherPlatform.instance;
+  final fake = _FakeUrlLauncher();
+  UrlLauncherPlatform.instance = fake;
+  addTearDown(() => UrlLauncherPlatform.instance = original);
+  return fake;
+}
 
 Map<String, Object?> _doc(Map<String, Object?> root) => {
   'schemaVersion': 2,
@@ -126,5 +154,170 @@ void main() {
       'url': 'ftp://example.com',
     });
     expect(() => DeclarativeViews.parse(doc), throwsA(isA<PluginFailure>()));
+  });
+
+  test('v2 actionRow/link 校验并解析 target', () {
+    final actionRow =
+        DeclarativeViews.parse(
+              _doc({
+                'type': 'actionRow',
+                'label': '登录',
+                'url': 'https://example.com/login',
+                'target': 'builtIn',
+              }),
+            ).page('home')!.root
+            as V2ActionRowSpec;
+    expect(actionRow.target, 'builtIn');
+
+    final link =
+        DeclarativeViews.parse(
+              _doc({
+                'type': 'link',
+                'label': '登录',
+                'url': 'https://example.com/login',
+                'target': 'builtIn',
+              }),
+            ).page('home')!.root
+            as V2LinkSpec;
+    expect(link.target, 'builtIn');
+
+    for (final type in ['actionRow', 'link']) {
+      final badTarget = _doc({
+        'type': type,
+        'label': '坏目标',
+        'url': 'https://example.com',
+        'target': 'chrome',
+      });
+      expect(
+        () => DeclarativeViews.parse(badTarget),
+        throwsA(isA<PluginFailure>()),
+      );
+    }
+  });
+
+  testWidgets('v2 actionRow 默认仍走外部浏览器', (tester) async {
+    final launcher = _installFakeUrlLauncher();
+    final page = DeclarativeViews.parse(
+      _doc({
+        'type': 'actionRow',
+        'label': '默认外链',
+        'url': 'https://example.com/notice',
+      }),
+    ).page('home')!;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeclarativePage(definition: page, data: const {}),
+      ),
+    );
+    await tester.tap(find.text('默认外链'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(InAppBrowserPage), findsNothing);
+    expect(launcher.launches, [
+      ('https://example.com/notice', PreferredLaunchMode.externalApplication),
+    ]);
+    expect(
+      find.textContaining('打不开浏览器，链接：https://example.com/notice'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('v2 actionRow target=builtIn 在内置浏览器打开', (tester) async {
+    final launcher = _installFakeUrlLauncher();
+    final page = DeclarativeViews.parse(
+      _doc({
+        'type': 'actionRow',
+        'label': '内置登录',
+        'url': 'https://example.com/login',
+        'target': 'builtIn',
+      }),
+    ).page('home')!;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeclarativePage(definition: page, data: const {}),
+      ),
+    );
+    await tester.tap(find.text('内置登录'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(InAppBrowserPage), findsOneWidget);
+    expect(launcher.launches, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('v2 actionRow 电话仍交给系统拨号盘', (tester) async {
+    final launcher = _installFakeUrlLauncher();
+    final page = DeclarativeViews.parse(
+      _doc({
+        'type': 'actionRow',
+        'label': '校园急诊',
+        'url': 'tel:08162419120',
+        'target': 'builtIn',
+      }),
+    ).page('home')!;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeclarativePage(definition: page, data: const {}),
+      ),
+    );
+    await tester.tap(find.text('校园急诊'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(InAppBrowserPage), findsNothing);
+    expect(launcher.launches, [
+      ('tel:08162419120', PreferredLaunchMode.platformDefault),
+    ]);
+    expect(find.text('拨号失败，号码：08162419120'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('v2 link 默认外部、target=builtIn 走内置', (tester) async {
+    final launcher = _installFakeUrlLauncher();
+    final externalPage = DeclarativeViews.parse(
+      _doc({
+        'type': 'column',
+        'children': [
+          {
+            'type': 'link',
+            'label': '默认链接',
+            'url': 'https://example.com/default',
+          },
+        ],
+      }),
+    ).page('home')!;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeclarativePage(definition: externalPage, data: const {}),
+      ),
+    );
+    await tester.tap(find.text('默认链接'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(InAppBrowserPage), findsNothing);
+    expect(launcher.launches, [
+      ('https://example.com/default', PreferredLaunchMode.externalApplication),
+    ]);
+    expect(find.text('无法打开链接'), findsOneWidget);
+
+    final builtInPage = DeclarativeViews.parse(
+      _doc({
+        'type': 'link',
+        'label': '内置链接',
+        'url': 'https://example.com/built-in',
+        'target': 'builtIn',
+      }),
+    ).page('home')!;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeclarativePage(definition: builtInPage, data: const {}),
+      ),
+    );
+    await tester.tap(find.text('内置链接'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(InAppBrowserPage), findsOneWidget);
+    expect(launcher.launches, hasLength(1));
+    expect(tester.takeException(), isNull);
   });
 }

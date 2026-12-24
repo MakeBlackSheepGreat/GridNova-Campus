@@ -9,6 +9,7 @@ import '../plugins/marketplace/plugin_store_service.dart';
 import '../plugins/plugin_kernel.dart';
 import '../plugins/runtime/plugin_manifest.dart';
 import 'declarative_plugin_run_page.dart';
+import 'external_plugin_page.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
 
@@ -321,9 +322,27 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
                 title: Text(feature),
               ),
           ],
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
+          Wrap(
+            alignment: WrapAlignment.end,
+            spacing: 4,
+            runSpacing: 4,
             children: [
+              if (plugin.enabled &&
+                  (manifest?.contributes.any((c) => c.slot == 'ui.page') ??
+                      false))
+                TextButton(
+                  onPressed: busy
+                      ? null
+                      : () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => ExternalPluginPage(
+                              pluginId: plugin.pluginId,
+                              store: _store,
+                            ),
+                          ),
+                        ),
+                  child: const Text('打开'),
+                ),
               if (plugin.enabled &&
                   (manifest?.contributes.any(
                         (c) => c.slot == 'source.adapter',
@@ -354,7 +373,6 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
                 onPressed: busy ? null : () => _uninstallThird(plugin),
                 child: const Text('卸载'),
               ),
-              const SizedBox(width: 4),
             ],
           ),
         ],

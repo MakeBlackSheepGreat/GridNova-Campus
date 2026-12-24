@@ -213,6 +213,7 @@ class V2LinkSpec extends ViewNode {
     this.variant = 'button',
     this.icon = 'openInNew',
     this.reportFailure = true,
+    this.target = 'external',
   });
   final ValueRef label;
   final ValueRef url;
@@ -221,6 +222,7 @@ class V2LinkSpec extends ViewNode {
   final String variant;
   final String icon;
   final bool reportFailure;
+  final String target;
 }
 
 class V2IconSpec extends ViewNode {
@@ -387,6 +389,7 @@ class V2ActionRowSpec extends ViewNode {
     this.trailingIcon,
     this.url,
     this.action = '',
+    this.target = 'external',
   });
   final ValueRef label;
   final ValueRef? subtitle;
@@ -399,6 +402,7 @@ class V2ActionRowSpec extends ViewNode {
   final String? trailingIcon;
   final ValueRef? url;
   final String action;
+  final String target;
 }
 
 class V2ChipsSpec extends ViewNode {
@@ -1005,6 +1009,7 @@ ViewNode _parseV2Node(
         'trailingIcon',
         'url',
         'action',
+        'target',
       }, path);
       final icon = _textOr(node['icon'], 'chevronRight', '$path.icon');
       if (!_v2IconNames.contains(icon)) {
@@ -1027,6 +1032,13 @@ ViewNode _parseV2Node(
               url.literal!.startsWith('https://') ||
               url.literal!.startsWith('tel:'))) {
         throw PluginFailure('VIEW_INVALID', '$path.url 仅支持 http(s) 或 tel: 地址');
+      }
+      final target = _textOr(node['target'], 'external', '$path.target');
+      if (target != 'external' && target != 'builtIn') {
+        throw PluginFailure(
+          'VIEW_INVALID',
+          '$path.target 仅支持 builtIn 或 external',
+        );
       }
       final rawAction = node['action'];
       final action = rawAction == null
@@ -1055,6 +1067,7 @@ ViewNode _parseV2Node(
         trailingIcon: trailingIcon,
         url: url,
         action: action,
+        target: target,
       );
     case 'chips':
       _keys(node, const {'type', 'items', 'tone'}, path);
@@ -1247,12 +1260,20 @@ ViewNode _parseV2Node(
         'variant',
         'icon',
         'reportFailure',
+        'target',
       }, path);
       final url = _valueRef(node['url'], '$path.url', required: true)!;
       if (url.literal != null &&
           !(url.literal!.startsWith('http://') ||
               url.literal!.startsWith('https://'))) {
         throw PluginFailure('VIEW_INVALID', '$path.url 须为 http(s) 地址');
+      }
+      final target = _textOr(node['target'], 'external', '$path.target');
+      if (target != 'external' && target != 'builtIn') {
+        throw PluginFailure(
+          'VIEW_INVALID',
+          '$path.target 仅支持 builtIn 或 external',
+        );
       }
       final variant = _textOr(node['variant'], 'button', '$path.variant');
       if (variant != 'button' && variant != 'card') {
@@ -1278,6 +1299,7 @@ ViewNode _parseV2Node(
         variant: variant,
         icon: icon,
         reportFailure: rawReportFailure != false,
+        target: target,
       );
     case 'icon':
       _keys(node, const {'type', 'name', 'size', 'tone'}, path);

@@ -392,3 +392,9 @@ dart run tool/plugin_sdk.dart help
 - 新增 `select` 节点：`label?/bind/valueField/labelField/selected/action/seedField`；从 `bind` 页面数组渲染下拉选项，允许空值选项（例如「全部考试」值为 `""`），当前值取自 `selected` 对应的页面数据，选择后以 `{seedField: value}` 调用 `onSeededAction`。
 - `exam_overview` 在计算前按 `scope` 过滤考试；`semesterOptions` 与规范化 `semesterScope` 一并输出，供插件保存当前范围。
 - 校务 0.1.26：考试页顶部接入「考试范围」下拉，新增 `setExamSemester` 动作；模拟器实测选项为全部 + 两学期，切换后只显示对应学期考试。验收见 [v2-0.1.26-exam-semester.md](acceptance/v2-0.1.26-exam-semester.md)。全量 696/696。
+
+### 声明式链接内置目标与极简内置浏览器（2026-12-24）
+
+- `link`、`actionRow` 新增可选 `target`：支持 `builtIn` 与 `external`，省略时保持 `external` 外部浏览器行为；非法值在解析期以 `VIEW_INVALID` 拒绝。`actionRow` 的 `tel:` 始终交给系统拨号盘，不受 `target` 影响；字面量 URL 的原协议校验和失败提示保持不变。
+- `target: builtIn` 通过 `BrowserLinkLauncher` 打开内置浏览器，不自动跳转外部浏览器；Android 使用系统 `android.webkit.WebView`。内置浏览器提供紧凑标题/域名、加载进度、错误重试、后退、前进、刷新、关闭与右上角外部打开入口；系统返回键优先网页后退，关闭按钮直接退出浏览器路由。
+- 验证：`test/declarative_hub_rows_test.dart` 覆盖 `target` 解析与非法值、默认外部、`builtIn` 内置打开及 `tel:` 拨号；`test/browser_link_policy_test.dart` 覆盖紧凑标题/域名、加载状态、工具栏、错误重试与关闭。
