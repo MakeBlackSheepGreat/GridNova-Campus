@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gridnova_campus/plugins/runtime/declarative_flow.dart';
 import 'package:gridnova_campus/plugins/runtime/declarative_page.dart';
 import 'package:gridnova_campus/plugins/runtime/declarative_views.dart';
+import 'package:gridnova_campus/plugins/runtime/exam_metrics.dart';
 import 'package:gridnova_campus/plugins/runtime/host_broker.dart';
 import 'package:gridnova_campus/plugins/runtime/plugin_manifest.dart';
 
@@ -193,5 +194,135 @@ void main() {
     expect(result.outputs['clamped'], _isoDate(now));
     expect(result.outputs['todayDate'], _isoDate(now));
     expect(result.outputs['emptyDate'], '');
+  });
+
+  testWidgets('v2 select 渲染动态选项、当前选中值并提交字段种子', (tester) async {
+    final doc = _doc({
+      'type': 'select',
+      'label': '考试范围',
+      'bind': 'scopeOptions',
+      'valueField': 'value',
+      'labelField': 'label',
+      'selected': 'scope',
+      'action': 'setScope',
+      'seedField': 'scope',
+    });
+    final page = DeclarativeViews.parse(doc).page('home')!;
+    String? action;
+    Map<String, Object?>? seed;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeclarativePage(
+          definition: page,
+          data: const {
+            'scope': 's1',
+            'scopeOptions': [
+              {'value': '', 'label': '全部考试'},
+              {'value': 's1', 'label': '2026-2027学年第一学期'},
+            ],
+          },
+          onSeededAction: (value, values) async {
+            action = value;
+            seed = values;
+          },
+        ),
+      ),
+    );
+    expect(find.text('考试范围'), findsOneWidget);
+    expect(find.text('2026-2027学年第一学期'), findsOneWidget);
+    final dropdown = tester.widget<DropdownButton<String>>(
+      find.byType(DropdownButton<String>),
+    );
+    expect(dropdown.value, 's1');
+    dropdown.onChanged!('');
+    await tester.pumpAndSettle();
+    expect(action, 'setScope');
+    expect(seed, {'scope': ''});
+  });
+
+  test('exam_overview 学期选项仅含真有考试的学期并按开始日期倒序筛选', () {
+    final exams = [
+      {
+        'id': 'e1',
+        'semesterId': 's1',
+        'courseName': '高数',
+        'examDate': '2026-12-26T00:00:00.000',
+        'startTime': '09:00',
+        'endTime': '11:00',
+      },
+      {
+        'id': 'e2',
+        'semesterId': 's1',
+        'courseName': '英语',
+        'examDate': '2026-12-27T00:00:00.000',
+        'startTime': '09:00',
+        'endTime': '11:00',
+      },
+      {
+        'id': 'e3',
+        'semesterId': 's2',
+        'courseName': '线性代数',
+        'examDate': '2027-01-06T00:00:00.000',
+        'startTime': '09:00',
+        'endTime': '11:00',
+      },
+    ];
+    final semesters = [
+      {
+        'id': 's0',
+        'name': '无考试学期',
+        'startDate': '2026-02-01T00:00:00.000',
+        'totalWeeks': 20,
+      },
+      {
+        'id': 's1',
+        'name': '第一学期',
+        'startDate': '2026-09-01T00:00:00.000',
+        'totalWeeks': 20,
+      },
+      {
+        'id': 's2',
+        'name': '第二学期',
+        'startDate': '2027-02-01T00:00:00.000',
+        'totalWeeks': 20,
+      },
+    ];
+    final now = DateTime(2026, 12, 24, 9);
+    final all = computeExamOverview(
+      exams: exams,
+      semesters: semesters,
+      now: now,
+    );
+    expect(all['semesterOptions'], [
+      {'value': '', 'label': '全部考试'},
+      {'value': 's2', 'label': '第二学期'},
+      {'value': 's1', 'label': '第一学期'},
+    ]);
+    expect(all['semesterScope'], '');
+    expect(all['all'], hasLength(3));
+
+    final filtered = computeExamOverview(
+      exams: exams,
+      semesters: semesters,
+      now: now,
+      semesterScope: 's1',
+    );
+    expect(filtered['semesterScope'], 's1');
+    expect(filtered['all'], hasLength(2));
+    expect(
+      (filtered['all']! as List).every(
+        (item) => (item as Map)['semesterId'] == 's1',
+      ),
+      isTrue,
+    );
+
+    final invalid = computeExamOverview(
+      exams: exams,
+      semesters: semesters,
+      now: now,
+      semesterScope: 'missing',
+    );
+    expect(invalid['semesterScope'], '');
+    expect(invalid['all'], hasLength(3));
   });
 }

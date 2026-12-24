@@ -266,6 +266,25 @@ class V2SegmentedSpec extends ViewNode {
   final String id;
 }
 
+class V2SelectSpec extends ViewNode {
+  const V2SelectSpec({
+    required this.label,
+    required this.bind,
+    required this.valueField,
+    required this.labelField,
+    required this.selected,
+    required this.action,
+    required this.seedField,
+  });
+  final String? label;
+  final String bind;
+  final String valueField;
+  final String labelField;
+  final String selected;
+  final String action;
+  final String seedField;
+}
+
 class V2ButtonSpec extends ViewNode {
   const V2ButtonSpec({
     required this.label,
@@ -1363,6 +1382,39 @@ ViewNode _parseV2Node(
         options: List.unmodifiable(options),
         selected: selected,
         id: id,
+      );
+    case 'select':
+      _keys(node, const {
+        'type',
+        'label',
+        'bind',
+        'valueField',
+        'labelField',
+        'selected',
+        'action',
+        'seedField',
+      }, path);
+      final label = node['label'];
+      if (label != null &&
+          (label is! String || label.isEmpty || label.length > 40)) {
+        throw PluginFailure('VIEW_INVALID', '$path.label 无效');
+      }
+      String identifier(String key) {
+        final value = node[key];
+        if (value is! String ||
+            !RegExp(r'^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$').hasMatch(value)) {
+          throw PluginFailure('VIEW_INVALID', '$path.$key 无效');
+        }
+        return value;
+      }
+      return V2SelectSpec(
+        label: label as String?,
+        bind: identifier('bind'),
+        valueField: identifier('valueField'),
+        labelField: identifier('labelField'),
+        selected: identifier('selected'),
+        action: _identifier(node['action'], '$path.action'),
+        seedField: identifier('seedField'),
       );
     case 'button':
       _keys(node, const {

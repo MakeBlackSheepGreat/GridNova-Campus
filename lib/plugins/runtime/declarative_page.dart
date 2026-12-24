@@ -1837,6 +1837,57 @@ class _DeclarativePageState extends State<DeclarativePage> {
       }
       return _gapColumn(visible, 8);
     }
+    if (node is V2SelectSpec) {
+      final options = <({String value, String label})>[];
+      final rawOptions = widget.data[node.bind];
+      if (rawOptions is List) {
+        for (final raw in rawOptions) {
+          if (raw is! Map) continue;
+          final value = raw[node.valueField]?.toString() ?? '';
+          final label = raw[node.labelField]?.toString() ?? '';
+          if (label.isEmpty) continue;
+          options.add((value: value, label: label));
+        }
+      }
+      final rawSelected = (widget.data[node.selected] ?? '').toString();
+      final selected = options.any((option) => option.value == rawSelected)
+          ? rawSelected
+          : options.isEmpty
+          ? ''
+          : options.first.value;
+      final seeded = widget.onSeededAction;
+      return InputDecorator(
+        decoration: InputDecoration(
+          labelText: node.label,
+          border: const OutlineInputBorder(),
+          isDense: true,
+          contentPadding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
+        ),
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<String>(
+            value: options.isEmpty ? null : selected,
+            isExpanded: true,
+            items: [
+              for (final option in options)
+                DropdownMenuItem(
+                  value: option.value,
+                  child: Text(option.label),
+                ),
+            ],
+            onChanged: options.isEmpty
+                ? null
+                : (value) {
+                    if (value == null) return;
+                    if (seeded != null) {
+                      seeded(node.action, {node.seedField: value});
+                    } else {
+                      widget.onAction?.call(node.action);
+                    }
+                  },
+          ),
+        ),
+      );
+    }
     if (node is V2TapSpec) {
       final seeded = widget.onSeededAction;
       final onTap = seeded != null

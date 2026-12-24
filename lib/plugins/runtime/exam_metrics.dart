@@ -115,14 +115,50 @@ Map<String, Object?> computeExamOverview({
   required List<Map<String, Object?>> exams,
   List<Map<String, Object?>> semesters = const [],
   DateTime? now,
+  String semesterScope = '',
 }) {
   final clock = now ?? DateTime.now();
   final semesterById = <String, Map<String, Object?>>{
     for (final semester in semesters)
       (semester['id'] ?? '').toString(): semester,
   };
+  final examSemesterIds = {
+    for (final exam in exams) (exam['semesterId'] ?? '').toString(),
+  }..remove('');
+  final examSemesters =
+      semesters
+          .where(
+            (semester) =>
+                examSemesterIds.contains((semester['id'] ?? '').toString()),
+          )
+          .toList()
+        ..sort((a, b) {
+          final ad = DateTime.tryParse((a['startDate'] ?? '').toString());
+          final bd = DateTime.tryParse((b['startDate'] ?? '').toString());
+          return (bd ?? DateTime(0)).compareTo(ad ?? DateTime(0));
+        });
+  final semesterOptions = <Map<String, Object?>>[
+    {'value': '', 'label': '全部考试'},
+    for (final semester in examSemesters)
+      {
+        'value': (semester['id'] ?? '').toString(),
+        'label': (semester['name'] ?? semester['id'] ?? '').toString(),
+      },
+  ];
+  var resolvedScope = semesterScope.trim();
+  if (resolvedScope.isNotEmpty &&
+      !examSemesters.any((s) => (s['id'] ?? '').toString() == resolvedScope)) {
+    resolvedScope = '';
+  }
+  final visibleExams = resolvedScope.isEmpty
+      ? exams
+      : exams
+            .where(
+              (exam) => (exam['semesterId'] ?? '').toString() == resolvedScope,
+            )
+            .toList();
   final rows = <_ExamRow>[];
-  for (final exam in exams) {
+  for (final exam in visibleExams) {
     final date = _dateOf(exam['examDate']);
     rows.add(
       _ExamRow(
@@ -235,6 +271,8 @@ Map<String, Object?> computeExamOverview({
     if (next != null) enrich(next),
   ];
   return {
+    'semesterOptions': semesterOptions,
+    'semesterScope': resolvedScope,
     'all': all,
     'next': next == null ? null : enrich(next),
     'hasNext': next != null,

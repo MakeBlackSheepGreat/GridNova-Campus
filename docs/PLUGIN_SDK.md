@@ -271,7 +271,7 @@ dart run tool/plugin_sdk.dart help
 ### 学分模型、考试总览与模板文本（2026-12-24，A1 第 2 切片）
 
 - flow v2 新增 `credit_summary`：输入 `input`（培养方案课程数组变量，如 `planCourses`）；输出 `saveEarnedAs/TextAs`、`saveOngoingAs/TextAs`、`savePendingAs/TextAs`、`saveRequiredTotalAs/TextAs`、`saveRequiredEarnedAs/TextAs`、`saveElectiveEarnedAs/TextAs`、`saveElectiveTotalAs/TextAs`、`savePlanEarnedAs/TextAs`、`saveRemainingAs/TextAs`、`saveRatioAs/TextAs`、`saveCourseCountAs`。口径同 v5.1.1 `CreditSummary`： completed=status '4'，ongoing=status '1'，pending 只统计 inPlan；`planEarned=必修已修+选修已修`；学分 1 位小数，`ratioText` 为百分比（如 `68.5%`）。
-- flow v2 新增 `exam_overview`：输入 `exams`（必填）、`semesters`（可选，用于周次）、`now`（可选 ISO 时间变量，缺省取当前时间）；输出 `saveAllAs`、`saveNextAs`、`saveHasNextAs`、`saveOngoingAs`/`saveUpcomingAs`/`savePendingAs`/`saveFinishedAs` 与对应 `save*CountAs`，以及下一场的扁平字段 `saveNextIdAs`、`saveNextCourseNameAs`、`saveNextCountdownAs`、`saveNextDetailAs`、`saveNextStartsAtAs`、`saveNextDateAs`、`saveNextSemesterLineAs`、`saveNextWeekTextAs`。每条考试保留原字段并追加 `phase`、`phaseLabel`、`isNext`、`dateShort`、`dateFull`、`dateIso`、`weekdayName`、`weekText`、`semesterName`、`timeRange`、`locationLine`、`nextDetail`、`dayText`、`countdownText`、`nextSemesterLine`；分组排序与 v5.1.1 一致（已结束倒序，其余升序；最近一场从 upcoming 组移除）。
+- flow v2 新增 `exam_overview`：输入 `exams`（必填）、`semesters`（可选，用于周次/学期范围）、`now`（可选 ISO 时间变量，缺省取当前时间）、`scope`（可选学期变量）；输出 `saveAllAs`、`saveNextAs`、`saveHasNextAs`、`saveOngoingAs`/`saveUpcomingAs`/`savePendingAs`/`saveFinishedAs` 与对应 `save*CountAs`、`saveSemesterOptionsAs`、`saveSemesterScopeAs`，以及下一场的扁平字段 `saveNextIdAs`、`saveNextCourseNameAs`、`saveNextCountdownAs`、`saveNextDetailAs`、`saveNextStartsAtAs`、`saveNextDateAs`、`saveNextSemesterLineAs`、`saveNextWeekTextAs`。每条考试保留原字段并追加 `phase`、`phaseLabel`、`isNext`、`dateShort`、`dateFull`、`dateIso`、`weekdayName`、`weekText`、`semesterName`、`timeRange`、`locationLine`、`nextDetail`、`dayText`、`countdownText`、`nextSemesterLine`；`semesterOptions` 仅含「全部考试」和真有考试的学期并按开始日期倒序，无效 scope 回退全部；分组排序与 v5.1.1 一致（已结束倒序，其余升序；最近一场从 upcoming 组移除）。
 - 数据快照新增 `semesterCount`、`semesters`（id/name/startDate/totalWeeks）；`planCourses` 记录新增 `status`、`score`。
 - 视图 v2 `ValueRef` 文本支持 `{{变量名}}` 模板插值（page data 与 collection 行字段），用于组合文案（如 `还剩 {{remaining}} 学分`）；非法占位符在解析期拒绝。
 - 测试：`test/credit_exam_metrics_test.dart` 5 条、`test/declarative_bars_test.dart` 新增 2 条（模板插值与非法模板）。
@@ -386,3 +386,9 @@ dart run tool/plugin_sdk.dart help
 - flow v2 新增 `date_math`：`input` 可选（缺省当前时间）、`offsetDays`（-3650..3650）、`clampMinToday`、`format: isoDate|isoDateTime`、`saveAs`；空输入输出空串，非法输入抛 `FLOW_INPUT_INVALID`。
 - `exam_overview` 新增扁平输出 `saveNextDateAs` 与每条记录 `dateIso`。
 - 校务插件 0.1.25：安排复习日期默认考试日前 3 天并钳制到今日，可选范围今日至考试日；开始/结束时间使用系统时间选择器。模拟器实测范围禁用、24 小时表盘、保存新增复习任务与删除清理；验收见 [v2-0.1.25-exam-date-time.md](acceptance/v2-0.1.25-exam-date-time.md)。全量 694/694。
+
+### 通用 select 与考试学期范围（2026-12-24，A1 D-08 + 插件 0.1.26）
+
+- 新增 `select` 节点：`label?/bind/valueField/labelField/selected/action/seedField`；从 `bind` 页面数组渲染下拉选项，允许空值选项（例如「全部考试」值为 `""`），当前值取自 `selected` 对应的页面数据，选择后以 `{seedField: value}` 调用 `onSeededAction`。
+- `exam_overview` 在计算前按 `scope` 过滤考试；`semesterOptions` 与规范化 `semesterScope` 一并输出，供插件保存当前范围。
+- 校务 0.1.26：考试页顶部接入「考试范围」下拉，新增 `setExamSemester` 动作；模拟器实测选项为全部 + 两学期，切换后只显示对应学期考试。验收见 [v2-0.1.26-exam-semester.md](acceptance/v2-0.1.26-exam-semester.md)。全量 696/696。

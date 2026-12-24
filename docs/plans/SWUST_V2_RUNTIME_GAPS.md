@@ -89,6 +89,7 @@
 | D-22 试算弹窗接线 | 完成：`dialog` + 种子变量 + `gpaTrial` 无 prompt 流程；设备实测 3.50/3/85 → 3.01 + 不可达文案 | [v2-0.1.12-grades.md](../acceptance/v2-0.1.12-grades.md) |
 | D-25 搜索/筛选/排序动作 | 完成：v2 `collection` 搜索/筛选 chips/排序菜单 + `filter_list`（equals/contains）动作；校务 0.1.14 已用 `filter_list` 实现只看不及格 | `test/declarative_collection_test.dart`、`test/filter_list_op_test.dart` |
 | D-09 日期与时段选择 | 完成：v2 `dialog` 字段 `keyboard: date/time`、动态 `default/min/max/help`、系统日期选择器（范围约束）与 24 小时时间选择器；flow v2 `date_math` 支持日期偏移、今日下限钳制、ISO 日期/时间输出；校务 0.1.25 已用于安排复习 | `test/declarative_date_controls_test.dart`、[v2-0.1.25-exam-date-time.md](../acceptance/v2-0.1.25-exam-date-time.md) |
+| D-08 选择器组件 | 主要完成：通用 `select`（动态 bind 选项、value/label 字段、当前值与 seed 动作）已落地；`exam_overview` 增加学期范围过滤与学期选项输出，校务 0.1.26 已用于考试范围；已有 `collection` filters/sorts 覆盖其它菜单基础 | `test/declarative_date_controls_test.dart`、[v2-0.1.26-exam-semester.md](../acceptance/v2-0.1.26-exam-semester.md) |
 
 另：视图 `ValueRef` 文本已支持 `{{变量名}}` 模板插值（2026-12-24，第 2 切片），供组合文案使用。
 第 4 切片：页面 `onLoad` 动作、`when` 的 `var/varEquals` 条件、`grade_stats` 的 `simGpa/simCredits` 输出；插件 0.1.12 已接入并在模拟器验收（成绩总览、分布/趋势、试算弹窗）。
@@ -104,5 +105,6 @@
 第 14 切片（A6 行级交互）：新增 `actionRow`（图标/标题/副标题/内联徽标/trailingText/trailingIcon/url 或 action；`tel:` 拨号失败/异常提示与 v5.1.1 对齐，http(s) 走外部浏览器并提示「打不开浏览器，链接：…」）；`sheet` 新增 `variant: row`（行样式触发器、`subtitle`、`icon`/`trailingIcon`、`maxLines`）与透明底顶圆角 22 + 拖拽条 36×4 的通用底部 sheet 外观；新增 `chips`（时刻/标签 chips）；`divider` 支持 `indent`/`endIndent`/`thickness`；`panel` 支持 `padding: 0` + `gap`；`row` 支持 `flex` 权重。插件 0.1.23 重做综合页行级入口/班车 sheet/电话拨号/设施卡片；验收见 [v2-0.1.23-hub-rows.md](../acceptance/v2-0.1.23-hub-rows.md)。
 第 15 切片（A4 学分页）：新增 `groupedCollection`（`dimensions` 分段维度、动态二级 chips `组名 · 数量`、切换维度清空筛选、分组头折叠/展开、分组门数与 sumField 学分合计、空态）与 `tag`（紧凑 8.5px 标签，支持 tone 绑定字段）与 `wrap`（行内标签/元信息流式布局）；`row` 支持 `flex`；`styledText` 新增 `tileTitle`/`micro` 样式；快照 `planCourses` 新增 `natureGroup`/`studyStatus`/`semesterGroup`/`statusTag`/`courseTypeTone`/`creditText`/`planMetaLine`；根列滚动底部改为 `bottomNavPadding(context)` 以避开悬浮底栏。插件 0.1.24 学分页标题改为「学分修读进度」、移除旧返回按钮、替换为三维度分组列表；验收见 [v2-0.1.24-credit-groups.md](../acceptance/v2-0.1.24-credit-groups.md)。
 第 16 切片（A1 D-09 + A3）：v2 `dialog` 字段支持 `date/time`、ValueRef 默认值、日期 `min/max` 与 `help`，宿主调用系统日期/24 小时时间选择器并校验；新增 flow v2 `date_math`（偏移、今日下限、ISO 日期/时间）与 `exam_overview.nextDate`；插件 0.1.25 安排复习默认考试日前 3 天并钳制到今日、最大考试日，开始/结束时间使用选择器；模拟器实测范围禁用、选择、保存新增与删除清理；验收见 [v2-0.1.25-exam-date-time.md](../acceptance/v2-0.1.25-exam-date-time.md)。
+第 17 切片（A1 D-08 + A3）：v2 新增通用 `select` 节点（动态选项/当前值/字段种子动作）；`exam_overview` 增加可选 scope 过滤、`semesterOptions` 与规范化 scope 输出，只列真有考试的学期并按开始日期倒序；插件 0.1.26 考试页接入「考试范围」下拉与 `setExamSemester` 动作；模拟器实测全部→2026-2027-1→2025-2026-2 切换并仅显示所选学期考试；验收见 [v2-0.1.26-exam-semester.md](../acceptance/v2-0.1.26-exam-semester.md)。
 
-其余 D-08、D-11、D-26、D-30..D-42 仍待实现，按第 6 节顺序推进；D-05（通用卡片族）、D-06、D-07、D-09、D-23 已完成主要能力。
+其余 D-11、D-26、D-30..D-42 仍待实现，按第 6 节顺序推进；D-05（通用卡片族）、D-06、D-07、D-08、D-09、D-23 已完成主要能力。

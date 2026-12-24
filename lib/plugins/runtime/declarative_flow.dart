@@ -472,7 +472,16 @@ class DeclarativeFlow {
           exams: exams,
           semesters: semesters,
           now: now,
+          semesterScope: step.scopeInput == null
+              ? ''
+              : (vars[step.scopeInput] ?? '').toString(),
         );
+        if (step.saveSemesterOptionsAs != null) {
+          vars[step.saveSemesterOptionsAs!] = overview['semesterOptions']!;
+        }
+        if (step.saveSemesterScopeAs != null) {
+          vars[step.saveSemesterScopeAs!] = overview['semesterScope']!;
+        }
         final nextMap = overview['next'] as Map<String, Object?>?;
         final nextScalars = <String, Object>{
           'nextId': (nextMap?['id'] ?? '').toString(),

@@ -565,6 +565,9 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'exams',
         'semesters',
         'now',
+        'scope',
+        'saveSemesterOptionsAs',
+        'saveSemesterScopeAs',
         'saveAllAs',
         'saveNextAs',
         'saveHasNextAs',
@@ -624,6 +627,9 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         _variableName(json, 'exams', 'exam_overview'),
         optionalVar('semesters'),
         optionalVar('now'),
+        optionalVar('scope'),
+        optionalVar('saveSemesterOptionsAs'),
+        optionalVar('saveSemesterScopeAs'),
         Map.unmodifiable(examSaves),
       );
     case 'filter_list':

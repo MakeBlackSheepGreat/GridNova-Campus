@@ -82,11 +82,17 @@ class _ExamOverviewStep extends _FlowStep {
     this.examsInput,
     this.semestersInput,
     this.nowInput,
+    this.scopeInput,
+    this.saveSemesterOptionsAs,
+    this.saveSemesterScopeAs,
     this.saves,
   );
   final String examsInput;
   final String? semestersInput;
   final String? nowInput;
+  final String? scopeInput;
+  final String? saveSemesterOptionsAs;
+  final String? saveSemesterScopeAs;
   final Map<String, String> saves;
 }
 
