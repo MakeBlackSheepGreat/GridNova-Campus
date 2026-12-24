@@ -263,3 +263,26 @@ bool _containsAnyMarker(String body, List<String> markers) {
   }
   return false;
 }
+
+String? _extractHtmlRecordValue(
+  dom.Element element,
+  _HtmlRecordFieldSpec spec,
+) {
+  for (final attribute in spec.attributes) {
+    final value = element.attributes[attribute];
+    if (value != null) {
+      final normalized = _normalizeTableText(value);
+      if (normalized.isNotEmpty) return normalized;
+    }
+  }
+  if (!spec.textFallback) return null;
+  if (!spec.attributes.contains('value')) {
+    final value = element.attributes['value'];
+    if (value != null) {
+      final normalized = _normalizeTableText(value);
+      if (normalized.isNotEmpty) return normalized;
+    }
+  }
+  final text = _normalizeTableText(element.text);
+  return text.isEmpty ? null : text;
+}

@@ -1,41 +1,39 @@
-# 插件页面动作授权复用与撤回（2026-12-24）
+# 插件安装确认、同步保存与状态反馈验收（2026-12-24）
 
-## 范围
+## 范围与边界
 
-- 目标：修复已安装通用插件进入成绩/综合等页面时，每次页面动作（含 `onLoad`）都重复弹「允许运行…的页面动作？」。
-- 边界：只在宿主插件商店私有目录保存授权指纹；不改保险库结构，不把授权写入插件可写 `plugin_state`，不保存 Cookie/账号/令牌；保留每次写回确认；不硬编码学校。
-- 验证方式：仓库内合成插件 Widget/单元测试；未读取 `docs/probe/captures/`、`output/` 或真实用户数据，未操作设备。
+- 目标：普通页面/用户主动同步在已安装启用并经商店校验、权限与源已展示确认的插件范围内不再二次询问；用户主动的 `sourceSync`/旧 `source.adapter` 同步直接提交，不再逐源或批次弹「确认写回同步结果？」；反馈改为单次摘要+详情、短状态与详细结果分离。
+- 安全边界：不在全局无条件授权；授权绑定插件 id、发布者 keyId、**实际 registry.source**、规范化权限/精确源与用途；`permissionsConfirmed` 默认 `false`，仅插件商店安装/更新确认入口显式传 `true`，Agent 安装固定不传；权限扩展需新安装/更新确认；撤回/停用/卸载/回滚清理授权；HostBroker 白名单、data.write、来源隔离、dryRun 预览、空结果失败、事务及过期/账号戳保护保留；AI 权限保持独立。
+- 数据边界：`plugin_consents.json` 仅保存授权指纹与用途，不含 Cookie/账号/令牌，不进入插件可写 `plugin_state`；验证使用合成插件、临时目录与本地测试，不读取 `output/`、抓取目录或真实用户数据。
 
-## 实现要点
+## 最终交互与实现
 
-- `lib/plugins/runtime/plugin_consent.dart`：`PluginConsentStore` 持久化按插件 id、发布者 keyId、安装来源与规范化权限/精确源生成的 sha256 指纹；损坏记录失败关闭，支持 `revokePlugin` 清理。
-- `lib/plugins/marketplace/plugin_marketplace.dart`：`loadActive`/`describeActive` 把验签得到的发布者 keyId 与登记来源附加到 `ExternalPlugin`，仅用于授权指纹匹配。
-- `lib/plugins/marketplace/plugin_store_service.dart`：暴露 `consentStore`；停用、卸载、回滚清理该插件授权记录；安装确认本身不写入运行授权。
-- `lib/ui/external_plugin_page.dart`：安装记录不自动授权；首次动作明确同意后写入指纹，页面重建/换页/冷启动命中记录直接复用；每次动作重新核对授权，撤回后同页下一次动作重新确认；多页面并发确认按指纹共享同一结果；对话框动作打开表单前预检权限。
-- `lib/ui/declarative_plugin_run_page.dart`：运行同步页接入同一授权记录与并发确认保护，空权限不再弹窗。
-- `lib/plugins/runtime/declarative_page.dart`：新增可选 `onBeforeAction`，在打开 v2 对话框/管理表单前预检授权，避免权限弹窗叠在表单上。
-- `lib/ui/plugin_manager_page.dart`：第三方插件卡片增加用户可见「撤回授权」入口并提示下次运行将重新确认。
+- `lib/plugins/runtime/plugin_consent.dart`：`hasInstallConsent` / `rememberInstallConsent` / `hasRuntimeAuthorization`；安装授权 purpose `install` 独立于旧版默认 page/run 同意记录，后者继续兼容；`revokePlugin` 清除插件全部授权。
+- `lib/plugins/marketplace/plugin_store_service.dart`、`lib/ui/plugin_store_page.dart`、`lib/plugins/agent/agent_plugin_installer.dart`：商店安装/更新确认后写入安装授权（`permissionsConfirmed: true`，来源与 registry.source 一致）；Agent 安装传 `false`，不自动授予用户权限。
+- `lib/ui/external_plugin_page.dart`：页面/onLoad 命中安装授权或旧有效同意记录时直接按当前清单构造 HostBroker 白名单授权，无弹窗；无授权时不弹模态框，显示非阻塞提示和「去插件管理启用」入口。`sourceSync` 用户主动同步在 data.write 检查与授权通过后逐源 dryRun→事务自动保存，无逐源确认；非 `sourceSync` 动作仍保持每次写回确认。批次完成只显示一次 SnackBar 摘要并提供「详情」底部 sheet；徽章仅短状态（同步成功/需要重新登录/同步失败/未同步），实际写回摘要写入 `sourceSyncResults` 与 `syncResultSummary/Changes`，查询预览文案不进入徽章；只有全批实际提交成功才更新全局 `lastSuccessfulSyncAt`，单源成功/失败/空结果/未提交不提前标记成功。
+- `lib/ui/declarative_plugin_run_page.dart`、`lib/plugins/runtime/declarative_runner.dart`：旧 `source.adapter` 用户点击「开始同步」后自动提交（补齐文档/会话戳校验，空结果不提交不标成功）；无授权显示非阻塞提示与管理页启用入口，不弹权限询问。
+- `lib/ui/plugin_manager_page.dart`：第三方卡片按授权状态显示「启用运行授权」或「撤回授权」；启用时写入宿主授权指纹，撤回清除安装与旧运行授权。
+- `lib/plugins/runtime/plugin_background_scheduler.dart`：仅复用有效安装/旧已同意记录，无授权跳过且不弹窗。
+- `lib/plugins/runtime/declarative_views.dart`：`sourceSync` 条目新增可选非空 `label` 作为数据源可读名称；缺省用「数据源 N」，详情与状态优先显示 label。
+- `lib/ui/home_page.dart`：导航外部插件页 `ValueKey` 绑定 pluginId/activeVersion/view/商店 revision，热更新/回滚/重装后重建页面 State，避免缓存旧插件实例与旧权限清单。
+
+## 旧版已安装用户升级说明
+
+- 已保存有效 page/run 同意记录（`plugin_consents.json` 旧指纹）继续被 `hasRuntimeAuthorization` 认可，升级后不重复弹窗。
+- 通过商店安装/更新确认的插件升级后会写入新的 `install` 授权，页面与用户主动同步零询问；权限/来源/发布者变化时旧指纹失效。
+- 仅无任何宿主确认记录的旧安装/Agent 带权限安装会显示非阻塞启用提示，用户在插件管理页点击一次「启用运行授权」后持久生效，不会反复弹窗。
 
 ## 验证结果
 
-- `dart format`：变更文件已格式化；`dart analyze` 对变更 lib/test 文件无问题。
-- `flutter test --no-pub test/plugin_action_consent_test.dart --reporter expanded --timeout 45s`：**11/11 通过**。
-  - 授权指纹按插件/发布者/来源/权限快照隔离，可重启复用与撤回；损坏记录失败关闭后重新确认可恢复。
-  - 安装记录不自动授权；首次明确同意后页面重建、切换页面与冷启动复用。
-  - 取消不记同意；同页撤回后下一次动作重新确认；新增权限或源重新确认。
-  - 并发打开两个同插件页面只出现一次权限弹窗；`HostBroker` 仍拒绝越权源与未授权能力。
-  - 已有运行授权时写回仍每次弹「确认写回同步结果？」；运行页复用授权并受撤回影响；插件管理页「撤回授权」可见可用；动作表单先完成授权确认且不叠加弹窗。
-- 既有相关回归：`plugin_store_service_test`、`plugin_store_ui_test`、`plugin_marketplace_test`、`plugin_bundle_import_test`、`agent_plugin_installer_test`（30 条）与 `declarative_plugin_run_page_test`、`declarative_page_sync_writeback_test`、`declarative_views_v2_test`、`declarative_manage_test`、`declarative_group_article_test`、`plugin_manager_page_test`（27 条）全部通过。
+- `dart format` / `dart analyze`：变更 lib/test 文件无问题。
+- `test/plugin_action_consent_test.dart`：安装授权来源一致、legacy 同意兼容、页面/onLoad/重建/冷启动零弹窗、Agent/无授权非阻塞提示与管理页启用、撤回/权限变化失效、权限扩展安装确认、损坏记录回退、HostBroker 越权拒绝。
+- `test/source_sync_flow_test.dart`：`sourceSync` 解析与 label、用户主动同步自动保存无逐源弹窗、单次摘要与「详情」可读标签、短状态不含查询预览文案、失败继续、临时映射优先、全禁用提示、递归/重复保护、登录自动动作同入口、非 sourceSync 仍需确认、缺 data.write/空结果不成功、单源成功不更新全局时间/整批成功才更新。
+- `test/declarative_plugin_run_page_test.dart`：用户主动开始同步直接提交、无确认写回、提示表单与结果/培养方案/学籍摘要正确。
+- `test/plugin_hot_update_navigation_test.dart`：热更新后导航页重建实例并读取新权限/新页面结果，不再沿用旧实例；未激活/已打开页均覆盖。
+- `test/plugin_background_scheduler_test.dart`：有授权后台任务执行，无授权跳过且不写状态；`test/agent_plugin_installer_test.dart`：带权限 Agent 安装不生成运行授权；`test/plugin_store_service_test.dart`、`test/plugin_store_ui_test.dart`、`test/plugin_marketplace_test.dart`、`test/plugin_bundle_import_test.dart`、`test/declarative_plugin_runner_test.dart`、`test/declarative_page_sync_writeback_test.dart`、`test/plugin_session_persistence_test.dart` 同批复跑通过（共 71 条）；AI 工具/工作台与页面组件回归 27 条通过。
+- 2026-12-24 模拟器观察（历史问题基线）：0.1.33→0.1.34 热更新后旧导航缓存旧 2 源清单、冷启动后才显示新 4 源的问题已由 `home_page.dart` key 修复并由单测覆盖；最终无二次询问/自动保存交互待模拟器复验后补设备截图证据。
 
 ## 未覆盖与风险
 
-- 本轮未做模拟器/真机验收；后续设备验收按 `docs/ANDROID_EMULATOR_RUNBOOK.md` 使用合成插件执行安装→首次动作确认→重开/切页/重启复用→撤回/权限变更重问。
-- 后台 `background.sync` 自动调度目前仍按既有实现自动构造清单授权，未纳入本轮的页面动作授权指纹校验；若纳入需同步补调度器测试与旧安装迁移策略。
-- 多源顺序同步编排在同日补充任务中接入，见下节。
-
-## 补充：页面多源同步 `sourceSync`（同日）
-
-- `lib/plugins/runtime/declarative_views.dart`：v2 页面解析可选 `sourceSync`（对象键为全局动作 id，值 1..3 项，每项 `action/sourceId/enabledField` 非空字符串；v1 严格拒绝）。
-- `lib/ui/external_plugin_page.dart`：命中 `sourceSync` 的全局动作按启用顺序串行执行各源；每源独立 dryRun→确认写回→事务提交，失败/取消继续后续源，结果写入 `sourceSyncResults` 与 `<sourceId>StatusLabel/Tone`；全部禁用提示「没有启用的数据源」；整组 `syncBusy=true` 并在结束/异常后复位；递归与重复项受保护；登录后自动动作进入同一入口。
-- `test/source_sync_flow_test.dart`：**6/6 通过**（解析边界；顺序执行、失败/取消继续、逐源写回来源隔离与聚合结果；临时同名映射优先编排；全部禁用提示；递归拒绝与重复去重；登录后自动动作进入同一编排入口）。
-- 相关声明式页面/运行/授权回归同批运行 **48/48 通过**。
+- 本轮未操作设备；真实登录后的三源同步、热更新后即时权限刷新与最终单次反馈 sheet 仍待主代理在模拟器复验。
+- 非 `sourceSync` 通用写回动作仍保留显式写回确认；旧 `source.adapter` 用户主动同步自动提交依赖 runner 文档/会话戳与事务保护（测试覆盖空结果/过期/账号变化）。

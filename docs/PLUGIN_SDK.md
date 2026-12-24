@@ -149,7 +149,7 @@ dart run tool/plugin_sdk.dart help
 
 - `AppState.pluginSessionTransport` 在应用生命周期内复用同一个 `IoSessionNetworkTransport`；Cookie 仍由 HostBroker 以 `pluginId#session` 隔离在不同 Cookie 罐中。
 - `ExternalPluginPage`（外部 v2 页面动作）与 `DeclarativePluginRunPage`（同步运行）默认使用共享会话传输；测试注入 `pluginOverride`/`transportOverride` 时仍可隔离。
-- 效果：登录动作取得的宿主 Cookie 可在随后同步运行/其它插件页面中复用（同插件），页面销毁不再自动丢失登录态；应用 dispose 时关闭清理。跨重启持久化仍不在本切片范围。
+- 效果：登录动作取得的宿主 Cookie 可在随后同步运行/其它插件页面中复用（同插件），页面销毁不再自动丢失登录态；应用 dispose 时关闭清理。本切片仅覆盖进程内共享；跨重启持久化由 D-32 后续补充（见〈持久会话安全约束〉）。
 
 ### 运行时 v2 第七切片：外部只读 ai.tool 贡献（2026-12-23）
 
@@ -409,23 +409,31 @@ dart run tool/plugin_sdk.dart help
 - 图标白名单补充通用 token：`wifiTethering`、`warningAmber`、`verifiedUser`、`personOff`、`sms`、`refresh`、`cloudDownload`、`compareArrows`、`checkCircle`、`errorOutline`、`phoneAndroid`、`password`、`login`、`logout`、`edit`。
 - 测试：`test/declarative_sources_components_test.dart` 覆盖新节点解析、动态样式、`switchRow` 种子、`formSheet` 多动作/反馈/进度/关闭与倒计时生命周期。
 
-### 页面动作运行授权复用与撤回（2026-12-24）
+### 安装确认与运行授权（2026-12-24）
 
-- 安装弹窗只确认发布者、制品与清单权限，不自动生成运行授权；首次执行需要权限的页面动作或运行同步时仍由用户在宿主弹窗中明确同意（「同意并运行」），取消不记授权。
-- 宿主在插件商店私有目录写入 `plugin_consents.json`，只保存授权指纹：`sha256(插件 id + 发布者 keyId + 安装来源 + 规范化权限/精确源快照)`，不保存 Cookie、账号或令牌，也不写入插件可写的 `plugin_state`。
-- `ExternalPluginPage` 与 `DeclarativePluginRunPage` 每次动作前核对授权记录；页面重建、换页、应用冷启动只要指纹一致就不再重复询问；权限增删、精确源变化、发布者或安装来源变化时指纹失效并重新确认。
-- 停用、卸载、回滚会清理该插件的运行授权；插件管理页第三方卡片提供「撤回授权」入口，撤回后即使原页面仍驻留，下一次动作也会重新确认。越权源与未授权能力继续由 `HostBroker` 拒绝。
-- 并发确认（多页面同时触发、重复点击）按授权指纹合并为一次弹窗；v2 对话框类动作在打开表单前预检授权，避免权限弹窗叠在表单之上；写回预览与「确认写回」每次都保留独立确认。
-- 验证：`test/plugin_action_consent_test.dart`（11 条）覆盖授权指纹持久化/损坏回退、安装记录不自动授权、首次同意跨重建/换页/冷启动复用、取消不记同意、同页撤回、权限/源变化、并发单弹窗、写回确认、运行页复用、管理页撤回入口与表单预检；相关插件/页面既有回归同步通过。验收记录见 [plugin-action-consent-2026-12-24.md](acceptance/plugin-action-consent-2026-12-24.md)。
+- 普通页面动作和用户主动同步不再二次弹窗。用户在插件商店安装/更新确认弹窗中核对发布者、制品、权限与精确源并确认后，`PluginStorePage` 显式调用 `PluginStoreService.installOrUpdate(..., permissionsConfirmed: true)`，宿主在 `plugin_consents.json` 写入 `purpose/kind="install"` 的安装授权指纹（插件 id + 发布者 keyId + **实际 registry.source** + 规范化权限/精确源快照）；`permissionsConfirmed` 默认 `false`，Agent 安装固定传 `false`，不会自动授予用户权限。权限扩展只能在新版本安装/更新弹窗再次展示并确认后生成新快照，旧快照因指纹不同失效。
+- `ExternalPluginPage`、`DeclarativePluginRunPage`、持久会话恢复与后台 `background.sync` 统一检查 `hasRuntimeAuthorization`：有效安装授权，或旧版本已保存的明确 page/run 同意记录（兼容 241518d 及以前的 `plugin_consents.json` 指纹）均直接复用；不保存 Cookie/账号/令牌，也不写入插件可写 `plugin_state`。
+- 无授权（旧安装无记录、撤回后、Agent 安装带权限、权限/来源/发布者变化）时页面不弹模态询问，显示非阻塞提示与「去插件管理启用」入口；插件管理第三方卡片显示「启用运行授权」按钮，用户点击后写入宿主授权指纹，返回页面自动刷新即可正常使用。卡片同时保留「撤回授权」，停用/卸载/回滚仍会清理该插件授权记录；越权源与未授权能力继续由 `HostBroker` 拒绝。
+- 用户主动运行旧 `source.adapter` 的「开始同步」会直接 dryRun 预览后事务提交，不再要求「确认写回」；`DeclarativePluginRunner` 补齐文档/会话戳校验，空结果/无变更不提交且不标为成功。非用户发起或未声明 `sourceSync` 的一般写回动作仍保留每次「确认写回同步结果？」显式确认，禁止任意动作借自动保存写库。
+- 旧版已安装用户升级：已有有效 page/run 同意记录继续有效、不重复弹窗；商店确认过的安装/更新在升级后写入安装授权，页面与用户主动同步零询问；仅无任何宿主确认记录的旧安装会首次显示非阻塞启用提示，在插件管理中启用一次后持久生效，不反复弹窗。
+- 验证：`test/plugin_action_consent_test.dart` 覆盖安装授权与来源一致、legacy 同意兼容、Agent/无授权非阻塞提示与管理页启用、撤回/权限变化失效、权限扩展安装确认及损坏记录回退；验收记录见 [plugin-action-consent-2026-12-24.md](acceptance/plugin-action-consent-2026-12-24.md)。
 
 ### 页面多源同步编排 `sourceSync`（2026-12-24）
 
-- v2 页面新增可选字段 `sourceSync`：对象键为全局按钮动作 id，值为 1..3 项数组；每项必须声明非空字符串 `action`、`sourceId`、`enabledField`。v1 页面仍严格拒绝该字段，解析期不写任何学校规则，完全由插件 JSON 声明。
-- `ExternalPluginPage` 点击命中 `sourceSync` 的全局动作时优先按声明顺序读取当前页面数据 `enabledField == true` 的源，逐源串行执行各自 `page.actions` 绑定的 flow；页面 `actions` 中保留同名临时映射也不会绕过编排。
-- 单源 flow 失败、写回取消或校验失败只记录该源失败并继续后续启用源；全部禁用时提示「没有启用的数据源」且不执行任何流程。整组执行期间 `syncBusy=true`，结束或异常后恢复 `syncBusy=false` 与页面非 busy 状态。
-- 每个源独立走 dryRun 预览、确认写回与事务提交；`outputs.sourceId` 存在时按 `pluginId:sourceId` 隔离写入来源，缺省保持 `pluginId`。写回取消永远不作为成功结果；每源结果写入 `sourceSyncResults:[{sourceId,action,ok,summary,needsLogin,offline}]`，并更新 `<sourceId>StatusLabel/Tone` 供插件页面展示。
+- v2 页面新增可选字段 `sourceSync`：对象键为全局按钮动作 id，值为 1..3 项数组；每项必须声明非空字符串 `action`、`sourceId`、`enabledField`，可选 `label` 为用户可读数据源名称（缺省以「数据源 N」兜底，详情与状态优先显示 label）。v1 页面仍严格拒绝该字段，解析期不写任何学校规则，完全由插件 JSON 声明。
+- 用户点击命中 `sourceSync` 的全局动作时优先按声明顺序读取当前页面数据 `enabledField == true` 的源，逐源串行执行各自 `page.actions` 绑定的 flow；页面 `actions` 中保留同名临时映射也不会绕过编排。授权已由安装确认或管理页启用覆盖后，用户主动同步直接逐源 dryRun 预览→事务自动保存，不再出现逐源或批次「确认写回」弹窗；仍校验 data.write、来源隔离、空结果失败、事务与过期/账号戳。
+- 单源 flow 失败或校验失败只记录该源失败并继续后续启用源；全部禁用时提示「没有启用的数据源」且不执行任何流程。整组执行期间 `syncBusy=true`，结束或异常后恢复 `syncBusy=false` 与页面非 busy 状态。
+- 单源成功不提前更新全局 `lastSuccessfulSyncAt`，仅整批全部源实际提交成功才由宿主更新；未提交/取消/失败绝不标为成功。每源短状态写入 `<sourceId>StatusLabel/Tone`（仅「同步成功/需要重新登录/同步失败/未同步」），查询预览文案不进入徽章；实际写回摘要写入 `sourceSyncResults:[{sourceId,action,ok,summary,needsLogin,offline}]`，`syncResultSummary/Changes` 汇总短摘要与可读标签详情，SnackBar 仅一次反馈并提供「详情」底部 sheet。
 - 递归动作（数据源 action 指向自身或任意 `sourceSync` 组）会被拒绝并记为失败，重复的 action/sourceId 只执行一次；登录后 `afterLoginAction` 等自动动作命中 `sourceSync` 键时也进入同一编排入口。
-- 验证：`test/source_sync_flow_test.dart`（6 条）覆盖解析边界、顺序执行/失败与取消继续/逐源写回隔离、临时同名映射优先编排、全禁用提示、递归与去重、登录后自动动作进入同一入口。
+- 验证：`test/source_sync_flow_test.dart`（10 条）覆盖解析边界、自动保存与单次反馈/详情标签、临时同名映射优先编排、全禁用提示、递归与去重、登录自动动作、非 sourceSync 仍需确认、缺少 data.write/空结果不成功、全局时间仅全批成功更新。
+
+### 持久会话安全约束与恢复复核（2026-12-24，D-32）
+
+- **宿主专用加密存储**：`AppState` 仅在宿主侧把会话写入独立 `plugin_sessions.sbk`（设备绑定 `KeyStore` + AES-GCM/`VaultFormat`，临时文件→旧主文件拷贝→原子替换）。文件与 `vault.sbk` 同目录但独立，不进入保险库明文备份、跨设备迁移包或插件可写存储；插件、页面数据、flow 输出、trace 与日志均不可读取 Cookie 或会话密文。读取/解密/格式校验失败按空会话失败关闭，无明文回退。
+- **服务端有效期与范围**：只持久化服务端明确声明 `Expires` 或 `Max-Age` 的 Cookie，`session-only`（无过期时间）不落盘、不延长服务端有效期；7 天仅为宿主会话 TTL 上限，逐 Cookie 过期仍以其自身时间为准。记录按 `pluginId#session` 隔离，并严格绑定已签名发布者 `publisherKeyId`、安装来源 `source`、精确权限/源指纹（`pluginConsentFingerprint`）、当前 `PluginConsentStore` 未撤回同意、插件已安装且启用、`plugin.manifest` 的 `network.request`/`browser.session` 精确 origins 与 `vault.sbk` 容器 salt 绑定。停用、卸载、回滚、撤回运行授权、权限/来源/发布者变化、登出、过期、导入/恢复/销毁/切换保险库均清除运行时 Cookie 与对应持久记录，禁止恢复。
+- **恢复先待验证**：本地校验通过只恢复 Cookie 并进入 `authState='reauthRequired'`、`needsReauth=true`、`sessionRestorePending=true`、`authenticated=''`（保留 `authPhoneMasked`），不得直接显示已登录。插件 0.1.35 恢复 flow 必须使用已恢复 Cookie 执行已授权的服务端探测，确认成功后才发出复核信号。
+- **`verifyExisting` 协议**：`session_activate` 新增可选布尔 `verifyExisting`（默认 `false`）。`true` 时省略 `input`、不接受/不记录新标识符，直接调用 `HostBroker.verifySession(pluginId)`；仅当待验证态仍存在、插件/授权指纹/保险库绑定未变化且未过期时才提升为 `authState='signedIn'`、`needsReauth=false`、`sessionRestorePending=false`、`authenticated='1'`。无待验证会话、过期、Cookie 失效或绑定变化时抛 `SESSION_VERIFY_FAILED`，flow 失败并应调用 `session_logout` 后引导重新登录。`false`/缺省保持原 `activateSession(pluginId, input)` 登录语义。
+- **失败关闭与验收**：持久化、登出或复核失败的写盘错误清理运行时会话与 Cookie，不留下可恢复的旧密文；所有验收使用合成 Cookie/假插件/临时目录，覆盖 `test/plugin_session_persistence_test.dart`、`test/io_session_network_transport_test.dart`、`test/declarative_flow_v2_resilience_test.dart` 与 `test/plugin_action_consent_test.dart`。
 
 ### flow v2 容错、分页、多表聚合与多源来源（2026-12-24）
 
@@ -434,8 +442,11 @@ dart run tool/plugin_sdk.dart help
 - 新增 `parse_json`：`{"op":"parse_json","input":"文本变量","saveAs":"对象变量"}`，输入上限 2 MiB，非法 JSON 抛 `FLOW_JSON_INVALID`。
 - `filter_list` 扩展可选谓词：`notEquals`（标量）、`notEqualsVar`、`notEmpty`（布尔）与 `matches`（正则，≤256 字符）；缺字段按 `null` 处理，可与既有 `equals`/`equalsVar`/`contains`/`containsVar` 组合过滤坏行。
 - 新增 `parse_tables`（结果写入变量）：`input` 接受 HTML 字符串或字符串数组，或 `fetch_urls` 结果中带 `body` 的对象数组（跳过 `ok:false`）；`tableSelector` 命中多张表时按 `all` 聚合或 `tableIndex: 0..20` 选择单表。`columns` 值支持字符串、1..8 项别名数组，或 `{aliases:[…],optional:true|false}`；自动在前 8 行 `th`/`td` 中定位含全部必需列的表头行，归一空白、忽略空行与「暂无数据/暂无记录/没有记录」占位行。`allowEmpty:true` 时无匹配表或无数据行返回 `[]`；`all:false` 保持严格列错误。上限 32 个文档、总 HTML 8 MiB、64 张表、10000 行。
+- 新增 `parse_html_records`（结果写入变量）：`input` 同 `parse_tables` 接受 HTML 文本或 `{body}` 对象数组；可选 `itemSelector` 为字符串或 1..8 项数组（按序取每文档首个有命中的 selector，省略时每文档以 body/root 生成一条记录）；`fields` 1..32 项，按声明顺序输出对象，每项支持 `selectors`（相对 item 的后代 selector，1..8 项按序取首个非空）、`attributes`（1..8 项按序）、`textFallback`（默认 true）、`regex`/`group`（≤256，捕获组 0..9）、`optional`（默认 false）与标量/null `default`。提取顺序为 `attributes` → `value` 属性 → 归一空白文本；缺失/空串有 `default` 用默认值，否则 `optional:true` 输出 null，否则抛 `PARSER_FIELD_MISSING`。`allowEmpty` 默认 true，false 且 0 条记录抛 `PARSER_RECORD_NOT_FOUND`；上限 32 文档、8 MiB HTML、5000 条记录；非法 selector/正则解析期 `FLOW_INVALID`，trace 只记记录数。
 - 新增 `http_pages`（有界分页）：`firstUrl` 与 `nextUrlTemplate` 支持普通 `{{变量}}` 模板，`nextUrlTemplate` 额外提供合成 `{{page}}` 页号；支持 `pageStart`（2..20，默认 2）、`maxPages`（1..20）、`totalPattern`（取首个捕获组作为总页数）、`stopIfContainsAny`、`headers` 与 `responseType: html|text`；至少提供 `savePagesAs` 或 `saveHtmlAs`，可选 `saveCountAs`。每次内部 GET 计入 flow 请求上限并走 `HostBroker` 的权限/精确源校验；非 2xx 抛 `FLOW_HTTP_STATUS`（仅含步骤和页号），trace 只记录页数。
 - 新增 `append_list`：`inputs` 为 1..16 个变量名，缺失/`null` 输入按空列表处理，非数组报错；可选 `uniqueBy` 对对象行中非 `null` 字段按首次出现去重；结果上限 10000。
 - 新增 `extract_links` 与 `fetch_urls`：`extract_links` 从 HTML 提取与 `baseUrl` 同源的 HTTPS 链接，解析相对地址、去掉 fragment，按 URL 与纯文本 label 去重并按 `includeTextAny`/`excludeUrlContains` 过滤，`max` 为 1..16，输出 `[{label,url}]`。`fetch_urls` 接受 URL/`{url,label}` 数组，`max` 为 1..16，逐项 GET 返回 `[{label,url,status,body,finalUrl,ok,error}]`；权限拒绝与预算超限整体失败，单 URL 非 2xx 或传输失败仅标记该条 `ok:false`。所有网络请求计入 flow 预算，trace 不记录 URL、请求参数或响应正文。
 - 多源写回：`DeclarativeImportMapper.effectiveSourceId` 将输出 `sourceId` 短键映射为 `pluginId:sourceId`（冒号不是合法插件 ID 字符，避免与其他插件 ID 拼接碰撞）；输出不含 `sourceId` 时保持 `pluginId` 不变，兼容既有插件来源。写回预览与提交均使用同一有效 `sourceId` 生成 provenance 并按来源替换，三源数据互不覆盖。
-- 回归：`test/declarative_flow_v2_resilience_test.dart` 覆盖 canonical 字段重排顺序无关、value 依赖链/循环、可选模板、`default_var`、缺失 items/非对象行/null 默认与 `parse_json`；`test/declarative_flow_v2_batch_test.dart` 覆盖 `filter_list` 谓词、`parse_tables` 多页 `tablelist`/可选列/占位空表、`append_list`、链接同源过滤/逐项容错及 `http_pages` 总页数与请求预算；`test/declarative_import_test.dart` 覆盖 `pluginId:sourceId` 隔离与旧来源保持。
+- `session_activate` 新增可选 `verifyExisting`（布尔，默认 `false`）：`true` 时无需 `input` 变量、不传入标识符，直接调用 `HostBroker.verifySession(pluginId)` 将已恢复的待验证会话提升为 `signedIn`；`false` 保持原 `activateSession(pluginId, input)` 登录行为。复核失败由 broker 抛 `SESSION_VERIFY_FAILED` 终止 flow，不输出半成品，后续页面认证字段由宿主按会话桥返回值注入。
+- 培养方案与学籍写回：`DeclarativeImportMapper` 新增可选 `planCourses`（`courseName` 必填，`courseCode/credit/planCredit/courseType/category/status/score/scoreText/semesterName/suggestedSemester/inPlan`）、`planRequirements`（`id` 必填、`name` 缺省回退 `id`，`requiredCredit/earnedCredit/passed`）与 `profile`（`studentNo/name/college/major/className/grade/education/enrollmentDate/updatedAt`，至少含 `studentNo` 或 `name`）。`profile.sourceId` 强制使用显式 effective `sourceId`、忽略插件伪造值；`updatedAt` 缺省用抓取时间。缺省或空快照保留旧培养方案与学籍，非空 `planCourses`/`planRequirements` 按既有 `Repository.merge` 整表替换，`profile` 按字段合并且保留未提交旧字段；`studentNo/major/grade` 变化会清缓存方案 PDF；事务失败时既有回滚同时恢复培养方案与学籍。多源场景由插件明确唯一 owner flow 输出这些键，宿主不猜测来源。写回结果新增 `addedPlanCourses`、`addedPlanRequirements`、`profileUpdated` 与 `hasChanges`（按写回前后快照差异统计），确认框/页面预览/成功摘要同步展示培养方案与学籍变更，零变更不追加。
+- 回归：`test/declarative_flow_v2_resilience_test.dart` 覆盖 canonical 字段重排顺序无关、value 依赖链/循环、可选模板、`default_var`、缺失 items/非对象行/null 默认、`parse_json` 与 `session_activate.verifyExisting`；`test/declarative_flow_v2_batch_test.dart` 覆盖 `filter_list` 谓词、`parse_tables` 多页 `tablelist`/可选列/占位空表、`parse_html_records` 多 selector/属性-value-文本兜底/optional-default/regex、`append_list`、链接同源过滤/逐项容错及 `http_pages` 总页数与请求预算；`test/declarative_import_test.dart` 覆盖 `pluginId:sourceId` 隔离、旧来源保持以及培养方案/学籍映射、保留旧数据、无效输入不落盘、计数差异与保存失败回滚。

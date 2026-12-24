@@ -71,6 +71,7 @@ class _FakeStore extends PluginStoreService {
   Future<InstalledPlugin> installOrUpdate(
     ResolvedPluginCandidate candidate, {
     required bool userApproved,
+    bool permissionsConfirmed = true,
   }) async {
     if (!userApproved) {
       throw const MarketException('USER_APPROVAL_REQUIRED', '需要用户确认');

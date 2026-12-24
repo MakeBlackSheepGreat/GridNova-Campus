@@ -7,6 +7,7 @@ import '../plugins/app_plugins.dart';
 import '../plugins/marketplace/plugin_marketplace.dart';
 import '../plugins/marketplace/plugin_store_service.dart';
 import '../plugins/plugin_kernel.dart';
+import '../plugins/runtime/external_plugin.dart';
 import '../plugins/runtime/plugin_manifest.dart';
 import 'declarative_plugin_run_page.dart';
 import 'external_plugin_page.dart';
@@ -28,6 +29,8 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
   PluginStoreService? _store;
   List<InstalledPlugin> _thirdParty = const [];
   final Map<String, ExternalPluginManifest> _thirdManifests = {};
+  final Map<String, ExternalPlugin> _thirdPlugins = {};
+  final Set<String> _authorizedIds = {};
   bool _thirdLoaded = false;
   String? _thirdError;
 
@@ -54,11 +57,28 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
     try {
       final items = await store.listInstalled();
       final manifests = <String, ExternalPluginManifest>{};
+      final plugins = <String, ExternalPlugin>{};
+      final authorized = <String>{};
       for (final item in items) {
         try {
-          manifests[item.pluginId] = (await store.describeInstalled(
-            item.pluginId,
-          )).manifest;
+          final plugin = await store.describeInstalled(item.pluginId);
+          manifests[item.pluginId] = plugin.manifest;
+          plugins[item.pluginId] = plugin;
+          final permissions = plugin.manifest.permissions;
+          if (permissions.isEmpty) {
+            authorized.add(item.pluginId);
+          } else {
+            try {
+              if (await store.consentStore.hasRuntimeAuthorization(
+                pluginId: item.pluginId,
+                publisherKeyId: plugin.publisherKeyId,
+                source: plugin.source,
+                permissions: permissions,
+              )) {
+                authorized.add(item.pluginId);
+              }
+            } catch (_) {}
+          }
         } catch (_) {
           // 旧版插件或损坏包缺少可读清单时仍保留安装与管理能力。
         }
@@ -69,6 +89,12 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
         _thirdManifests
           ..clear()
           ..addAll(manifests);
+        _thirdPlugins
+          ..clear()
+          ..addAll(plugins);
+        _authorizedIds
+          ..clear()
+          ..addAll(authorized);
         _thirdLoaded = true;
         _thirdError = null;
       });
@@ -138,6 +164,30 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('已撤回运行授权，下次运行将重新确认')));
+    });
+  }
+
+  Future<void> _grantThirdConsent(InstalledPlugin plugin) async {
+    final store = _store;
+    if (store == null) return;
+    final external = _thirdPlugins[plugin.pluginId];
+    final permissions =
+        external?.manifest.permissions ??
+        _thirdManifests[plugin.pluginId]?.permissions ??
+        const <PermissionRequest>[];
+    if (permissions.isEmpty) return;
+    await _runThird(plugin.pluginId, () async {
+      await store.consentStore.remember(
+        pluginId: plugin.pluginId,
+        publisherKeyId: external?.publisherKeyId,
+        source: external?.source,
+        permissions: permissions,
+        kind: 'manager',
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('已启用运行授权')));
     });
   }
 
@@ -381,10 +431,23 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
                         }),
                   child: Text('回滚到 ${plugin.previousVersion}'),
                 ),
-              if (manifest == null || manifest.permissions.isNotEmpty)
+              if (manifest == null)
                 TextButton(
                   onPressed: busy ? null : () => _revokeThirdConsent(plugin),
                   child: const Text('撤回授权'),
+                ),
+              if (manifest != null && manifest.permissions.isNotEmpty)
+                TextButton(
+                  onPressed: busy
+                      ? null
+                      : () => _authorizedIds.contains(plugin.pluginId)
+                            ? _revokeThirdConsent(plugin)
+                            : _grantThirdConsent(plugin),
+                  child: Text(
+                    _authorizedIds.contains(plugin.pluginId)
+                        ? '撤回授权'
+                        : '启用运行授权',
+                  ),
                 ),
               TextButton(
                 onPressed: busy ? null : () => _uninstallThird(plugin),

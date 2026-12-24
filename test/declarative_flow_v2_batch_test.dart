@@ -434,4 +434,235 @@ void main() {
     );
     expect(budgetTransport.requests, hasLength(2));
   });
+
+  test(
+    'parse_html_records 支持多 selector、value/文本兜底、optional/default 与正则捕获',
+    () async {
+      const html = '''
+<html><body>
+  <input id="xh_id" value=" S001 ">
+  <span id="nameText"> 示例　学生 </span>
+  <input name="xh" value="SHOULD_NOT_WIN">
+  <input name="zy_id" value="计算机">
+  <div data-content="示例学院">忽略文本</div>
+  <span class="code">CODE-2026-07</span>
+</body></html>
+''';
+      final result = await _run(
+        [
+          {
+            'id': 'records',
+            'op': 'parse_html_records',
+            'input': 'html',
+            'fields': {
+              'studentNo': {
+                'selectors': ['#xh_id', 'input[name="xh"]'],
+              },
+              'name': {
+                'selectors': ['#missing', '#nameText'],
+                'regex': r'^\s*(.*?)\s*$',
+                'group': 1,
+              },
+              'major': {
+                'selectors': ['input[name="zy_id"]'],
+              },
+              'college': {
+                'selectors': ['[data-content]'],
+                'attributes': ['data-content'],
+              },
+              'code': {
+                'selectors': ['.code'],
+                'regex': r'CODE-(\d+)-(\d+)',
+                'group': 2,
+              },
+              'className': {
+                'selectors': ['#missing'],
+                'optional': true,
+              },
+              'grade': {
+                'selectors': ['#missing'],
+                'default': '2026',
+              },
+            },
+            'allowEmpty': false,
+            'saveAs': 'records',
+          },
+          {'id': 'emit', 'op': 'emit', 'input': 'records', 'saveAs': 'records'},
+        ],
+        initialVars: {'html': html},
+      );
+      expect(result.data['records'], [
+        {
+          'studentNo': 'S001',
+          'name': '示例 学生',
+          'major': '计算机',
+          'college': '示例学院',
+          'code': '07',
+          'className': null,
+          'grade': '2026',
+        },
+      ]);
+      expect(result.broker.trace.toString(), isNot(contains('S001')));
+    },
+  );
+
+  test('parse_html_records 支持节点属性与子节点多列，缺必需字段/空结果安全失败', () async {
+    const html = '''
+<section>
+  <div class="req" xfyqjd_id="req-1" data-content="必修要求">
+    <p yxxf="6.0" yqzdxf="10" sftg="0"></p>
+    <span class="name">名称 一</span>
+  </div>
+  <div class="req" xfyqjd_id="req-2" data-content="选修要求">
+    <p yxxf="4" yqzdxf="6" sftg="1"></p>
+  </div>
+</section>
+''';
+    final result = await _run(
+      [
+        {
+          'id': 'records',
+          'op': 'parse_html_records',
+          'input': 'html',
+          'itemSelector': ['section.absent', 'div.req'],
+          'fields': {
+            'id': {
+              'attributes': ['xfyqjd_id'],
+              'textFallback': false,
+            },
+            'name': {
+              'selectors': ['.name'],
+              'optional': true,
+            },
+            'label': {
+              'attributes': ['data-content'],
+              'textFallback': true,
+            },
+            'earnedCredit': {
+              'selectors': ['p[yxxf]'],
+              'attributes': ['yxxf'],
+              'textFallback': false,
+            },
+            'requiredCredit': {
+              'selectors': ['p[yqzdxf]'],
+              'attributes': ['yqzdxf'],
+              'textFallback': false,
+            },
+            'passed': {
+              'selectors': ['p[sftg]'],
+              'attributes': ['sftg'],
+              'textFallback': false,
+            },
+            'code': {
+              'selectors': ['p[yxxf]'],
+              'attributes': ['yxxf'],
+              'textFallback': false,
+              'regex': r'^(\d+)',
+              'group': 1,
+            },
+          },
+          'saveAs': 'records',
+        },
+        {'id': 'emit', 'op': 'emit', 'input': 'records', 'saveAs': 'records'},
+      ],
+      initialVars: {'html': html},
+    );
+    expect(result.data['records'], [
+      {
+        'id': 'req-1',
+        'name': '名称 一',
+        'label': '必修要求',
+        'earnedCredit': '6.0',
+        'requiredCredit': '10',
+        'passed': '0',
+        'code': '6',
+      },
+      {
+        'id': 'req-2',
+        'name': null,
+        'label': '选修要求',
+        'earnedCredit': '4',
+        'requiredCredit': '6',
+        'passed': '1',
+        'code': '4',
+      },
+    ]);
+
+    final empty = await _run(
+      [
+        {
+          'id': 'records',
+          'op': 'parse_html_records',
+          'input': 'html',
+          'itemSelector': '.absent',
+          'fields': {
+            'id': {
+              'attributes': ['xfyqjd_id'],
+              'textFallback': false,
+            },
+          },
+          'saveAs': 'records',
+        },
+        {'id': 'emit', 'op': 'emit', 'input': 'records', 'saveAs': 'records'},
+      ],
+      initialVars: {'html': '<div class="empty"></div>'},
+    );
+    expect(empty.data['records'], isEmpty);
+
+    await expectLater(
+      _run(
+        [
+          {
+            'id': 'records',
+            'op': 'parse_html_records',
+            'input': 'html',
+            'itemSelector': 'div.req',
+            'fields': {
+              'id': {
+                'attributes': ['xfyqjd_id'],
+                'textFallback': false,
+              },
+            },
+            'saveAs': 'records',
+          },
+        ],
+        initialVars: {'html': '<div class="req"></div>'},
+      ),
+      throwsA(
+        isA<PluginFailure>().having(
+          (error) => error.code,
+          'code',
+          'PARSER_FIELD_MISSING',
+        ),
+      ),
+    );
+    await expectLater(
+      _run(
+        [
+          {
+            'id': 'records',
+            'op': 'parse_html_records',
+            'input': 'html',
+            'itemSelector': '.absent',
+            'allowEmpty': false,
+            'fields': {
+              'id': {
+                'attributes': ['xfyqjd_id'],
+                'textFallback': false,
+              },
+            },
+            'saveAs': 'records',
+          },
+        ],
+        initialVars: {'html': '<div></div>'},
+      ),
+      throwsA(
+        isA<PluginFailure>().having(
+          (error) => error.code,
+          'code',
+          'PARSER_RECORD_NOT_FOUND',
+        ),
+      ),
+    );
+  });
 }

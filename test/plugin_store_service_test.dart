@@ -159,6 +159,7 @@ void main() {
     final installed = await fixture.service.installOrUpdate(
       candidate,
       userApproved: true,
+      permissionsConfirmed: true,
     );
     expect(installed.activeVersion, '0.1.0');
     expect(installed.enabled, isTrue);
@@ -171,8 +172,27 @@ void main() {
       (await fixture.service.loadActive('org.demo.store')).manifest.id,
       'org.demo.store',
     );
+    final loaded = await fixture.service.loadActive('org.demo.store');
+    expect(
+      await fixture.service.consentStore.hasInstallConsent(
+        pluginId: 'org.demo.store',
+        publisherKeyId: candidate.publisher.keyId,
+        source: loaded.source,
+        permissions: loaded.manifest.permissions,
+      ),
+      isTrue,
+    );
 
     await fixture.service.setEnabled('org.demo.store', false);
+    expect(
+      await fixture.service.consentStore.hasRuntimeAuthorization(
+        pluginId: 'org.demo.store',
+        publisherKeyId: candidate.publisher.keyId,
+        source: loaded.source,
+        permissions: loaded.manifest.permissions,
+      ),
+      isFalse,
+    );
     await expectLater(
       fixture.service.loadActive('org.demo.store'),
       _marketFails('PLUGIN_DISABLED'),

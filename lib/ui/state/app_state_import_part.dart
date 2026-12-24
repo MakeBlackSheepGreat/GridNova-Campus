@@ -34,6 +34,18 @@ extension AppStateImportPart on AppState {
         addedGrades: report.addedGrades,
         addedExams: report.addedExams,
         updated: report.updated,
+        addedPlanCourses: _planCourseChangeCount(
+          repo.document.planCourses,
+          snapshot.planCourses,
+        ),
+        addedPlanRequirements: _planRequirementChangeCount(
+          repo.document.planRequirements,
+          snapshot.planRequirements,
+        ),
+        profileUpdated: _profileChanged(
+          repo.document.profile,
+          snapshot.profile,
+        ),
         dryRun: true,
         saved: false,
       );
@@ -67,10 +79,43 @@ extension AppStateImportPart on AppState {
       addedGrades: report.addedGrades,
       addedExams: report.addedExams,
       updated: report.updated,
+      addedPlanCourses: _planCourseChangeCount(
+        before.planCourses,
+        doc.planCourses,
+      ),
+      addedPlanRequirements: _planRequirementChangeCount(
+        before.planRequirements,
+        doc.planRequirements,
+      ),
+      profileUpdated: _profileChanged(before.profile, doc.profile),
       dryRun: false,
       saved: true,
     );
   }
+
+  int _planCourseChangeCount(List<PlanCourse> before, List<PlanCourse> after) {
+    if (after.isEmpty) return 0;
+    final left = jsonEncode([for (final course in before) course.toJson()]);
+    final right = jsonEncode([for (final course in after) course.toJson()]);
+    return left == right ? 0 : after.length;
+  }
+
+  int _planRequirementChangeCount(
+    List<PlanRequirement> before,
+    List<PlanRequirement> after,
+  ) {
+    if (after.isEmpty) return 0;
+    final left = jsonEncode([
+      for (final requirement in before) requirement.toJson(),
+    ]);
+    final right = jsonEncode([
+      for (final requirement in after) requirement.toJson(),
+    ]);
+    return left == right ? 0 : after.length;
+  }
+
+  bool _profileChanged(StudentProfile before, StudentProfile after) =>
+      jsonEncode(before.toJson()) != jsonEncode(after.toJson());
 
   void _restoreDocumentAfterImport(VaultDocument doc, VaultDocument before) {
     doc.lastSuccessfulSyncAt = before.lastSuccessfulSyncAt;

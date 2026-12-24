@@ -69,6 +69,21 @@ class PluginBackgroundScheduler {
         } catch (_) {
           continue;
         }
+        final permissions = plugin.manifest.permissions;
+        if (permissions.isNotEmpty) {
+          var authorized = false;
+          try {
+            authorized = await store.consentStore.hasRuntimeAuthorization(
+              pluginId: item.pluginId,
+              publisherKeyId: plugin.publisherKeyId,
+              source: plugin.source,
+              permissions: permissions,
+            );
+          } catch (_) {
+            authorized = false;
+          }
+          if (!authorized) continue;
+        }
         for (final c in plugin.manifest.contributes) {
           if (c.slot != 'background.sync' || c.id == null) continue;
           final keyBase = 'sync.${c.id}';

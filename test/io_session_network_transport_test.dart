@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gridnova_campus/plugins/runtime/host_broker.dart';
 import 'package:gridnova_campus/plugins/runtime/io_session_network_transport.dart';
 import 'package:gridnova_campus/plugins/runtime/plugin_manifest.dart';
+import 'package:gridnova_campus/plugins/runtime/plugin_session_store.dart';
 
 void main() {
   late HttpServer server;
@@ -52,6 +53,17 @@ void main() {
           request.response.statusCode = 403;
           request.response.write('login required');
         }
+      } else if (path == '/cookies') {
+        request.response.statusCode = 200;
+        request.response.headers.add(
+          'set-cookie',
+          'sid=session-only; Path=/; HttpOnly',
+        );
+        request.response.headers.add(
+          'set-cookie',
+          'keep=persist-value; Path=/; Max-Age=3600; HttpOnly',
+        );
+        request.response.write('ok');
       } else if (path == '/bad-redirect') {
         request.response.statusCode = 302;
         request.response.headers.set('location', 'ftp://example.invalid/x');
@@ -173,5 +185,95 @@ void main() {
         ),
       ),
     );
+  });
+
+  test('持久 Cookie 只导出明确过期项、按源/过期过滤并触发宿主变更回调', () async {
+    final sessionKey = 'org.demo.session#session';
+    final base = 'http://127.0.0.1:${server.port}/';
+    final changes = <String>[];
+    final callbackTransport = IoSessionNetworkTransport(
+      allowInsecureLoopback: true,
+      timeout: const Duration(seconds: 4),
+      onSessionChanged: (key) async => changes.add(key),
+    );
+    try {
+      final response = await callbackTransport.send(
+        TransportRequest(
+          method: 'GET',
+          url: Uri.parse('${base}cookies'),
+          jsonBody: null,
+          sessionKey: sessionKey,
+        ),
+      );
+      expect(response.status, 200);
+      expect(changes, [sessionKey]);
+      final now = DateTime.now();
+      final exported = callbackTransport.exportPersistentCookies(
+        sessionKey,
+        allowedOrigins: const ['https://127.0.0.1'],
+        now: now,
+      );
+      expect(exported.map((cookie) => cookie.name), ['keep']);
+      expect(exported.single.value, 'persist-value');
+      expect(exported.single.expiresAt.isAfter(now), isTrue);
+      expect(
+        callbackTransport.exportPersistentCookies(
+          sessionKey,
+          allowedOrigins: const ['https://other.example'],
+          now: now,
+        ),
+        isEmpty,
+      );
+
+      callbackTransport.clearSession(sessionKey);
+      expect(
+        callbackTransport.hasUnexpiredCookies(sessionKey, now: now),
+        isFalse,
+      );
+      expect(
+        callbackTransport.restorePersistentCookies(
+          sessionKey,
+          exported,
+          allowedOrigins: const ['https://other.example'],
+          now: now,
+        ),
+        0,
+      );
+      expect(
+        callbackTransport.restorePersistentCookies(
+          sessionKey,
+          exported,
+          allowedOrigins: const ['https://127.0.0.1'],
+          now: now,
+        ),
+        1,
+      );
+      expect(
+        callbackTransport.hasUnexpiredCookies(sessionKey, now: now),
+        isTrue,
+      );
+
+      final expired = PersistedSessionCookie(
+        name: exported.single.name,
+        value: exported.single.value,
+        domain: exported.single.domain,
+        path: exported.single.path,
+        hostOnly: exported.single.hostOnly,
+        secure: exported.single.secure,
+        expiresAt: now.subtract(const Duration(seconds: 1)),
+      );
+      callbackTransport.clearSession(sessionKey);
+      expect(
+        callbackTransport.restorePersistentCookies(
+          sessionKey,
+          [expired],
+          allowedOrigins: const ['https://127.0.0.1'],
+          now: now,
+        ),
+        0,
+      );
+    } finally {
+      callbackTransport.close();
+    }
   });
 }

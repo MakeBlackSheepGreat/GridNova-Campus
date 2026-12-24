@@ -1,6 +1,7 @@
 /// P1 宿主能力代理：权限检查、会话隔离、脱敏轨迹。
 library;
 
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'plugin_manifest.dart';
@@ -65,7 +66,8 @@ abstract interface class HostCalendarBridge {
 /// 宿主进程内插件认证会话桥：只保存脱敏标识与时间，不落盘。
 abstract interface class HostSessionBridge {
   Map<String, Object?> fieldsFor(String pluginId);
-  Map<String, Object?> activate(String pluginId, String identifier);
+  FutureOr<Map<String, Object?>> activate(String pluginId, String identifier);
+  FutureOr<Map<String, Object?>> verify(String pluginId);
   Future<Map<String, Object?>> logout(String pluginId);
 }
 
@@ -197,8 +199,27 @@ class HostBroker {
     String identifier,
   ) async {
     _checkSession(pluginId);
-    final fields = _session!.activate(pluginId, identifier);
+    final fields = await _session!.activate(pluginId, identifier);
+    if (fields['authState'] != 'signedIn') {
+      throw const PluginFailure('SESSION_PERSIST_FAILED', '会话状态保存失败，请重新登录');
+    }
     record('session_activate', {
+      'authState': fields['authState'],
+      'authPhoneMasked': fields['authPhoneMasked'],
+    });
+    return fields;
+  }
+
+  Future<Map<String, Object?>> verifySession(String pluginId) async {
+    _checkSession(pluginId);
+    final fields = await _session!.verify(pluginId);
+    if (fields['authState'] != 'signedIn') {
+      throw const PluginFailure(
+        'SESSION_VERIFY_FAILED',
+        '会话已过期或未处于待验证状态，请重新登录',
+      );
+    }
+    record('session_verify', {
       'authState': fields['authState'],
       'authPhoneMasked': fields['authPhoneMasked'],
     });

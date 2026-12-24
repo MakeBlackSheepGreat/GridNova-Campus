@@ -501,14 +501,37 @@ class PluginStoreService {
   Future<InstalledPlugin> installOrUpdate(
     ResolvedPluginCandidate candidate, {
     required bool userApproved,
+    bool permissionsConfirmed = false,
   }) => _serial(() async {
     final result = await _installOrUpdateCore(
       candidate,
       userApproved: userApproved,
     );
+    if (permissionsConfirmed) {
+      await _rememberInstallConsent(candidate);
+    }
     revision.value++;
     return result;
   });
+
+  Future<void> _rememberInstallConsent(
+    ResolvedPluginCandidate candidate,
+  ) async {
+    try {
+      final manifest = candidate.package
+          .toExternalPlugin(hostVersion: hostVersion)
+          .manifest;
+      if (manifest.permissions.isEmpty) return;
+      await consentStore.rememberInstallConsent(
+        pluginId: manifest.id,
+        publisherKeyId: candidate.publisher.keyId,
+        source: candidate.source.canonical,
+        permissions: manifest.permissions,
+      );
+    } catch (_) {
+      // 授权记录写入失败不阻断安装；页面会显示非阻塞的启用提示。
+    }
+  }
 
   Future<InstalledPlugin> _installOrUpdateCore(
     ResolvedPluginCandidate candidate, {

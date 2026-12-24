@@ -331,7 +331,11 @@ class _PluginStorePageState extends State<PluginStorePage> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    await service.installOrUpdate(prepared, userApproved: true);
+    await service.installOrUpdate(
+      prepared,
+      userApproved: true,
+      permissionsConfirmed: true,
+    );
     await _refreshInstalled();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(

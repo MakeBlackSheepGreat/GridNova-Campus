@@ -21,6 +21,7 @@ import '../plugins/runtime/plugin_data_snapshot.dart';
 import '../plugins/runtime/plugin_manifest.dart';
 import '../plugins/runtime/plugin_storage.dart';
 import 'state/app_state.dart';
+import 'plugin_manager_page.dart';
 import 'widgets/plugin_interaction_dialogs.dart';
 
 class ExternalPluginPage extends StatefulWidget {
@@ -54,7 +55,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
   PageDefinition? _page;
   ExternalPlugin? _plugin;
   Map<String, Object?> _data = const {};
-  PluginGrant? _grant;
+  bool _authorized = true;
   IoSessionNetworkTransport? _transport;
   bool _ownsTransport = false;
   PluginStorage? _storage;
@@ -97,6 +98,25 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         page = plugin.views.page(contribution.view);
       }
       if (page == null) throw StateError('page missing');
+      var authorized = true;
+      if (widget.grantOverride == null &&
+          plugin.manifest.permissions.isNotEmpty) {
+        final consentStore = _resolveConsentStore(plugin, store);
+        if (consentStore == null) {
+          authorized = false;
+        } else {
+          try {
+            authorized = await consentStore.hasRuntimeAuthorization(
+              pluginId: plugin.manifest.id,
+              publisherKeyId: plugin.publisherKeyId,
+              source: plugin.source,
+              permissions: plugin.manifest.permissions,
+            );
+          } catch (_) {
+            authorized = false;
+          }
+        }
+      }
       if (!mounted) return;
       final baseData = <String, Object?>{
         if (plugin.manifest.permissions.any(
@@ -116,6 +136,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         _plugin = plugin;
         _page = page;
         _data = baseData;
+        _authorized = authorized;
         _loading = false;
       });
     } catch (_) {
@@ -140,67 +161,41 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
   }
 
   Future<PluginGrant?> _ensureGrant(ExternalPlugin plugin) async {
-    if (widget.grantOverride != null) return _grant = widget.grantOverride;
+    if (widget.grantOverride != null) return widget.grantOverride;
     final permissions = plugin.manifest.permissions;
     if (permissions.isEmpty) {
-      return _grant = PluginGrant.fromManifestApproved(plugin.manifest);
+      return PluginGrant.fromManifestApproved(plugin.manifest);
     }
     final consentStore = _resolveConsentStore(plugin);
-    if (consentStore == null && _grant != null) return _grant;
-    Future<bool> prompt() async {
-      if (!mounted) return false;
-      final approved = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text('允许运行「${plugin.manifest.name}」的页面动作？'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('该动作只会通过宿主代理访问下列能力与源；Cookie 由宿主会话管理。'),
-              const SizedBox(height: 10),
-              for (final p in permissions) ...[
-                Text(
-                  '• ${p.capability.wireName}',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                for (final origin in p.origins) Text('  $origin'),
-              ],
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('暂不运行'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('同意并运行'),
-            ),
-          ],
-        ),
-      );
-      return approved == true;
+    var authorized = false;
+    if (consentStore != null) {
+      try {
+        authorized = await consentStore.hasRuntimeAuthorization(
+          pluginId: plugin.manifest.id,
+          publisherKeyId: plugin.publisherKeyId,
+          source: plugin.source,
+          permissions: permissions,
+        );
+      } catch (_) {
+        authorized = false;
+      }
     }
-
-    final approved = consentStore != null
-        ? await consentStore.ensureConsent(
-            pluginId: plugin.manifest.id,
-            publisherKeyId: plugin.publisherKeyId,
-            source: plugin.source,
-            permissions: permissions,
-            prompt: prompt,
-            kind: 'page',
-          )
-        : await prompt();
-    if (!approved) {
-      _grant = null;
+    if (!authorized) {
+      if (mounted && _authorized) {
+        setState(() => _authorized = false);
+      }
       return null;
     }
-    return _grant = PluginGrant.fromManifestApproved(plugin.manifest);
+    if (mounted && !_authorized) {
+      setState(() => _authorized = true);
+    }
+    return PluginGrant.fromManifestApproved(plugin.manifest);
   }
 
-  PluginConsentStore? _resolveConsentStore(ExternalPlugin plugin) {
+  PluginConsentStore? _resolveConsentStore(
+    ExternalPlugin plugin, [
+    PluginStoreService? store,
+  ]) {
     if (widget.consentStoreOverride != null) {
       return widget.consentStoreOverride;
     }
@@ -210,8 +205,62 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       // 注入的合成插件没有安装身份，不借用无关的全局商店目录。
       return null;
     }
+    final resolved =
+        store ?? widget.store ?? context.read<AppState>().pluginStore;
+    return resolved?.consentStore;
+  }
+
+  String _sourceSyncLabel(PageDefinition page, SourceSyncEntry entry) {
+    final explicit = entry.label?.trim();
+    if (explicit != null && explicit.isNotEmpty) return explicit;
+    var index = 0;
+    for (final entries in page.sourceSync.values) {
+      for (final candidate in entries) {
+        index++;
+        if (candidate.action == entry.action &&
+            candidate.sourceId == entry.sourceId &&
+            candidate.enabledField == entry.enabledField) {
+          return '数据源 $index';
+        }
+      }
+    }
+    return '数据源';
+  }
+
+  Future<void> _refreshAuthorization() async {
+    final plugin = _plugin;
+    if (plugin == null || !mounted) return;
+    if (widget.grantOverride != null || plugin.manifest.permissions.isEmpty) {
+      if (mounted && !_authorized) setState(() => _authorized = true);
+      return;
+    }
+    final consentStore = _resolveConsentStore(plugin);
+    var authorized = false;
+    if (consentStore != null) {
+      try {
+        authorized = await consentStore.hasRuntimeAuthorization(
+          pluginId: plugin.manifest.id,
+          publisherKeyId: plugin.publisherKeyId,
+          source: plugin.source,
+          permissions: plugin.manifest.permissions,
+        );
+      } catch (_) {
+        authorized = false;
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _authorized = authorized;
+    });
+  }
+
+  Future<void> _openPluginManager() async {
     final store = widget.store ?? context.read<AppState>().pluginStore;
-    return store?.consentStore;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => PluginManagerPage(store: store)),
+    );
+    if (!mounted) return;
+    await _refreshAuthorization();
   }
 
   Future<bool> _preflightAction(String action) async {
@@ -242,6 +291,8 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     bool fromSourceSync = false,
     PluginGrant? groupGrant,
     _ActionOutcome? outcome,
+    bool autoSave = false,
+    bool updateGlobalSyncTime = true,
   }) async {
     final plugin = _plugin;
     final page = _page;
@@ -327,7 +378,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
           grants: {plugin.manifest.id: grant},
           storage: storage,
           calendar: _AppStateCalendarBridge(appState),
-          session: _AppStateSessionBridge(appState),
+          session: _AppStateSessionBridge(appState, plugin),
         ),
         prompts: (fields) async {
           final values = await showPluginPromptDialog(context, fields);
@@ -365,7 +416,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
                 'syncBusy': resultSyncBusy,
               };
             });
-            _showMessage(_friendly(denied));
+            if (!fromSourceSync) _showMessage(_friendly(denied));
           }
           outcome
             ?..ok = false
@@ -393,7 +444,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
                 'syncBusy': resultSyncBusy,
               };
             });
-            _showMessage(_friendly(error));
+            if (!fromSourceSync) _showMessage(_friendly(error));
           }
           outcome
             ?..ok = false
@@ -403,20 +454,48 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
           return false;
         }
         if (!mounted) return false;
-        final confirmed = await _confirmWriteback(plugin, preview);
-        if (!mounted) return false;
-        if (confirmed != true) {
-          transaction.discard();
-          resultFields = _writebackCancelledFields();
-          writebackCancelled = true;
-        } else {
+        if (autoSave && fromSourceSync) {
           try {
-            final saved = await transaction.commit(preview, confirmed: true);
+            final saved = await _commitAutoSave(
+              appState,
+              transaction,
+              preview,
+              updateGlobalSyncTime: updateGlobalSyncTime,
+            );
+            if (!saved.saved) {
+              throw const DeclarativeImportException(
+                'WRITEBACK_NOT_SAVED',
+                '写回结果未保存',
+              );
+            }
             resultFields = _writebackSuccessFields(saved);
             writebackCommitted = true;
           } catch (error) {
             resultFields = _writebackFailureFields(error);
-            if (mounted) _showMessage(_friendly(error));
+            if (!fromSourceSync && mounted) _showMessage(_friendly(error));
+          }
+        } else {
+          final confirmed = await _confirmWriteback(plugin, preview);
+          if (!mounted) return false;
+          if (confirmed != true) {
+            transaction.discard();
+            resultFields = _writebackCancelledFields();
+            writebackCancelled = true;
+          } else {
+            try {
+              final saved = await transaction.commit(preview, confirmed: true);
+              if (!saved.saved) {
+                throw const DeclarativeImportException(
+                  'WRITEBACK_NOT_SAVED',
+                  '写回结果未保存',
+                );
+              }
+              resultFields = _writebackSuccessFields(saved);
+              writebackCommitted = true;
+            } catch (error) {
+              resultFields = _writebackFailureFields(error);
+              if (!fromSourceSync && mounted) _showMessage(_friendly(error));
+            }
           }
         }
       }
@@ -458,9 +537,9 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         if (succeeded) {
           outcome
             ..ok = true
-            ..summary = outputSummary.isNotEmpty
-                ? outputSummary
-                : writebackSummary;
+            ..summary = isWriteback
+                ? (writebackSummary.isNotEmpty ? writebackSummary : '已写回')
+                : (outputSummary.isNotEmpty ? outputSummary : writebackSummary);
         } else if (writebackCancelled) {
           outcome
             ..ok = false
@@ -469,9 +548,11 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         } else {
           outcome
             ..ok = false
-            ..summary = writebackSummary.isNotEmpty
-                ? writebackSummary
-                : outputSummary
+            ..summary = isWriteback
+                ? (writebackSummary.isNotEmpty ? writebackSummary : '写回失败')
+                : (writebackSummary.isNotEmpty
+                      ? writebackSummary
+                      : outputSummary)
             ..needsLogin =
                 resultFields['syncResultNeedsLogin'] == true ||
                 outputs['needsLogin'] == true ||
@@ -496,7 +577,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         }
       }
     } catch (error) {
-      if (mounted) _showMessage(_friendly(error));
+      if (mounted && !fromSourceSync) _showMessage(_friendly(error));
       outcome
         ?..ok = false
         ..summary = _friendly(error)
@@ -539,6 +620,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
   ) async {
     final plugin = _plugin;
     if (plugin == null) return _ActionOutcome();
+    final appState = context.read<AppState>();
     final entries = page.sourceSync[groupAction] ?? const <SourceSyncEntry>[];
     final enabled = <SourceSyncEntry>[];
     final seenActions = <String>{};
@@ -567,13 +649,15 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       _data = {..._data, 'syncBusy': true};
     });
     final results = <Map<String, Object?>>[];
-    var anyOk = false;
+    final detailLines = <String>[];
+    final detailItems = <({String label, String status, String summary})>[];
     try {
       final grant = await _ensureGrant(plugin);
       if (grant == null) return _ActionOutcome(summary: '未授权运行');
       if (!mounted) return _ActionOutcome();
-      for (final entry in enabled) {
+      for (var index = 0; index < enabled.length; index++) {
         if (!mounted) break;
+        final entry = enabled[index];
         final recursive =
             entry.action == groupAction ||
             page.sourceSync.containsKey(entry.action) ||
@@ -585,16 +669,19 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
           outcome = _ActionOutcome(summary: '该数据源动作未绑定流程');
         } else {
           final runOutcome = _ActionOutcome();
+          final priorAllOk = results.every((item) => item['ok'] == true);
+          final isLast = index == enabled.length - 1;
           await _runActionWithSeedChecked(
             entry.action,
             seed,
             fromSourceSync: true,
             groupGrant: grant,
             outcome: runOutcome,
+            autoSave: true,
+            updateGlobalSyncTime: priorAllOk && isLast,
           );
           outcome = runOutcome;
         }
-        if (outcome.ok) anyOk = true;
         final summary = outcome.summary.trim();
         results.add({
           'sourceId': entry.sourceId,
@@ -604,14 +691,13 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
           'needsLogin': outcome.needsLogin,
           'offline': outcome.offline,
         });
-        final label = outcome.ok
-            ? (summary.isEmpty ? '同步完成' : summary)
-            : (summary.isEmpty ? '同步失败' : summary);
-        final tone = outcome.ok
-            ? 'success'
-            : (outcome.cancelled || outcome.needsLogin || outcome.offline)
-            ? 'warning'
-            : 'danger';
+        final status = _sourceSyncShortStatus(outcome);
+        final label = _sourceSyncLabel(page, entry);
+        detailItems.add((label: label, status: status.label, summary: summary));
+        detailLines.add(
+          '$label：${status.label}'
+          '${summary.isEmpty ? '' : '（$summary）'}',
+        );
         if (mounted) {
           setState(() {
             _data = {
@@ -619,24 +705,91 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
               'sourceSyncResults': List<Map<String, Object?>>.unmodifiable([
                 ...results,
               ]),
-              '${entry.sourceId}StatusLabel': label,
-              '${entry.sourceId}StatusTone': tone,
+              '${entry.sourceId}StatusLabel': status.label,
+              '${entry.sourceId}StatusTone': status.tone,
               'syncBusy': true,
             };
           });
         }
       }
+      final okCount = results.where((item) => item['ok'] == true).length;
+      final allOk = results.isNotEmpty && okCount == results.length;
+      final anyOk = okCount > 0;
+      final needsLogin = results.any((item) => item['needsLogin'] == true);
+      final offline =
+          results.isNotEmpty &&
+          okCount == 0 &&
+          results.every((item) => item['offline'] == true);
+      final String summary;
+      if (results.isEmpty) {
+        summary = '同步未完成';
+      } else if (allOk) {
+        summary = '同步完成：$okCount 个数据源已保存';
+      } else if (anyOk) {
+        summary = '$okCount/${results.length} 个数据源同步成功，其余未保存';
+      } else if (needsLogin) {
+        summary = '需要重新登录：${results.length} 个数据源未保存';
+      } else if (offline) {
+        summary = '网络不可用：${results.length} 个数据源未保存';
+      } else {
+        summary = '同步失败：${results.length} 个数据源未保存';
+      }
+      final hostAfter = appState.pluginHostContext(plugin.manifest.id);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _data = {
+            ..._data,
+            ...hostAfter,
+            'hasSyncResult': true,
+            'syncResultStatus': allOk ? 'success' : 'failed',
+            'syncResultSummary': summary,
+            'syncResultChanges': detailLines.join('\n'),
+            'syncSummary': summary,
+            'syncResultNeedsLogin': needsLogin,
+            'syncResultOffline': offline,
+            'sourceSyncResults': List<Map<String, Object?>>.unmodifiable([
+              ...results,
+            ]),
+            'syncBusy': false,
+          };
+        });
+      }
+      _showSyncFeedback(summary, detailItems);
       return _ActionOutcome(
-        ok: anyOk,
-        summary: anyOk
-            ? '已执行 ${results.where((item) => item['ok'] == true).length}/${results.length} 个数据源'
-            : '数据源同步未完成',
+        ok: allOk,
+        summary: summary,
+        needsLogin: needsLogin,
+        offline: offline,
       );
     } catch (error) {
-      if (mounted) _showMessage(_friendly(error));
+      final message = _friendly(error);
+      if (mounted) {
+        setState(() {
+          _data = {
+            ..._data,
+            'hasSyncResult': true,
+            'syncResultStatus': 'failed',
+            'syncResultSummary': '同步失败：$message',
+            'syncResultChanges': detailLines.join('\n'),
+            'syncSummary': '同步失败：$message',
+            'syncResultNeedsLogin': _isLoginError(error),
+            'syncResultOffline': _isOfflineError(error),
+            'sourceSyncResults': List<Map<String, Object?>>.unmodifiable([
+              ...results,
+            ]),
+            'syncBusy': false,
+          };
+        });
+      }
+      if (detailItems.isEmpty) {
+        _showMessage(message);
+      } else {
+        _showSyncFeedback('同步失败：$message', detailItems);
+      }
       return _ActionOutcome(
-        ok: anyOk,
-        summary: _friendly(error),
+        ok: false,
+        summary: message,
         needsLogin: _isLoginError(error),
         offline: _isOfflineError(error),
       );
@@ -644,16 +797,42 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _data = {
-            ..._data,
-            'syncBusy': false,
-            'sourceSyncResults': List<Map<String, Object?>>.unmodifiable([
-              ...results,
-            ]),
-          };
+          if (_data['syncBusy'] == true) {
+            _data = {..._data, 'syncBusy': false};
+          }
         });
       }
     }
+  }
+
+  ({String label, String tone}) _sourceSyncShortStatus(_ActionOutcome outcome) {
+    if (outcome.ok) return (label: '同步成功', tone: 'success');
+    if (outcome.needsLogin) return (label: '需要重新登录', tone: 'warning');
+    if (outcome.cancelled) return (label: '未同步', tone: 'neutral');
+    return (label: '同步失败', tone: 'danger');
+  }
+
+  Future<DeclarativeWritebackResult> _commitAutoSave(
+    AppState appState,
+    DeclarativeWritebackTransaction transaction,
+    DeclarativeWritebackPreview preview, {
+    required bool updateGlobalSyncTime,
+  }) async {
+    final previousSyncAt = appState.repository?.document.lastSuccessfulSyncAt;
+    final saved = await transaction.commit(preview, confirmed: true);
+    if (!updateGlobalSyncTime && appState.repository != null) {
+      final document = appState.repository!.document;
+      if (document.lastSuccessfulSyncAt != previousSyncAt) {
+        document.lastSuccessfulSyncAt = previousSyncAt;
+        try {
+          await appState.vault?.save();
+        } catch (_) {
+          // 数据本体已提交；时间戳恢复失败不会把已写回结果改判为失败。
+        }
+        appState.refreshUi();
+      }
+    }
+    return saved;
   }
 
   String? _selectFollowUpAction(
@@ -687,6 +866,11 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     DeclarativeWritebackPreview preview,
   ) {
     final writeback = preview.writeback;
+    final planParts = <String>[
+      if (writeback.addedPlanCourses > 0) '课程 ${writeback.addedPlanCourses} 门',
+      if (writeback.addedPlanRequirements > 0)
+        '学分要求 ${writeback.addedPlanRequirements} 项',
+    ];
     return showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -704,6 +888,14 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
               Text(
                 '成绩 +${writeback.addedGrades} · 考试 +${writeback.addedExams} · 更新 ${writeback.updated}',
               ),
+              if (planParts.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text('培养方案：${planParts.join(' · ')}'),
+              ],
+              if (writeback.profileUpdated) ...[
+                const SizedBox(height: 4),
+                const Text('学籍信息：将更新现有档案'),
+              ],
               const SizedBox(height: 10),
               const Text('确认后才会写入本机保险库；取消不会修改现有数据。'),
             ],
@@ -725,19 +917,33 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
 
   Map<String, Object?> _writebackSuccessFields(
     DeclarativeWritebackResult saved,
-  ) => {
-    'syncBusy': false,
-    'hasSyncResult': true,
-    'syncResultStatus': 'success',
-    'syncResultSummary':
+  ) {
+    final extras = <String>[
+      if (saved.addedPlanCourses > 0) '培养方案课程 ${saved.addedPlanCourses}',
+      if (saved.addedPlanRequirements > 0)
+        '学分要求 ${saved.addedPlanRequirements}',
+      if (saved.profileUpdated) '学籍信息已更新',
+    ];
+    final summary =
         '已写回：课程 +${saved.addedCourses}，时段 +${saved.addedSessions}，'
-        '成绩 +${saved.addedGrades}，考试 +${saved.addedExams}，更新 ${saved.updated}',
-    'syncResultChanges':
+        '成绩 +${saved.addedGrades}，考试 +${saved.addedExams}，更新 ${saved.updated}';
+    final changes =
         '课程 +${saved.addedCourses} · 时段 +${saved.addedSessions} · '
-        '成绩 +${saved.addedGrades} · 考试 +${saved.addedExams} · 更新 ${saved.updated}',
-    'syncResultNeedsLogin': false,
-    'syncResultOffline': false,
-  };
+        '成绩 +${saved.addedGrades} · 考试 +${saved.addedExams} · 更新 ${saved.updated}';
+    return {
+      'syncBusy': false,
+      'hasSyncResult': true,
+      'syncResultStatus': 'success',
+      'syncResultSummary': extras.isEmpty
+          ? summary
+          : '$summary，${extras.join('，')}',
+      'syncResultChanges': extras.isEmpty
+          ? changes
+          : '$changes · ${extras.join(' · ')}',
+      'syncResultNeedsLogin': false,
+      'syncResultOffline': false,
+    };
+  }
 
   Map<String, Object?> _writebackCancelledFields() => const {
     'syncBusy': false,
@@ -849,10 +1055,110 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     }.contains(normalized);
   }
 
+  void _showSyncFeedback(
+    String summary,
+    List<({String label, String status, String summary})> items,
+  ) {
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    messenger.removeCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(summary),
+        action: items.isEmpty
+            ? null
+            : SnackBarAction(
+                label: '详情',
+                onPressed: () {
+                  if (mounted) _showSyncDetailsSheet(items);
+                },
+              ),
+      ),
+    );
+  }
+
+  Future<void> _showSyncDetailsSheet(
+    List<({String label, String status, String summary})> items,
+  ) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        final maxHeight = MediaQuery.sizeOf(sheetContext).height * 0.72;
+        final theme = Theme.of(sheetContext);
+        return ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxHeight),
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '同步详情',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text('本次各数据源的实际结果', style: theme.textTheme.bodySmall),
+                  const SizedBox(height: 14),
+                  for (final item in items) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  item.label,
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                item.status,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: item.status == '同步成功'
+                                      ? theme.colorScheme.primary
+                                      : theme.colorScheme.error,
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (item.summary.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              item.summary,
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   void _showMessage(String text) {
-    ScaffoldMessenger.maybeOf(
-      context,
-    )?.showSnackBar(SnackBar(content: Text(text)));
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    messenger.removeCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(content: Text(text)));
   }
 
   @override
@@ -889,6 +1195,34 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
             right: 0,
             child: LinearProgressIndicator(minHeight: 2),
           ),
+        if (!_authorized && _plugin!.manifest.permissions.isNotEmpty)
+          Positioned(
+            left: 12,
+            right: 12,
+            bottom: 12,
+            child: SafeArea(
+              top: false,
+              child: Card(
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.info_outline_rounded, size: 18),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Text('该插件尚未获得本机运行授权，请前往插件管理页启用后使用。'),
+                      ),
+                      TextButton(
+                        onPressed: _openPluginManager,
+                        child: const Text('去插件管理启用'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -918,21 +1252,40 @@ class _ActionOutcome {
 }
 
 class _AppStateSessionBridge implements HostSessionBridge {
-  _AppStateSessionBridge(this.state);
+  _AppStateSessionBridge(this.state, this.plugin);
 
   final AppState state;
+  final ExternalPlugin plugin;
 
   @override
   Map<String, Object?> fieldsFor(String pluginId) =>
       state.pluginSessionFields(pluginId);
 
   @override
-  Map<String, Object?> activate(String pluginId, String identifier) =>
-      state.activatePluginSession(pluginId, identifier);
+  Future<Map<String, Object?>> activate(String pluginId, String identifier) {
+    if (plugin.publisherKeyId == null || plugin.source == null) {
+      return Future.value(
+        state.activatePluginSessionInMemory(pluginId, identifier),
+      );
+    }
+    return state.activatePluginSessionPersisted(pluginId, identifier);
+  }
 
   @override
-  Future<Map<String, Object?>> logout(String pluginId) =>
-      state.logoutPluginSession(pluginId);
+  Future<Map<String, Object?>> verify(String pluginId) {
+    if (plugin.publisherKeyId == null || plugin.source == null) {
+      return Future.value(state.verifyPluginSession(pluginId));
+    }
+    return state.verifyPluginSessionPersisted(pluginId);
+  }
+
+  @override
+  Future<Map<String, Object?>> logout(String pluginId) {
+    if (plugin.publisherKeyId == null || plugin.source == null) {
+      return Future.value(state.logoutPluginSessionInMemory(pluginId));
+    }
+    return state.logoutPluginSession(pluginId);
+  }
 }
 
 class _AppStateCalendarBridge implements HostCalendarBridge {

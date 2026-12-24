@@ -241,9 +241,15 @@ class _MapValueStep extends _FlowStep {
 }
 
 class _SessionActivateStep extends _FlowStep {
-  const _SessionActivateStep(super.id, this.input, this.saveAs);
-  final String input;
+  const _SessionActivateStep(
+    super.id,
+    this.input,
+    this.saveAs, {
+    this.verifyExisting = false,
+  });
+  final String? input;
   final String saveAs;
+  final bool verifyExisting;
 }
 
 class _SessionLogoutStep extends _FlowStep {
@@ -555,6 +561,43 @@ class _HttpPagesStep extends _FlowStep {
   final String? savePagesAs;
   final String? saveHtmlAs;
   final String? saveCountAs;
+}
+
+class _HtmlRecordFieldSpec {
+  const _HtmlRecordFieldSpec({
+    required this.selectors,
+    required this.attributes,
+    required this.textFallback,
+    required this.regex,
+    required this.group,
+    required this.optional,
+    required this.hasDefault,
+    required this.defaultValue,
+  });
+  final List<String> selectors;
+  final List<String> attributes;
+  final bool textFallback;
+  final String? regex;
+  final int group;
+  final bool optional;
+  final bool hasDefault;
+  final Object? defaultValue;
+}
+
+class _ParseHtmlRecordsStep extends _FlowStep {
+  const _ParseHtmlRecordsStep(
+    super.id,
+    this.input,
+    this.itemSelectors,
+    this.fields,
+    this.allowEmpty,
+    this.saveAs,
+  );
+  final String input;
+  final List<String> itemSelectors;
+  final Map<String, _HtmlRecordFieldSpec> fields;
+  final bool allowEmpty;
+  final String saveAs;
 }
 
 final RegExp _placeholder = RegExp(r'\{\{([a-z][a-zA-Z0-9]*)(\?)?\}\}');
@@ -897,4 +940,45 @@ Map<String, String> _parseHeaders(Object? raw, String path) {
     headers[key] = value;
   }
   return Map.unmodifiable(headers);
+}
+
+List<String> _selectorList(Object? raw, String path, {int maxItems = 8}) {
+  if (raw == null) return const [];
+  final items = raw is String
+      ? [raw]
+      : raw is List
+      ? raw
+      : throw PluginFailure('FLOW_INVALID', '$path 须为文本或数组');
+  if (items.isEmpty || items.length > maxItems) {
+    throw PluginFailure('FLOW_INVALID', '$path 须为 1..$maxItems 项');
+  }
+  final out = <String>[];
+  for (final item in items) {
+    if (item is! String || item.isEmpty || item.length > 256) {
+      throw PluginFailure('FLOW_INVALID', '$path 项无效');
+    }
+    out.add(item);
+  }
+  return List.unmodifiable(out);
+}
+
+List<String> _attributeList(Object? raw, String path) {
+  if (raw == null) return const [];
+  final items = raw is String
+      ? [raw]
+      : raw is List
+      ? raw
+      : throw PluginFailure('FLOW_INVALID', '$path 须为文本或数组');
+  if (items.isEmpty || items.length > 8) {
+    throw PluginFailure('FLOW_INVALID', '$path 须为 1..8 项');
+  }
+  final out = <String>[];
+  for (final item in items) {
+    if (item is! String ||
+        !RegExp(r'^[a-zA-Z_:][a-zA-Z0-9_.:-]{0,63}$').hasMatch(item)) {
+      throw PluginFailure('FLOW_INVALID', '$path 项无效');
+    }
+    out.add(item);
+  }
+  return List.unmodifiable(out);
 }

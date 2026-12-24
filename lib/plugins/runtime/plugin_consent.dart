@@ -16,6 +16,8 @@ const String kPluginConsentFormat = 'gridnova.plugin-consents';
 const int kPluginConsentFormatVersion = 1;
 const int kPluginConsentStoreMaxBytes = 128 * 1024;
 const int kPluginConsentStoreMaxRecords = 256;
+const String kPluginInstallConsentPurpose = 'install';
+const String kPluginInstallConsentKind = 'install';
 
 /// 将权限声明归一化为稳定顺序（按能力名与精确源排序并去重）。
 List<PermissionRequest> canonicalPermissionRequests(
@@ -56,12 +58,16 @@ String pluginConsentFingerprint({
   String? publisherKeyId,
   String? source,
   required Iterable<PermissionRequest> permissions,
+  String purpose = '',
+  String scope = '',
 }) {
   final payload = jsonEncode([
+    if (purpose.trim().isNotEmpty) purpose.trim(),
     pluginId.trim(),
     (publisherKeyId ?? '').trim(),
     (source ?? '').trim(),
     permissionSnapshotSignature(permissions),
+    if (scope.trim().isNotEmpty) scope.trim(),
   ]);
   return 'sha256:${sha256.convert(utf8.encode(payload))}';
 }
@@ -156,6 +162,8 @@ class PluginConsentStore {
     String? publisherKeyId,
     String? source,
     required Iterable<PermissionRequest> permissions,
+    String purpose = '',
+    String scope = '',
   }) async {
     _ensureLoaded();
     final fingerprint = pluginConsentFingerprint(
@@ -163,6 +171,8 @@ class PluginConsentStore {
       publisherKeyId: publisherKeyId,
       source: source,
       permissions: permissions,
+      purpose: purpose,
+      scope: scope,
     );
     return _records.containsKey(fingerprint);
   }
@@ -173,6 +183,8 @@ class PluginConsentStore {
     String? source,
     required Iterable<PermissionRequest> permissions,
     required String kind,
+    String purpose = '',
+    String scope = '',
   }) async {
     _ensureLoaded();
     final previous = Map<String, PluginConsentRecord>.of(_records);
@@ -183,6 +195,8 @@ class PluginConsentStore {
         publisherKeyId: publisherKeyId,
         source: source,
         permissions: permissions,
+        purpose: purpose,
+        scope: scope,
       ),
       kind: kind,
       approvedAt: DateTime.now().toUtc().toIso8601String(),
@@ -214,12 +228,16 @@ class PluginConsentStore {
     required Iterable<PermissionRequest> permissions,
     required Future<bool> Function() prompt,
     required String kind,
+    String purpose = '',
+    String scope = '',
   }) {
     final fingerprint = pluginConsentFingerprint(
       pluginId: pluginId,
       publisherKeyId: publisherKeyId,
       source: source,
       permissions: permissions,
+      purpose: purpose,
+      scope: scope,
     );
     final pending = _pendingConsents[fingerprint];
     if (pending != null) return pending;
@@ -230,6 +248,8 @@ class PluginConsentStore {
           publisherKeyId: publisherKeyId,
           source: source,
           permissions: permissions,
+          purpose: purpose,
+          scope: scope,
         );
         if (remembered) return true;
         final approved = await prompt();
@@ -241,6 +261,8 @@ class PluginConsentStore {
             source: source,
             permissions: permissions,
             kind: kind,
+            purpose: purpose,
+            scope: scope,
           );
         } catch (_) {
           // 持久化失败仍允许本次已确认动作，但下次会重新询问。
@@ -252,6 +274,57 @@ class PluginConsentStore {
     }();
     _pendingConsents[fingerprint] = future;
     return future;
+  }
+
+  /// 用户在安装/更新确认弹窗中已核对并同意当前权限与精确源。
+  Future<bool> hasInstallConsent({
+    required String pluginId,
+    String? publisherKeyId,
+    String? source,
+    required Iterable<PermissionRequest> permissions,
+  }) => hasConsent(
+    pluginId: pluginId,
+    publisherKeyId: publisherKeyId,
+    source: source,
+    permissions: permissions,
+    purpose: kPluginInstallConsentPurpose,
+  );
+
+  Future<void> rememberInstallConsent({
+    required String pluginId,
+    String? publisherKeyId,
+    String? source,
+    required Iterable<PermissionRequest> permissions,
+  }) => remember(
+    pluginId: pluginId,
+    publisherKeyId: publisherKeyId,
+    source: source,
+    permissions: permissions,
+    kind: kPluginInstallConsentKind,
+    purpose: kPluginInstallConsentPurpose,
+  );
+
+  /// 页面/同步动作是否已有有效授权：兼容商店安装确认与旧版已保存的明确同意记录。
+  Future<bool> hasRuntimeAuthorization({
+    required String pluginId,
+    String? publisherKeyId,
+    String? source,
+    required Iterable<PermissionRequest> permissions,
+  }) async {
+    if (await hasInstallConsent(
+      pluginId: pluginId,
+      publisherKeyId: publisherKeyId,
+      source: source,
+      permissions: permissions,
+    )) {
+      return true;
+    }
+    return hasConsent(
+      pluginId: pluginId,
+      publisherKeyId: publisherKeyId,
+      source: source,
+      permissions: permissions,
+    );
   }
 
   /// 撤回某插件的全部运行授权（停用、卸载或用户主动撤回时调用）。

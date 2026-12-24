@@ -10,6 +10,8 @@ import 'package:gridnova_campus/plugins/app_plugins.dart';
 import 'package:gridnova_campus/plugins/runtime/declarative_import.dart';
 import 'package:gridnova_campus/plugins/runtime/external_plugin.dart';
 import 'package:gridnova_campus/plugins/runtime/host_broker.dart';
+import 'package:gridnova_campus/plugins/runtime/plugin_consent.dart';
+import 'package:gridnova_campus/plugins/runtime/plugin_manifest.dart';
 import 'package:gridnova_campus/ui/declarative_plugin_run_page.dart';
 import 'package:gridnova_campus/ui/state/app_state.dart';
 import 'package:provider/provider.dart';
@@ -181,6 +183,9 @@ class _FakeRunnerState extends AppState {
         addedSessions: 1,
         addedGrades: 0,
         addedExams: 0,
+        addedPlanCourses: 1,
+        addedPlanRequirements: 2,
+        profileUpdated: true,
         updated: 0,
         dryRun: true,
         saved: false,
@@ -192,6 +197,9 @@ class _FakeRunnerState extends AppState {
       addedSessions: 1,
       addedGrades: 0,
       addedExams: 0,
+      addedPlanCourses: 1,
+      addedPlanRequirements: 2,
+      profileUpdated: true,
       updated: 0,
       dryRun: false,
       saved: true,
@@ -210,14 +218,16 @@ void main() {
     await appPlugins.detachStore();
   });
 
-  testWidgets('应用内运行页：权限确认→Prompt 表单→只读预览→确认写回', (tester) async {
+  testWidgets('应用内运行页：用户主动开始同步后直接提交，不再二次确认写回', (tester) async {
+    final plugin = _plugin();
     await tester.pumpWidget(
       ChangeNotifierProvider<AppState>.value(
         value: state,
         child: MaterialApp(
           home: DeclarativePluginRunPage(
             pluginId: 'org.example.runnerui',
-            pluginOverride: _plugin(),
+            pluginOverride: plugin,
+            grantOverride: PluginGrant.fromManifestApproved(plugin.manifest),
             transportOverride: _PageTransport(),
           ),
         ),
@@ -226,10 +236,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('运行页面合成插件'), findsOneWidget);
     expect(find.textContaining('network.request'), findsOneWidget);
-    await tester.tap(find.text('运行并生成预览'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('允许运行「运行页面合成插件」'), findsOneWidget);
-    await tester.tap(find.text('同意并运行'));
+    await tester.tap(find.text('开始同步'));
     // 运行中背景含持续进度动画；等待用户输入期间用有界 pump，不能 pumpAndSettle。
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -237,12 +244,41 @@ void main() {
     await tester.enterText(find.byType(TextField), '2026-2027-1');
     await tester.tap(find.text('继续'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('写回预览 · 同步预览'), findsOneWidget);
-    expect(find.textContaining('课程 +1 · 时段 +1'), findsOneWidget);
-    expect(state.committed, isFalse);
-    await tester.tap(find.text('确认写回'));
-    await tester.pumpAndSettle();
     expect(find.textContaining('已写回：课程 +1，时段 +1'), findsOneWidget);
+    expect(find.textContaining('培养方案课程 1'), findsOneWidget);
+    expect(find.textContaining('学分要求 2'), findsOneWidget);
+    expect(find.textContaining('学籍信息已更新'), findsOneWidget);
+    expect(find.text('确认写回'), findsNothing);
     expect(state.committed, isTrue);
+  });
+
+  testWidgets('无运行授权时只显示非阻塞提示，不弹权限询问、不执行同步', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('run_unauthorized_');
+    addTearDown(() {
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+    });
+    final plugin = _plugin();
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: state,
+        child: MaterialApp(
+          home: DeclarativePluginRunPage(
+            pluginId: 'org.example.runnerui',
+            pluginOverride: plugin,
+            transportOverride: _PageTransport(),
+            consentStoreOverride: PluginConsentStore(dir),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('尚未获得本机运行授权'), findsOneWidget);
+    expect(find.text('去插件管理启用'), findsOneWidget);
+    await tester.tap(find.text('开始同步'));
+    await tester.pump();
+    expect(find.textContaining('允许运行「运行页面合成插件」'), findsNothing);
+    expect(find.text('填写插件所需信息'), findsNothing);
+    expect(state.committed, isFalse);
+    expect(find.textContaining('尚未获得本机运行授权'), findsOneWidget);
   });
 }

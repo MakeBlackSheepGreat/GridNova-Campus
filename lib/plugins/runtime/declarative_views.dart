@@ -84,11 +84,13 @@ class SourceSyncEntry {
     required this.action,
     required this.sourceId,
     required this.enabledField,
+    this.label,
   });
 
   final String action;
   final String sourceId;
   final String enabledField;
+  final String? label;
 }
 
 class PageDefinition {
@@ -303,7 +305,12 @@ class DeclarativeViews {
           for (var i = 0; i < rawEntries.length; i++) {
             final path = 'pages.$id.sourceSync.$groupAction[$i]';
             final item = _obj(rawEntries[i], path);
-            _keys(item, const {'action', 'sourceId', 'enabledField'}, path);
+            _keys(item, const {
+              'action',
+              'sourceId',
+              'enabledField',
+              'label',
+            }, path);
             String requiredText(Object? value, String field) {
               if (value is String) {
                 final trimmed = value.trim();
@@ -322,6 +329,9 @@ class DeclarativeViews {
                   item['enabledField'],
                   'enabledField',
                 ),
+                label: item['label'] == null
+                    ? null
+                    : requiredText(item['label'], 'label'),
               ),
             );
           }

@@ -307,10 +307,9 @@ void main() {
       plugin: plugin,
       state: state,
       transport: _RunnerTransport(),
-      grant: PluginGrant.fromApproved(
-        PluginCapability.networkRequest,
-        ['https://school.example'],
-      ),
+      grant: PluginGrant.fromApproved(PluginCapability.networkRequest, [
+        'https://school.example',
+      ]),
       prompts: (fields) async => {
         'semesterId': '2026-2027-1',
         'semesterName': '2026-2027 第一学期',

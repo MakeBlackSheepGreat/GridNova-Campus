@@ -11,7 +11,7 @@
 - `registry.json`：canonical JSON，`schemaVersion:1`，记录每个插件 id 的 `activeVersion`、`enabled`、`versions`、`previousVersion`、`source`；写入 `.tmp` 后 rename 原子替换。
 - `packages/<pluginId>/<version>.gnplugin`、`.sig.json`、`.publisher.json`：保存通过验签的制品、签名与发布者公钥。
 - `data/<pluginId>/`：插件私有数据目录；市场核心负责命名空间保留，卸载默认保留，`purgeData:true` 才清除。
-- `plugin_consents.json`：宿主拥有的页面动作/运行授权指纹记录，只保存 `sha256(插件 id + 发布者 keyId + 来源 + 规范化权限/精确源)`，不保存 Cookie/账号/令牌，也不进入插件可写目录；停用、卸载、回滚或用户在管理页点击「撤回授权」时清除对应记录。
+- `plugin_consents.json`：宿主拥有的安装确认/运行授权指纹记录，只保存插件身份与 `sha256(插件 id + 发布者 keyId + 实际 registry.source + 规范化权限/精确源)` 及用途（`install` 或旧版运行同意），不保存 Cookie/账号/令牌，也不进入插件可写目录。商店确认安装/更新时以 `permissionsConfirmed: true` 写入 `install` 记录（默认 `false`，Agent 安装固定不写入）；旧版已保存的 page/run 同意记录继续兼容；停用、卸载、回滚或用户在管理页点击「撤回授权」时清除对应记录，管理页可再次「启用运行授权」。
 - `.staging/`：安装暂存，普通执行后清理。交易失败只在 registry 写失败时删除本次新写入版本，不删除旧活跃/回滚版本。
 
 ## 2. 生命周期与安全门禁
@@ -19,7 +19,7 @@
 1. **安装 `install(candidate,userApproved:)`**：要求用户显式批准、候选发布者 keyId 位于宿主 `trustedPublishers` 集合；再次校验候选签名、制品结构及目标 `hostVersion` 兼容；依赖须已安装且活跃版本满足声明范围，候选替换后在整个活跃依赖图上做环检测，成环返回 `DEPENDENCY_CYCLE` 且不写入包；P1 清单一层已拦截自依赖，市场层保留自依赖检查作为防御。同一 id 其他版本已存在时报 `PLUGIN_ALREADY_INSTALLED`（升级走 update），同版本同摘要幂等，同版本不同内容报 `VERSION_CONFLICT`。
 2. **更新 `update(candidate,userApproved:)`**：目标已安装，候选版本必须高于当前活跃版本；复验信任/签名/兼容/依赖；以候选清单替换目标当前清单后在活跃依赖图上做 DFS 环检测，新增相互依赖在提交制品/登记前报 `DEPENDENCY_CYCLE`；成功后记录 `previousVersion`，旧版本制品留作回滚。安装与更新分离，直接 install 其他版本被拒。
 3. **回滚 `rollback(id)`**：有上一版本时先校验该版本落盘制品与签名仍完整，再切换 active/previous；没有回滚点报 `NO_ROLLBACK`。
-4. **启停 `setEnabled(id,bool)`**：状态持久化；停用后 `loadActive` 报 `PLUGIN_DISABLED`，不加载运行时对象；停用同时清除该插件的运行授权记录，启用恢复同一活跃版本但再次动作需重新确认。
+4. **启停 `setEnabled(id,bool)`**：状态持久化；停用后 `loadActive` 报 `PLUGIN_DISABLED`，不加载运行时对象；停用同时清除该插件的运行授权记录，启用恢复同一活跃版本但需在插件管理页启用运行授权后页面/同步才可执行。
 5. **卸载 `uninstall(id,purgeData:)`**：已启用插件若依赖该 id 报 `DEPENDENCY_IN_USE`；从 registry 移除并删除该 id 包目录并清除运行授权；默认保留数据，重装后原数据可读。
 6. **加载 `loadActive(id)`**：从 registry 找 activeVersion，要求 enabled，再读取制品+签名+公钥重新验签、校验 id/version 槽一致与目标宿主兼容，最后返回 P1 `ExternalPlugin`。落盘制品被改、发布者从信任集合移除、包缺失/损坏均以 `MARKET_CORRUPT` 或 `PUBLISHER_UNTRUSTED` 等错误拦截。
 

@@ -25,7 +25,7 @@ class DeclarativeRunPreview {
   final String pageTitle;
   final Map<String, Object?> outputs;
   final DeclarativeWritebackResult writeback;
-  bool get isEmpty => writeback.totalAdded == 0 && writeback.updated == 0;
+  bool get isEmpty => !writeback.hasChanges;
 }
 
 /// 供声明式页面 action 复用的事务式写回：先 dryRun 预览，确认后才提交。
@@ -159,12 +159,18 @@ class DeclarativePluginRunner {
   final String slot;
   final PluginStorage? storage;
   DeclarativeRunPreview? _pending;
+  String? _pendingStateStamp;
+  String? _pendingSessionStamp;
 
   DeclarativeRunPreview? get pending => _pending;
 
   /// 运行流程并生成写回预览；不会修改 AppState，直到调用 commit 且 confirmed=true。
   Future<DeclarativeRunPreview> run({int maxRequests = 16}) async {
     _pending = null;
+    _pendingStateStamp = null;
+    _pendingSessionStamp = null;
+    final stateStamp = _documentStamp();
+    final sessionStamp = _sessionStamp(plugin.manifest.id);
     final broker = HostBroker(
       transport: transport,
       grants: {plugin.manifest.id: grant},
@@ -186,6 +192,13 @@ class DeclarativePluginRunner {
       outputs: page.data,
       dryRun: true,
     );
+    if (_documentStamp() != stateStamp ||
+        _sessionStamp(plugin.manifest.id) != sessionStamp) {
+      throw const DeclarativeImportException(
+        'WRITEBACK_PREVIEW_STALE',
+        '预览期间本地数据或登录状态已变化，请重新运行并确认',
+      );
+    }
     final result = DeclarativeRunPreview._(
       pluginId: plugin.manifest.id,
       sourceId: sourceId,
@@ -194,6 +207,8 @@ class DeclarativePluginRunner {
       writeback: preview,
     );
     _pending = result;
+    _pendingStateStamp = stateStamp;
+    _pendingSessionStamp = sessionStamp;
     return result;
   }
 
@@ -221,16 +236,46 @@ class DeclarativePluginRunner {
         '写回预览已过期或被新的运行替换，请重新运行并确认',
       );
     }
+    if (_sessionStamp(plugin.manifest.id) != _pendingSessionStamp) {
+      _pending = null;
+      _pendingStateStamp = null;
+      _pendingSessionStamp = null;
+      throw const DeclarativeImportException(
+        'WRITEBACK_ACCOUNT_CHANGED',
+        '确认前登录账号或会话状态已变化，已取消写回，请重新同步',
+      );
+    }
+    if (_documentStamp() != _pendingStateStamp) {
+      _pending = null;
+      _pendingStateStamp = null;
+      _pendingSessionStamp = null;
+      throw const DeclarativeImportException(
+        'WRITEBACK_PREVIEW_STALE',
+        '本地数据在预览后发生变化，已取消写回，请重新同步',
+      );
+    }
     final result = await state.applyDeclarativeImport(
       sourceId: preview.sourceId,
       outputs: preview.outputs,
       dryRun: false,
     );
     _pending = null;
+    _pendingStateStamp = null;
+    _pendingSessionStamp = null;
     return result;
   }
 
   void discard() {
     _pending = null;
+    _pendingStateStamp = null;
+    _pendingSessionStamp = null;
   }
+
+  String _documentStamp() {
+    final doc = state.repository?.document;
+    return doc == null ? 'no-vault' : jsonEncode(doc.toJson());
+  }
+
+  String _sessionStamp(String pluginId) =>
+      jsonEncode(state.pluginSessionFields(pluginId));
 }

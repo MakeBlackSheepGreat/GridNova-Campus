@@ -4,25 +4,86 @@ class _PluginSessionMemory {
   const _PluginSessionMemory({
     required this.maskedIdentifier,
     required this.activatedAt,
+    required this.expiresAt,
+    required this.pendingVerification,
   });
 
   final String maskedIdentifier;
   final DateTime activatedAt;
+  final DateTime expiresAt;
+  final bool pendingVerification;
+
+  bool isExpired(DateTime now) => !expiresAt.isAfter(now);
+
+  _PluginSessionMemory copyWith({bool? pendingVerification}) =>
+      _PluginSessionMemory(
+        maskedIdentifier: maskedIdentifier,
+        activatedAt: activatedAt,
+        expiresAt: expiresAt,
+        pendingVerification: pendingVerification ?? this.pendingVerification,
+      );
 }
 
+class _PluginSessionBinding {
+  const _PluginSessionBinding({
+    required this.publisherKeyId,
+    required this.source,
+    required this.fingerprint,
+    required this.allowedOrigins,
+  });
+
+  final String publisherKeyId;
+  final String source;
+  final String fingerprint;
+  final Set<String> allowedOrigins;
+}
+
+Future<void> restorePluginSessionsFor(AppState state) =>
+    state.restorePluginSessions();
+
+Future<void> reconcilePluginSessionsFor(AppState state) =>
+    state.reconcilePluginSessions();
+
+Future<void> resetPluginSessionsForVaultChange(AppState state) =>
+    state.resetPluginSessionsForVaultChange();
+
+void clearPluginSessionRuntimeFor(AppState state) =>
+    state.clearPluginSessionRuntime();
+
+Future<void> handlePluginSessionCookieChangeFor(
+  AppState state,
+  String sessionKey,
+) => state.handlePluginSessionCookieChange(sessionKey);
+
 extension AppStatePluginSessionPart on AppState {
-  /// 仅进程内的插件认证状态；不持久化，应用重启或 dispose 后回到 signedOut。
+  /// 仅进程内或安全恢复的脱敏认证状态；待验证态不显示已登录。
   Map<String, Object?> pluginSessionFields(String pluginId) {
     final entry = _pluginSessionMemory[pluginId];
-    final signedIn = entry != null;
+    final now = _pluginSessionNow();
+    if (entry == null) {
+      return const {
+        'authState': 'signedOut',
+        'authPhoneMasked': '',
+        'authLastAtText': '',
+        'authLastAtIso': '',
+        'needsReauth': false,
+        'sessionRestorePending': false,
+        'authenticated': '',
+      };
+    }
+    final expired = entry.isExpired(now);
+    final signedIn = !expired && !entry.pendingVerification;
     return {
-      'authState': signedIn ? 'signedIn' : 'signedOut',
-      'authPhoneMasked': entry?.maskedIdentifier ?? '',
-      'authLastAtText': entry == null
-          ? ''
-          : _formatRelativeSessionTime(entry.activatedAt, DateTime.now()),
-      'authLastAtIso': entry?.activatedAt.toIso8601String() ?? '',
-      'needsReauth': false,
+      'authState': signedIn
+          ? 'signedIn'
+          : (expired || entry.pendingVerification
+                ? 'reauthRequired'
+                : 'signedOut'),
+      'authPhoneMasked': entry.maskedIdentifier,
+      'authLastAtText': _formatRelativeSessionTime(entry.activatedAt, now),
+      'authLastAtIso': entry.activatedAt.toIso8601String(),
+      'needsReauth': expired || entry.pendingVerification,
+      'sessionRestorePending': entry.pendingVerification && !expired,
       'authenticated': signedIn ? '1' : '',
     };
   }
@@ -61,18 +122,544 @@ extension AppStatePluginSessionPart on AppState {
     String pluginId,
     String identifier,
   ) {
+    final fields = activatePluginSessionInMemory(pluginId, identifier);
+    if (!_disposed) {
+      unawaited(_enqueueSessionWrite(() => _persistPluginSessionNow(pluginId)));
+    }
+    return fields;
+  }
+
+  Map<String, Object?> activatePluginSessionInMemory(
+    String pluginId,
+    String identifier,
+  ) {
+    if (_disposed) return pluginSessionFields(pluginId);
+    final now = _pluginSessionNow();
     _pluginSessionMemory[pluginId] = _PluginSessionMemory(
       maskedIdentifier: _maskSessionIdentifier(identifier),
-      activatedAt: DateTime.now(),
+      activatedAt: now,
+      expiresAt: now.add(pluginSessionMaxTtl),
+      pendingVerification: false,
     );
     return pluginSessionFields(pluginId);
   }
 
-  Future<Map<String, Object?>> logoutPluginSession(String pluginId) async {
+  Future<Map<String, Object?>> activatePluginSessionPersisted(
+    String pluginId,
+    String identifier,
+  ) async {
+    activatePluginSession(pluginId, identifier);
+    await flushPluginSessionWrites();
+    return pluginSessionFields(pluginId);
+  }
+
+  Map<String, Object?> verifyPluginSession(String pluginId) {
+    final entry = _pluginSessionMemory[pluginId];
+    final now = _pluginSessionNow();
+    if (entry == null) return pluginSessionFields(pluginId);
+    if (entry.isExpired(now)) {
+      _markSessionExpired(pluginId, entry);
+      return pluginSessionFields(pluginId);
+    }
+    if (!entry.pendingVerification) return pluginSessionFields(pluginId);
+    final transport = _pluginSessionTransport;
+    if (transport == null ||
+        !transport.hasUnexpiredCookies('$pluginId#session', now: now)) {
+      _markSessionExpired(pluginId, entry);
+      return pluginSessionFields(pluginId);
+    }
+    _pluginSessionMemory[pluginId] = entry.copyWith(pendingVerification: false);
+    return pluginSessionFields(pluginId);
+  }
+
+  Future<Map<String, Object?>> verifyPluginSessionPersisted(
+    String pluginId,
+  ) async {
+    await _pluginSessionWriteTail;
+    final entry = _pluginSessionMemory[pluginId];
+    final now = _pluginSessionNow();
+    if (_disposed || entry == null) return pluginSessionFields(pluginId);
+    if (entry.isExpired(now)) {
+      _markSessionExpired(pluginId, entry);
+      await _removePersistedSession(pluginId);
+      return pluginSessionFields(pluginId);
+    }
+    if (!entry.pendingVerification) return pluginSessionFields(pluginId);
+    final transport = _pluginSessionTransport;
+    if (transport == null ||
+        !transport.hasUnexpiredCookies('$pluginId#session', now: now)) {
+      _markSessionExpired(pluginId, entry);
+      await _removePersistedSession(pluginId);
+      return pluginSessionFields(pluginId);
+    }
+    final store = _sessionStore();
+    final pluginStore = this.pluginStore;
+    final vault = _vault;
+    if (store == null || pluginStore == null || vault == null) {
+      _clearRuntimeSession(pluginId);
+      return pluginSessionFields(pluginId);
+    }
+    final bindingInfo = await _resolvePluginBinding(
+      pluginStore,
+      pluginId,
+      requireConsent: true,
+    );
+    final binding = await PluginSessionStore.computeVaultBinding(
+      vault.directory,
+    );
+    final records = await store.load();
+    final record = records[pluginId];
+    if (bindingInfo == null ||
+        binding == null ||
+        record == null ||
+        record.sessionKey != '$pluginId#session' ||
+        record.vaultBinding != binding ||
+        record.fingerprint != bindingInfo.fingerprint ||
+        record.publisherKeyId != bindingInfo.publisherKeyId ||
+        record.source != bindingInfo.source ||
+        record.expiresAt.difference(record.activatedAt) > pluginSessionMaxTtl) {
+      _clearRuntimeSession(pluginId);
+      await _removePersistedSession(pluginId);
+      return pluginSessionFields(pluginId);
+    }
+    _pluginSessionMemory[pluginId] = entry.copyWith(pendingVerification: false);
+    return pluginSessionFields(pluginId);
+  }
+
+  Map<String, Object?> logoutPluginSessionInMemory(String pluginId) {
     _pluginSessionMemory.remove(pluginId);
     _pluginSessionTransport?.clearSession('$pluginId#session');
     return pluginSessionFields(pluginId);
   }
+
+  Future<Map<String, Object?>> logoutPluginSession(String pluginId) async {
+    logoutPluginSessionInMemory(pluginId);
+    final store = _sessionStore();
+    if (store != null && !_disposed) {
+      await _enqueueSessionWrite(() async {
+        try {
+          await store.remove(pluginId);
+        } catch (_) {
+          try {
+            await store.clear();
+          } catch (_) {}
+        }
+      });
+    }
+    return pluginSessionFields(pluginId);
+  }
+
+  Future<void> flushPluginSessionWrites() => _pluginSessionWriteTail;
+
+  void clearPluginSessionRuntime() {
+    _pluginSessionMemory.clear();
+    _pluginSessionTransport?.clearAllSessions();
+  }
+
+  Future<void> resetPluginSessionsForVaultChange() async {
+    _pluginSessionsRestored = true;
+    clearPluginSessionRuntime();
+    final store = _sessionStore();
+    if (store != null) {
+      try {
+        await store.clear();
+      } catch (_) {}
+    }
+    _pluginSessionStore = null;
+  }
+
+  Future<void> restorePluginSessions() async {
+    if (_disposed) return;
+    final vault = _vault;
+    if (vault == null || _vaultState != VaultState.unlocked) return;
+    _pluginSessionsRestored = false;
+    clearPluginSessionRuntime();
+    if (!await PluginSessionStore.hasStoreFile(vault.directory)) {
+      _pluginSessionsRestored = true;
+      return;
+    }
+    final store = _sessionStore();
+    if (store == null) return;
+    final records = await store.load();
+    if (records.isEmpty) {
+      _pluginSessionsRestored = true;
+      return;
+    }
+    final binding = await PluginSessionStore.computeVaultBinding(
+      vault.directory,
+    );
+    if (binding == null) {
+      try {
+        await store.clear();
+      } catch (_) {}
+      _pluginSessionsRestored = true;
+      return;
+    }
+    final pluginStore = this.pluginStore;
+    if (pluginStore == null) return;
+    final now = _pluginSessionNow();
+    final removed = <String>[];
+    for (final record in records.values) {
+      final pluginId = record.pluginId;
+      final info = await _resolvePluginBinding(
+        pluginStore,
+        pluginId,
+        requireConsent: true,
+      );
+      final identityValid =
+          info != null &&
+          record.sessionKey == '$pluginId#session' &&
+          record.vaultBinding == binding &&
+          record.fingerprint == info.fingerprint &&
+          record.publisherKeyId == info.publisherKeyId &&
+          record.source == info.source &&
+          !record.activatedAt.isAfter(now.add(const Duration(minutes: 5))) &&
+          record.expiresAt.difference(record.activatedAt) <=
+              pluginSessionMaxTtl &&
+          info.allowedOrigins.isNotEmpty;
+      if (!identityValid) {
+        removed.add(pluginId);
+        continue;
+      }
+      if (!record.expiresAt.isAfter(now)) {
+        _pluginSessionMemory[pluginId] = _PluginSessionMemory(
+          maskedIdentifier: record.maskedIdentifier,
+          activatedAt: record.activatedAt,
+          expiresAt: record.expiresAt,
+          pendingVerification: false,
+        );
+        removed.add(pluginId);
+        continue;
+      }
+      final restored = pluginSessionTransport.restorePersistentCookies(
+        record.sessionKey,
+        record.cookies,
+        allowedOrigins: info.allowedOrigins,
+        now: now,
+      );
+      if (restored == 0) {
+        _pluginSessionMemory[pluginId] = _PluginSessionMemory(
+          maskedIdentifier: record.maskedIdentifier,
+          activatedAt: record.activatedAt,
+          expiresAt: now,
+          pendingVerification: false,
+        );
+        removed.add(pluginId);
+        continue;
+      }
+      _pluginSessionMemory[pluginId] = _PluginSessionMemory(
+        maskedIdentifier: record.maskedIdentifier,
+        activatedAt: record.activatedAt,
+        expiresAt: record.expiresAt,
+        pendingVerification: true,
+      );
+    }
+    if (removed.isNotEmpty) {
+      try {
+        await store.removeMany(removed);
+      } catch (_) {}
+    }
+    _pluginSessionsRestored = true;
+  }
+
+  Future<void> reconcilePluginSessions() async {
+    if (_disposed || !_pluginSessionsRestored) return;
+    final vault = _vault;
+    final pluginStore = this.pluginStore;
+    if (vault == null ||
+        _vaultState != VaultState.unlocked ||
+        pluginStore == null) {
+      return;
+    }
+    final store = _sessionStore();
+    if (store == null) return;
+    final binding = await PluginSessionStore.computeVaultBinding(
+      vault.directory,
+    );
+    final records = await store.load();
+    final candidates = <String>{..._pluginSessionMemory.keys, ...records.keys};
+    if (candidates.isEmpty) return;
+    final now = _pluginSessionNow();
+    final removed = <String>[];
+    for (final pluginId in candidates) {
+      final info = await _resolvePluginBinding(
+        pluginStore,
+        pluginId,
+        requireConsent: true,
+      );
+      final record = records[pluginId];
+      final memory = _pluginSessionMemory[pluginId];
+      final identityValid =
+          info != null &&
+          binding != null &&
+          (record == null ||
+              (record.sessionKey == '$pluginId#session' &&
+                  record.vaultBinding == binding &&
+                  record.fingerprint == info.fingerprint &&
+                  record.publisherKeyId == info.publisherKeyId &&
+                  record.source == info.source &&
+                  record.expiresAt.difference(record.activatedAt) <=
+                      pluginSessionMaxTtl));
+      if (!identityValid) {
+        _clearRuntimeSession(pluginId);
+        if (record != null) removed.add(pluginId);
+        continue;
+      }
+      if (memory != null && memory.isExpired(now)) {
+        _pluginSessionTransport?.clearSession('$pluginId#session');
+        if (record != null) removed.add(pluginId);
+        continue;
+      }
+      if (memory != null && memory.pendingVerification) {
+        final transport = _pluginSessionTransport;
+        if (transport == null ||
+            !transport.hasUnexpiredCookies('$pluginId#session', now: now)) {
+          _markSessionExpired(pluginId, memory);
+          if (record != null) removed.add(pluginId);
+        }
+      }
+    }
+    if (removed.isNotEmpty) {
+      try {
+        await store.removeMany(removed);
+      } catch (_) {}
+    }
+  }
+
+  Future<void> handlePluginSessionCookieChange(String sessionKey) async {
+    if (_disposed) return;
+    final pluginId = _pluginIdFromSessionKey(sessionKey);
+    if (pluginId == null || !_pluginSessionMemory.containsKey(pluginId)) {
+      return;
+    }
+    await _enqueueSessionWrite(() => _persistPluginSessionNow(pluginId));
+  }
+
+  PluginSessionStore? _sessionStore() {
+    final vault = _vault;
+    if (vault == null) return null;
+    final existing = _pluginSessionStore;
+    if (existing != null && existing.directory.path == vault.directory.path) {
+      return existing;
+    }
+    final created = PluginSessionStore(
+      directory: vault.directory,
+      keyStore: vault.keyStore,
+      crypto: vault.crypto,
+      maxSessionTtl: pluginSessionMaxTtl,
+    );
+    _pluginSessionStore = created;
+    return created;
+  }
+
+  Future<_PluginSessionBinding?> _resolvePluginBinding(
+    PluginStoreService store,
+    String pluginId, {
+    required bool requireConsent,
+  }) async {
+    try {
+      final installed = await store.listInstalled();
+      final item = installed
+          .where((candidate) => candidate.pluginId == pluginId)
+          .firstOrNull;
+      if (item == null || !item.enabled) return null;
+      final plugin = await store.describeInstalled(pluginId);
+      final publisherKeyId = plugin.publisherKeyId?.trim() ?? '';
+      final source = plugin.source?.trim() ?? '';
+      if (publisherKeyId.isEmpty || source.isEmpty) return null;
+      final permissions = plugin.manifest.permissions;
+      if (requireConsent) {
+        final consented = await store.consentStore.hasRuntimeAuthorization(
+          pluginId: pluginId,
+          publisherKeyId: publisherKeyId,
+          source: source,
+          permissions: permissions,
+        );
+        if (!consented) return null;
+      }
+      final origins = <String>{};
+      for (final permission in permissions) {
+        if (permission.capability == PluginCapability.networkRequest ||
+            permission.capability == PluginCapability.browserSession) {
+          origins.addAll(permission.origins.map(normalizeHttpsOrigin));
+        }
+      }
+      return _PluginSessionBinding(
+        publisherKeyId: publisherKeyId,
+        source: source,
+        fingerprint: pluginConsentFingerprint(
+          pluginId: pluginId,
+          publisherKeyId: publisherKeyId,
+          source: source,
+          permissions: permissions,
+        ),
+        allowedOrigins: Set.unmodifiable(origins),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _persistPluginSessionNow(String pluginId) async {
+    if (_disposed) return;
+    final entry = _pluginSessionMemory[pluginId];
+    final store = _sessionStore();
+    final vault = _vault;
+    if (entry == null || store == null || vault == null) return;
+    final now = _pluginSessionNow();
+    if (entry.isExpired(now)) {
+      _markSessionExpired(pluginId, entry);
+      await _removePersistedSession(pluginId);
+      return;
+    }
+    final pluginStore = this.pluginStore;
+    if (pluginStore == null) return;
+    List<InstalledPlugin> installed;
+    try {
+      installed = await pluginStore.listInstalled();
+    } catch (_) {
+      _clearRuntimeSession(pluginId);
+      await _removePersistedSession(pluginId);
+      return;
+    }
+    final item = installed
+        .where((candidate) => candidate.pluginId == pluginId)
+        .firstOrNull;
+    if (item == null) {
+      await _removePersistedSession(pluginId);
+      return;
+    }
+    if (!item.enabled) {
+      _clearRuntimeSession(pluginId);
+      await _removePersistedSession(pluginId);
+      return;
+    }
+    ExternalPlugin plugin;
+    try {
+      plugin = await pluginStore.describeInstalled(pluginId);
+    } catch (_) {
+      _clearRuntimeSession(pluginId);
+      await _removePersistedSession(pluginId);
+      return;
+    }
+    final publisherKeyId = plugin.publisherKeyId?.trim() ?? '';
+    final source = plugin.source?.trim() ?? '';
+    if (publisherKeyId.isEmpty || source.isEmpty) {
+      // 合成/未带安装身份的注入插件不做持久化，避免无身份会话。
+      return;
+    }
+    final permissions = plugin.manifest.permissions;
+    final consented = await pluginStore.consentStore.hasRuntimeAuthorization(
+      pluginId: pluginId,
+      publisherKeyId: publisherKeyId,
+      source: source,
+      permissions: permissions,
+    );
+    if (!consented) {
+      _clearRuntimeSession(pluginId);
+      await _removePersistedSession(pluginId);
+      return;
+    }
+    final binding = await PluginSessionStore.computeVaultBinding(
+      vault.directory,
+    );
+    final origins = <String>{};
+    for (final permission in permissions) {
+      if (permission.capability == PluginCapability.networkRequest ||
+          permission.capability == PluginCapability.browserSession) {
+        origins.addAll(permission.origins.map(normalizeHttpsOrigin));
+      }
+    }
+    if (binding == null || origins.isEmpty) {
+      _clearRuntimeSession(pluginId);
+      await _removePersistedSession(pluginId);
+      return;
+    }
+    final transport = _pluginSessionTransport;
+    final cookies = transport == null
+        ? const <PersistedSessionCookie>[]
+        : transport.exportPersistentCookies(
+            '$pluginId#session',
+            allowedOrigins: origins,
+            now: now,
+          );
+    if (cookies.isEmpty) {
+      await _removePersistedSession(pluginId);
+      return;
+    }
+    final record = PluginSessionRecord(
+      pluginId: pluginId,
+      sessionKey: '$pluginId#session',
+      fingerprint: pluginConsentFingerprint(
+        pluginId: pluginId,
+        publisherKeyId: publisherKeyId,
+        source: source,
+        permissions: permissions,
+      ),
+      publisherKeyId: publisherKeyId,
+      source: source,
+      vaultBinding: binding,
+      maskedIdentifier: entry.maskedIdentifier,
+      activatedAt: entry.activatedAt,
+      expiresAt: entry.expiresAt,
+      cookies: cookies,
+    );
+    try {
+      await store.put(record);
+    } catch (_) {
+      _clearRuntimeSession(pluginId);
+      await _removePersistedSession(pluginId);
+    }
+  }
+
+  void _markSessionExpired(String pluginId, _PluginSessionMemory entry) {
+    _pluginSessionMemory[pluginId] = _PluginSessionMemory(
+      maskedIdentifier: entry.maskedIdentifier,
+      activatedAt: entry.activatedAt,
+      expiresAt: _pluginSessionNow(),
+      pendingVerification: false,
+    );
+    _pluginSessionTransport?.clearSession('$pluginId#session');
+  }
+
+  void _clearRuntimeSession(String pluginId) {
+    _pluginSessionMemory.remove(pluginId);
+    _pluginSessionTransport?.clearSession('$pluginId#session');
+  }
+
+  Future<void> _removePersistedSession(String pluginId) async {
+    final store = _sessionStore();
+    if (store == null) return;
+    try {
+      await store.remove(pluginId);
+    } catch (_) {
+      try {
+        await store.clear();
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _enqueueSessionWrite(Future<void> Function() action) {
+    final next = _pluginSessionWriteTail.then((_) async {
+      if (_disposed) return;
+      try {
+        await action();
+      } catch (_) {}
+    });
+    _pluginSessionWriteTail = next;
+    return next;
+  }
+}
+
+String? _pluginIdFromSessionKey(String sessionKey) {
+  if (!sessionKey.endsWith('#session')) return null;
+  final pluginId = sessionKey.substring(0, sessionKey.length - 8);
+  if (!RegExp(
+    r'^[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*){2,}$',
+  ).hasMatch(pluginId)) {
+    return null;
+  }
+  return pluginId;
 }
 
 String _maskSessionIdentifier(String raw) {

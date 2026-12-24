@@ -98,6 +98,7 @@ extension AppStateBackupPart on AppState {
         _vaultState = VaultState.unlocked;
         _ensureDefaults();
         await _bindPluginFlags();
+        await resetPluginSessionsForVaultChange(this);
         browsing = BrowsingState();
         _selectedWeek = currentWeek;
         _scheduleUpdateCheck();
@@ -133,6 +134,7 @@ extension AppStateBackupPart on AppState {
         _vaultState = VaultState.unlocked;
         _ensureDefaults();
         await _bindPluginFlags();
+        await resetPluginSessionsForVaultChange(this);
         browsing = BrowsingState();
         _selectedWeek = currentWeek;
         _scheduleUpdateCheck();
@@ -147,6 +149,7 @@ extension AppStateBackupPart on AppState {
   Future<void> destroyVault() async {
     _updateCheckTimer?.cancel();
     await _vault?.destroy();
+    await resetPluginSessionsForVaultChange(this);
     await _counterWrite;
     _openCount = 0;
     if (_vault != null) {

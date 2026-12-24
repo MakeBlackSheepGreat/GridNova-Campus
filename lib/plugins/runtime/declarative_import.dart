@@ -24,6 +24,9 @@ class DeclarativeWritebackResult {
     required this.updated,
     required this.dryRun,
     required this.saved,
+    this.addedPlanCourses = 0,
+    this.addedPlanRequirements = 0,
+    this.profileUpdated = false,
   });
   final int addedCourses;
   final int addedSessions;
@@ -32,12 +35,26 @@ class DeclarativeWritebackResult {
   final int updated;
   final bool dryRun;
   final bool saved;
-  int get totalAdded => addedCourses + addedSessions + addedGrades + addedExams;
+  final int addedPlanCourses;
+  final int addedPlanRequirements;
+  final bool profileUpdated;
+  int get totalAdded =>
+      addedCourses +
+      addedSessions +
+      addedGrades +
+      addedExams +
+      addedPlanCourses +
+      addedPlanRequirements +
+      (profileUpdated ? 1 : 0);
+  bool get hasChanges => totalAdded > 0 || updated > 0;
   Map<String, Object?> toJson() => {
     'addedCourses': addedCourses,
     'addedSessions': addedSessions,
     'addedGrades': addedGrades,
     'addedExams': addedExams,
+    'addedPlanCourses': addedPlanCourses,
+    'addedPlanRequirements': addedPlanRequirements,
+    'profileUpdated': profileUpdated,
     'updated': updated,
     'dryRun': dryRun,
     'saved': saved,
@@ -236,18 +253,82 @@ class DeclarativeImportMapper {
         ),
       );
     }
+    final planCourses = <PlanCourse>[];
+    for (final row in _rows(outputs, 'planCourses')) {
+      planCourses.add(
+        PlanCourse(
+          courseName: _required(row, 'courseName'),
+          courseCode: _optional(row, 'courseCode'),
+          credit: _optionalDouble(row, 'credit'),
+          planCredit: _optionalDouble(row, 'planCredit'),
+          courseType: _optional(row, 'courseType'),
+          category: _optional(row, 'category'),
+          status: _optional(row, 'status'),
+          score: _optionalDouble(row, 'score'),
+          scoreText: _optional(row, 'scoreText'),
+          semesterName: _optional(row, 'semesterName'),
+          suggestedSemester: _optional(row, 'suggestedSemester'),
+          inPlan: _optionalBool(row, 'inPlan') ?? true,
+        ),
+      );
+    }
+    final planRequirements = <PlanRequirement>[];
+    for (final row in _rows(outputs, 'planRequirements')) {
+      final id = _required(row, 'id');
+      planRequirements.add(
+        PlanRequirement(
+          id: id,
+          name: _optional(row, 'name') ?? id,
+          requiredCredit: _optionalDouble(row, 'requiredCredit'),
+          earnedCredit: _optionalDouble(row, 'earnedCredit'),
+          passed: _optionalBool(row, 'passed') ?? false,
+        ),
+      );
+    }
+    StudentProfile? profile;
+    final rawProfile = outputs['profile'];
+    if (rawProfile != null) {
+      if (rawProfile is! Map) {
+        throw const DeclarativeImportException(
+          'IMPORT_INVALID',
+          'profile 须为对象',
+        );
+      }
+      final row = rawProfile.map(
+        (key, value) => MapEntry(key.toString(), value),
+      );
+      final parsed = StudentProfile(
+        studentNo: _optional(row, 'studentNo'),
+        name: _optional(row, 'name'),
+        college: _optional(row, 'college'),
+        major: _optional(row, 'major'),
+        className: _optional(row, 'className'),
+        grade: _optional(row, 'grade'),
+        education: _optional(row, 'education'),
+        enrollmentDate: _optionalDate(row, 'enrollmentDate'),
+        updatedAt: _optionalDate(row, 'updatedAt') ?? at,
+        sourceId: sourceId,
+      );
+      if (!parsed.isEmpty) profile = parsed;
+    }
     final bundle = FetchBundle(
       semesters: semesters,
       courses: courses,
       sessions: sessions,
       grades: grades,
       exams: exams,
+      planCourses: planCourses,
+      planRequirements: planRequirements,
+      profile: profile,
     );
     if (semesters.isEmpty &&
         courses.isEmpty &&
         sessions.isEmpty &&
         grades.isEmpty &&
-        exams.isEmpty) {
+        exams.isEmpty &&
+        planCourses.isEmpty &&
+        planRequirements.isEmpty &&
+        profile == null) {
       throw const DeclarativeImportException('IMPORT_EMPTY', '抓取结果没有可写回的标准化记录');
     }
     return bundle;
@@ -312,6 +393,33 @@ class DeclarativeImportMapper {
     if (value is num) return value.toDouble();
     if (value is String) return double.tryParse(value.trim());
     throw DeclarativeImportException('IMPORT_INVALID', '$key 须为数字');
+  }
+
+  static bool? _optionalBool(Map<String, Object?> row, String key) {
+    final value = row[key];
+    if (value == null) return null;
+    if (value is bool) return value;
+    if (value is String) {
+      final text = value.trim().toLowerCase();
+      if (text == 'true' || text == '1') return true;
+      if (text == 'false' || text == '0') return false;
+    }
+    throw DeclarativeImportException('IMPORT_INVALID', '$key 须为布尔值');
+  }
+
+  static DateTime? _optionalDate(Map<String, Object?> row, String key) {
+    final value = row[key];
+    if (value == null) return null;
+    if (value is! String) {
+      throw DeclarativeImportException('IMPORT_INVALID', '$key 须为日期文本');
+    }
+    final text = value.trim();
+    if (text.isEmpty) return null;
+    final date = DateTime.tryParse(text);
+    if (date == null) {
+      throw DeclarativeImportException('IMPORT_INVALID', '$key 日期无效');
+    }
+    return date;
   }
 
   static Set<int> _weeks(Object? raw) {

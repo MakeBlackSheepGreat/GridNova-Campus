@@ -131,6 +131,15 @@ void main() {
     );
     expect(ok.installed.enabled, isTrue);
     expect(ok.manifest.permissions, isNotEmpty);
+    expect(
+      await store.consentStore.hasRuntimeAuthorization(
+        pluginId: ok.installed.pluginId,
+        publisherKeyId: ok.publisherKeyId,
+        source: ok.installed.source,
+        permissions: ok.manifest.permissions,
+      ),
+      isFalse,
+    );
   });
 
   test('未确认、缺段、身份或宿主范围错误被拒绝且不写安装', () async {

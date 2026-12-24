@@ -37,6 +37,7 @@ const Set<String> kFlowOperationsV2 = {
   'set',
   'parse_table',
   'parse_tables',
+  'parse_html_records',
   'append_list',
   'extract_links',
   'fetch_urls',
@@ -780,20 +781,26 @@ class DeclarativeFlow {
         }
         broker.record('map_value', {'step': step.id, 'found': found});
       } else if (step is _SessionActivateStep) {
-        if (!vars.containsKey(step.input) || vars[step.input] == null) {
-          throw PluginFailure(
-            'FLOW_VARIABLE_MISSING',
-            'session_activate 输入变量 ${step.input} 不存在',
-          );
+        final Map<String, Object?> fields;
+        if (step.verifyExisting) {
+          fields = await broker.verifySession(pluginId);
+        } else {
+          final input = step.input!;
+          if (!vars.containsKey(input) || vars[input] == null) {
+            throw PluginFailure(
+              'FLOW_VARIABLE_MISSING',
+              'session_activate 输入变量 $input 不存在',
+            );
+          }
+          final raw = vars[input];
+          if (raw is! String || raw.trim().isEmpty || raw.length > 256) {
+            throw const PluginFailure(
+              'FLOW_INPUT_INVALID',
+              'session_activate 输入须为非空文本',
+            );
+          }
+          fields = await broker.activateSession(pluginId, raw.trim());
         }
-        final raw = vars[step.input];
-        if (raw is! String || raw.trim().isEmpty || raw.length > 256) {
-          throw const PluginFailure(
-            'FLOW_INPUT_INVALID',
-            'session_activate 输入须为非空文本',
-          );
-        }
-        final fields = await broker.activateSession(pluginId, raw.trim());
         vars[step.saveAs] = fields['authPhoneMasked'] ?? '';
         _applySessionVars(vars, fields);
       } else if (step is _SessionLogoutStep) {
@@ -1137,6 +1144,129 @@ class DeclarativeFlow {
         }
         vars[step.saveAs] = rows;
         broker.record('parse_tables', {'step': step.id, 'rows': rows.length});
+      } else if (step is _ParseHtmlRecordsStep) {
+        if (!vars.containsKey(step.input)) {
+          throw PluginFailure(
+            'FLOW_VARIABLE_MISSING',
+            'parse_html_records 输入变量 ${step.input} 不存在',
+          );
+        }
+        final sources = _tableHtmlSources(vars[step.input]);
+        var totalLength = 0;
+        for (final html in sources) {
+          totalLength += html.length;
+        }
+        if (totalLength > 8 * 1024 * 1024) {
+          throw const PluginFailure(
+            'FLOW_INPUT_INVALID',
+            'parse_html_records HTML 总量超过上限',
+          );
+        }
+        final rows = <Map<String, Object?>>[];
+        for (final html in sources) {
+          final document = html_parser.parse(html);
+          var items = <dom.Element>[];
+          if (step.itemSelectors.isEmpty) {
+            final root = document.body ?? document.documentElement;
+            if (root != null) items = [root];
+          } else {
+            for (final selector in step.itemSelectors) {
+              List<dom.Element> found;
+              try {
+                found = document.querySelectorAll(selector);
+              } catch (_) {
+                throw const PluginFailure(
+                  'FLOW_INVALID',
+                  'parse_html_records.itemSelector 无效',
+                );
+              }
+              if (found.isNotEmpty) {
+                items = found;
+                break;
+              }
+            }
+          }
+          for (final item in items) {
+            if (rows.length >= 5000) {
+              throw const PluginFailure(
+                'PARSER_RECORD_LIMIT',
+                'parse_html_records 记录数超过上限',
+              );
+            }
+            final row = <String, Object?>{};
+            for (final entry in step.fields.entries) {
+              final spec = entry.value;
+              Object? extracted;
+              var found = false;
+              if (spec.selectors.isEmpty) {
+                extracted = _extractHtmlRecordValue(item, spec);
+                found = extracted is String && extracted.isNotEmpty;
+              } else {
+                for (final selector in spec.selectors) {
+                  List<dom.Element> elements;
+                  try {
+                    elements = item.querySelectorAll(selector);
+                  } catch (_) {
+                    throw const PluginFailure(
+                      'FLOW_INVALID',
+                      'parse_html_records.field.selectors 无效',
+                    );
+                  }
+                  for (final element in elements) {
+                    final candidate = _extractHtmlRecordValue(element, spec);
+                    if (candidate != null && candidate.isNotEmpty) {
+                      extracted = candidate;
+                      found = true;
+                      break;
+                    }
+                  }
+                  if (found) break;
+                }
+              }
+              if (found && spec.regex != null) {
+                final text = extracted is String
+                    ? extracted
+                    : _scalarText(extracted);
+                final match = RegExp(spec.regex!).firstMatch(text);
+                if (match == null || spec.group > match.groupCount) {
+                  found = false;
+                  extracted = null;
+                } else {
+                  final captured = match.group(spec.group);
+                  if (captured == null ||
+                      _normalizeTableText(captured).isEmpty) {
+                    found = false;
+                    extracted = null;
+                  } else {
+                    extracted = _normalizeTableText(captured);
+                  }
+                }
+              }
+              if (!found) {
+                if (spec.hasDefault) {
+                  extracted = spec.defaultValue;
+                } else if (spec.optional) {
+                  extracted = null;
+                } else {
+                  throw PluginFailure(
+                    'PARSER_FIELD_MISSING',
+                    '字段 ${entry.key} 缺失',
+                  );
+                }
+              }
+              row[entry.key] = extracted;
+            }
+            rows.add(row);
+          }
+        }
+        if (rows.isEmpty && !step.allowEmpty) {
+          throw const PluginFailure('PARSER_RECORD_NOT_FOUND', '未找到 HTML 记录');
+        }
+        vars[step.saveAs] = rows;
+        broker.record('parse_html_records', {
+          'step': step.id,
+          'records': rows.length,
+        });
       } else if (step is _AppendListStep) {
         final combined = <Object?>[];
         final seen = <String>{};

@@ -9,6 +9,7 @@ import 'dart:typed_data';
 
 import 'host_broker.dart';
 import 'plugin_manifest.dart';
+import 'plugin_session_store.dart';
 
 class _HostCookie {
   _HostCookie({
@@ -117,6 +118,7 @@ class IoSessionNetworkTransport implements NetworkTransport {
     this.maxRedirects = 5,
     this.allowInsecureLoopback = false,
     HttpClient? client,
+    this.onSessionChanged,
   }) : _client = client ?? HttpClient(),
        _ownsClient = client == null {
     _client.connectionTimeout = timeout;
@@ -129,6 +131,7 @@ class IoSessionNetworkTransport implements NetworkTransport {
   final HttpClient _client;
   final bool _ownsClient;
   final Map<String, _HostCookieJar> _jars = {};
+  final Future<void> Function(String sessionKey)? onSessionChanged;
 
   static const _allowedResponseHeaders = {
     'content-type',
@@ -166,6 +169,7 @@ class IoSessionNetworkTransport implements NetworkTransport {
     var formBody = request.formBody;
     var headers = Map<String, String>.of(request.headers);
     var redirects = 0;
+    var cookiesChanged = false;
     while (true) {
       HttpClientRequest? req;
       HttpClientResponse? res;
@@ -213,6 +217,7 @@ class IoSessionNetworkTransport implements NetworkTransport {
           for (final item in setCookies) {
             jar.store(current, item);
           }
+          if (setCookies.isNotEmpty) cookiesChanged = true;
         }
         final status = res.statusCode;
         final location = res.headers.value(HttpHeaders.locationHeader);
@@ -274,6 +279,9 @@ class IoSessionNetworkTransport implements NetworkTransport {
           }
         });
         final raw = builder.takeBytes();
+        if (cookiesChanged) {
+          await _notifySessionChanged(request.sessionKey);
+        }
         return TransportResponse(
           status: status,
           body: utf8.decode(raw, allowMalformed: true),
@@ -298,6 +306,138 @@ class IoSessionNetworkTransport implements NetworkTransport {
 
   void clearSession(String sessionKey) {
     _jars.remove(sessionKey);
+  }
+
+  void clearAllSessions() {
+    _jars.clear();
+  }
+
+  /// 仅供宿主持久化层读取；过滤非明确过期 Cookie 和授权源范围外域名。
+  List<PersistedSessionCookie> exportPersistentCookies(
+    String sessionKey, {
+    required Iterable<String> allowedOrigins,
+    DateTime? now,
+  }) {
+    if (!_isPersistableSessionKey(sessionKey)) return const [];
+    final jar = _jars[sessionKey];
+    if (jar == null) return const [];
+    final hosts = _allowedOriginHosts(allowedOrigins);
+    if (hosts.isEmpty) return const [];
+    final at = now ?? DateTime.now();
+    final out = <PersistedSessionCookie>[];
+    for (final cookie in jar._cookies.values) {
+      if (cookie.expired) continue;
+      final expiresAt = cookie.expiresAt;
+      if (expiresAt == null || !expiresAt.isAfter(at)) continue;
+      if (!_cookieMatchesAllowedHost(cookie, hosts)) continue;
+      out.add(
+        PersistedSessionCookie(
+          name: cookie.name,
+          value: cookie.value,
+          domain: cookie.domain,
+          path: cookie.path,
+          hostOnly: cookie.hostOnly,
+          secure: cookie.secure,
+          expiresAt: expiresAt,
+        ),
+      );
+    }
+    out.sort((a, b) {
+      final byDomain = a.domain.compareTo(b.domain);
+      if (byDomain != 0) return byDomain;
+      final byPath = a.path.compareTo(b.path);
+      if (byPath != 0) return byPath;
+      return a.name.compareTo(b.name);
+    });
+    return List.unmodifiable(out);
+  }
+
+  /// 仅供宿主持久化层恢复；跳过过期、越界域名或缺失属性的 Cookie。
+  int restorePersistentCookies(
+    String sessionKey,
+    Iterable<PersistedSessionCookie> cookies, {
+    required Iterable<String> allowedOrigins,
+    DateTime? now,
+  }) {
+    if (!_isPersistableSessionKey(sessionKey)) return 0;
+    final hosts = _allowedOriginHosts(allowedOrigins);
+    if (hosts.isEmpty) return 0;
+    final at = now ?? DateTime.now();
+    final jar = _HostCookieJar();
+    for (final cookie in cookies) {
+      if (!cookie.expiresAt.isAfter(at)) continue;
+      final restored = _HostCookie(
+        name: cookie.name,
+        value: cookie.value,
+        domain: cookie.domain,
+        path: cookie.path,
+        hostOnly: cookie.hostOnly,
+        secure: cookie.secure,
+        expiresAt: cookie.expiresAt,
+      );
+      if (!_cookieMatchesAllowedHost(restored, hosts)) continue;
+      jar._cookies[jar._key(restored)] = restored;
+    }
+    if (jar._cookies.isEmpty) {
+      _jars.remove(sessionKey);
+      return 0;
+    }
+    _jars[sessionKey] = jar;
+    return jar._cookies.length;
+  }
+
+  bool hasUnexpiredCookies(String sessionKey, {DateTime? now}) {
+    final jar = _jars[sessionKey];
+    if (jar == null) return false;
+    final at = now ?? DateTime.now();
+    jar._cookies.removeWhere((_, cookie) => cookie.expired);
+    return jar._cookies.values.any(
+      (cookie) => cookie.expiresAt == null || cookie.expiresAt!.isAfter(at),
+    );
+  }
+
+  Future<void> _notifySessionChanged(String sessionKey) async {
+    final callback = onSessionChanged;
+    if (callback == null) return;
+    try {
+      await callback(sessionKey);
+    } catch (_) {
+      clearSession(sessionKey);
+      throw const PluginFailure('SESSION_PERSIST_FAILED', '会话状态保存失败，请重新登录');
+    }
+  }
+
+  static final RegExp _persistableSessionKey = RegExp(
+    r'^[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*){2,}#session$',
+  );
+
+  bool _isPersistableSessionKey(String sessionKey) =>
+      _persistableSessionKey.hasMatch(sessionKey);
+
+  Set<String> _allowedOriginHosts(Iterable<String> origins) {
+    final hosts = <String>{};
+    for (final raw in origins) {
+      try {
+        final uri = Uri.parse(raw);
+        if (uri.scheme == 'https' &&
+            uri.host.isNotEmpty &&
+            uri.userInfo.isEmpty) {
+          hosts.add(uri.host.toLowerCase());
+        }
+      } catch (_) {}
+    }
+    return hosts;
+  }
+
+  bool _cookieMatchesAllowedHost(_HostCookie cookie, Set<String> hosts) {
+    for (final host in hosts) {
+      if (cookie.hostOnly) {
+        if (host == cookie.domain) return true;
+      } else if (host == cookie.domain || host.endsWith('.${cookie.domain}')) {
+        return true;
+      }
+    }
+    return false;
   }
 
   void close() {

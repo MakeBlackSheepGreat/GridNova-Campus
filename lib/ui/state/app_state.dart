@@ -36,12 +36,17 @@ import 'next_class_queries.dart';
 import 'today_schedule_queries.dart';
 import 'timetable_commands.dart';
 import '../../plugins/app_plugins.dart';
+import '../../plugins/marketplace/plugin_marketplace.dart';
 import '../../plugins/marketplace/plugin_store_service.dart';
 import '../../plugins/contracts/update_contracts.dart';
 import '../../plugins/plugin_kernel.dart' show FlagStore;
 import '../../plugins/runtime/declarative_import.dart';
+import '../../plugins/runtime/external_plugin.dart';
 import '../../plugins/runtime/io_session_network_transport.dart';
 import '../../plugins/runtime/plugin_background_scheduler.dart';
+import '../../plugins/runtime/plugin_consent.dart';
+import '../../plugins/runtime/plugin_manifest.dart';
+import '../../plugins/runtime/plugin_session_store.dart';
 
 export 'browsing_state.dart';
 export 'course_queries.dart';
@@ -149,11 +154,19 @@ class AppState extends ChangeNotifier {
     Vault? vault,
     CalendarSync? calendarSync,
     AppUpdateController? updates,
+    PluginStoreService? pluginStore,
+    this.pluginSessionMaxTtl = const Duration(days: 7),
+    DateTime Function()? pluginSessionNow,
   }) : _vault = vault,
        _calendarSync = calendarSync ?? CalendarSync(),
-       _updates = updates;
+       _updates = updates,
+       _pluginStoreOverride = pluginStore,
+       _pluginSessionNow = pluginSessionNow ?? DateTime.now;
   final CalendarSync _calendarSync;
   final AppUpdateController? _updates;
+  final PluginStoreService? _pluginStoreOverride;
+  final Duration pluginSessionMaxTtl;
+  final DateTime Function() _pluginSessionNow;
 
   /// 应用更新控制器；测试未注入时为 null，不发起任何网络请求。
   AppUpdateController? get updates => _updates;
@@ -271,8 +284,13 @@ class AppState extends ChangeNotifier {
   Directory? get dataDir => _dataDir;
 
   PluginStoreService? _pluginStore;
+  VoidCallback? _pluginStoreRevisionListener;
   IoSessionNetworkTransport? _pluginSessionTransport;
+  PluginSessionStore? _pluginSessionStore;
   final Map<String, _PluginSessionMemory> _pluginSessionMemory = {};
+  Future<void> _pluginSessionWriteTail = Future<void>.value();
+  bool _pluginSessionsRestored = false;
+  bool _disposed = false;
   PluginBackgroundScheduler? _pluginBackgroundScheduler;
 
   /// 启动外部插件的后台同步调度（幂等）；仅在主应用入口 init 后调用。
@@ -288,17 +306,39 @@ class AppState extends ChangeNotifier {
   /// 应用生命周期内共享的宿主会话传输：各插件仍按 pluginId#session 隔离 Cookie 罐，
   /// 但登录页、同步页和后续后台任务可以复用同一登录态。
   IoSessionNetworkTransport get pluginSessionTransport =>
-      _pluginSessionTransport ??= IoSessionNetworkTransport();
+      _pluginSessionTransport ??= IoSessionNetworkTransport(
+        onSessionChanged: (sessionKey) =>
+            handlePluginSessionCookieChangeFor(this, sessionKey),
+      );
 
   /// 插件商店的真实安装/管理服务；随首个可用数据目录懒加载，不阻塞首屏。
   PluginStoreService? get pluginStore {
+    final override = _pluginStoreOverride;
+    if (override != null) return _bindPluginStore(override);
     final dir = _dataDir ?? _vault?.directory;
     if (dir == null) return null;
-    return _pluginStore ??= PluginStoreService(
-      rootDirectory: Directory(
-        '${dir.path}${Platform.pathSeparator}plugin_store',
+    return _bindPluginStore(
+      PluginStoreService(
+        rootDirectory: Directory(
+          '${dir.path}${Platform.pathSeparator}plugin_store',
+        ),
       ),
     );
+  }
+
+  PluginStoreService _bindPluginStore(PluginStoreService store) {
+    if (identical(_pluginStore, store)) return store;
+    if (_pluginStoreRevisionListener != null) {
+      _pluginStore?.revision.removeListener(_pluginStoreRevisionListener!);
+    }
+    _pluginStore = store;
+    void listener() {
+      unawaited(reconcilePluginSessionsFor(this));
+    }
+
+    _pluginStoreRevisionListener = listener;
+    store.revision.addListener(listener);
+    return store;
   }
 
   // ───────────────────────────────────────────────────────────
@@ -691,11 +731,18 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _startupTimer?.cancel();
     _updateCheckTimer?.cancel();
     _widgetUpdateTimer?.cancel();
     _pluginBackgroundScheduler?.stop();
     _pluginBackgroundScheduler = null;
+    if (_pluginStoreRevisionListener != null) {
+      _pluginStore?.revision.removeListener(_pluginStoreRevisionListener!);
+      _pluginStoreRevisionListener = null;
+    }
+    _pluginSessionsRestored = false;
+    _pluginSessionStore = null;
     _pluginSessionMemory.clear();
     _pluginStore?.close();
     _pluginSessionTransport?.close();

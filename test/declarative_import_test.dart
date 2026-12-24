@@ -106,6 +106,58 @@ Map<String, Object?> _sourceOutputs(String sourceKey, String suffix) => {
   ],
 };
 
+Map<String, Object?> _planOutputs({
+  String? sourceId,
+  String courseName = '方案课程',
+  String? major = '计算机',
+  bool includeProfile = true,
+  bool includeRequirements = true,
+}) {
+  final out = <String, Object?>{
+    'planCourses': [
+      {
+        'courseName': courseName,
+        'courseCode': 'PLAN1',
+        'credit': 2.0,
+        'planCredit': 2.0,
+        'courseType': '必修',
+        'category': '专业必修',
+        'status': '4',
+        'score': null,
+        'scoreText': '优秀',
+        'semesterName': '2025-2026-1',
+        'suggestedSemester': '2025-2026-1',
+        'inPlan': false,
+      },
+    ],
+    if (includeRequirements)
+      'planRequirements': [
+        {
+          'id': 'req-1',
+          'name': '必修要求',
+          'requiredCredit': 10,
+          'earnedCredit': 6,
+          'passed': false,
+        },
+      ],
+    if (includeProfile && major != null)
+      'profile': {
+        'studentNo': 'S001',
+        'name': '示例学生',
+        'college': '示例学院',
+        'major': major,
+        'className': '示例1班',
+        'grade': '2026',
+        'education': '本科',
+        'enrollmentDate': '2026-09-01',
+        'updatedAt': '2026-12-24T10:00:00.000',
+        'sourceId': 'spoofed-source',
+      },
+  };
+  if (sourceId != null) out['sourceId'] = sourceId;
+  return out;
+}
+
 void main() {
   late Directory dir;
   late AppState state;
@@ -314,5 +366,257 @@ void main() {
           ?.sourceId,
       matrixId,
     );
+  });
+
+  test('中性 outputs 映射培养方案、学分要求与学籍并忽略伪造 profile.sourceId', () {
+    const ownerId = 'org.example.campus-v2';
+    final outputs = _planOutputs(sourceId: 'aexp', major: '自动化');
+    final effective = DeclarativeImportMapper.effectiveSourceId(
+      pluginId: ownerId,
+      outputs: outputs,
+    );
+    final bundle = DeclarativeImportMapper.fromOutputs(
+      outputs,
+      sourceId: effective,
+      fetchedAt: DateTime(2026, 12, 24, 12),
+    );
+    final plan = bundle.planCourses.single;
+    expect(plan.courseName, '方案课程');
+    expect(plan.courseCode, 'PLAN1');
+    expect(plan.credit, 2.0);
+    expect(plan.planCredit, 2.0);
+    expect(plan.courseType, '必修');
+    expect(plan.category, '专业必修');
+    expect(plan.status, '4');
+    expect(plan.score, isNull);
+    expect(plan.scoreText, '优秀');
+    expect(plan.semesterName, '2025-2026-1');
+    expect(plan.suggestedSemester, '2025-2026-1');
+    expect(plan.inPlan, isFalse);
+    final requirement = bundle.planRequirements.single;
+    expect(requirement.id, 'req-1');
+    expect(requirement.name, '必修要求');
+    expect(requirement.requiredCredit, 10);
+    expect(requirement.earnedCredit, 6);
+    expect(requirement.passed, isFalse);
+    final profile = bundle.profile!;
+    expect(profile.studentNo, 'S001');
+    expect(profile.name, '示例学生');
+    expect(profile.college, '示例学院');
+    expect(profile.major, '自动化');
+    expect(profile.className, '示例1班');
+    expect(profile.grade, '2026');
+    expect(profile.education, '本科');
+    expect(profile.enrollmentDate, DateTime(2026, 9, 1));
+    expect(profile.updatedAt, DateTime(2026, 12, 24, 10));
+    expect(profile.sourceId, effective);
+
+    expect(
+      () => DeclarativeImportMapper.fromOutputs({
+        'planCourses': [
+          {'courseCode': 'PLAN1'},
+        ],
+      }, sourceId: ownerId),
+      throwsA(
+        isA<DeclarativeImportException>().having(
+          (error) => error.code,
+          'code',
+          'IMPORT_INVALID',
+        ),
+      ),
+    );
+    expect(
+      () => DeclarativeImportMapper.fromOutputs({
+        'profile': ['not-a-map'],
+      }, sourceId: ownerId),
+      throwsA(
+        isA<DeclarativeImportException>().having(
+          (error) => error.code,
+          'code',
+          'IMPORT_INVALID',
+        ),
+      ),
+    );
+    expect(
+      () => DeclarativeImportMapper.fromOutputs({
+        'profile': {'studentNo': 'S001', 'enrollmentDate': 'bad-date'},
+      }, sourceId: ownerId),
+      throwsA(
+        isA<DeclarativeImportException>().having(
+          (error) => error.code,
+          'code',
+          'IMPORT_INVALID',
+        ),
+      ),
+    );
+    expect(
+      () => DeclarativeImportMapper.fromOutputs({
+        'planRequirements': [
+          {'id': 'req-1', 'passed': 'maybe'},
+        ],
+      }, sourceId: ownerId),
+      throwsA(
+        isA<DeclarativeImportException>().having(
+          (error) => error.code,
+          'code',
+          'IMPORT_INVALID',
+        ),
+      ),
+    );
+  });
+
+  test('培养方案与学籍写回保留旧数据和无关源，非空快照才替换方案', () async {
+    const ownerId = 'org.example.campus-v2';
+    await state.applyDeclarativeImport(
+      sourceId: 'org.example.seed',
+      outputs: _outputs(),
+      dryRun: false,
+    );
+    final preview = await state.applyDeclarativeImport(
+      sourceId: ownerId,
+      outputs: _planOutputs(),
+      dryRun: true,
+    );
+    expect(preview.dryRun, isTrue);
+    expect(preview.addedPlanCourses, 1);
+    expect(preview.addedPlanRequirements, 1);
+    expect(preview.profileUpdated, isTrue);
+    expect(preview.totalAdded, 3);
+    expect(preview.hasChanges, isTrue);
+    expect(state.repository!.document.planCourses, isEmpty);
+    expect(state.repository!.document.profile.studentNo, isNull);
+
+    final applied = await state.applyDeclarativeImport(
+      sourceId: ownerId,
+      outputs: _planOutputs(),
+      dryRun: false,
+    );
+    expect(applied.addedPlanCourses, 1);
+    expect(applied.addedPlanRequirements, 1);
+    expect(applied.profileUpdated, isTrue);
+    expect(applied.totalAdded, 3);
+    var doc = state.repository!.document;
+    expect(doc.planCourses.single.courseName, '方案课程');
+    expect(doc.planRequirements.single.name, '必修要求');
+    expect(doc.profile.studentNo, 'S001');
+    expect(doc.profile.name, '示例学生');
+    expect(doc.profile.major, '计算机');
+    expect(doc.profile.sourceId, ownerId);
+
+    final repeated = await state.applyDeclarativeImport(
+      sourceId: ownerId,
+      outputs: _planOutputs(),
+      dryRun: false,
+    );
+    expect(repeated.addedPlanCourses, 0);
+    expect(repeated.addedPlanRequirements, 0);
+    expect(repeated.profileUpdated, isFalse);
+    expect(repeated.totalAdded, 0);
+    expect(repeated.hasChanges, isFalse);
+
+    final aexpId = DeclarativeImportMapper.effectiveSourceId(
+      pluginId: ownerId,
+      outputs: _sourceOutputs('aexp', '实验'),
+    );
+    await state.applyDeclarativeImport(
+      sourceId: aexpId,
+      outputs: _sourceOutputs('aexp', '实验'),
+      dryRun: false,
+    );
+    doc = state.repository!.document;
+    expect(doc.courses.any((course) => course.id == 'aexp-c1'), isTrue);
+    expect(doc.planCourses.single.courseName, '方案课程');
+    expect(doc.planRequirements.single.id, 'req-1');
+    expect(doc.profile.studentNo, 'S001');
+
+    await state.applyDeclarativeImport(
+      sourceId: ownerId,
+      outputs: {
+        'profile': {'studentNo': 'S001', 'major': '软件工程'},
+      },
+      dryRun: false,
+    );
+    doc = state.repository!.document;
+    expect(doc.profile.studentNo, 'S001');
+    expect(doc.profile.name, '示例学生');
+    expect(doc.profile.college, '示例学院');
+    expect(doc.profile.major, '软件工程');
+    expect(doc.profile.enrollmentDate, DateTime(2026, 9, 1));
+    expect(doc.profile.sourceId, ownerId);
+    expect(doc.planCourses.single.courseName, '方案课程');
+
+    await state.applyDeclarativeImport(
+      sourceId: ownerId,
+      outputs: _planOutputs(courseName: '更新后的方案课程', major: '软件工程'),
+      dryRun: false,
+    );
+    doc = state.repository!.document;
+    expect(doc.planCourses.single.courseName, '更新后的方案课程');
+    expect(doc.planRequirements.single.id, 'req-1');
+    expect(doc.courses.any((course) => course.id == 'aexp-c1'), isTrue);
+  });
+
+  test('培养方案或学籍校验失败不修改旧数据，保存失败时一并回滚', () async {
+    const ownerId = 'org.example.campus-v2';
+    await state.applyDeclarativeImport(
+      sourceId: 'org.example.seed',
+      outputs: _outputs(),
+      dryRun: false,
+    );
+    await state.applyDeclarativeImport(
+      sourceId: ownerId,
+      outputs: _planOutputs(),
+      dryRun: false,
+    );
+    final before = state.repository!.document;
+    await expectLater(
+      state.applyDeclarativeImport(
+        sourceId: ownerId,
+        outputs: {
+          'planCourses': [
+            {'courseCode': 'NO-NAME'},
+          ],
+        },
+        dryRun: false,
+      ),
+      throwsA(
+        isA<DeclarativeImportException>().having(
+          (error) => error.code,
+          'code',
+          'IMPORT_INVALID',
+        ),
+      ),
+    );
+    expect(before.planCourses.single.courseName, '方案课程');
+    expect(before.profile.major, '计算机');
+
+    final tmpDir = Directory(
+      '${dir.path}${Platform.pathSeparator}${Vault.tmpName}',
+    );
+    if (await File(tmpDir.path).exists()) await File(tmpDir.path).delete();
+    await tmpDir.create();
+    await expectLater(
+      state.applyDeclarativeImport(
+        sourceId: ownerId,
+        outputs: {
+          ..._planOutputs(courseName: '不应落盘', major: '不应落盘专业'),
+          ..._outputs(suffix: '失败'),
+        },
+        dryRun: false,
+      ),
+      throwsA(
+        isA<DeclarativeImportException>().having(
+          (error) => error.code,
+          'code',
+          'IMPORT_SAVE_FAILED',
+        ),
+      ),
+    );
+    final doc = state.repository!.document;
+    expect(doc.planCourses.single.courseName, '方案课程');
+    expect(doc.profile.major, '计算机');
+    expect(doc.profile.studentNo, 'S001');
+    expect(doc.courses.any((course) => course.name.contains('失败')), isFalse);
+    await tmpDir.delete(recursive: true);
   });
 }

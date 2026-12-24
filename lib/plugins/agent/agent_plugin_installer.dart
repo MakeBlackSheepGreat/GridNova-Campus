@@ -111,6 +111,7 @@ class AgentPluginInstaller {
     final installed = await store.installOrUpdate(
       candidate,
       userApproved: true,
+      permissionsConfirmed: false,
     );
     var enabled = installed;
     if (!installed.enabled) {

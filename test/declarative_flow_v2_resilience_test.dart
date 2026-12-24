@@ -11,9 +11,57 @@ class _NoTransport implements NetworkTransport {
       throw StateError('unused');
 }
 
+class _VerifySessionBridge implements HostSessionBridge {
+  int activateCalls = 0;
+  int verifyCalls = 0;
+  int logoutCalls = 0;
+
+  Map<String, Object?> _fields() => {
+    'authState': 'signedIn',
+    'authPhoneMasked': '138****8000',
+    'authLastAtText': '刚刚',
+    'authLastAtIso': '2026-12-24T10:00:00.000',
+    'needsReauth': false,
+    'authenticated': '1',
+  };
+
+  @override
+  Map<String, Object?> fieldsFor(String pluginId) => _fields();
+
+  @override
+  Future<Map<String, Object?>> activate(
+    String pluginId,
+    String identifier,
+  ) async {
+    activateCalls++;
+    return _fields();
+  }
+
+  @override
+  Future<Map<String, Object?>> verify(String pluginId) async {
+    verifyCalls++;
+    return _fields();
+  }
+
+  @override
+  Future<Map<String, Object?>> logout(String pluginId) async {
+    logoutCalls++;
+    return {
+      'authState': 'signedOut',
+      'authPhoneMasked': '',
+      'authLastAtText': '',
+      'authLastAtIso': '',
+      'needsReauth': false,
+      'authenticated': '',
+    };
+  }
+}
+
 Future<Map<String, Object>> _run(
   List<Map<String, Object?>> steps, {
   Map<String, Object?> initialVars = const {},
+  List<Map<String, Object?>> permissions = const [],
+  HostSessionBridge? session,
 }) async {
   final plugin = ExternalPlugin.fromJson(
     manifestSource: jsonEncode({
@@ -23,7 +71,7 @@ Future<Map<String, Object>> _run(
       'version': '0.1.0',
       'hostRange': '>=1.0.0 <2.0.0',
       'license': 'MIT',
-      'permissions': <Object?>[],
+      'permissions': permissions,
       'dependencies': <Object?>[],
       'entry': {'flows': 'flows.json', 'views': 'views.json'},
       'contributes': [
@@ -50,6 +98,7 @@ Future<Map<String, Object>> _run(
     'main',
     broker: HostBroker(
       transport: _NoTransport(),
+      session: session,
       grants: {
         plugin.manifest.id: PluginGrant.fromManifestApproved(plugin.manifest),
       },
@@ -350,6 +399,56 @@ void main() {
           (error) => error.code,
           'code',
           'FLOW_JSON_INVALID',
+        ),
+      ),
+    );
+  });
+
+  test('session_activate.verifyExisting 复核待验证会话且无需输入变量', () async {
+    final session = _VerifySessionBridge();
+    final out = await _run(
+      [
+        {
+          'id': 'verify',
+          'op': 'session_activate',
+          'verifyExisting': true,
+          'saveAs': 'masked',
+        },
+        {
+          'id': 'emitMasked',
+          'op': 'emit',
+          'input': 'masked',
+          'saveAs': 'masked',
+        },
+        {
+          'id': 'emitAuth',
+          'op': 'emit',
+          'input': 'authState',
+          'saveAs': 'auth',
+        },
+      ],
+      permissions: [
+        {
+          'capability': 'network.request',
+          'origins': ['https://school.example'],
+        },
+      ],
+      session: session,
+    );
+    expect(out['masked'], '138****8000');
+    expect(out['auth'], 'signedIn');
+    expect(session.verifyCalls, 1);
+    expect(session.activateCalls, 0);
+
+    await expectLater(
+      _run([
+        {'id': 'activate', 'op': 'session_activate'},
+      ]),
+      throwsA(
+        isA<PluginFailure>().having(
+          (error) => error.code,
+          'code',
+          'FLOW_INVALID',
         ),
       ),
     );

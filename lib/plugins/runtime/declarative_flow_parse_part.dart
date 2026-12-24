@@ -1083,12 +1083,30 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'op',
         'input',
         'saveAs',
+        'verifyExisting',
       }, 'session_activate');
-      final input = _variableName(json, 'input', 'session_activate');
+      final rawVerifyExisting = json['verifyExisting'] ?? false;
+      if (rawVerifyExisting is! bool) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'session_activate.verifyExisting 须为布尔值',
+        );
+      }
+      final verifyExisting = rawVerifyExisting;
+      final input = verifyExisting
+          ? (json['input'] == null
+                ? null
+                : _variableName(json, 'input', 'session_activate'))
+          : _variableName(json, 'input', 'session_activate');
       final saveName = json['saveAs'] == null
           ? 'authPhoneMasked'
           : _variableName(json, 'saveAs', 'session_activate');
-      return _SessionActivateStep(id, input, saveName);
+      return _SessionActivateStep(
+        id,
+        input,
+        saveName,
+        verifyExisting: verifyExisting,
+      );
     case 'session_logout':
       _flowKeys(json, const {'id', 'op'}, 'session_logout');
       return _SessionLogoutStep(id);
@@ -1581,6 +1599,128 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         all: rawAll,
         tableIndex: tableIndex,
         allowEmpty: rawAllowEmpty,
+      );
+    case 'parse_html_records':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'itemSelector',
+        'fields',
+        'allowEmpty',
+        'saveAs',
+      }, 'parse_html_records');
+      final itemSelectors = _selectorList(
+        json['itemSelector'],
+        'parse_html_records.itemSelector',
+      );
+      final rawAllowEmpty = json['allowEmpty'] ?? true;
+      if (rawAllowEmpty is! bool) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'parse_html_records.allowEmpty 须为布尔值',
+        );
+      }
+      final rawFields = json['fields'];
+      if (rawFields is! Map || rawFields.isEmpty || rawFields.length > 32) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'parse_html_records.fields 须为 1..32 项对象',
+        );
+      }
+      final fields = <String, _HtmlRecordFieldSpec>{};
+      for (final entry in rawFields.entries) {
+        final key = entry.key.toString();
+        if (!RegExp(r'^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$').hasMatch(key) ||
+            entry.value is! Map) {
+          throw const PluginFailure('FLOW_INVALID', 'parse_html_records 字段无效');
+        }
+        final spec = _requireObject(entry.value, 'parse_html_records.field');
+        _flowKeys(spec, const {
+          'selectors',
+          'attributes',
+          'textFallback',
+          'regex',
+          'group',
+          'optional',
+          'default',
+        }, 'parse_html_records.field');
+        final selectors = _selectorList(
+          spec['selectors'],
+          'parse_html_records.field.selectors',
+        );
+        final attributes = _attributeList(
+          spec['attributes'],
+          'parse_html_records.field.attributes',
+        );
+        final rawTextFallback = spec['textFallback'] ?? true;
+        if (rawTextFallback is! bool) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'parse_html_records.field.textFallback 须为布尔值',
+          );
+        }
+        final rawOptional = spec['optional'] ?? false;
+        if (rawOptional is! bool) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'parse_html_records.field.optional 须为布尔值',
+          );
+        }
+        String? regex;
+        if (spec['regex'] != null) {
+          final rawRegex = spec['regex'];
+          if (rawRegex is! String ||
+              rawRegex.isEmpty ||
+              rawRegex.length > 256) {
+            throw const PluginFailure(
+              'FLOW_INVALID',
+              'parse_html_records.field.regex 无效',
+            );
+          }
+          try {
+            RegExp(rawRegex);
+          } on FormatException {
+            throw const PluginFailure(
+              'FLOW_INVALID',
+              'parse_html_records.field.regex 无效',
+            );
+          }
+          regex = rawRegex;
+        }
+        final rawGroup = spec['group'] ?? 0;
+        if (rawGroup is! int || rawGroup < 0 || rawGroup > 9) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'parse_html_records.field.group 须为 0..9',
+          );
+        }
+        final hasDefault = spec.containsKey('default');
+        final defaultValue = spec['default'];
+        if (hasDefault && (defaultValue is Map || defaultValue is List)) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'parse_html_records.field.default 须为标量或 null',
+          );
+        }
+        fields[key] = _HtmlRecordFieldSpec(
+          selectors: selectors,
+          attributes: attributes,
+          textFallback: rawTextFallback,
+          regex: regex,
+          group: rawGroup,
+          optional: rawOptional,
+          hasDefault: hasDefault,
+          defaultValue: defaultValue,
+        );
+      }
+      return _ParseHtmlRecordsStep(
+        id,
+        _variableName(json, 'input', 'parse_html_records'),
+        itemSelectors,
+        Map.unmodifiable(fields),
+        rawAllowEmpty,
+        _variableName(json, 'saveAs', 'parse_html_records'),
       );
     case 'append_list':
       _flowKeys(json, const {

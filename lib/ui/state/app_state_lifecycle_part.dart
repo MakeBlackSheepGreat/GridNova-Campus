@@ -28,6 +28,7 @@ extension AppStateLifecyclePart on AppState {
       }
     }
 
+    await restorePluginSessionsFor(this);
     _initialized = true;
     notifyStateChanged();
 
@@ -152,6 +153,7 @@ extension AppStateLifecyclePart on AppState {
       _seedDefaultSemester();
       await _bindPluginFlags();
       await v.save();
+      await resetPluginSessionsForVaultChange(this);
       _selectedWeek = currentWeek;
       _scheduleUpdateCheck();
       return true;
@@ -176,6 +178,7 @@ extension AppStateLifecyclePart on AppState {
         _ensureDefaults();
         await _bindPluginFlags();
         _scheduleUpdateCheck();
+        await restorePluginSessionsFor(this);
         final sem = semester;
         _selectedWeek = sem != null && sem.id == browsing.semesterId
             ? _selectedWeek.clamp(1, sem.totalWeeks)
@@ -197,6 +200,8 @@ extension AppStateLifecyclePart on AppState {
     _vault?.lock();
     _vaultState = VaultState.locked;
     _repository = null;
+    _pluginSessionsRestored = false;
+    clearPluginSessionRuntimeFor(this);
     _statusMessage = null;
     notifyStateChanged();
   }

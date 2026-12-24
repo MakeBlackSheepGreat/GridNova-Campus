@@ -82,6 +82,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       if (mounted) setState(() => _externalTabs = const []);
       return;
     }
+    final storeRevision = store.revision.value;
     final tabs = <NavTabContribution>[];
     try {
       final installed = await store.listInstalled();
@@ -102,6 +103,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 showAppBar: false,
                 useTopSafeArea: true,
                 builder: (_) => ExternalPluginPage(
+                  // 商店热更新/回滚/重装后必须重建页面 State，避免缓存旧插件实例与旧权限清单。
+                  key: ValueKey(
+                    'external-plugin-${item.pluginId}-${item.activeVersion}-${c.view}-$storeRevision',
+                  ),
                   pluginId: item.pluginId,
                   viewId: c.view,
                   store: store,
