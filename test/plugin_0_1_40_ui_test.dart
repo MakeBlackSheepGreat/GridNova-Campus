@@ -1,24 +1,177 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gridnova_campus/plugins/runtime/declarative_page.dart';
 import 'package:gridnova_campus/plugins/runtime/declarative_views.dart';
 import 'package:gridnova_campus/plugins/sdk/plugin_package.dart';
 
-void main() {
-  const base = 'third_party/swust_plugins_repo/plugins-v2/cn.swust.campus-v2';
+/// 0.1.40 关键声明的最小内联复刻。
+///
+/// 主仓 CI 不假设被忽略的 `third_party` 插件子仓存在；制品级校验
+/// （0.1.39↔0.1.40 差异、目录摘要）在插件仓工具里完成。
+Map<String, Object?> _views040() => {
+  'schemaVersion': 2,
+  'pages': {
+    'academics': {
+      'title': '成绩',
+      'root': {
+        'type': 'column',
+        'gap': 8,
+        'children': [
+          {
+            'type': 'toggle',
+            'id': 'hideGrades',
+            'label': '隐藏成绩',
+            'altLabel': '显示成绩',
+          },
+          {
+            'type': 'when',
+            'toggle': 'hideGrades',
+            'equals': false,
+            'children': [
+              {
+                'type': 'toggle',
+                'id': 'onlyFailed',
+                'label': '只看不及格',
+                'altLabel': '显示全部',
+              },
+              {
+                'type': 'when',
+                'toggle': 'onlyFailed',
+                'equals': true,
+                'children': [
+                  {
+                    'type': 'collapsible',
+                    'title': '成绩明细',
+                    'subtitle': '共 {{statsCourseCount}} 门',
+                    'initiallyExpanded': true,
+                    'children': [
+                      {
+                        'type': 'collection',
+                        'bind': 'failedGrades',
+                        'emptyText': '没有不及格记录',
+                        'titleField': 'courseName',
+                        'item': {
+                          'type': 'styledText',
+                          'value': '{{courseName}}',
+                        },
+                      },
+                    ],
+                  },
+                ],
+              },
+              {
+                'type': 'when',
+                'toggle': 'onlyFailed',
+                'equals': false,
+                'children': [
+                  {
+                    'type': 'collapsible',
+                    'title': '成绩明细',
+                    'subtitle': '共 {{statsCourseCount}} 门',
+                    'initiallyExpanded': true,
+                    'children': [
+                      {
+                        'type': 'collection',
+                        'bind': 'grades',
+                        'emptyText': '暂无成绩',
+                        'titleField': 'courseName',
+                        'item': {
+                          'type': 'styledText',
+                          'value': '{{courseName}}',
+                        },
+                      },
+                    ],
+                  },
+                ],
+              },
+              {
+                'type': 'dialog',
+                'label': '预计成绩与目标绩点试算',
+                'title': '绩点试算',
+                'action': 'openGpaTrial',
+                'fields': [
+                  {'name': 'targetGpa', 'label': '目标绩点（0–5）'},
+                  {'name': 'projectedCredits', 'label': '预计课程学分'},
+                  {'name': 'projectedScore', 'label': '预计分数（0–100）'},
+                ],
+                'children': [
+                  {'type': 'styledText', 'value': '试算结果'},
+                ],
+              },
+            ],
+          },
+          {
+            'type': 'when',
+            'toggle': 'hideGrades',
+            'equals': true,
+            'children': [
+              {
+                'type': 'collapsible',
+                'title': '成绩明细',
+                'subtitle': '已隐藏',
+                'children': [
+                  {'type': 'styledText', 'value': '成绩明细已隐藏'},
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    },
+  },
+};
 
-  test('0.1.40 制品版本、hostRange 与宿主兼容门禁', () async {
-    final pkg = await PluginPackage.fromDirectory(Directory('$base/0.1.40'));
+Map<String, Object?> _manifest(String version, String hostRange) => {
+  'schemaVersion': 1,
+  'id': 'cn.swust.campus-v2',
+  'name': '校本助手 v2',
+  'version': version,
+  'hostRange': hostRange,
+  'license': 'MIT',
+  'permissions': <Object?>[],
+  'dependencies': <Object?>[],
+  'entry': {'flows': 'flows.json', 'views': 'views.json'},
+  'contributes': [
+    {
+      'slot': 'ui.navTab',
+      'flow': 'preview',
+      'view': 'academics',
+      'id': 'v2-academics',
+      'label': '成绩',
+      'icon': 'school',
+      'order': 20,
+    },
+  ],
+};
+
+const _flows = {
+  'schemaVersion': 2,
+  'flows': {
+    'preview': {
+      'id': 'preview',
+      'steps': [
+        {'id': 'seed', 'op': 'set', 'value': 'ready', 'saveAs': 'status'},
+      ],
+    },
+  },
+};
+
+void main() {
+  test('0.1.40 制品形态、hostRange 与宿主兼容门禁，0.1.39 仍兼容', () {
+    final pkg = PluginPackage.fromSources(
+      manifest: _manifest('0.1.40', '>=1.1.0 <2.0.0'),
+      flows: _flows,
+      views: _views040(),
+    );
     expect(pkg.version, '0.1.40');
     expect(pkg.hostRange, '>=1.1.0 <2.0.0');
     expect(pkg.toExternalPlugin().manifest.hostRange, '>=1.1.0 <2.0.0');
 
-    await expectLater(
-      PluginPackage.fromDirectory(
-        Directory('$base/0.1.40'),
+    expect(
+      () => PluginPackage.fromSources(
+        manifest: _manifest('0.1.40', '>=1.1.0 <2.0.0'),
+        flows: _flows,
+        views: _views040(),
         hostVersion: '1.0.0',
       ),
       throwsA(
@@ -30,52 +183,29 @@ void main() {
       ),
     );
 
-    final manifest39 =
-        jsonDecode(File('$base/0.1.39/manifest.json').readAsStringSync())
-            as Map<String, Object?>;
-    expect(manifest39['version'], '0.1.39');
+    final previous = PluginPackage.fromSources(
+      manifest: _manifest('0.1.39', '>=1.1.0 <2.0.0'),
+      flows: _flows,
+      views: _views040(),
+    );
+    expect(previous.version, '0.1.39');
+    expect(previous.toExternalPlugin().manifest.version, '0.1.39');
   });
 
   testWidgets('0.1.40 成绩明细折叠标题、隐藏副标题与不及格空态对齐 G-35/G-47/G-48/G-49', (
     tester,
   ) async {
-    final newViews =
-        jsonDecode(File('$base/0.1.40/views.json').readAsStringSync())
-            as Map<String, Object?>;
-    final parsed = DeclarativeViews.parse(newViews);
+    final parsed = DeclarativeViews.parse(_views040());
     final academics = parsed.page('academics')!;
     tester.view.physicalSize = const Size(1080, 9600);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
 
     final data = <String, Object?>{
-      'hasAnyExam': false,
-      'statsGpaText': '3.40',
-      'statsWeightedText': '80.5',
-      'statsRequiredGpaText': '3.20',
-      'creditRatio': 0.6,
-      'creditPlanEarnedText': '30.0',
-      'creditRequiredTotalText': '50.0',
-      'gradeCount': 2,
       'statsCourseCount': 5,
-      'anTrend': const <Object?>[],
-      'anBucket90': 1,
-      'anBucket80': 1,
-      'anBucket70': 0,
-      'anBucket60': 0,
-      'anBucketFail': 0,
-      'anNonNumeric': 0,
       'failedGrades': const <Object?>[],
       'grades': [
-        {
-          'courseName': '高等数学',
-          'courseType': '必修',
-          'metaLine': '4 学分 · 绩点 3.5',
-          'scoreDisplay': '85',
-          'scoreTone': 'success',
-          'score': 85,
-          'credit': 4,
-        },
+        {'courseName': '高等数学'},
       ],
     };
     await tester.pumpWidget(
@@ -89,7 +219,6 @@ void main() {
     expect(find.text('共 5 门'), findsOneWidget);
     expect(find.text('高等数学'), findsOneWidget);
 
-    // 只看不及格：failedGrades 为空，显示「没有不及格记录」
     await tester.ensureVisible(find.text('只看不及格'));
     await tester.tap(find.text('只看不及格'));
     await tester.pumpAndSettle();
@@ -100,13 +229,11 @@ void main() {
     await tester.tap(find.text('显示全部'));
     await tester.pumpAndSettle();
 
-    // 点击折叠卡标题收起明细列表
     await tester.ensureVisible(find.text('成绩明细'));
     await tester.tap(find.text('成绩明细'));
     await tester.pumpAndSettle();
     expect(find.text('高等数学'), findsNothing);
 
-    // 隐藏成绩：标题仍为成绩明细，副标题变为已隐藏，展开显示占位文案
     await tester.ensureVisible(find.text('隐藏成绩'));
     await tester.tap(find.text('隐藏成绩'));
     await tester.pumpAndSettle();
@@ -116,7 +243,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('成绩明细已隐藏'), findsOneWidget);
 
-    // 恢复显示并展开，打开试算弹窗核对 G-35 标签
     await tester.ensureVisible(find.text('显示成绩'));
     await tester.tap(find.text('显示成绩'));
     await tester.pumpAndSettle();
