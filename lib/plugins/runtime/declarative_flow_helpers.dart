@@ -1410,3 +1410,70 @@ Future<List<Map<String, Object?>>> _matchRecords(
     receive.close();
   }
 }
+
+// ─────────────────────────────────────────────────────────────
+// 列表排序与日期窗口：sort_list / filter_list 日期与成员过滤
+// ─────────────────────────────────────────────────────────────
+
+/// 把变量值解析成日期时间；非文本、空串或不可解析时返回 null。
+DateTime? _parseFlowDateTime(Object? raw) {
+  final text = raw == null ? '' : '$raw'.trim();
+  if (text.isEmpty) return null;
+  return DateTime.tryParse(text);
+}
+
+/// 取出排序键对应的原始值：`field` 为空表示元素本身是标量。
+Object? _sortFieldValue(Object? item, String? field) {
+  if (field == null) return item;
+  return item is Map ? item[field] : null;
+}
+
+/// 按 `kind` 归一化排序值；null、空串或不可解析都算缺失。
+({bool missing, Object? value}) _sortKeyValue(Object? item, _SortKey key) {
+  final raw = _sortFieldValue(item, key.field);
+  final text = raw == null ? '' : '$raw'.trim();
+  if (text.isEmpty) return (missing: true, value: null);
+  switch (key.kind) {
+    case 'number':
+      final number = double.tryParse(text);
+      return number == null
+          ? (missing: true, value: null)
+          : (missing: false, value: number);
+    case 'date':
+    case 'dateTime':
+      final parsed = DateTime.tryParse(text);
+      return parsed == null
+          ? (missing: true, value: null)
+          : (missing: false, value: parsed);
+    case 'string':
+      return (missing: false, value: text);
+    default:
+      final number = double.tryParse(text);
+      if (number != null) return (missing: false, value: number);
+      final parsed = DateTime.tryParse(text);
+      if (parsed != null) return (missing: false, value: parsed);
+      return (missing: false, value: text);
+  }
+}
+
+/// 缺失值的位置由 `missing` 决定，与升降序无关。
+int _compareSortKeys(
+  ({bool missing, Object? value}) a,
+  ({bool missing, Object? value}) b,
+  _SortKey key,
+) {
+  if (a.missing && b.missing) return 0;
+  if (a.missing) return key.missingFirst ? -1 : 1;
+  if (b.missing) return key.missingFirst ? 1 : -1;
+  final left = a.value;
+  final right = b.value;
+  int result;
+  if (left is num && right is num) {
+    result = left.compareTo(right);
+  } else if (left is DateTime && right is DateTime) {
+    result = left.compareTo(right);
+  } else {
+    result = left.toString().compareTo(right.toString());
+  }
+  return key.descending ? -result : result;
+}

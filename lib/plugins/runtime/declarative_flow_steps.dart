@@ -116,8 +116,14 @@ class _FilterListStep extends _FlowStep {
     this.notEqualsVar,
     this.notEmpty,
     this.matches,
-    this.saveAs,
-  );
+    this.saveAs, {
+    this.inVar,
+    this.inFieldVar,
+    this.inField,
+    this.afterVar,
+    this.beforeVar,
+    this.inclusive = true,
+  });
   final String input;
   final String field;
   final Object? equals;
@@ -128,6 +134,47 @@ class _FilterListStep extends _FlowStep {
   final String? notEqualsVar;
   final bool? notEmpty;
   final String? matches;
+  final String saveAs;
+  final String? inVar;
+  final String? inFieldVar;
+  final String? inField;
+  final String? afterVar;
+  final String? beforeVar;
+  final bool inclusive;
+}
+
+/// `sort_list` 的一条排序键。
+class _SortKey {
+  const _SortKey({
+    this.field,
+    this.descending = false,
+    this.missingFirst = false,
+    this.kind = 'auto',
+  });
+  final String? field;
+  final bool descending;
+  final bool missingFirst;
+  final String kind;
+}
+
+class _SortListStep extends _FlowStep {
+  const _SortListStep(super.id, this.input, this.keys, this.saveAs);
+  final String input;
+  final List<_SortKey> keys;
+  final String saveAs;
+}
+
+class _FallbackValueStep extends _FlowStep {
+  const _FallbackValueStep(
+    super.id,
+    this.input,
+    this.allowedVar,
+    this.fallback,
+    this.saveAs,
+  );
+  final String input;
+  final String? allowedVar;
+  final Object? fallback;
   final String saveAs;
 }
 

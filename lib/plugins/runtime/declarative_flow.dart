@@ -68,6 +68,8 @@ const Set<String> kFlowOperationsV2 = {
   'semester_overview',
   'holiday_overview',
   'date_math',
+  'sort_list',
+  'fallback_value',
   'pdf_text',
   'match_records',
 };
@@ -690,9 +692,90 @@ class DeclarativeFlow {
           if (matched && matchesRegex != null) {
             matched = value != null && matchesRegex.hasMatch(value.toString());
           }
+          if (matched && step.inVar != null) {
+            final allowed = vars[step.inVar!];
+            matched =
+                value != null &&
+                allowed is List &&
+                allowed.any((item) => sameValue(item, value));
+          }
+          if (matched && step.inFieldVar != null) {
+            final others = vars[step.inFieldVar!];
+            final inField = step.inField!;
+            matched =
+                value != null &&
+                others is List &&
+                others.any(
+                  (item) => item is Map && sameValue(item[inField], value),
+                );
+          }
+          if (matched && (step.afterVar != null || step.beforeVar != null)) {
+            final text = value == null ? '' : value.toString().trim();
+            final parsed = text.isEmpty ? null : DateTime.tryParse(text);
+            if (parsed == null) {
+              matched = false;
+            } else {
+              final after = step.afterVar == null
+                  ? null
+                  : _parseFlowDateTime(vars[step.afterVar!]);
+              final before = step.beforeVar == null
+                  ? null
+                  : _parseFlowDateTime(vars[step.beforeVar!]);
+              if (after != null) {
+                matched = step.inclusive
+                    ? !parsed.isBefore(after)
+                    : parsed.isAfter(after);
+              }
+              if (matched && before != null) {
+                matched = step.inclusive
+                    ? !parsed.isAfter(before)
+                    : parsed.isBefore(before);
+              }
+            }
+          }
           if (matched) filtered.add(item);
         }
         vars[step.saveAs] = filtered;
+      } else if (step is _SortListStep) {
+        final raw = vars[step.input];
+        if (raw is! List) {
+          throw const PluginFailure('FLOW_INPUT_INVALID', 'sort_list 输入须为数组');
+        }
+        if (raw.length > 5000) {
+          throw const PluginFailure('FLOW_INPUT_INVALID', 'sort_list 行数超过上限');
+        }
+        final indexed = [
+          for (var index = 0; index < raw.length; index++)
+            (index: index, value: raw[index]),
+        ];
+        indexed.sort((a, b) {
+          for (final key in step.keys) {
+            final cmp = _compareSortKeys(
+              _sortKeyValue(a.value, key),
+              _sortKeyValue(b.value, key),
+              key,
+            );
+            if (cmp != 0) return cmp;
+          }
+          return a.index.compareTo(b.index);
+        });
+        vars[step.saveAs] = [for (final entry in indexed) entry.value];
+      } else if (step is _FallbackValueStep) {
+        final raw = vars.containsKey(step.input) ? vars[step.input] : null;
+        final text = raw == null ? '' : _scalarText(raw).trim();
+        var valid = text.isNotEmpty;
+        if (valid && step.allowedVar != null) {
+          final allowed = vars[step.allowedVar!];
+          valid =
+              allowed is List &&
+              allowed.any(
+                (item) =>
+                    item is! Map &&
+                    item is! List &&
+                    _scalarText(item).trim() == text,
+              );
+        }
+        vars[step.saveAs] = valid ? raw : step.fallback;
       } else if (step is _CountListStep) {
         final raw = vars[step.input];
         final count = raw is List ? raw.length : 0;

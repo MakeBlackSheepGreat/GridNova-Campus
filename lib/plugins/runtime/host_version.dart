@@ -11,4 +11,9 @@
 /// 1.2.0（2026-12-26）新增：`match_records` 文本分条匹配（按元素/页独立匹配、
 /// 数值列校验、去重、页级标志）与 `extract.optional` 可选匹配。插件若要依赖
 /// 这两项能力，`hostRange` 下限应写 `>=1.2.0`；未使用它们的旧插件不受影响。
-const String kHostProtocolVersion = '1.2.0';
+///
+/// 1.3.0（2026-12-26）新增：`sort_list` 列表排序、`fallback_value` 范围值回退，
+/// 以及 `filter_list` 的成员过滤（`inVar`/`inFieldVar`）与日期窗口
+/// （`afterVar`/`beforeVar`/`inclusive`）。插件若要依赖这些能力，`hostRange`
+/// 下限应写 `>=1.3.0`。
+const String kHostProtocolVersion = '1.3.0';

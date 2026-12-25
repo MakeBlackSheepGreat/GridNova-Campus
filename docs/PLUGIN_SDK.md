@@ -598,6 +598,38 @@ dart run tool/plugin_sdk.dart help
 - **宿主协议**：这两项能力随宿主协议 `1.2.0` 提供（见 `lib/plugins/runtime/host_version.dart`）。依赖它们的插件把 `hostRange` 写成 `>=1.2.0 <2.0.0`；不用它们的旧插件（含 `>=1.1.0`、`>=1.0.0 <2.0.0`）安装与运行行为不变。
 - **回归**：`test/match_records_runtime_test.dart` 14 条，用合成 3 页培养方案文本覆盖「按页匹配 + 数值校验 + 去重 + 页级学位课门控」的完整向量、`filter_list` 拼接后的 4 条合同记录、`_item` 原始下标与 `itemPath`、`where.groupNotEmpty`/`groupSum`、`dedupeBy`、`multiLine` 两态、`max`/`allowEmpty`、不受信任正则超时、`extract.optional` 三种取值与非法组合、以及 20 组解析期非法参数。
 
+### 列表范围与日期运算：`sort_list`、`fallback_value` 与 `filter_list` 扩展（2026-12-26，协议 1.3.0）
+
+- **背景**：成绩页的学期范围（选中学期消失要回退「全部」、下拉只列有成绩的学期并按开学日倒序）与考试页的排序、21 天窗口此前只能由插件在数组上手工运算，宿主没有排序、成员过滤与日期窗口，于是 `G-18`、`G-58`、`E-34`、`E-37` 一直停在「缺失」。本轮补三块通用能力，全部与校本规则无关。
+- **`sort_list`（新）**：产出排序后的新列表，源变量不变。
+  ```json
+  {"id":"sorted","op":"sort_list","input":"exams",
+   "keys":[{"field":"startsAt","order":"asc","missing":"last","kind":"dateTime"}],
+   "saveAs":"sortedExams"}
+  ```
+  - `keys` 1..3 项，按声明顺序比较；`field` 省略表示元素本身是标量；`order` 取 `asc`（默认）/`desc`；`missing` 取 `last`（默认）/`first`，决定 null、空串与解析失败值的落位，**与升降序无关**；`kind` 取 `auto`（默认，先按数字、再按日期、最后按文本）/`string`/`number`/`date`/`dateTime`。
+  - 稳定排序：键值相同按原下标先后；`auto` 下数字与日期混排时退化为文本比较。输入必须是数组且 ≤5000 项，超限或类型不符报 `FLOW_INPUT_INVALID`。
+- **`fallback_value`（新）**：范围值校验与回退，用于「选中项已不存在就退回默认」。
+  ```json
+  {"id":"scope","op":"fallback_value","input":"selectedSemesterId",
+   "allowedVar":"semesterIds","fallback":"all","saveAs":"semesterScope"}
+  ```
+  - `input` 变量缺失、`null` 或空串 → 用 `fallback`；`allowedVar` 给出时要求值出现在该标量列表里（按标量文本比较），不在列表里 → 用 `fallback`；不声明 `allowedVar` 时只做非空校验。`fallback` 缺省 `""`，只接受标量。
+- **`filter_list` 扩展（可选条件，不写则行为不变）**：
+  - `inVar`：`field` 值属于该标量列表变量（null 不匹配）。
+  - `inFieldVar` + `inField`：跨列表成员过滤，`field` 值属于另一列表里 `inField` 列的取值集合。`inField` 必须与 `inFieldVar` 一起声明。
+  - `afterVar` / `beforeVar`：把 `field` 当作 ISO 日期或时间解析后做窗口过滤；`inclusive` 默认 `true`（闭区间），`false` 为开区间；`field` 为 null 或无法解析时视为不满足并排除。
+  - 成员过滤（`inVar`/`inFieldVar`）与日期窗口不能同时声明，`inVar` 与 `inFieldVar` 也只能选一个，否则解析期 `FLOW_INVALID`。
+- **组合示例（对应矩阵条目）**：
+  - `G-18`：`fallback_value{input:"selectedSemesterId", allowedVar:"semesterIds", fallback:"all"}`。
+  - `G-58`：`filter_list{field:"id", inFieldVar:"grades", inField:"semesterId"}` → `sort_list{keys:[{field:"startDate", order:"desc"}]}` → `map_records` 生成下拉项，首项由插件用 `set`/`append_list` 补「全部修读记录」。
+  - `E-34`：`sort_list{keys:[{field:"startsAt", order:"asc", missing:"last", kind:"dateTime"}]}`。
+  - `E-36`：不需要新能力，`count_list.saveNonEmptyAs` 直接给布尔。
+  - `E-37`：`date_math{input:"nowIso", offsetDays:21, format:"isoDateTime"}` → `filter_list{field:"startsAt", afterVar:"nowIso", beforeVar:"upperIso"}` → `append_list{inputs:["window","ongoing"], uniqueBy:"id"}`。
+- **轨迹与边界**：`sort_list`/`fallback_value`/`filter_list` 都不产生网络、存储或权限副作用；trace 仍只记步骤与条数（不记字段值）。
+- **宿主协议**：这三项随 `1.3.0` 提供（`lib/plugins/runtime/host_version.dart`）。依赖它们的插件把 `hostRange` 写成 `>=1.3.0 <2.0.0`；只用 1.2.0 及更早能力的插件不受影响。
+- **回归**：`test/list_scope_runtime_test.dart` 16 条，覆盖 E-34 升序与 null 落位、G-58 倒序与缺失落位、数字/多键/稳定性与源变量不变、`sort_list` 运行期与解析期错误、`fallback_value` 四种回退路径、`inVar` 与 `inFieldVar` 成员过滤、E-37 的 21 天窗口（含边界、开区间、null 与窗外排除）与 `append_list.uniqueBy` 合并、成员/窗口互斥校验，以及 `count_list.saveNonEmptyAs` 空态布尔。
+
 ### 附件链接发现：`extract_links` 解包与 PDF 信号过滤（2026-12-26）
 
 - **新增可选参数**（均不影响既有流程与输出形状）：

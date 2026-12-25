@@ -969,6 +969,12 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'notEqualsVar',
         'notEmpty',
         'matches',
+        'inVar',
+        'inFieldVar',
+        'inField',
+        'afterVar',
+        'beforeVar',
+        'inclusive',
         'saveAs',
       }, 'filter_list');
       final rawField = json['field'];
@@ -990,6 +996,56 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
           : _variableName(json, 'notEqualsVar', 'filter_list');
       final notEmpty = json['notEmpty'];
       final rawMatches = json['matches'];
+      String? inVar;
+      String? inFieldVar;
+      String? inField;
+      String? afterVar;
+      String? beforeVar;
+      if (json['inVar'] != null) {
+        inVar = _variableName(json, 'inVar', 'filter_list');
+      }
+      if (json['inFieldVar'] != null) {
+        inFieldVar = _variableName(json, 'inFieldVar', 'filter_list');
+        inField = _str(json, 'inField');
+        if (!RegExp(r'^[a-zA-Z][a-zA-Z0-9_]{0,31}$').hasMatch(inField)) {
+          throw const PluginFailure('FLOW_INVALID', 'filter_list.inField 无效');
+        }
+      } else if (json['inField'] != null) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'filter_list.inField 须与 inFieldVar 一起声明',
+        );
+      }
+      if (inVar != null && inFieldVar != null) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'filter_list.inVar 与 inFieldVar 只能声明一个',
+        );
+      }
+      if (json['afterVar'] != null) {
+        afterVar = _variableName(json, 'afterVar', 'filter_list');
+      }
+      if (json['beforeVar'] != null) {
+        beforeVar = _variableName(json, 'beforeVar', 'filter_list');
+      }
+      var inclusive = true;
+      if (json['inclusive'] != null) {
+        final rawInclusive = json['inclusive'];
+        if (rawInclusive is! bool) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'filter_list.inclusive 须为布尔值',
+          );
+        }
+        inclusive = rawInclusive;
+      }
+      if ((afterVar != null || beforeVar != null) &&
+          (inVar != null || inFieldVar != null)) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'filter_list 的日期窗口与成员过滤不能同时声明',
+        );
+      }
       if (equals == null &&
           equalsVar == null &&
           contains == null &&
@@ -997,7 +1053,11 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
           notEquals == null &&
           notEqualsVar == null &&
           notEmpty == null &&
-          rawMatches == null) {
+          rawMatches == null &&
+          inVar == null &&
+          inFieldVar == null &&
+          afterVar == null &&
+          beforeVar == null) {
         throw const PluginFailure('FLOW_INVALID', 'filter_list 须至少提供一种过滤条件');
       }
       if (equals != null &&
@@ -1057,6 +1117,12 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         notEmpty as bool?,
         matches,
         _variableName(json, 'saveAs', 'filter_list'),
+        inVar: inVar,
+        inFieldVar: inFieldVar,
+        inField: inField,
+        afterVar: afterVar,
+        beforeVar: beforeVar,
+        inclusive: inclusive,
       );
     case 'count_list':
       _flowKeys(json, const {
@@ -1083,6 +1149,105 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         _variableName(json, 'input', 'count_list'),
         saveAs: saveAs,
         saveNonEmptyAs: saveNonEmptyAs,
+      );
+    case 'sort_list':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'keys',
+        'saveAs',
+      }, 'sort_list');
+      final rawKeys = json['keys'];
+      if (rawKeys is! List || rawKeys.isEmpty || rawKeys.length > 3) {
+        throw const PluginFailure('FLOW_INVALID', 'sort_list.keys 须为 1..3 项数组');
+      }
+      final sortKeys = <_SortKey>[];
+      for (final rawKey in rawKeys) {
+        const path = 'sort_list.keys';
+        final key = _requireObject(rawKey, path);
+        _flowKeys(key, const {'field', 'order', 'missing', 'kind'}, path);
+        String? field;
+        if (key['field'] != null) {
+          final rawField = key['field'];
+          if (rawField is! String ||
+              !RegExp(r'^[a-zA-Z][a-zA-Z0-9_]{0,31}$').hasMatch(rawField)) {
+            throw const PluginFailure(
+              'FLOW_INVALID',
+              'sort_list.keys.field 无效',
+            );
+          }
+          field = rawField;
+        }
+        final order = key['order'] ?? 'asc';
+        if (order is! String || !const {'asc', 'desc'}.contains(order)) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'sort_list.keys.order 仅支持 asc/desc',
+          );
+        }
+        final missing = key['missing'] ?? 'last';
+        if (missing is! String || !const {'last', 'first'}.contains(missing)) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'sort_list.keys.missing 仅支持 last/first',
+          );
+        }
+        final kind = key['kind'] ?? 'auto';
+        if (kind is! String ||
+            !const {
+              'auto',
+              'string',
+              'number',
+              'date',
+              'dateTime',
+            }.contains(kind)) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'sort_list.keys.kind 仅支持 auto/string/number/date/dateTime',
+          );
+        }
+        sortKeys.add(
+          _SortKey(
+            field: field,
+            descending: order == 'desc',
+            missingFirst: missing == 'first',
+            kind: kind,
+          ),
+        );
+      }
+      return _SortListStep(
+        id,
+        _variableName(json, 'input', 'sort_list'),
+        List.unmodifiable(sortKeys),
+        _variableName(json, 'saveAs', 'sort_list'),
+      );
+    case 'fallback_value':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'allowedVar',
+        'fallback',
+        'saveAs',
+      }, 'fallback_value');
+      String? allowedVar;
+      if (json['allowedVar'] != null) {
+        allowedVar = _variableName(json, 'allowedVar', 'fallback_value');
+      }
+      final fallback = json['fallback'];
+      if (fallback is Map || fallback is List) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'fallback_value.fallback 须为标量',
+        );
+      }
+      return _FallbackValueStep(
+        id,
+        _variableName(json, 'input', 'fallback_value'),
+        allowedVar,
+        fallback,
+        _variableName(json, 'saveAs', 'fallback_value'),
       );
     case 'calendar_add_event':
       _flowKeys(json, const {
