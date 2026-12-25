@@ -167,6 +167,13 @@ dart run tool/plugin_sdk.dart help
 - 后台 flow 经 HostBroker/共享会话/隔离存储执行，不支持交互 prompt（明确 `FLOW_PROMPT_UNSUPPORTED`），不直接写保险库；结果状态写 `sync.<id>.status`（ok/error）、`sync.<id>.error`（稳定错误码）、`sync.<id>.last`（UTC ISO 时间）。
 - `AppState.startPluginBackgroundTasks()` 在真实 main 初始化后启动一次，dispose 停止；测试环境不自动开启定时器。新增 `test/plugin_background_scheduler_test.dart` 验证到期执行、未到期跳过和状态持久化。
 
+### 运行时 v2 后台任务状态与进度（2026-12-24 增补）
+
+- `DeclarativeFlow.run` 与 `ExternalPlugin.runFlow` 新增可选 `onStep` 只读观察回调，参数为已开始步骤数、总步骤数和插件声明的步骤 id；回调异常被隔离，不影响 flow 执行，也不记录 URL、请求体、Cookie 或账号。
+- 新增宿主侧 `PluginBackgroundTaskRegistry`，状态写入 `<dataDir>/plugin_tasks/tasks.json`，不进入插件可写的 `plugin_state`。记录 `pluginId/taskId/flowId`、`running/succeeded/failed`、已完成/总步骤、当前步骤、错误码与开始/结束时间；保存先复制旧主文件到 `.bak` 再替换，不先删除主文件；主文件损坏时尝试备份，主备均不可用、超限或不可读时按空状态失败关闭。
+- `PluginBackgroundScheduler` 在任务开始时登记 `running`，每个步骤更新进度，成功/失败写入终态；原 `sync.<id>.last/status/error` 继续写入，兼容既有插件与界面读取。`taskRegistry` 可由宿主注入，`onTaskStateChanged` 可供 UI 后续订阅。
+- 本轮未增加全量/轻量双流程路由、失败重试/退避、任务随卸载清理或真实插件 `background.sync` 声明；这些仍归 D-35 后续。新增 `test/plugin_background_tasks_test.dart`，并扩展 `test/plugin_background_scheduler_test.dart` 验证进度、终态和失败错误码。
+
 ### 运行时 v2 第九切片：data.read 只读课表数据快照（2026-12-23）
 
 - 新增 `PluginCapability.dataRead('data.read')`（不接源）；外部插件 v2 页面声明该权限后，`ExternalPluginPage` 自动把当前课表只读快照绑定到页面数据。

@@ -46,7 +46,7 @@
 | D-32 | 持久 Cookie 会话 | 跨重启恢复服务端明确 `Expires/Max-Age` 的 Cookie；待验证态复核、登出/撤销与过期清理 | A8 |
 | D-33 | 验证码图片弹窗 | 宿主验证码 UI（现有 `captcha` 回调）；接入正式已安装插件运行器 | A8 |
 | D-34 | 短信验证码状态 | 发送/倒计时/重发/错误文案，手机号校验 | A8 |
-| D-35 | 同步任务与 background.sync | 全量/轻量路由、进度、失败重试、后台调度任务 | A8 |
+| D-35 | 同步任务与 background.sync | 进行中：后台调度任务、宿主任务状态与步骤进度已完成（`plugin_tasks/tasks.json` + `FlowStepObserver`）；全量/轻量路由、失败重试、真实插件后台声明仍缺 | A8 |
 | D-36 | 数据集写回动作 | 把流程输出写回应用数据（成绩/考试/培养方案/学籍/课表），支持 `planCourses/planRequirements/profile`、按来源替换、空快照保留旧值与失败回滚 | A8 |
 | D-37 | 培养方案 PDF 下载与解析 | 通用宿主能力；链接发现放插件 flow；解析结果缓存与失败原因 | A4 |
 | D-38 | 表格/HTML 解析覆盖 | 基于现有 `extract` + `map_records` 验证 5 类教务表格（jwglxt/aexp/matrix/generic）；不足处补通用解析动作 | A8 |
@@ -117,5 +117,7 @@
 第 23 切片（A8 插件 0.1.34）：主仓提交 `666f21a` 落地 `map_records` 两阶段顺序无关解析、`itemsMissingAsEmpty/skipNonMapItems`、`default_var`、`parse_json`、`filter_list` 扩展、`parse_tables`、`http_pages`、`append_list`、`extract_links`、`fetch_urls`、`effectiveSourceId` 与页面 `sourceSync` 编排（启用源串行、逐源写回、单源失败继续、递归/重复保护、16 请求预算、trace 不记 URL/body）；提交 `241518d` 落地跨页面/跨重启的插件授权记忆与撤销，`writeback:true` 与全局动作编排继续受 `data.write`/同意门禁保护。插件 0.1.34 在真实 SDK 规范制品上验证 canonical 0.1.33 `fullSync` 修复，新增 AEXP/matrix 有界同步与三源开关/来源隔离；静态回归、9 组合成运行时回归与 `tool/plugin_sdk.dart verify` 通过，签名 digest `d343ea7e54a99b78b1a0ea0314b1a2bf0cf845e41b8a2f742418c4e0fc9bda42`（keyId `ed25519:c152c23e418c28d8`），zip 四项与磁盘一致；主会话全量 `flutter test --no-pub` **760/760 通过**；`gridnova_api36` 调试版商店导入后三源卡可见，首次四域授权后冷启动连续切换不再弹授权窗，热更新旧导航权限缓存待复核。真实反馈中 0.1.33 全量 `FLOW_VARIABLE_MISSING`、轻量误报失效已定位并在 0.1.34 合成回归覆盖；0.1.34 真实登录后的三源同步尚未实测。D-36 的 `planCourses/planRequirements/profile` 映射在工作区按 v5.1.1 与已确认协议继续接入（0.1.35 范围），D-32 跨重启 Cookie/会话恢复、D-35 后台同步与 D-37 培养方案 PDF 仍缺；验收见 [v2-0.1.34.md](../acceptance/v2-0.1.34.md)。
 
 第 24 切片（A8 插件 0.1.35）：主仓工作区配套普通插件「安装/启用即授权」的同步策略、源卡短状态、`sourceSync.label` 可读名称、统一底部反馈/详情与仅在全部源成功时更新上次成功时间；运行时新增 `parse_html_records` 与 `session_activate.verifyExisting`，`DeclarativeImportMapper` 接入 `planCourses/planRequirements/profile`。插件 0.1.35 的 `syncJwglxtFull` 通过已确认学籍端点、学业情况页要求节点与三表课程生成学籍/方案写回（6 请求、空快照保留旧值），`restoreSession` 通过 `verifyExisting` 复核待恢复持久 Cookie，并在待验证态提供可达「恢复登录」按钮；`sourceSync` label 为 `新教务/实验教务/老教务`。静态回归、11 组规范制品合成运行时回归、`tool/plugin_sdk.dart validate` 与 `verify` 通过（digest `93a1998ff3bf1e5c1ac1c23b856de62199a8b7813d2761d9b005ab3800005041`，keyId `ed25519:c152c23e418c28d8`）；`plugin.gnplugin.zip` 四项与磁盘字节一致，签名后目录冻结。真实登录后学籍/方案与 Cookie 恢复未实测，模拟器/真机验收未做；D-35 后台同步、D-37 培养方案 PDF 仍缺；验收见 [v2-0.1.35.md](../acceptance/v2-0.1.35.md)。
+
+第 25 切片（D-35 后台任务状态/进度，2026-12-24）：`DeclarativeFlow.run`/`ExternalPlugin.runFlow` 增加可选只读 `onStep` 回调；新增宿主侧 `PluginBackgroundTaskRegistry`，把任务阶段、步骤进度、当前步骤、错误码和时间写到 `<dataDir>/plugin_tasks/tasks.json`，不进入插件可写目录；`PluginBackgroundScheduler` 在运行、每步和终态更新登记，并保留 `sync.<id>.last/status/error` 兼容键。新增 `test/plugin_background_tasks_test.dart`，扩展调度器测试覆盖运行中进度、成功终态、失败错误码与间隔内不重复运行。未完成：全量/轻量路由、失败重试/退避、任务随卸载清理、真实插件 0.1.35 的 `background.sync` 声明与真实后台同步验收；见 [v2-background-task-state-2026-12-24.md](../acceptance/v2-background-task-state-2026-12-24.md)。
 
 其余 D-11、D-26、D-30..D-42 仍待实现，按第 6 节顺序推进；D-05（通用卡片族）、D-06、D-07、D-08、D-09、D-23 已完成主要能力。

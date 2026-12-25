@@ -121,6 +121,7 @@ class ExternalPlugin {
     CaptchaHandler? captcha,
     int maxRequests = 16,
     Map<String, Object?>? initialVars,
+    FlowStepObserver? onStep,
   }) async {
     final flow = _flows[flowId];
     if (flow == null) {
@@ -133,6 +134,7 @@ class ExternalPlugin {
       captcha: captcha,
       maxRequests: maxRequests,
       initialVars: initialVars,
+      onStep: onStep,
     );
     return result.outputs;
   }

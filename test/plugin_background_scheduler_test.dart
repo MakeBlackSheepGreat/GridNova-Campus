@@ -7,12 +7,24 @@ import 'package:gridnova_campus/plugins/marketplace/plugin_store_service.dart';
 import 'package:gridnova_campus/plugins/runtime/external_plugin.dart';
 import 'package:gridnova_campus/plugins/runtime/host_broker.dart';
 import 'package:gridnova_campus/plugins/runtime/plugin_background_scheduler.dart';
+import 'package:gridnova_campus/plugins/runtime/plugin_background_tasks.dart';
+import 'package:gridnova_campus/plugins/runtime/plugin_manifest.dart';
 import 'package:gridnova_campus/plugins/runtime/plugin_storage.dart';
 
 class _NoTransport implements NetworkTransport {
   @override
   Future<TransportResponse> send(TransportRequest request) =>
       throw StateError('unused');
+}
+
+class _FailingTransport implements NetworkTransport {
+  int calls = 0;
+
+  @override
+  Future<TransportResponse> send(TransportRequest request) async {
+    calls++;
+    throw const PluginFailure('SESSION_TRANSPORT_NETWORK', '会话网络连接失败');
+  }
 }
 
 class _Store extends PluginStoreService {
@@ -114,12 +126,14 @@ void main() {
       pluginId: plugin.manifest.id,
       permissions: plugin.manifest.permissions,
     );
+    final states = <PluginBackgroundTaskState>[];
     final scheduler = PluginBackgroundScheduler(
       storeProvider: () => store,
       transport: _NoTransport(),
       dataDirProvider: () => dir,
       tickInterval: const Duration(days: 1),
       now: () => current,
+      onTaskStateChanged: states.add,
     );
     await scheduler.runDue();
     final storage = FilePluginStorage(
@@ -131,6 +145,36 @@ void main() {
       current.toIso8601String(),
     );
     expect(await storage.read('org.demo.bg', 'lastResult'), 'done');
+    expect(
+      states.any(
+        (state) =>
+            state.phase == PluginBackgroundTaskPhase.running &&
+            state.currentStep == 'v' &&
+            state.completedSteps == 0 &&
+            state.totalSteps == 2,
+      ),
+      isTrue,
+    );
+    expect(
+      states.any(
+        (state) =>
+            state.phase == PluginBackgroundTaskPhase.running &&
+            state.currentStep == 'w' &&
+            state.completedSteps == 1 &&
+            state.totalSteps == 2 &&
+            state.progress == 0.5,
+      ),
+      isTrue,
+    );
+    final persisted = await scheduler.taskRegistry.read(
+      'org.demo.bg',
+      'daily-check',
+    );
+    expect(persisted?.phase, PluginBackgroundTaskPhase.succeeded);
+    expect(persisted?.flowId, 'bg');
+    expect(persisted?.completedSteps, 2);
+    expect(persisted?.totalSteps, 2);
+    expect(persisted?.progress, 1);
     await storage.write('org.demo.bg', 'lastResult', 'marker');
     current = current.add(const Duration(minutes: 10));
     await scheduler.runDue();
@@ -230,5 +274,112 @@ void main() {
     );
     expect(await storage.read('org.demo.bg', 'lastResult'), isNull);
     expect(await storage.read('org.demo.bg', 'sync.daily-check.last'), isNull);
+  });
+
+  test('后台任务失败时登记 failed 与稳定错误码，并在间隔内不重复运行', () async {
+    final dir = await Directory.systemTemp.createTemp('plugin_bg_fail_');
+    final storeRoot = await Directory.systemTemp.createTemp(
+      'plugin_bg_fail_store_',
+    );
+    addTearDown(() async {
+      if (await dir.exists()) await dir.delete(recursive: true);
+      if (await storeRoot.exists()) await storeRoot.delete(recursive: true);
+    });
+    final manifest = {
+      'schemaVersion': 2,
+      'id': 'org.demo.bgfail',
+      'name': '后台失败演示',
+      'description': 'background failure',
+      'functionType': 'page',
+      'category': 'tools',
+      'version': '0.1.0',
+      'hostRange': '>=1.0.0 <2.0.0',
+      'license': 'MIT',
+      'permissions': [
+        {
+          'capability': 'network.request',
+          'origins': ['https://example.com'],
+        },
+      ],
+      'dependencies': <Object?>[],
+      'entry': {'flows': 'flows.json', 'views': 'views.json'},
+      'contributes': [
+        {
+          'slot': 'background.sync',
+          'flow': 'bg',
+          'view': 'home',
+          'id': 'daily-check',
+          'label': '后台检查',
+          'intervalMinutes': 30,
+        },
+      ],
+    };
+    final flows = {
+      'schemaVersion': 2,
+      'flows': {
+        'bg': {
+          'id': 'bg',
+          'steps': [
+            {
+              'id': 'fetch',
+              'op': 'request',
+              'method': 'GET',
+              'url': 'https://example.com/data',
+              'responseType': 'text',
+              'saveAs': 'body',
+            },
+          ],
+        },
+      },
+    };
+    final views = {
+      'schemaVersion': 2,
+      'pages': {
+        'home': {
+          'title': '后台',
+          'root': {'type': 'styledText', 'value': 'ok'},
+        },
+      },
+    };
+    final plugin = ExternalPlugin.fromJson(
+      manifestSource: jsonEncode(manifest),
+      flowsSource: jsonEncode(flows),
+      viewsSource: jsonEncode(views),
+    );
+    var current = DateTime.utc(2026, 12, 24, 10);
+    final store = _Store(storeRoot, plugin);
+    await store.consentStore.rememberInstallConsent(
+      pluginId: plugin.manifest.id,
+      permissions: plugin.manifest.permissions,
+    );
+    final transport = _FailingTransport();
+    final scheduler = PluginBackgroundScheduler(
+      storeProvider: () => store,
+      transport: transport,
+      dataDirProvider: () => dir,
+      tickInterval: const Duration(days: 1),
+      now: () => current,
+    );
+    await scheduler.runDue();
+    final storage = FilePluginStorage(
+      Directory('${dir.path}${Platform.pathSeparator}plugin_state'),
+    );
+    expect(
+      await storage.read('org.demo.bgfail', 'sync.daily-check.status'),
+      'error',
+    );
+    expect(
+      await storage.read('org.demo.bgfail', 'sync.daily-check.error'),
+      'SESSION_TRANSPORT_NETWORK',
+    );
+    final failed = await scheduler.taskRegistry.read(
+      'org.demo.bgfail',
+      'daily-check',
+    );
+    expect(failed?.phase, PluginBackgroundTaskPhase.failed);
+    expect(failed?.errorCode, 'SESSION_TRANSPORT_NETWORK');
+    current = current.add(const Duration(minutes: 10));
+    await scheduler.runDue();
+    expect(transport.calls, 1);
   });
 }

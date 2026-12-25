@@ -8,6 +8,7 @@ import 'dart:io';
 import '../marketplace/plugin_store_service.dart';
 import 'external_plugin.dart';
 import 'host_broker.dart';
+import 'plugin_background_tasks.dart';
 import 'plugin_manifest.dart';
 import 'plugin_storage.dart';
 
@@ -19,7 +20,11 @@ class PluginBackgroundScheduler {
     this.tickInterval = const Duration(minutes: 1),
     this.defaultIntervalMinutes = 30,
     this.now = DateTime.now,
-  });
+    PluginBackgroundTaskRegistry? taskRegistry,
+    this.onTaskStateChanged,
+  }) : taskRegistry =
+           taskRegistry ??
+           PluginBackgroundTaskRegistry(dataDirProvider: dataDirProvider);
 
   final PluginStoreService? Function() storeProvider;
   final NetworkTransport transport;
@@ -27,6 +32,8 @@ class PluginBackgroundScheduler {
   final Duration tickInterval;
   final int defaultIntervalMinutes;
   final DateTime Function() now;
+  final PluginBackgroundTaskRegistry taskRegistry;
+  final void Function(PluginBackgroundTaskState task)? onTaskStateChanged;
   Timer? _timer;
   bool _ticking = false;
   PluginStorage? _memoryFallback;
@@ -50,6 +57,19 @@ class PluginBackgroundScheduler {
     return FilePluginStorage(
       Directory('${dir.path}${Platform.pathSeparator}plugin_state'),
     );
+  }
+
+  Future<void> _record(PluginBackgroundTaskState task) async {
+    try {
+      await taskRegistry.write(task);
+    } catch (_) {
+      // 状态登记失败不应中断后台同步本身。
+    }
+    try {
+      onTaskStateChanged?.call(task);
+    } catch (_) {
+      // 观察者异常不得影响调度。
+    }
   }
 
   /// 扫描当前启用插件，只运行到期的 background.sync 任务。
@@ -93,6 +113,25 @@ class PluginBackgroundScheduler {
             minutes: c.intervalMinutes ?? defaultIntervalMinutes,
           );
           if (last != null && current.difference(last) < interval) continue;
+          final previous = await taskRegistry.read(item.pluginId, c.id!);
+          if (previous?.phase == PluginBackgroundTaskPhase.running) {
+            final interrupted = previous!.copyWith(
+              phase: PluginBackgroundTaskPhase.failed,
+              errorCode: 'TASK_INTERRUPTED',
+              finishedAt: current,
+              updatedAt: current,
+            );
+            await _record(interrupted);
+          }
+          var live = PluginBackgroundTaskState(
+            pluginId: item.pluginId,
+            taskId: c.id!,
+            flowId: c.flow,
+            phase: PluginBackgroundTaskPhase.running,
+            startedAt: current,
+            updatedAt: current,
+          );
+          await _record(live);
           try {
             final broker = HostBroker(
               transport: transport,
@@ -111,7 +150,25 @@ class PluginBackgroundScheduler {
                 '后台同步不支持交互表单',
               ),
               maxRequests: 8,
+              onStep: (completed, total, stepId) async {
+                live = live.copyWith(
+                  completedSteps: completed,
+                  totalSteps: total,
+                  currentStep: stepId,
+                  updatedAt: now().toUtc(),
+                );
+                await _record(live);
+              },
             );
+            final finished = live.copyWith(
+              phase: PluginBackgroundTaskPhase.succeeded,
+              completedSteps: live.totalSteps,
+              currentStep: '',
+              errorCode: null,
+              finishedAt: now().toUtc(),
+              updatedAt: now().toUtc(),
+            );
+            await _record(finished);
             await storage.write(
               item.pluginId,
               '$keyBase.last',
@@ -120,6 +177,13 @@ class PluginBackgroundScheduler {
             await storage.write(item.pluginId, '$keyBase.status', 'ok');
             await storage.remove(item.pluginId, '$keyBase.error');
           } on PluginFailure catch (e) {
+            final failed = live.copyWith(
+              phase: PluginBackgroundTaskPhase.failed,
+              errorCode: e.code,
+              finishedAt: now().toUtc(),
+              updatedAt: now().toUtc(),
+            );
+            await _record(failed);
             await storage.write(
               item.pluginId,
               '$keyBase.last',
@@ -128,6 +192,13 @@ class PluginBackgroundScheduler {
             await storage.write(item.pluginId, '$keyBase.status', 'error');
             await storage.write(item.pluginId, '$keyBase.error', e.code);
           } catch (_) {
+            final failed = live.copyWith(
+              phase: PluginBackgroundTaskPhase.failed,
+              errorCode: 'TASK_FAILED',
+              finishedAt: now().toUtc(),
+              updatedAt: now().toUtc(),
+            );
+            await _record(failed);
             await storage.write(
               item.pluginId,
               '$keyBase.last',

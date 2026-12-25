@@ -4,6 +4,7 @@
 /// 输入变量与原始响应只存在解释器私有状态，不进入公开结果或轨迹。
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -85,6 +86,10 @@ class FlowResult {
   final Map<String, Object> outputs;
 }
 
+/// 宿主观察流程步骤进度；只暴露步骤位置与插件声明的步骤 id。
+typedef FlowStepObserver =
+    FutureOr<void> Function(int completed, int total, String stepId);
+
 class DeclarativeFlow {
   DeclarativeFlow._(this.id, this.version, this._steps);
 
@@ -141,6 +146,7 @@ class DeclarativeFlow {
     CaptchaHandler? captcha,
     int maxRequests = 16,
     Map<String, Object?>? initialVars,
+    FlowStepObserver? onStep,
   }) async {
     final vars = <String, Object?>{...?initialVars};
     final outputs = <String, Object>{};
@@ -167,7 +173,19 @@ class DeclarativeFlow {
       );
     }
 
-    for (final step in _steps) {
+    Future<void> observe(int completed, int total, String stepId) async {
+      final observer = onStep;
+      if (observer == null) return;
+      try {
+        await observer(completed, total, stepId);
+      } catch (_) {
+        // 进度观察失败不得影响同步本身。
+      }
+    }
+
+    for (var index = 0; index < _steps.length; index++) {
+      final step = _steps[index];
+      await observe(index, _steps.length, step.id);
       if (step is _PromptStep) {
         final values = await prompts(step.fields);
         for (final field in step.fields) {
@@ -1561,6 +1579,7 @@ class DeclarativeFlow {
         broker.record('http_pages', {'step': step.id, 'pages': pages.length});
       }
     }
+    await observe(_steps.length, _steps.length, '');
     return FlowResult(outputs: Map.unmodifiable(outputs));
   }
 }
