@@ -107,6 +107,7 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'op',
         'method',
         'url',
+        'urlVar',
         'headers',
         'json',
         'form',
@@ -115,6 +116,7 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'saveStatusAs',
         'saveHeadersAs',
         'saveUrlAs',
+        'redirectMethodPolicy',
       }, 'request');
       final method = _str(json, 'method');
       if (!const {'GET', 'POST'}.contains(method)) {
@@ -123,11 +125,24 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
           'request.method 仅支持 GET/POST',
         );
       }
-      final rawUrl = _str(json, 'url');
-      if (rawUrl.length > 2048) {
-        throw const PluginFailure('FLOW_INVALID', 'request.url 过长');
+      final hasUrl = json['url'] != null;
+      final hasUrlVar = json['urlVar'] != null;
+      if (hasUrl == hasUrlVar) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'request 须且只能提供 url 或 urlVar 之一',
+        );
       }
-      _validateTemplateString(rawUrl, 'request.url');
+      final rawUrl = hasUrl ? _str(json, 'url') : null;
+      if (rawUrl != null) {
+        if (rawUrl.length > 2048) {
+          throw const PluginFailure('FLOW_INVALID', 'request.url 过长');
+        }
+        _validateTemplateString(rawUrl, 'request.url');
+      }
+      final urlVar = hasUrlVar
+          ? _variableName(json, 'urlVar', 'request')
+          : null;
       final responseType = _str(json, 'responseType');
       if (!const {'json', 'html', 'text', 'base64'}.contains(responseType)) {
         throw const PluginFailure(
@@ -151,6 +166,14 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
       final saveStatusAs = optionalName('saveStatusAs');
       final saveHeadersAs = optionalName('saveHeadersAs');
       final saveUrlAs = optionalName('saveUrlAs');
+      final rawRedirectPolicy = json['redirectMethodPolicy'] ?? 'browser';
+      if (rawRedirectPolicy is! String ||
+          !const {'browser', 'strict'}.contains(rawRedirectPolicy)) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'request.redirectMethodPolicy 仅支持 browser/strict',
+        );
+      }
       final rawJson = json['json'];
       final rawForm = json['form'];
       if (rawJson != null && rawForm != null) {
@@ -214,10 +237,12 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         responseType,
         saveAs,
         headers: headers,
+        redirectMethodPolicy: rawRedirectPolicy,
         formBody: form.isEmpty ? null : form,
         saveStatusAs: saveStatusAs,
         saveHeadersAs: saveHeadersAs,
         saveUrlAs: saveUrlAs,
+        urlVar: urlVar,
       );
     case 'map_records':
       _flowKeys(json, const {

@@ -164,6 +164,7 @@ class DeclarativeFlow {
       Map<String, Object?>? jsonBody,
       Map<String, String>? formBody,
       Map<String, String> headers = const {},
+      String redirectMethodPolicy = 'browser',
     }) {
       requests++;
       if (requests > maxRequests) {
@@ -177,6 +178,7 @@ class DeclarativeFlow {
         jsonBody: jsonBody,
         formBody: formBody,
         headers: headers,
+        redirectMethodPolicy: redirectMethodPolicy,
       );
     }
 
@@ -229,13 +231,24 @@ class DeclarativeFlow {
         Map<String, String>? resolvedForm;
         Map<String, String> resolvedHeaders = const {};
         if (version == 1) {
-          resolvedUrl = Uri.parse(step.url);
+          resolvedUrl = Uri.parse(step.url!);
           if (step.body != null) {
             final resolved = _resolve(step.body!, vars);
             resolvedBody = Map<String, Object?>.from(resolved as Map);
           }
         } else {
-          final rawUrl = _interpolate(step.url, vars, uriEncode: true);
+          // urlVar 取完整 URL（发现型链接），不做插值编码；url 模板仍按参数值编码。
+          final rawUrl = step.urlVar != null
+              ? (vars[step.urlVar!] is String
+                    ? (vars[step.urlVar!]! as String).trim()
+                    : (throw PluginFailure(
+                        'FLOW_VARIABLE_MISSING',
+                        'request 变量 ${step.urlVar} 不存在或不是文本',
+                      )))
+              : _interpolate(step.url!, vars, uriEncode: true);
+          if (rawUrl.isEmpty) {
+            throw const PluginFailure('FLOW_REQUEST_INVALID', '请求 URL 为空');
+          }
           resolvedUrl =
               Uri.tryParse(rawUrl) ??
               (throw const PluginFailure(
@@ -270,6 +283,7 @@ class DeclarativeFlow {
           jsonBody: resolvedBody,
           formBody: resolvedForm,
           headers: resolvedHeaders,
+          redirectMethodPolicy: step.redirectMethodPolicy,
         );
         broker.record('request', {'step': step.id, 'status': response.status});
         if (response.status < 200 || response.status >= 300) {

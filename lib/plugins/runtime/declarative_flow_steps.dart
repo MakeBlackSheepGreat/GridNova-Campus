@@ -23,9 +23,15 @@ class _RequestStep extends _FlowStep {
     this.saveStatusAs,
     this.saveHeadersAs,
     this.saveUrlAs,
+    this.urlVar,
+    this.redirectMethodPolicy = 'browser',
   });
   final String method;
-  final String url;
+  final String? url;
+
+  /// 运行时从变量取完整 URL（用于「先发现链接再请求」的场景，避免
+  /// 模板插值把整条 URL 当成参数值做百分号编码）。
+  final String? urlVar;
   final Map<String, Object?>? body;
   final String responseType;
   final String saveAs;
@@ -34,6 +40,7 @@ class _RequestStep extends _FlowStep {
   final String? saveStatusAs;
   final String? saveHeadersAs;
   final String? saveUrlAs;
+  final String redirectMethodPolicy;
 }
 
 class _GpaProjectionStep extends _FlowStep {

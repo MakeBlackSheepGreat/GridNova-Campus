@@ -17,6 +17,7 @@ class TransportRequest {
     required this.sessionKey,
     this.formBody,
     this.headers = const {},
+    this.redirectMethodPolicy = 'browser',
   });
 
   final String method;
@@ -29,6 +30,11 @@ class TransportRequest {
 
   /// 受控附加请求头（不含 Cookie/Host/Content-Length 等宿主保留头）。
   final Map<String, String> headers;
+
+  /// 301/302 的 POST 处理策略：
+  /// - `browser`（默认）按浏览器语义改为 GET 并清空请求体；
+  /// - `strict` 对齐 v5.1.1，只有 303 改 GET，301/302 保留方法与请求体。
+  final String redirectMethodPolicy;
 }
 
 class TransportResponse {
@@ -291,6 +297,7 @@ class HostBroker {
     Map<String, Object?>? jsonBody,
     Map<String, String>? formBody,
     Map<String, String> headers = const {},
+    String redirectMethodPolicy = 'browser',
   }) async {
     final String origin;
     try {
@@ -313,7 +320,8 @@ class HostBroker {
     }
     if (!const {'GET', 'POST'}.contains(method) ||
         (method == 'GET' && (jsonBody != null || formBody != null)) ||
-        (jsonBody != null && formBody != null)) {
+        (jsonBody != null && formBody != null) ||
+        !const {'browser', 'strict'}.contains(redirectMethodPolicy)) {
       throw const PluginFailure('BROKER_REQUEST_INVALID', '代理请求方法或请求体无效');
     }
     for (final entry in headers.entries) {
@@ -337,6 +345,7 @@ class HostBroker {
         formBody: formBody,
         headers: Map.unmodifiable(headers),
         sessionKey: '$pluginId#session',
+        redirectMethodPolicy: redirectMethodPolicy,
       ),
     );
   }

@@ -57,3 +57,11 @@
 - 语义：内层地址先按 `baseUrl` 解析相对路径，再做 HTTPS/同源/userInfo 校验，不通过就丢弃候选；`pdfSignalsOnly` 只保留路径、查询参数值或链接文字含 `.pdf` 的链接，并排除 office、压缩包、图片、音视频与可执行扩展名。输出保持 `{label,url}`，仅解包时追加 `unwrapped` 与 `wrapperUrl`。
 - 验证：`test/plan_link_discovery_flow_test.dart` 4/4（合成培养方案页 HTML：解包、office/外站/新闻/脚本排除、去重、未开参数时原行为、跨源与非 HTTPS 与 userInfo 目标丢弃、非法参数 `FLOW_INVALID`）；`test/declarative_flow_v2_batch_test.dart` 7/7，原 `extract_links` 精确输出断言未变。
 - 未覆盖：插件 0.1.40 的 flow 尚未使用这两个参数（插件仓与 UI 不在本切片范围），C-45/C-50/C-52/C-54 的插件侧链接发现与候选顺序仍待插件实现，本次不改矩阵状态。
+
+## 补充：C-45/C-50/C-52/C-54 插件接入与 `request.urlVar`（2026-12-26）
+
+- 插件制品：新建 `third_party/swust_plugins_repo/plugins-v2/cn.swust.campus-v2/0.1.41`（由 0.1.40 目录复制；只改 `flows.json`、`manifest.json`、`README.md`，`views.json` 与既有 30 个流程逐字节沿用 0.1.40，0.1.40 未被修改）。新增流程 `loadPlanPdf`：GET 培养方案页 → `extract_links`（`includeTextAny: ["培养方案","培养计划"]`、`unwrapQueryParam: "file"`、`pdfSignalsOnly: true`、`max: 3`）→ 空候选断言 → `extract` 取首链接 → `request`（`urlVar: planPdfUrl`、`Accept: application/pdf`、`responseType: base64`、`saveStatusAs`）→ `pdf_text`（`maxPages: 150`、`maxChars: 400000`）→ `extract` 取 `text` → 非空断言 → emit 四个字段。
+- 宿主补齐：`request` 新增 `urlVar`。此前 `url` 模板会把整条 URL 当参数值编码成 `https%3A%2F%2F…`，被宿主判为 `TRANSPORT_UNSAFE_URL`，导致「先发现链接再请求」无法实现；`urlVar` 只做 trim，仍受 `network.request` 权限、精确源、请求预算与 2 MiB 二进制上限约束，`url`/`urlVar` 互斥并在解析期校验。
+- 稳定失败分支：`FLOW_ASSERTION_FAILED`（无候选链接，消息为 C-45 原文「教务页面未提供可识别的培养方案 PDF 链接」）、`FLOW_HTTP_STATUS`（附件非 2xx）、`PDF_TEXT_EMPTY`（扫描版）、`PDF_PARSE_FAILED`（损坏/加密）、`PDF_INPUT_TOO_LARGE`/`FLOW_RESPONSE_TOO_LARGE`（超 2 MiB）、`PDF_ENGINE_UNAVAILABLE`、`FLOW_BUDGET_EXCEEDED`。
+- 验证：主仓 `flutter test --no-pub test/plan_pdf_flow_recipe_test.dart` 2/2（inline 夹具，不读取插件子仓；成功路径断言解包后的附件地址、`Accept` 头、两页文本、`pageCount`/`truncated`，失败用例断言五个错误码）；`flutter test --no-pub test/plan_link_discovery_flow_test.dart test/pdf_text_runtime_test.dart test/declarative_flow_v2_batch_test.dart` 23/23；插件仓 `dart run tools/verify_v2_0_1_41_plan_pdf.dart <0.1.41 目录>` 输出「声明 OK / 成功路径 OK / 五个失败分支 OK」。
+- 未覆盖：0.1.41 的视图没有新增 PDF 流程入口（`jwPortal` 的 `loadPlan` 仍指向 `loadAcademicPlan`），页面按钮与「未识别到课程表」提示（C-48）属插件 UI 侧；C-54 的下载语义判定（`download` 属性、`downfile/attachment/附件` 等关键字）未实现，仍只按 PDF 信号筛选；2 MiB 上限窄于 v5.1.1 的 5..24 MB；未签名、未装模拟器、未使用真实教务数据，因此矩阵对应行状态本轮不变。

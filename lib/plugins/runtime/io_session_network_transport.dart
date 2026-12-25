@@ -8,6 +8,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'host_broker.dart';
+import 'http_charset.dart';
 import 'plugin_manifest.dart';
 import 'plugin_session_store.dart';
 
@@ -265,8 +266,11 @@ class IoSessionNetworkTransport implements NetworkTransport {
                     l.startsWith('x-csrf');
               });
           }
+          final strictMethod = request.redirectMethodPolicy == 'strict';
           if (status == 303 ||
-              ((status == 301 || status == 302) && method == 'POST')) {
+              (!strictMethod &&
+                  (status == 301 || status == 302) &&
+                  method == 'POST')) {
             method = 'GET';
             jsonBody = null;
             formBody = null;
@@ -295,7 +299,10 @@ class IoSessionNetworkTransport implements NetworkTransport {
         }
         return TransportResponse(
           status: status,
-          body: utf8.decode(raw, allowMalformed: true),
+          body: decodeHttpBody(
+            raw,
+            contentType: res.headers.contentType?.toString(),
+          ).text,
           bodyBytes: raw,
           headers: Map.unmodifiable(safe),
           finalUri: current,

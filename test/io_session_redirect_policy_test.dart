@@ -49,6 +49,11 @@ void main() {
         response.headers.set('location', '/target307');
       case '/target307':
         response.write('after-307');
+      case '/r302':
+        response.statusCode = 302;
+        response.headers.set('location', '/target302');
+      case '/target302':
+        response.write('after-302');
       case '/loop':
         loopHits++;
         response.statusCode = 302;
@@ -158,6 +163,48 @@ void main() {
     expect(target.path, '/target307');
     expect(target.method, 'POST');
     expect(target.body, contains('a=1'));
+  });
+
+  test('strict 策略 301/302 保留方法与请求体，browser 与默认策略改 GET', () async {
+    await transport.send(
+      TransportRequest(
+        method: 'POST',
+        url: Uri.parse('${baseUrl}r302'),
+        jsonBody: null,
+        formBody: {'a': '1'},
+        sessionKey: 'pluginA#session',
+        redirectMethodPolicy: 'strict',
+      ),
+    );
+    expect(seen.last.path, '/target302');
+    expect(seen.last.method, 'POST');
+    expect(seen.last.body, contains('a=1'));
+
+    seen.clear();
+    await transport.send(
+      TransportRequest(
+        method: 'POST',
+        url: Uri.parse('${baseUrl}r302'),
+        jsonBody: null,
+        formBody: {'a': '1'},
+        sessionKey: 'pluginA#session',
+        redirectMethodPolicy: 'browser',
+      ),
+    );
+    expect(seen.last.method, 'GET');
+    expect(seen.last.body, isEmpty);
+
+    seen.clear();
+    await transport.send(
+      TransportRequest(
+        method: 'POST',
+        url: Uri.parse('${baseUrl}r302'),
+        jsonBody: null,
+        formBody: {'a': '1'},
+        sessionKey: 'pluginA#session',
+      ),
+    );
+    expect(seen.last.method, 'GET');
   });
 
   test('超过 8 跳以稳定错误码失败', () async {

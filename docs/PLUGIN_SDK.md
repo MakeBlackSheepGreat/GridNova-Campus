@@ -536,6 +536,17 @@ dart run tool/plugin_sdk.dart help
 - 手动重定向：`followRedirects=false` 逐跳处理 301/302/303/307/308，相对 `Location` 按当前地址解析，每跳吸收 `Set-Cookie`；303 改为 GET 并清空表单/JSON 体；301/302 的 POST 同样改 GET（v2 既有语义，v5.1.1 只对 303 改写，矩阵 S-49 因此仍记「部分」）；307/308 保留方法与请求体。
 - 安全与上限：每跳校验目标为 HTTPS（测试回环可显式放开 HTTP）且无 userInfo；跨源跳转清除 `Authorization`/`Referer`/`Origin`/`x-csrf*`；缺失 `Location` 或超过跳数上限抛 `SESSION_TRANSPORT_REDIRECT`，不安全目标抛 `SESSION_TRANSPORT_UNSAFE_URL`。
 - 测试：`test/io_session_redirect_policy_test.dart` 6 条，用真实回环 HTTP 覆盖默认 8 跳与 `Accept`、303 改 GET 清体、307 保留方法与体、9 次请求后稳定失败、同源保留/跨源清除 `Authorization`、跨跳 Cookie 生效。
+- `request` 新增可选 `redirectMethodPolicy`：`browser`（默认，301/302/303 的 POST 改 GET 并清空请求体）或 `strict`（对齐 v5.1.1：只有 303 改 GET，301/302/307/308 保留方法与请求体）。其他取值解析期 `FLOW_INVALID`；该策略经 `HostBroker` 透传到 `TransportRequest.redirectMethodPolicy`，由宿主传输决定改写信道，v1 流程仍不接受该字段。
+
+### 宿主 HTTP 响应字符集识别（2026-12-26，S-51）
+
+- 新增 `lib/plugins/runtime/http_charset.dart`，只依赖 `dart:convert`：
+  - `charsetFromContentType`：从 `Content-Type` 提取 `charset=`（支持引号与大小写混合）。
+  - `charsetFromHtmlMeta`：在响应前 4 KiB 内识别 `<meta charset=…>` 与 `<meta http-equiv="Content-Type" content="…charset=…">` 两种声明。
+  - `decodeHttpBody`：按「响应头 → meta → UTF-8」确定字符集；UTF-8 严格解码失败时改用宽松解码并标记 `lossy`；未知字符集按 UTF-8 尝试。
+- GBK/GB2312/GB18030/CP936/Big5 等编码不引入第三方解码依赖：识别到后明确抛 `GBK_ENGINE_UNAVAILABLE`（消息带声明字符集），不返回静默乱码。宿主当前没有可用的纯 Dart GBK 解码器，`pubspec.yaml` 也未引入相关包；后续若要真正解码，需要先评估并固定一个可维护的实现。
+- `IoSessionNetworkTransport` 的响应 `body` 改用该解码器：UTF-8 页面行为不变，GBK 页面由「乱码」变为稳定错误码，插件可据此提示或改用字节通道。
+- 测试：`test/http_charset_test.dart` 11 条（头部/meta 识别、4 KiB 边界、严格与宽松解码、四类 GBK 声明、未知字符集回退、传输层 UTF-8 正常与两种 GBK 失败）。
 
 ### 通用 PDF 文本提取 `pdf_text`（2026-12-26，D-37 底座）
 
@@ -560,3 +571,10 @@ dart run tool/plugin_sdk.dart help
 - **典型用法**：`extract_links`（`includeTextAny: ["培养方案","培养计划"]`、`unwrapQueryParam: "file"`、`pdfSignalsOnly: true`）→ `fetch_urls`/`request`（`Accept: application/pdf`、`responseType: base64`）→ `pdf_text`。宿主不内置任何校本字段或文案，匹配词与参数名全部由插件声明。
 - **轨迹**：仍只记录 `links` 数量，不记录 URL、预览页参数或正文。
 - **回归**：`test/plan_link_discovery_flow_test.dart` 4 条，用合成培养方案页 HTML 覆盖解包预览页包裹、office 表格与外站/新闻/脚本链接排除、重复链接去重、未开新参数时的原行为、跨源与非 HTTPS 与 userInfo 解包目标丢弃、非法参数解析期 `FLOW_INVALID`；`test/declarative_flow_v2_batch_test.dart` 的 `extract_links` 精确输出断言继续通过。
+
+### 发现型链接的请求入口：`request.urlVar`（2026-12-26）
+
+- 问题：`request.url` 是模板，变量值按参数值做百分号编码；把「刚刚发现的整条 URL」放进模板会得到 `https%3A%2F%2F…`，被宿主按非 HTTPS 地址拒绝（`TRANSPORT_UNSAFE_URL`）。
+- 新增可选字段 `urlVar`：`{"id":"bytes","op":"request","method":"GET","urlVar":"planPdfUrl","headers":{"Accept":"application/pdf"},"responseType":"base64","saveAs":"planPdfBase64"}`。运行时从变量取完整 URL，只 trim，不做插值编码；变量缺失或不是文本报 `FLOW_VARIABLE_MISSING`，空串报 `FLOW_REQUEST_INVALID`。`url` 与 `urlVar` 必须且只能提供一个，否则解析期 `FLOW_INVALID`。
+- 安全边界不变：目标仍经 `HostBroker` 的 `network.request` 权限与精确源校验，并受 16 次请求预算与 2 MiB 二进制上限约束；`urlVar` 只影响字符串来源，不跳过任何检查。
+- 回归：`test/plan_pdf_flow_recipe_test.dart` 的「培养方案 PDF 链路」用例覆盖 `extract_links → urlVar 请求 → pdf_text → emit` 全链路（合成 HTML + 现场生成的合成 PDF），并覆盖无候选链接、404、扫描版、损坏 PDF、2 MiB 超限五个失败分支。
