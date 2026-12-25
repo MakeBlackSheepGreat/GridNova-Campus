@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -12,6 +11,89 @@ import 'package:gridnova_campus/ui/state/app_state.dart';
 import 'package:gridnova_campus/ui/state/schedule_edit_history.dart';
 import 'package:gridnova_campus/ui/widgets/timetable_settings_page.dart';
 import 'package:provider/provider.dart';
+
+/// 0.1.38 关键声明的最小内联复刻：紧凑综合页标题与考试分组的非空守卫。
+///
+/// 真实制品与 0.1.37 的差异断言在插件仓的合成回归里完成（
+/// `third_party/swust_plugins_repo/tools/verify_v2_0_1_38_exam_flow.dart`），
+/// 主仓 CI 不假设子仓文件存在。
+Map<String, Object?> _inline038Views() => {
+  'schemaVersion': 2,
+  'pages': {
+    'hub': {
+      'title': '综合',
+      'titleSize': 19,
+      'root': {
+        'type': 'column',
+        'children': [
+          {'type': 'styledText', 'value': '综合'},
+          {'type': 'button', 'label': '管理综合页', 'action': 'manageHub'},
+        ],
+      },
+    },
+    'academics': {
+      'title': '成绩',
+      'root': {
+        'type': 'column',
+        'gap': 8,
+        'children': [
+          {
+            'type': 'segmented',
+            'id': 'segment',
+            'options': ['成绩', '考试'],
+            'selected': 0,
+          },
+          {
+            'type': 'when',
+            'segment': 'segment',
+            'equals': 1,
+            'children': [
+              {
+                'type': 'when',
+                'var': 'examOngoingCount',
+                'varNotEquals': 0,
+                'children': [
+                  {'type': 'styledText', 'value': '进行中 · {{examOngoingCount}}'},
+                  {
+                    'type': 'collection',
+                    'bind': 'examOngoing',
+                    'emptyText': '暂无进行中的考试',
+                    'titleField': 'courseName',
+                    'item': {
+                      'type': 'column',
+                      'children': [
+                        {'type': 'styledText', 'value': '{{courseName}}'},
+                        {'type': 'badge', 'label': '{{dayText}}'},
+                      ],
+                    },
+                  },
+                ],
+              },
+              {
+                'type': 'when',
+                'var': 'examUpcomingCount',
+                'varNotEquals': 0,
+                'children': [
+                  {
+                    'type': 'styledText',
+                    'value': '即将开始 · {{examUpcomingCount}}',
+                  },
+                  {
+                    'type': 'collection',
+                    'bind': 'examUpcoming',
+                    'emptyText': '暂无即将开始的考试',
+                    'titleField': 'courseName',
+                    'item': {'type': 'styledText', 'value': '{{courseName}}'},
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    },
+  },
+};
 
 void main() {
   setUp(() async => appPlugins.detachStore());
@@ -75,80 +157,39 @@ void main() {
     expect(rulesSource, isNot(contains('设置 → 最近操作')));
   });
 
-  test('插件 0.1.38 视图保留 0.1.37 并补齐紧凑综合页与进行中分组', () {
-    const base = 'third_party/swust_plugins_repo/plugins-v2/cn.swust.campus-v2';
-    final oldDir = Directory('$base/0.1.37');
-    expect(oldDir.existsSync(), isTrue);
-    final oldViews =
-        jsonDecode(File('${oldDir.path}/views.json').readAsStringSync())
-            as Map<String, Object?>;
-    final newViews =
-        jsonDecode(File('$base/0.1.38/views.json').readAsStringSync())
-            as Map<String, Object?>;
-    expect(oldViews, isNot(same(newViews)));
-    expect(
-      File('$base/0.1.37/manifest.json').readAsStringSync(),
-      contains('"version": "0.1.37"'),
-    );
-
-    final parsed = DeclarativeViews.parse(newViews);
+  test('内联精简视图保留 0.1.38 紧凑综合页与考试分组声明', () {
+    final parsed = DeclarativeViews.parse(_inline038Views());
     final hub = parsed.page('hub')!;
     expect(hub.titleSize, 19);
     expect(parsed.page('academics'), isNotNull);
+    expect(parsed.page('hub'), isNotNull);
   });
 
-  testWidgets('0.1.38 综合页与进行中考试组在声明式页面中可渲染', (tester) async {
-    const base = 'third_party/swust_plugins_repo/plugins-v2/cn.swust.campus-v2';
-    final newViews =
-        jsonDecode(File('$base/0.1.38/views.json').readAsStringSync())
-            as Map<String, Object?>;
-    final parsed = DeclarativeViews.parse(newViews);
+  testWidgets('0.1.38 进行中考试组在声明式页面中按非空守卫渲染', (tester) async {
+    final parsed = DeclarativeViews.parse(_inline038Views());
     final hub = parsed.page('hub')!;
     final academics = parsed.page('academics')!;
-    final hubData = <String, Object?>{
-      'hubOrder': const <String>[],
-      'hubPinned': const <String>[],
-      'hubHidden': const <String>[],
-    };
     tester.view.physicalSize = const Size(1080, 4800);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
+
     await tester.pumpWidget(
       MaterialApp(
-        home: DeclarativePage(definition: hub, data: hubData),
+        home: DeclarativePage(definition: hub, data: const {}),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('综合'), findsOneWidget);
+    expect(find.text('综合'), findsWidgets);
     expect(find.text('管理综合页'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     final baseExamData = <String, Object?>{
-      'hasAnyExam': true,
-      'examSemesterOptions': [
-        {'value': '', 'label': '全部考试'},
-      ],
-      'examSemesterScope': '',
-      'orphanReviews': const [],
-      'hasNextExam': false,
       'examOngoing': [
-        {
-          'courseName': '数据结构与算法',
-          'dateShort': '12/26',
-          'weekdayName': '周六',
-          'weekText': '第17周',
-          'timeRange': '09:00-11:00',
-          'locationLine': '东区一教',
-          'dayText': '进行中',
-        },
+        {'courseName': '数据结构与算法', 'dayText': '进行中'},
       ],
       'examOngoingCount': 1,
       'examUpcoming': const [],
       'examUpcomingCount': 0,
-      'examPending': const [],
-      'examPendingCount': 0,
-      'examFinished': const [],
-      'examFinishedCount': 0,
     };
     await tester.pumpWidget(
       MaterialApp(
@@ -160,28 +201,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('进行中 · 1'), findsOneWidget);
     expect(find.text('数据结构与算法'), findsOneWidget);
-    for (final hiddenLabel in ['即将开始 · 0', '时间待确认 · 0', '已结束 · 0']) {
-      expect(
-        find.text(hiddenLabel),
-        findsNothing,
-        reason: '$hiddenLabel 空组应整组隐藏',
-      );
-    }
+    expect(find.text('即将开始 · 0'), findsNothing);
+    expect(tester.takeException(), isNull);
 
     final emptyOngoingData = {
       ...baseExamData,
       'examOngoing': const [],
       'examOngoingCount': 0,
       'examUpcoming': [
-        {
-          'courseName': '高等数学',
-          'dateShort': '12/28',
-          'weekdayName': '周一',
-          'weekText': '第18周',
-          'timeRange': '09:00-11:00',
-          'locationLine': '西区二教',
-          'dayText': '2天后',
-        },
+        {'courseName': '高等数学', 'dayText': '2天后'},
       ],
       'examUpcomingCount': 1,
     };

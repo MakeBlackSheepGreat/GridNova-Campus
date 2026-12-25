@@ -81,6 +81,39 @@ class HtmlTableGrid {
   };
 }
 
+/// 一张表格的概要，供插件先分类再按 `index` 取网格。
+class HtmlTableSummary {
+  HtmlTableSummary({
+    required this.index,
+    required this.id,
+    required this.className,
+    required this.rowCount,
+    required this.colCount,
+    required this.header,
+  });
+
+  /// 在跨文档、同选择器匹配顺序中的下标，可直接作为 `parse_table_grid.tableIndex`。
+  final int index;
+  final String id;
+  final String className;
+  final int rowCount;
+  final int colCount;
+  final List<String> header;
+
+  /// 表头各行非空文本去重后用空格拼接，便于插件做关键词匹配。
+  String get headerText => header.where((cell) => cell.isNotEmpty).join(' ');
+
+  Map<String, Object?> toJson() => {
+    'index': index,
+    'id': id,
+    'className': className,
+    'rowCount': rowCount,
+    'colCount': colCount,
+    'header': header,
+    'headerText': headerText,
+  };
+}
+
 int _clampSpan(String? raw) {
   final parsed = int.tryParse((raw ?? '').trim());
   if (parsed == null || parsed < 1) return 1;
@@ -266,4 +299,130 @@ HtmlTableGrid parseHtmlTableGrids(
     throw const PluginFailure('PARSER_TABLE_INVALID', '表格没有数据行');
   }
   return HtmlTableGrid(header: header, rows: rows, spans: spans);
+}
+
+List<String> _parseTableDocuments(Object? input) {
+  if (input is String) return [input];
+  if (input is List) {
+    if (input.length > 32) {
+      throw const PluginFailure('FLOW_INPUT_INVALID', 'HTML 文档数量超过上限');
+    }
+    final out = <String>[];
+    for (final item in input) {
+      if (item is String) {
+        out.add(item);
+        continue;
+      }
+      if (item is Map && item['ok'] != false && item['body'] is String) {
+        out.add(item['body'] as String);
+        continue;
+      }
+      throw const PluginFailure(
+        'FLOW_INPUT_INVALID',
+        'HTML 输入项须为文本或含 body 的对象',
+      );
+    }
+    return out;
+  }
+  throw const PluginFailure('FLOW_INPUT_INVALID', 'HTML 输入须为文本或文本数组');
+}
+
+/// 枚举选择器命中的所有表格，输出概要列表；不判定业务类型。
+///
+/// `index` 与 [parseHtmlTableGrids] 的 `tableIndex` 使用同一匹配顺序，
+/// 插件可先按 `header`/`headerText` 分类，再用该下标取网格。
+List<HtmlTableSummary> summarizeHtmlTables(
+  Object? input, {
+  String selector = 'table',
+  int headerRows = 1,
+  bool includeEmpty = false,
+  bool allowEmpty = false,
+}) {
+  final documents = _parseTableDocuments(input);
+  var totalLength = 0;
+  for (final document in documents) {
+    totalLength += document.length;
+  }
+  if (totalLength > kTableGridMaxHtmlBytes) {
+    throw const PluginFailure('FLOW_INPUT_INVALID', 'HTML 超过大小上限');
+  }
+  if (headerRows < 0 || headerRows > kTableGridMaxHeaderRows) {
+    throw const PluginFailure(
+      'FLOW_INVALID',
+      'parse_table_index.headerRows 须为 0..3 整数',
+    );
+  }
+  final tables = <dom.Element>[];
+  for (final source in documents) {
+    final document = html_parser.parse(source);
+    List<dom.Element> found;
+    try {
+      found = document.querySelectorAll(selector);
+    } catch (_) {
+      throw const PluginFailure(
+        'FLOW_INVALID',
+        'parse_table_index.tableSelector 无效',
+      );
+    }
+    tables.addAll(found);
+  }
+  if (tables.length > kTableGridMaxTables) {
+    throw const PluginFailure(
+      'FLOW_INPUT_INVALID',
+      'parse_table_index 匹配表数量超过上限',
+    );
+  }
+  if (tables.isEmpty && !allowEmpty) {
+    throw const PluginFailure('PARSER_TABLE_NOT_FOUND', '页面中未找到目标表格');
+  }
+  final summaries = <HtmlTableSummary>[];
+  for (var index = 0; index < tables.length; index++) {
+    final table = tables[index];
+    final grid = _buildGrid(table);
+    final width = grid.fold<int>(
+      0,
+      (max, row) => row.length > max ? row.length : max,
+    );
+    if (width > kTableGridMaxCols) {
+      throw const PluginFailure('PARSER_TABLE_INVALID', '表格列数超过上限');
+    }
+    final padded = <List<_GridCell>>[
+      for (final row in grid)
+        [
+          ...row,
+          for (var i = row.length; i < width; i++) const _GridCell('', 0, 0),
+        ],
+    ];
+    final effectiveHeaderRows = headerRows > padded.length
+        ? padded.length
+        : headerRows;
+    final textRows = <List<String>>[
+      for (final row in padded) [for (final cell in row) cell.text],
+    ];
+    final dataRows = <List<String>>[];
+    for (
+      var rowIndex = effectiveHeaderRows;
+      rowIndex < textRows.length;
+      rowIndex++
+    ) {
+      final cells = textRows[rowIndex];
+      if (_isPlaceholderRow(cells)) continue;
+      dataRows.add(cells);
+      if (dataRows.length > kTableGridMaxRows) {
+        throw const PluginFailure('PARSER_TABLE_INVALID', '表格超过行数上限');
+      }
+    }
+    if (dataRows.isEmpty && !includeEmpty) continue;
+    summaries.add(
+      HtmlTableSummary(
+        index: index,
+        id: table.id,
+        className: table.className,
+        rowCount: dataRows.length,
+        colCount: width,
+        header: _gridHeader(textRows, effectiveHeaderRows),
+      ),
+    );
+  }
+  return summaries;
 }

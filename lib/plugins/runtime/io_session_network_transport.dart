@@ -11,6 +11,12 @@ import 'host_broker.dart';
 import 'plugin_manifest.dart';
 import 'plugin_session_store.dart';
 
+/// 宿主受控 HTTP 会话的默认重定向跳数上限（与 v5.1.1 `send(maxRedirects: 8)` 一致）。
+const int kHostHttpMaxRedirects = 8;
+
+/// 宿主受控 HTTP 会话的默认 `Accept` 头（与 v5.1.1 一致）。
+const String kHostHttpDefaultAccept = 'text/html,application/json,*/*';
+
 class _HostCookie {
   _HostCookie({
     required this.name,
@@ -116,7 +122,7 @@ class IoSessionNetworkTransport implements NetworkTransport {
   IoSessionNetworkTransport({
     this.timeout = const Duration(seconds: 25),
     this.maxResponseBytes = 2 * 1024 * 1024,
-    this.maxRedirects = 5,
+    this.maxRedirects = kHostHttpMaxRedirects,
     this.allowInsecureLoopback = false,
     HttpClient? client,
     this.onSessionChanged,
@@ -181,6 +187,7 @@ class IoSessionNetworkTransport implements NetworkTransport {
         req = await _client.openUrl(method, current).timeout(timeout);
         req.followRedirects = false;
         req.headers.set(HttpHeaders.userAgentHeader, 'GridNova-Campus/1.0');
+        req.headers.set(HttpHeaders.acceptHeader, kHostHttpDefaultAccept);
         if (jsonBody == null && formBody == null) {
           req.headers.set(HttpHeaders.acceptEncodingHeader, 'gzip, deflate');
         }

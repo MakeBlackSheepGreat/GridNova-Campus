@@ -41,6 +41,7 @@ const Set<String> kFlowOperationsV2 = {
   'parse_table',
   'parse_tables',
   'parse_table_grid',
+  'parse_table_index',
   'parse_html_records',
   'append_list',
   'extract_links',
@@ -1241,6 +1242,38 @@ class DeclarativeFlow {
           'rows': grid.rowCount,
           'cols': grid.colCount,
         });
+      } else if (step is _ParseTableIndexStep) {
+        if (!vars.containsKey(step.input)) {
+          throw PluginFailure(
+            'FLOW_VARIABLE_MISSING',
+            'parse_table_index 输入变量 ${step.input} 不存在',
+          );
+        }
+        final rawIndexInput = vars[step.input];
+        if (rawIndexInput == null && !step.allowEmpty) {
+          throw PluginFailure(
+            'FLOW_VARIABLE_MISSING',
+            'parse_table_index 输入变量 ${step.input} 不存在',
+          );
+        }
+        if (outputs.containsKey(step.saveAs)) {
+          throw const PluginFailure('FLOW_INVALID', '输出名称重复');
+        }
+        final summaries = summarizeHtmlTables(
+          rawIndexInput ?? const <String>[],
+          selector: step.tableSelector,
+          headerRows: step.headerRows,
+          includeEmpty: step.includeEmpty,
+          allowEmpty: step.allowEmpty,
+        );
+        vars[step.saveAs] = {
+          'count': summaries.length,
+          'tables': [for (final summary in summaries) summary.toJson()],
+        };
+        broker.record('parse_table_index', {
+          'step': step.id,
+          'tables': summaries.length,
+        });
       } else if (step is _ParseHtmlRecordsStep) {
         if (!vars.containsKey(step.input)) {
           throw PluginFailure(
@@ -1462,20 +1495,65 @@ class DeclarativeFlow {
             continue;
           }
           if (resolvedOrigin != baseOrigin) continue;
-          final url = resolved.removeFragment().toString();
-          if (step.excludeUrlContains.any(
-            (part) => href.contains(part) || url.contains(part),
-          )) {
-            continue;
-          }
           final label = _normalizeTableText(anchor.text);
           if (label.isEmpty) continue;
           if (step.includeTextAny.isNotEmpty &&
               !step.includeTextAny.any(label.contains)) {
             continue;
           }
+          // 预览页包裹（例如 viewer.html?file=/x.pdf）按宿主规则解包：
+          // 内层必须是 HTTPS、与 baseUrl 同源且不带 userInfo。
+          var target = resolved;
+          String? wrapperUrl;
+          final unwrapParam = step.unwrapQueryParam;
+          if (unwrapParam != null) {
+            final inner = (target.queryParameters[unwrapParam] ?? '').trim();
+            if (inner.isNotEmpty) {
+              var innerUri = Uri.tryParse(inner);
+              if (innerUri == null) continue;
+              if (!innerUri.hasScheme) {
+                // 预览页常把内层写成相对路径（file=/file/x.pdf）。
+                try {
+                  innerUri = baseUri.resolveUri(innerUri);
+                } catch (_) {
+                  continue;
+                }
+              }
+              if (innerUri.scheme != 'https' ||
+                  innerUri.host.isEmpty ||
+                  innerUri.userInfo.isNotEmpty) {
+                continue;
+              }
+              String innerOrigin;
+              try {
+                innerOrigin = originOf(innerUri);
+              } catch (_) {
+                continue;
+              }
+              if (innerOrigin != baseOrigin) continue;
+              wrapperUrl = target.toString();
+              target = innerUri;
+            }
+          }
+          final url = target.removeFragment().toString();
+          if (step.excludeUrlContains.any(
+            (part) => href.contains(part) || url.contains(part),
+          )) {
+            continue;
+          }
+          if (step.pdfSignalsOnly && !_hasPdfLinkSignal(target, label)) {
+            continue;
+          }
           if (!seenUrls.add(url) || !seenLabels.add(label)) continue;
-          links.add({'label': label, 'url': url});
+          links.add({
+            'label': label,
+            'url': url,
+            // 未解包时保持原输出形状（只含 label/url），避免既有插件与测试受影响。
+            if (wrapperUrl != null) ...{
+              'unwrapped': true,
+              'wrapperUrl': wrapperUrl,
+            },
+          });
           if (links.length >= step.max) break;
         }
         vars[step.saveAs] = links;
@@ -1701,4 +1779,59 @@ List<Map<String, Object?>> _gradeRowsFrom(
     }
   }
   return rows;
+}
+
+/// 明确指向这些扩展名的链接不是 PDF 附件，供 [extract_links] 的
+/// `pdfSignalsOnly` 排除；扩展名清单是通用的非 PDF 文档/媒体/压缩包/可执行类型。
+const Set<String> _nonPdfLinkExtensions = {
+  'doc',
+  'docx',
+  'wps',
+  'xls',
+  'xlsx',
+  'et',
+  'ppt',
+  'pptx',
+  'dps',
+  'zip',
+  'rar',
+  '7z',
+  'tar',
+  'gz',
+  'png',
+  'jpg',
+  'jpeg',
+  'gif',
+  'bmp',
+  'webp',
+  'mp3',
+  'wav',
+  'mp4',
+  'avi',
+  'mov',
+  'wmv',
+  'exe',
+  'msi',
+  'apk',
+};
+
+/// 链接是否带 PDF 信号：路径、查询参数值或链接文字里出现 `.pdf`，
+/// 且没有被明确指向的非 PDF 扩展名否决。
+bool _hasPdfLinkSignal(Uri uri, String label) {
+  final candidates = <String>[
+    uri.path,
+    for (final values in uri.queryParametersAll.values) ...values,
+    label,
+  ];
+  var sawPdf = false;
+  for (final candidate in candidates) {
+    final text = candidate.toLowerCase().trim();
+    if (text.isEmpty) continue;
+    final extension = RegExp(r'\.([a-z0-9]{2,5})$').firstMatch(text)?.group(1);
+    if (extension != null && _nonPdfLinkExtensions.contains(extension)) {
+      return false;
+    }
+    if (text.contains('.pdf')) sawPdf = true;
+  }
+  return sawPdf;
 }

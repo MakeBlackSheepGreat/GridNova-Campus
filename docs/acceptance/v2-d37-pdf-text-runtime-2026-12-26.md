@@ -43,3 +43,17 @@
 - **插件提示可用性**：稳定错误码可直接映射到用户提示——`PDF_TEXT_EMPTY`「扫描版无文本层，暂不支持」、`PDF_PARSE_FAILED`「附件损坏或被加密」、`PDF_INPUT_INVALID`「下载到的不是 PDF」、`PDF_INPUT_TOO_LARGE`「附件超过 2 MiB」、`PDF_ENGINE_UNAVAILABLE`「当前宿主不支持」、`FLOW_BUDGET_EXCEEDED`「本轮解析次数超限」。部分页失败时流程仍成功，插件可用 `failedPages`/`error` 决定是否提示「仅识别到部分页面」。
 - **矩阵状态**：S-50 由「缺失」改为「部分」，理由为通用 `request` 已覆盖 `Accept`/Cookie/非 2xx/体积上限并交 `pdf_text` 解析（合成传输用例），但仍有 2 MiB vs 5..24 MB、无 `contentLength` 预检、传输层自动重定向、无 get/postForm/postJson 命名包装四项差异，且无设备证据。C-46/C-47/C-48 的课程表识别、专业/年级校验与文案仍属插件侧，未改状态。
 - **计数口径**：`SWUST_V511_PARITY_PLAN.md` 与 `docs/plans/README.md` 里的「91/104/157」总量未随本行改动重算，需要主会话在集成时统一重排；本切片不动这两个文件。
+
+## 补充：CI 失败的根因与修正（2026-12-26）
+
+- 现象：CI run `51819936853` 中 `test/pdf_text_runtime_test.dart` 的 S-50 用例失败，报 `PluginFailure(PDF_ENGINE_UNAVAILABLE): 宿主 PDF 解析引擎不可用`（`pdf_text.dart` 的 `_ensureEngine`）；同文件另有损坏 PDF、解析次数预算与页数预算三条用例在其它分片以同一错误失败。本地 Windows 全量通过，差异在引擎加载路径。
+- 根因：工作流 `release.yml` 已在 Linux 上把 `PDFIUM_PATH` 指向下载好的 `libpdfium.so`，但实现只调 `PdfrxEntryFunctions.instance.init()`；`pdfrx` 里读取 `PDFIUM_PATH` 的是 Dart 入口 `pdfrxInitialize()`，因此该环境变量被忽略，`flutter test` 进程又拿不到 `flutter_tester` 目录下的 `libpdfium.so`，于是可用引擎被误判为不可用。
+- 修正：`PdfiumPdfTextExtractor._ensureEngine` 在 `Pdfrx.pdfiumModulePath` 为空时读取 `PDFIUM_PATH`（文件存在才采用）再初始化，形成「显式注入 → 环境变量 → 打包原生资产」的解析顺序。宿主不需要改工作流或插件；三者都不可用时仍按 `PDF_ENGINE_UNAVAILABLE` 失败关闭，不静默降级。
+- 该修正只影响引擎定位，不改变解析结果、预算或错误码语义；本机以 `PDFIUM_PATH` 指向 `.dart_tool/lib/pdfium.dll` 重跑 `test/pdf_text_runtime_test.dart` 12/12 通过。CI 侧是否转绿需要下一次工作流实跑才能确认，本切片不声称已验证 CI 通过。
+
+## 补充：培养方案附件链接发现（`extract_links`，2026-12-26）
+
+- 切片范围：`extract_links` 新增可选 `unwrapQueryParam` 与 `pdfSignalsOnly`，把「预览页包裹 → 真实附件」和「PDF 信号/非 PDF 扩展名判定」放进通用层；匹配词、参数名由插件声明，宿主不内置校本字段或文案。
+- 语义：内层地址先按 `baseUrl` 解析相对路径，再做 HTTPS/同源/userInfo 校验，不通过就丢弃候选；`pdfSignalsOnly` 只保留路径、查询参数值或链接文字含 `.pdf` 的链接，并排除 office、压缩包、图片、音视频与可执行扩展名。输出保持 `{label,url}`，仅解包时追加 `unwrapped` 与 `wrapperUrl`。
+- 验证：`test/plan_link_discovery_flow_test.dart` 4/4（合成培养方案页 HTML：解包、office/外站/新闻/脚本排除、去重、未开参数时原行为、跨源与非 HTTPS 与 userInfo 目标丢弃、非法参数 `FLOW_INVALID`）；`test/declarative_flow_v2_batch_test.dart` 7/7，原 `extract_links` 精确输出断言未变。
+- 未覆盖：插件 0.1.40 的 flow 尚未使用这两个参数（插件仓与 UI 不在本切片范围），C-45/C-50/C-52/C-54 的插件侧链接发现与候选顺序仍待插件实现，本次不改矩阵状态。

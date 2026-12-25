@@ -520,6 +520,23 @@ dart run tool/plugin_sdk.dart help
 - 边界：宿主只做版式还原，不内置任何中文/校本词表。表头归类（课表/成绩/考试）、列语义识别、单元格多课程拆分仍由插件用 `header`/`rows` 配合 `map_records`、`filter_list`、`extract` 自行声明。
 - 测试：`test/declarative_table_grid_test.dart` 10 条，覆盖跨行跨列展开与 span、合并表头去重、单元格换行保留、多文档 `tableIndex`、占位/空行跳过与保留、`allowEmpty` 两态、越界与非法参数、flow 端到端 `extract` 按坐标取值、解析期参数校验。
 
+### flow v2 `parse_table_index` 表格枚举（2026-12-26，D-38/S-31）
+
+- 新动作 `parse_table_index`：按要求枚举页面上所有表格的概要，供插件先按表头分类、再用同一 `index` 调 `parse_table_grid` 取网格。声明形如
+  `{"op":"parse_table_index","input":"pageHtml","tableSelector":"table","headerRows":1,"includeEmpty":false,"allowEmpty":false,"saveAs":"tables"}`。
+- 输出对象：`count` 与 `tables[]`，每项含 `index`、`id`、`className`、`rowCount`、`colCount`、`header`（各表头行非空文本去重拼接）、`headerText`（`header` 用空格连接的检索文本）。
+- `index` 与 `parse_table_grid.tableIndex` 使用同一「跨文档、同选择器、文档顺序」的匹配序列，插件可以直接把分类结果传给网格解析；`headerRows` 0..3（默认 1），`includeEmpty` 只决定是否列出无数据行的表、不改变 `index`，`allowEmpty` 决定无匹配表时返回 `count: 0` 还是 `PARSER_TABLE_NOT_FOUND`。
+- 边界：宿主只做版式枚举，不内置任何中文/校务词表或打分阈值。分类由插件用自己的关键词（例如对 `headerText` 做 `filter_list contains`）声明；`rowCount` 已排除占位行（暂无数据/暂无记录/没有记录）。
+- 上限与错误同 `parse_table_grid`：32 个文档 / 8 MiB HTML / 64 张表 / 5000 行 / 64 列，超限 `FLOW_INPUT_INVALID` 或 `PARSER_TABLE_INVALID`，非法参数与选择器 `FLOW_INVALID`。
+- 测试：`test/declarative_table_index_test.dart` 8 条（枚举顺序与下标、`includeEmpty` 不改变下标、合并表头与 `headerRows: 0`、多文档合并、`allowEmpty` 两态、库层与解析期非法参数、flow 端按 `headerText` 选表后取网格、空页面 `count: 0`）。
+
+### 宿主受控 HTTP 会话：默认头与重定向策略（2026-12-26，S-49）
+
+- `IoSessionNetworkTransport` 统一默认值：`kHostHttpMaxRedirects = 8`（构造参数缺省值，与 v5.1.1 `send(maxRedirects: 8)` 对齐）与 `kHostHttpDefaultAccept = "text/html,application/json,*/*"`；每跳都重新设置 UA、`Accept`，无请求体时补 `Accept-Encoding: gzip, deflate`，调用方显式头优先。
+- 手动重定向：`followRedirects=false` 逐跳处理 301/302/303/307/308，相对 `Location` 按当前地址解析，每跳吸收 `Set-Cookie`；303 改为 GET 并清空表单/JSON 体；301/302 的 POST 同样改 GET（v2 既有语义，v5.1.1 只对 303 改写，矩阵 S-49 因此仍记「部分」）；307/308 保留方法与请求体。
+- 安全与上限：每跳校验目标为 HTTPS（测试回环可显式放开 HTTP）且无 userInfo；跨源跳转清除 `Authorization`/`Referer`/`Origin`/`x-csrf*`；缺失 `Location` 或超过跳数上限抛 `SESSION_TRANSPORT_REDIRECT`，不安全目标抛 `SESSION_TRANSPORT_UNSAFE_URL`。
+- 测试：`test/io_session_redirect_policy_test.dart` 6 条，用真实回环 HTTP 覆盖默认 8 跳与 `Accept`、303 改 GET 清体、307 保留方法与体、9 次请求后稳定失败、同源保留/跨源清除 `Authorization`、跨跳 Cookie 生效。
+
 ### 通用 PDF 文本提取 `pdf_text`（2026-12-26，D-37 底座）
 
 - **能力定位**：宿主在进程内用 PDFium（`pdfrx_engine`）把插件自己下载的 PDF 附件解析成分页文本。插件只拿到文本与计数，拿不到原始字节、字体、图片或文档元数据；宿主不内置任何学校 URL、字段或校历规则，链接发现与培养方案页渲染仍由插件 flow/views 完成。
@@ -530,5 +547,16 @@ dart run tool/plugin_sdk.dart help
 - **宿主校验**：输入必须是 base64 文本；解码后为空报 `PDF_INPUT_INVALID`，超过 2 MiB 报 `PDF_INPUT_TOO_LARGE`；解码后前 1024 字节内没有 `%PDF-` 头报 `PDF_INPUT_INVALID`；PDFium 初始化失败报 `PDF_ENGINE_UNAVAILABLE`；打开失败（加密、损坏）报 `PDF_PARSE_FAILED`，只给出中性文案，不把宿主错误文本或文件路径回传给插件。
 - **预算**：单次 flow 运行的 PDF 解析次数默认上限 2（`DeclarativeFlow.run(maxPdfTexts:)` 可注入），超出报 `FLOW_BUDGET_EXCEEDED`，与 HTTP 请求预算 `maxRequests` 相互独立；解析不消耗请求预算。
 - **轨迹与数据边界**：`HostBroker` 新增 `extractPdfText`，只记录 `pageCount/pages/chars/truncated` 计数，不记录 PDF 字节、页面文本或 URL。该能力不新增权限槽：解析不触网、不读宿主数据，只处理插件自己提交的字节。
+- **引擎来源**：宿主按 `Pdfrx.pdfiumModulePath` → 环境变量 `PDFIUM_PATH`（文件存在时）→ 打包原生资产的顺序解析 PDFium。CI 与自定义部署只需提供 `PDFIUM_PATH`，不需要改插件或宿主代码；三者都不可用时按 `PDF_ENGINE_UNAVAILABLE` 失败关闭。
 - **典型接线**：`extract_links`（找附件链接）→ `request`（`responseType: "base64"`，`saveAs: "pdfBase64"`）→ `pdf_text`（`input: "pdfBase64"`）→ `extract`（`format: "json"`, `path: "text"`）→ `extract`（`format: "regex"`）或 `map_records`（`items: "pages"`）→ `emit`。解析结果的缓存不放在宿主：插件用 `storage_write` 保存已提取文本或课程行，宿主不跨插件共享解析结果。
 - **回归**：`test/pdf_text_runtime_test.dart` 12 条，用 `test/support/synthetic_pdf_builder.dart` 现场生成合成 PDF（纯 ASCII 测试文本），覆盖真实 PDFium 抽取、页数与字符预算截断、base64 折行输入、空/非 PDF/超限输入、扫描版 `PDF_TEXT_EMPTY`、损坏 PDF 的 `PDF_PARSE_FAILED`、单页抛错的 `error`/`failedPages` 与全页失败、解析次数预算、v1 拒绝与解析期字段校验、`PdfrxEntryFunctions` 初始化失败的 `PDF_ENGINE_UNAVAILABLE`，以及 S-50 语义的下载路径（`Accept` 头透传、`saveStatusAs`、404 的 `FLOW_HTTP_STATUS`、超限 `FLOW_RESPONSE_TOO_LARGE`）。
+
+### 附件链接发现：`extract_links` 解包与 PDF 信号过滤（2026-12-26）
+
+- **新增可选参数**（均不影响既有流程与输出形状）：
+  - `unwrapQueryParam`：查询参数名（`^[a-zA-Z][a-zA-Z0-9_.-]{0,32}$`）。链接带该参数时把参数值当作真实附件地址：无 scheme 的相对路径按 `baseUrl` 解析，解析后必须是 HTTPS、与 `baseUrl` 同源且不带 userInfo，否则丢弃该候选。
+  - `pdfSignalsOnly`：布尔，默认 `false`。为 `true` 时只保留「路径、查询参数值或链接文字」里出现 `.pdf` 的链接；明确指向 `doc/docx/wps/xls/xlsx/et/ppt/pptx/dps/zip/rar/7z/tar/gz/图片/音视频/exe/msi/apk` 的链接一律排除。
+- **输出**：普通链接仍是 `{label, url}`；被解包的链接额外带 `unwrapped: true` 与 `wrapperUrl`（原始预览页地址），`url` 为内层附件地址。未解包时不追加任何字段，既有插件与测试的精确匹配不受影响。
+- **典型用法**：`extract_links`（`includeTextAny: ["培养方案","培养计划"]`、`unwrapQueryParam: "file"`、`pdfSignalsOnly: true`）→ `fetch_urls`/`request`（`Accept: application/pdf`、`responseType: base64`）→ `pdf_text`。宿主不内置任何校本字段或文案，匹配词与参数名全部由插件声明。
+- **轨迹**：仍只记录 `links` 数量，不记录 URL、预览页参数或正文。
+- **回归**：`test/plan_link_discovery_flow_test.dart` 4 条，用合成培养方案页 HTML 覆盖解包预览页包裹、office 表格与外站/新闻/脚本链接排除、重复链接去重、未开新参数时的原行为、跨源与非 HTTPS 与 userInfo 解包目标丢弃、非法参数解析期 `FLOW_INVALID`；`test/declarative_flow_v2_batch_test.dart` 的 `extract_links` 精确输出断言继续通过。

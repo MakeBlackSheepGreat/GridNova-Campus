@@ -512,6 +512,24 @@ class _ParseTableGridStep extends _FlowStep {
   final bool allowEmpty;
 }
 
+class _ParseTableIndexStep extends _FlowStep {
+  const _ParseTableIndexStep(
+    super.id,
+    this.input,
+    this.tableSelector,
+    this.saveAs, {
+    this.headerRows = 1,
+    this.includeEmpty = false,
+    this.allowEmpty = false,
+  });
+  final String input;
+  final String tableSelector;
+  final String saveAs;
+  final int headerRows;
+  final bool includeEmpty;
+  final bool allowEmpty;
+}
+
 class _AppendListStep extends _FlowStep {
   const _AppendListStep(super.id, this.inputs, this.saveAs, {this.uniqueBy});
   final List<String> inputs;
@@ -528,6 +546,8 @@ class _ExtractLinksStep extends _FlowStep {
     this.includeTextAny,
     this.excludeUrlContains,
     this.max,
+    this.unwrapQueryParam,
+    this.pdfSignalsOnly,
     this.saveAs,
   );
   final String input;
@@ -536,6 +556,8 @@ class _ExtractLinksStep extends _FlowStep {
   final List<String> includeTextAny;
   final List<String> excludeUrlContains;
   final int max;
+  final String? unwrapQueryParam;
+  final bool pdfSignalsOnly;
   final String saveAs;
 }
 

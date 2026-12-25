@@ -6,6 +6,7 @@
 /// - 输入上限与页数、字符数预算固定在本文件，不在插件侧声明。
 library;
 
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:pdfrx_engine/pdfrx_engine.dart';
@@ -160,6 +161,16 @@ class PdfiumPdfTextExtractor implements PdfTextExtractor {
 
   Future<void> _ensureEngine() async {
     try {
+      // 宿主可用 PDFIUM_PATH 指定 pdfium 动态库（CI 与自定义部署都走这个约定）；
+      // 未指定时交给 pdfrx 的默认查找顺序（系统路径 → 打包的原生资产）。
+      if (Pdfrx.pdfiumModulePath == null) {
+        final override = Platform.environment['PDFIUM_PATH'];
+        if (override != null &&
+            override.isNotEmpty &&
+            File(override).existsSync()) {
+          Pdfrx.pdfiumModulePath = override;
+        }
+      }
       await PdfrxEntryFunctions.instance.init();
     } catch (_) {
       throw const PluginFailure('PDF_ENGINE_UNAVAILABLE', '宿主 PDF 解析引擎不可用');

@@ -1693,6 +1693,58 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         skipEmptyRows: gridSkipEmptyRows,
         allowEmpty: gridAllowEmpty,
       );
+    case 'parse_table_index':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'tableSelector',
+        'headerRows',
+        'includeEmpty',
+        'allowEmpty',
+        'saveAs',
+      }, 'parse_table_index');
+      final indexSelector = json['tableSelector'] ?? 'table';
+      if (indexSelector is! String ||
+          indexSelector.isEmpty ||
+          indexSelector.length > 128) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'parse_table_index.tableSelector 须为 1..128 字符',
+        );
+      }
+      final indexHeaderRows = json['headerRows'] ?? 1;
+      if (indexHeaderRows is! int ||
+          indexHeaderRows < 0 ||
+          indexHeaderRows > kTableGridMaxHeaderRows) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'parse_table_index.headerRows 须为 0..3 的整数',
+        );
+      }
+      final indexIncludeEmpty = json['includeEmpty'] ?? false;
+      if (indexIncludeEmpty is! bool) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'parse_table_index.includeEmpty 须为布尔值',
+        );
+      }
+      final indexAllowEmpty = json['allowEmpty'] ?? false;
+      if (indexAllowEmpty is! bool) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'parse_table_index.allowEmpty 须为布尔值',
+        );
+      }
+      return _ParseTableIndexStep(
+        id,
+        _variableName(json, 'input', 'parse_table_index'),
+        indexSelector,
+        _variableName(json, 'saveAs', 'parse_table_index'),
+        headerRows: indexHeaderRows,
+        includeEmpty: indexIncludeEmpty,
+        allowEmpty: indexAllowEmpty,
+      );
     case 'parse_html_records':
       _flowKeys(json, const {
         'id',
@@ -1861,6 +1913,8 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'selector',
         'includeTextAny',
         'excludeUrlContains',
+        'unwrapQueryParam',
+        'pdfSignalsOnly',
         'max',
         'saveAs',
       }, 'extract_links');
@@ -1894,6 +1948,25 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
           'extract_links.max 须为 1..16 的整数',
         );
       }
+      String? unwrapQueryParam;
+      if (json['unwrapQueryParam'] != null) {
+        final rawParam = json['unwrapQueryParam'];
+        if (rawParam is! String ||
+            !RegExp(r'^[a-zA-Z][a-zA-Z0-9_.-]{0,32}$').hasMatch(rawParam)) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'extract_links.unwrapQueryParam 无效',
+          );
+        }
+        unwrapQueryParam = rawParam;
+      }
+      final rawPdfSignalsOnly = json['pdfSignalsOnly'] ?? false;
+      if (rawPdfSignalsOnly is! bool) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'extract_links.pdfSignalsOnly 须为布尔值',
+        );
+      }
       return _ExtractLinksStep(
         id,
         _variableName(json, 'input', 'extract_links'),
@@ -1902,6 +1975,8 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         includeTextAny,
         excludeUrlContains,
         max,
+        unwrapQueryParam,
+        rawPdfSignalsOnly,
         _variableName(json, 'saveAs', 'extract_links'),
       );
     case 'fetch_urls':
