@@ -256,6 +256,15 @@ dart run tool/plugin_sdk.dart help
 - 新 settings.entry「登录与同步」贡献，打开 auth 页面；manifest 增加 network.request 源 https://cas.swust.edu.cn / https://jwxt.swust.edu.cn。
 - 复用已有实验 flow loginAndTimetable：CAS 密码登录 + 指定学期课表抓取（不含验证码/成绩/考试/培养方案/写回）；auth 页按钮执行动作，动态 prompt 收集账号密码与学期输入，结果仅在页面预览 courses/sessions collection；明确尚未写回保险库。未真实账号验收。摘要 5410db54...。
 
+### data.read 旧版保险库兼容投影（2026-12-25）
+
+- 声明 `data.read` 的插件快照新增可选 `legacy` 键，仅在保险库存在旧版字段（`pdfPlan`、`sources`、`campus`）时出现。构建入口 `lib/data/legacy_vault_view.dart`，只读、不写入保险库或插件状态。
+- `legacy.plan`：`sourceKey`（实际读取的 `allCourses`/`courses`/`degreeCourses`）、`courseCount`、`unparsedCount`、`duplicateCount`、`gradeMatchedCount`、`gradeMatchedCredit`、`adopted`，以及 `major/college/version/totalCredits/fetchedAt/issue` 与 `courses`（`name/code/credit/semester/hours/isDegree`）。`semester` 保留旧版「第 N 学期」序号，不换算学年；修读状态与成绩不做推断。
+- `legacy.sources`：旧 `SourceAccount` 的 `id/kind/label/baseUrl/enabled/status/lastSyncAt/hasError`，供插件按自己的规则映射为自己的源开关。
+- `legacy.campus`：`hasSession/cookieCount/phoneMasked/lastAuthAt/smsAvailable/rememberedServiceCount/hasStudentNo/hasDisplayName`。Cookie 原文、原始手机号、学号与姓名不进入快照。
+- `legacy.notes`：机器可读说明码。`legacy.session.not_restorable` 表示旧 Cookie 没有服务端明确有效期，无法转成宿主持久会话（见 [DATA_COMPATIBILITY.md](DATA_COMPATIBILITY.md) D-32 规则），需要重新登录；`legacy.plan.not_adopted` 表示保险库尚无插件写入的 `planCourses`，旧方案仍以 `pdfPlan` 原样保存，插件可自行决定展示或采用。
+- 宿主不把旧 `pdfPlan` 自动写入 `planCourses`：旧数据没有可核对的状态、学年与绩点字段，自动写入会让 `hasPlan`/已修学分显示为无依据的数值，并与插件后续同步产生的带来源记录并存重复。采用动作由插件按其来源规则发起，写回走既有 `data.write` 事务。
+
 ### v2 when/routes 回归测试（2026-12-23）
 
 - 新增 test/declarative_when_route_test.dart：验证 segmented 选中下标驱动 when 子树真实切换成绩/考试视图；验证 routes 可解析动作到目标页面且与 actions flow 映射保持独立。

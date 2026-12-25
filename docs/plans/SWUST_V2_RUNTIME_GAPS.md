@@ -50,7 +50,7 @@
 | D-36 | 数据集写回动作 | 把流程输出写回应用数据（成绩/考试/培养方案/学籍/课表），支持 `planCourses/planRequirements/profile`、按来源替换、空快照保留旧值与失败回滚 | A8 |
 | D-37 | 培养方案 PDF 下载与解析 | 通用宿主能力；链接发现放插件 flow；解析结果缓存与失败原因 | A4 |
 | D-38 | 表格/HTML 解析覆盖 | 基于现有 `extract` + `map_records` 验证 5 类教务表格（jwglxt/aexp/matrix/generic）；不足处补通用解析动作 | A8 |
-| D-39 | 旧数据迁移映射 | 旧保险库 `sources/campus`、`pdfPlan` 等字段到插件数据的映射，保留 round-trip 兼容 | A8 |
+| D-39 | 旧数据迁移映射 | 进行中：旧字段 round-trip 保持，`data.read` 新增只读归一化投影（培养方案课程/旧来源/脱敏认证状态、成绩匹配计数）；插件侧按自身来源规则采用旧方案的动作仍待插件实现 | A8 |
 
 ## 5. P3 发布与验收支撑
 
@@ -121,5 +121,7 @@
 第 25 切片（D-35 后台任务状态/进度，2026-12-24）：`DeclarativeFlow.run`/`ExternalPlugin.runFlow` 增加可选只读 `onStep` 回调；新增宿主侧 `PluginBackgroundTaskRegistry`，把任务阶段、步骤进度、当前步骤、错误码和时间写到 `<dataDir>/plugin_tasks/tasks.json`，不进入插件可写目录；`PluginBackgroundScheduler` 在运行、每步和终态更新登记，并保留 `sync.<id>.last/status/error` 兼容键。新增 `test/plugin_background_tasks_test.dart`，扩展调度器测试覆盖运行中进度、成功终态、失败错误码与间隔内不重复运行。未完成：全量/轻量路由、失败重试/退避、任务随卸载清理、真实插件 0.1.35 的 `background.sync` 声明与真实后台同步验收；见 [v2-background-task-state-2026-12-24.md](../acceptance/v2-background-task-state-2026-12-24.md)。
 
 第 26 切片（D-35 后台档位路由/退避/卸载清理，2026-12-25）：`background.sync` 贡献新增可选 `mode`（`light` 默认 / `full`），仅该槽位允许，同一档位只允许一项且必须声明 `id`；`PluginBackgroundSyncRoute.fromManifest` 统一构造档位，调度器每插件每轮只跑一个到期档位并让轻量优先，全量在下一轮获得机会。请求预算改由该槽位可选 `maxRequests`（1..32）声明，缺省 8，超预算以 `FLOW_BUDGET_EXCEEDED` 失败；后台只读上下文由 `hostContext` 注入（`AppState.startPluginBackgroundTasks` 传 `pluginHostContext`），未注入时流程按缺省值运行。失败改为指数退避（默认 5 分钟起、每次翻倍、上限 60 分钟，`retryBaseDelay`/`retryMaxDelay` 可注入），任务状态新增 `attempts`/`nextAttemptAt` 并持久化，成功清零。每轮先 `pruneToInstalled` 清理卸载残留，`removePlugin` 按插件整体清理，`clearMemory` 供仍持有登记表的宿主丢弃进程内缓存。新增 `test/plugin_background_routing_test.dart` 7 条，定向 11/11 通过、`flutter analyze --no-pub` 无问题；见 [v2-background-routing-2026-12-25.md](../acceptance/v2-background-routing-2026-12-25.md)。未完成：真实插件 0.1.36 尚未声明 `background.sync` 的轻量/全量流程（插件侧契约依赖），真实后台同步未在设备上验收。
+
+第 27 切片（D-39 旧版保险库只读兼容投影，2026-12-25）：新增 `lib/data/legacy_vault_view.dart`，把旧 `pdfPlan`（`allCourses`/`courses`/`degreeCourses` 三种键、`code/courseCode/kch` 等字段别名）归一化为中性课程视图，保留「第 N 学期」序号与学时/学位标记，统计无法投影行与完全重复行；按课程号或去空白名称匹配当前成绩，输出 `gradeMatchedCount`/`gradeMatchedCredit` 供插件展示旧方案完成度；`sources` 输出中性旧来源记录，`campus` 只输出脱敏手机号与布尔/计数字段，Cookie 原文不进入快照。`data.read` 快照新增可选 `legacy` 键与机器可读说明码 `legacy.session.not_restorable`、`legacy.plan.not_adopted`。宿主不自动把旧方案合成 `planCourses`，理由与插件侧采用路径见 [PLUGIN_SDK.md](../PLUGIN_SDK.md)。新增 `test/legacy_vault_view_test.dart` 5 条（v5.1.1 合成备份投影、别名/重复/缺失名、密钥不外泄、加密保存重开逐字段往返、快照键按需出现），定向 5/5 通过；验收见 [v2-legacy-vault-bridge-2026-12-25.md](../acceptance/v2-legacy-vault-bridge-2026-12-25.md)。未完成：插件侧「采用旧培养方案」动作、旧来源到插件源开关的映射、旧 Cookie 重新登录引导，均在插件仓库实现。
 
 其余 D-11、D-26、D-30..D-42 仍待实现，按第 6 节顺序推进；D-05（通用卡片族）、D-06、D-07、D-08、D-09、D-23 已完成主要能力。

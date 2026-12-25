@@ -105,15 +105,15 @@ AgentLoop.run(config,userInput,tools,budget,cancellation)
 - 测试 `test/agent_workbench_test.dart` 2 条通过：注入模型驱动工作台 UI，验证系统固定预设、用户消息、结果显示；内存密钥按提供商隔离与清除。
 - 限制：本轮为可注入模型/离线界面验收，真实 BYOK 联网冒烟尚未执行；西南科技大学归档 Flutter 功能仍未变成可执行插件。
 
-## 临时校本插件声明 Agent 只读动作（2026-12-22 第6轮）
+## 历史：临时校本插件声明 Agent 只读动作（2026-12-22 第6轮）
 
 - `CampusAgentActionBridge` 支持宿主注入 `extraExecutors`，仍只暴露 `kernel.slot<AgentActionSpec>(Slots.aiTool)` 中当前启用插件声明的动作。
-- 临时内置 `swustLegacy` 插件贡献 `swust.grade_summary`（本机成绩概况、学期趋势、分布，只读）与 `swust.calendar_lookup`（内置校历/节假日查询，只读）；执行器 `swustLegacyAgentActionExecutors(state)` 已接入工作台。停用 `swustLegacy` 后两项动作自动从 Agent 注册表撤下。
-- 测试 `test/swust_legacy_agent_actions_test.dart` 通过；SWUST 数据查询能力首次可由原生 Agent 通过插件声明调用。
+- 当时临时内置 `swustLegacy` 插件贡献 `swust.grade_summary`（本机成绩概况、学期趋势、分布，只读）与 `swust.calendar_lookup`（内置校历/节假日查询，只读），执行器接入工作台；停用后两项动作自动从 Agent 注册表撤下。
+- 该临时模块已于 2026-12-24 从默认包移除（注册、源码与对应测试一并删除），本节仅记录当时的验证过程。当前校本只读动作由外部声明式插件的 `ai.tool` 提供。
 
 ## 真实回环 BYOK → 工具动作集成证据（2026-12-22 第9轮）
 
-- 新增 `test/agent_byok_loopback_test.dart`：真实本地 `HttpServer` + `IoAgentHttpTransport(allowInsecureLoopback:true)` + `ProviderAgentClient(OpenAiChatAdapter)` + 内存 BYOK 密钥库 + `CampusAgentActionBridge`（含 swustLegacy 只读执行器）+ `HostSecurityPipeline` 的完整 AgentLoop 路径。
+- 新增 `test/agent_byok_loopback_test.dart`：真实本地 `HttpServer` + `IoAgentHttpTransport(allowInsecureLoopback:true)` + `ProviderAgentClient(OpenAiChatAdapter)` + 内存 BYOK 密钥库 + `CampusAgentActionBridge`（当时含临时校本只读执行器）+ `HostSecurityPipeline` 的完整 AgentLoop 路径。
 - 模型首轮返回 `swust.calendar_lookup` 工具调用，AgentLoop 经真实动作桥查询内置校历并将结果作为 tool 消息发回第二轮回环请求，最终答复包含“国庆节”；断言请求带正确 Bearer 测试密钥、首轮 tools 暴露插件动作、system 为宿主固定预设、tool 结果含真实节假日。
 - 这是真实传输/适配器/工具桥回环验证，不需要真实外部 API Key；生产真实供应商联网冒烟仍依赖用户自己的有效 Key，未在 CI 固化。
 

@@ -5,6 +5,7 @@ CI 在打 tag 时按这个名字读取，作为 GitHub Release 的正文。
 
 > v4.0.0 起项目更名为「格新校园」/ GridNova Campus。
 > 之前的版本叫「西科小格子」/ SWUST Black，历史说明保持原样。
+> v4.22.0 的发布说明文件未纳入本仓库，索引不再保留其失效链接。
 
 | 版本 | 摘要 |
 |---|---|
@@ -35,7 +36,6 @@ CI 在打 tag 时按这个名字读取，作为 GitHub Release 的正文。
 | [v4.24.0](RELEASE_NOTES_v4.24.0.md) | 课表日程重叠改上下分栏；修考试页被底栏遮挡（群反馈 #23）。 |
 | [v4.23.1](RELEASE_NOTES_v4.23.1.md) | Maven 镜像改优先 + CI 加 Gradle 缓存，修 Android 构建的网络抖动。 |
 | [v4.23.0](RELEASE_NOTES_v4.23.0.md) | 提醒补上权限引导（缺权限时当场弹窗）；CI 恢复 push main 自动构建；新增 5 个提醒不变量测试。 |
-| [v4.22.0](RELEASE_NOTES_v4.22.0.md) | **APK 71.9 → 20.7 MB**（减 51 MB）：AI 球改开关默认关、删掉整个引擎层、模型改走外挂下载。 |
 | [v4.21.0](RELEASE_NOTES_v4.21.0.md) | 找到 CMPA-SLU 真实语料（7820 条手机助手 SLU），混入训练后截止日期句式修好。F1 0.9887 / 11 MB / 2.9 ms。 |
 | [v4.19.0](RELEASE_NOTES_v4.19.0.md) | **接入 Needle 2**（仅 Android arm64）：13 MB 内置模型、462 MB 内存、317 t/s decode，是 FunctionGemma 的 3 倍速。 |
 | [v4.18.0](RELEASE_NOTES_v4.18.0.md) | **日程有地点了**；课表日程块不再与课程糊在一起、撞课时加粗边框；本地模型可选 FunctionGemma 270M / Qwen2.5 0.5B。 |

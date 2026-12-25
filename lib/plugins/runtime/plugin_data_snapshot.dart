@@ -1,10 +1,12 @@
 /// 外部插件 v2 的只读课表数据快照：只有声明 data.read 权限的已启用插件可读取。
 library;
 
+import '../../data/legacy_vault_view.dart';
 import '../../data/models.dart';
 import '../../ui/state/app_state.dart';
 
 Map<String, Object?> buildPluginDataSnapshot(AppState state) {
+  final legacy = LegacyVaultView.fromDocument(state.repository?.document);
   final grades = state.gradesFor(null);
   final exams = state.examsFor(null);
   final courses = state.courses;
@@ -111,6 +113,9 @@ Map<String, Object?> buildPluginDataSnapshot(AppState state) {
         ),
     ],
     'planCourses': [for (final c in planCourses) _planCourse(c)],
+    // 旧版保险库字段的只读兼容投影：只含脱敏元数据与中性课程字段，
+    // 不含 Cookie、原始手机号、学号与姓名；插件可据此展示或自行采用。
+    if (!legacy.isEmpty) 'legacy': legacy.toJson(),
   };
 }
 
