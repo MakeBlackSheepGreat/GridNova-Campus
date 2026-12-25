@@ -4,6 +4,7 @@ library;
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import '../marketplace/plugin_store_service.dart';
 import 'external_plugin.dart';
@@ -12,6 +13,55 @@ import 'plugin_background_tasks.dart';
 import 'plugin_manifest.dart';
 import 'plugin_storage.dart';
 
+/// 后台同步档位：`light` 走轻量流程，`full` 走全量流程。
+class PluginBackgroundSyncRoute {
+  const PluginBackgroundSyncRoute({
+    required this.id,
+    required this.flow,
+    required this.mode,
+    required this.interval,
+    required this.maxRequests,
+  });
+
+  final String id;
+  final String flow;
+  final String mode;
+  final Duration interval;
+
+  /// 该档位单轮允许的 HTTP 请求数；未声明按宿主默认 8。
+  final int maxRequests;
+
+  bool get isFull => mode == 'full';
+
+  /// 全量任务间隔不得短于轻量，避免高开销流程频繁触发。
+  static List<PluginBackgroundSyncRoute> fromManifest(
+    ExternalPlugin plugin, {
+    int defaultIntervalMinutes = 30,
+  }) {
+    final routes = <PluginBackgroundSyncRoute>[];
+    final seen = <String>{};
+    for (final c in plugin.manifest.contributes) {
+      if (c.slot != 'background.sync' || c.id == null) continue;
+      if (!seen.add(c.id!)) continue;
+      routes.add(
+        PluginBackgroundSyncRoute(
+          id: c.id!,
+          flow: c.flow,
+          mode: c.mode ?? 'light',
+          interval: Duration(
+            minutes: c.intervalMinutes ?? defaultIntervalMinutes,
+          ),
+          maxRequests: c.maxRequests ?? backgroundDefaultMaxRequests,
+        ),
+      );
+    }
+    return List.unmodifiable(routes);
+  }
+
+  /// 插件未显式声明预算时的默认单轮请求上限。
+  static const int backgroundDefaultMaxRequests = 8;
+}
+
 class PluginBackgroundScheduler {
   PluginBackgroundScheduler({
     required this.storeProvider,
@@ -19,6 +69,9 @@ class PluginBackgroundScheduler {
     required this.dataDirProvider,
     this.tickInterval = const Duration(minutes: 1),
     this.defaultIntervalMinutes = 30,
+    this.retryBaseDelay = const Duration(minutes: 5),
+    this.retryMaxDelay = const Duration(minutes: 60),
+    this.hostContext,
     this.now = DateTime.now,
     PluginBackgroundTaskRegistry? taskRegistry,
     this.onTaskStateChanged,
@@ -31,6 +84,11 @@ class PluginBackgroundScheduler {
   final Directory? Function() dataDirProvider;
   final Duration tickInterval;
   final int defaultIntervalMinutes;
+  final Duration retryBaseDelay;
+  final Duration retryMaxDelay;
+
+  /// 宿主注入的只读上下文（如 `activeSemesterId`）；为空时流程只拿到插件存储。
+  final Map<String, Object?> Function(String pluginId)? hostContext;
   final DateTime Function() now;
   final PluginBackgroundTaskRegistry taskRegistry;
   final void Function(PluginBackgroundTaskState task)? onTaskStateChanged;
@@ -72,6 +130,34 @@ class PluginBackgroundScheduler {
     }
   }
 
+  /// 到期判定：失败后退避优先，退避到点即重试，其余按常规间隔。
+  bool _isDue({
+    required DateTime current,
+    required DateTime? last,
+    required Duration interval,
+    required PluginBackgroundTaskState? previous,
+  }) {
+    final retryAt = previous?.nextAttemptAt;
+    if (previous?.phase == PluginBackgroundTaskPhase.failed &&
+        retryAt != null) {
+      return !retryAt.isAfter(current);
+    }
+    if (last == null) return true;
+    return current.difference(last) >= interval;
+  }
+
+  /// 指数退避：5 分钟起步，每次翻倍，上限 60 分钟。
+  Duration _retryDelay(int attempts) {
+    if (attempts <= 0) return Duration.zero;
+    final exponent = math.min(attempts - 1, 8);
+    final seconds = retryBaseDelay.inSeconds * math.pow(2, exponent);
+    final capped = math.min(
+      seconds.toDouble(),
+      retryMaxDelay.inSeconds.toDouble(),
+    );
+    return Duration(seconds: capped.round());
+  }
+
   /// 扫描当前启用插件，只运行到期的 background.sync 任务。
   Future<void> runDue() async {
     if (_ticking) return;
@@ -80,6 +166,13 @@ class PluginBackgroundScheduler {
       final store = storeProvider();
       if (store == null) return;
       final installed = await store.listInstalled();
+      try {
+        await taskRegistry.pruneToInstalled(
+          installed.map((plugin) => plugin.pluginId).toSet(),
+        );
+      } catch (_) {
+        // 残留清理失败不阻断本轮调度。
+      }
       final storage = _storage();
       final current = now().toUtc();
       for (final item in installed.where((p) => p.enabled)) {
@@ -104,16 +197,24 @@ class PluginBackgroundScheduler {
           }
           if (!authorized) continue;
         }
-        for (final c in plugin.manifest.contributes) {
-          if (c.slot != 'background.sync' || c.id == null) continue;
-          final keyBase = 'sync.${c.id}';
+        final routes = PluginBackgroundSyncRoute.fromManifest(
+          plugin,
+          defaultIntervalMinutes: defaultIntervalMinutes,
+        );
+        final due = <PluginBackgroundSyncRoute>[];
+        for (final route in routes) {
+          final keyBase = 'sync.${route.id}';
           final lastRaw = await storage.read(item.pluginId, '$keyBase.last');
           final last = lastRaw is String ? DateTime.tryParse(lastRaw) : null;
-          final interval = Duration(
-            minutes: c.intervalMinutes ?? defaultIntervalMinutes,
-          );
-          if (last != null && current.difference(last) < interval) continue;
-          final previous = await taskRegistry.read(item.pluginId, c.id!);
+          final previous = await taskRegistry.read(item.pluginId, route.id);
+          if (!_isDue(
+            current: current,
+            last: last,
+            interval: route.interval,
+            previous: previous,
+          )) {
+            continue;
+          }
           if (previous?.phase == PluginBackgroundTaskPhase.running) {
             final interrupted = previous!.copyWith(
               phase: PluginBackgroundTaskPhase.failed,
@@ -123,16 +224,37 @@ class PluginBackgroundScheduler {
             );
             await _record(interrupted);
           }
+          due.add(route);
+        }
+        if (due.isEmpty) continue;
+        due.sort((a, b) {
+          if (a.isFull == b.isFull) return 0;
+          return a.isFull ? 1 : -1;
+        });
+        final c = due.first;
+        final keyBase = 'sync.${c.id}';
+        {
+          final previous = await taskRegistry.read(item.pluginId, c.id);
           var live = PluginBackgroundTaskState(
             pluginId: item.pluginId,
-            taskId: c.id!,
+            taskId: c.id,
             flowId: c.flow,
             phase: PluginBackgroundTaskPhase.running,
+            attempts: previous?.attempts ?? 0,
             startedAt: current,
             updatedAt: current,
           );
           await _record(live);
           try {
+            Map<String, Object?>? initialVars;
+            final contextReader = hostContext;
+            if (contextReader != null) {
+              try {
+                initialVars = Map.unmodifiable(contextReader(item.pluginId));
+              } catch (_) {
+                initialVars = null;
+              }
+            }
             final broker = HostBroker(
               transport: transport,
               grants: {
@@ -149,7 +271,8 @@ class PluginBackgroundScheduler {
                 'FLOW_PROMPT_UNSUPPORTED',
                 '后台同步不支持交互表单',
               ),
-              maxRequests: 8,
+              maxRequests: c.maxRequests,
+              initialVars: initialVars,
               onStep: (completed, total, stepId) async {
                 live = live.copyWith(
                   completedSteps: completed,
@@ -165,6 +288,8 @@ class PluginBackgroundScheduler {
               completedSteps: live.totalSteps,
               currentStep: '',
               errorCode: null,
+              attempts: 0,
+              nextAttemptAt: null,
               finishedAt: now().toUtc(),
               updatedAt: now().toUtc(),
             );
@@ -177,9 +302,12 @@ class PluginBackgroundScheduler {
             await storage.write(item.pluginId, '$keyBase.status', 'ok');
             await storage.remove(item.pluginId, '$keyBase.error');
           } on PluginFailure catch (e) {
+            final attempts = live.attempts + 1;
             final failed = live.copyWith(
               phase: PluginBackgroundTaskPhase.failed,
               errorCode: e.code,
+              attempts: attempts,
+              nextAttemptAt: now().toUtc().add(_retryDelay(attempts)),
               finishedAt: now().toUtc(),
               updatedAt: now().toUtc(),
             );
@@ -192,9 +320,12 @@ class PluginBackgroundScheduler {
             await storage.write(item.pluginId, '$keyBase.status', 'error');
             await storage.write(item.pluginId, '$keyBase.error', e.code);
           } catch (_) {
+            final attempts = live.attempts + 1;
             final failed = live.copyWith(
               phase: PluginBackgroundTaskPhase.failed,
               errorCode: 'TASK_FAILED',
+              attempts: attempts,
+              nextAttemptAt: now().toUtc().add(_retryDelay(attempts)),
               finishedAt: now().toUtc(),
               updatedAt: now().toUtc(),
             );

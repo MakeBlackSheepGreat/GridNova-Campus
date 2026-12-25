@@ -257,6 +257,23 @@ class ExternalPluginManifest {
       );
     }
 
+    final backgroundModes = <String>{};
+    for (final contribution in contributions) {
+      if (contribution.slot != 'background.sync') continue;
+      if (contribution.id == null) {
+        throw const PluginFailure(
+          'MANIFEST_INVALID',
+          'background.sync 须声明稳定 id',
+        );
+      }
+      if (!backgroundModes.add(contribution.mode ?? 'light')) {
+        throw const PluginFailure(
+          'MANIFEST_INVALID',
+          'background.sync 同一档位只能声明一项',
+        );
+      }
+    }
+
     final rawFeatures = json['features'];
     final features = <String>[];
     if (rawFeatures != null) {
@@ -364,6 +381,8 @@ class PluginContribution {
     this.description,
     this.inputSchema,
     this.intervalMinutes,
+    this.mode,
+    this.maxRequests,
   });
 
   final String slot;
@@ -384,6 +403,12 @@ class PluginContribution {
   /// v2 可选：background.sync 调度间隔（分钟）。
   final int? intervalMinutes;
 
+  /// v2 可选：background.sync 同步档位，`light` 为轻量、`full` 为全量。
+  final String? mode;
+
+  /// v2 可选：background.sync 单轮请求预算；缺省由宿主按 8 处理。
+  final int? maxRequests;
+
   static PluginContribution parse(
     Object? input,
     String path, {
@@ -402,6 +427,8 @@ class PluginContribution {
       'description',
       'inputSchema',
       'intervalMinutes',
+      'mode',
+      'maxRequests',
     }, path);
     final slot = _string(json, 'slot', path);
     if (!RegExp(r'^[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9]*)+$').hasMatch(slot)) {
@@ -415,6 +442,8 @@ class PluginContribution {
     String? description;
     Map<String, Object?>? inputSchema;
     int? intervalMinutes;
+    String? mode;
+    int? maxRequests;
     if (schemaVersion >= 2) {
       final rawId = json['id'];
       if (rawId != null) {
@@ -481,6 +510,37 @@ class PluginContribution {
         }
         intervalMinutes = rawInterval;
       }
+      final rawMode = json['mode'];
+      if (rawMode != null) {
+        if (slot != 'background.sync') {
+          throw PluginFailure(
+            'MANIFEST_INVALID',
+            '$path.mode 仅 background.sync 支持',
+          );
+        }
+        if (rawMode != 'light' && rawMode != 'full') {
+          throw PluginFailure('MANIFEST_INVALID', '$path.mode 须为 light 或 full');
+        }
+        mode = rawMode as String;
+      }
+      final rawMaxRequests = json['maxRequests'];
+      if (rawMaxRequests != null) {
+        if (slot != 'background.sync') {
+          throw PluginFailure(
+            'MANIFEST_INVALID',
+            '$path.maxRequests 仅 background.sync 支持',
+          );
+        }
+        if (rawMaxRequests is! int ||
+            rawMaxRequests < 1 ||
+            rawMaxRequests > 32) {
+          throw PluginFailure(
+            'MANIFEST_INVALID',
+            '$path.maxRequests 须为 1..32 整数',
+          );
+        }
+        maxRequests = rawMaxRequests;
+      }
     }
     return PluginContribution(
       slot: slot,
@@ -494,6 +554,8 @@ class PluginContribution {
       description: description,
       inputSchema: inputSchema,
       intervalMinutes: intervalMinutes,
+      mode: mode,
+      maxRequests: maxRequests,
     );
   }
 
@@ -509,6 +571,8 @@ class PluginContribution {
     if (description != null) 'description': description,
     if (inputSchema != null) 'inputSchema': inputSchema,
     if (intervalMinutes != null) 'intervalMinutes': intervalMinutes,
+    if (mode != null) 'mode': mode,
+    if (maxRequests != null) 'maxRequests': maxRequests,
   };
 }
 

@@ -12,6 +12,7 @@
 - **保存安全**：沿用先写临时文件、备份旧主文件、原子替换的路径；保存失败保留内存旧文档与原文件。恢复/导入失败不得覆盖现有数据。
 - **插件与市场隔离数据**：升级不得删除本地插件开关、市场登记或插件私有数据；市场卸载默认保留数据，显式清除才删除。
 - **插件持久会话**：`plugin_sessions.sbk` 是与 `vault.sbk` 同目录的独立设备绑定 AES-GCM 文件，复用既有 `KeyStore`/`VaultFormat` 加密壳，只保存宿主侧脱敏会话元数据和服务端明确带 `Expires`/`Max-Age` 的 Cookie；不进入明文备份、跨设备迁移包或插件可读写的 `plugin_state`。升级不得删除仍有效的会话文件或生成明文替代；解密、格式、权限/同意指纹、保险库绑定或会话/Cookie 过期校验失败时按空会话失败关闭，不影响保险库与插件业务数据。`session-only` Cookie 不持久化且不延长服务端有效期，宿主 TTL 上限为 7 天；恢复成功后仅进入待验证态，经服务端复核成功才显示已登录。停用、卸载、回滚、撤回运行授权、登出、导入/恢复/销毁/切换保险库或发布者/来源/权限变化必须清除对应会话记录与运行时 Cookie。
+- **销毁本地数据范围**：`destroyVault` 经 `lib/data/local_data_wipe.dart` 按固定白名单清理保险库与备份、插件商店、`plugin_state`、插件会话、后台任务记录、Agent 聊天/密钥、鸿蒙回退设备密钥与打开计数；只删除数据根目录内的已知名称，符号链接只删除链接本身。逐项返回结果，未清干净时必须通过 `statusMessage` 与数据管理页提示，不得显示「已销毁」成功文案。该操作不等同于卸载插件的「保留数据」路径。
 
 ## 回归测试
 
@@ -20,4 +21,5 @@
 - `test/source_isolated_plan_sync_test.dart`：覆盖多插件/同插件多来源交错的 `planCourses`/`planRequirements`/`profilesBySource` 隔离与空快照保护、旧库无来源手工条目保留、跨插件同名短 `sourceId` 命名空间、预览与提交计数一致、删除来源清理、保存失败回滚、`SyncDocumentCheckpoint` 恢复、明文备份/加密迁移/销毁重建清除旧映射及独立库重启往返。
 - `test/vault_robustness_test.dart`、`test/app_test.dart` 等继续覆盖密文损坏/错误 schema/重启读取；任何涉及持久化字段、密钥存储、保险库格式或市场目录变更的提交都应补或运行兼容回归。
 - `test/plugin_session_persistence_test.dart`、`test/io_session_network_transport_test.dart`：覆盖设备绑定加密落盘、损坏/错误密钥失败关闭、7 天 TTL、session-only Cookie 不落盘、精确源/过期过滤、恢复待验证、`verifyExisting` 复核、停用/卸载/撤回授权/登出/切保险库清理和跨插件隔离。
+- `test/local_data_wipe_test.dart`、`test/app_state_destroy_vault_test.dart`：覆盖销毁本地数据的白名单清理、未知文件保留、根路径非目录拒绝、插件状态隔离暂存目录清理、符号链接不跟随目标，以及 `destroyVault` 后插件商店/状态/会话/后台任务/Agent 数据与设备密钥不可用。
 - 真机调试包升级回归：2026-12-22 在旧调试 HAP 创建合成课程 UpgradeCompatTest，重新构建 162,312,243 字节新调试 HAP 后 `hdc install -r` 保留数据覆盖安装，启动后课程仍显示在同一周次/节次。证据见 `docs/acceptance/P11-data-upgrade-device.md` 与 `build/verification/gridnova_compat_*.jpeg`（本地忽略目录）。

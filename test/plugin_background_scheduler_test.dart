@@ -276,7 +276,7 @@ void main() {
     expect(await storage.read('org.demo.bg', 'sync.daily-check.last'), isNull);
   });
 
-  test('后台任务失败时登记 failed 与稳定错误码，并在间隔内不重复运行', () async {
+  test('后台任务失败时登记 failed 与稳定错误码，并按指数退避重试', () async {
     final dir = await Directory.systemTemp.createTemp('plugin_bg_fail_');
     final storeRoot = await Directory.systemTemp.createTemp(
       'plugin_bg_fail_store_',
@@ -378,8 +378,25 @@ void main() {
     );
     expect(failed?.phase, PluginBackgroundTaskPhase.failed);
     expect(failed?.errorCode, 'SESSION_TRANSPORT_NETWORK');
-    current = current.add(const Duration(minutes: 10));
+    expect(failed?.attempts, 1);
+    expect(failed?.nextAttemptAt, current.add(const Duration(minutes: 5)));
+    current = current.add(const Duration(minutes: 4));
     await scheduler.runDue();
     expect(transport.calls, 1);
+    current = current.add(const Duration(minutes: 1));
+    await scheduler.runDue();
+    expect(transport.calls, 2);
+    final retried = await scheduler.taskRegistry.read(
+      'org.demo.bgfail',
+      'daily-check',
+    );
+    expect(retried?.attempts, 2);
+    expect(retried?.nextAttemptAt, current.add(const Duration(minutes: 10)));
+    current = current.add(const Duration(minutes: 9));
+    await scheduler.runDue();
+    expect(transport.calls, 2);
+    current = current.add(const Duration(minutes: 1));
+    await scheduler.runDue();
+    expect(transport.calls, 3);
   });
 }

@@ -18,6 +18,7 @@
 - **默认包与发现源**：已移除默认 `swustLegacy` 注册与源码、首页/设置旧过渡特判，默认发现列表为空；用户在插件商店显式添加 GitHub/AtomGit raw `catalog.json` HTTPS 地址或离线导入签名包。
 - **授权与会话**：安装/更新确认写入 `install` 授权；停用/回滚按当前激活版本范围收敛授权（同范围保留、范围变化清理旧记录）；卸载与用户显式撤回清除授权/会话；外部页面无授权时非阻塞提示并引导管理页；后台仅复用有效授权；持久会话仅保存服务端显式有效期 Cookie 并以设备绑定加密文件进入待验证态。
 - **数据与清理**：`planCourses`、`planRequirements` 按宿主 `sourceId` 作用域替换快照，`profilesBySource` 按来源保存学籍并保护兼容主记录；删除来源、备份/迁移、保存失败回滚与 `SyncDocumentCheckpoint` 均清理或恢复对应映射（见 [DATA_COMPATIBILITY.md](../DATA_COMPATIBILITY.md)）。`purgeData:true` 清理市场侧 `data/<id>` 与显式 `pluginStateDirectory` 下的真实 `plugin_state/<id>`，校验 pluginId、路径与符号链接，保留数据卸载不触碰 `plugin_state`（见 [PLUGIN_MARKETPLACE.md](../PLUGIN_MARKETPLACE.md)）。
+- **销毁本地数据**：`AppState.destroyVault` 现经 `lib/data/local_data_wipe.dart` 按固定白名单清理保险库与备份、`plugin_store`、`plugin_state`、插件会话、`plugin_tasks`、`agent_chats`、`agent_api_key.*.txt`、`device_key.b64` 与打开计数；只处理数据根目录内的已知条目，不跟随符号链接，逐项返回结果，失败项通过 `statusMessage` 与数据管理页提示暴露。后台任务记录另由调度器每轮按已安装集合回收。
 
 **历史基线与未对齐边界**：
 

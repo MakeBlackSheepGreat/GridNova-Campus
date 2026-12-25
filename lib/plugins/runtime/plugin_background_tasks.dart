@@ -20,6 +20,8 @@ class PluginBackgroundTaskState {
     this.startedAt,
     this.finishedAt,
     this.updatedAt,
+    this.attempts = 0,
+    this.nextAttemptAt,
   });
 
   final String pluginId;
@@ -33,6 +35,12 @@ class PluginBackgroundTaskState {
   final DateTime? startedAt;
   final DateTime? finishedAt;
   final DateTime? updatedAt;
+
+  /// 连续失败次数；成功后清零，用于退避间隔计算。
+  final int attempts;
+
+  /// 失败退避的最近可重试时间；为空表示按常规间隔调度。
+  final DateTime? nextAttemptAt;
 
   double get progress {
     if (totalSteps <= 0) {
@@ -50,6 +58,8 @@ class PluginBackgroundTaskState {
     DateTime? startedAt,
     Object? finishedAt = _unset,
     DateTime? updatedAt,
+    int? attempts,
+    Object? nextAttemptAt = _unset,
   }) => PluginBackgroundTaskState(
     pluginId: pluginId,
     taskId: taskId,
@@ -66,6 +76,10 @@ class PluginBackgroundTaskState {
         ? this.finishedAt
         : finishedAt as DateTime?,
     updatedAt: updatedAt ?? this.updatedAt,
+    attempts: attempts ?? this.attempts,
+    nextAttemptAt: identical(nextAttemptAt, _unset)
+        ? this.nextAttemptAt
+        : nextAttemptAt as DateTime?,
   );
 
   Map<String, Object?> toJson() => {
@@ -80,6 +94,9 @@ class PluginBackgroundTaskState {
     if (startedAt != null) 'startedAt': startedAt!.toUtc().toIso8601String(),
     if (finishedAt != null) 'finishedAt': finishedAt!.toUtc().toIso8601String(),
     if (updatedAt != null) 'updatedAt': updatedAt!.toUtc().toIso8601String(),
+    if (attempts > 0) 'attempts': attempts,
+    if (nextAttemptAt != null)
+      'nextAttemptAt': nextAttemptAt!.toUtc().toIso8601String(),
   };
 
   static PluginBackgroundTaskState? fromJson(Object? raw) {
@@ -116,6 +133,8 @@ class PluginBackgroundTaskState {
       startedAt: readDate(raw['startedAt']),
       finishedAt: readDate(raw['finishedAt']),
       updatedAt: readDate(raw['updatedAt']),
+      attempts: readCount(raw['attempts']),
+      nextAttemptAt: readDate(raw['nextAttemptAt']),
     );
   }
 
@@ -247,4 +266,36 @@ class PluginBackgroundTaskRegistry {
     _tasks[key] = task;
     await _save();
   });
+
+  /// 卸载插件后清理其全部任务记录；不存在记录时不写盘。
+  Future<void> removePlugin(String pluginId) => _serial(() async {
+    await _loadIfNeeded();
+    final prefix = '$pluginId::';
+    final removed = _tasks.keys.where((key) => key.startsWith(prefix)).toList();
+    if (removed.isEmpty) return;
+    for (final key in removed) {
+      _tasks.remove(key);
+    }
+    await _save();
+  });
+
+  /// 只保留仍然安装的插件任务，避免卸载残留长期占用状态文件。
+  Future<void> pruneToInstalled(Set<String> pluginIds) => _serial(() async {
+    await _loadIfNeeded();
+    final removed = _tasks.values
+        .where((task) => !pluginIds.contains(task.pluginId))
+        .map((task) => _key(task.pluginId, task.taskId))
+        .toList();
+    if (removed.isEmpty) return;
+    for (final key in removed) {
+      _tasks.remove(key);
+    }
+    await _save();
+  });
+
+  /// 仅清空进程内缓存，下次访问重新从磁盘读取；不删除任务文件。
+  void clearMemory() {
+    _tasks.clear();
+    _loaded = false;
+  }
 }

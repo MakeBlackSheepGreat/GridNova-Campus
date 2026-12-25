@@ -14,6 +14,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/campus_time.dart';
+import '../../data/local_data_wipe.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart';
 import '../../mcp/calendar_mcp_server.dart';
@@ -300,6 +301,7 @@ class AppState extends ChangeNotifier {
       storeProvider: () => pluginStore,
       transport: pluginSessionTransport,
       dataDirProvider: () => _dataDir ?? _vault?.directory,
+      hostContext: pluginHostContext,
     );
     _pluginBackgroundScheduler!.start();
   }

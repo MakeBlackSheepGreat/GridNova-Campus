@@ -174,6 +174,22 @@ dart run tool/plugin_sdk.dart help
 - `PluginBackgroundScheduler` 在任务开始时登记 `running`，每个步骤更新进度，成功/失败写入终态；原 `sync.<id>.last/status/error` 继续写入，兼容既有插件与界面读取。`taskRegistry` 可由宿主注入，`onTaskStateChanged` 可供 UI 后续订阅。
 - 本轮未增加全量/轻量双流程路由、失败重试/退避、任务随卸载清理或真实插件 `background.sync` 声明；这些仍归 D-35 后续。新增 `test/plugin_background_tasks_test.dart`，并扩展 `test/plugin_background_scheduler_test.dart` 验证进度、终态和失败错误码。
 
+### 运行时 v2 后台同步档位、退避与卸载清理（2026-12-25 增补）
+
+- `background.sync` contribution 新增可选 `mode`：`light`（默认，轻量同步）与 `full`（全量同步）；`mode` 只在该槽位允许，其他槽位声明直接 `MANIFEST_INVALID`。同一插件同一档位只能声明一项，`background.sync` 必须声明稳定 `id`。插件可用两个贡献分别指向轻量流程与全量流程，两者各自维护 `sync.<id>.last/status/error`。
+- 调度器按 `PluginBackgroundSyncRoute.fromManifest` 构造档位；每个插件每轮只执行一个到期档位，到期档位中轻量优先，避免全量/轻量在同一轮双跑并让全量在下一轮获得执行机会。
+- 失败重试改为指数退避：默认 5 分钟起步、每次翻倍、上限 60 分钟（`retryBaseDelay`/`retryMaxDelay` 可注入）。任务状态新增 `attempts` 与 `nextAttemptAt`，成功时清零；退避到点即重试，未到点按未到期跳过。旧 `tasks.json` 缺少这两个字段时按 0 与空值读取。
+- 每轮调度先按已安装插件集合 `pruneToInstalled` 清理卸载残留任务；`removePlugin` 可按插件整体清理，`clearMemory` 只清进程内缓存并下一轮重新读盘。
+- 新增 `test/plugin_background_routing_test.dart` 7 条（档位路由与轻量优先、卸载残留清理、`mode`/`id` 清单校验、`maxRequests` 清单校验、请求预算与 `FLOW_BUDGET_EXCEEDED`、宿主只读上下文注入、`attempts` 持久化与旧记录兼容），调度器失败用例改为退避语义（+4 分钟不跑、+5 分钟跑、二次失败退避 10 分钟）。
+
+### 运行时 v2 后台请求预算与只读上下文（2026-12-25 增补）
+
+- `background.sync` contribution 新增可选 `maxRequests`（1..32，仅该槽位允许）。缺省按宿主默认 `PluginBackgroundSyncRoute.backgroundDefaultMaxRequests = 8` 执行；插件按自身流程需要显式声明，宿主不再硬编码单一预算。超过预算的流程以 `FLOW_BUDGET_EXCEEDED` 失败，任务终态记录该错误码，不会半途写入部分结果。
+- 预算只约束单轮 HTTP 请求次数，不改变 `permissions.network.request` 的来源白名单、会话隔离或 `16` 请求的页面交互上限（`ExternalPluginPage` 仍用 16）。
+- 后台流程可拿到宿主注入的只读上下文，键与页面 `pluginHostContext` 一致：`activeSemesterId`、`activeSemesterName`、`activeSemesterStartDate`、`activeSemesterTotalWeeks`、`recommendedFull`、`hasSuccessfulSync`、`lastSuccessfulSyncText`、`lastSuccessfulSyncAt`，以及插件会话字段（`authState`/`authenticated`/`needsReauth`/`authPhoneMasked`/`authLastAtText`/`authLastAtIso`）。宿主通过 `PluginBackgroundScheduler(hostContext: ...)` 注入，`AppState.startPluginBackgroundTasks()` 传入 `pluginHostContext`。
+- 未注入或注入回调抛错时流程按无这些变量运行（插件应使用 `default_var` 兜底），宿主不会伪造学期或登录态；上下文不包含 Cookie、令牌、账号或抓取数据，也不写入插件可写 `plugin_storage`。
+- 新增测试：`maxRequests` 清单校验三类非法值、预算不足时 `FLOW_BUDGET_EXCEEDED` 与默认 8、`default_var` 验证注入与未注入两种上下文行为。
+
 ### 运行时 v2 第九切片：data.read 只读课表数据快照（2026-12-23）
 
 - 新增 `PluginCapability.dataRead('data.read')`（不接源）；外部插件 v2 页面声明该权限后，`ExternalPluginPage` 自动把当前课表只读快照绑定到页面数据。

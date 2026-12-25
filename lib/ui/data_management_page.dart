@@ -95,7 +95,7 @@ class DataManagementPage extends StatelessWidget {
                       SettingsTile(
                         icon: Icons.delete_forever_outlined,
                         title: '销毁本地数据',
-                        subtitle: '删除保险库文件，此操作不可撤销',
+                        subtitle: '删除保险库、插件数据与本地密钥，此操作不可撤销',
                         danger: true,
                         onTap: () => _destroy(context, state),
                       ),
@@ -301,7 +301,8 @@ class DataManagementPage extends StatelessWidget {
       builder: (dialogContext) => AlertDialog(
         title: const Text('销毁本地数据？', style: TextStyle(fontSize: 17)),
         content: const Text(
-          '这会删除保险库文件及其备份，所有课表、成绩与账号配置都会消失，无法恢复。',
+          '这会删除保险库及其备份、插件安装与状态、插件登录会话、后台任务记录、'
+          'AI 密钥与聊天记录，无法恢复。',
           style: TextStyle(fontSize: 13, height: 1.6),
         ),
         actions: [
@@ -317,8 +318,13 @@ class DataManagementPage extends StatelessWidget {
       ),
     );
     if (confirmed == true) {
-      await state.destroyVault();
-      if (context.mounted) _toast(context, '本地数据已销毁');
+      final result = await state.destroyVault();
+      if (context.mounted) {
+        _toast(
+          context,
+          result.complete ? '本地数据已销毁' : '部分数据未能清除：${result.failureSummary}',
+        );
+      }
     }
   }
 

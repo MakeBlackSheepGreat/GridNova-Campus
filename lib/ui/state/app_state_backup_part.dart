@@ -146,24 +146,44 @@ extension AppStateBackupPart on AppState {
     }
   }
 
-  Future<void> destroyVault() async {
+  /// 销毁本机全部本地数据。
+  ///
+  /// 除保险库与系统密钥外，还要清掉插件商店/插件状态/插件会话/后台任务/
+  /// Agent 密钥与历史，避免「已销毁」后仍留有可读数据。单项清理失败不会
+  /// 中断其余条目，失败项通过返回值与 [statusMessage] 告知界面。
+  Future<LocalDataWipeResult> destroyVault() async {
     _updateCheckTimer?.cancel();
+    final scheduler = _pluginBackgroundScheduler;
+    scheduler?.stop();
+    scheduler?.taskRegistry.clearMemory();
+    _pluginBackgroundScheduler = null;
     await _vault?.destroy();
     await resetPluginSessionsForVaultChange(this);
     await _counterWrite;
     _openCount = 0;
-    if (_vault != null) {
-      for (final name in ['open_count', 'open_count.tmp']) {
-        final file = File('${_vault!.directory.path}/$name');
-        if (await file.exists()) await file.delete();
-      }
-    }
+
+    final root = _dataDir ?? _vault?.directory;
+    final wipe = root == null
+        ? const LocalDataWipeResult(removed: [], failures: [], absent: [])
+        : await LocalDataWipe.wipe(root);
+
     browsing = BrowsingState();
     await PlatformBridge.cancelReminders();
     _vaultState = VaultState.empty;
     _repository = null;
+    if (_pluginStoreRevisionListener != null) {
+      _pluginStore?.revision.removeListener(_pluginStoreRevisionListener!);
+      _pluginStoreRevisionListener = null;
+    }
+    _pluginStore?.close();
+    _pluginStore = null;
+    _pluginSessionsRestored = false;
+    _pluginSessionStore = null;
+    _pluginSessionMemory.clear();
     await appPlugins.detachStore();
+    _statusMessage = wipe.complete ? null : '本地数据未完全清除：${wipe.failureSummary}';
     notifyStateChanged();
+    return wipe;
   }
 
   void clearStatus() {
