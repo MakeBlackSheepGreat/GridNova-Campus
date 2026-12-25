@@ -88,7 +88,7 @@ void main() {
     expect(links.last.keys.toSet(), {'label', 'url'});
   });
 
-  test('pdfSignalsOnly 关闭时保持原行为，包裹链接原样返回', () async {
+  test('未声明 pdfSignal 时不做 PDF 判定，包裹链接原样返回', () async {
     final links = await _discover({
       'id': 'links',
       'op': 'extract_links',
@@ -103,13 +103,12 @@ void main() {
       '培养方案 PDF',
       '培养方案说明',
       '培养方案新闻',
-      '培养方案外站预览',
     ]);
     expect(
       links.every((link) => link.keys.toSet().contains('unwrapped')),
       isFalse,
     );
-    // 未开解包时，外站只可能出现在预览页参数里；链接自身仍是同源地址。
+    // 查询参数里夹带外站绝对地址的候选按安全规则整条丢弃，即使未开 PDF 判定。
     expect(links.map((link) => Uri.parse(link['url'] as String).host).toSet(), {
       'jw.example',
     });

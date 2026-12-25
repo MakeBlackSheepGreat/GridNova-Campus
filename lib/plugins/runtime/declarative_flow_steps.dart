@@ -424,6 +424,8 @@ class _ExtractStep extends _FlowStep {
     this.path,
     this.pattern,
     this.group = 0,
+    this.optional = false,
+    this.defaultValue,
   });
   final String input;
   final String format;
@@ -433,6 +435,74 @@ class _ExtractStep extends _FlowStep {
   final String? path;
   final String? pattern;
   final int group;
+  final bool optional;
+  final Object? defaultValue;
+}
+
+/// `match_records` 的一条过滤规则：`groupSum` 数值列校验或 `groupNotEmpty`。
+class _RecordRule {
+  const _RecordRule.sum(String this.target, this.parts)
+    : kind = 'groupSum',
+      group = null;
+  const _RecordRule.notEmpty(String this.group)
+    : kind = 'groupNotEmpty',
+      target = null,
+      parts = const [];
+
+  final String kind;
+  final String? target;
+  final List<String> parts;
+  final String? group;
+}
+
+/// `match_records` 的单条 flag 条件；正则以源码形式保留，供隔离区重建。
+class _RecordCondition {
+  const _RecordCondition({required this.kind, this.group, this.patternSource});
+
+  final String kind;
+  final String? group;
+  final String? patternSource;
+}
+
+/// `match_records` 的一条 flag：`all` 全真或 `any` 任一为真。
+class _RecordFlag {
+  const _RecordFlag({required this.requireAll, required this.conditions});
+  final bool requireAll;
+  final List<_RecordCondition> conditions;
+}
+
+class _MatchRecordsStep extends _FlowStep {
+  const _MatchRecordsStep(
+    super.id, {
+    required this.input,
+    required this.itemPath,
+    required this.patternSource,
+    required this.groupNames,
+    required this.requireItemMatchesSource,
+    required this.rules,
+    required this.flags,
+    required this.dedupeBy,
+    required this.max,
+    required this.maxMillis,
+    required this.multiLine,
+    required this.caseSensitive,
+    required this.allowEmpty,
+    required this.saveAs,
+  });
+  final String input;
+  final String? itemPath;
+  final String patternSource;
+  final List<String> groupNames;
+  final String? requireItemMatchesSource;
+  final List<_RecordRule> rules;
+  final Map<String, _RecordFlag> flags;
+  final List<String> dedupeBy;
+  final int max;
+  final int maxMillis;
+  final bool multiLine;
+  final bool caseSensitive;
+  final bool allowEmpty;
+  final String saveAs;
 }
 
 class _CryptoStep extends _FlowStep {
@@ -546,26 +616,62 @@ class _AppendListStep extends _FlowStep {
 
 class _ExtractLinksStep extends _FlowStep {
   const _ExtractLinksStep(
-    super.id,
-    this.input,
-    this.baseUrl,
-    this.selector,
-    this.includeTextAny,
-    this.excludeUrlContains,
-    this.max,
-    this.unwrapQueryParam,
-    this.pdfSignalsOnly,
-    this.saveAs,
-  );
+    super.id, {
+    required this.input,
+    required this.baseUrl,
+    required this.selector,
+    required this.sources,
+    required this.labelFields,
+    required this.includeTextAny,
+    required this.matchAny,
+    required this.labelPattern,
+    required this.excludeTextAny,
+    required this.excludeUrlContains,
+    required this.max,
+    required this.unwrapQueryParam,
+    required this.pdfSignal,
+    required this.excludeExtensions,
+    required this.downloadMarkers,
+    required this.majorFilter,
+    required this.saveAs,
+  });
   final String input;
   final String baseUrl;
-  final String selector;
+  final String? selector;
+  final List<String> sources;
+  final List<String> labelFields;
   final List<String> includeTextAny;
+  final List<String> matchAny;
+  final RegExp? labelPattern;
+  final List<String> excludeTextAny;
   final List<String> excludeUrlContains;
   final int max;
   final String? unwrapQueryParam;
-  final bool pdfSignalsOnly;
+  final String pdfSignal;
+  final List<String> excludeExtensions;
+  final List<String> downloadMarkers;
+  final _MajorFilterSpec? majorFilter;
   final String saveAs;
+}
+
+/// `extract_links.majorFilter` 的声明式参数：宿主只提供机制，词表全部由插件给出。
+class _MajorFilterSpec {
+  const _MajorFilterSpec({
+    required this.major,
+    required this.majorSuffix,
+    required this.planKeywords,
+    required this.notMajorTokens,
+    required this.orgSuffixes,
+    required this.stripSuffixes,
+    required this.stripPrefixes,
+  });
+  final String major;
+  final String? majorSuffix;
+  final List<String> planKeywords;
+  final List<String> notMajorTokens;
+  final List<String> orgSuffixes;
+  final List<String> stripSuffixes;
+  final List<String> stripPrefixes;
 }
 
 class _FetchUrlsStep extends _FlowStep {
@@ -983,6 +1089,184 @@ List<String> _stringList(
     out.add(item);
   }
   return List.unmodifiable(out);
+}
+
+List<String> _tokenList(
+  Object? raw,
+  String path, {
+  required Iterable<String> allowed,
+  required int maxItems,
+}) {
+  if (raw == null) return const [];
+  final values = _stringList(raw, path, maxItems: maxItems, maxLength: 24);
+  for (final value in values) {
+    if (!allowed.contains(value)) {
+      throw PluginFailure('FLOW_INVALID', '$path 含不支持取值：$value');
+    }
+  }
+  if (values.toSet().length != values.length) {
+    throw PluginFailure('FLOW_INVALID', '$path 含重复取值');
+  }
+  return values;
+}
+
+List<String> _extensionList(Object? raw, String path) {
+  final values = _stringList(raw, path, maxItems: 32, maxLength: 8);
+  for (final value in values) {
+    if (!RegExp(r'^[a-z0-9]{1,6}$').hasMatch(value)) {
+      throw PluginFailure('FLOW_INVALID', '$path 项须为小写扩展名');
+    }
+  }
+  return values;
+}
+
+RegExp _compileFlowRegex(
+  String source,
+  String path, {
+  required int maxLength,
+  required bool multiLine,
+  required bool caseSensitive,
+}) {
+  if (source.isEmpty || source.length > maxLength) {
+    throw PluginFailure('FLOW_INVALID', '$path 无效');
+  }
+  try {
+    return RegExp(source, multiLine: multiLine, caseSensitive: caseSensitive);
+  } on FormatException {
+    throw PluginFailure('FLOW_INVALID', '$path 正则无效');
+  }
+}
+
+/// 按声明顺序取出命名组名，供 `match_records` 稳定字段顺序使用。
+List<String> _recordGroupNames(String pattern) {
+  final names = <String>[];
+  for (final match in RegExp(
+    r'\(\?<([a-zA-Z][a-zA-Z0-9_]*)>',
+  ).allMatches(pattern)) {
+    final name = match.group(1)!;
+    if (!names.contains(name)) names.add(name);
+  }
+  return names;
+}
+
+_RecordCondition _recordCondition(
+  Object? raw, {
+  required List<String> groups,
+  required bool multiLine,
+  required bool caseSensitive,
+}) {
+  const path = 'match_records.flags';
+  final condition = _requireObject(raw, path);
+  _flowKeys(condition, const {
+    'itemMatches',
+    'groupNotEmpty',
+    'groupMatches',
+  }, path);
+  if (condition.length != 1) {
+    throw const PluginFailure('FLOW_INVALID', 'match_records.flags 条件须且只能声明一种');
+  }
+  if (condition.containsKey('itemMatches')) {
+    final source = _str(condition, 'itemMatches').trim();
+    _compileFlowRegex(
+      source,
+      '$path.itemMatches',
+      maxLength: 256,
+      multiLine: multiLine,
+      caseSensitive: caseSensitive,
+    );
+    return _RecordCondition(kind: 'itemMatches', patternSource: source);
+  }
+  if (condition.containsKey('groupNotEmpty')) {
+    final group = _str(condition, 'groupNotEmpty');
+    if (!groups.contains(group)) {
+      throw PluginFailure('FLOW_INVALID', '$path 引用了未知命名组：$group');
+    }
+    return _RecordCondition(kind: 'groupNotEmpty', group: group);
+  }
+  final rawMatch = _requireObject(
+    condition['groupMatches'],
+    '$path.groupMatches',
+  );
+  _flowKeys(rawMatch, const {'group', 'pattern'}, '$path.groupMatches');
+  final group = _str(rawMatch, 'group');
+  if (!groups.contains(group)) {
+    throw PluginFailure('FLOW_INVALID', '$path 引用了未知命名组：$group');
+  }
+  final source = _str(rawMatch, 'pattern').trim();
+  _compileFlowRegex(
+    source,
+    '$path.groupMatches.pattern',
+    maxLength: 256,
+    multiLine: multiLine,
+    caseSensitive: caseSensitive,
+  );
+  return _RecordCondition(
+    kind: 'groupMatches',
+    group: group,
+    patternSource: source,
+  );
+}
+
+_MajorFilterSpec? _majorFilterSpec(Object? raw) {
+  if (raw == null) return null;
+  const path = 'extract_links.majorFilter';
+  final object = _requireObject(raw, path);
+  _flowKeys(object, const {
+    'major',
+    'majorSuffix',
+    'planKeywords',
+    'notMajorTokens',
+    'orgSuffixes',
+    'stripSuffixes',
+    'stripPrefixes',
+  }, path);
+  final major = _str(object, 'major');
+  if (major.length > 64) {
+    throw PluginFailure('FLOW_INVALID', '$path.major 过长');
+  }
+  _validateTemplateString(major, '$path.major');
+  String? majorSuffix;
+  if (object['majorSuffix'] != null) {
+    final value = object['majorSuffix'];
+    if (value is! String || value.isEmpty || value.length > 8) {
+      throw PluginFailure('FLOW_INVALID', '$path.majorSuffix 无效');
+    }
+    majorSuffix = value;
+  }
+  return _MajorFilterSpec(
+    major: major,
+    majorSuffix: majorSuffix,
+    planKeywords: _stringList(
+      object['planKeywords'],
+      '$path.planKeywords',
+      maxItems: 8,
+      maxLength: 16,
+    ),
+    notMajorTokens: _stringList(
+      object['notMajorTokens'],
+      '$path.notMajorTokens',
+      maxItems: 128,
+      maxLength: 24,
+    ),
+    orgSuffixes: _stringList(
+      object['orgSuffixes'],
+      '$path.orgSuffixes',
+      maxItems: 16,
+      maxLength: 12,
+    ),
+    stripSuffixes: _stringList(
+      object['stripSuffixes'],
+      '$path.stripSuffixes',
+      maxItems: 64,
+      maxLength: 24,
+    ),
+    stripPrefixes: _stringList(
+      object['stripPrefixes'],
+      '$path.stripPrefixes',
+      maxItems: 64,
+      maxLength: 24,
+    ),
+  );
 }
 
 Map<String, String> _parseHeaders(Object? raw, String path) {

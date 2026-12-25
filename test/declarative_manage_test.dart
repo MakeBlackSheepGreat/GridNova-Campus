@@ -339,7 +339,12 @@ void main() {
     await tester.pumpWidget(app(UniqueKey()));
     await tester.pump(const Duration(milliseconds: 80));
     expect(find.text('A 区块'), findsOneWidget);
-    await tester.tap(find.text('管理综合页'));
+    final appBarManageText = find.descendant(
+      of: find.byType(AppBar),
+      matching: find.text('管理'),
+    );
+    expect(appBarManageText, findsOneWidget);
+    await tester.tap(appBarManageText);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('固定').at(1));
     await tester.pump();
@@ -362,6 +367,17 @@ void main() {
     expect(find.text('A 区块'), findsNothing);
     expect(find.text('B 区块'), findsOneWidget);
     expect(find.text('C 区块'), findsOneWidget);
+    tester.view.physicalSize = const Size(360, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pump();
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byTooltip('管理综合页'),
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 }

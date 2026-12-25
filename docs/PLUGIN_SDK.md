@@ -538,15 +538,19 @@ dart run tool/plugin_sdk.dart help
 - 测试：`test/io_session_redirect_policy_test.dart` 6 条，用真实回环 HTTP 覆盖默认 8 跳与 `Accept`、303 改 GET 清体、307 保留方法与体、9 次请求后稳定失败、同源保留/跨源清除 `Authorization`、跨跳 Cookie 生效。
 - `request` 新增可选 `redirectMethodPolicy`：`browser`（默认，301/302/303 的 POST 改 GET 并清空请求体）或 `strict`（对齐 v5.1.1：只有 303 改 GET，301/302/307/308 保留方法与请求体）。其他取值解析期 `FLOW_INVALID`；该策略经 `HostBroker` 透传到 `TransportRequest.redirectMethodPolicy`，由宿主传输决定改写信道，v1 流程仍不接受该字段。
 
-### 宿主 HTTP 响应字符集识别（2026-12-26，S-51）
+### 宿主 HTTP 响应字符集识别与中文解码（2026-12-26，S-51）
 
-- 新增 `lib/plugins/runtime/http_charset.dart`，只依赖 `dart:convert`：
+- `lib/plugins/runtime/http_charset.dart`：
   - `charsetFromContentType`：从 `Content-Type` 提取 `charset=`（支持引号与大小写混合）。
   - `charsetFromHtmlMeta`：在响应前 4 KiB 内识别 `<meta charset=…>` 与 `<meta http-equiv="Content-Type" content="…charset=…">` 两种声明。
-  - `decodeHttpBody`：按「响应头 → meta → UTF-8」确定字符集；UTF-8 严格解码失败时改用宽松解码并标记 `lossy`；未知字符集按 UTF-8 尝试。
-- GBK/GB2312/GB18030/CP936/Big5 等编码不引入第三方解码依赖：识别到后明确抛 `GBK_ENGINE_UNAVAILABLE`（消息带声明字符集），不返回静默乱码。宿主当前没有可用的纯 Dart GBK 解码器，`pubspec.yaml` 也未引入相关包；后续若要真正解码，需要先评估并固定一个可维护的实现。
-- `IoSessionNetworkTransport` 的响应 `body` 改用该解码器：UTF-8 页面行为不变，GBK 页面由「乱码」变为稳定错误码，插件可据此提示或改用字节通道。
-- 测试：`test/http_charset_test.dart` 11 条（头部/meta 识别、4 KiB 边界、严格与宽松解码、四类 GBK 声明、未知字符集回退、传输层 UTF-8 正常与两种 GBK 失败）。
+  - `decodeHttpBody`：按「响应头 → meta → UTF-8」确定字符集；声明字符集优先于正文 meta，未知字符集仍按 UTF-8 尝试。
+- 中文响应使用 `chinese_codec ^0.1.4`（MIT，纯 Dart，无原生依赖或 FFI）：
+  - `GBK` / `GB2312` / `CP936` / `MS936` 按 GBK 解码。
+  - `GB18030` 支持 1/2/4 字节形式与补充平面，映射采用 GB 18030—2022。
+  - `Big5` / `CP950` 按 Big5（CP950）解码；`Big5HK` / `Big5-HKSCS` 标签按 Big5-HKSCS 解码。
+- 每个声明先用对应编码严格解码；遇坏字节时改用同编码宽松解码，把无法解释的字节替换为 U+FFFD 并设置 `HttpDecodedBody.lossy = true`。不再返回未标记的乱码，也不再抛 `GBK_ENGINE_UNAVAILABLE`。
+- `IoSessionNetworkTransport` 的响应 `body` 继续使用该解码器；HTTP 请求头、重定向、Cookie、大小上限与授权策略不变。
+- 测试：`test/http_charset_test.dart` 18 条，覆盖头部/meta 识别与 4 KiB 边界、UTF-8 严格与宽松解码、GBK 及 GB2312/CP936/MS936 别名、GB18030 四字节补充平面、Big5/CP950 与 Big5-HKSCS 标签、三类非法字节的替换与 `lossy` 标记、未知字符集回退，以及真实回环传输层的 UTF-8/GBK/meta GBK/GB18030/Big5 响应。测试只使用合成 HTTP 响应，不接触真实账号或页面数据。
 
 ### 通用 PDF 文本提取 `pdf_text`（2026-12-26，D-37 底座）
 
@@ -562,6 +566,38 @@ dart run tool/plugin_sdk.dart help
 - **典型接线**：`extract_links`（找附件链接）→ `request`（`responseType: "base64"`，`saveAs: "pdfBase64"`）→ `pdf_text`（`input: "pdfBase64"`）→ `extract`（`format: "json"`, `path: "text"`）→ `extract`（`format: "regex"`）或 `map_records`（`items: "pages"`）→ `emit`。解析结果的缓存不放在宿主：插件用 `storage_write` 保存已提取文本或课程行，宿主不跨插件共享解析结果。
 - **回归**：`test/pdf_text_runtime_test.dart` 12 条，用 `test/support/synthetic_pdf_builder.dart` 现场生成合成 PDF（纯 ASCII 测试文本），覆盖真实 PDFium 抽取、页数与字符预算截断、base64 折行输入、空/非 PDF/超限输入、扫描版 `PDF_TEXT_EMPTY`、损坏 PDF 的 `PDF_PARSE_FAILED`、单页抛错的 `error`/`failedPages` 与全页失败、解析次数预算、v1 拒绝与解析期字段校验、`PdfrxEntryFunctions` 初始化失败的 `PDF_ENGINE_UNAVAILABLE`，以及 S-50 语义的下载路径（`Accept` 头透传、`saveStatusAs`、404 的 `FLOW_HTTP_STATUS`、超限 `FLOW_RESPONSE_TOO_LARGE`）。
 
+### 文本记录运算符 `match_records` 与 `extract.optional`（2026-12-26，C-47/C-48 底座）
+
+- **问题**：`pdf_text` 只给分页纯文本。把「一份文档的几十上百行」还原成多条记录需要「命名组正则批量出条 + 按页门控 + 数值列校验 + 去重」，`extract` 只取首个匹配的单个分组，`map_records` 只能处理已有 JSON 数组，`parse_table*` 只吃 HTML 表格，因此这一段此前无通用能力可用。
+- **`match_records` 声明形如**：
+  ```json
+  {"id":"planRecords","op":"match_records","input":"planPdfPages",
+   "pattern":"(?<code>[A-Z]{2,4}\\d{5,7})(?<name>[^\\n]{0,360}?)(?<credit>[0-9]{1,2}(?:\\.[0-9]{1,2})?)\\s+(?<hours>[0-9]{1,3})\\s+(?<theory>[0-9]{1,3})\\s+(?<practice>[0-9]{1,3})\\s+(?<semester>1[0-2]|[1-9])(?:[ \\t]*(?<degree>★|√|是))?[ \\t]*(?:\\n|$)",
+   "requireItemMatches":"学位课",
+   "where":[{"groupSum":{"target":"hours","parts":["theory","practice"]}}],
+   "flags":{"isDegree":{"all":[{"itemMatches":"学位课"},{"groupNotEmpty":"degree"}]}},
+   "dedupeBy":["code","semester","name"],"max":400,"allowEmpty":false,
+   "saveAs":"planRecords"}
+  ```
+- **参数**：
+  - `input`：变量名。文本或数组；数组元素可以是文本，也可以是对象（默认取 `text`，可用 `itemPath` 指向别的字段，点号分隔）。对象元素 `ok:false`、`error` 非空或取不到非空文本时跳过；文本元素为空/全空白时跳过。
+  - `pattern`：必填，≤1024 字符，必须含 ≥1 个命名组（≤16 个）。**逐个元素独立 `allMatches`**，绝不把多个元素拼成一段——按页匹配只能靠这条保证。
+  - `multiLine`（默认 `false`）、`caseSensitive`（默认 `true`）：作用于本步骤全部正则。默认 `false` 时 `$` 只在元素文本末尾匹配，行级模式请写成 `(?:\n|$)` 或显式开启 `multiLine`。
+  - `requireItemMatches`：可选正则（≤256）。给出时每条记录追加 `_itemMatched`（该元素整段文本是否命中），用于审计页级门控；与 `flags.itemMatches` 相互独立。
+  - `where`：可选 1..4 条，全部成立才保留该记录：`{"groupSum":{"target":"组名","parts":["组名",…]}}`（数值列求和，任一列不是数值即丢弃）或 `{"groupNotEmpty":"组名"}`（该组去空白后为空即丢弃，用于丢掉页眉页脚误命中）。每条 `where` 只能声明一种条件。
+  - `flags`：可选 1..4 项。每项 `{"all"|"any":[条件 ≤3]}`，条件三种：`{"itemMatches":"正则"}`（当前元素文本）、`{"groupNotEmpty":"组名"}`、`{"groupMatches":{"group":"组名","pattern":"正则"}}`。产出布尔字段；字段名不得以下划线开头，也不得与命名组重名。
+  - `dedupeBy`：可选 ≤4 个命名组名，按「去首尾空白的组值」拼键，先到先留；去重在 `flags` 之后、`max` 之前。
+  - `max`：1..2000，默认 200，是**去重后**的条数上限，超出报 `FLOW_MAP_INVALID`。
+  - `maxMillis`：50..10000，默认 2000。匹配在独立 isolate 运行，超时即 kill 并报 `FLOW_RECORDS_TIMEOUT`，避免不受信任正则在宿主主 isolate 上卡死。
+  - `allowEmpty`：默认 `true`；为 `false` 且 0 条记录时报 `FLOW_RECORDS_EMPTY`（对应「未识别到课程表」这类必须失败的链路）。
+- **输出**：`List<Map<String,Object?>>`。每条记录含全部命名组（未参与匹配为 `null`，不是空串）+ 每个 flag 的布尔值 + `_item`（元素在**输入里的原始下标**，跳过空元素不压缩；文本输入恒为 0）；声明了 `requireItemMatches` 时另有 `_itemMatched`。数值/布尔收敛交给 `map_records` 的 `type: int/double/bool` 与 `default`，宿主不推断单位。
+- **限额与错误**：元素 ≤256、总字符 ≤1 MiB、单元素 ≤64 KiB、扫描匹配数 ≤20000（`FLOW_INPUT_INVALID`）；正则/组名/条件/取值非法为解析期 `FLOW_INVALID`。正则本身不做静态白名单，运行时间由 `maxMillis` 兜底，请避免嵌套量词。
+- **`extract.optional`**：`{"op":"extract","format":"regex","pattern":"(20\\d{2})\\s*版","group":1,"optional":true,"default":"","saveAs":"planPdfVersion"}`。未命中或捕获组为空时写 `default`（缺省 `""`），不再抛 `FLOW_EXTRACT_NOT_FOUND`；`optional` 只对 `format: regex` 开放，`default` 必须与 `optional: true` 同时出现且为标量，否则解析期 `FLOW_INVALID`。未声明 `optional` 时行为与之前完全一致。
+- **典型接线**（培养方案 PDF → 课程记录）：`pdf_text`（分页文本）→ `match_records`（命名组出条 + `where.groupSum` 校验总学时 + `flags.isDegree` 做页级学位课门控 + `dedupeBy`）→ `filter_list`（`field:"hasChineseName", equals:true` 丢掉无中文名的行）→ `map_records`（转 `credit/hours/semester` 数值与 `isDegree` 布尔）→ `emit`。方案版本这类可选字段用 `extract.optional`。
+- **轨迹**：只记录 `records` 条数，不记录文本、正则匹配内容或 URL。
+- **宿主协议**：这两项能力随宿主协议 `1.2.0` 提供（见 `lib/plugins/runtime/host_version.dart`）。依赖它们的插件把 `hostRange` 写成 `>=1.2.0 <2.0.0`；不用它们的旧插件（含 `>=1.1.0`、`>=1.0.0 <2.0.0`）安装与运行行为不变。
+- **回归**：`test/match_records_runtime_test.dart` 14 条，用合成 3 页培养方案文本覆盖「按页匹配 + 数值校验 + 去重 + 页级学位课门控」的完整向量、`filter_list` 拼接后的 4 条合同记录、`_item` 原始下标与 `itemPath`、`where.groupNotEmpty`/`groupSum`、`dedupeBy`、`multiLine` 两态、`max`/`allowEmpty`、不受信任正则超时、`extract.optional` 三种取值与非法组合、以及 20 组解析期非法参数。
+
 ### 附件链接发现：`extract_links` 解包与 PDF 信号过滤（2026-12-26）
 
 - **新增可选参数**（均不影响既有流程与输出形状）：
@@ -571,6 +607,24 @@ dart run tool/plugin_sdk.dart help
 - **典型用法**：`extract_links`（`includeTextAny: ["培养方案","培养计划"]`、`unwrapQueryParam: "file"`、`pdfSignalsOnly: true`）→ `fetch_urls`/`request`（`Accept: application/pdf`、`responseType: base64`）→ `pdf_text`。宿主不内置任何校本字段或文案，匹配词与参数名全部由插件声明。
 - **轨迹**：仍只记录 `links` 数量，不记录 URL、预览页参数或正文。
 - **回归**：`test/plan_link_discovery_flow_test.dart` 4 条，用合成培养方案页 HTML 覆盖解包预览页包裹、office 表格与外站/新闻/脚本链接排除、重复链接去重、未开新参数时的原行为、跨源与非 HTTPS 与 userInfo 解包目标丢弃、非法参数解析期 `FLOW_INVALID`；`test/declarative_flow_v2_batch_test.dart` 的 `extract_links` 精确输出断言继续通过。
+
+### 链接发现与过滤：`extract_links` 对齐 v5.1.1 语义（C-49 ~ C-55，2026-12-26）
+
+- **新增可选参数**（未声明时行为与上一节一致，`max` 仍为 1..16、默认 8，输出仍为 `{label,url}`）：
+  - `sources`：来源元素数组，取值 `a`、`area`、`iframe`、`frame`、`embed`、`object`、`objectParam`（1..7 项，不可重复）。`a`/`area` 读 `href`、`iframe`/`frame`/`embed` 读 `src`、`object` 读 `data`；`objectParam` 只认「父 `<object>` 没有非空 `data`、`name` 为 src/data/movie/url/file/href」的 `<param value>`，且该候选的标签与 PDF 信号取自所属 `<object>`。与 `selector` 互斥，两者同时声明为解析期 `FLOW_INVALID`；都不声明时等价于 `a[href]`。
+  - `labelFields`：标签文字来源数组，取值 `text`、`title`、`ariaLabel`、`alt`、`download`、`descendants`（默认 `["text"]`；`descendants` 采集子元素 `img[alt]` 与任意子元素 `title`）。按声明顺序用空格拼接，拼接后为空串的候选被丢弃。
+  - `matchAny`：正向词表（1..16 项），在「标签 + URL 路径 + 查询键与值」拼成的文本上匹配，匹配前折叠全角字符、去掉空白并转小写。用于 `培养方案`/`plan` 这类方案语义由插件自己声明。
+  - `labelPattern`：紧凑标签正则（≤256 字符，匹配对象与 `matchAny` 相同口径的标签）。用于「详情页链接」这类整体形态匹配，例如 `^(?:查看|我的|个人|专业|学生|本科|人才)*(?:培养方案|培养计划)(?:查看|查询|详情|预览)?$`。
+  - `excludeTextAny`：负向词表（1..16 项），只检查「标签 + 文件名类文本」（最后一段路径 + `name/file/title/attach/doc/path` 类查询参数，或含 `.pdf` 的参数值），避免把栏目标题误当成附件标题。
+  - `pdfSignal`：`off`（默认）/`require`/`requireOrDownload`/`exclude`。`require` 只保留带 PDF 信号的候选（元素 `type` 含 `pdf`、路径 `.pdf`、查询值解码后含 `.pdf`、标签含 `.pdf`），明确指向非 PDF 扩展名的候选一律排除；`requireOrDownload` 在无 PDF 信号时接受下载入口（`download` 属性，或路径/查询/标签命中下载标记，或标签含 `.pdf`），但明确非 PDF 扩展名仍然排除；`exclude` 丢弃带 PDF 信号或已指向非 PDF 附件扩展名的候选，用于「发现详情页而不是附件」。`pdfSignalsOnly: true` 等价于 `pdfSignal: "require"`，两者同时声明为解析期 `FLOW_INVALID`。
+  - `excludeExtensions`：在内置通用非 PDF 扩展名（office/压缩包/图片/音视频/可执行等）之外追加扩展名，1..32 项、小写字母数字（≤6 字符）。
+  - `downloadMarkers`：在内置通用下载标记（download/downfile/filedown/getfile/attachment/attach/fujian/xiaza/下载/附件）之外追加标记，1..16 项（≤16 字符）。
+  - `majorFilter`：专业过滤子对象，字段 `major`（必填，1..64 字符，支持 `{{变量}}` 模板）、`majorSuffix`（如 `专业`，缺省不启用后缀规则）、`planKeywords`、`notMajorTokens`、`orgSuffixes`、`stripSuffixes`、`stripPrefixes`。组合文本命中专业变体（原文、去括号后缀、去 `majorSuffix`，归一化去空白与标点）即保留；否则按「…`majorSuffix`」后缀、「`planKeywords` 前的专业名」、纯专业名 token、路径片段与查询值 token 判为其他专业。未在 `notMajorTokens` 里声明的通用词、未在 `orgSuffixes` 里声明的机构后缀都不会被特殊处理，`major` 解析为空（如变量为空）时不启用过滤。宿主只提供机制，不内置任何中文/校本词表。
+- **安全规则（始终生效，不受上面参数影响）**：`<base href>` 仅在可解析为同源安全 http(s) 且无 userInfo 时参与相对地址解析；含控制字符或反斜杠的地址直接丢弃；查询参数里如果出现绝对地址或 `//` 开头的值，该值必须以同源 http(s) 解析且无 userInfo，否则整条候选丢弃；候选自身必须是 `baseUrl` 同源（协议、主机、端口一致）、无 userInfo 的 http(s) 地址，输出前去掉 fragment。`baseUrl` 必须是宿主可请求的 HTTPS 页面地址。
+- **去重**：按 URL 与标签文字双重去重，保持文档顺序；标签去重是宿主既有行为（v5.1.1 只按 URL 去重），本轮保留以免改变既有插件结果。
+- **轨迹与边界**：`extract_links` 仍不发起网络请求，trace 只记条目数，不记 URL、预览页参数或正文；候选数受文档顺序与 `max` 约束。
+- **典型用法**：附件发现 `{"op":"extract_links","sources":["a","area","iframe","frame","embed","object","objectParam"],"labelFields":["text","title","ariaLabel","alt"],"matchAny":["培养方案","培养计划","curriculum"],"excludeTextAny":["通知","公告","成绩","notice"],"pdfSignal":"requireOrDownload","unwrapQueryParam":"file","majorFilter":{"major":"{{major}}","majorSuffix":"专业","planKeywords":["培养方案","培养计划"],"notMajorTokens":["本科","全日制","全校","各专业","下载","查看"],"orgSuffixes":["学院","学部","系","中心"],"stripSuffixes":["培养方案","培养计划","专业","年级","级","版","下载","查看"],"stripPrefixes":["查看","点击","下载","全校","各专业"]}}`；详情页发现则用 `"pdfSignal":"exclude"` 配 `labelPattern`。
+- **回归**：`test/extract_links_runtime_test.dart` 19 条合成夹具，覆盖 7 类来源与文档顺序、`frame`、默认 `a[href]`、安全/带反斜杠/跨源 `<base>`、控制字符与 userInfo、标签聚合 6 类来源、PDF 四类信号与非 PDF 扩展名、`requireOrDownload` 下载入口、`exclude` 详情页发现、`matchAny` 折叠与 `excludeTextAny` 负向、专业保留/排除/空变量与 10 组解析期非法取值；`test/plan_link_discovery_flow_test.dart` 4 条（其中「未声明 pdfSignal」用例的断言按新的嵌套参数安全规则更新：参数里夹带外站绝对地址的包裹链接整条丢弃）、`test/declarative_flow_v2*` 与 `test/plan_pdf_flow_recipe_test.dart` 继续通过。
 
 ### 发现型链接的请求入口：`request.urlVar`（2026-12-26）
 

@@ -7,4 +7,8 @@
 /// 1.1.0（2026-12-26）新增：`when.varNotEquals` 条件取反、`parse_table_grid`
 /// 表格网格解析、`pdf_text` PDF 文本抽取。插件若要依赖这些能力，`hostRange`
 /// 下限应写 `>=1.1.0`；未使用它们的旧插件 `>=1.0.0 <2.0.0` 仍可安装运行。
-const String kHostProtocolVersion = '1.1.0';
+///
+/// 1.2.0（2026-12-26）新增：`match_records` 文本分条匹配（按元素/页独立匹配、
+/// 数值列校验、去重、页级标志）与 `extract.optional` 可选匹配。插件若要依赖
+/// 这两项能力，`hostRange` 下限应写 `>=1.2.0`；未使用它们的旧插件不受影响。
+const String kHostProtocolVersion = '1.2.0';

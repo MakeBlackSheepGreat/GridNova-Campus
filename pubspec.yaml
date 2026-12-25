@@ -14,6 +14,8 @@ dependencies:
   cupertino_icons: ^1.0.8
   # 网络：纯 Dart http，四端（含鸿蒙 OHOS Flutter 分支）一致
   http: ^1.5.0
+  # 宿主 HTTP 中文响应解码：GBK / GB18030 / Big5，纯 Dart 无原生依赖
+  chinese_codec: ^0.1.4
   # HTML/JSON 解析（教务系统普遍返回 HTML 表格）
   html: ^0.15.6
   # 日期/周次格式化

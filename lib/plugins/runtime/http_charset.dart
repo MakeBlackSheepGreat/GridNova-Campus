@@ -1,27 +1,16 @@
 /// 宿主 HTTP 响应的字符集识别与解码。
 ///
-/// 只依赖 `dart:convert`：UTF-8 走标准解码，GBK/Big5 等编码在宿主未内置解码器时
-/// 明确报 `GBK_ENGINE_UNAVAILABLE`，不做静默乱码；其余未知编码回退 UTF-8 宽松解码。
+/// Unicode 走 `dart:convert`，GBK / GB18030 / Big5 走纯 Dart 中文编解码器；
+/// 严格解码失败后按同字符集宽松解码并标记 `lossy`，不返回未标记的乱码。
 library;
 
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'plugin_manifest.dart';
+import 'package:chinese_codec/chinese_codec.dart' as chinese;
 
 /// meta 嗅探窗口：只读响应前 4 KiB，与 v5.1.1 一致。
 const int kCharsetSniffBytes = 4096;
-
-const Set<String> _gbkCharsets = {
-  'gbk',
-  'gb2312',
-  'gb18030',
-  'cp936',
-  'ms936',
-  'big5',
-  'big5hk',
-  'cp950',
-};
 
 /// 从 `Content-Type` 头提取字符集，已归一为小写。
 String? charsetFromContentType(String? contentType) {
@@ -78,6 +67,46 @@ class HttpDecodedBody {
 String _normalizeCharset(String charset) =>
     charset.toLowerCase().replaceAll('-', '').replaceAll('_', '');
 
+String _canonicalCharset(String normalized) =>
+    normalized == 'utf8' ? 'utf-8' : normalized;
+
+String _decodeWithCharset(
+  Uint8List bytes,
+  String charset, {
+  required bool lenient,
+}) {
+  switch (charset) {
+    case 'gbk':
+    case 'gb2312':
+    case 'cp936':
+    case 'ms936':
+      return (lenient
+              ? const chinese.GbkCodec(allowInvalid: true)
+              : chinese.gbk)
+          .decode(bytes);
+    case 'gb18030':
+      return (lenient
+              ? const chinese.Gb18030Codec(allowInvalid: true)
+              : chinese.gb18030)
+          .decode(bytes);
+    case 'big5':
+    case 'cp950':
+      return (lenient
+              ? const chinese.Big5Codec(allowInvalid: true)
+              : chinese.big5)
+          .decode(bytes);
+    case 'big5hk':
+    case 'big5hkscs':
+    case 'hkscs':
+      return (lenient
+              ? const chinese.Big5HkscsCodec(allowInvalid: true)
+              : chinese.big5hkscs)
+          .decode(bytes);
+    default:
+      return utf8.decode(bytes, allowMalformed: lenient);
+  }
+}
+
 /// 解码响应体：头优先、其次前 4 KiB meta、最后按 UTF-8。
 HttpDecodedBody decodeHttpBody(
   Uint8List bytes, {
@@ -89,24 +118,16 @@ HttpDecodedBody decodeHttpBody(
       (sniffMeta ? charsetFromHtmlMeta(bytes) : null) ??
       'utf-8';
   final normalized = _normalizeCharset(declared);
-  if (_gbkCharsets.contains(normalized)) {
-    throw PluginFailure(
-      'GBK_ENGINE_UNAVAILABLE',
-      '当前宿主未内置 $declared 解码器，无法按声明字符集解码响应',
-    );
-  }
   try {
     return HttpDecodedBody(
-      text: utf8.decode(bytes),
-      charset: normalized == 'utf8' || normalized == 'utf-8'
-          ? 'utf-8'
-          : normalized,
+      text: _decodeWithCharset(bytes, normalized, lenient: false),
+      charset: _canonicalCharset(normalized),
       lossy: false,
     );
   } on FormatException {
     return HttpDecodedBody(
-      text: utf8.decode(bytes, allowMalformed: true),
-      charset: normalized,
+      text: _decodeWithCharset(bytes, normalized, lenient: true),
+      charset: _canonicalCharset(normalized),
       lossy: true,
     );
   }

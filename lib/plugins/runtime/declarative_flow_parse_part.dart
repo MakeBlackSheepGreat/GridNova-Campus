@@ -447,6 +447,240 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         rawItemsMissingAsEmpty,
         rawSkipNonMapItems,
       );
+    case 'match_records':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'itemPath',
+        'pattern',
+        'multiLine',
+        'caseSensitive',
+        'requireItemMatches',
+        'where',
+        'flags',
+        'dedupeBy',
+        'max',
+        'maxMillis',
+        'allowEmpty',
+        'saveAs',
+      }, 'match_records');
+      final inputName = _variableName(json, 'input', 'match_records');
+      final saveName = _variableName(json, 'saveAs', 'match_records');
+      String? itemPath;
+      if (json['itemPath'] != null) {
+        final rawItemPath = json['itemPath'];
+        if (rawItemPath is! String ||
+            rawItemPath.isEmpty ||
+            rawItemPath.length > 512 ||
+            !RegExp(
+              r'^[A-Za-z0-9_$-]+(\.[A-Za-z0-9_$-]+)*$',
+            ).hasMatch(rawItemPath)) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'match_records.itemPath 无效',
+          );
+        }
+        itemPath = rawItemPath;
+      }
+      bool boolOption(String key, bool fallback) {
+        final raw = json[key];
+        if (raw == null) return fallback;
+        if (raw is! bool) {
+          throw PluginFailure('FLOW_INVALID', 'match_records.$key 须为布尔值');
+        }
+        return raw;
+      }
+
+      final multiLine = boolOption('multiLine', false);
+      final caseSensitive = boolOption('caseSensitive', true);
+      final rawPattern = _str(json, 'pattern');
+      if (rawPattern.length > 1024) {
+        throw const PluginFailure('FLOW_INVALID', 'match_records.pattern 过长');
+      }
+      _compileFlowRegex(
+        rawPattern,
+        'match_records.pattern',
+        maxLength: 1024,
+        multiLine: multiLine,
+        caseSensitive: caseSensitive,
+      );
+      final groupNames = _recordGroupNames(rawPattern);
+      if (groupNames.isEmpty) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'match_records.pattern 须含至少一个命名组',
+        );
+      }
+      if (groupNames.length > 16) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'match_records.pattern 命名组超过 16 个',
+        );
+      }
+      String? requireItemMatchesSource;
+      if (json['requireItemMatches'] != null) {
+        requireItemMatchesSource = _str(json, 'requireItemMatches').trim();
+        _compileFlowRegex(
+          requireItemMatchesSource,
+          'match_records.requireItemMatches',
+          maxLength: 256,
+          multiLine: multiLine,
+          caseSensitive: caseSensitive,
+        );
+      }
+      final rules = <_RecordRule>[];
+      final rawWhere = json['where'];
+      if (rawWhere != null) {
+        if (rawWhere is! List || rawWhere.isEmpty || rawWhere.length > 4) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'match_records.where 须为 1..4 项数组',
+          );
+        }
+        for (final rawRule in rawWhere) {
+          const path = 'match_records.where';
+          final rule = _requireObject(rawRule, path);
+          _flowKeys(rule, const {'groupSum', 'groupNotEmpty'}, path);
+          if (rule.length != 1) {
+            throw const PluginFailure(
+              'FLOW_INVALID',
+              'match_records.where 条件须且只能声明一种',
+            );
+          }
+          if (rule.containsKey('groupNotEmpty')) {
+            final group = _str(rule, 'groupNotEmpty');
+            if (!groupNames.contains(group)) {
+              throw PluginFailure(
+                'FLOW_INVALID',
+                'match_records.where 引用了未知命名组：$group',
+              );
+            }
+            rules.add(_RecordRule.notEmpty(group));
+            continue;
+          }
+          final sum = _requireObject(rule['groupSum'], '$path.groupSum');
+          _flowKeys(sum, const {'target', 'parts'}, '$path.groupSum');
+          final target = _str(sum, 'target');
+          if (!groupNames.contains(target)) {
+            throw PluginFailure(
+              'FLOW_INVALID',
+              'match_records.where 引用了未知命名组：$target',
+            );
+          }
+          final parts = _stringList(
+            sum['parts'],
+            '$path.groupSum.parts',
+            maxItems: 4,
+            maxLength: 24,
+          );
+          for (final part in parts) {
+            if (!groupNames.contains(part)) {
+              throw PluginFailure(
+                'FLOW_INVALID',
+                'match_records.where 引用了未知命名组：$part',
+              );
+            }
+          }
+          rules.add(_RecordRule.sum(target, parts));
+        }
+      }
+      final flags = <String, _RecordFlag>{};
+      final rawFlags = json['flags'];
+      if (rawFlags != null) {
+        if (rawFlags is! Map || rawFlags.isEmpty || rawFlags.length > 4) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'match_records.flags 须为 1..4 项对象',
+          );
+        }
+        for (final entry in rawFlags.entries) {
+          final name = entry.key.toString();
+          if (!RegExp(r'^[a-zA-Z][a-zA-Z0-9_]{0,15}$').hasMatch(name) ||
+              name.startsWith('_') ||
+              groupNames.contains(name)) {
+            throw PluginFailure(
+              'FLOW_INVALID',
+              'match_records.flags 字段名无效：$name',
+            );
+          }
+          final spec = _requireObject(entry.value, 'match_records.flags.$name');
+          _flowKeys(spec, const {'all', 'any'}, 'match_records.flags.$name');
+          final hasAll = spec.containsKey('all');
+          if (hasAll == spec.containsKey('any')) {
+            throw PluginFailure(
+              'FLOW_INVALID',
+              'match_records.flags.$name 须且只能声明 all 或 any',
+            );
+          }
+          final rawConditions = spec[hasAll ? 'all' : 'any'];
+          if (rawConditions is! List ||
+              rawConditions.isEmpty ||
+              rawConditions.length > 3) {
+            throw PluginFailure(
+              'FLOW_INVALID',
+              'match_records.flags.$name 须为 1..3 项条件数组',
+            );
+          }
+          flags[name] = _RecordFlag(
+            requireAll: hasAll,
+            conditions: List.unmodifiable([
+              for (final rawCondition in rawConditions)
+                _recordCondition(
+                  rawCondition,
+                  groups: groupNames,
+                  multiLine: multiLine,
+                  caseSensitive: caseSensitive,
+                ),
+            ]),
+          );
+        }
+      }
+      final dedupeBy = _stringList(
+        json['dedupeBy'],
+        'match_records.dedupeBy',
+        maxItems: 4,
+        maxLength: 24,
+      );
+      for (final name in dedupeBy) {
+        if (!groupNames.contains(name)) {
+          throw PluginFailure(
+            'FLOW_INVALID',
+            'match_records.dedupeBy 引用了未知命名组：$name',
+          );
+        }
+      }
+      final max = json['max'] ?? 200;
+      if (max is! int || max < 1 || max > 2000) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'match_records.max 须为 1..2000 的整数',
+        );
+      }
+      final maxMillis = json['maxMillis'] ?? 2000;
+      if (maxMillis is! int || maxMillis < 50 || maxMillis > 10000) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'match_records.maxMillis 须为 50..10000 的整数',
+        );
+      }
+      return _MatchRecordsStep(
+        id,
+        input: inputName,
+        itemPath: itemPath,
+        patternSource: rawPattern,
+        groupNames: List.unmodifiable(groupNames),
+        requireItemMatchesSource: requireItemMatchesSource,
+        rules: List.unmodifiable(rules),
+        flags: Map.unmodifiable(flags),
+        dedupeBy: dedupeBy,
+        max: max,
+        maxMillis: maxMillis,
+        multiLine: multiLine,
+        caseSensitive: caseSensitive,
+        allowEmpty: boolOption('allowEmpty', true),
+        saveAs: saveName,
+      );
     case 'captcha':
       _flowKeys(json, const {'id', 'op', 'image', 'hint', 'saveAs'}, 'captcha');
       final imageVar = _variableName(json, 'image', 'captcha');
@@ -1377,6 +1611,8 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'path',
         'pattern',
         'group',
+        'optional',
+        'default',
         'saveAs',
       }, 'extract');
       final inputName = _variableName(json, 'input', 'extract');
@@ -1430,6 +1666,34 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
           group = rawGroup;
         }
       }
+      var optional = false;
+      Object? defaultValue;
+      if (json['optional'] != null) {
+        if (format != 'regex') {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'extract.optional 仅支持 format: regex',
+          );
+        }
+        final rawOptional = json['optional'];
+        if (rawOptional is! bool) {
+          throw const PluginFailure('FLOW_INVALID', 'extract.optional 须为布尔值');
+        }
+        optional = rawOptional;
+      }
+      if (json.containsKey('default')) {
+        if (!optional) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'extract.default 须与 extract.optional: true 一起使用',
+          );
+        }
+        final rawDefault = json['default'];
+        if (rawDefault is Map || rawDefault is List) {
+          throw const PluginFailure('FLOW_INVALID', 'extract.default 须为标量');
+        }
+        defaultValue = rawDefault;
+      }
       return _ExtractStep(
         id,
         inputName,
@@ -1440,6 +1704,8 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         path: path,
         pattern: pattern,
         group: group,
+        optional: optional,
+        defaultValue: defaultValue,
       );
     case 'crypto':
       _flowKeys(json, const {
@@ -1936,10 +2202,19 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'input',
         'baseUrl',
         'selector',
+        'sources',
+        'labelFields',
         'includeTextAny',
+        'matchAny',
+        'labelPattern',
+        'excludeTextAny',
         'excludeUrlContains',
         'unwrapQueryParam',
         'pdfSignalsOnly',
+        'pdfSignal',
+        'excludeExtensions',
+        'downloadMarkers',
+        'majorFilter',
         'max',
         'saveAs',
       }, 'extract_links');
@@ -1948,15 +2223,74 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         throw const PluginFailure('FLOW_INVALID', 'extract_links.baseUrl 过长');
       }
       _validateTemplateString(baseUrl, 'extract_links.baseUrl');
-      final rawSelector = json['selector'] ?? 'a[href]';
-      if (rawSelector is! String ||
-          rawSelector.isEmpty ||
-          rawSelector.length > 128) {
-        throw const PluginFailure('FLOW_INVALID', 'extract_links.selector 无效');
+      final sources = _tokenList(
+        json['sources'],
+        'extract_links.sources',
+        allowed: _linkSourceSelectors.keys,
+        maxItems: _linkSourceSelectors.length,
+      );
+      String? selector;
+      final rawSelector = json['selector'];
+      if (rawSelector != null) {
+        if (sources.isNotEmpty) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'extract_links.selector 与 sources 只能声明一个',
+          );
+        }
+        if (rawSelector is! String ||
+            rawSelector.isEmpty ||
+            rawSelector.length > 128) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'extract_links.selector 无效',
+          );
+        }
+        selector = rawSelector;
       }
+      final labelFields = json['labelFields'] == null
+          ? const ['text']
+          : _tokenList(
+              json['labelFields'],
+              'extract_links.labelFields',
+              allowed: _linkLabelFields,
+              maxItems: _linkLabelFields.length,
+            );
       final includeTextAny = _stringList(
         json['includeTextAny'],
         'extract_links.includeTextAny',
+        maxItems: 16,
+        maxLength: 32,
+      );
+      final matchAny = _stringList(
+        json['matchAny'],
+        'extract_links.matchAny',
+        maxItems: 16,
+        maxLength: 32,
+      );
+      RegExp? labelPattern;
+      if (json['labelPattern'] != null) {
+        final rawPattern = json['labelPattern'];
+        if (rawPattern is! String ||
+            rawPattern.isEmpty ||
+            rawPattern.length > 256) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'extract_links.labelPattern 无效',
+          );
+        }
+        try {
+          labelPattern = RegExp(rawPattern);
+        } catch (_) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'extract_links.labelPattern 不是合法正则',
+          );
+        }
+      }
+      final excludeTextAny = _stringList(
+        json['excludeTextAny'],
+        'extract_links.excludeTextAny',
         maxItems: 16,
         maxLength: 32,
       );
@@ -1985,24 +2319,60 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         }
         unwrapQueryParam = rawParam;
       }
-      final rawPdfSignalsOnly = json['pdfSignalsOnly'] ?? false;
-      if (rawPdfSignalsOnly is! bool) {
+      final rawPdfSignal = json['pdfSignal'];
+      final rawPdfSignalsOnly = json['pdfSignalsOnly'];
+      if (rawPdfSignal != null && rawPdfSignalsOnly != null) {
         throw const PluginFailure(
           'FLOW_INVALID',
-          'extract_links.pdfSignalsOnly 须为布尔值',
+          'extract_links.pdfSignal 与 pdfSignalsOnly 只能声明一个',
         );
+      }
+      var pdfSignal = 'off';
+      if (rawPdfSignal != null) {
+        if (rawPdfSignal is! String ||
+            !_linkPdfSignalModes.contains(rawPdfSignal)) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'extract_links.pdfSignal 仅支持 off/require/requireOrDownload/exclude',
+          );
+        }
+        pdfSignal = rawPdfSignal;
+      } else if (rawPdfSignalsOnly != null) {
+        if (rawPdfSignalsOnly is! bool) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'extract_links.pdfSignalsOnly 须为布尔值',
+          );
+        }
+        pdfSignal = rawPdfSignalsOnly ? 'require' : 'off';
       }
       return _ExtractLinksStep(
         id,
-        _variableName(json, 'input', 'extract_links'),
-        baseUrl,
-        rawSelector,
-        includeTextAny,
-        excludeUrlContains,
-        max,
-        unwrapQueryParam,
-        rawPdfSignalsOnly,
-        _variableName(json, 'saveAs', 'extract_links'),
+        input: _variableName(json, 'input', 'extract_links'),
+        baseUrl: baseUrl,
+        selector: selector,
+        sources: sources,
+        labelFields: labelFields,
+        includeTextAny: includeTextAny,
+        matchAny: matchAny,
+        labelPattern: labelPattern,
+        excludeTextAny: excludeTextAny,
+        excludeUrlContains: excludeUrlContains,
+        max: max,
+        unwrapQueryParam: unwrapQueryParam,
+        pdfSignal: pdfSignal,
+        excludeExtensions: _extensionList(
+          json['excludeExtensions'],
+          'extract_links.excludeExtensions',
+        ),
+        downloadMarkers: _stringList(
+          json['downloadMarkers'],
+          'extract_links.downloadMarkers',
+          maxItems: 16,
+          maxLength: 16,
+        ),
+        majorFilter: _majorFilterSpec(json['majorFilter']),
+        saveAs: _variableName(json, 'saveAs', 'extract_links'),
       );
     case 'fetch_urls':
       _flowKeys(json, const {

@@ -6,6 +6,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:html/dom.dart' as dom;
@@ -68,6 +69,7 @@ const Set<String> kFlowOperationsV2 = {
   'holiday_overview',
   'date_math',
   'pdf_text',
+  'match_records',
 };
 
 class PromptFieldSpec {
@@ -442,6 +444,22 @@ class DeclarativeFlow {
         }
         vars[step.saveAs] = rows;
         broker.record('map_records', {'step': step.id, 'rows': rows.length});
+      } else if (step is _MatchRecordsStep) {
+        if (!vars.containsKey(step.input)) {
+          throw PluginFailure(
+            'FLOW_VARIABLE_MISSING',
+            'match_records 输入变量 ${step.input} 不存在',
+          );
+        }
+        final records = await _matchRecords(step, vars[step.input]);
+        if (records.isEmpty && !step.allowEmpty) {
+          throw const PluginFailure('FLOW_RECORDS_EMPTY', '文本中未匹配到任何记录');
+        }
+        vars[step.saveAs] = records;
+        broker.record('match_records', {
+          'step': step.id,
+          'records': records.length,
+        });
       } else if (step is _CaptchaStep) {
         final raw = vars[step.image];
         if (raw is! String) {
@@ -1096,13 +1114,21 @@ class DeclarativeFlow {
           }
           final match = RegExp(step.pattern!).firstMatch(source);
           if (match == null || step.group > match.groupCount) {
-            throw const PluginFailure('FLOW_EXTRACT_NOT_FOUND', '正则未匹配到内容');
+            if (!step.optional) {
+              throw const PluginFailure('FLOW_EXTRACT_NOT_FOUND', '正则未匹配到内容');
+            }
+            extracted = step.defaultValue ?? '';
+          } else {
+            extracted = match.group(step.group);
+            if (extracted == null && step.optional) {
+              extracted = step.defaultValue ?? '';
+            }
           }
-          extracted = match.group(step.group);
         }
-        if (extracted == null) {
+        if (extracted == null && !step.optional) {
           throw const PluginFailure('FLOW_EXTRACT_NOT_FOUND', '提取结果为空');
         }
+        extracted ??= step.defaultValue ?? '';
         vars[step.saveAs] = extracted;
         broker.record('extract', {'step': step.id, 'format': step.format});
       } else if (step is _CryptoStep) {
@@ -1470,106 +1496,20 @@ class DeclarativeFlow {
             'extract_links 输入超过上限',
           );
         }
+        // baseUrl 必须是宿主可请求的 HTTPS 页面地址；候选链接按该页面
+        // （及安全 `<base href>`）解析，只保留同源地址。
         final baseUri = _parseRequestUri(
           _interpolate(step.baseUrl, vars, uriEncode: true),
         );
-        final baseOrigin = originOf(baseUri);
-        final document = html_parser.parse(raw);
-        List<dom.Element> anchors;
-        try {
-          anchors = document.querySelectorAll(step.selector);
-        } catch (_) {
-          throw const PluginFailure(
-            'FLOW_INVALID',
-            'extract_links.selector 无效',
-          );
-        }
-        final links = <Map<String, Object?>>[];
-        final seenUrls = <String>{};
-        final seenLabels = <String>{};
-        for (final anchor in anchors) {
-          final href = anchor.attributes['href']?.trim();
-          if (href == null || href.isEmpty) continue;
-          if (href.toLowerCase().startsWith('javascript:')) continue;
-          Uri resolved;
-          try {
-            resolved = baseUri.resolve(href);
-          } catch (_) {
-            continue;
-          }
-          if (resolved.scheme != 'https' ||
-              resolved.host.isEmpty ||
-              resolved.userInfo.isNotEmpty) {
-            continue;
-          }
-          String resolvedOrigin;
-          try {
-            resolvedOrigin = originOf(resolved);
-          } catch (_) {
-            continue;
-          }
-          if (resolvedOrigin != baseOrigin) continue;
-          final label = _normalizeTableText(anchor.text);
-          if (label.isEmpty) continue;
-          if (step.includeTextAny.isNotEmpty &&
-              !step.includeTextAny.any(label.contains)) {
-            continue;
-          }
-          // 预览页包裹（例如 viewer.html?file=/x.pdf）按宿主规则解包：
-          // 内层必须是 HTTPS、与 baseUrl 同源且不带 userInfo。
-          var target = resolved;
-          String? wrapperUrl;
-          final unwrapParam = step.unwrapQueryParam;
-          if (unwrapParam != null) {
-            final inner = (target.queryParameters[unwrapParam] ?? '').trim();
-            if (inner.isNotEmpty) {
-              var innerUri = Uri.tryParse(inner);
-              if (innerUri == null) continue;
-              if (!innerUri.hasScheme) {
-                // 预览页常把内层写成相对路径（file=/file/x.pdf）。
-                try {
-                  innerUri = baseUri.resolveUri(innerUri);
-                } catch (_) {
-                  continue;
-                }
-              }
-              if (innerUri.scheme != 'https' ||
-                  innerUri.host.isEmpty ||
-                  innerUri.userInfo.isNotEmpty) {
-                continue;
-              }
-              String innerOrigin;
-              try {
-                innerOrigin = originOf(innerUri);
-              } catch (_) {
-                continue;
-              }
-              if (innerOrigin != baseOrigin) continue;
-              wrapperUrl = target.toString();
-              target = innerUri;
-            }
-          }
-          final url = target.removeFragment().toString();
-          if (step.excludeUrlContains.any(
-            (part) => href.contains(part) || url.contains(part),
-          )) {
-            continue;
-          }
-          if (step.pdfSignalsOnly && !_hasPdfLinkSignal(target, label)) {
-            continue;
-          }
-          if (!seenUrls.add(url) || !seenLabels.add(label)) continue;
-          links.add({
-            'label': label,
-            'url': url,
-            // 未解包时保持原输出形状（只含 label/url），避免既有插件与测试受影响。
-            if (wrapperUrl != null) ...{
-              'unwrapped': true,
-              'wrapperUrl': wrapperUrl,
-            },
-          });
-          if (links.length >= step.max) break;
-        }
+        originOf(baseUri);
+        final majorSpec = step.majorFilter;
+        final major = majorSpec == null
+            ? null
+            : _MajorTarget.create(
+                _interpolate(majorSpec.major, vars),
+                majorSpec,
+              );
+        final links = _extractLinks(step, raw, baseUri, major: major);
         vars[step.saveAs] = links;
         broker.record('extract_links', {
           'step': step.id,
@@ -1795,57 +1735,5 @@ List<Map<String, Object?>> _gradeRowsFrom(
   return rows;
 }
 
-/// 明确指向这些扩展名的链接不是 PDF 附件，供 [extract_links] 的
-/// `pdfSignalsOnly` 排除；扩展名清单是通用的非 PDF 文档/媒体/压缩包/可执行类型。
-const Set<String> _nonPdfLinkExtensions = {
-  'doc',
-  'docx',
-  'wps',
-  'xls',
-  'xlsx',
-  'et',
-  'ppt',
-  'pptx',
-  'dps',
-  'zip',
-  'rar',
-  '7z',
-  'tar',
-  'gz',
-  'png',
-  'jpg',
-  'jpeg',
-  'gif',
-  'bmp',
-  'webp',
-  'mp3',
-  'wav',
-  'mp4',
-  'avi',
-  'mov',
-  'wmv',
-  'exe',
-  'msi',
-  'apk',
-};
-
-/// 链接是否带 PDF 信号：路径、查询参数值或链接文字里出现 `.pdf`，
-/// 且没有被明确指向的非 PDF 扩展名否决。
-bool _hasPdfLinkSignal(Uri uri, String label) {
-  final candidates = <String>[
-    uri.path,
-    for (final values in uri.queryParametersAll.values) ...values,
-    label,
-  ];
-  var sawPdf = false;
-  for (final candidate in candidates) {
-    final text = candidate.toLowerCase().trim();
-    if (text.isEmpty) continue;
-    final extension = RegExp(r'\.([a-z0-9]{2,5})$').firstMatch(text)?.group(1);
-    if (extension != null && _nonPdfLinkExtensions.contains(extension)) {
-      return false;
-    }
-    if (text.contains('.pdf')) sawPdf = true;
-  }
-  return sawPdf;
-}
+// 链接发现、PDF/下载信号与专业过滤的结构化实现见
+// declarative_flow_helpers.dart 的 `_extractLinks`。

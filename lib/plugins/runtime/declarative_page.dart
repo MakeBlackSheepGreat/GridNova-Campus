@@ -160,14 +160,17 @@ class _DeclarativePageState extends State<DeclarativePage> {
     final appBarBackground =
         pageBackground ?? Theme.of(context).scaffoldBackgroundColor;
     final root = widget.definition.root;
+    final extracted = root is V2ColumnSpec
+        ? _extractLeadingManage(root)
+        : (manage: null, bodyRoot: root);
     final Widget body;
-    if (root is V2ColumnSpec) {
+    if (extracted.bodyRoot is V2ColumnSpec) {
       body = SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(16, 8, 16, bottomNavPadding(context)),
-        child: _build(root, null),
+        child: _build(extracted.bodyRoot, null),
       );
     } else {
-      body = _build(root, null);
+      body = _build(extracted.bodyRoot, null);
     }
     return Scaffold(
       backgroundColor: pageBackground,
@@ -186,12 +189,53 @@ class _DeclarativePageState extends State<DeclarativePage> {
         leading: widget.definition.routes['back'] == null || !_hasActionHandler
             ? null
             : BackButton(onPressed: () => _dispatchAction('back')),
+        actions: [
+          if (extracted.manage != null)
+            _AppBarManageButton(
+              spec: extracted.manage!,
+              onPressed: () => _openManage(extracted.manage!),
+            ),
+        ],
         backgroundColor: appBarBackground,
         scrolledUnderElevation: 0,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
       ),
       body: SafeArea(child: body),
+    );
+  }
+
+  ({V2ManageSpec? manage, ViewNode bodyRoot}) _extractLeadingManage(
+    V2ColumnSpec root,
+  ) {
+    if (root.children.isEmpty) return (manage: null, bodyRoot: root);
+    final first = root.children.first;
+    final isBareManage = first is V2ManageSpec;
+    final isZeroPaddingManage =
+        first is V2PaddingSpec &&
+        first.left == 0 &&
+        first.top == 0 &&
+        first.right == 0 &&
+        first.bottom == 0 &&
+        first.children.length == 1 &&
+        first.children.single is V2ManageSpec;
+    if (!isBareManage && !isZeroPaddingManage) {
+      return (manage: null, bodyRoot: root);
+    }
+    final V2ManageSpec manage;
+    if (first case V2ManageSpec()) {
+      manage = first;
+    } else if (first case V2PaddingSpec(children: [final V2ManageSpec m])) {
+      manage = m;
+    } else {
+      return (manage: null, bodyRoot: root);
+    }
+    return (
+      manage: manage,
+      bodyRoot: V2ColumnSpec(
+        children: List.unmodifiable(root.children.sublist(1)),
+        gap: root.gap,
+      ),
     );
   }
 
@@ -3638,6 +3682,32 @@ class _V2InlineBadge extends StatelessWidget {
           color: color,
         ),
       ),
+    );
+  }
+}
+
+class _AppBarManageButton extends StatelessWidget {
+  const _AppBarManageButton({required this.spec, required this.onPressed});
+
+  final V2ManageSpec spec;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final compact = Breakpoint.of(context) == Breakpoint.compact;
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final shortLabel = spec.label.length <= 2 ? spec.label : '管理';
+    if (compact || scale >= 1.25) {
+      return IconButton(
+        tooltip: spec.label,
+        onPressed: onPressed,
+        icon: const Icon(Icons.tune_rounded, size: 20),
+      );
+    }
+    return TextButton.icon(
+      onPressed: onPressed,
+      icon: const Icon(Icons.tune_rounded, size: 17),
+      label: Text(shortLabel),
     );
   }
 }
