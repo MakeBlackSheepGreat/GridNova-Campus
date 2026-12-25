@@ -26,7 +26,7 @@
 ## 当前状态与边界（2026-12-24）
 
 - **本批已落地**：默认 `swustLegacy` 与预置校本发现源移除（默认无发现源，用户在插件商店添加 GitHub/AtomGit raw `catalog.json` HTTPS 地址或离线导入签名包）；授权生命周期收敛（安装/更新确认写授权，停用/回滚保留同范围授权并清理变化范围，卸载/显式撤回清除授权，后台仅复用有效授权）；`sourceSync` 在有效授权与 dryRun 后自动写回；`purgeData:true` 清理市场侧 `data/<id>/` 与显式 `pluginStateDirectory` 下的真实 `plugin_state/<id>/`，并校验 pluginId、路径与符号链接（见 [PLUGIN_MARKETPLACE.md](PLUGIN_MARKETPLACE.md)）；`planCourses`/`planRequirements`/`profilesBySource` 按宿主 `sourceId` 隔离，覆盖删除来源、回滚、备份/迁移与检查点路径（见 [DATA_COMPATIBILITY.md](DATA_COMPATIBILITY.md)）。
-- **后续与未对齐边界**：`v5.1.1` 对齐矩阵仍为后续推进项，以 [SWUST_V511_PARITY_PLAN.md](plans/SWUST_V511_PARITY_PLAN.md) 为状态源、[SWUST_V511_PARITY_MATRIX.md](plans/SWUST_V511_PARITY_MATRIX.md) 为基线快照、[SWUST_V511_TEST_VECTORS.md](plans/SWUST_V511_TEST_VECTORS.md) 为算法对拍依据；当前不把成绩、考试、学分、校历、综合页等校本插件能力表述为已与 v5.1.1 对齐或已验收，`cn.swust.campus-v2` 0.1.35 仅完成签名与合成验证，真实登录后同步与设备验收仍待补。真实账号与真实登录后同步仅按验收边界记录，通用底座未完成 D 项见 [SWUST_V2_RUNTIME_GAPS.md](plans/SWUST_V2_RUNTIME_GAPS.md)。
+- **后续与未对齐边界**：`v5.1.1` 对齐矩阵仍为后续推进项，以 [SWUST_V511_PARITY_PLAN.md](plans/SWUST_V511_PARITY_PLAN.md) 为状态源、[SWUST_V511_PARITY_MATRIX.md](plans/SWUST_V511_PARITY_MATRIX.md) 为 2026-12-26 复核台账（352 条，93 已具备 / 150 部分 / 109 缺失）、[SWUST_V511_TEST_VECTORS.md](plans/SWUST_V511_TEST_VECTORS.md) 为算法对拍依据；当前不把成绩、考试、学分、校历、综合页等校本插件能力表述为已与 v5.1.1 对齐或已验收，`cn.swust.campus-v2` 0.1.35 仅完成签名与合成验证，`0.1.36`–`0.1.38` 未签名也未做设备验收，真实登录后同步与设备验收仍待补。真实账号与真实登录后同步仅按验收边界记录，通用底座未完成 D 项见 [SWUST_V2_RUNTIME_GAPS.md](plans/SWUST_V2_RUNTIME_GAPS.md)。
 
 ## 历史对照
 

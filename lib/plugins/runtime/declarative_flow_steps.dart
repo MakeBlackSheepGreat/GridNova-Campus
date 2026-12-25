@@ -492,6 +492,26 @@ class _ParseTablesStep extends _FlowStep {
   final bool allowEmpty;
 }
 
+class _ParseTableGridStep extends _FlowStep {
+  const _ParseTableGridStep(
+    super.id,
+    this.input,
+    this.tableSelector,
+    this.saveAs, {
+    this.tableIndex = 0,
+    this.headerRows = 0,
+    this.skipEmptyRows = true,
+    this.allowEmpty = false,
+  });
+  final String input;
+  final String tableSelector;
+  final String saveAs;
+  final int tableIndex;
+  final int headerRows;
+  final bool skipEmptyRows;
+  final bool allowEmpty;
+}
+
 class _AppendListStep extends _FlowStep {
   const _AppendListStep(super.id, this.inputs, this.saveAs, {this.uniqueBy});
   final List<String> inputs;
@@ -597,6 +617,20 @@ class _ParseHtmlRecordsStep extends _FlowStep {
   final List<String> itemSelectors;
   final Map<String, _HtmlRecordFieldSpec> fields;
   final bool allowEmpty;
+  final String saveAs;
+}
+
+class _PdfTextStep extends _FlowStep {
+  const _PdfTextStep(
+    super.id,
+    this.input,
+    this.maxPages,
+    this.maxChars,
+    this.saveAs,
+  );
+  final String input;
+  final int maxPages;
+  final int maxChars;
   final String saveAs;
 }
 

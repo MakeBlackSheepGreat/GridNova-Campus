@@ -74,7 +74,7 @@ Future<String?> _tryLocalAdjust(String text, AgentToolRegistry registry) async {
     'onlyThisWeek': !text.contains('每周') && !text.contains('以后都'),
   });
   if (result is! Map) return '调课未完成。';
-  return '调课已提交：${c['courseName']} → 周${_weekdayChars[newDay - 1]} 第$start-$end节（第$week周）。可在「设置 → 最近操作」撤销。';
+  return '调课已提交：${c['courseName']} → 周${_weekdayChars[newDay - 1]} 第$start-$end节（第$week周）。可在「课表 → 课表外观 → 最近操作」撤销。';
 }
 
 Future<String?> tryLocalRulesCopilot(

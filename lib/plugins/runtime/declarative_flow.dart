@@ -17,7 +17,9 @@ import 'credit_metrics.dart';
 import 'exam_metrics.dart';
 import 'grade_metrics.dart';
 import 'host_broker.dart';
+import 'pdf_text.dart';
 import 'plugin_manifest.dart';
+import 'table_grid.dart';
 
 part 'declarative_flow_steps.dart';
 part 'declarative_flow_helpers.dart';
@@ -38,6 +40,7 @@ const Set<String> kFlowOperationsV2 = {
   'set',
   'parse_table',
   'parse_tables',
+  'parse_table_grid',
   'parse_html_records',
   'append_list',
   'extract_links',
@@ -63,6 +66,7 @@ const Set<String> kFlowOperationsV2 = {
   'semester_overview',
   'holiday_overview',
   'date_math',
+  'pdf_text',
 };
 
 class PromptFieldSpec {
@@ -145,12 +149,14 @@ class DeclarativeFlow {
     required PromptHandler prompts,
     CaptchaHandler? captcha,
     int maxRequests = 16,
+    int maxPdfTexts = 2,
     Map<String, Object?>? initialVars,
     FlowStepObserver? onStep,
   }) async {
     final vars = <String, Object?>{...?initialVars};
     final outputs = <String, Object>{};
     var requests = 0;
+    var pdfTexts = 0;
     Future<TransportResponse> sendRequest({
       required String method,
       required Uri url,
@@ -291,7 +297,7 @@ class DeclarativeFlow {
           }
         } else if (step.responseType == 'base64') {
           final raw = response.bodyBytes ?? utf8.encode(response.body);
-          if (raw.length > 1024 * 1024) {
+          if (raw.length > kPluginBinaryPayloadLimitBytes) {
             throw const PluginFailure('FLOW_RESPONSE_TOO_LARGE', '二进制响应超过上限');
           }
           vars[step.saveAs] = base64Encode(raw);
@@ -874,6 +880,45 @@ class DeclarativeFlow {
       } else if (step is _SetStep) {
         vars[step.saveAs] = _resolveV2(step.value, vars);
         broker.record('set', {'step': step.id, 'name': step.saveAs});
+      } else if (step is _PdfTextStep) {
+        if (!vars.containsKey(step.input)) {
+          throw PluginFailure(
+            'FLOW_VARIABLE_MISSING',
+            'pdf_text 输入变量 ${step.input} 不存在',
+          );
+        }
+        final raw = vars[step.input];
+        if (raw is! String) {
+          throw const PluginFailure(
+            'FLOW_INPUT_INVALID',
+            'pdf_text 输入须为 base64 文本',
+          );
+        }
+        // base64 常被 JSON/表单折行包裹，先去掉空白再按长度与内容校验。
+        final encoded = raw.replaceAll(RegExp(r'\s+'), '');
+        if (encoded.isEmpty) {
+          throw const PluginFailure('PDF_INPUT_INVALID', 'PDF 输入为空');
+        }
+        if (encoded.length > (kPluginBinaryPayloadLimitBytes ~/ 3 + 1) * 4) {
+          throw const PluginFailure('PDF_INPUT_TOO_LARGE', 'PDF 输入超过宿主体积上限');
+        }
+        Uint8List bytes;
+        try {
+          bytes = base64Decode(encoded);
+        } on FormatException {
+          throw const PluginFailure('PDF_INPUT_INVALID', 'PDF 输入不是有效 base64');
+        }
+        pdfTexts++;
+        if (pdfTexts > maxPdfTexts) {
+          throw const PluginFailure('FLOW_BUDGET_EXCEEDED', 'PDF 解析次数超过本轮上限');
+        }
+        final result = await broker.extractPdfText(
+          pluginId: pluginId,
+          bytes: bytes,
+          maxPages: step.maxPages,
+          maxChars: step.maxChars,
+        );
+        vars[step.saveAs] = result.toJson();
       } else if (step is _DateMathStep) {
         final raw = step.input == null ? DateTime.now() : vars[step.input];
         final text = (raw ?? '').toString().trim();
@@ -1162,6 +1207,40 @@ class DeclarativeFlow {
         }
         vars[step.saveAs] = rows;
         broker.record('parse_tables', {'step': step.id, 'rows': rows.length});
+      } else if (step is _ParseTableGridStep) {
+        if (!vars.containsKey(step.input)) {
+          throw PluginFailure(
+            'FLOW_VARIABLE_MISSING',
+            'parse_table_grid 输入变量 ${step.input} 不存在',
+          );
+        }
+        final rawGridInput = vars[step.input];
+        if (rawGridInput == null && !step.allowEmpty) {
+          throw PluginFailure(
+            'FLOW_VARIABLE_MISSING',
+            'parse_table_grid 输入变量 ${step.input} 不存在',
+          );
+        }
+        final gridSources = rawGridInput == null
+            ? const <String>[]
+            : _tableHtmlSources(rawGridInput);
+        if (outputs.containsKey(step.saveAs)) {
+          throw const PluginFailure('FLOW_INVALID', '输出名称重复');
+        }
+        final grid = parseHtmlTableGrids(
+          gridSources,
+          selector: step.tableSelector,
+          tableIndex: step.tableIndex,
+          headerRows: step.headerRows,
+          skipEmptyRows: step.skipEmptyRows,
+          allowEmpty: step.allowEmpty,
+        );
+        vars[step.saveAs] = grid.toJson();
+        broker.record('parse_table_grid', {
+          'step': step.id,
+          'rows': grid.rowCount,
+          'cols': grid.colCount,
+        });
       } else if (step is _ParseHtmlRecordsStep) {
         if (!vars.containsKey(step.input)) {
           throw PluginFailure(

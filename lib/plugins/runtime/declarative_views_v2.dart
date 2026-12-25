@@ -2408,12 +2408,14 @@ ViewNode _parseV2Node(
         'children',
         'var',
         'varEquals',
+        'varNotEquals',
         'toggle',
       }, path);
       final rawVar = node['var'];
       final rawToggle = node['toggle'];
       String? varName;
       Object? varEquals;
+      Object? varNotEquals;
       String? toggleId;
       var toggleEquals = true;
       var segment = '';
@@ -2428,10 +2430,25 @@ ViewNode _parseV2Node(
       } else if (rawVar != null) {
         varName = _identifier(rawVar, '$path.var');
         final expected = node['varEquals'];
-        if (expected is! String && expected is! num && expected is! bool) {
-          throw PluginFailure('VIEW_INVALID', '$path.varEquals 须为文本、数字或布尔值');
+        final notExpected = node['varNotEquals'];
+        if (expected != null && notExpected != null) {
+          throw PluginFailure(
+            'VIEW_INVALID',
+            '$path 的 varEquals 与 varNotEquals 只能取一个',
+          );
         }
-        varEquals = expected;
+        final target = expected ?? notExpected;
+        if (target is! String && target is! num && target is! bool) {
+          throw PluginFailure(
+            'VIEW_INVALID',
+            '$path 须提供文本、数字或布尔值的 varEquals 或 varNotEquals',
+          );
+        }
+        if (expected != null) {
+          varEquals = expected;
+        } else {
+          varNotEquals = target;
+        }
       } else {
         segment = _identifier(node['segment'], '$path.segment');
         final rawEquals = node['equals'];
@@ -2463,6 +2480,7 @@ ViewNode _parseV2Node(
         equals: equals,
         varName: varName,
         varEquals: varEquals,
+        varNotEquals: varNotEquals,
         toggleId: toggleId,
         toggleEquals: toggleEquals,
         children: List.unmodifiable(children),
@@ -2534,6 +2552,7 @@ class V2WhenSpec extends ViewNode {
     this.equals = 0,
     this.varName,
     this.varEquals,
+    this.varNotEquals,
     this.toggleId,
     this.toggleEquals = true,
     required this.children,
@@ -2542,6 +2561,7 @@ class V2WhenSpec extends ViewNode {
   final int equals;
   final String? varName;
   final Object? varEquals;
+  final Object? varNotEquals;
   final String? toggleId;
   final bool toggleEquals;
   final List<ViewNode> children;

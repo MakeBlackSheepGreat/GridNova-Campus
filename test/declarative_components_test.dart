@@ -378,6 +378,120 @@ void main() {
     expect(find.text('按输入学分计算，目标超过五分制上限'), findsOneWidget);
   });
 
+  testWidgets('v2 when varNotEquals 在数值不等时渲染、相等时隐藏', (tester) async {
+    final doc = _doc({
+      'type': 'when',
+      'var': 'examOngoingCount',
+      'varNotEquals': 0,
+      'children': [
+        {'type': 'styledText', 'value': '进行中 · {{examOngoingCount}}'},
+      ],
+    });
+    final page = DeclarativeViews.parse(doc).page('home')!;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeclarativePage(
+          definition: page,
+          data: const {'examOngoingCount': 0},
+        ),
+      ),
+    );
+    expect(find.text('进行中 · 0'), findsNothing);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeclarativePage(
+          definition: page,
+          data: const {'examOngoingCount': 2},
+        ),
+      ),
+    );
+    expect(find.text('进行中 · 2'), findsOneWidget);
+  });
+
+  testWidgets('v2 when varNotEquals 支持文本与布尔目标值', (tester) async {
+    final doc = _doc({
+      'type': 'column',
+      'children': [
+        {
+          'type': 'when',
+          'var': 'examScope',
+          'varNotEquals': '全部考试',
+          'children': [
+            {'type': 'styledText', 'value': '已筛选学期范围'},
+          ],
+        },
+        {
+          'type': 'when',
+          'var': 'syncBusy',
+          'varNotEquals': true,
+          'children': [
+            {'type': 'styledText', 'value': '空闲可同步'},
+          ],
+        },
+      ],
+    });
+    final page = DeclarativeViews.parse(doc).page('home')!;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeclarativePage(
+          definition: page,
+          data: const {'examScope': '2026-2027-1', 'syncBusy': false},
+        ),
+      ),
+    );
+    expect(find.text('已筛选学期范围'), findsOneWidget);
+    expect(find.text('空闲可同步'), findsOneWidget);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeclarativePage(
+          definition: page,
+          data: const {'examScope': '全部考试', 'syncBusy': true},
+        ),
+      ),
+    );
+    expect(find.text('已筛选学期范围'), findsNothing);
+    expect(find.text('空闲可同步'), findsNothing);
+  });
+
+  test('v2 when varEquals 与 varNotEquals 同时出现时在解析期拒绝', () {
+    final doc = _doc({
+      'type': 'when',
+      'var': 'examOngoingCount',
+      'varEquals': 0,
+      'varNotEquals': 1,
+      'children': [
+        {'type': 'styledText', 'value': 'x'},
+      ],
+    });
+    expect(() => DeclarativeViews.parse(doc), throwsA(isA<PluginFailure>()));
+  });
+
+  test('v2 when var 缺少比较值或比较值类型非法时在解析期拒绝', () {
+    final missing = _doc({
+      'type': 'when',
+      'var': 'examOngoingCount',
+      'children': [
+        {'type': 'styledText', 'value': 'x'},
+      ],
+    });
+    expect(
+      () => DeclarativeViews.parse(missing),
+      throwsA(isA<PluginFailure>()),
+    );
+    final wrongType = _doc({
+      'type': 'when',
+      'var': 'examOngoingCount',
+      'varNotEquals': [0],
+      'children': [
+        {'type': 'styledText', 'value': 'x'},
+      ],
+    });
+    expect(
+      () => DeclarativeViews.parse(wrongType),
+      throwsA(isA<PluginFailure>()),
+    );
+  });
+
   testWidgets('v2 toggle 切换状态并驱动 when 分支', (tester) async {
     final doc = _doc({
       'type': 'column',

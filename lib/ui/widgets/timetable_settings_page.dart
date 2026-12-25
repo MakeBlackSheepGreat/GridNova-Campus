@@ -20,6 +20,7 @@ import '../../data/models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import 'course_list_page.dart';
+import 'schedule_history_section.dart';
 import 'timetable_image_export.dart';
 import 'timetable_style_sheet.dart';
 
@@ -168,6 +169,8 @@ class _SettingsBody extends StatelessWidget {
             ),
           ],
         ),
+
+        const ScheduleHistorySection(),
 
         const SizedBox(height: 20),
         Container(

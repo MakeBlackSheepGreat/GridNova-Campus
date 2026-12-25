@@ -490,3 +490,45 @@ dart run tool/plugin_sdk.dart help
 - `session_activate` 新增可选 `verifyExisting`（布尔，默认 `false`）：`true` 时无需 `input` 变量、不传入标识符，直接调用 `HostBroker.verifySession(pluginId)` 将已恢复的待验证会话提升为 `signedIn`；`false` 保持原 `activateSession(pluginId, input)` 登录行为。复核失败由 broker 抛 `SESSION_VERIFY_FAILED` 终止 flow，不输出半成品，后续页面认证字段由宿主按会话桥返回值注入。
 - 培养方案与学籍写回：`DeclarativeImportMapper` 新增可选 `planCourses`（`courseName` 必填，`courseCode/credit/planCredit/courseType/category/status/score/scoreText/semesterName/suggestedSemester/inPlan`）、`planRequirements`（`id` 必填、`name` 缺省回退 `id`，`requiredCredit/earnedCredit/passed`）与 `profile`（`studentNo/name/college/major/className/grade/education/enrollmentDate/updatedAt`，至少含 `studentNo` 或 `name`）。`profile.sourceId` 强制使用显式 effective `sourceId`、忽略插件伪造值；`updatedAt` 缺省用抓取时间。缺省或空快照保留旧培养方案与学籍，非空 `planCourses`/`planRequirements` 按既有 `Repository.merge` 整表替换，`profile` 按字段合并且保留未提交旧字段；`studentNo/major/grade` 变化会清缓存方案 PDF；事务失败时既有回滚同时恢复培养方案与学籍。多源场景由插件明确唯一 owner flow 输出这些键，宿主不猜测来源。写回结果新增 `addedPlanCourses`、`addedPlanRequirements`、`profileUpdated` 与 `hasChanges`（按写回前后快照差异统计），确认框/页面预览/成功摘要同步展示培养方案与学籍变更，零变更不追加。
 - 回归：`test/declarative_flow_v2_resilience_test.dart` 覆盖 canonical 字段重排顺序无关、value 依赖链/循环、可选模板、`default_var`、缺失 items/非对象行/null 默认、`parse_json` 与 `session_activate.verifyExisting`；`test/declarative_flow_v2_batch_test.dart` 覆盖 `filter_list` 谓词、`parse_tables` 多页 `tablelist`/可选列/占位空表、`parse_html_records` 多 selector/属性-value-文本兜底/optional-default/regex、`append_list`、链接同源过滤/逐项容错及 `http_pages` 总页数与请求预算；`test/declarative_import_test.dart` 覆盖 `pluginId:sourceId` 隔离、旧来源保持以及培养方案/学籍映射、保留旧数据、无效输入不落盘、计数差异与保存失败回滚。
+
+### when 条件取反 `varNotEquals`（2026-12-26）
+
+- v2 `when` 节点的 `var` 条件新增 `varNotEquals`：`{"type":"when","var":"examOngoingCount","varNotEquals":0,"children":[…]}`。取值类型与 `varEquals` 相同，为文本、数字或布尔；比较口径也相同，先 `==`，再按 `toString()` 宽松比较，因此 `"0"` 与 `0` 视为相等。
+- 同一个 `when` 只能取一个比较值：`varEquals` 与 `varNotEquals` 同时出现报「… 的 varEquals 与 varNotEquals 只能取一个」；两者都缺失或取值不是文本/数字/布尔时报「… 须提供文本、数字或布尔值的 varEquals 或 varNotEquals」。两种错误都是解析期 `VIEW_INVALID`。
+- 变量在行字段与页面数据中都不存在或为 `null` 时，「不等于」成立并渲染子树；`varEquals` 在同样情况下不渲染。两者对同一变量的判定互为取反。
+- 兼容性：`schemaVersion` 仍为 2，`varNotEquals` 是可选新增字段，未使用它的既有视图解析、渲染与 v1 文档行为不变。该能力随宿主插件协议版本 `1.1.0` 发布（见下一节）：依赖它的插件应声明 `hostRange: ">=1.1.0 <2.0.0"`；1.0.0 宿主会按未知字段在解析期拒绝（`VIEW_INVALID`，消息含「含未知字段：varNotEquals」）。
+- 用途：考试页四个分组用 `varNotEquals: 0` 守卫「进行中 / 即将开始 / 时间待确认 / 已结束」，数量为 0 时整组（标题与列表）不渲染，避免出现空组标题。
+- 测试：`test/declarative_components_test.dart` 新增 4 条，覆盖数值不等时渲染/相等时隐藏、文本与布尔目标值、两者同时出现解析期拒绝、缺比较值与非标量取值解析期拒绝。
+
+### 宿主插件协议版本 1.1.0 与能力下限（2026-12-26）
+
+- 新增集中常量 `kHostProtocolVersion`（`lib/plugins/runtime/host_version.dart`），当前值 `1.1.0`。它表示宿主提供给外部声明式插件的协议与通用能力集合，不是应用发布版本；新增向后兼容能力提升次版本号，移除或改变既有语义才提升主版本号。
+- 该常量已是以下入口的默认值，不再各自硬编码 `1.0.0`：`ExternalPlugin.fromJson`/`loadDirectory`、`PluginPackage.fromDirectory`/`fromSources`/`fromArtifactJson`/`toExternalPlugin`、`PluginMarketplace`、`PluginStoreService`（`AppState` 未显式传值时即采用）。因此商店安装、离线 zip 导入、SDK 制品解析与运行时加载使用同一判定基准。
+- `1.1.0` 覆盖本轮新增能力：`when.varNotEquals` 条件取反、`parse_table_grid` 表格网格解析、`pdf_text` PDF 文本抽取（另见对应小节）。
+- 兼容性：既有插件声明的 `>=1.0.0 <2.0.0` 在 `1.1.0` 下继续满足，安装与运行行为不变；依赖新能力的插件应把下限写成 `>=1.1.0`。把上限写死为 `<1.1.0` 的插件会被判 `MANIFEST_HOST_INCOMPATIBLE`，错误消息带实际宿主版本，便于定位。
+- 制品路径修正：`PluginPackage.fromArtifactJson` 之前固定按 `1.0.0` 校验，导致声明 `>=1.1.0` 的规范制品在解析阶段就被拒绝；现在与其余入口共用常量，`1.1.0` 制品可离线导入，声明更高下限（例如 `>=1.3.0`）的制品仍会被拒绝。
+- 测试：`test/host_protocol_version_test.dart` 5 条（常量与两处默认值、原始包兼容与 `1.1.0` 接受、显式旧版本仍按旧版本判定、制品解析按 `1.1.0` 校验且不放行更高下限、包解析为运行时对象沿用默认版本）；插件商店/市场/离线包/SDK/Agent 安装/运行时探针 7 个测试文件共 44 条通过。
+
+### flow v2 `parse_table_grid` 表格网格解析（2026-12-26，D-38）
+
+- 新动作 `parse_table_grid`：把 HTML 表格还原成矩形网格，供课表网格、多行合并表头等场景使用。声明形如
+  `{"op":"parse_table_grid","input":"pageHtml","tableSelector":"#kbtable","tableIndex":0,"headerRows":1,"skipEmptyRows":true,"allowEmpty":false,"saveAs":"grid"}`。
+- 参数：`input` 为变量名，接受 HTML 文本、文本数组或 `fetch_urls` 的 `{body}` 结果（跳过 `ok:false`，最多 32 个文档、合计 8 MiB，与 `parse_tables` 一致）；`tableSelector` 必填 1..128 字符；`tableIndex` 0..20，在跨文档合并后的表列表上取值；`headerRows` 0..3，默认 0；`skipEmptyRows` 默认 true；`allowEmpty` 默认 false。
+- 输出对象：`rowCount`（数据行数）、`colCount`、`header`（每列由表头行非空文本去重后用空格拼接）、`rows`（字符串二维数组，按最大列数补齐空串）、`spans`（与 `rows` 对齐的 `[colspan, rowspan]`，来源格为实际跨度，覆盖格为 `[0, 0]`）。
+- 语义：`rowspan`/`colspan` 覆盖格填入来源格文本，纵向覆盖跨行递减、横向覆盖同排重复，因此下游可以按坐标直接读取；单元格内原始换行保留（逐行归一空白、丢弃空行、用 `\n` 连接），便于插件按行拆分多课程；全空行与只含「暂无数据/暂无记录/没有记录」的行按 `skipEmptyRows` 跳过。
+- 错误：选择器无效或参数非法为 `FLOW_INVALID`；表数量或 HTML 体积超限为 `FLOW_INPUT_INVALID`；未命中表为 `PARSER_TABLE_NOT_FOUND`；无数据行且 `allowEmpty` 为 false、列数超过 64 或行数超过 5000 为 `PARSER_TABLE_INVALID`；输入变量缺失为 `FLOW_VARIABLE_MISSING`。
+- 边界：宿主只做版式还原，不内置任何中文/校本词表。表头归类（课表/成绩/考试）、列语义识别、单元格多课程拆分仍由插件用 `header`/`rows` 配合 `map_records`、`filter_list`、`extract` 自行声明。
+- 测试：`test/declarative_table_grid_test.dart` 10 条，覆盖跨行跨列展开与 span、合并表头去重、单元格换行保留、多文档 `tableIndex`、占位/空行跳过与保留、`allowEmpty` 两态、越界与非法参数、flow 端到端 `extract` 按坐标取值、解析期参数校验。
+
+### 通用 PDF 文本提取 `pdf_text`（2026-12-26，D-37 底座）
+
+- **能力定位**：宿主在进程内用 PDFium（`pdfrx_engine`）把插件自己下载的 PDF 附件解析成分页文本。插件只拿到文本与计数，拿不到原始字节、字体、图片或文档元数据；宿主不内置任何学校 URL、字段或校历规则，链接发现与培养方案页渲染仍由插件 flow/views 完成。
+- **二进制通道**：沿用既有 `request.responseType: "base64"`（宿主把 `TransportResponse.bodyBytes` 编码成 base64 变量）。该分支上限由 1 MiB 调整为 `kPluginBinaryPayloadLimitBytes = 2 MiB`，与 `IoSessionNetworkTransport.maxResponseBytes` 默认值一致：传输层边界本身没有放宽，只是流程不再用更小的旧上限挡住附件；调高传输上限的宿主同样受这 2 MiB 解析上限约束。
+- **操作码**：`{"id":"…","op":"pdf_text","input":"base64 变量","saveAs":"结果变量","maxPages":40,"maxChars":200000}`，仅 `schemaVersion: 2` 可用（v1 报 `FLOW_UNKNOWN_OP`）。输入变量里的 base64 会先去掉空白字符（JSON/表单折行包裹同样可用）。`maxPages` 取值 1..200，默认 40；`maxChars` 取值 1..1000000，默认 200000，按页文本累计（不含页间分隔换行）。两者越界或出现未知字段在解析期报 `FLOW_INVALID`。
+- **输出结构**：`{pageCount, extractedPages, pages:[{page, text, chars, truncated, error}], text, chars, truncated, truncatedPages, failedPages, textEmpty}`。`pageCount` 是 PDF 实际页数，`extractedPages` 是本次返回的页数；`text` 按页顺序拼接并用 `\n` 分隔空页，换行统一为 LF；页数或字符预算任一触顶时 `truncated` 为 `true`；`error` 表示该页抽取抛错（此时 `text` 为空，不是「这页本来没字」），`failedPages` 为其计数。
+- **失败与「空」分开**：文档已成功打开、但已返回页里没有任何文本（典型为扫描版无文本层）时，流程以 `PDF_TEXT_EMPTY` 失败，不返回 `text` 为空的成功结果；单页抽取抛错只标记该页 `error`/`failedPages`，若所有已返回页都抛错则整份以 `PDF_PARSE_FAILED` 失败；0 页文档同样报 `PDF_PARSE_FAILED`。插件据此可区分「扫描版不支持」「文件损坏/加密」「附件过大」「次数超限」四种提示，不需要把空文本当成同步成功。
+- **宿主校验**：输入必须是 base64 文本；解码后为空报 `PDF_INPUT_INVALID`，超过 2 MiB 报 `PDF_INPUT_TOO_LARGE`；解码后前 1024 字节内没有 `%PDF-` 头报 `PDF_INPUT_INVALID`；PDFium 初始化失败报 `PDF_ENGINE_UNAVAILABLE`；打开失败（加密、损坏）报 `PDF_PARSE_FAILED`，只给出中性文案，不把宿主错误文本或文件路径回传给插件。
+- **预算**：单次 flow 运行的 PDF 解析次数默认上限 2（`DeclarativeFlow.run(maxPdfTexts:)` 可注入），超出报 `FLOW_BUDGET_EXCEEDED`，与 HTTP 请求预算 `maxRequests` 相互独立；解析不消耗请求预算。
+- **轨迹与数据边界**：`HostBroker` 新增 `extractPdfText`，只记录 `pageCount/pages/chars/truncated` 计数，不记录 PDF 字节、页面文本或 URL。该能力不新增权限槽：解析不触网、不读宿主数据，只处理插件自己提交的字节。
+- **典型接线**：`extract_links`（找附件链接）→ `request`（`responseType: "base64"`，`saveAs: "pdfBase64"`）→ `pdf_text`（`input: "pdfBase64"`）→ `extract`（`format: "json"`, `path: "text"`）→ `extract`（`format: "regex"`）或 `map_records`（`items: "pages"`）→ `emit`。解析结果的缓存不放在宿主：插件用 `storage_write` 保存已提取文本或课程行，宿主不跨插件共享解析结果。
+- **回归**：`test/pdf_text_runtime_test.dart` 12 条，用 `test/support/synthetic_pdf_builder.dart` 现场生成合成 PDF（纯 ASCII 测试文本），覆盖真实 PDFium 抽取、页数与字符预算截断、base64 折行输入、空/非 PDF/超限输入、扫描版 `PDF_TEXT_EMPTY`、损坏 PDF 的 `PDF_PARSE_FAILED`、单页抛错的 `error`/`failedPages` 与全页失败、解析次数预算、v1 拒绝与解析期字段校验、`PdfrxEntryFunctions` 初始化失败的 `PDF_ENGINE_UNAVAILABLE`，以及 S-50 语义的下载路径（`Accept` 头透传、`saveStatusAs`、404 的 `FLOW_HTTP_STATUS`、超限 `FLOW_RESPONSE_TOO_LARGE`）。

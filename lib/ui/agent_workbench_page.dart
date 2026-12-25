@@ -372,7 +372,7 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
               SelectableText(preview),
               const SizedBox(height: 12),
               const Text(
-                '确认后才会写入本地排程；可在「设置 → 最近操作」中撤销。',
+                '确认后才会写入本地排程；可在「课表 → 课表外观 → 最近操作」中撤销。',
                 style: TextStyle(fontSize: 12),
               ),
             ],

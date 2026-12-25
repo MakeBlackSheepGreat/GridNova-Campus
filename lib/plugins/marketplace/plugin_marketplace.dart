@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../runtime/external_plugin.dart';
+import '../runtime/host_version.dart';
 import '../runtime/plugin_data_paths.dart';
 import '../runtime/plugin_manifest.dart';
 import '../sdk/plugin_package.dart';
@@ -22,7 +23,7 @@ class PluginMarketplace {
     required this.rootDirectory,
     required this.trustedPublishers,
     this.pluginStateDirectory,
-    this.hostVersion = '1.0.0',
+    this.hostVersion = kHostProtocolVersion,
     this.beforePurgeCleanup,
   });
 

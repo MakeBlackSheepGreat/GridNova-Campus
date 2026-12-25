@@ -209,7 +209,7 @@ docs/                    架构、插件、Agent、安全、构建与验收文�
 | [插件化架构](docs/PLUGIN_ARCHITECTURE.md) | 插件内核、槽位、宿主边界、声明式运行时与外部插件约束 |
 | [产品与插件边界](docs/PRODUCT_EDITION.md) | 默认纯核心与第三方校本插件边界、当前残余迁移项 |
 | [总计划](docs/plans/README.md) | 插件化重构 P0–P11 记录、现行状态与 v5.1.1 对齐计划入口 |
-| [5.1.1 对齐矩阵](docs/plans/SWUST_V511_PARITY_MATRIX.md) | 逐项 UI/功能对齐基线（2026-12-23 0.1.11 快照，最新进度看对齐计划） |
+| [5.1.1 对齐矩阵](docs/plans/SWUST_V511_PARITY_MATRIX.md) | 逐项 UI/功能对齐台账（2026-12-26 复核：352 条，93 已具备 / 150 部分 / 109 缺失；最新进度看对齐计划） |
 | [Android 模拟器开发与验收](docs/ANDROID_EMULATOR_RUNBOOK.md) | 本机 AVD 启停、构造调试包、安装启动、截图/UI 树、logcat 与自驱开发飞轮 |
 | [插件 SDK](docs/PLUGIN_SDK.md) | `.gnplugin` 格式、Ed25519 签名、CLI 与来源规范 |
 | [插件市场](docs/PLUGIN_MARKETPLACE.md) | 默认无预置发现源、添加发现仓库、验签安装、信任、更新、回滚与仓库标准 |

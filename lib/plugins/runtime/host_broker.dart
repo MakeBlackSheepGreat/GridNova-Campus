@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'pdf_text.dart';
 import 'plugin_manifest.dart';
 import 'plugin_storage.dart';
 
@@ -78,17 +79,20 @@ class HostBroker {
     PluginStorage? storage,
     HostCalendarBridge? calendar,
     HostSessionBridge? session,
+    PdfTextExtractor? pdfText,
   }) : _transport = transport,
        _grants = Map.unmodifiable(grants),
        _storage = storage,
        _calendar = calendar,
-       _session = session;
+       _session = session,
+       _pdfText = pdfText ?? const PdfiumPdfTextExtractor();
 
   final NetworkTransport _transport;
   final Map<String, PluginGrant> _grants;
   final PluginStorage? _storage;
   final HostCalendarBridge? _calendar;
   final HostSessionBridge? _session;
+  final PdfTextExtractor _pdfText;
   final List<Map<String, Object?>> _trace = [];
 
   List<Map<String, Object?>> get trace => List.unmodifiable(_trace);
@@ -179,6 +183,39 @@ class HostBroker {
     final ok = await _calendar!.removeEvent(id);
     record('calendar_remove_event', {'ok': ok});
     return ok;
+  }
+
+  /// 宿主解析插件提交的 PDF 字节并返回分页文本。
+  ///
+  /// 不新增权限槽：解析只在宿主进程内进行，不触网、不读宿主数据；输入字节上限与
+  /// 页数、字符预算由宿主固定，插件无法放宽。轨迹只记录计数，不记录文本内容。
+  Future<PdfTextResult> extractPdfText({
+    required String pluginId,
+    required Uint8List bytes,
+    required int maxPages,
+    required int maxChars,
+  }) async {
+    if (bytes.isEmpty) {
+      record('denied', {'code': 'PDF_INPUT_INVALID'});
+      throw const PluginFailure('PDF_INPUT_INVALID', 'PDF 输入为空');
+    }
+    if (bytes.length > kPluginBinaryPayloadLimitBytes) {
+      record('denied', {'code': 'PDF_INPUT_TOO_LARGE'});
+      throw const PluginFailure('PDF_INPUT_TOO_LARGE', 'PDF 输入超过宿主体积上限');
+    }
+    final result = await _pdfText.extract(
+      bytes,
+      maxPages: maxPages,
+      maxChars: maxChars,
+    );
+    record('pdf_text', {
+      'plugin': pluginId,
+      'pageCount': result.pageCount,
+      'pages': result.pages.length,
+      'chars': result.chars,
+      'truncated': result.truncated,
+    });
+    return result;
   }
 
   void _checkSession(String pluginId) {

@@ -999,12 +999,15 @@ class _DeclarativePageState extends State<DeclarativePage> {
         final value = row != null && row[node.varName!] != null
             ? row[node.varName!]
             : widget.data[node.varName!];
-        final expected = node.varEquals;
-        matches =
+        bool equalsExpected(Object? expected) =>
             value == expected ||
             (value != null &&
                 expected != null &&
                 value.toString() == expected.toString());
+        final notExpected = node.varNotEquals;
+        matches = notExpected != null
+            ? !equalsExpected(notExpected)
+            : equalsExpected(node.varEquals);
       } else {
         final selected = _segments['id:${node.segment}'] ?? 0;
         matches = selected == node.equals;

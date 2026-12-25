@@ -1180,6 +1180,40 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         _variableName(json, 'input', 'parse_json'),
         _variableName(json, 'saveAs', 'parse_json'),
       );
+    case 'pdf_text':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'maxPages',
+        'maxChars',
+        'saveAs',
+      }, 'pdf_text');
+      final rawMaxPages = json['maxPages'] ?? kPdfDefaultMaxPages;
+      if (rawMaxPages is! int ||
+          rawMaxPages < 1 ||
+          rawMaxPages > kPdfPageLimit) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'pdf_text.maxPages 须为 1..200 整数',
+        );
+      }
+      final rawMaxChars = json['maxChars'] ?? kPdfDefaultMaxChars;
+      if (rawMaxChars is! int ||
+          rawMaxChars < 1 ||
+          rawMaxChars > kPdfCharLimit) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'pdf_text.maxChars 须为 1..1000000 整数',
+        );
+      }
+      return _PdfTextStep(
+        id,
+        _variableName(json, 'input', 'pdf_text'),
+        rawMaxPages,
+        rawMaxChars,
+        _variableName(json, 'saveAs', 'pdf_text'),
+      );
     case 'set':
       _flowKeys(json, const {'id', 'op', 'value', 'saveAs'}, 'set');
       final saveName = _variableName(json, 'saveAs', 'set');
@@ -1599,6 +1633,65 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         all: rawAll,
         tableIndex: tableIndex,
         allowEmpty: rawAllowEmpty,
+      );
+    case 'parse_table_grid':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'tableSelector',
+        'tableIndex',
+        'headerRows',
+        'skipEmptyRows',
+        'allowEmpty',
+        'saveAs',
+      }, 'parse_table_grid');
+      final gridSelector = _str(json, 'tableSelector');
+      if (gridSelector.isEmpty || gridSelector.length > 128) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'parse_table_grid.tableSelector 须为 1..128 字符',
+        );
+      }
+      final gridTableIndex = json['tableIndex'] ?? 0;
+      if (gridTableIndex is! int || gridTableIndex < 0 || gridTableIndex > 20) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'parse_table_grid.tableIndex 须为 0..20 的整数',
+        );
+      }
+      final gridHeaderRows = json['headerRows'] ?? 0;
+      if (gridHeaderRows is! int ||
+          gridHeaderRows < 0 ||
+          gridHeaderRows > kTableGridMaxHeaderRows) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'parse_table_grid.headerRows 须为 0..3 的整数',
+        );
+      }
+      final gridSkipEmptyRows = json['skipEmptyRows'] ?? true;
+      if (gridSkipEmptyRows is! bool) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'parse_table_grid.skipEmptyRows 须为布尔值',
+        );
+      }
+      final gridAllowEmpty = json['allowEmpty'] ?? false;
+      if (gridAllowEmpty is! bool) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'parse_table_grid.allowEmpty 须为布尔值',
+        );
+      }
+      return _ParseTableGridStep(
+        id,
+        _variableName(json, 'input', 'parse_table_grid'),
+        gridSelector,
+        _variableName(json, 'saveAs', 'parse_table_grid'),
+        tableIndex: gridTableIndex,
+        headerRows: gridHeaderRows,
+        skipEmptyRows: gridSkipEmptyRows,
+        allowEmpty: gridAllowEmpty,
       );
     case 'parse_html_records':
       _flowKeys(json, const {

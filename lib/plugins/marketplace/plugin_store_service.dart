@@ -13,6 +13,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show ValueNotifier;
 
 import '../runtime/external_plugin.dart';
+import '../runtime/host_version.dart';
 import '../runtime/plugin_consent.dart';
 import '../sdk/plugin_bundle.dart';
 import '../sdk/plugin_package.dart';
@@ -249,7 +250,7 @@ class PluginStoreService {
     required this.rootDirectory,
     this.pluginStateDirectory,
     PluginSourceTransport? transport,
-    this.hostVersion = '1.0.0',
+    this.hostVersion = kHostProtocolVersion,
   }) : _transport =
            transport ??
            RetryingPluginSourceTransport(

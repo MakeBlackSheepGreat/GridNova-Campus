@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart' as crypto;
 
 import '../runtime/external_plugin.dart';
+import '../runtime/host_version.dart';
 import '../runtime/plugin_manifest.dart';
 
 const String kPluginArtifactFormat = 'gridnova.plugin';
@@ -87,7 +88,7 @@ class PluginPackage {
 
   static Future<PluginPackage> fromDirectory(
     Directory directory, {
-    String hostVersion = '1.0.0',
+    String hostVersion = kHostProtocolVersion,
   }) async {
     if (FileSystemEntity.typeSync(directory.path, followLinks: false) !=
         FileSystemEntityType.directory) {
@@ -124,7 +125,7 @@ class PluginPackage {
     required Map<String, Object?> manifest,
     required Map<String, Object?> flows,
     required Map<String, Object?> views,
-    String hostVersion = '1.0.0',
+    String hostVersion = kHostProtocolVersion,
   }) {
     final manifestText = canonicalJson(manifest);
     final parsed = ExternalPluginManifest.parse(jsonDecode(manifestText));
@@ -273,7 +274,10 @@ class PluginPackage {
     if (suppliedDigest != expectedDigest) {
       throw const PluginSdkException('ARTIFACT_DIGEST_MISMATCH', '制品内容与摘要不一致');
     }
-    final package = _buildPackage(sources: sources, hostVersion: '1.0.0');
+    final package = _buildPackage(
+      sources: sources,
+      hostVersion: kHostProtocolVersion,
+    );
     if (package.digest != expectedDigest) {
       throw const PluginSdkException(
         'ARTIFACT_DIGEST_MISMATCH',
@@ -284,7 +288,7 @@ class PluginPackage {
   }
 
   /// 解析为宿主运行时对象并按目标宿主版本重新校验。
-  ExternalPlugin toExternalPlugin({String hostVersion = '1.0.0'}) {
+  ExternalPlugin toExternalPlugin({String hostVersion = kHostProtocolVersion}) {
     try {
       final manifest = ExternalPluginManifest.parse(
         _decodeObject(files['manifest.json']!, 'manifest.json'),

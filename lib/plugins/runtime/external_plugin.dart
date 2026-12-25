@@ -7,6 +7,7 @@ import 'dart:io';
 import 'declarative_flow.dart';
 import 'declarative_views.dart';
 import 'host_broker.dart';
+import 'host_version.dart';
 import 'plugin_manifest.dart';
 
 class PluginPageResult {
@@ -48,7 +49,7 @@ class ExternalPlugin {
     required String manifestSource,
     required String flowsSource,
     required String viewsSource,
-    String hostVersion = '1.0.0',
+    String hostVersion = kHostProtocolVersion,
   }) {
     final rawManifest = decodeJsonObject(
       manifestSource,
@@ -91,7 +92,7 @@ class ExternalPlugin {
 
   static Future<ExternalPlugin> loadDirectory(
     Directory directory, {
-    String hostVersion = '1.0.0',
+    String hostVersion = kHostProtocolVersion,
   }) async {
     final manifestFile = FileWrapper.path(directory, 'manifest.json');
     final rawManifest = jsonDecode(await manifestFile.readAsString());

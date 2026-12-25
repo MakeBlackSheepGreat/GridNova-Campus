@@ -17,7 +17,6 @@ import 'widgets/glass.dart';
 import 'widgets/installed_plugin_entries.dart';
 import 'widgets/plugin_slots.dart';
 import 'widgets/settings_kit.dart' show SettingsIconBadge;
-import 'widgets/schedule_history_section.dart';
 import 'widgets/empty_state.dart';
 
 part 'settings_widgets.dart';
@@ -82,8 +81,6 @@ class SettingsPage extends StatelessWidget {
             ),
           ],
         ),
-
-        const ScheduleHistorySection(),
 
         // 默认纯核心只展示通用个人能力；扩展入口由第三方插件提供。
 
