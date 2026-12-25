@@ -32,20 +32,30 @@ class _Store extends PluginStoreService {
     : super(rootDirectory: rootDirectory);
   final ExternalPlugin plugin;
 
-  @override
-  Future<List<InstalledPlugin>> listInstalled() async => [
-    InstalledPlugin(
-      pluginId: plugin.manifest.id,
-      activeVersion: plugin.manifest.version,
-      enabled: true,
-      versions: [plugin.manifest.version],
-      previousVersion: null,
-      source: null,
-    ),
-  ];
+  /// 模拟卸载：置为 false 后商店不再列出该插件。
+  bool isInstalled = true;
 
   @override
-  Future<ExternalPlugin> describeInstalled(String pluginId) async => plugin;
+  Future<List<InstalledPlugin>> listInstalled() async => isInstalled
+      ? [
+          InstalledPlugin(
+            pluginId: plugin.manifest.id,
+            activeVersion: plugin.manifest.version,
+            enabled: true,
+            versions: [plugin.manifest.version],
+            previousVersion: null,
+            source: null,
+          ),
+        ]
+      : const [];
+
+  @override
+  Future<ExternalPlugin> describeInstalled(String pluginId) async {
+    if (!isInstalled) {
+      throw const MarketException('PLUGIN_NOT_INSTALLED', '插件已卸载');
+    }
+    return plugin;
+  }
 }
 
 ExternalPlugin _plugin({
@@ -655,5 +665,68 @@ void main() {
       }),
       isNull,
     );
+  });
+
+  test('卸载后商店 revision 变化立即清理该插件任务记录，不等下一轮调度', () async {
+    final dir = await Directory.systemTemp.createTemp('plugin_uninstall_');
+    final storeRoot = await Directory.systemTemp.createTemp(
+      'plugin_uninstall_s_',
+    );
+    addTearDown(() async {
+      if (await dir.exists()) await dir.delete(recursive: true);
+      if (await storeRoot.exists()) await storeRoot.delete(recursive: true);
+    });
+    final plugin = _plugin(
+      contributes: [
+        {
+          'slot': 'background.sync',
+          'flow': 'lightFlow',
+          'view': 'home',
+          'id': 'light',
+          'intervalMinutes': 60,
+        },
+      ],
+      flows: {'lightFlow': _markerFlow('lightFlow', 'lightRun')},
+    );
+    final store = _Store(storeRoot, plugin);
+    await store.consentStore.rememberInstallConsent(
+      pluginId: plugin.manifest.id,
+      permissions: plugin.manifest.permissions,
+    );
+    final now = DateTime.utc(2026, 12, 25, 11);
+    final registry = PluginBackgroundTaskRegistry(dataDirProvider: () => dir);
+    await registry.write(
+      PluginBackgroundTaskState(
+        pluginId: 'org.demo.route',
+        taskId: 'light',
+        flowId: 'lightFlow',
+        phase: PluginBackgroundTaskPhase.succeeded,
+        updatedAt: now,
+      ),
+    );
+    final scheduler = PluginBackgroundScheduler(
+      storeProvider: () => store,
+      transport: _NoTransport(),
+      dataDirProvider: () => dir,
+      tickInterval: const Duration(days: 1),
+      now: () => now,
+      taskRegistry: registry,
+    );
+    // 首轮调度建立商店订阅；此时插件仍安装，记录保留。
+    await scheduler.runDue();
+    expect(await registry.read('org.demo.route', 'light'), isNotNull);
+
+    store.isInstalled = false;
+    store.revision.value++;
+    for (var i = 0; i < 200; i++) {
+      if (await registry.read('org.demo.route', 'light') == null) break;
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(await registry.read('org.demo.route', 'light'), isNull);
+    // 落盘也同步清理，冷启动不会恢复已卸载插件的任务记录。
+    final reloaded = await PluginBackgroundTaskRegistry(
+      dataDirProvider: () => dir,
+    ).list();
+    expect(reloaded, isEmpty);
   });
 }

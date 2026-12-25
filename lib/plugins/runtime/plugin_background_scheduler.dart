@@ -95,11 +95,14 @@ class PluginBackgroundScheduler {
   Timer? _timer;
   bool _ticking = false;
   PluginStorage? _memoryFallback;
+  PluginStoreService? _watchedStore;
+  void Function()? _revisionListener;
 
   bool get running => _timer != null;
 
   void start() {
     if (_timer != null) return;
+    _watchStoreRevision();
     _timer = Timer.periodic(tickInterval, (_) => unawaited(runDue()));
     unawaited(runDue());
   }
@@ -107,6 +110,54 @@ class PluginBackgroundScheduler {
   void stop() {
     _timer?.cancel();
     _timer = null;
+    _detachStoreRevision();
+  }
+
+  /// 插件商店发生安装/卸载/回滚/授权变化时立即收敛任务记录，
+  /// 不依赖下一轮调度的 `pruneToInstalled` 兜底。
+  void _watchStoreRevision() {
+    final store = storeProvider();
+    if (identical(store, _watchedStore)) return;
+    _detachStoreRevision();
+    _watchedStore = store;
+    if (store == null) return;
+    void listener() {
+      unawaited(_pruneQuietly());
+    }
+
+    _revisionListener = listener;
+    store.revision.addListener(listener);
+  }
+
+  void _detachStoreRevision() {
+    final listener = _revisionListener;
+    if (listener != null) {
+      try {
+        _watchedStore?.revision.removeListener(listener);
+      } catch (_) {
+        // 观察者解绑失败不影响调度器本身。
+      }
+    }
+    _revisionListener = null;
+    _watchedStore = null;
+  }
+
+  Future<void> _pruneQuietly() async {
+    try {
+      await pruneTasksForInstalled();
+    } catch (_) {
+      // 商店不可读时保留记录，下一轮调度会再试。
+    }
+  }
+
+  /// 按当前已安装插件集合清理任务记录；宿主可在卸载后主动调用。
+  Future<void> pruneTasksForInstalled() async {
+    final store = storeProvider();
+    if (store == null) return;
+    final installed = await store.listInstalled();
+    await taskRegistry.pruneToInstalled(
+      installed.map((plugin) => plugin.pluginId).toSet(),
+    );
   }
 
   PluginStorage _storage() {
@@ -163,6 +214,7 @@ class PluginBackgroundScheduler {
     if (_ticking) return;
     _ticking = true;
     try {
+      _watchStoreRevision();
       final store = storeProvider();
       if (store == null) return;
       final installed = await store.listInstalled();

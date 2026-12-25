@@ -46,7 +46,7 @@
 | D-32 | 持久 Cookie 会话 | 跨重启恢复服务端明确 `Expires/Max-Age` 的 Cookie；待验证态复核、登出/撤销与过期清理 | A8 |
 | D-33 | 验证码图片弹窗 | 宿主验证码 UI（现有 `captcha` 回调）；接入正式已安装插件运行器 | A8 |
 | D-34 | 短信验证码状态 | 发送/倒计时/重发/错误文案，手机号校验 | A8 |
-| D-35 | 同步任务与 background.sync | 进行中：后台调度、宿主任务状态/步骤进度、全量/轻量档位路由、失败指数退避、卸载残留清理已完成；真实插件 `background.sync` 声明与真实后台验收仍缺 | A8 |
+| D-35 | 同步任务与 background.sync | 宿主侧完成（2026-12-25 full suite 主验收 839/839 通过）：后台调度、宿主任务状态/步骤进度、全量/轻量档位路由、失败指数退避（封顶 60 分钟）、卸载即清理（商店 revision 订阅 + `pruneToInstalled` 兜底）；仍缺真实插件 `background.sync` 声明与设备验收——`0.1.37` 清单只有 `ui.navTab`×2 与 `settings.entry`，未声明后台贡献 | A8 |
 | D-36 | 数据集写回动作 | 把流程输出写回应用数据（成绩/考试/培养方案/学籍/课表），支持 `planCourses/planRequirements/profile`、按来源替换、空快照保留旧值与失败回滚 | A8 |
 | D-37 | 培养方案 PDF 下载与解析 | 通用宿主能力；链接发现放插件 flow；解析结果缓存与失败原因 | A4 |
 | D-38 | 表格/HTML 解析覆盖 | 基于现有 `extract` + `map_records` 验证 5 类教务表格（jwglxt/aexp/matrix/generic）；不足处补通用解析动作 | A8 |
@@ -123,5 +123,7 @@
 第 26 切片（D-35 后台档位路由/退避/卸载清理，2026-12-25）：`background.sync` 贡献新增可选 `mode`（`light` 默认 / `full`），仅该槽位允许，同一档位只允许一项且必须声明 `id`；`PluginBackgroundSyncRoute.fromManifest` 统一构造档位，调度器每插件每轮只跑一个到期档位并让轻量优先，全量在下一轮获得机会。请求预算改由该槽位可选 `maxRequests`（1..32）声明，缺省 8，超预算以 `FLOW_BUDGET_EXCEEDED` 失败；后台只读上下文由 `hostContext` 注入（`AppState.startPluginBackgroundTasks` 传 `pluginHostContext`），未注入时流程按缺省值运行。失败改为指数退避（默认 5 分钟起、每次翻倍、上限 60 分钟，`retryBaseDelay`/`retryMaxDelay` 可注入），任务状态新增 `attempts`/`nextAttemptAt` 并持久化，成功清零。每轮先 `pruneToInstalled` 清理卸载残留，`removePlugin` 按插件整体清理，`clearMemory` 供仍持有登记表的宿主丢弃进程内缓存。新增 `test/plugin_background_routing_test.dart` 7 条，定向 11/11 通过、`flutter analyze --no-pub` 无问题；见 [v2-background-routing-2026-12-25.md](../acceptance/v2-background-routing-2026-12-25.md)。未完成：真实插件 0.1.36 尚未声明 `background.sync` 的轻量/全量流程（插件侧契约依赖），真实后台同步未在设备上验收。
 
 第 27 切片（D-39 旧版保险库只读兼容投影，2026-12-25）：新增 `lib/data/legacy_vault_view.dart`，把旧 `pdfPlan`（`allCourses`/`courses`/`degreeCourses` 三种键、`code/courseCode/kch` 等字段别名）归一化为中性课程视图，保留「第 N 学期」序号与学时/学位标记，统计无法投影行与完全重复行；按课程号或去空白名称匹配当前成绩，输出 `gradeMatchedCount`/`gradeMatchedCredit` 供插件展示旧方案完成度；`sources` 输出中性旧来源记录，`campus` 只输出脱敏手机号与布尔/计数字段，Cookie 原文不进入快照。`data.read` 快照新增可选 `legacy` 键与机器可读说明码 `legacy.session.not_restorable`、`legacy.plan.not_adopted`。宿主不自动把旧方案合成 `planCourses`，理由与插件侧采用路径见 [PLUGIN_SDK.md](../PLUGIN_SDK.md)。新增 `test/legacy_vault_view_test.dart` 5 条（v5.1.1 合成备份投影、别名/重复/缺失名、密钥不外泄、加密保存重开逐字段往返、快照键按需出现），定向 5/5 通过；验收见 [v2-legacy-vault-bridge-2026-12-25.md](../acceptance/v2-legacy-vault-bridge-2026-12-25.md)。未完成：插件侧「采用旧培养方案」动作、旧来源到插件源开关的映射、旧 Cookie 重新登录引导，均在插件仓库实现。
+
+第 28 切片（D-35 卸载即清理，2026-12-25）：`PluginBackgroundScheduler` 新增 `pruneTasksForInstalled()`，并订阅 `PluginStoreService.revision`：`start()`/`runDue()` 建立订阅、`stop()` 解绑，卸载、回滚、授权变化后立即把 `plugin_tasks/tasks.json` 收敛到当前已安装集合，不再只依赖下一轮轮询；商店为空或读取失败时保留记录，下一轮 `runDue` 再试。新增 `test/plugin_background_routing_test.dart` 用例「卸载后商店 revision 变化立即清理该插件任务记录，不等下一轮调度」（内存与落盘都清空）与 `test/plugin_background_scheduler_test.dart` 用例「连续失败退避按指数翻倍并封顶 60 分钟」（40 → 60 → 60）。定向 16/16 通过，`flutter analyze --no-pub` 无问题；本轮收尾的主验收为主会话 full suite **839/839 通过**（2026-12-25）。未覆盖：停用（`enabled=false`）插件的 `running` 记录仍保留（属历史状态，清理会丢信息，故不改）；真实插件后台声明与设备验收仍缺——`0.1.37` 目前只有静态验证、未签名、未装模拟器，清单未声明 `background.sync`，因此 D-35 不结项。
 
 其余 D-11、D-26、D-30..D-42 仍待实现，按第 6 节顺序推进；D-05（通用卡片族）、D-06、D-07、D-08、D-09、D-23 已完成主要能力。

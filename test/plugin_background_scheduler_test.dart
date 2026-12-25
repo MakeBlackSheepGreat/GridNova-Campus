@@ -399,4 +399,119 @@ void main() {
     await scheduler.runDue();
     expect(transport.calls, 3);
   });
+
+  test('连续失败退避按指数翻倍并封顶 60 分钟', () async {
+    final dir = await Directory.systemTemp.createTemp('plugin_bg_cap_');
+    final storeRoot = await Directory.systemTemp.createTemp(
+      'plugin_bg_cap_store_',
+    );
+    addTearDown(() async {
+      if (await dir.exists()) await dir.delete(recursive: true);
+      if (await storeRoot.exists()) await storeRoot.delete(recursive: true);
+    });
+    final manifest = {
+      'schemaVersion': 2,
+      'id': 'org.demo.bgcap',
+      'name': '退避封顶演示',
+      'description': 'background retry cap',
+      'functionType': 'page',
+      'category': 'tools',
+      'version': '0.1.0',
+      'hostRange': '>=1.0.0 <2.0.0',
+      'license': 'MIT',
+      'permissions': [
+        {
+          'capability': 'network.request',
+          'origins': ['https://example.com'],
+        },
+      ],
+      'dependencies': <Object?>[],
+      'entry': {'flows': 'flows.json', 'views': 'views.json'},
+      'contributes': [
+        {
+          'slot': 'background.sync',
+          'flow': 'bg',
+          'view': 'home',
+          'id': 'light',
+          'intervalMinutes': 30,
+        },
+      ],
+    };
+    final flows = {
+      'schemaVersion': 2,
+      'flows': {
+        'bg': {
+          'id': 'bg',
+          'steps': [
+            {
+              'id': 'fetch',
+              'op': 'request',
+              'method': 'GET',
+              'url': 'https://example.com/data',
+              'responseType': 'text',
+              'saveAs': 'body',
+            },
+          ],
+        },
+      },
+    };
+    final views = {
+      'schemaVersion': 2,
+      'pages': {
+        'home': {
+          'title': '后台',
+          'root': {'type': 'styledText', 'value': 'ok'},
+        },
+      },
+    };
+    final plugin = ExternalPlugin.fromJson(
+      manifestSource: jsonEncode(manifest),
+      flowsSource: jsonEncode(flows),
+      viewsSource: jsonEncode(views),
+    );
+    var current = DateTime.utc(2026, 12, 25, 6);
+    final store = _Store(storeRoot, plugin);
+    await store.consentStore.rememberInstallConsent(
+      pluginId: plugin.manifest.id,
+      permissions: plugin.manifest.permissions,
+    );
+    final registry = PluginBackgroundTaskRegistry(dataDirProvider: () => dir);
+    await registry.write(
+      PluginBackgroundTaskState(
+        pluginId: 'org.demo.bgcap',
+        taskId: 'light',
+        flowId: 'bg',
+        phase: PluginBackgroundTaskPhase.failed,
+        errorCode: 'SESSION_TRANSPORT_NETWORK',
+        attempts: 3,
+        nextAttemptAt: current,
+        updatedAt: current,
+      ),
+    );
+    final scheduler = PluginBackgroundScheduler(
+      storeProvider: () => store,
+      transport: _FailingTransport(),
+      dataDirProvider: () => dir,
+      tickInterval: const Duration(days: 1),
+      now: () => current,
+      taskRegistry: registry,
+    );
+
+    await scheduler.runDue();
+    var task = await registry.read('org.demo.bgcap', 'light');
+    expect(task?.attempts, 4);
+    expect(task?.nextAttemptAt, current.add(const Duration(minutes: 40)));
+
+    current = task!.nextAttemptAt!;
+    await scheduler.runDue();
+    task = await registry.read('org.demo.bgcap', 'light');
+    expect(task?.attempts, 5);
+    expect(task?.nextAttemptAt, current.add(const Duration(minutes: 60)));
+
+    current = task!.nextAttemptAt!;
+    await scheduler.runDue();
+    task = await registry.read('org.demo.bgcap', 'light');
+    expect(task?.attempts, 6);
+    expect(task?.nextAttemptAt, current.add(const Duration(minutes: 60)));
+  });
 }

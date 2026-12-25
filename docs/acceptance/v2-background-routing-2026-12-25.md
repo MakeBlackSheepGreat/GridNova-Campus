@@ -31,3 +31,28 @@
 - 插件侧契约依赖：0.1.36 的全量后台流程若沿用 0.1.35 的 6 请求量级可保持缺省 8；若接入历史学期枚举或多页抓取，须显式声明 `maxRequests`（上限 32），并在插件验收里说明实际请求数。
 - 未做模拟器、真机、真实账号或真实教务后台同步验收；全部证据来自合成插件与临时目录。
 - 退避参数只按默认值验证，未验证长时间运行的退避上限衰减与多插件并发排队。
+
+## 补充：卸载即清理与退避封顶（2026-12-25，第 28 切片）
+
+### 缺口
+
+- `PluginBackgroundTaskRegistry.removePlugin` 此前没有任何调用方；`plugin_tasks/tasks.json` 也不在卸载 purge 根目录内（`_purgeRoots` 只含 marketplace 数据与 `plugin_state`），卸载后的任务记录只能等下一轮 `runDue` 的 `pruneToInstalled` 兜底。
+- 商店没有 revision 订阅，安装/卸载/回滚/授权变化不会触发即时收敛。
+- 退避有 60 分钟上限，但没有 40 → 60 与封顶后稳定的测试。
+
+### 实现
+
+- `lib/plugins/runtime/plugin_background_scheduler.dart`：新增 `pruneTasksForInstalled()`；`start()` 与 `runDue()` 建立 `PluginStoreService.revision` 订阅（商店实例变化时自动换绑），`stop()` 解绑；revision 变化后立即按已安装集合收敛任务记录，读取失败时保留记录并等下一轮。
+- 未改数据语义：只删除「插件已不在已安装集合」的任务记录；停用插件的记录继续保留（清理会丢失历史状态）。
+
+### 验证
+
+- `flutter test test/plugin_background_routing_test.dart test/plugin_background_scheduler_test.dart test/plugin_background_tasks_test.dart test/d38_background_task_cleanup_test.dart --no-pub`：**16/16 通过**。
+  - 新增「卸载后商店 revision 变化立即清理该插件任务记录，不等下一轮调度」：内存与重新读盘的 `tasks.json` 都为空。
+  - 新增「连续失败退避按指数翻倍并封顶 60 分钟」：attempts 4→40 分钟、5→60 分钟、6→60 分钟。
+- `flutter analyze --no-pub`：`No issues found!`。
+
+### 仍未覆盖
+
+- 真实插件 `background.sync` 声明与真实后台同步、设备验收。
+- 停用插件的 `running` 记录不会被清理，重新启用时按 `TASK_INTERRUPTED` 收口。
