@@ -68,11 +68,11 @@
 - `scoreText` 在 `score != null` 时不参与 `passed` 判定；例如 `score=59.9, scoreText='优秀'` 仍为未通过。
 - 满绩展示值来自 `kMaxGpa = 5.0`，仅影响界面显示。
 
-### 1.3 与当前主干 v2 的差异提示
+### 1.3 与当前主干 v2 的差异提示（2026-12-27 复核）
 
-- 当前主干 `lib/data/models_academic.dart:93-100` 的 `effectiveGradePoint` 与 v5.1.1 一致；`lib/plugins/modules/swust_legacy/grade_analytics.dart` 的 `explainGradeCalculation` 也保持同一口径。
-- 当前主干 `lib/plugins/runtime/declarative_flow.dart:377-379` 仅实现预计分数的五分制换算，未实现 `passed` 与逐条解释文案。插件侧如需解释文案，应按本节公式复算。
-- 当前 `lib/plugins/runtime/plugin_data_snapshot.dart:90-100` 已输出 `score`、`scoreText`、`credit`、`gradePoint`、`passed`，可用于复现本节规则。
+- 当前主干 `lib/data/models_academic.dart:93-99` 的 `effectiveGradePoint` 与 v5.1.1 一致；`lib/plugins/runtime/grade_metrics.dart:20-28` 的 `effectiveGradePointOf` 是同一公式的 Map 版本。
+- 逐条解释文案由 `lib/plugins/runtime/grade_metrics.dart:121-160` 的 `explainGradeCalculationOf` 提供，经 `grade_analysis` 的 `explanations` 输出，四类文案与 v5.1.1 相同；预计分数的五分制换算在 `gpa_projection`（`lib/plugins/runtime/declarative_flow.dart:520-569`）。
+- 当前 `lib/plugins/runtime/plugin_data_snapshot.dart` 的 `_grade` 输出 `score`、`scoreText`、`credit`、`gradePoint`、`courseType`、`nature`、`passed`，可用于复现本节规则。
 
 ## 2. 平均学分绩点 GPA、加权平均分与必修绩点
 
@@ -130,16 +130,15 @@
 - 2-5 表明原始 `gradePoint=0` 优先于 85 分换算；80 分以上仍可通过，但 GPA 与必修绩点都排除该记录。
 - 2-6 中累计 GPA 为 `(4×2 + 2×2) / 4 = 3.0`。
 
-### 2.3 与当前主干 v2 的差异提示
+### 2.3 与当前主干 v2 的差异提示（2026-12-27 复核）
 
-- 当前主干 `lib/data/repository.dart:268-364` 的 `statsOf`、`_requiredStats`、`cumulativeStats` 与 v5.1.1 相同。
-- 当前 `lib/plugins/runtime/plugin_data_snapshot.dart:35-47` 的 `requiredGpa` 与 v5.1.1 不一致：
-  - 只读取显式 `gradePoint`，未回退到 `effectiveGradePoint`；
-  - 只检查 `courseType` 含“必修”，未拼接 `nature`；
-  - `gradePoint == 0` 时仍把学分计入分母；
-  - 快照 `_grade`（`plugin_data_snapshot.dart:90-100`）未导出 `nature`，插件无法从快照完整复现 v5.1.1 的必修判定。
-- 当前内置 Agent 动作 `swust.grade_summary`（`lib/plugins/modules/swust_legacy/swust_agent_actions.dart:83-124`）和旧分析页（`swust_grade_analytics_page.dart:19-37`）在计算 GPA 时把 `credit > 0 && (score != null || gradePoint != null)` 的记录全部计入分母，挂科记录的有效绩点 0 会拉低 GPA；v5.1.1 的 `Repository.statsOf/cumulativeStats` 会排除有效绩点 0 的记录。举例：2 学分 50 分 + 3 学分 90 分，v5.1.1 统计卡 GPA 为 `12 / 3 = 4.0`，当前 `swust.grade_summary` 为 `12 / 5 = 2.4`。
-- `plugin_data_snapshot.dart:56-60` 的 `gpa`、`weightedAverage`、`totalCredit`、`earnedCredit`、`failedCount` 直接取 `Repository` 统计，与 v5.1.1 主统计口径一致；插件若自行重算 GPA，需要沿用本节“排除有效绩点 0”的规则。
+- `lib/data/repository.dart:276-364` 的 `statsOf`、`_requiredStats`、`cumulativeStats` 与 v5.1.1 逐行等价，GPA、加权平均分、必修绩点与 `requiredCredit` 无需改动。
+- `lib/plugins/runtime/grade_metrics.dart:50-118` 的 `grade_stats` 输出同一口径的 `gpa`、`weightedAverage`、`requiredGpa`、`requiredCredit`；`computeGradeAnalysis`（`:239`）的分布与学期趋势同 v5.1.1 `grade_analytics.dart`，并已输出 `recentComparison` 与前 5 条 `explanations`。
+- `lib/plugins/runtime/plugin_data_snapshot.dart` 的 `requiredGpa` 原先自带一份实现，存在三处偏差：只读显式 `gradePoint`（不回退有效绩点）、只检查 `courseType`（未拼接 `nature`）、`gradePoint == 0` 仍计入分母。现已改为复用 `computeGradeStats`，与 `grade_stats` 同源。反例：必修 3 学分 85 分（无原始绩点）+ 必修 2 学分 90 分（`nature` 为必修）+ 必修 4 学分 50 分（原始绩点 0），v5.1.1 必修绩点为 `(3.5×3 + 4.0×2) / 5 = 3.70`，旧快照实现给 `0.00`。
+- 分布文本 `bucket90Text`..`bucketFailText` 与 `numericGradeCount` 原先未做范围校验（>100 落 90–100、<0 落 0–59）。现统一走 `gradeDistributionCounts`（`lib/plugins/runtime/grade_metrics.dart:199-236`），越界与缺失分数计入新增字段 `bucketNonNumericText`，与 v5.1.1 的「非数值成绩」桶一致。
+- `plugin_data_snapshot.dart` 的 `gpa`、`weightedAverage`、`totalCredit`、`earnedCredit`、`failedCount` 仍直接取 `Repository` 统计，与 v5.1.1 主统计口径一致；插件自行重算 GPA 时需沿用本节「排除有效绩点 0」的规则。
+- 回归证据：`test/plugin_data_snapshot_test.dart` 的「requiredGpa 按 v5.1.1 口径」「分布桶把越界分数与文字成绩算作非数值」两条用例，`test/grade_metrics_test.dart` 的「gradeDistributionCounts 与 v5.1.1 分桶边界一致」用例。
+- 旧文档提到的 `lib/plugins/modules/swust_legacy/*`（`grade_analytics.dart`、`swust_agent_actions.dart`）已从主干移除，不再作为口径依据。
 
 ## 3. 目标绩点试算 GpaSimulation
 

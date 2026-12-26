@@ -4,6 +4,7 @@ library;
 import '../../data/legacy_vault_view.dart';
 import '../../data/models.dart';
 import '../../ui/state/app_state.dart';
+import 'grade_metrics.dart';
 import 'row_metrics.dart';
 
 Map<String, Object?> buildPluginDataSnapshot(AppState state) {
@@ -26,39 +27,13 @@ Map<String, Object?> buildPluginDataSnapshot(AppState state) {
   final planDegreeCourses = planDegreeCoursesFrom(legacy);
   final planCourseRows = planCourseRowsFrom(legacy);
   final plan = legacy.plan;
-  var numericCount = 0;
-  final buckets = [0, 0, 0, 0, 0];
-  var requiredGpaWeighted = 0.0;
-  var requiredCreditSum = 0.0;
-  for (final g in grades) {
-    final score = g.score;
-    if (score != null) {
-      numericCount++;
-      if (score >= 90) {
-        buckets[0]++;
-      } else if (score >= 80) {
-        buckets[1]++;
-      } else if (score >= 70) {
-        buckets[2]++;
-      } else if (score >= 60) {
-        buckets[3]++;
-      } else {
-        buckets[4]++;
-      }
-    }
-    final gp = g.gradePoint;
-    final credit = g.credit;
-    if ((g.courseType ?? '').contains('必修') &&
-        gp != null &&
-        credit != null &&
-        credit > 0) {
-      requiredGpaWeighted += gp * credit;
-      requiredCreditSum += credit;
-    }
-  }
-  final requiredGpa = requiredCreditSum > 0
-      ? requiredGpaWeighted / requiredCreditSum
-      : 0.0;
+  final gradeRows = [for (final g in grades) _grade(g)];
+  // 必修绩点与分布都复用算子层同一套公式：必修绩点走 grade_stats 口径
+  // （courseType + nature 含「必修」、学分 > 0、有效绩点 > 0），分布越界
+  // 分数归入非数值，避免快照里出现第二份易漂移的实现。
+  final gradeStats = computeGradeStats(gradeRows);
+  final distribution = gradeDistributionCounts(gradeRows);
+  final requiredGpa = gradeStats['requiredGpa']! as double;
   return {
     'gradeCount': grades.length,
     'examCount': exams.length,
@@ -73,14 +48,16 @@ Map<String, Object?> buildPluginDataSnapshot(AppState state) {
     'earnedCredit': stats.earnedCredit,
     'failedCount': stats.failedCount,
     'requiredGpa': requiredGpa,
-    'requiredGpaText': requiredGpa.toStringAsFixed(2),
-    'numericGradeCount': numericCount,
-    'analysisSummary': '共 ${grades.length} 门课程 · $numericCount 门有数值成绩',
-    'bucket90Text': '90–100 · ${buckets[0]} 门',
-    'bucket80Text': '80–89 · ${buckets[1]} 门',
-    'bucket70Text': '70–79 · ${buckets[2]} 门',
-    'bucket60Text': '60–69 · ${buckets[3]} 门',
-    'bucketFailText': '<60 · ${buckets[4]} 门',
+    'requiredGpaText': gradeStats['requiredGpaText'],
+    'numericGradeCount': distribution.numericCount,
+    'analysisSummary':
+        '共 ${grades.length} 门课程 · ${distribution.numericCount} 门有数值成绩',
+    'bucket90Text': '90–100 · ${distribution.bucket90} 门',
+    'bucket80Text': '80–89 · ${distribution.bucket80} 门',
+    'bucket70Text': '70–79 · ${distribution.bucket70} 门',
+    'bucket60Text': '60–69 · ${distribution.bucket60} 门',
+    'bucketFailText': '<60 · ${distribution.bucketFail} 门',
+    'bucketNonNumericText': '非数值成绩 · ${distribution.nonNumeric} 门',
     'planTotalCredit': state.planTotalCredit,
     'planEarnedCredit': state.earnedCredit,
     'remainingCredit': state.remainingCredit,
@@ -104,7 +81,7 @@ Map<String, Object?> buildPluginDataSnapshot(AppState state) {
       for (final requirement in activePlanRequirements)
         _planRequirement(requirement),
     ],
-    'grades': [for (final g in grades) _grade(g)],
+    'grades': gradeRows,
     'exams': [for (final e in exams) _exam(e)],
     'courses': [for (final c in courses) _course(c)],
     'sessions': [for (final s in sessions) _session(s)],

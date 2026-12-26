@@ -158,10 +158,47 @@ Map<String, Object?> explainGradeCalculationOf(Map<String, Object?> grade) {
   };
 }
 
-/// 分析输出字段：bucket90 / bucket80 / bucket70 / bucket60 / bucketFail /
-/// nonNumeric / trend / trendCount。trend 每项含 semesterId、count、
-/// credit、creditText、gpa、gpaText、weightedAverage、weightedAverageText。
-Map<String, Object?> computeGradeAnalysis(List<Map<String, Object?>> grades) {
+/// 成绩分布分桶结果。
+///
+/// 字段与 v5.1.1 `gradeDistribution` 的分桶一一对应；[nonNumeric] 汇总
+/// 缺失分数以及越界分数（<0 或 >100），它们不落到任何分数区间里。
+class GradeDistributionCounts {
+  const GradeDistributionCounts({
+    required this.bucket90,
+    required this.bucket80,
+    required this.bucket70,
+    required this.bucket60,
+    required this.bucketFail,
+    required this.nonNumeric,
+  });
+
+  final int bucket90;
+  final int bucket80;
+  final int bucket70;
+  final int bucket60;
+  final int bucketFail;
+  final int nonNumeric;
+
+  /// 落在某个百分制区间里的记录数。
+  int get numericCount =>
+      bucket90 + bucket80 + bucket70 + bucket60 + bucketFail;
+
+  Map<String, int> toMap() => {
+    'bucket90': bucket90,
+    'bucket80': bucket80,
+    'bucket70': bucket70,
+    'bucket60': bucket60,
+    'bucketFail': bucketFail,
+    'nonNumeric': nonNumeric,
+  };
+}
+
+/// 按 v5.1.1 `gradeDistribution` 口径统计分数分布。
+///
+/// 100 分归入 90–100；60 分归入 60–69；越界分数与缺失分数计入非数值。
+GradeDistributionCounts gradeDistributionCounts(
+  Iterable<Map<String, Object?>> grades,
+) {
   const ranges = [
     ('bucket90', 90.0, 100.0),
     ('bucket80', 80.0, 90.0),
@@ -186,6 +223,21 @@ Map<String, Object?> computeGradeAnalysis(List<Map<String, Object?>> grades) {
       }
     }
   }
+  return GradeDistributionCounts(
+    bucket90: counts['bucket90']!,
+    bucket80: counts['bucket80']!,
+    bucket70: counts['bucket70']!,
+    bucket60: counts['bucket60']!,
+    bucketFail: counts['bucketFail']!,
+    nonNumeric: nonNumeric,
+  );
+}
+
+/// 分析输出字段：bucket90 / bucket80 / bucket70 / bucket60 / bucketFail /
+/// nonNumeric / trend / trendCount。trend 每项含 semesterId、count、
+/// credit、creditText、gpa、gpaText、weightedAverage、weightedAverageText。
+Map<String, Object?> computeGradeAnalysis(List<Map<String, Object?>> grades) {
+  final counts = gradeDistributionCounts(grades);
 
   final grouped = <String, List<Map<String, Object?>>>{};
   for (final grade in grades) {
@@ -262,12 +314,7 @@ Map<String, Object?> computeGradeAnalysis(List<Map<String, Object?>> grades) {
   ];
 
   return {
-    'bucket90': counts['bucket90']!,
-    'bucket80': counts['bucket80']!,
-    'bucket70': counts['bucket70']!,
-    'bucket60': counts['bucket60']!,
-    'bucketFail': counts['bucketFail']!,
-    'nonNumeric': nonNumeric,
+    ...counts.toMap(),
     'trend': trend,
     'trendCount': trend.length,
     'recentComparison': recentComparison,

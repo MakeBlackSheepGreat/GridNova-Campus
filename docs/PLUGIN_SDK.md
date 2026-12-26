@@ -842,3 +842,12 @@ dart run tool/plugin_sdk.dart help
 - **零需求安全展示**：四段全部解析为 0（空数据、零学分需求、字段缺失）时不进入分段布局，改为渲染一条 `onSurface` 10% 透明度的中性空轨道，高度、圆角与正常态一致，不会出现零宽崩溃或空白跳变。
 - **窄屏与配色**：分段只使用 `Expanded` 分配宽度，段内不渲染文本、不设固定宽子节点，320dp 级窄屏与极小 flex 组合都不会横向溢出；段色取 `tone` 语义色（默认 `accent`），经 `Theme.colorScheme` 推导（如 `primary`/`success`/`warning`/`danger`/`neutral`/`hero`），不写入任何固定校色。
 - **回归**：`test/declarative_segment_bar_test.dart` 覆盖四段 flex 换算与段序、段色随 `colorScheme` 变化、全零与缺字段时的中性空轨道、负数与超 1 的截断、窄屏（320×640）无溢出、说明行渲染，以及空数组/超 8 段/未知字段/非法 tone/越界 height 的解析拒绝。
+
+### data.read 快照成绩口径修正（2026-12-27）
+
+`data.read` 快照的成绩相关字段改为复用算子层公式，去掉快照自带的一份实现：
+
+- `requiredGpa`/`requiredGpaText` 改由 `computeGradeStats` 计算，与 `grade_stats` 同源：`courseType + nature` 含「必修」、学分 > 0、有效绩点 > 0 才进入分母，无原始绩点时按五分制公式换算。
+- 分布文本 `bucket90Text`/`bucket80Text`/`bucket70Text`/`bucket60Text`/`bucketFailText` 与 `numericGradeCount` 改用 `gradeDistributionCounts`。缺失分数与越界分数（<0 或 >100）不再落进 90–100 或 0–59，统一计入新增字段 `bucketNonNumericText`（形如 `非数值成绩 · 3 门`）。
+- 字段总数不变的部分（`gpa`、`weightedAverage`、`totalCredit`、`earnedCredit`、`failedCount`）仍直接取 `Repository` 累计统计；`grades` 行内字段不变。
+- **回归**：`test/plugin_data_snapshot_test.dart` 覆盖必修绩点三项偏差（无原始绩点回退、`nature` 单列命中、`gradePoint == 0` 不进分母）与越界分数分桶；`test/grade_metrics_test.dart` 覆盖分桶边界（100/90/60/59.9/越界/文字成绩）。宿主侧无需插件改动即可消费新字段，`hostRange` 不必调整。

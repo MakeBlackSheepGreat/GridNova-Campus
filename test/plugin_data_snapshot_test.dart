@@ -1,5 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gridnova_campus/data/device_key_store.dart';
 import 'package:gridnova_campus/data/legacy_vault_view.dart';
+import 'package:gridnova_campus/data/models.dart';
+import 'package:gridnova_campus/data/vault.dart';
 import 'package:gridnova_campus/plugins/runtime/plugin_data_snapshot.dart';
 import 'package:gridnova_campus/ui/state/app_state.dart';
 
@@ -14,6 +19,22 @@ LegacyVaultView _legacy(List<LegacyPlanCourseView> courses) => LegacyVaultView(
     adopted: true,
   ),
 );
+
+/// 建一个已解锁的隔离保险库，并写入合成成绩。
+Future<AppState> _stateWithGrades(List<GradeRecord> grades) async {
+  final temp = Directory.systemTemp.createTempSync('snapshot-grades-');
+  final state = AppState(
+    vault: Vault(directory: temp, keyStore: InMemoryKeyStore()),
+  );
+  addTearDown(() async {
+    state.dispose();
+    await temp.delete(recursive: true);
+  });
+  await state.init();
+  await state.createVault();
+  state.repository!.document.grades.addAll(grades);
+  return state;
+}
 
 void main() {
   test('data.read 快照提供中性只读课表数据聚合与列表', () {
@@ -60,6 +81,110 @@ void main() {
     expect(snapshot['planRequirements'], isA<List<Object?>>());
     expect(snapshot['planRequirementActiveCount'], 0);
     expect(snapshot['planRequirementsActive'], isEmpty);
+  });
+
+  test('requiredGpa 按 v5.1.1 口径：回退有效绩点、合并 nature、排除零绩点学分', () async {
+    final state = await _stateWithGrades(const [
+      // 必修、无原始绩点，按公式 3.5 计。
+      GradeRecord(
+        id: 'g1',
+        semesterId: 's1',
+        courseName: '高等数学',
+        credit: 3,
+        score: 85,
+        courseType: '必修',
+      ),
+      // 只有 nature 含「必修」，按公式 4.0 计。
+      GradeRecord(
+        id: 'g2',
+        semesterId: 's1',
+        courseName: '大学物理',
+        credit: 2,
+        score: 90,
+        nature: '必修',
+      ),
+      // 原始绩点 0 的必修挂科：学分不进必修绩点分母。
+      GradeRecord(
+        id: 'g3',
+        semesterId: 's1',
+        courseName: '线性代数',
+        credit: 4,
+        score: 50,
+        gradePoint: 0,
+        courseType: '必修',
+      ),
+      // 非必修不参与。
+      GradeRecord(
+        id: 'g4',
+        semesterId: 's1',
+        courseName: '体育（一）',
+        credit: 1,
+        score: 90,
+        courseType: '限选',
+      ),
+    ]);
+
+    final snapshot = buildPluginDataSnapshot(state);
+    // (3.5×3 + 4.0×2) / (3+2) = 3.7；旧实现只有显式绩点，会给 0.00。
+    expect(snapshot['requiredGpa'] as double, closeTo(3.7, 1e-9));
+    expect(snapshot['requiredGpaText'], '3.70');
+    // 主统计仍取自 Repository 累计口径：必修与限选一起算，(10.5+8+4)/6。
+    expect(snapshot['gpa'] as double, closeTo(3.75, 1e-9));
+  });
+
+  test('分布桶把越界分数与文字成绩算作非数值，不计入 90+/<60', () async {
+    final state = await _stateWithGrades(const [
+      GradeRecord(
+        id: 'a',
+        semesterId: 's1',
+        courseName: 'A',
+        credit: 1,
+        score: 95,
+      ),
+      GradeRecord(
+        id: 'b',
+        semesterId: 's1',
+        courseName: 'B',
+        credit: 1,
+        score: 100,
+      ),
+      GradeRecord(
+        id: 'c',
+        semesterId: 's1',
+        courseName: 'C',
+        credit: 1,
+        score: 55,
+      ),
+      GradeRecord(
+        id: 'd',
+        semesterId: 's1',
+        courseName: 'D',
+        credit: 1,
+        score: 101,
+      ),
+      GradeRecord(
+        id: 'e',
+        semesterId: 's1',
+        courseName: 'E',
+        credit: 1,
+        score: -1,
+      ),
+      GradeRecord(
+        id: 'f',
+        semesterId: 's1',
+        courseName: 'F',
+        credit: 1,
+        scoreText: '优秀',
+      ),
+    ]);
+
+    final snapshot = buildPluginDataSnapshot(state);
+    expect(snapshot['bucket90Text'], '90–100 · 2 门');
+    expect(snapshot['bucketFailText'], '<60 · 1 门');
+    // 101、-1、文字成绩都落在「非数值成绩」，与 v5.1.1 gradeDistribution 同口径。
+    expect(snapshot['bucketNonNumericText'], '非数值成绩 · 3 门');
+    expect(snapshot['numericGradeCount'], 3);
+    expect(snapshot['analysisSummary'], '共 6 门课程 · 3 门有数值成绩');
   });
 
   test('空库与无方案的旧库返回空学位课数组', () {

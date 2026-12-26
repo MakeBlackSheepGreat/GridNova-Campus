@@ -189,6 +189,26 @@ void main() {
     expect(analysis['trendCount'], 1);
   });
 
+  test('gradeDistributionCounts 与 v5.1.1 分桶边界一致', () {
+    final counts = gradeDistributionCounts([
+      {'score': 100.0},
+      {'score': 90.0},
+      {'score': 89.9},
+      {'score': 60.0},
+      {'score': 59.9},
+      {'score': 100.1},
+      {'score': -0.1},
+      {'score': null, 'scoreText': '优秀'},
+    ]);
+    expect(counts.bucket90, 2);
+    expect(counts.bucket80, 1);
+    expect(counts.bucket70, 0);
+    expect(counts.bucket60, 1);
+    expect(counts.bucketFail, 1);
+    expect(counts.nonNumeric, 3);
+    expect(counts.numericCount, 5);
+  });
+
   test('flow v2 grade_stats 与 grade_analysis 通过 runFlow 输出', () async {
     final manifest = {
       'schemaVersion': 2,
