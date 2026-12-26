@@ -101,7 +101,7 @@
 | `.45` 生成器、考试与日程字段 | 39 | 9/9、`.44` 验证器对 `.45` 9/9；`validate` `5bc0bc7d…`；已验签上机，未登录未同步 |
 | `.46` 视图、继承与流程 | 40 | 提交 `8d1e136`；继承 + 11 项真实执行器 + 9 项 UI 视图；`validate`/`verify` `c1a954af…`；临时签名时主仓 993/993；临时签名上机 |
 | `.47` 空成绩、学期对比、考试/日历 | 41 | 提交 `7d52c62`、digest `ef28c08a…`；SDK 校验与两套验证器通过；已双推、升同一隔离用户 |
-| `.48` 要求三态、方案头卡与校历上限 | 42 | 插件仓工作树（由 `.47` 派生，未提交、未签名，digest `6fa7cbd9…`）；2026-12-26 10:41 重新生成后 `verify_v2_0_1_48_flows.dart` 6/6、`verify_v2_0_1_48_ui_views.dart` `ALL PASS`（C-10 三态互斥、L-15/16/18、方案页合并/互斥/issue/零空标点/0 网络）；10:41 之前的 C-10「期望 3 行、实际 4 行」与 `semesterSort48` 转型失败属中间态，已作废；未单独上机 |
+| `.48` 要求三态、方案头卡与校历上限 | 42 | 插件仓本地 HEAD `180b367`（由 `.47` 派生，已本地提交、未推送、未签名，digest `6fa7cbd9…`）；2026-12-26 10:41 重新生成后 `verify_v2_0_1_48_flows.dart` 6/6、`verify_v2_0_1_48_ui_views.dart` `ALL PASS`（C-10 三态互斥、L-15/16/18、方案页合并/互斥/issue/零空标点/0 网络）；10:41 之前的 C-10「期望 3 行、实际 4 行」与 `semesterSort48` 转型失败属中间态，已作废；未单独上机 |
 | `.49` 成绩分析口径拆分与试算校验 | 43 | 由 `.48` 派生（digest `03e63849…`）；分布与逐课口径取 `gradesInScope`（`gradeFilteredCount` 供标题与条形 `max`）、趋势与最近对比取 `grades`；试算字段补 `min`/`max`/`exclusiveMin`/`errorText`/`rangeErrorText`；`verify_v2_0_1_49_flows.dart` 3/3、`verify_v2_0_1_49_ui_views.dart` 4/4；未单独上机 |
 | `.50` PDF 魔数与专业过滤词表 | 44 | 由 `.49` 派生（digest `5dc85ac2…`）；`pdfMagicGuard` 用 `^JVBERi0` 锁到第 5 字节 `-`（失败文案「无法获取培养方案 PDF」），`majorFilter.notMajorTokens` 补通用词；`verify_v2_0_1_50_plan_pdf.dart` 5/5；`plugin_sdk validate` `VALID`；已用本地 QA 临时签名 zip 在隔离用户上机，未正式发布 |
 | 宿主协议 1.4.0 | — | `grade_analysis` 的 `recentComparison`/标量行/`explanations` 与 `plan_lookup`/`degree_match`；主仓 997/997、analyze 与格式检查通过 |

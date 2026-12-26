@@ -5,7 +5,7 @@
 
 > 历史版本差异（0.1.32–0.1.42）见第 10 节；`.43`–`.45` 链与设备口径见第 12 节。
 
-> 第十轮离线复核（2026-12-26，`.51`–`.55`）：宿主协议升 1.6.0（`toggle.valueVar/action`、`select` 静态 `options`、`collection` 搜索/筛选/排序动作、`actionFollowUps`/`actionReloadOnLoad`），`collapsible` 支持 `countFrom` 并以 `{{count}}`/`{{filteredCount}}` 取下游集合过滤后行数；宿主 `test` 1057 条通过、`analyze` 与 `format` 通过，`test/declarative_collapsible_count_test.dart` 覆盖成绩标题 8→1→8→6→0 与 `countFrom`。插件侧 `.51` 筛选管线、`.53 gradeScope`、`.54 gradeInsights`（试算原文、有效 N 门口径、累计/必修/趋势/逐课口径）均有纯 Dart verifier 实跑通过，`.55` flows 与 `.54` 逐字节一致。模拟器当前仍是宿主 debug + 较早插件，未导入 `.52`–`.55` 视图补丁，以上不计插件设备验收。
+> 第十轮离线复核（2026-12-26，`.51`–`.55`）：宿主协议升 1.6.0（`toggle.valueVar/action`、`select` 静态 `options`、`collection` 搜索/筛选/排序动作、`actionFollowUps`/`actionReloadOnLoad`），`collapsible` 支持 `countFrom` 并以 `{{count}}`/`{{filteredCount}}` 取下游集合过滤后行数；宿主 `test` 1057 条通过、`analyze` 与 `format` 通过，`test/declarative_collapsible_count_test.dart` 覆盖成绩标题 8→1→8→6→0 与 `countFrom`。插件侧 `.51` 筛选管线、`.53 gradeScope`、`.54 gradeInsights`（试算原文、有效 N 门口径、累计/必修/趋势/逐课口径）均有纯 Dart verifier 实跑通过，`.55` flows 与 `.54` 逐字节一致。`.48`–`.55` 已本地提交（插件 HEAD `180b367`、宿主 HEAD `2c8f80e`），push 被自动审批拒绝，属「本地提交未推送」。模拟器当前仍是宿主 debug + 较早插件，未导入 `.52`–`.55` 视图补丁，以上不计插件设备验收。
 
 ## 1. 目标
 
@@ -235,7 +235,7 @@ A0 第 2 轮（合成数据基准，2026-12-24）：
 | 0.1.41/0.1.42 | 培养方案 PDF 候选、课程记录识别、学年分组 | 插件仓 `febc6ca`/`a4649fe`；离线 |
 | 0.1.43–0.1.46 | 成绩范围与 PDF 记录、考试/日程字段；`.46` 视图（G-06 空态、C-10 两态、空态路由）；提交 `8d1e136` | 离线 + `.46` 临时签名上机（未登录、未同步） |
 | 0.1.47 | 空成绩、学期对比与口径、考试分组、日历排序；提交 `7d52c62`、digest `ef28c08a…`，SDK 与两套验证器通过 | 已双推；`.47` 升同一隔离用户，设置 v0.1.47、五栏保留，未登录未同步 |
-| 0.1.48 | 要求三态与可见门控、空态入口与 issue 提示、头卡字段、学分格式、学期合并；校历放假/日程上限与空态隐藏 | 插件仓工作树（未提交、未签名）；`verify_v2_0_1_48_flows.dart` 6/6；`verify_v2_0_1_48_ui_views.dart` 在 C-10 行过滤断言失败 |
+| 0.1.48 | 要求三态与可见门控、空态入口与 issue 提示、头卡字段、学分格式、学期合并；校历放假/日程上限与空态隐藏 | 插件仓本地 HEAD `180b367`（未推送、未签名）；`verify_v2_0_1_48_flows.dart` 6/6；`verify_v2_0_1_48_ui_views.dart` 在 C-10 行过滤断言失败 |
 
 结论：0.1.36 起没有正式发布签名设备包，`.46` 仅本地临时签名上机；`.48` 仍只在本机工作树。A8 不结项，真实登录、真实同步与真实 PDF 未验证。
 
@@ -256,8 +256,8 @@ A0 第 2 轮（合成数据基准，2026-12-24）：
 - 设备：`gridnova_api36` / `emulator-5554`，API 36，隔离测试用户空库。`.45` 测试包验签安装后导航未热更新，强退冷启动 2506 ms 出现五栏；保留数据卸载后底栏回到 3 项，按 `574be79` 验签重装 `5bc0bc7d` 无需重启即显示成绩/综合两栏、设置「登录与同步」v0.1.45 与五栏，未登录未同步。逐屏结论见验收记录第 4 节。
 - `.46`：提交 `8d1e136`，`c1a954af…` 本地临时签名、SDK verify 通过；已由 `.45` 压缩包更新，设置立即显示 v0.1.46、五栏保留。`G-06` 空态成立但图标与落点不同，仍「部分」；`C-10` 只有 `passed` 两态；`refreshPlanState` 未接到 `plan.onLoad`。
 - `.47`：提交 `7d52c62`、digest `ef28c08a…`，SDK 校验与两套验证器通过，已双推；同一隔离用户升 `.47`，设置显示 v0.1.47、五栏保留。调课历史「周二 第3-3节」已修正，空成绩态正常；合成备份恢复、成绩/学分/考试/校历逐屏结果见验收第 4 节。主仓全量 997/997、analyze 与格式检查通过。
-- `.48`：由 `.47` 派生到插件仓工作树，未提交、未签名、未进 `catalog.json`，没有单独上机（内容并入 `.50` 上机）。10:41 重新生成后 `verify_v2_0_1_48_flows.dart` 6/6、`verify_v2_0_1_48_ui_views.dart` `ALL PASS`（C-10 三态互斥、L-15/16/18、方案页合并/互斥/issue/零空标点/0 网络）。10:41 之前的两次失败（方案合并 `groupCount48`、`semesterSort48` 转型）属中间态，已作废。
-- `.49`：从 `.48` 派生，只改成绩分析口径与试算接线——分布/逐课口径取 `gradesInScope`、趋势与最近对比取 `grades`、标题绑 `gradeFilteredCount`；`verify_v2_0_1_49_flows.dart` 3/3、`verify_v2_0_1_49_ui_views.dart` 4/4 通过。未提交，没有单独上机。
+- `.48`：由 `.47` 派生，已随插件本地 HEAD `180b367` 提交（push 被自动审批拒绝，属本地提交未推送），未签名、未进 `catalog.json`，没有单独上机（内容并入 `.50` 上机）。10:41 重新生成后 `verify_v2_0_1_48_flows.dart` 6/6、`verify_v2_0_1_48_ui_views.dart` `ALL PASS`（C-10 三态互斥、L-15/16/18、方案页合并/互斥/issue/零空标点/0 网络）。10:41 之前的两次失败（方案合并 `groupCount48`、`semesterSort48` 转型）属中间态，已作废。
+- `.49`：从 `.48` 派生，只改成绩分析口径与试算接线——分布/逐课口径取 `gradesInScope`、趋势与最近对比取 `grades`、标题绑 `gradeFilteredCount`；`verify_v2_0_1_49_flows.dart` 3/3、`verify_v2_0_1_49_ui_views.dart` 4/4 通过。已随插件本地 HEAD `180b367` 提交（未推送），没有单独上机。
 - `.50`：从 `.49` 派生，`loadPlanPdf` 在 `bytes` 与 `pdf_text` 之间加 `pdfMagicGuard`（`^JVBERi0` 锁到第 5 字节 `-`，失败文案「无法获取培养方案 PDF」），并补齐 `majorFilter.notMajorTokens`；`verify_v2_0_1_50_plan_pdf.dart` 5/5 通过。SDK 摘要：`.48`＝`6fa7cbd9…`、`.49`＝`03e63849…`、`.50`＝`5dc85ac2…`，5 套 flow/UI 验证器与 `validate_repo` 通过，未正式发布、未进 `catalog.json`。设备：宿主工作树 10:46 构建、启动 4731 ms，用本地 QA 临时签名 zip 从 `.47` 商店更新到 `.50`，无需重启显示 v0.1.50；试算两种错误、学期标题、两学期趋势、只看不及格缺陷见第 13 节。
 - `G-26`：宿主 1.4.0 的 `grade_analysis` 已直接给出 `recentComparison` 与标量 `recentGpaLine`/`recentWeightedLine`，`.46` 视图绑定这两个标量；原先缺「取尾两项」op 的阻塞已解除。
 
