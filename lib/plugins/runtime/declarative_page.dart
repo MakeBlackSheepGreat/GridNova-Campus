@@ -760,32 +760,35 @@ class _DeclarativePageState extends State<DeclarativePage> {
       if (!revealResults && _dialogNodeReferencesKeys(node, resultKeys)) {
         return const SizedBox.shrink();
       }
-      return Text(
-        _resolveValueWith(node.value, effectiveRow, effectiveRow, pageData),
-        textAlign: switch (node.align) {
-          'center' => TextAlign.center,
-          'end' => TextAlign.end,
-          _ => TextAlign.start,
-        },
-        style: TextStyle(
-          fontSize:
-              node.fontSize ??
-              switch (node.style) {
-                'display' => 34.0,
-                'headline' => 26.0,
-                'title' => 20.0,
-                'subtitle' => 16.0,
-                'cardTitle' => 13.5,
-                'caption' => 12.5,
-                'label' => 13.5,
-                'meta' => 11.0,
-                'tiny' => 10.5,
-                _ => 14.0,
-              },
-          color: _toneColor(context, node.color, text: true),
+      return _withFixedTextScaling(
+        node.disableTextScaling,
+        Text(
+          _resolveValueWith(node.value, effectiveRow, effectiveRow, pageData),
+          textAlign: switch (node.align) {
+            'center' => TextAlign.center,
+            'end' => TextAlign.end,
+            _ => TextAlign.start,
+          },
+          style: TextStyle(
+            fontSize:
+                node.fontSize ??
+                switch (node.style) {
+                  'display' => 34.0,
+                  'headline' => 26.0,
+                  'title' => 20.0,
+                  'subtitle' => 16.0,
+                  'cardTitle' => 13.5,
+                  'caption' => 12.5,
+                  'label' => 13.5,
+                  'meta' => 11.0,
+                  'tiny' => 10.5,
+                  _ => 14.0,
+                },
+            color: _toneColor(context, node.color, text: true),
+          ),
+          maxLines: node.maxLines,
+          overflow: node.maxLines == null ? null : TextOverflow.ellipsis,
         ),
-        maxLines: node.maxLines,
-        overflow: node.maxLines == null ? null : TextOverflow.ellipsis,
       );
     }
     return _build(node, dialogRow, {...pageData, ...dialogRow});
@@ -1225,6 +1228,16 @@ class _DeclarativePageState extends State<DeclarativePage> {
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
+  Widget _withFixedTextScaling(bool disabled, Widget child) {
+    if (!disabled) return child;
+    final media = MediaQuery.maybeOf(context);
+    if (media == null) return child;
+    return MediaQuery(
+      data: media.copyWith(textScaler: TextScaler.noScaling),
+      child: child,
+    );
+  }
+
   Widget _build(
     ViewNode node, [
     Map<String, Object?>? row,
@@ -1309,13 +1322,16 @@ class _DeclarativePageState extends State<DeclarativePage> {
               child: _build(node.children[i], row, dataMap),
             ),
       ];
-      return Row(
-        crossAxisAlignment: switch (node.alignment) {
-          'center' => CrossAxisAlignment.center,
-          'end' => CrossAxisAlignment.end,
-          _ => CrossAxisAlignment.start,
-        },
-        children: _withGaps(children, node.gap),
+      return _withFixedTextScaling(
+        node.disableTextScaling,
+        Row(
+          crossAxisAlignment: switch (node.alignment) {
+            'center' => CrossAxisAlignment.center,
+            'end' => CrossAxisAlignment.end,
+            _ => CrossAxisAlignment.start,
+          },
+          children: _withGaps(children, node.gap),
+        ),
       );
     }
     if (node is V2PanelSpec) {
@@ -1439,84 +1455,90 @@ class _DeclarativePageState extends State<DeclarativePage> {
         'tileTitle' => FontWeight.w500,
         _ => FontWeight.w400,
       };
-      return Text(
-        _resolve(node.value, row),
-        textAlign: switch (node.align) {
-          'center' => TextAlign.center,
-          'end' => TextAlign.end,
-          _ => TextAlign.start,
-        },
-        style: TextStyle(
-          fontSize: node.fontSize ?? size,
-          fontWeight: weight,
-          height: switch (node.style) {
-            'cardTitle' => 1.35,
-            'tiny' => 1.5,
-            'small' => 1.65,
-            'bannerTitle' => 1.35,
-            'tileTitle' => 1.35,
-            'micro' => 1.35,
-            _ => 1.35,
+      return _withFixedTextScaling(
+        node.disableTextScaling,
+        Text(
+          _resolve(node.value, row),
+          textAlign: switch (node.align) {
+            'center' => TextAlign.center,
+            'end' => TextAlign.end,
+            _ => TextAlign.start,
           },
-          color: color == scheme.onSurface ? null : color,
+          style: TextStyle(
+            fontSize: node.fontSize ?? size,
+            fontWeight: weight,
+            height: switch (node.style) {
+              'cardTitle' => 1.35,
+              'tiny' => 1.5,
+              'small' => 1.65,
+              'bannerTitle' => 1.35,
+              'tileTitle' => 1.35,
+              'micro' => 1.35,
+              _ => 1.35,
+            },
+            color: color == scheme.onSurface ? null : color,
+          ),
+          maxLines: node.maxLines,
+          overflow: node.maxLines == null ? null : TextOverflow.ellipsis,
         ),
-        maxLines: node.maxLines,
-        overflow: node.maxLines == null ? null : TextOverflow.ellipsis,
       );
     }
     if (node is V2MetricSpec) {
       final scheme = Theme.of(context).colorScheme;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            _resolve(node.label, row),
-            style: TextStyle(
-              fontSize: 12.5,
-              color: _toneColor(
-                context,
-                'onSurface',
-                text: true,
-              ).withValues(alpha: 0.72),
+      return _withFixedTextScaling(
+        node.disableTextScaling,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _resolve(node.label, row),
+              style: TextStyle(
+                fontSize: 12.5,
+                color: _toneColor(
+                  context,
+                  'onSurface',
+                  text: true,
+                ).withValues(alpha: 0.72),
+              ),
             ),
-          ),
-          const SizedBox(height: 2),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
+            const SizedBox(height: 2),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Text(
+                    _resolve(node.value, row),
+                    style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w700,
+                      height: 1.1,
+                      color: _toneColor(context, node.tone, text: true),
+                    ),
+                  ),
+                ),
+                if (node.trailing != null)
+                  Text(
+                    _resolve(node.trailing!, row),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: _toneColor(context, node.tone, text: true),
+                    ),
+                  ),
+              ],
+            ),
+            if (node.caption != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
                 child: Text(
-                  _resolve(node.value, row),
+                  _resolve(node.caption!, row),
                   style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w700,
-                    height: 1.1,
-                    color: _toneColor(context, node.tone, text: true),
+                    fontSize: 12.5,
+                    color: scheme.onSurfaceVariant.withValues(alpha: 0.78),
                   ),
                 ),
               ),
-              if (node.trailing != null)
-                Text(
-                  _resolve(node.trailing!, row),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: _toneColor(context, node.tone, text: true),
-                  ),
-                ),
-            ],
-          ),
-          if (node.caption != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                _resolve(node.caption!, row),
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: scheme.onSurfaceVariant.withValues(alpha: 0.78),
-                ),
-              ),
-            ),
-        ],
+          ],
+        ),
       );
     }
     if (node is V2WhenSpec) {

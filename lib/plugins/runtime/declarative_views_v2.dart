@@ -13,11 +13,13 @@ class V2RowSpec extends ViewNode {
     this.gap = 8,
     this.alignment = 'start',
     this.flex = const [],
+    this.disableTextScaling = false,
   });
   final List<ViewNode> children;
   final double gap;
   final String alignment;
   final List<int> flex;
+  final bool disableTextScaling;
 }
 
 class V2PanelSpec extends ViewNode {
@@ -52,6 +54,7 @@ class V2TextSpec extends ViewNode {
     this.align = 'start',
     this.maxLines,
     this.fontSize,
+    this.disableTextScaling = false,
   });
   final ValueRef value;
   final String style;
@@ -60,6 +63,7 @@ class V2TextSpec extends ViewNode {
   final String align;
   final int? maxLines;
   final double? fontSize;
+  final bool disableTextScaling;
 }
 
 class V2MetricSpec extends ViewNode {
@@ -69,12 +73,14 @@ class V2MetricSpec extends ViewNode {
     this.caption,
     this.trailing,
     this.tone = 'accent',
+    this.disableTextScaling = false,
   });
   final ValueRef label;
   final ValueRef value;
   final ValueRef? caption;
   final ValueRef? trailing;
   final String tone;
+  final bool disableTextScaling;
 }
 
 class V2ProgressSpec extends ViewNode {
@@ -838,10 +844,21 @@ ViewNode _parseV2Node(
             : _number(node['gap'], '$path.gap', min: 0, max: 40),
       );
     case 'row':
-      _keys(node, const {'type', 'children', 'gap', 'alignment', 'flex'}, path);
+      _keys(node, const {
+        'type',
+        'children',
+        'gap',
+        'alignment',
+        'flex',
+        'disableTextScaling',
+      }, path);
       final alignment = _textOr(node['alignment'], 'start', '$path.alignment');
       if (!_v2Alignments.contains(alignment)) {
         throw PluginFailure('VIEW_INVALID', '$path.alignment 无效');
+      }
+      final disableTextScaling = node['disableTextScaling'] ?? false;
+      if (disableTextScaling is! bool) {
+        throw PluginFailure('VIEW_INVALID', '$path.disableTextScaling 须为布尔值');
       }
       final children = List<ViewNode>.unmodifiable(
         _v2Children(node['children'], '$path.children', depth, count, version),
@@ -867,6 +884,7 @@ ViewNode _parseV2Node(
             : _number(node['gap'], '$path.gap', min: 0, max: 40),
         alignment: alignment,
         flex: List.unmodifiable(flex),
+        disableTextScaling: disableTextScaling,
       );
     case 'panel':
       _keys(node, const {
@@ -930,6 +948,7 @@ ViewNode _parseV2Node(
         'align',
         'maxLines',
         'fontSize',
+        'disableTextScaling',
       }, path);
       final style = _textOr(node['style'], 'body', '$path.style');
       final align = _textOr(node['align'], 'start', '$path.align');
@@ -959,6 +978,10 @@ ViewNode _parseV2Node(
           (maxLines is! int || maxLines < 1 || maxLines > 8)) {
         throw PluginFailure('VIEW_INVALID', '$path.maxLines 须为 1..8 整数');
       }
+      final disableTextScaling = node['disableTextScaling'] ?? false;
+      if (disableTextScaling is! bool) {
+        throw PluginFailure('VIEW_INVALID', '$path.disableTextScaling 须为布尔值');
+      }
       return V2TextSpec(
         _valueRef(node['value'], '$path.value', required: true)!,
         style: style,
@@ -969,6 +992,7 @@ ViewNode _parseV2Node(
         fontSize: node['fontSize'] == null
             ? null
             : _number(node['fontSize'], '$path.fontSize', min: 6, max: 48),
+        disableTextScaling: disableTextScaling,
       );
     case 'metric':
       _keys(node, const {
@@ -978,7 +1002,12 @@ ViewNode _parseV2Node(
         'caption',
         'trailing',
         'tone',
+        'disableTextScaling',
       }, path);
+      final disableTextScaling = node['disableTextScaling'] ?? false;
+      if (disableTextScaling is! bool) {
+        throw PluginFailure('VIEW_INVALID', '$path.disableTextScaling 须为布尔值');
+      }
       return V2MetricSpec(
         label: _valueRef(node['label'], '$path.label', required: true)!,
         value: _valueRef(node['value'], '$path.value', required: true)!,
@@ -989,6 +1018,7 @@ ViewNode _parseV2Node(
           required: false,
         ),
         tone: _tone(node['tone'], '$path.tone'),
+        disableTextScaling: disableTextScaling,
       );
     case 'progress':
       _keys(node, const {

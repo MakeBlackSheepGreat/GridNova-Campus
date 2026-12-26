@@ -82,4 +82,11 @@
 /// 负值按 0 处理。可选 `height`（4..24，默认 10）、`label`、`trailing`。
 /// 节点为纯展示，缺省不影响其它节点渲染；依赖它的插件 `hostRange` 下限应写
 /// `>=1.11.0`。
-const String kHostProtocolVersion = '1.11.0';
+///
+/// 1.12.0（2026-12-27）新增：`row`、`styledText`、`metric` 可选
+/// `disableTextScaling`（默认 `false`）。节点显式设为 `true` 时，该节点及其
+/// 子树固定使用 `TextScaler.noScaling`，不随系统字体倍率放大；未设置或为
+/// `false` 的节点仍按系统字号缩放。该能力用于固定宽度、已知会溢出的局部
+/// 排版，默认行为与 1.11.0 一致；依赖它的插件 `hostRange` 下限应写
+/// `>=1.12.0`。
+const String kHostProtocolVersion = '1.12.0';

@@ -510,7 +510,7 @@ dart run tool/plugin_sdk.dart help
 
 ### 宿主插件协议版本 1.1.0 与能力下限（2026-12-26）
 
-- 新增集中常量 `kHostProtocolVersion`（`lib/plugins/runtime/host_version.dart`），当前值 `1.11.0`。它表示宿主提供给外部声明式插件的协议与通用能力集合，不是应用发布版本；新增向后兼容能力提升次版本号，移除或改变既有语义才提升主版本号。
+- 新增集中常量 `kHostProtocolVersion`（`lib/plugins/runtime/host_version.dart`），当前值 `1.12.0`。它表示宿主提供给外部声明式插件的协议与通用能力集合，不是应用发布版本；新增向后兼容能力提升次版本号，移除或改变既有语义才提升主版本号。
 - 该常量已是以下入口的默认值，不再各自硬编码 `1.0.0`：`ExternalPlugin.fromJson`/`loadDirectory`、`PluginPackage.fromDirectory`/`fromSources`/`fromArtifactJson`/`toExternalPlugin`、`PluginMarketplace`、`PluginStoreService`（`AppState` 未显式传值时即采用）。因此商店安装、离线 zip 导入、SDK 制品解析与运行时加载使用同一判定基准。
 - `1.1.0` 覆盖本轮新增能力：`when.varNotEquals` 条件取反、`parse_table_grid` 表格网格解析、`pdf_text` PDF 文本抽取（另见对应小节）。
 - 兼容性：既有插件声明的 `>=1.0.0 <2.0.0` 在 `1.1.0` 下继续满足，安装与运行行为不变；依赖新能力的插件应把下限写成 `>=1.1.0`。把上限写死为 `<1.1.0` 的插件会被判 `MANIFEST_HOST_INCOMPATIBLE`，错误消息带实际宿主版本，便于定位。
@@ -842,6 +842,26 @@ dart run tool/plugin_sdk.dart help
 - **零需求安全展示**：四段全部解析为 0（空数据、零学分需求、字段缺失）时不进入分段布局，改为渲染一条 `onSurface` 10% 透明度的中性空轨道，高度、圆角与正常态一致，不会出现零宽崩溃或空白跳变。
 - **窄屏与配色**：分段只使用 `Expanded` 分配宽度，段内不渲染文本、不设固定宽子节点，320dp 级窄屏与极小 flex 组合都不会横向溢出；段色取 `tone` 语义色（默认 `accent`），经 `Theme.colorScheme` 推导（如 `primary`/`success`/`warning`/`danger`/`neutral`/`hero`），不写入任何固定校色。
 - **回归**：`test/declarative_segment_bar_test.dart` 覆盖四段 flex 换算与段序、段色随 `colorScheme` 变化、全零与缺字段时的中性空轨道、负数与超 1 的截断、窄屏（320×640）无溢出、说明行渲染，以及空数组/超 8 段/未知字段/非法 tone/越界 height 的解析拒绝。
+
+### 节点级固定字号 disableTextScaling（2026-12-27，协议 1.12.0）
+
+`row`、`styledText`、`metric` 新增可选布尔字段 `disableTextScaling`（默认 `false`）。节点显式设为 `true` 时，该节点及其子树使用 `TextScaler.noScaling`，不随系统字体倍率放大；未设置或为 `false` 的节点仍按系统字号缩放。该能力只作用于单个节点的子树，不改变页面其它文本。
+
+```json
+{
+  "type": "row",
+  "disableTextScaling": true,
+  "children": [
+    {"type": "metric", "label": "指标甲", "value": "3.50"},
+    {"type": "metric", "label": "指标乙", "value": "4.25"}
+  ]
+}
+```
+
+- **适用范围**：用于固定宽度、按 320/360dp 预算排版的仪表盘行或单个指标/文本；常规正文、说明和需要无障碍放大的内容不要关闭缩放。
+- **组合语义**：父节点关闭缩放后，子节点同样固定字号；子节点无需重复声明。`disableTextScaling` 为非布尔值时解析期给 `VIEW_INVALID`。
+- **兼容性**：字段可选，未声明时渲染与 1.11.0 一致；依赖它的插件应声明 `hostRange: ">=1.12.0 <2.0.0"`。
+- **回归**：`test/declarative_text_scale_test.dart` 覆盖三类节点解析、非法类型拒绝，以及 320/360dp × 1.3 倍字号下普通节点仍缩放、显式节点及 `row` 子树固定为 1.0 倍字号且无渲染异常。
 
 ### data.read 快照成绩口径修正（2026-12-27）
 

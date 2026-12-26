@@ -63,21 +63,21 @@ PluginPackage _package(String hostRange, {String? hostVersion}) =>
     );
 
 void main() {
-  test('宿主协议版本集中为 1.11.0 并被商店与市场默认采用', () {
-    expect(kHostProtocolVersion, '1.11.0');
+  test('宿主协议版本集中为 1.12.0 并被商店与市场默认采用', () {
+    expect(kHostProtocolVersion, '1.12.0');
     final root = Directory.systemTemp.createTempSync('host_protocol');
     addTearDown(() => root.deleteSync(recursive: true));
-    expect(PluginStoreService(rootDirectory: root).hostVersion, '1.11.0');
+    expect(PluginStoreService(rootDirectory: root).hostVersion, '1.12.0');
     expect(
       PluginMarketplace(
         rootDirectory: root,
         trustedPublishers: const {},
       ).hostVersion,
-      '1.11.0',
+      '1.12.0',
     );
   });
 
-  test('默认宿主版本兼容原始包并接受声明 1.1.0~1.11.0 下限的插件', () {
+  test('默认宿主版本兼容原始包并接受声明 1.1.0~1.12.0 下限的插件', () {
     expect(_plugin('>=1.0.0 <2.0.0').manifest.hostRange, '>=1.0.0 <2.0.0');
     expect(_plugin('>=1.1.0 <2.0.0').manifest.version, '0.1.0');
     expect(_plugin('>=1.2.0 <2.0.0').manifest.version, '0.1.0');
@@ -91,6 +91,7 @@ void main() {
     expect(_plugin('>=1.9.0 <2.0.0').manifest.version, '0.1.0');
     expect(_plugin('>=1.10.0 <2.0.0').manifest.version, '0.1.0');
     expect(_plugin('>=1.11.0 <2.0.0').manifest.version, '0.1.0');
+    expect(_plugin('>=1.12.0 <2.0.0').manifest.version, '0.1.0');
     expect(
       () => _plugin('>=1.0.0 <1.1.0'),
       throwsA(
@@ -109,18 +110,28 @@ void main() {
       throwsA(isA<PluginFailure>()),
     );
     expect(
+      () => _plugin('>=1.12.0 <2.0.0', hostVersion: '1.11.0'),
+      throwsA(
+        isA<PluginFailure>().having(
+          (failure) => failure.code,
+          'code',
+          'MANIFEST_HOST_INCOMPATIBLE',
+        ),
+      ),
+    );
+    expect(
       _plugin('>=1.0.0 <1.1.0', hostVersion: '1.0.0').hostVersion,
       '1.0.0',
     );
   });
 
-  test('制品解析默认按 1.11.0 校验，不等同于无上限放行', () {
+  test('制品解析默认按 1.12.0 校验，不等同于无上限放行', () {
     final package = _package('>=1.1.0 <2.0.0');
     expect(package.hostRange, '>=1.1.0 <2.0.0');
     final restored = PluginPackage.fromArtifactJson(package.toJson());
     expect(restored.digest, package.digest);
     expect(restored.version, '0.1.0');
-    final future = _package('>=1.12.0 <2.0.0', hostVersion: '1.12.0');
+    final future = _package('>=1.13.0 <2.0.0', hostVersion: '1.13.0');
     expect(
       () => PluginPackage.fromArtifactJson(future.toJson()),
       throwsA(
@@ -135,8 +146,8 @@ void main() {
 
   test('插件包解析为运行时对象时沿用默认协议版本', () {
     final plugin = _package('>=1.1.0 <2.0.0').toExternalPlugin();
-    expect(plugin.hostVersion, '1.11.0');
-    final future = _package('>=1.12.0 <2.0.0', hostVersion: '1.12.0');
+    expect(plugin.hostVersion, '1.12.0');
+    final future = _package('>=1.13.0 <2.0.0', hostVersion: '1.13.0');
     expect(() => future.toExternalPlugin(), throwsA(isA<PluginSdkException>()));
   });
 }
