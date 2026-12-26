@@ -630,6 +630,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       if (succeeded &&
           !fromSourceSync &&
           (source == DeclarativeActionSource.user ||
+              source == DeclarativeActionSource.onLoad ||
               source == DeclarativeActionSource.followUp)) {
         final nextAction = _selectFollowUpAction(outputs, appState, page);
         final configuredChain =
