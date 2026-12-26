@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../ui/breakpoints.dart';
 import '../browser/link_opener.dart';
 import 'declarative_views.dart';
+import 'plugin_manifest.dart';
 
 /// 动作的真实触发来源；由宿主调用点决定，不从插件页面数据或 seed 读取。
 enum DeclarativeActionSource { user, onLoad, onTick, followUp }
@@ -55,6 +56,8 @@ class _DeclarativePageState extends State<DeclarativePage> {
   final Map<V2CollapsibleSpec, bool> _expanded = {};
   final Map<String, String> _queries = {};
   final Map<String, TextEditingController> _queryControllers = {};
+  final Map<String, Timer> _controlDebounceTimers = {};
+  final Map<String, Object?> _localVarOverrides = {};
   final Map<String, int> _collectionFilters = {};
   final Map<String, int> _collectionSorts = {};
   final Map<String, int> _groupedDimensions = {};
@@ -92,9 +95,44 @@ class _DeclarativePageState extends State<DeclarativePage> {
   TextEditingController _queryController(String key) =>
       _queryControllers.putIfAbsent(key, () => TextEditingController());
 
+  void _runSeededControlAction(
+    String action,
+    Map<String, Object?> seed, {
+    int debounceMs = 0,
+    String? debounceKey,
+  }) {
+    if (action.isEmpty ||
+        (!_hasActionHandler && widget.onSeededAction == null)) {
+      return;
+    }
+    void invoke() {
+      if (!mounted) return;
+      final seeded = widget.onSeededAction;
+      if (seeded != null) {
+        unawaited(seeded(action, seed));
+      } else {
+        _dispatchAction(action);
+      }
+    }
+
+    if (debounceMs > 0 && debounceKey != null) {
+      _controlDebounceTimers.remove(debounceKey)?.cancel();
+      _controlDebounceTimers[debounceKey] = Timer(
+        Duration(milliseconds: debounceMs),
+        invoke,
+      );
+    } else {
+      invoke();
+    }
+  }
+
   @override
   void dispose() {
     _tickTimer?.cancel();
+    for (final timer in _controlDebounceTimers.values) {
+      timer.cancel();
+    }
+    _controlDebounceTimers.clear();
     _scrollController.dispose();
     for (final controller in _queryControllers.values) {
       controller.dispose();
@@ -147,10 +185,15 @@ class _DeclarativePageState extends State<DeclarativePage> {
       });
     }
     if (!identical(oldWidget.data, widget.data)) {
+      _localVarOverrides.clear();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        if (identical(_pageData.value, widget.data)) return;
-        _pageData.value = widget.data;
+        final nextData = <String, Object?>{
+          ...widget.data,
+          ..._localVarOverrides,
+        };
+        if (identical(_pageData.value, nextData)) return;
+        _pageData.value = nextData;
       });
     }
     if (oldWidget.definition != widget.definition) {
@@ -187,7 +230,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
 
   @override
   Widget build(BuildContext context) {
-    _renderData = widget.data;
+    _renderData = <String, Object?>{...widget.data, ..._localVarOverrides};
     final warm = widget.definition.background == 'warm';
     final dark = Theme.of(context).brightness == Brightness.dark;
     final pageBackground = warm
@@ -332,6 +375,130 @@ class _DeclarativePageState extends State<DeclarativePage> {
         : _renderData[field];
     final value = raw?.toString() ?? '';
     return _v2ValidTones.contains(value) ? value : fallback;
+  }
+
+  /// 集合的本地搜索/筛选/排序结果，供集合自身与折叠标题计数共用。
+  ({
+    String key,
+    String query,
+    int filterIndex,
+    int sortIndex,
+    List<Map<String, Object?>> rows,
+    List<String> groupKeys,
+    Map<String, List<Map<String, Object?>>> groups,
+  })
+  _collectionView(V2CollectionSpec node, Map<String, Object?> dataMap) {
+    final key = node.id.isEmpty
+        ? 'node:${identityHashCode(node)}'
+        : 'id:${node.id}';
+    final queryRaw = (_queries[key] ?? '').trim();
+    final query = queryRaw.toLowerCase();
+    final filterIndex = _collectionFilters[key] ?? -1;
+    final sortIndex = _collectionSorts[key] ?? -1;
+    final raw = dataMap[node.bind];
+    var rows = raw is List
+        ? raw.whereType<Map>().map((e) => e.cast<String, Object?>()).toList()
+        : <Map<String, Object?>>[];
+    if (node.localFilterSort && query.isNotEmpty) {
+      final searchFields = node.searchFields.isEmpty
+          ? [node.titleField]
+          : node.searchFields;
+      rows = rows
+          .where(
+            (row) => searchFields.any(
+              (field) =>
+                  (row[field] ?? '').toString().toLowerCase().contains(query),
+            ),
+          )
+          .toList();
+    }
+    if (node.localFilterSort &&
+        filterIndex >= 0 &&
+        filterIndex < node.filters.length) {
+      final filter = node.filters[filterIndex];
+      rows = rows
+          .where(
+            (row) =>
+                row[filter.field] == filter.value ||
+                row[filter.field]?.toString() == filter.value.toString(),
+          )
+          .toList();
+    }
+    if (node.localFilterSort &&
+        sortIndex >= 0 &&
+        sortIndex < node.sorts.length) {
+      final sort = node.sorts[sortIndex];
+      rows.sort((a, b) {
+        int c;
+        if (sort.numeric) {
+          c = (num.tryParse(a[sort.field]?.toString() ?? '') ?? 0).compareTo(
+            num.tryParse(b[sort.field]?.toString() ?? '') ?? 0,
+          );
+        } else {
+          c = (a[sort.field]?.toString() ?? '').compareTo(
+            b[sort.field]?.toString() ?? '',
+          );
+        }
+        return sort.descending ? -c : c;
+      });
+    }
+    final groups = <String, List<Map<String, Object?>>>{};
+    if (node.groupField != null) {
+      for (final row in rows) {
+        final group = (row[node.groupField!] ?? '').toString();
+        (groups[group] ??= []).add(row);
+      }
+    }
+    final groupKeys = groups.keys.toList()
+      ..sort((a, b) {
+        final byCount = groups[b]!.length.compareTo(groups[a]!.length);
+        return byCount != 0 ? byCount : a.compareTo(b);
+      });
+    return (
+      key: key,
+      query: queryRaw,
+      filterIndex: filterIndex,
+      sortIndex: sortIndex,
+      rows: rows,
+      groupKeys: groupKeys,
+      groups: groups,
+    );
+  }
+
+  /// 折叠标题计数用：优先按 id 找集合，其次按 bind 匹配，都找不到时回退第一个后代集合。
+  V2CollectionSpec? _collectionForCount(ViewNode root, String id) {
+    V2CollectionSpec? hit;
+    V2CollectionSpec? bindHit;
+    void walk(ViewNode node) {
+      if (hit != null) return;
+      if (node is V2CollectionSpec) {
+        if (id.isEmpty || node.id == id) hit = node;
+        if (bindHit == null && node.bind == id) bindHit = node;
+        return;
+      }
+      for (final child in _containerChildren(node)) {
+        walk(child);
+        if (hit != null) return;
+      }
+    }
+
+    walk(root);
+    return hit ?? bindHit;
+  }
+
+  Iterable<ViewNode> _containerChildren(ViewNode node) {
+    if (node is V2ColumnSpec) return node.children;
+    if (node is V2RowSpec) return node.children;
+    if (node is V2PanelSpec) return node.children;
+    if (node is V2PaddingSpec) return node.children;
+    if (node is V2WrapSpec) return node.children;
+    if (node is V2TapSpec) return node.children;
+    if (node is V2WhenSpec) return node.children;
+    if (node is V2CollapsibleSpec) return node.children;
+    if (node is V2ManagedSectionsSpec) {
+      return [for (final item in node.items) ...item.children];
+    }
+    return const <ViewNode>[];
   }
 
   Set<String> _dialogResultKeys(V2DialogSpec spec, Map<String, Object?>? row) {
@@ -526,8 +693,10 @@ class _DeclarativePageState extends State<DeclarativePage> {
     if (node is V2WhenSpec) {
       final bool matches;
       if (node.toggleId != null) {
-        final value = _toggles[node.toggleId!] ?? false;
-        matches = value == node.toggleEquals;
+        final effectiveToggle = _toggles.containsKey(node.toggleId!)
+            ? _toggles[node.toggleId!]!
+            : _v2Bool(_renderData[node.toggleId!], fallback: false);
+        matches = effectiveToggle == node.toggleEquals;
       } else if (node.varName != null) {
         final name = node.varName!;
         if (!revealResults && resultGateVars.contains(name)) {
@@ -1388,72 +1557,19 @@ class _DeclarativePageState extends State<DeclarativePage> {
       return _buildGroupedCollection(node);
     }
     if (node is V2CollectionSpec) {
-      final key = node.id.isEmpty
-          ? 'node:${identityHashCode(node)}'
-          : 'id:${node.id}';
-      final queryRaw = (_queries[key] ?? '').trim();
-      final query = queryRaw.toLowerCase();
-      final filterIndex = _collectionFilters[key] ?? -1;
-      final sortIndex = _collectionSorts[key] ?? -1;
-      final raw = dataMap[node.bind];
-      var rows = raw is List
-          ? raw.whereType<Map>().map((e) => e.cast<String, Object?>()).toList()
-          : <Map<String, Object?>>[];
-      if (query.isNotEmpty) {
-        final searchFields = node.searchFields.isEmpty
-            ? [node.titleField]
-            : node.searchFields;
-        rows = rows
-            .where(
-              (row) => searchFields.any(
-                (field) =>
-                    (row[field] ?? '').toString().toLowerCase().contains(query),
-              ),
-            )
-            .toList();
-      }
-      if (filterIndex >= 0 && filterIndex < node.filters.length) {
-        final filter = node.filters[filterIndex];
-        rows = rows
-            .where(
-              (row) =>
-                  row[filter.field] == filter.value ||
-                  row[filter.field]?.toString() == filter.value.toString(),
-            )
-            .toList();
-      }
-      if (sortIndex >= 0 && sortIndex < node.sorts.length) {
-        final sort = node.sorts[sortIndex];
-        rows.sort((a, b) {
-          int c;
-          if (sort.numeric) {
-            c = (num.tryParse(a[sort.field]?.toString() ?? '') ?? 0).compareTo(
-              num.tryParse(b[sort.field]?.toString() ?? '') ?? 0,
-            );
-          } else {
-            c = (a[sort.field]?.toString() ?? '').compareTo(
-              b[sort.field]?.toString() ?? '',
-            );
-          }
-          return sort.descending ? -c : c;
-        });
-      }
-      final groups = <String, List<Map<String, Object?>>>{};
-      if (node.groupField != null) {
-        for (final row in rows) {
-          final group = (row[node.groupField!] ?? '').toString();
-          (groups[group] ??= []).add(row);
-        }
-      }
-      final groupKeys = groups.keys.toList()
-        ..sort((a, b) {
-          final byCount = groups[b]!.length.compareTo(groups[a]!.length);
-          return byCount != 0 ? byCount : a.compareTo(b);
-        });
+      final view = _collectionView(node, dataMap);
+      final key = view.key;
+      final queryRaw = view.query;
+      final filterIndex = view.filterIndex;
+      final sortIndex = view.sortIndex;
+      final rows = view.rows;
+      final groupKeys = view.groupKeys;
+      final groups = view.groups;
       final statsRow = <String, Object?>{
-        'count': rows.length,
-        'groups': groupKeys.length,
-        'query': queryRaw,
+        'count': view.rows.length,
+        'filteredCount': view.rows.length,
+        'groups': view.groupKeys.length,
+        'query': view.query,
       };
       if (rows.isEmpty && node.hideWhenEmpty) {
         return const SizedBox.shrink();
@@ -1498,7 +1614,16 @@ class _DeclarativePageState extends State<DeclarativePage> {
                             ),
                             onPressed: () {
                               controller.clear();
-                              setState(() => _queries[key] = '');
+                              setState(() {
+                                _queries[key] = '';
+                                _localVarOverrides[node.searchVar] = '';
+                              });
+                              _runSeededControlAction(
+                                node.searchAction,
+                                {node.searchVar: ''},
+                                debounceMs: node.debounceMs,
+                                debounceKey: key,
+                              );
                             },
                           ),
                     filled: true,
@@ -1523,7 +1648,18 @@ class _DeclarativePageState extends State<DeclarativePage> {
                       borderSide: BorderSide(color: scheme.primary),
                     ),
                   ),
-                  onChanged: (value) => setState(() => _queries[key] = value),
+                  onChanged: (value) {
+                    setState(() {
+                      _queries[key] = value;
+                      _localVarOverrides[node.searchVar] = value;
+                    });
+                    _runSeededControlAction(
+                      node.searchAction,
+                      {node.searchVar: value},
+                      debounceMs: node.debounceMs,
+                      debounceKey: key,
+                    );
+                  },
                 ),
               ),
             ),
@@ -1537,8 +1673,20 @@ class _DeclarativePageState extends State<DeclarativePage> {
                     ChoiceChip(
                       label: const Text('全部'),
                       selected: filterIndex < 0,
-                      onSelected: (_) =>
-                          setState(() => _collectionFilters[key] = -1),
+                      onSelected: (_) {
+                        setState(() {
+                          _collectionFilters[key] = -1;
+                          if (node.filterVar.isNotEmpty) {
+                            _localVarOverrides[node.filterVar] =
+                                node.filterAllValue;
+                          }
+                        });
+                        if (node.filterVar.isNotEmpty) {
+                          _runSeededControlAction(node.filterAction, {
+                            node.filterVar: node.filterAllValue,
+                          });
+                        }
+                      },
                     ),
                     for (var i = 0; i < node.filters.length; i++)
                       Padding(
@@ -1546,11 +1694,24 @@ class _DeclarativePageState extends State<DeclarativePage> {
                         child: ChoiceChip(
                           label: Text(node.filters[i].label),
                           selected: filterIndex == i,
-                          onSelected: (_) => setState(
-                            () => _collectionFilters[key] = filterIndex == i
-                                ? -1
-                                : i,
-                          ),
+                          onSelected: (_) {
+                            final next = filterIndex == i ? -1 : i;
+                            setState(() {
+                              _collectionFilters[key] = next;
+                              if (node.filterVar.isNotEmpty) {
+                                _localVarOverrides[node.filterVar] = next < 0
+                                    ? node.filterAllValue
+                                    : node.filters[i].value;
+                              }
+                            });
+                            if (node.filterVar.isNotEmpty) {
+                              _runSeededControlAction(node.filterAction, {
+                                node.filterVar: next < 0
+                                    ? node.filterAllValue
+                                    : node.filters[i].value,
+                              });
+                            }
+                          },
                         ),
                       ),
                   ],
@@ -1561,8 +1722,25 @@ class _DeclarativePageState extends State<DeclarativePage> {
             Align(
               alignment: Alignment.centerLeft,
               child: PopupMenuButton<int>(
-                onSelected: (value) =>
-                    setState(() => _collectionSorts[key] = value),
+                onSelected: (value) {
+                  setState(() {
+                    _collectionSorts[key] = value;
+                    if (node.sortVar.isNotEmpty) {
+                      _localVarOverrides[node.sortVar] = value < 0
+                          ? node.sortDefaultValue
+                          : (node.sorts[value].value ??
+                                node.sorts[value].field);
+                    }
+                  });
+                  if (node.sortVar.isNotEmpty) {
+                    _runSeededControlAction(node.sortAction, {
+                      node.sortVar: value < 0
+                          ? node.sortDefaultValue
+                          : (node.sorts[value].value ??
+                                node.sorts[value].field),
+                    });
+                  }
+                },
                 itemBuilder: (_) => [
                   const PopupMenuItem<int>(value: -1, child: Text('默认顺序')),
                   for (var i = 0; i < node.sorts.length; i++)
@@ -1634,11 +1812,24 @@ class _DeclarativePageState extends State<DeclarativePage> {
       );
     }
     if (node is V2ToggleSpec) {
-      final on = _toggles[node.id] ?? false;
+      final on = node.valueVar.isEmpty
+          ? (_toggles[node.id] ?? false)
+          : _v2Bool(_renderData[node.valueVar], fallback: false);
       return Align(
         alignment: Alignment.centerLeft,
         child: TextButton.icon(
-          onPressed: () => setState(() => _toggles[node.id] = !on),
+          onPressed: () {
+            final next = !on;
+            setState(() {
+              _toggles[node.id] = next;
+              if (node.valueVar.isNotEmpty) {
+                _localVarOverrides[node.valueVar] = next;
+              }
+            });
+            if (node.valueVar.isNotEmpty) {
+              _runSeededControlAction(node.action, {node.valueVar: next});
+            }
+          },
           icon: Icon(
             on ? Icons.visibility_off_outlined : Icons.visibility_outlined,
             size: 18,
@@ -2358,6 +2549,19 @@ class _DeclarativePageState extends State<DeclarativePage> {
       final expanded = _expanded[node] ?? node.initiallyExpanded;
       final scheme = Theme.of(context).colorScheme;
       final dark = Theme.of(context).brightness == Brightness.dark;
+      final countNode = _collectionForCount(node, node.countFrom);
+      final countView = countNode == null
+          ? null
+          : _collectionView(countNode, _renderData);
+      final scope = countView == null
+          ? row
+          : <String, Object?>{
+              ...?row,
+              'count': countView.rows.length,
+              'filteredCount': countView.rows.length,
+              'groups': countView.groupKeys.length,
+              'query': countView.query,
+            };
       return Container(
         decoration: BoxDecoration(
           color: scheme.surfaceContainerLowest.withValues(
@@ -2380,7 +2584,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            _resolve(node.title, row),
+                            _resolve(node.title, scope),
                             style: const TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w600,
@@ -2390,7 +2594,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
                             Padding(
                               padding: const EdgeInsets.only(top: 3),
                               child: Text(
-                                _resolve(node.subtitle!, row),
+                                _resolve(node.subtitle!, scope),
                                 style: TextStyle(
                                   fontSize: 13,
                                   color: scheme.onSurfaceVariant.withValues(
@@ -2517,7 +2721,11 @@ class _DeclarativePageState extends State<DeclarativePage> {
     if (node is V2SelectSpec) {
       final options = <({String value, String label})>[];
       final rawOptions = dataMap[node.bind];
-      if (rawOptions is List) {
+      if (node.options.isNotEmpty) {
+        for (final option in node.options) {
+          options.add((value: option, label: option));
+        }
+      } else if (rawOptions is List) {
         for (final raw in rawOptions) {
           if (raw is! Map) continue;
           final value = raw[node.valueField]?.toString() ?? '';
@@ -2555,9 +2763,24 @@ class _DeclarativePageState extends State<DeclarativePage> {
                 ? null
                 : (value) {
                     if (value == null) return;
-                    if (seeded != null) {
-                      seeded(node.action, {node.seedField: value});
-                    } else {
+                    setState(() => _localVarOverrides[node.seedField] = value);
+                    if (node.action.isNotEmpty && seeded != null) {
+                      void invoke() {
+                        if (!mounted) return;
+                        seeded(node.action, {node.seedField: value});
+                      }
+
+                      if (node.debounceMs > 0) {
+                        final timerKey = 'select:${node.seedField}';
+                        _controlDebounceTimers.remove(timerKey)?.cancel();
+                        _controlDebounceTimers[timerKey] = Timer(
+                          Duration(milliseconds: node.debounceMs),
+                          invoke,
+                        );
+                      } else {
+                        invoke();
+                      }
+                    } else if (node.action.isNotEmpty && _hasActionHandler) {
                       _dispatchAction(node.action);
                     }
                   },
@@ -3612,7 +3835,10 @@ class _V2DialogHostState extends State<_V2DialogHost> {
       if (mounted) {
         widget.onResultVisibilityChanged?.call(false);
         setState(() {
-          _fieldError = _firstFieldError() ?? '操作失败，请检查输入后重试';
+          _fieldError =
+              error is PluginFailure && error.code == 'FLOW_INPUT_INVALID'
+              ? _firstRangeError() ?? _firstFieldError() ?? '操作失败，请检查输入后重试'
+              : _firstFieldError() ?? '操作失败，请检查输入后重试';
         });
       }
     } finally {
@@ -3627,6 +3853,13 @@ class _V2DialogHostState extends State<_V2DialogHost> {
   String? _firstFieldError() {
     for (final field in widget.spec.fields) {
       if (field.errorText != null) return field.errorText;
+    }
+    return null;
+  }
+
+  String? _firstRangeError() {
+    for (final field in widget.spec.fields) {
+      if (field.rangeErrorText != null) return field.rangeErrorText;
     }
     return null;
   }
@@ -3810,6 +4043,7 @@ class _V2DialogHostState extends State<_V2DialogHost> {
                       },
                       onChanged: (_) {
                         setState(() => _fieldError = null);
+                        widget.onResultVisibilityChanged?.call(false);
                       },
                       keyboardType: switch (field.keyboard) {
                         'number' => TextInputType.number,

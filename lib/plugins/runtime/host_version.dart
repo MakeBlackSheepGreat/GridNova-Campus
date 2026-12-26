@@ -35,4 +35,14 @@
 /// （引用变量缺失、null 或空白时该谓词不生效，用于「筛选项=全部」时中性化）
 /// 与 `filter_list.trimVar`（`containsVar` 的参考值先 trim 再匹配）。
 /// 插件若要依赖这些能力，`hostRange` 下限应写 `>=1.5.1`。
-const String kHostProtocolVersion = '1.5.1';
+///
+/// 1.6.0（2026-12-26）新增：声明式视图控件可直接驱动流程变量与本地动作链。
+/// `toggle` 支持 `valueVar`/`action`，`select` 支持静态 `options` 与 `debounceMs`
+/// 并在 `action` 缺省时只写页面变量，`collection` 支持 `localFilterSort`、
+/// `searchAction`/`searchVar`/`debounceMs`、`filterAction`/`filterVar`、
+/// `sortAction`/`sortVar`（排序项可选 `value`）；页面可选 `actionFollowUps`
+/// （动作成功后按序执行后续动作链）与 `actionReloadOnLoad`（限定哪些用户动作
+/// 结束后自动触发 `onLoad`，缺省保持全部触发，配置了 `actionFollowUps` 的动作
+/// 会在链尾按需追加 `onLoad`）。插件若要依赖这些能力，
+/// `hostRange` 下限应写 `>=1.6.0`；未使用它们的旧插件不受影响。
+const String kHostProtocolVersion = '1.6.0';

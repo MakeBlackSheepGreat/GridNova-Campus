@@ -2,6 +2,7 @@
 /// v2 页面动作可执行插件声明的只读 flow，并把输出合并回当前页面数据。
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -306,6 +307,20 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       const {},
       source: DeclarativeActionSource.followUp,
     );
+  }
+
+  Future<void> _runActionFollowUpChain(
+    List<String> actions, {
+    int index = 0,
+  }) async {
+    if (index >= actions.length || !mounted) return;
+    await _runActionWithSeedChecked(
+      actions[index],
+      const {},
+      source: DeclarativeActionSource.followUp,
+    );
+    if (!mounted) return;
+    await _runActionFollowUpChain(actions, index: index + 1);
   }
 
   Future<void> _runAutomaticOnLoadRefresh(String action) {
@@ -614,15 +629,34 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       }
       if (succeeded &&
           !fromSourceSync &&
-          source == DeclarativeActionSource.user) {
+          (source == DeclarativeActionSource.user ||
+              source == DeclarativeActionSource.followUp)) {
         final nextAction = _selectFollowUpAction(outputs, appState, page);
+        final configuredChain =
+            page.actionFollowUps[action] ?? const <String>[];
         if (nextAction != null) {
           if (nextAction != action) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted) _runExplicitLoginFollowUp(nextAction);
             });
           }
-        } else {
+        } else if (configuredChain.isNotEmpty) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            final merged = <String>[
+              ...configuredChain,
+              if (source == DeclarativeActionSource.user &&
+                  page.actionReloadOnLoad.contains(action) &&
+                  page.onLoad != null &&
+                  page.onLoad!.isNotEmpty &&
+                  !configuredChain.contains(page.onLoad))
+                page.onLoad!,
+            ];
+            unawaited(_runActionFollowUpChain(merged));
+          });
+        } else if (source == DeclarativeActionSource.user &&
+            (page.actionReloadOnLoad.isEmpty ||
+                page.actionReloadOnLoad.contains(action))) {
           final onLoad = page.onLoad;
           if (onLoad != null && onLoad.isNotEmpty && onLoad != action) {
             WidgetsBinding.instance.addPostFrameCallback((_) {

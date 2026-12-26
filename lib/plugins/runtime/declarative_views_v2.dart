@@ -271,10 +271,18 @@ class V2CalendarSpec extends ViewNode {
 }
 
 class V2ToggleSpec extends ViewNode {
-  const V2ToggleSpec({required this.id, required this.label, this.altLabel});
+  const V2ToggleSpec({
+    required this.id,
+    required this.label,
+    this.altLabel,
+    this.action = '',
+    this.valueVar = '',
+  });
   final String id;
   final ValueRef label;
   final ValueRef? altLabel;
+  final String action;
+  final String valueVar;
 }
 
 class V2CollapsibleSpec extends ViewNode {
@@ -283,11 +291,15 @@ class V2CollapsibleSpec extends ViewNode {
     this.subtitle,
     required this.children,
     this.initiallyExpanded = false,
+    this.countFrom = '',
   });
   final ValueRef title;
   final ValueRef? subtitle;
   final List<ViewNode> children;
   final bool initiallyExpanded;
+
+  /// 标题/副标题里的 `{{count}}` 取哪个集合的过滤后行数；空则取第一个后代集合。
+  final String countFrom;
 }
 
 class V2SegmentedSpec extends ViewNode {
@@ -304,20 +316,24 @@ class V2SegmentedSpec extends ViewNode {
 class V2SelectSpec extends ViewNode {
   const V2SelectSpec({
     required this.label,
-    required this.bind,
+    this.bind = '',
     required this.valueField,
     required this.labelField,
     required this.selected,
-    required this.action,
+    this.action = '',
     required this.seedField,
+    this.options = const [],
+    this.debounceMs = 0,
   });
   final String? label;
   final String bind;
+  final List<String> options;
   final String valueField;
   final String labelField;
   final String selected;
   final String action;
   final String seedField;
+  final int debounceMs;
 }
 
 class V2ButtonSpec extends ViewNode {
@@ -1930,7 +1946,14 @@ ViewNode _parseV2Node(
         id: id,
       );
     case 'toggle':
-      _keys(node, const {'type', 'id', 'label', 'altLabel'}, path);
+      _keys(node, const {
+        'type',
+        'id',
+        'label',
+        'altLabel',
+        'action',
+        'valueVar',
+      }, path);
       return V2ToggleSpec(
         id: _identifier(node['id'], '$path.id'),
         label: _valueRef(node['label'], '$path.label', required: true)!,
@@ -1939,6 +1962,12 @@ ViewNode _parseV2Node(
           '$path.altLabel',
           required: false,
         ),
+        action: node['action'] == null
+            ? ''
+            : _identifier(node['action'], '$path.action'),
+        valueVar: node['valueVar'] == null
+            ? ''
+            : _variableRef(node['valueVar'], '$path.valueVar'),
       );
     case 'spacer':
       _keys(node, const {'type', 'height'}, path);
@@ -1981,11 +2010,16 @@ ViewNode _parseV2Node(
         'subtitle',
         'children',
         'initiallyExpanded',
+        'countFrom',
       }, path);
       final expanded = node['initiallyExpanded'];
       if (expanded != null && expanded is! bool) {
         throw PluginFailure('VIEW_INVALID', '$path.initiallyExpanded 须为布尔值');
       }
+      final rawCountFrom = node['countFrom'];
+      final countFrom = rawCountFrom == null
+          ? ''
+          : _identifier(rawCountFrom, '$path.countFrom');
       return V2CollapsibleSpec(
         title: _valueRef(node['title'], '$path.title', required: true)!,
         subtitle: _valueRef(
@@ -2003,6 +2037,7 @@ ViewNode _parseV2Node(
           ),
         ),
         initiallyExpanded: expanded == true,
+        countFrom: countFrom,
       );
     case 'segmented':
       _keys(node, const {'type', 'options', 'selected', 'id'}, path);
@@ -2036,11 +2071,13 @@ ViewNode _parseV2Node(
         'type',
         'label',
         'bind',
+        'options',
         'valueField',
         'labelField',
         'selected',
         'action',
         'seedField',
+        'debounceMs',
       }, path);
       final label = node['label'];
       if (label != null &&
@@ -2055,14 +2092,48 @@ ViewNode _parseV2Node(
         }
         return value;
       }
+      final hasBind = node['bind'] != null;
+      final rawOptions = node['options'];
+      if (hasBind == (rawOptions != null)) {
+        throw const PluginFailure(
+          'VIEW_INVALID',
+          'select 须且只须给 bind 或 options',
+        );
+      }
+      final staticOptions = <String>[];
+      if (rawOptions != null) {
+        if (rawOptions is! List ||
+            rawOptions.isEmpty ||
+            rawOptions.length > 32) {
+          throw const PluginFailure(
+            'VIEW_INVALID',
+            'select.options 须为 1..32 项文本数组',
+          );
+        }
+        for (var i = 0; i < rawOptions.length; i++) {
+          final option = rawOptions[i];
+          if (option is! String || option.isEmpty || option.length > 32) {
+            throw PluginFailure('VIEW_INVALID', '$path.options[$i] 无效');
+          }
+          staticOptions.add(option);
+        }
+      }
+      final rawDebounce = node['debounceMs'] ?? 0;
+      if (rawDebounce is! int || rawDebounce < 0 || rawDebounce > 2000) {
+        throw PluginFailure('VIEW_INVALID', '$path.debounceMs 须为 0..2000 的整数');
+      }
       return V2SelectSpec(
         label: label as String?,
-        bind: identifier('bind'),
+        bind: hasBind ? identifier('bind') : '',
+        options: List.unmodifiable(staticOptions),
         valueField: identifier('valueField'),
         labelField: identifier('labelField'),
         selected: identifier('selected'),
-        action: _identifier(node['action'], '$path.action'),
+        action: node['action'] == null
+            ? ''
+            : _identifier(node['action'], '$path.action'),
         seedField: identifier('seedField'),
+        debounceMs: rawDebounce,
       );
     case 'button':
       _keys(node, const {
@@ -2285,6 +2356,16 @@ ViewNode _parseV2Node(
         'filters',
         'sorts',
         'item',
+        'localFilterSort',
+        'searchAction',
+        'searchVar',
+        'debounceMs',
+        'filterAction',
+        'filterVar',
+        'filterAllValue',
+        'sortAction',
+        'sortVar',
+        'sortDefaultValue',
       }, path);
       final bind = node['bind'];
       if (bind is! String ||
@@ -2388,6 +2469,7 @@ ViewNode _parseV2Node(
             'field',
             'numeric',
             'descending',
+            'value',
           }, '$path.sorts[$i]');
           final label = s['label'];
           final field = s['field'];
@@ -2403,15 +2485,38 @@ ViewNode _parseV2Node(
           if (numeric is! bool || descending is! bool) {
             throw PluginFailure('VIEW_INVALID', '$path.sorts[$i] 无效');
           }
+          final sortValue = s['value'];
+          if (sortValue != null && sortValue is! String) {
+            throw PluginFailure('VIEW_INVALID', '$path.sorts[$i].value 须为文本');
+          }
           sorts.add(
             V2CollectionSort(
               label: label,
               field: field,
               numeric: numeric,
               descending: descending,
+              value: sortValue as String?,
             ),
           );
         }
+      }
+      final localFilterSort = node['localFilterSort'] ?? true;
+      if (localFilterSort is! bool) {
+        throw PluginFailure('VIEW_INVALID', '$path.localFilterSort 须为布尔值');
+      }
+      final rawDebounce = node['debounceMs'] ?? 0;
+      if (rawDebounce is! int || rawDebounce < 0 || rawDebounce > 2000) {
+        throw PluginFailure('VIEW_INVALID', '$path.debounceMs 须为 0..2000 的整数');
+      }
+      final filterAllValue = node['filterAllValue'] ?? '全部';
+      if (filterAllValue is! String &&
+          filterAllValue is! num &&
+          filterAllValue is! bool) {
+        throw PluginFailure('VIEW_INVALID', '$path.filterAllValue 无效');
+      }
+      final sortDefaultValue = node['sortDefaultValue'] ?? '';
+      if (sortDefaultValue is! String || sortDefaultValue.length > 32) {
+        throw PluginFailure('VIEW_INVALID', '$path.sortDefaultValue 无效');
       }
       return V2CollectionSpec(
         bind: bind,
@@ -2426,6 +2531,28 @@ ViewNode _parseV2Node(
         header: header,
         filters: List.unmodifiable(filters),
         sorts: List.unmodifiable(sorts),
+        localFilterSort: localFilterSort,
+        searchAction: node['searchAction'] == null
+            ? ''
+            : _identifier(node['searchAction'], '$path.searchAction'),
+        searchVar: node['searchVar'] == null
+            ? 'query'
+            : _variableRef(node['searchVar'], '$path.searchVar'),
+        debounceMs: rawDebounce,
+        filterAction: node['filterAction'] == null
+            ? ''
+            : _identifier(node['filterAction'], '$path.filterAction'),
+        filterVar: node['filterVar'] == null
+            ? ''
+            : _variableRef(node['filterVar'], '$path.filterVar'),
+        filterAllValue: filterAllValue,
+        sortAction: node['sortAction'] == null
+            ? ''
+            : _identifier(node['sortAction'], '$path.sortAction'),
+        sortVar: node['sortVar'] == null
+            ? ''
+            : _variableRef(node['sortVar'], '$path.sortVar'),
+        sortDefaultValue: sortDefaultValue,
         item: _parseV2Node(
           _obj(node['item'], '$path.item'),
           '$path.item',
@@ -2540,6 +2667,16 @@ class V2CollectionSpec extends ViewNode {
     this.header = const [],
     this.filters = const [],
     this.sorts = const [],
+    this.localFilterSort = true,
+    this.searchAction = '',
+    this.searchVar = 'query',
+    this.debounceMs = 0,
+    this.filterAction = '',
+    this.filterVar = '',
+    this.filterAllValue = '全部',
+    this.sortAction = '',
+    this.sortVar = '',
+    this.sortDefaultValue = '',
   });
   final String bind;
   final String emptyText;
@@ -2553,6 +2690,16 @@ class V2CollectionSpec extends ViewNode {
   final List<ViewNode> header;
   final List<V2CollectionFilter> filters;
   final List<V2CollectionSort> sorts;
+  final bool localFilterSort;
+  final String searchAction;
+  final String searchVar;
+  final int debounceMs;
+  final String filterAction;
+  final String filterVar;
+  final Object filterAllValue;
+  final String sortAction;
+  final String sortVar;
+  final String sortDefaultValue;
   final ViewNode item;
 }
 
@@ -2573,11 +2720,13 @@ class V2CollectionSort {
     required this.field,
     this.numeric = false,
     this.descending = false,
+    this.value,
   });
   final String label;
   final String field;
   final bool numeric;
   final bool descending;
+  final String? value;
 }
 
 class V2WhenSpec extends ViewNode {

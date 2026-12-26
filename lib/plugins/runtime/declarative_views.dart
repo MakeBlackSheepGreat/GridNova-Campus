@@ -107,6 +107,8 @@ class PageDefinition {
     this.titleRef,
     this.titleSize,
     this.sourceSync = const {},
+    this.actionFollowUps = const {},
+    this.actionReloadOnLoad = const [],
   });
   final String id;
   final String title;
@@ -134,6 +136,8 @@ class PageDefinition {
 
   /// v2 可选：全局按钮动作 id -> 按启用顺序串行执行的数据源动作。
   final Map<String, List<SourceSyncEntry>> sourceSync;
+  final Map<String, List<String>> actionFollowUps;
+  final List<String> actionReloadOnLoad;
 }
 
 class DeclarativeViews {
@@ -175,6 +179,8 @@ class DeclarativeViews {
                 'tickSeconds',
                 'titleSize',
                 'sourceSync',
+                'actionFollowUps',
+                'actionReloadOnLoad',
               }
             : const {'title', 'root'},
         'pages.$id',
@@ -338,6 +344,67 @@ class DeclarativeViews {
           sourceSync[groupAction] = List.unmodifiable(entries);
         }
       }
+      final actionFollowUps = <String, List<String>>{};
+      final rawFollowUps = obj['actionFollowUps'];
+      if (schemaVersion == 2 && rawFollowUps != null) {
+        if (rawFollowUps is! Map || rawFollowUps.length > 32) {
+          throw PluginFailure(
+            'VIEW_INVALID',
+            'pages.$id.actionFollowUps 须为不超过 32 项对象',
+          );
+        }
+        for (final entry in rawFollowUps.entries) {
+          final action = _identifier(
+            entry.key.toString(),
+            'pages.$id.actionFollowUps',
+          );
+          final rawChain = entry.value;
+          if (rawChain is! List || rawChain.isEmpty || rawChain.length > 8) {
+            throw PluginFailure(
+              'VIEW_INVALID',
+              'pages.$id.actionFollowUps.$action 须为 1..8 项动作数组',
+            );
+          }
+          final chain = <String>[];
+          for (var i = 0; i < rawChain.length; i++) {
+            final next = _identifier(
+              rawChain[i],
+              'pages.$id.actionFollowUps.$action[$i]',
+            );
+            if (next == action || !actions.containsKey(next)) {
+              throw PluginFailure(
+                'VIEW_INVALID',
+                'pages.$id.actionFollowUps.$action 包含未绑定或非自引用动作 $next',
+              );
+            }
+            chain.add(next);
+          }
+          actionFollowUps[action] = List.unmodifiable(chain);
+        }
+      }
+      final reloadOnLoad = <String>[];
+      final rawReload = obj['actionReloadOnLoad'];
+      if (schemaVersion == 2 && rawReload != null) {
+        if (rawReload is! List || rawReload.length > 32) {
+          throw PluginFailure(
+            'VIEW_INVALID',
+            'pages.$id.actionReloadOnLoad 须为不超过 32 项数组',
+          );
+        }
+        for (var i = 0; i < rawReload.length; i++) {
+          final action = _identifier(
+            rawReload[i],
+            'pages.$id.actionReloadOnLoad[$i]',
+          );
+          if (!actions.containsKey(action)) {
+            throw PluginFailure(
+              'VIEW_INVALID',
+              'pages.$id.actionReloadOnLoad 包含未绑定动作 $action',
+            );
+          }
+          reloadOnLoad.add(action);
+        }
+      }
       pages[id] = PageDefinition(
         id: id,
         title: title,
@@ -353,6 +420,8 @@ class DeclarativeViews {
         onTick: onTick,
         tickSeconds: tickSeconds,
         sourceSync: Map.unmodifiable(sourceSync),
+        actionFollowUps: Map.unmodifiable(actionFollowUps),
+        actionReloadOnLoad: List.unmodifiable(reloadOnLoad),
       );
     }
     return DeclarativeViews._(Map.unmodifiable(pages));
@@ -533,6 +602,13 @@ String _identifier(Object? value, String path) {
     return value;
   }
   throw PluginFailure('VIEW_INVALID', '$path 须为字段标识');
+}
+
+String _variableRef(Object? value, String path) {
+  if (value is String && RegExp(r'^[a-z][a-zA-Z0-9_]{0,63}$').hasMatch(value)) {
+    return value;
+  }
+  throw PluginFailure('VIEW_INVALID', '$path 须为变量名');
 }
 
 String _textOr(Object? value, String fallback, String path) {
