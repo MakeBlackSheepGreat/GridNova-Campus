@@ -851,3 +851,20 @@ dart run tool/plugin_sdk.dart help
 - 分布文本 `bucket90Text`/`bucket80Text`/`bucket70Text`/`bucket60Text`/`bucketFailText` 与 `numericGradeCount` 改用 `gradeDistributionCounts`。缺失分数与越界分数（<0 或 >100）不再落进 90–100 或 0–59，统一计入新增字段 `bucketNonNumericText`（形如 `非数值成绩 · 3 门`）。
 - 字段总数不变的部分（`gpa`、`weightedAverage`、`totalCredit`、`earnedCredit`、`failedCount`）仍直接取 `Repository` 累计统计；`grades` 行内字段不变。
 - **回归**：`test/plugin_data_snapshot_test.dart` 覆盖必修绩点三项偏差（无原始绩点回退、`nature` 单列命中、`gradePoint == 0` 不进分母）与越界分数分桶；`test/grade_metrics_test.dart` 覆盖分桶边界（100/90/60/59.9/越界/文字成绩）。宿主侧无需插件改动即可消费新字段，`hostRange` 不必调整。
+
+### data.read 分数后缀与学分百分比字段（2026-12-27）
+
+`data.read` 快照的 `grades` 行新增只读布尔字段 `hasNumericScoreText`，只用于视图按行判断分数后缀：
+
+- 取值严格等于「`score` 与 `scoreText` 同时非空」（`hasNumericScoreText: g.scoreText != null && g.score != null`）。`score` 表示百分制数值，`scoreText` 保存教务原始成绩文本，两者语义独立：只有数值、只有文字、两者都缺时为 `false`。
+- 用途对齐 v5.1.1 `lib/ui/grades_page.dart:1134` 的后缀条件：该基准只在 `score` 与 `scoreText` 同时存在时给分数右侧追加小字「分」。插件侧应把它当作后缀开关，`scoreDisplay` 的取值口径不变（`scoreText ?? score?.toString() ?? '--'`）。
+- 该字段是向后兼容的行内追加，未提升协议版本号：旧宿主不提供时插件取到 `null`，`when` 的 `varEquals: true` 与 collection 行绑定都会把缺失值当作不成立，旧行为退化为「不追加后缀」。
+- **回归**：`test/plugin_data_snapshot_test.dart` 的「`hasNumericScoreText` 仅在分数与原始文字同时存在时为真」覆盖四类行——纯数值（`false`）、数值 + 原始文字（`true`）、纯文字如「优秀」（`false`）、分数与文字都缺（`false`），并断言四个取值都是布尔。
+
+同批为学分进度通栏（`G-16`）补一个只读整数 `creditRatioPercent`：
+
+- 取值 `(creditRate * 100).round()`，其中 `creditRate = planTotalCredit <= 0 ? 0.0 : (earnedCredit / planTotalCredit).clamp(0.0, 1.0)`，即先按比例 clamp 到 0..1 再取整，输出恒在 0..100，与旧版 `creditRatioText` 的 clamp 0–100 加四舍五入一致。
+- 需修学分为 0 时不做除零，`creditRate` 为 0、百分比直接给 0；已修学分超过计划总学分（含计划外学分）时按 100 封顶，插件直接展示即可，不需要在视图侧再截断。
+- 与既有 `creditRate`（0..1，clamp 后给视图画进度条）分工不同：`creditRate` 供进度条比例，`creditRatioPercent` 供百分比文案，插件不需要再自算取整。
+- 同为向后兼容追加，未提升协议版本号；旧宿主缺该字段时取到 `null`，依赖它的视图应容忍缺省。
+- **回归**：`test/plugin_data_snapshot_test.dart` 的「`creditRatioPercent` 按 已修/需修 四舍五入，需修为 0 时给 0」覆盖 37/54 → `69`、40/40 → `100`、已修 20 / 计划 10（原始 200%）→ `100`、计划外已修但计划内总学分为 0 → `0`，并断言取值是 `int`。

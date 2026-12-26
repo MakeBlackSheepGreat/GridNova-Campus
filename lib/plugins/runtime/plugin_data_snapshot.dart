@@ -34,6 +34,9 @@ Map<String, Object?> buildPluginDataSnapshot(AppState state) {
   final gradeStats = computeGradeStats(gradeRows);
   final distribution = gradeDistributionCounts(gradeRows);
   final requiredGpa = gradeStats['requiredGpa']! as double;
+  final creditRate = state.planTotalCredit <= 0
+      ? 0.0
+      : (state.earnedCredit / state.planTotalCredit).clamp(0.0, 1.0).toDouble();
   return {
     'gradeCount': grades.length,
     'examCount': exams.length,
@@ -61,11 +64,8 @@ Map<String, Object?> buildPluginDataSnapshot(AppState state) {
     'planTotalCredit': state.planTotalCredit,
     'planEarnedCredit': state.earnedCredit,
     'remainingCredit': state.remainingCredit,
-    'creditRate': state.planTotalCredit <= 0
-        ? 0.0
-        : (state.earnedCredit / state.planTotalCredit)
-              .clamp(0.0, 1.0)
-              .toDouble(),
+    'creditRate': creditRate,
+    'creditRatioPercent': (creditRate * 100).round(),
     'creditProgressText':
         '${state.earnedCredit.toStringAsFixed(1)} / ${state.planTotalCredit.toStringAsFixed(1)}',
     'hasPlan': state.hasPlan,
@@ -189,6 +189,7 @@ Map<String, Object?> _grade(GradeRecord g) => {
   'score': g.score,
   'scoreText': g.scoreText,
   'scoreDisplay': g.scoreText ?? g.score?.toString() ?? '--',
+  'hasNumericScoreText': g.scoreText != null && g.score != null,
   'scoreTone': !g.passed
       ? 'danger'
       : g.score == null

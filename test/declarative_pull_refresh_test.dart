@@ -163,6 +163,163 @@ Map<String, Object?> _entry(String action, String sourceId) => {
   'enabledField': '${sourceId}Enabled',
 };
 
+Map<String, Object?> _chainManifest() => {
+  'schemaVersion': 2,
+  'id': 'org.demo.grades.pullchain',
+  'name': '成绩下拉链',
+  'description': '下拉刷新跟随筛选动作的合成回归',
+  'functionType': 'page',
+  'category': 'tools',
+  'version': '0.1.0',
+  'hostRange': '>=1.10.0 <2.0.0',
+  'license': 'MIT',
+  'permissions': [
+    {
+      'capability': 'network.request',
+      'origins': ['https://school.example'],
+    },
+    {'capability': 'data.write', 'origins': <Object?>[]},
+  ],
+  'dependencies': <Object?>[],
+  'entry': {'flows': 'flows.json', 'views': 'views.json'},
+  'contributes': [
+    {'slot': 'ui.page', 'flow': 'refresh', 'view': 'main'},
+  ],
+};
+
+Map<String, Object?> _chainFlows() {
+  final rows = [
+    for (var i = 0; i < 8; i++)
+      {'courseName': '课程$i', 'score': 80 + i, 'passed': true},
+  ];
+  return {
+    'schemaVersion': 2,
+    'flows': {
+      'refresh': {
+        'id': 'refresh',
+        'steps': [
+          // 成绩同步只落原始行与「待筛选」中间态，筛选由跟随动作负责。
+          {
+            'id': 'rows',
+            'op': 'set',
+            'value': rows,
+            'saveAs': 'gradeDegreeRows',
+          },
+          {
+            'id': 'emitDegreeRows',
+            'op': 'emit',
+            'input': 'gradeDegreeRows',
+            'saveAs': 'gradeDegreeRows',
+          },
+          {
+            'id': 'clearRows',
+            'op': 'set',
+            'value': <Object?>[],
+            'saveAs': 'gradeFilteredRows',
+          },
+          {
+            'id': 'emitRows',
+            'op': 'emit',
+            'input': 'gradeFilteredRows',
+            'saveAs': 'gradeFilteredRows',
+          },
+          {
+            'id': 'clearCount',
+            'op': 'set',
+            'value': 0,
+            'saveAs': 'gradeFilteredCount',
+          },
+          {
+            'id': 'emitCount',
+            'op': 'emit',
+            'input': 'gradeFilteredCount',
+            'saveAs': 'gradeFilteredCount',
+          },
+          {'id': 'pending', 'op': 'set', 'value': '待筛选', 'saveAs': 'filterRan'},
+          {
+            'id': 'emitPending',
+            'op': 'emit',
+            'input': 'filterRan',
+            'saveAs': 'filterRan',
+          },
+        ],
+      },
+      'setGradeFilters': {
+        'id': 'setGradeFilters',
+        'steps': [
+          {
+            'id': 'copy',
+            'op': 'append_list',
+            'inputs': ['gradeDegreeRows'],
+            'saveAs': 'shown',
+          },
+          {
+            'id': 'emitShown',
+            'op': 'emit',
+            'input': 'shown',
+            'saveAs': 'gradeFilteredRows',
+          },
+          {
+            'id': 'count',
+            'op': 'count_list',
+            'input': 'shown',
+            'saveAs': 'shownCount',
+          },
+          {
+            'id': 'emitShownCount',
+            'op': 'emit',
+            'input': 'shownCount',
+            'saveAs': 'gradeFilteredCount',
+          },
+          {'id': 'done', 'op': 'set', 'value': '筛选已执行', 'saveAs': 'filterRan'},
+          {
+            'id': 'emitDone',
+            'op': 'emit',
+            'input': 'filterRan',
+            'saveAs': 'filterRan',
+          },
+        ],
+      },
+    },
+  };
+}
+
+Map<String, Object?> _chainViews() => {
+  'schemaVersion': 2,
+  'pages': {
+    'main': {
+      'title': '成绩',
+      'pullRefreshAction': 'refresh',
+      'actions': {'refresh': 'refresh', 'setGradeFilters': 'setGradeFilters'},
+      'actionFollowUps': {
+        'refresh': ['setGradeFilters'],
+      },
+      'root': {
+        'type': 'column',
+        'children': [
+          {'type': 'styledText', 'value': '{{filterRan}}'},
+          {'type': 'styledText', 'value': '{{gradeFilteredCount}} 门'},
+          {
+            'type': 'collection',
+            'id': 'list',
+            'bind': 'gradeFilteredRows',
+            'titleField': 'courseName',
+            'emptyText': '暂无成绩',
+            'item': {'type': 'styledText', 'value': '{{courseName}}'},
+          },
+        ],
+      },
+    },
+  },
+};
+
+ExternalPlugin _chainPlugin() => ExternalPlugin.fromJson(
+  manifestSource: jsonEncode(_chainManifest()),
+  flowsSource: jsonEncode(_chainFlows()),
+  viewsSource: jsonEncode(_chainViews()),
+  hostVersion: '1.10.0',
+);
+
 class _PullState extends AppState {
   final List<String> previewSourceIds = [];
   final List<String> committedSourceIds = [];
@@ -429,5 +586,35 @@ void main() {
     await _pullDown(tester, find.byType(SingleChildScrollView));
     await _waitUntil(tester, () => find.text('合成源失败').evaluate().isNotEmpty);
     expect(state.committedSourceIds, isEmpty);
+  });
+
+  testWidgets('成绩页形态下拉执行 refresh 并跟随 setGradeFilters，且不弹同步确认', (tester) async {
+    final plugin = _chainPlugin();
+    final state = _PullState();
+    addTearDown(state.dispose);
+    await _mountPluginPage(tester, state, plugin);
+
+    expect(find.byType(RefreshIndicator), findsOneWidget);
+    expect(find.text('待筛选'), findsNothing);
+    expect(find.text('暂无成绩'), findsOneWidget);
+
+    await _pullDown(tester, find.byType(SingleChildScrollView));
+    await _waitUntil(tester, () => find.text('筛选已执行').evaluate().isNotEmpty);
+    await _pumpFrames(tester, 4);
+
+    expect(find.text('筛选已执行'), findsOneWidget);
+    expect(find.text('待筛选'), findsNothing);
+
+    final data = _pageWidget(tester).data;
+    expect(data['filterRan'], '筛选已执行');
+    expect(data['gradeFilteredCount'], 8);
+    expect((data['gradeFilteredRows'] as List?)?.length, 8);
+
+    // 下拉刷新直接执行声明动作：既不插授权/同步确认弹窗，也不停留加载指示。
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.byType(RefreshProgressIndicator), findsNothing);
+    expect(find.text('该插件尚未获得本机运行授权，请前往插件管理页启用后使用。'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 }

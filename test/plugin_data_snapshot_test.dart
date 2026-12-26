@@ -187,6 +187,104 @@ void main() {
     expect(snapshot['analysisSummary'], '共 6 门课程 · 3 门有数值成绩');
   });
 
+  test('hasNumericScoreText 仅在分数与原始文字同时存在时为真', () async {
+    final state = await _stateWithGrades(const [
+      // 纯数值成绩：scoreDisplay 由 score 兜底，基准不追加小字「分」。
+      GradeRecord(
+        id: 'n',
+        semesterId: 's1',
+        courseName: '纯数值',
+        credit: 2,
+        score: 92,
+      ),
+      // 数值 + 原始文字：基准追加小字「分」。
+      GradeRecord(
+        id: 't',
+        semesterId: 's1',
+        courseName: '数值带原文',
+        credit: 3,
+        score: 78,
+        scoreText: '78',
+      ),
+      // 纯文字成绩：没有百分制分数。
+      GradeRecord(
+        id: 'w',
+        semesterId: 's1',
+        courseName: '纯文字',
+        credit: 1,
+        scoreText: '优秀',
+      ),
+      // 空成绩：分数与原始文字都缺。
+      GradeRecord(id: 'e', semesterId: 's1', courseName: '空成绩', credit: 1),
+    ]);
+
+    final snapshot = buildPluginDataSnapshot(state);
+    final rows = (snapshot['grades']! as List<Object?>)
+        .cast<Map<String, Object?>>();
+    final flags = {
+      for (final row in rows)
+        row['courseName'] as String: row['hasNumericScoreText'],
+    };
+
+    expect(flags, {'纯数值': false, '数值带原文': true, '纯文字': false, '空成绩': false});
+    expect(flags.values.every((value) => value is bool), isTrue);
+  });
+
+  test('creditRatioPercent 按 已修/需修 四舍五入，需修为 0 时给 0', () async {
+    Future<int> percentFor(List<PlanCourse> plan) async {
+      final state = await _stateWithGrades(const []);
+      state.repository!.document.planCourses.addAll(plan);
+      final snapshot = buildPluginDataSnapshot(state);
+      final value = snapshot['creditRatioPercent'];
+      expect(value, isA<int>());
+      return value! as int;
+    }
+
+    // 37 / 54 = 68.5…%，四舍五入为 69。
+    expect(
+      await percentFor(const [
+        PlanCourse(
+          courseName: '计划内已修',
+          credit: 37,
+          planCredit: 54,
+          status: '4',
+        ),
+      ]),
+      69,
+    );
+    // 40 / 40 刚好 100%。
+    expect(
+      await percentFor(const [
+        PlanCourse(
+          courseName: '计划内已修满',
+          credit: 40,
+          planCredit: 40,
+          status: '4',
+        ),
+      ]),
+      100,
+    );
+    // 已修 20 学分、计划只需 10 学分：原始比例 200%，按 clamp 后的 100% 输出。
+    expect(
+      await percentFor(const [
+        PlanCourse(
+          courseName: '超计划已修',
+          credit: 20,
+          planCredit: 10,
+          status: '4',
+        ),
+      ]),
+      100,
+    );
+    // 计划外课程已修，但计划内总学分为 0：不除零，给 0。
+    expect(
+      await percentFor(const [
+        PlanCourse(courseName: '计划外已修', credit: 10, status: '4', inPlan: false),
+      ]),
+      0,
+    );
+  });
+
   test('空库与无方案的旧库返回空学位课数组', () {
     expect(planDegreeCoursesFrom(const LegacyVaultView()), isEmpty);
   });

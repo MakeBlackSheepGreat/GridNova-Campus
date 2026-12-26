@@ -136,6 +136,7 @@ class PluginBackgroundScheduler {
 
   Timer? _timer;
   bool _ticking = false;
+  int _lifecycle = 0;
   PluginStorage? _memoryFallback;
   PluginStoreService? _watchedStore;
   void Function()? _revisionListener;
@@ -144,12 +145,18 @@ class PluginBackgroundScheduler {
 
   void start() {
     if (_timer != null) return;
+    _lifecycle++;
     _watchStoreRevision();
-    _timer = Timer.periodic(tickInterval, (_) => unawaited(runDue()));
-    unawaited(runDue());
+    final lifecycle = _lifecycle;
+    _timer = Timer.periodic(tickInterval, (_) {
+      if (_timer == null) return;
+      unawaited(_runDue(lifecycle));
+    });
+    unawaited(_runDue(lifecycle));
   }
 
   void stop() {
+    _lifecycle++;
     _timer?.cancel();
     _timer = null;
     _detachStoreRevision();
@@ -319,28 +326,39 @@ class PluginBackgroundScheduler {
   }
 
   /// 扫描当前启用插件，只运行到期的 background.sync 任务。
-  Future<void> runDue() async {
+  Future<void> runDue() => _runDue(null);
+
+  bool _isLifecycleActive(int? lifecycle) =>
+      lifecycle == null || lifecycle == _lifecycle;
+
+  Future<void> _runDue(int? lifecycle) async {
     if (_ticking) return;
     _ticking = true;
     try {
+      if (!_isLifecycleActive(lifecycle)) return;
       _watchStoreRevision();
       final store = storeProvider();
       if (store == null) return;
       final installed = await store.listInstalled();
+      // stop 后不再执行本轮的清理与新任务，避免 dispose 后继续改动任务记录。
+      if (!_isLifecycleActive(lifecycle)) return;
       try {
         await taskRegistry.pruneToInstalled(enabledPluginIds(installed));
       } catch (_) {
         // 残留清理失败不阻断本轮调度。
       }
+      if (!_isLifecycleActive(lifecycle)) return;
       final storage = _storage();
       final current = now().toUtc();
       for (final item in installed.where((p) => p.enabled)) {
+        if (!_isLifecycleActive(lifecycle)) return;
         final ExternalPlugin plugin;
         try {
           plugin = await store.describeInstalled(item.pluginId);
         } catch (_) {
           continue;
         }
+        if (!_isLifecycleActive(lifecycle)) return;
         final permissions = plugin.manifest.permissions;
         if (permissions.isNotEmpty) {
           var authorized = false;
@@ -392,6 +410,7 @@ class PluginBackgroundScheduler {
           (candidate) => !candidate.route.isFull,
           orElse: () => due.first,
         );
+        if (!_isLifecycleActive(lifecycle)) return;
         await _runRoute(
           pluginId: item.pluginId,
           plugin: plugin,
@@ -399,6 +418,7 @@ class PluginBackgroundScheduler {
           storage: storage,
           current: current,
           generation: selected.generation,
+          lifecycle: lifecycle,
         );
       }
     } finally {
@@ -413,9 +433,11 @@ class PluginBackgroundScheduler {
     required PluginStorage storage,
     required DateTime current,
     required int generation,
+    required int? lifecycle,
   }) async {
     final keyBase = 'sync.${route.id}';
     final previous = await taskRegistry.read(pluginId, route.id);
+    if (!_isLifecycleActive(lifecycle)) return;
     var live = PluginBackgroundTaskState(
       pluginId: pluginId,
       taskId: route.id,
