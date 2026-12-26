@@ -147,6 +147,7 @@ class PluginBackgroundTaskRegistry {
 
   final Directory? Function() dataDirProvider;
   final Map<String, PluginBackgroundTaskState> _tasks = {};
+  final Map<String, int> _generations = {};
   Future<void> _tail = Future<void>.value();
   bool _loaded = false;
 
@@ -181,6 +182,16 @@ class PluginBackgroundTaskRegistry {
   File _backup(File file) => File('${file.path}.bak');
 
   String _key(String pluginId, String taskId) => '$pluginId::$taskId';
+
+  /// 任务代次：记录被清理或淘汰后自增，调度器据此丢弃过期写回。
+  int generationOf(String pluginId, String taskId) =>
+      _generations[_key(pluginId, taskId)] ?? 0;
+
+  void _bumpGeneration(String key) {
+    _generations[key] = (_generations[key] ?? 0) + 1;
+    if (_generations.length <= _maxTasks * 4) return;
+    _generations.removeWhere((key, _) => !_tasks.containsKey(key));
+  }
 
   Future<void> _loadIfNeeded() async {
     if (_loaded) return;
@@ -257,14 +268,25 @@ class PluginBackgroundTaskRegistry {
         return _tasks[_key(pluginId, taskId)];
       });
 
-  Future<void> write(PluginBackgroundTaskState task) => _serial(() async {
+  /// 写入任务状态；传入 `expectedGeneration` 且代次已变化时丢弃本次写回。
+  Future<bool> write(
+    PluginBackgroundTaskState task, {
+    int? expectedGeneration,
+  }) => _serial(() async {
     await _loadIfNeeded();
     final key = _key(task.pluginId, task.taskId);
+    if (expectedGeneration != null &&
+        generationOf(task.pluginId, task.taskId) != expectedGeneration) {
+      return false;
+    }
     if (!_tasks.containsKey(key) && _tasks.length >= _maxTasks) {
-      _tasks.remove(_tasks.keys.first);
+      final evicted = _tasks.keys.first;
+      _tasks.remove(evicted);
+      _bumpGeneration(evicted);
     }
     _tasks[key] = task;
     await _save();
+    return true;
   });
 
   /// 卸载插件后清理其全部任务记录；不存在记录时不写盘。
@@ -275,6 +297,7 @@ class PluginBackgroundTaskRegistry {
     if (removed.isEmpty) return;
     for (final key in removed) {
       _tasks.remove(key);
+      _bumpGeneration(key);
     }
     await _save();
   });
@@ -289,6 +312,7 @@ class PluginBackgroundTaskRegistry {
     if (removed.isEmpty) return;
     for (final key in removed) {
       _tasks.remove(key);
+      _bumpGeneration(key);
     }
     await _save();
   });

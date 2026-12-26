@@ -510,7 +510,7 @@ dart run tool/plugin_sdk.dart help
 
 ### 宿主插件协议版本 1.1.0 与能力下限（2026-12-26）
 
-- 新增集中常量 `kHostProtocolVersion`（`lib/plugins/runtime/host_version.dart`），当前值 `1.1.0`。它表示宿主提供给外部声明式插件的协议与通用能力集合，不是应用发布版本；新增向后兼容能力提升次版本号，移除或改变既有语义才提升主版本号。
+- 新增集中常量 `kHostProtocolVersion`（`lib/plugins/runtime/host_version.dart`），当前值 `1.11.0`。它表示宿主提供给外部声明式插件的协议与通用能力集合，不是应用发布版本；新增向后兼容能力提升次版本号，移除或改变既有语义才提升主版本号。
 - 该常量已是以下入口的默认值，不再各自硬编码 `1.0.0`：`ExternalPlugin.fromJson`/`loadDirectory`、`PluginPackage.fromDirectory`/`fromSources`/`fromArtifactJson`/`toExternalPlugin`、`PluginMarketplace`、`PluginStoreService`（`AppState` 未显式传值时即采用）。因此商店安装、离线 zip 导入、SDK 制品解析与运行时加载使用同一判定基准。
 - `1.1.0` 覆盖本轮新增能力：`when.varNotEquals` 条件取反、`parse_table_grid` 表格网格解析、`pdf_text` PDF 文本抽取（另见对应小节）。
 - 兼容性：既有插件声明的 `>=1.0.0 <2.0.0` 在 `1.1.0` 下继续满足，安装与运行行为不变；依赖新能力的插件应把下限写成 `>=1.1.0`。把上限写死为 `<1.1.0` 的插件会被判 `MANIFEST_HOST_INCOMPATIBLE`，错误消息带实际宿主版本，便于定位。
@@ -774,3 +774,71 @@ dart run tool/plugin_sdk.dart help
   - 既有 `field`/`order` 写法行为不变。
   - 回归：`test/list_scope_runtime_test.dart` 新增 3 条（变量给字段/方向、空变量保持原序、两对参数互斥）。
 - **成绩筛选的接线边界**：`failedGrades`、`gradesInScope`、`gradeFilteredCount`、`anScoped*` 由插件流程产出。`0.1.51` 把「不及格 → 类型 → 关键词 → 排序」整条管线放进 `setGradeFilters`：类型用两个互斥可选谓词表达 v5.1.1 的 `_matchType`（必修/限选/任选只拼 `courseType+nature`，体育只看 `courseName`），排序在分析之前、逐课口径取排序后前 5 条，列表统一绑 `gradeFilteredRows`。把开关/下拉/搜索框/排序的状态写回页面变量并触发该流程由页面编排负责，宿主不内置「不及格/必修/体育」等校本语义。
+
+### 列表、标签与分数视觉参数（2026-12-26，协议 1.7.0）
+
+新增参数全部为可选通用样式，不内置任何学校、课程或成绩字段语义；未声明时渲染结果与 1.6.0 完全一致。依赖这些字段的插件应声明 `hostRange: ">=1.7.0 <2.0.0"`。
+
+- **`collection` 间距**：`itemBottomPadding`（0..64，默认 10）控制非分组行卡底距；`listPaddingLeft/Top/Right/Bottom`（各 0..96，默认 0）控制列表外层内边距（仅非分组列表路径叠加）。
+- **页面根 `column` 的 `listPadding`**：`{"left":16,"top":8,"right":16,"bottom":0,"bottomNav":true}`（数值 0..96，`bottomNav` 默认 `true`）。未声明时仍为 `16/8/16/bottomNavPadding(context)`；`bottomNav: true` 时底部为 `bottomNavPadding(context) + bottom`，`false` 时为 `bottom`。
+- **`tag` 视觉参数**：`radius`（0..16，默认 3）、`fontSize`（6..24，默认 8.5）、`fontWeight`（`w400|w500|w600|w700`，默认 `w600`）、`backgroundAlpha`（0..1，默认 0.13）、`paddingHorizontal`（0..16，默认 4）、`paddingVertical`（0..16，默认 1）。行高保持 1.3，空 label 仍不渲染。
+- **`styledText.fontSize`**：6..48 可选覆盖值，覆盖 `style` 预设字号（如 `title` 默认 20 可覆盖为 19），字重、行高、颜色与 `maxLines` 省略规则仍由 `style`/`color` 等既有字段决定。
+- **`segmented.topInset`**：0..64 可选额外顶部避让（默认 0，维持原布局）；值大于 0 时实际顶部留白为 `topBarInset(context) + topInset`，与 v5.1.1 `topBarInset(context) + 4` 对齐，其中 `topBarInset(context)` 取 `MediaQuery.padding.top`。
+- **`collection` 排序菜单**：`sortDefaultLabel`（默认 `默认顺序`）、`sortInactiveText`（声明后未选中时按钮直接显示该文本，选中项显示项 label；缺省仍显示 `sortActivePrefix` + 当前项或 `sortDefaultLabel`）、`sortActivePrefix`（默认 `排序：`）、`sortTooltip`（缺省为宿主默认「显示菜单」提示；声明非空文本时作为按钮 tooltip）、`sortShowCheck`（默认 `false`，为 `true` 时选中项尾部显示 accent `check` 图标，菜单文字 13px）、`sortAccentActive`（默认 `false`，为 `true` 时按钮采用紧凑胶囊、accent 12% 底/边框与选中态 accent 高亮，`sortMenuIcon` 决定图标尺寸与文本字重细节）、`sortMenuIcon`（`sort` 默认，或 `swapVert`）、`sortItemHeight`（32..64，缺省用 Flutter 菜单项默认高度）。
+- **回归**：`test/declarative_grade_visuals_test.dart` 覆盖默认值不变、各新参数解析与 widget 渲染（含行底距、列表 padding、tag 圆角/字号/底色/padding、19px 分数、排序 tooltip/勾选/accent 与再次点击取消排序）及越界/非法枚举拒绝。
+
+### collection 搜索框视觉参数（2026-12-26，协议 1.8.0）
+
+新增参数为可选通用视觉参数，不含学校或课程语义；未声明时渲染与 1.7.0 完全一致。依赖它们的插件应声明 `hostRange: ">=1.8.0 <2.0.0"`。
+
+- **`collection` 搜索框尺寸**：`searchHeight`（0..80，默认 38）控制搜索框高度；`searchRadius`（0..24，默认 10）控制输入框常态、启用与聚焦边框圆角。
+- **既有搜索能力保持不变**：`searchHint` 提供提示文案，前缀为搜索图标，输入非空时后缀显示「清空搜索」按钮；清空后同步重置本地查询与 `searchVar` 覆盖值，并按既有 `searchAction`/`debounceMs` 规则触发动作。搜索与 `filters`/`sorts` 控件相互独立，1.7.0 列表与排序参数不受影响。
+- **回归**：`test/declarative_collection_search_test.dart` 覆盖默认值兼容、34 高/9 圆角解析与渲染、hint/前缀图标/后缀清除交互及越界拒绝。
+
+### 主题跟随语义色调 hero（2026-12-26，协议 1.9.0）
+
+新增可选语义色调 `hero`，用于让声明式强调卡片与文字跟随当前应用主题色板，不内置任何学校或课程语义；未声明 `hero` 的插件渲染与 1.8.0 完全一致，依赖 `hero` 的插件应声明 `hostRange: ">=1.9.0 <2.0.0"`。
+
+- **`panel.tone: "hero"`**（含 `toneField` 动态解析为 `hero`）：填充色取当前 `Theme.colorScheme.primaryContainer`；`gradient: true` 时使用与旧版主题一致的 hero 渐变（浅色：`primaryContainer` → `primaryContainer` 65% 叠加 `surface`；深色：`primaryContainer` 55% 叠加 `surface` → `surfaceContainer`）；边框随 `primary`/`primaryContainer` 推导。`borderToneField` 动态值同样接受 `hero`。
+- **文本 `hero` 色调**：`styledText.color: "hero"`（含 `color: {"field": "…"}` 动态值）以及其它走统一文本色调的 `tone` 在 `hero` 下取 `onPrimaryContainer`，浅深底对比随当前 `colorScheme` 自动适配。
+- **`warm` 兼容不变**：`warm` 仍保留原有固定琥珀色填充/文字（用于明确需要暖色警示的语义），不再作为跟随品牌主题的种子色替代品。
+- **回归**：`test/declarative_hero_tone_test.dart` 覆盖 `hero` 解析与动态 `toneField`/`colorField`、不同 `colorScheme` seed 与深/浅色下 panel 填充/渐变与文字颜色随主题变化、`warm` 与默认 panel 保持原值。
+
+### 页面下拉刷新动作 pullRefreshAction（2026-12-26，协议 1.10.0）
+
+新增页面级可选字段 `pullRefreshAction`，把下拉手势绑定到页面上已声明的一个动作 id，不内置任何学校、成绩或考试语义；未声明时页面不安装下拉刷新，渲染与 1.9.0 完全一致。依赖该字段的插件应声明 `hostRange: ">=1.10.0 <2.0.0"`。
+
+- **取值约束**：`pullRefreshAction` 仅 `schemaVersion: 2` 页面可用，值必须是已绑定的动作 id——`actions` 的键或 `sourceSync` 的组名；同时页面根节点必须为 `column`。违反任一条解析期直接给 `VIEW_INVALID`，避免声明了却永远不触发。
+- **执行范围**：下拉只解析并执行这一个 id。指向普通动作时运行其对应 flow 一次；指向 `sourceSync` 组时按组内声明串行执行，每个数据源各运行一次，去重与递归拒绝规则与按钮触发完全一致。宿主不会自行扩展到其它动作。
+- **授权与写回**：下拉与用户点按走同一条动作链路，插件级运行授权每次动作只解析一次，数据源组在组内复用同一份 grant，不产生逐源确认；因此写回分支可用（`source == user`），失败码与既有提示一致（如 `PERMISSION_DENIED`、`WRITEBACK_AUTOMATIC_DENIED`）。
+- **后续动作**：`actionFollowUps` 与 `actionReloadOnLoad` 对下拉同样生效，语义等同按钮点按；`onLoad` 与该动作同 id 时不会自我重入。
+- **加载与错误反馈**：下拉期间 `RefreshIndicator` 保持转圈，宿主同时在页面顶部显示 `_busy` 进度条，页面数据里 `syncBusy` 置真；失败走既有 snackbar（`_friendly` 文案）或数据源同步结果面板，不额外新增弹窗。
+- **空内容可下拉**：启用下拉后根滚动视图使用 `AlwaysScrollableScrollPhysics`，内容不足一屏（空列表、空成绩、空考试）也能下拉触发，不需要额外占位元素。
+- **建议用法**：成绩页绑 `refresh`（成绩同步流程），考试页绑考试同步流程或包含两者的数据源组，与 v5.1.1 的「下拉刷新触发同步」行为对齐；验证码交互仍由流程内的 captcha 步骤负责。
+- **回归**：`test/declarative_pull_refresh_test.dart` 覆盖缺省为 null、动作绑定与 `sourceSync` 组接受、未绑定动作与非 `column` 根拒绝、v1 页面拒绝该字段、短内容下拉只触发一次、未声明时不安装 `RefreshIndicator`、下拉期间加载指示保持、插件页下拉执行数据源组时每源只运行一次，以及失败时的错误提示。
+
+### 分段学习进度条 segmentBar（2026-12-26，协议 1.11.0）
+
+新增 v2 展示节点 `segmentBar`，把多条 0..1 比例画成一条按比例分段的横向进度条（v5.1.1 学分总览的四段学习进度条由插件用四段声明，宿主不内置学分或课程语义）。节点为纯展示，没有动作、状态与持久化影响；未使用该节点的页面渲染与 1.10.0 完全一致，依赖它的插件应声明 `hostRange: ">=1.11.0 <2.0.0"`。
+
+```json
+{
+  "type": "segmentBar",
+  "label": "培养方案学分",
+  "trailing": "已得 {{planEarnedText}} / {{requiredTotalText}}",
+  "height": 10,
+  "items": [
+    {"value": {"field": "requiredEarnedRate"}, "tone": "primary"},
+    {"value": {"field": "requiredPendingRate"}, "tone": "neutral"},
+    {"value": {"field": "electiveEarnedRate"}, "tone": "success"},
+    {"value": {"field": "electivePendingRate"}, "tone": "warning"}
+  ]
+}
+```
+
+- **字段**：`items`（1..8 段，必填）、`height`（4..24，默认 10）、`label`、`trailing`（可选文本绑定；两者都缺省时不渲染说明行）。每段只接受 `value` 与 `tone` 两个键，未知键、空数组、超过 8 段、非法 `tone`、越界 `height` 均在解析期给 `VIEW_INVALID`。
+- **`value` 取值**：`0..1` 的比例。可写字面量数字、`{"field": "…"}` 或 `{{…}}` 模板；渲染期解析后先 `trim` 再转数字，缺失变量、空白、非数字按 0 处理，负数按 0、大于 1 按 1 截断，不抛错、不中断页面渲染。
+- **比例换算**：每段 flex 取 `round(value*10)`（即 10 档刻度），四条 0.32/0.18/0.24/0.26 与 v5.1.1 的四段条档位一致；flex 为 0 的段不占位（低于 0.05 的比例在 10 档下视觉上省略），总 flex 大于 0 时各段按 flex 分配剩余宽度。
+- **零需求安全展示**：四段全部解析为 0（空数据、零学分需求、字段缺失）时不进入分段布局，改为渲染一条 `onSurface` 10% 透明度的中性空轨道，高度、圆角与正常态一致，不会出现零宽崩溃或空白跳变。
+- **窄屏与配色**：分段只使用 `Expanded` 分配宽度，段内不渲染文本、不设固定宽子节点，320dp 级窄屏与极小 flex 组合都不会横向溢出；段色取 `tone` 语义色（默认 `accent`），经 `Theme.colorScheme` 推导（如 `primary`/`success`/`warning`/`danger`/`neutral`/`hero`），不写入任何固定校色。
+- **回归**：`test/declarative_segment_bar_test.dart` 覆盖四段 flex 换算与段序、段色随 `colorScheme` 变化、全零与缺字段时的中性空轨道、负数与超 1 的截断、窄屏（320×640）无溢出、说明行渲染，以及空数组/超 8 段/未知字段/非法 tone/越界 height 的解析拒绝。

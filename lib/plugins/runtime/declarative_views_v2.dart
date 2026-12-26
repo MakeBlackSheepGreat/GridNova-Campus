@@ -51,6 +51,7 @@ class V2TextSpec extends ViewNode {
     this.colorField,
     this.align = 'start',
     this.maxLines,
+    this.fontSize,
   });
   final ValueRef value;
   final String style;
@@ -58,6 +59,7 @@ class V2TextSpec extends ViewNode {
   final String? colorField;
   final String align;
   final int? maxLines;
+  final double? fontSize;
 }
 
 class V2MetricSpec extends ViewNode {
@@ -144,6 +146,25 @@ class V2BarItemSpec {
   final ValueRef label;
   final ValueRef value;
   final ValueRef? max;
+}
+
+class V2SegmentBarSpec extends ViewNode {
+  const V2SegmentBarSpec({
+    required this.items,
+    this.height = 10,
+    this.label,
+    this.trailing,
+  });
+  final List<V2SegmentBarItemSpec> items;
+  final double height;
+  final ValueRef? label;
+  final ValueRef? trailing;
+}
+
+class V2SegmentBarItemSpec {
+  const V2SegmentBarItemSpec({required this.value, this.tone = 'accent'});
+  final ValueRef value;
+  final String tone;
 }
 
 class V2DialogSpec extends ViewNode {
@@ -307,10 +328,12 @@ class V2SegmentedSpec extends ViewNode {
     required this.options,
     this.selected = 0,
     this.id = '',
+    this.topInset = 0,
   });
   final List<String> options;
   final int selected;
   final String id;
+  final double topInset;
 }
 
 class V2SelectSpec extends ViewNode {
@@ -587,10 +610,26 @@ class V2ChipsSpec extends ViewNode {
 }
 
 class V2TagSpec extends ViewNode {
-  const V2TagSpec({required this.label, this.tone = 'accent', this.toneField});
+  const V2TagSpec({
+    required this.label,
+    this.tone = 'accent',
+    this.toneField,
+    this.radius = 3,
+    this.fontSize = 8.5,
+    this.fontWeight = 'w600',
+    this.backgroundAlpha = 0.13,
+    this.paddingHorizontal = 4,
+    this.paddingVertical = 1,
+  });
   final ValueRef label;
   final String tone;
   final String? toneField;
+  final double radius;
+  final double fontSize;
+  final String fontWeight;
+  final double backgroundAlpha;
+  final double paddingHorizontal;
+  final double paddingVertical;
 }
 
 class V2WrapSpec extends ViewNode {
@@ -648,6 +687,7 @@ const Set<String> _v2Tones = {
   'surface',
   'card',
   'warm',
+  'hero',
   'primary',
   'accent',
   'success',
@@ -745,6 +785,16 @@ String _tone(Object? raw, String path) {
   }
   return value;
 }
+
+String _tagFontWeight(Object? raw, String path) {
+  final value = _textOr(raw, 'w600', path);
+  if (!_tagFontWeights.contains(value)) {
+    throw PluginFailure('VIEW_INVALID', '$path 须为 w400/w500/w600/w700');
+  }
+  return value;
+}
+
+const Set<String> _tagFontWeights = {'w400', 'w500', 'w600', 'w700'};
 
 List<ViewNode> _v2Children(
   Object? raw,
@@ -879,6 +929,7 @@ ViewNode _parseV2Node(
         'color',
         'align',
         'maxLines',
+        'fontSize',
       }, path);
       final style = _textOr(node['style'], 'body', '$path.style');
       final align = _textOr(node['align'], 'start', '$path.align');
@@ -915,6 +966,9 @@ ViewNode _parseV2Node(
         colorField: colorField,
         align: align,
         maxLines: maxLines as int?,
+        fontSize: node['fontSize'] == null
+            ? null
+            : _number(node['fontSize'], '$path.fontSize', min: 6, max: 48),
       );
     case 'metric':
       _keys(node, const {
@@ -1011,6 +1065,50 @@ ViewNode _parseV2Node(
         );
       }
       return V2BarsSpec(items: List.unmodifiable(items));
+    case 'segmentBar':
+      _keys(node, const {'type', 'items', 'height', 'label', 'trailing'}, path);
+      final rawSegments = node['items'];
+      if (rawSegments is! List ||
+          rawSegments.isEmpty ||
+          rawSegments.length > 8) {
+        throw PluginFailure('VIEW_INVALID', '$path.items 须为 1..8 项分段数组');
+      }
+      final segments = <V2SegmentBarItemSpec>[];
+      for (var i = 0; i < rawSegments.length; i++) {
+        final itemPath = '$path.items[$i]';
+        final item = _obj(rawSegments[i], itemPath);
+        _keys(item, const {'value', 'tone'}, itemPath);
+        final rawValue = item['value'];
+        segments.add(
+          V2SegmentBarItemSpec(
+            value: rawValue is num
+                ? ValueRef.literal(
+                    _number(
+                      rawValue,
+                      '$itemPath.value',
+                      min: 0,
+                      max: 1,
+                    ).toString(),
+                  )
+                : _valueRef(rawValue, '$itemPath.value', required: true)!,
+            tone: item['tone'] == null
+                ? 'accent'
+                : _tone(item['tone'], '$itemPath.tone'),
+          ),
+        );
+      }
+      return V2SegmentBarSpec(
+        items: List.unmodifiable(segments),
+        height: node['height'] == null
+            ? 10
+            : _number(node['height'], '$path.height', min: 4, max: 24),
+        label: _valueRef(node['label'], '$path.label', required: false),
+        trailing: _valueRef(
+          node['trailing'],
+          '$path.trailing',
+          required: false,
+        ),
+      );
     case 'dialog':
       _keys(node, const {
         'type',
@@ -1683,7 +1781,18 @@ ViewNode _parseV2Node(
         tone: _tone(node['tone'] ?? 'accent', '$path.tone'),
       );
     case 'tag':
-      _keys(node, const {'type', 'label', 'tone', 'toneField'}, path);
+      _keys(node, const {
+        'type',
+        'label',
+        'tone',
+        'toneField',
+        'radius',
+        'fontSize',
+        'fontWeight',
+        'backgroundAlpha',
+        'paddingHorizontal',
+        'paddingVertical',
+      }, path);
       var tone = 'accent';
       String? toneField;
       final rawTone = node['tone'];
@@ -1706,6 +1815,37 @@ ViewNode _parseV2Node(
         label: _valueRef(node['label'], '$path.label', required: true)!,
         tone: tone,
         toneField: toneField,
+        radius: node['radius'] == null
+            ? 3
+            : _number(node['radius'], '$path.radius', min: 0, max: 16),
+        fontSize: node['fontSize'] == null
+            ? 8.5
+            : _number(node['fontSize'], '$path.fontSize', min: 6, max: 24),
+        fontWeight: _tagFontWeight(node['fontWeight'], '$path.fontWeight'),
+        backgroundAlpha: node['backgroundAlpha'] == null
+            ? 0.13
+            : _number(
+                node['backgroundAlpha'],
+                '$path.backgroundAlpha',
+                min: 0,
+                max: 1,
+              ),
+        paddingHorizontal: node['paddingHorizontal'] == null
+            ? 4
+            : _number(
+                node['paddingHorizontal'],
+                '$path.paddingHorizontal',
+                min: 0,
+                max: 16,
+              ),
+        paddingVertical: node['paddingVertical'] == null
+            ? 1
+            : _number(
+                node['paddingVertical'],
+                '$path.paddingVertical',
+                min: 0,
+                max: 16,
+              ),
       );
     case 'wrap':
       _keys(node, const {'type', 'children', 'spacing', 'runSpacing'}, path);
@@ -2040,7 +2180,13 @@ ViewNode _parseV2Node(
         countFrom: countFrom,
       );
     case 'segmented':
-      _keys(node, const {'type', 'options', 'selected', 'id'}, path);
+      _keys(node, const {
+        'type',
+        'options',
+        'selected',
+        'id',
+        'topInset',
+      }, path);
       final rawOptions = node['options'];
       if (rawOptions is! List ||
           rawOptions.length < 2 ||
@@ -2065,6 +2211,9 @@ ViewNode _parseV2Node(
         options: List.unmodifiable(options),
         selected: selected,
         id: id,
+        topInset: node['topInset'] == null
+            ? 0
+            : _number(node['topInset'], '$path.topInset', min: 0, max: 64),
       );
     case 'select':
       _keys(node, const {
@@ -2366,6 +2515,21 @@ ViewNode _parseV2Node(
         'sortAction',
         'sortVar',
         'sortDefaultValue',
+        'itemBottomPadding',
+        'listPaddingLeft',
+        'listPaddingTop',
+        'listPaddingRight',
+        'listPaddingBottom',
+        'sortDefaultLabel',
+        'sortInactiveText',
+        'sortActivePrefix',
+        'sortTooltip',
+        'sortShowCheck',
+        'sortAccentActive',
+        'sortMenuIcon',
+        'sortItemHeight',
+        'searchHeight',
+        'searchRadius',
       }, path);
       final bind = node['bind'];
       if (bind is! String ||
@@ -2518,6 +2682,41 @@ ViewNode _parseV2Node(
       if (sortDefaultValue is! String || sortDefaultValue.length > 32) {
         throw PluginFailure('VIEW_INVALID', '$path.sortDefaultValue 无效');
       }
+      final sortDefaultLabel = _textOr(
+        node['sortDefaultLabel'],
+        '默认顺序',
+        '$path.sortDefaultLabel',
+      );
+      final sortInactiveText = node['sortInactiveText'] == null
+          ? null
+          : _textOr(node['sortInactiveText'], '', '$path.sortInactiveText');
+      final sortActivePrefix = _textOr(
+        node['sortActivePrefix'],
+        '排序：',
+        '$path.sortActivePrefix',
+      );
+      final sortTooltip = node['sortTooltip'] == null
+          ? null
+          : _textOr(node['sortTooltip'], '', '$path.sortTooltip');
+      final sortMenuIcon = _textOr(
+        node['sortMenuIcon'],
+        'sort',
+        '$path.sortMenuIcon',
+      );
+      if (!const {'sort', 'swapVert'}.contains(sortMenuIcon)) {
+        throw PluginFailure(
+          'VIEW_INVALID',
+          '$path.sortMenuIcon 仅支持 sort 或 swapVert',
+        );
+      }
+      for (final flag in ['sortShowCheck', 'sortAccentActive']) {
+        if (node[flag] != null && node[flag] is! bool) {
+          throw PluginFailure('VIEW_INVALID', '$path.$flag 须为布尔值');
+        }
+      }
+      double listPadding(String key, double fallback) => node[key] == null
+          ? fallback
+          : _number(node[key], '$path.$key', min: 0, max: 96);
       return V2CollectionSpec(
         bind: bind,
         emptyText: emptyText,
@@ -2553,6 +2752,49 @@ ViewNode _parseV2Node(
             ? ''
             : _variableRef(node['sortVar'], '$path.sortVar'),
         sortDefaultValue: sortDefaultValue,
+        itemBottomPadding: node['itemBottomPadding'] == null
+            ? 10
+            : _number(
+                node['itemBottomPadding'],
+                '$path.itemBottomPadding',
+                min: 0,
+                max: 64,
+              ),
+        listPaddingLeft: listPadding('listPaddingLeft', 0),
+        listPaddingTop: listPadding('listPaddingTop', 0),
+        listPaddingRight: listPadding('listPaddingRight', 0),
+        listPaddingBottom: listPadding('listPaddingBottom', 0),
+        sortDefaultLabel: sortDefaultLabel,
+        sortInactiveText: sortInactiveText,
+        sortActivePrefix: sortActivePrefix,
+        sortTooltip: sortTooltip,
+        sortShowCheck: node['sortShowCheck'] as bool? ?? false,
+        sortAccentActive: node['sortAccentActive'] as bool? ?? false,
+        sortMenuIcon: sortMenuIcon,
+        sortItemHeight: node['sortItemHeight'] == null
+            ? null
+            : _number(
+                node['sortItemHeight'],
+                '$path.sortItemHeight',
+                min: 32,
+                max: 64,
+              ),
+        searchHeight: node['searchHeight'] == null
+            ? 38
+            : _number(
+                node['searchHeight'],
+                '$path.searchHeight',
+                min: 0,
+                max: 80,
+              ),
+        searchRadius: node['searchRadius'] == null
+            ? 10
+            : _number(
+                node['searchRadius'],
+                '$path.searchRadius',
+                min: 0,
+                max: 24,
+              ),
         item: _parseV2Node(
           _obj(node['item'], '$path.item'),
           '$path.item',
@@ -2677,6 +2919,21 @@ class V2CollectionSpec extends ViewNode {
     this.sortAction = '',
     this.sortVar = '',
     this.sortDefaultValue = '',
+    this.itemBottomPadding = 10,
+    this.listPaddingLeft = 0,
+    this.listPaddingTop = 0,
+    this.listPaddingRight = 0,
+    this.listPaddingBottom = 0,
+    this.sortDefaultLabel = '默认顺序',
+    this.sortInactiveText,
+    this.sortActivePrefix = '排序：',
+    this.sortTooltip,
+    this.sortShowCheck = false,
+    this.sortAccentActive = false,
+    this.sortMenuIcon = 'sort',
+    this.sortItemHeight,
+    this.searchHeight = 38,
+    this.searchRadius = 10,
   });
   final String bind;
   final String emptyText;
@@ -2700,6 +2957,21 @@ class V2CollectionSpec extends ViewNode {
   final String sortAction;
   final String sortVar;
   final String sortDefaultValue;
+  final double itemBottomPadding;
+  final double listPaddingLeft;
+  final double listPaddingTop;
+  final double listPaddingRight;
+  final double listPaddingBottom;
+  final String sortDefaultLabel;
+  final String? sortInactiveText;
+  final String sortActivePrefix;
+  final String? sortTooltip;
+  final bool sortShowCheck;
+  final bool sortAccentActive;
+  final String sortMenuIcon;
+  final double? sortItemHeight;
+  final double searchHeight;
+  final double searchRadius;
   final ViewNode item;
 }
 

@@ -23,6 +23,7 @@ class DeclarativePage extends StatefulWidget {
     this.onSeededAction,
     this.onSeededActionChecked,
     this.onBeforeAction,
+    this.onPullRefresh,
   });
 
   final PageDefinition definition;
@@ -45,6 +46,9 @@ class DeclarativePage extends StatefulWidget {
 
   /// 打开动作表单前先核对宿主授权，避免权限确认叠在表单之上。
   final Future<bool> Function(String action)? onBeforeAction;
+
+  /// 下拉刷新回调：入参为页面 `pullRefreshAction` 声明的动作 id。
+  final Future<void> Function(String action)? onPullRefresh;
 
   @override
   State<DeclarativePage> createState() => _DeclarativePageState();
@@ -242,13 +246,37 @@ class _DeclarativePageState extends State<DeclarativePage> {
     final extracted = root is V2ColumnSpec
         ? _extractLeadingManage(root)
         : (manage: null, bodyRoot: root);
+    final pullAction = widget.definition.pullRefreshAction;
+    final pullHandler = widget.onPullRefresh;
+    final pullEnabled =
+        pullAction != null &&
+        pullAction.isNotEmpty &&
+        pullHandler != null &&
+        extracted.bodyRoot is V2ColumnSpec;
     final Widget body;
     if (extracted.bodyRoot is V2ColumnSpec) {
-      body = SingleChildScrollView(
+      final listPadding = widget.definition.listPadding;
+      final extraBottom = listPadding?.bottom ?? 0;
+      final bottomPadding = listPadding == null || listPadding.bottomNav
+          ? bottomNavPadding(context) + extraBottom
+          : extraBottom;
+      final Widget scroll = SingleChildScrollView(
         controller: _scrollController,
-        padding: EdgeInsets.fromLTRB(16, 8, 16, bottomNavPadding(context)),
+        physics: pullEnabled ? const AlwaysScrollableScrollPhysics() : null,
+        padding: EdgeInsets.fromLTRB(
+          listPadding?.left ?? 16,
+          listPadding?.top ?? 8,
+          listPadding?.right ?? 16,
+          bottomPadding,
+        ),
         child: _build(extracted.bodyRoot, null),
       );
+      body = pullEnabled
+          ? RefreshIndicator(
+              onRefresh: () => pullHandler(pullAction),
+              child: scroll,
+            )
+          : scroll;
     } else {
       body = _build(extracted.bodyRoot, null);
     }
@@ -740,18 +768,20 @@ class _DeclarativePageState extends State<DeclarativePage> {
           _ => TextAlign.start,
         },
         style: TextStyle(
-          fontSize: switch (node.style) {
-            'display' => 34.0,
-            'headline' => 26.0,
-            'title' => 20.0,
-            'subtitle' => 16.0,
-            'cardTitle' => 13.5,
-            'caption' => 12.5,
-            'label' => 13.5,
-            'meta' => 11.0,
-            'tiny' => 10.5,
-            _ => 14.0,
-          },
+          fontSize:
+              node.fontSize ??
+              switch (node.style) {
+                'display' => 34.0,
+                'headline' => 26.0,
+                'title' => 20.0,
+                'subtitle' => 16.0,
+                'cardTitle' => 13.5,
+                'caption' => 12.5,
+                'label' => 13.5,
+                'meta' => 11.0,
+                'tiny' => 10.5,
+                _ => 14.0,
+              },
           color: _toneColor(context, node.color, text: true),
         ),
         maxLines: node.maxLines,
@@ -1297,6 +1327,13 @@ class _DeclarativePageState extends State<DeclarativePage> {
           dark
               ? (const Color(0xFF2A2114), const Color(0xFF7A5B2A))
               : (const Color(0xFFFFF5E6), const Color(0xFFE2B77C)),
+        'hero' => (
+          scheme.primaryContainer,
+          Color.alphaBlend(
+            scheme.primary.withValues(alpha: 0.35),
+            scheme.primaryContainer,
+          ),
+        ),
         'card' => (
           dark
               ? scheme.surfaceContainerHighest
@@ -1410,7 +1447,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
           _ => TextAlign.start,
         },
         style: TextStyle(
-          fontSize: size,
+          fontSize: node.fontSize ?? size,
           fontWeight: weight,
           height: switch (node.style) {
             'cardTitle' => 1.35,
@@ -1526,17 +1563,25 @@ class _DeclarativePageState extends State<DeclarativePage> {
         alignment: Alignment.centerLeft,
         widthFactor: 1,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+          padding: EdgeInsets.symmetric(
+            horizontal: node.paddingHorizontal,
+            vertical: node.paddingVertical,
+          ),
           decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.13),
-            borderRadius: BorderRadius.circular(3),
+            color: color.withValues(alpha: node.backgroundAlpha),
+            borderRadius: BorderRadius.circular(node.radius),
           ),
           child: Text(
             label,
             style: TextStyle(
-              fontSize: 8.5,
+              fontSize: node.fontSize,
               height: 1.3,
-              fontWeight: FontWeight.w600,
+              fontWeight: switch (node.fontWeight) {
+                'w400' => FontWeight.w400,
+                'w500' => FontWeight.w500,
+                'w700' => FontWeight.w700,
+                _ => FontWeight.w600,
+              },
               color: color,
             ),
           ),
@@ -1583,7 +1628,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: SizedBox(
-                height: 38,
+                height: node.searchHeight,
                 child: TextField(
                   controller: controller,
                   style: const TextStyle(fontSize: 13),
@@ -1636,15 +1681,15 @@ class _DeclarativePageState extends State<DeclarativePage> {
                       vertical: 8,
                     ),
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(node.searchRadius),
                       borderSide: BorderSide(color: scheme.outline),
                     ),
                     enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(node.searchRadius),
                       borderSide: BorderSide(color: scheme.outline),
                     ),
                     focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(node.searchRadius),
                       borderSide: BorderSide(color: scheme.primary),
                     ),
                   ),
@@ -1721,50 +1766,130 @@ class _DeclarativePageState extends State<DeclarativePage> {
           if (node.sorts.isNotEmpty)
             Align(
               alignment: Alignment.centerLeft,
-              child: PopupMenuButton<int>(
-                onSelected: (value) {
-                  setState(() {
-                    _collectionSorts[key] = value;
-                    if (node.sortVar.isNotEmpty) {
-                      _localVarOverrides[node.sortVar] = value < 0
-                          ? node.sortDefaultValue
-                          : (node.sorts[value].value ??
-                                node.sorts[value].field);
-                    }
-                  });
-                  if (node.sortVar.isNotEmpty) {
-                    _runSeededControlAction(node.sortAction, {
-                      node.sortVar: value < 0
-                          ? node.sortDefaultValue
-                          : (node.sorts[value].value ??
-                                node.sorts[value].field),
-                    });
-                  }
-                },
-                itemBuilder: (_) => [
-                  const PopupMenuItem<int>(value: -1, child: Text('默认顺序')),
-                  for (var i = 0; i < node.sorts.length; i++)
-                    PopupMenuItem<int>(
-                      value: i,
-                      child: Text(node.sorts[i].label),
+              child: Builder(
+                builder: (context) {
+                  final sortActive =
+                      sortIndex >= 0 && sortIndex < node.sorts.length;
+                  final accentColor = _toneColor(context, 'accent', text: true);
+                  final label = node.sortInactiveText != null
+                      ? (sortActive
+                            ? node.sorts[sortIndex].label
+                            : node.sortInactiveText!)
+                      : '${node.sortActivePrefix}${sortActive ? node.sorts[sortIndex].label : node.sortDefaultLabel}';
+                  final compactSort = node.sortAccentActive;
+                  final scheme = Theme.of(context).colorScheme;
+                  final menuChild = Container(
+                    padding: compactSort
+                        ? const EdgeInsets.symmetric(horizontal: 9, vertical: 4)
+                        : const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 6,
+                          ),
+                    decoration: compactSort
+                        ? BoxDecoration(
+                            color: sortActive
+                                ? accentColor.withValues(alpha: 0.12)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(7),
+                            border: Border.all(
+                              color: sortActive ? accentColor : scheme.outline,
+                            ),
+                          )
+                        : null,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          node.sortMenuIcon == 'swapVert'
+                              ? Icons.swap_vert_rounded
+                              : Icons.sort_rounded,
+                          size: compactSort ? 14 : 18,
+                          color: compactSort
+                              ? (sortActive
+                                    ? accentColor
+                                    : scheme.onSurfaceVariant)
+                              : scheme.onSurfaceVariant,
+                        ),
+                        SizedBox(width: compactSort ? 3 : 6),
+                        Text(
+                          label,
+                          style: TextStyle(
+                            fontSize: compactSort ? 11.5 : null,
+                            fontWeight: compactSort && sortActive
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                            color: compactSort
+                                ? (sortActive
+                                      ? accentColor
+                                      : scheme.onSurfaceVariant)
+                                : null,
+                          ),
+                        ),
+                      ],
                     ),
-                ],
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 6,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.sort_rounded, size: 18),
-                      const SizedBox(width: 6),
-                      Text(
-                        '排序：${sortIndex >= 0 && sortIndex < node.sorts.length ? node.sorts[sortIndex].label : '默认顺序'}',
+                  );
+                  final menuButton = PopupMenuButton<int>(
+                    tooltip: node.sortTooltip,
+                    initialValue: sortActive ? sortIndex : -1,
+                    onSelected: (value) {
+                      setState(() {
+                        _collectionSorts[key] = value;
+                        if (node.sortVar.isNotEmpty) {
+                          _localVarOverrides[node.sortVar] = value < 0
+                              ? node.sortDefaultValue
+                              : (node.sorts[value].value ??
+                                    node.sorts[value].field);
+                        }
+                      });
+                      if (node.sortVar.isNotEmpty) {
+                        _runSeededControlAction(node.sortAction, {
+                          node.sortVar: value < 0
+                              ? node.sortDefaultValue
+                              : (node.sorts[value].value ??
+                                    node.sorts[value].field),
+                        });
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      PopupMenuItem<int>(
+                        value: -1,
+                        height: node.sortItemHeight ?? kMinInteractiveDimension,
+                        child: Text(
+                          node.sortDefaultLabel,
+                          style: node.sortShowCheck
+                              ? const TextStyle(fontSize: 13)
+                              : null,
+                        ),
                       ),
+                      for (var i = 0; i < node.sorts.length; i++)
+                        PopupMenuItem<int>(
+                          value: i,
+                          height:
+                              node.sortItemHeight ?? kMinInteractiveDimension,
+                          child: node.sortShowCheck
+                              ? Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        node.sorts[i].label,
+                                        style: const TextStyle(fontSize: 13),
+                                      ),
+                                    ),
+                                    if (sortIndex == i)
+                                      Icon(
+                                        Icons.check_rounded,
+                                        size: 15,
+                                        color: accentColor,
+                                      ),
+                                  ],
+                                )
+                              : Text(node.sorts[i].label),
+                        ),
                     ],
-                  ),
-                ),
+                    child: menuChild,
+                  );
+                  return menuButton;
+                },
               ),
             ),
           if (node.header.isNotEmpty)
@@ -1803,11 +1928,24 @@ class _DeclarativePageState extends State<DeclarativePage> {
               const SizedBox(height: 6),
             ]
           else
-            for (final row in rows)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: _build(node.item, row, dataMap),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                node.listPaddingLeft,
+                node.listPaddingTop,
+                node.listPaddingRight,
+                node.listPaddingBottom,
               ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final row in rows)
+                    Padding(
+                      padding: EdgeInsets.only(bottom: node.itemBottomPadding),
+                      child: _build(node.item, row, dataMap),
+                    ),
+                ],
+              ),
+            ),
         ],
       );
     }
@@ -2499,6 +2637,84 @@ class _DeclarativePageState extends State<DeclarativePage> {
         ],
       );
     }
+    if (node is V2SegmentBarSpec) {
+      final scheme = Theme.of(context).colorScheme;
+      final flexes = <int>[];
+      var totalFlex = 0;
+      for (final item in node.items) {
+        final raw = double.tryParse(_resolve(item.value, row).trim()) ?? 0.0;
+        final safe = raw.isFinite ? raw.clamp(0.0, 1.0) : 0.0;
+        final flex = (safe * 10).round();
+        flexes.add(flex);
+        totalFlex += flex;
+      }
+      final radius = BorderRadius.circular(node.height / 2);
+      final Widget track;
+      if (totalFlex <= 0) {
+        track = Container(
+          key: const ValueKey('segmentBar-empty'),
+          height: node.height,
+          decoration: BoxDecoration(
+            color: scheme.onSurface.withValues(alpha: 0.10),
+            borderRadius: radius,
+          ),
+        );
+      } else {
+        track = ClipRRect(
+          borderRadius: radius,
+          child: Row(
+            children: [
+              for (var index = 0; index < node.items.length; index++)
+                if (flexes[index] > 0)
+                  Expanded(
+                    flex: flexes[index],
+                    child: Container(
+                      key: ValueKey('segmentBar-$index'),
+                      height: node.height,
+                      color: _toneColor(
+                        context,
+                        node.items[index].tone,
+                        text: false,
+                      ),
+                    ),
+                  ),
+            ],
+          ),
+        );
+      }
+      if (node.label == null && node.trailing == null) return track;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              if (node.label != null)
+                Expanded(
+                  child: Text(
+                    _resolve(node.label!, row),
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                ),
+              if (node.trailing != null)
+                Text(
+                  _resolve(node.trailing!, row),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          track,
+        ],
+      );
+    }
     if (node is V2BadgeSpec) {
       final tone = _resolveToneField(node.toneField, node.tone, row);
       final color = _toneColor(context, tone, text: true);
@@ -2638,7 +2854,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
       );
       final scheme = Theme.of(context).colorScheme;
       final active = scheme.primary;
-      return Container(
+      final segmentedCard = Container(
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
           color: scheme.surfaceContainerHighest.withValues(alpha: 0.75),
@@ -2677,6 +2893,11 @@ class _DeclarativePageState extends State<DeclarativePage> {
               ),
           ],
         ),
+      );
+      if (node.topInset <= 0) return segmentedCard;
+      return Padding(
+        padding: EdgeInsets.only(top: topBarInset(context) + node.topInset),
+        child: segmentedCard,
       );
     }
     if (node is V2ManageSpec) {
@@ -2939,6 +3160,7 @@ const Set<String> _v2ValidTones = {
   'surface',
   'card',
   'warm',
+  'hero',
   'primary',
   'accent',
   'success',
@@ -2953,6 +3175,7 @@ Color _v2ToneColor(BuildContext context, String tone, {bool text = false}) {
   final dark = Theme.of(context).brightness == Brightness.dark;
   return switch (tone) {
     'warm' => dark ? const Color(0xFFF2C27B) : const Color(0xFF9A6413),
+    'hero' => scheme.onPrimaryContainer,
     'primary' || 'accent' => scheme.primary,
     'success' => dark ? const Color(0xFF7ADFA8) : const Color(0xFF237A52),
     'warning' => dark ? const Color(0xFFFFC46B) : const Color(0xFF9A6400),
@@ -2964,6 +3187,23 @@ Color _v2ToneColor(BuildContext context, String tone, {bool text = false}) {
 }
 
 List<Color> _v2PanelGradient(ColorScheme scheme, bool dark, String tone) {
+  if (tone == 'hero') {
+    return dark
+        ? [
+            Color.alphaBlend(
+              scheme.primaryContainer.withValues(alpha: 0.55),
+              scheme.surface,
+            ),
+            scheme.surfaceContainer,
+          ]
+        : [
+            scheme.primaryContainer,
+            Color.alphaBlend(
+              scheme.primaryContainer.withValues(alpha: 0.65),
+              scheme.surface,
+            ),
+          ];
+  }
   if (tone == 'accent' || tone == 'primary') {
     return [
       Color.alphaBlend(

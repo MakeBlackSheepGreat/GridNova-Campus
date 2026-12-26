@@ -45,4 +45,41 @@
 /// 结束后自动触发 `onLoad`，缺省保持全部触发，配置了 `actionFollowUps` 的动作
 /// 会在链尾按需追加 `onLoad`）。插件若要依赖这些能力，
 /// `hostRange` 下限应写 `>=1.6.0`；未使用它们的旧插件不受影响。
-const String kHostProtocolVersion = '1.6.0';
+///
+/// 1.7.0（2026-12-26）新增：声明式列表与标签的通用视觉参数。
+/// `collection` 支持 `itemBottomPadding`、列表 `listPaddingLeft/Top/Right/Bottom`
+/// 与排序菜单 `sortDefaultLabel`、`sortInactiveText`、`sortActivePrefix`、
+/// `sortTooltip`、`sortShowCheck`、`sortAccentActive`、`sortMenuIcon`、
+/// `sortItemHeight`；页面根 `column` 支持 `listPadding`
+/// （`left/top/right/bottom/bottomNav`）；`tag` 支持 `radius`、`fontSize`、
+/// `fontWeight`、`backgroundAlpha`、`paddingHorizontal`、`paddingVertical`；
+/// `styledText` 支持 `fontSize` 覆盖预设字号；`segmented` 支持 `topInset`。
+/// 全部字段可选且默认值保持既有渲染行为；依赖它们的插件 `hostRange`
+/// 下限应写 `>=1.7.0`。
+///
+/// 1.8.0（2026-12-26）新增：`collection` 搜索框可选视觉参数 `searchHeight`
+/// （0..80，默认 38）与 `searchRadius`（0..24，默认 10）。缺省保持既有
+/// 38 高、10 圆角；hint、前缀搜索图标与后缀清除按钮沿用既有行为。
+/// 依赖这些字段的插件 `hostRange` 下限应写 `>=1.8.0`。
+///
+/// 1.9.0（2026-12-26）新增：通用语义色调 `hero`，随当前 `Theme.colorScheme`
+/// 变化。`panel.tone`（含 `toneField`）为 `hero` 时填充取 `primaryContainer`，
+/// `gradient: true` 时使用与旧版主题一致的 primaryContainer 浅渐变；
+/// `styledText.color`（含 `{"field": …}` 动态引用）等文本色调为 `hero` 时取
+/// `onPrimaryContainer`。既有 `warm` 固定琥珀色与默认色调行为不变；依赖
+/// `hero` 的插件 `hostRange` 下限应写 `>=1.9.0`。
+///
+/// 1.10.0（2026-12-26）新增：页面级可选 `pullRefreshAction`，把下拉手势绑定到
+/// 一个已声明的动作 id（`actions` 或 `sourceSync` 组），仅页面根为 `column`
+/// 时可用；缺省不安装下拉刷新，渲染与 1.9.0 一致。启用后列表滚动视图采用
+/// 始终可拖动策略，空内容页也能下拉，加载与失败反馈沿用既有动作链路。
+/// 依赖该字段的插件 `hostRange` 下限应写 `>=1.10.0`。
+///
+/// 1.11.0（2026-12-26）新增：视图节点 `segmentBar` 分段进度条。`items` 为
+/// 1..8 段，每段 `value` 为 0..1 的比例（数值字面量或 `{field: …}`/模板绑定），
+/// 渲染时按 `value*10` 四舍五入得到 flex 参与剩余宽度分配，段色取 `tone`
+/// 语义色（默认 `accent`）；全部段解析为零时渲染中性空轨道，缺变量、非数字、
+/// 负值按 0 处理。可选 `height`（4..24，默认 10）、`label`、`trailing`。
+/// 节点为纯展示，缺省不影响其它节点渲染；依赖它的插件 `hostRange` 下限应写
+/// `>=1.11.0`。
+const String kHostProtocolVersion = '1.11.0';

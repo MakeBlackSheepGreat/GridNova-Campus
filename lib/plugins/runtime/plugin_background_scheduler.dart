@@ -7,6 +7,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import '../marketplace/plugin_store_service.dart';
+import '../marketplace/plugin_marketplace.dart';
 import 'external_plugin.dart';
 import 'host_broker.dart';
 import 'plugin_background_tasks.dart';
@@ -33,7 +34,8 @@ class PluginBackgroundSyncRoute {
 
   bool get isFull => mode == 'full';
 
-  /// 全量任务间隔不得短于轻量，避免高开销流程频繁触发。
+  /// 全量任务间隔不得短于轻量，避免高开销流程频繁触发；
+  /// 声明更短时按轻量档位的最小间隔抬升。
   static List<PluginBackgroundSyncRoute> fromManifest(
     ExternalPlugin plugin, {
     int defaultIntervalMinutes = 30,
@@ -55,7 +57,29 @@ class PluginBackgroundSyncRoute {
         ),
       );
     }
-    return List.unmodifiable(routes);
+    final lightFloor =
+        routes
+            .where((route) => !route.isFull)
+            .fold<Duration?>(
+              null,
+              (floor, route) => floor == null || route.interval < floor
+                  ? route.interval
+                  : floor,
+            ) ??
+        Duration(minutes: defaultIntervalMinutes);
+    return List.unmodifiable([
+      for (final route in routes)
+        if (route.isFull && route.interval < lightFloor)
+          PluginBackgroundSyncRoute(
+            id: route.id,
+            flow: route.flow,
+            mode: route.mode,
+            interval: lightFloor,
+            maxRequests: route.maxRequests,
+          )
+        else
+          route,
+    ]);
   }
 
   /// 插件未显式声明预算时的默认单轮请求上限。
@@ -71,6 +95,7 @@ class PluginBackgroundScheduler {
     this.defaultIntervalMinutes = 30,
     this.retryBaseDelay = const Duration(minutes: 5),
     this.retryMaxDelay = const Duration(minutes: 60),
+    this.maxRetryAttempts = defaultMaxRetryAttempts,
     this.hostContext,
     this.now = DateTime.now,
     PluginBackgroundTaskRegistry? taskRegistry,
@@ -87,11 +112,28 @@ class PluginBackgroundScheduler {
   final Duration retryBaseDelay;
   final Duration retryMaxDelay;
 
+  /// 连续失败的重试上限；达到后不再退避重试，回到常规间隔。
+  final int maxRetryAttempts;
+
   /// 宿主注入的只读上下文（如 `activeSemesterId`）；为空时流程只拿到插件存储。
   final Map<String, Object?> Function(String pluginId)? hostContext;
   final DateTime Function() now;
   final PluginBackgroundTaskRegistry taskRegistry;
   final void Function(PluginBackgroundTaskState task)? onTaskStateChanged;
+
+  /// 可重试错误码：仅网络/传输类瞬时故障，其余失败按常规间隔等待。
+  static const Set<String> retryableErrorCodes = {
+    'SESSION_TRANSPORT_NETWORK',
+    'SESSION_TRANSPORT_TIMEOUT',
+    'SESSION_TRANSPORT_HTTP',
+    'SESSION_TRANSPORT_TLS',
+    'TRANSPORT_ERROR',
+    'FLOW_HTTP_STATUS',
+    'TASK_INTERRUPTED',
+  };
+
+  static const int defaultMaxRetryAttempts = 8;
+
   Timer? _timer;
   bool _ticking = false;
   PluginStorage? _memoryFallback;
@@ -150,14 +192,33 @@ class PluginBackgroundScheduler {
     }
   }
 
-  /// 按当前已安装插件集合清理任务记录；宿主可在卸载后主动调用。
+  /// 按当前已安装且启用的插件清理任务记录；
+  /// 停用与卸载都会清掉对应记录，宿主可主动调用。
   Future<void> pruneTasksForInstalled() async {
     final store = storeProvider();
     if (store == null) return;
     final installed = await store.listInstalled();
-    await taskRegistry.pruneToInstalled(
-      installed.map((plugin) => plugin.pluginId).toSet(),
-    );
+    await taskRegistry.pruneToInstalled(enabledPluginIds(installed));
+  }
+
+  /// 只保留安装且启用的插件；停用插件的任务记录随下一轮调度清理。
+  static Set<String> enabledPluginIds(Iterable<InstalledPlugin> installed) => {
+    for (final item in installed)
+      if (item.enabled) item.pluginId,
+  };
+
+  static bool isRetryableError(String? code) =>
+      code != null && retryableErrorCodes.contains(code);
+
+  /// 仅网络类失败且未达上限时退避重试，其余返回空表示按常规间隔调度。
+  DateTime? _nextAttemptFor({
+    required DateTime current,
+    required String errorCode,
+    required int attempts,
+  }) {
+    if (!isRetryableError(errorCode)) return null;
+    if (attempts <= 0 || attempts >= maxRetryAttempts) return null;
+    return current.add(_retryDelay(attempts));
   }
 
   PluginStorage _storage() {
@@ -168,17 +229,65 @@ class PluginBackgroundScheduler {
     );
   }
 
-  Future<void> _record(PluginBackgroundTaskState task) async {
+  /// 写回任务状态；插件在运行期间被清理时返回 false，调用方据此丢弃过期写回。
+  Future<bool> _record(
+    PluginBackgroundTaskState task, {
+    int? generation,
+  }) async {
+    var accepted = false;
     try {
-      await taskRegistry.write(task);
+      accepted = await taskRegistry.write(task, expectedGeneration: generation);
     } catch (_) {
       // 状态登记失败不应中断后台同步本身。
+      accepted = false;
     }
+    if (!accepted) return false;
     try {
       onTaskStateChanged?.call(task);
     } catch (_) {
       // 观察者异常不得影响调度。
     }
+    return true;
+  }
+
+  Future<void> _markSuccess({
+    required PluginStorage storage,
+    required String pluginId,
+    required String keyBase,
+    required DateTime current,
+  }) async {
+    await storage.write(pluginId, '$keyBase.last', current.toIso8601String());
+    await storage.write(pluginId, '$keyBase.status', 'ok');
+    await storage.remove(pluginId, '$keyBase.error');
+  }
+
+  Future<void> _markFailure({
+    required PluginStorage storage,
+    required String pluginId,
+    required String keyBase,
+    required DateTime current,
+    required PluginBackgroundTaskState live,
+    required String errorCode,
+    required int generation,
+  }) async {
+    final stamp = now().toUtc();
+    final attempts = live.attempts + 1;
+    final failed = live.copyWith(
+      phase: PluginBackgroundTaskPhase.failed,
+      errorCode: errorCode,
+      attempts: attempts,
+      nextAttemptAt: _nextAttemptFor(
+        current: stamp,
+        errorCode: errorCode,
+        attempts: attempts,
+      ),
+      finishedAt: stamp,
+      updatedAt: stamp,
+    );
+    if (!await _record(failed, generation: generation)) return;
+    await storage.write(pluginId, '$keyBase.last', current.toIso8601String());
+    await storage.write(pluginId, '$keyBase.status', 'error');
+    await storage.write(pluginId, '$keyBase.error', errorCode);
   }
 
   /// 到期判定：失败后退避优先，退避到点即重试，其余按常规间隔。
@@ -219,9 +328,7 @@ class PluginBackgroundScheduler {
       if (store == null) return;
       final installed = await store.listInstalled();
       try {
-        await taskRegistry.pruneToInstalled(
-          installed.map((plugin) => plugin.pluginId).toSet(),
-        );
+        await taskRegistry.pruneToInstalled(enabledPluginIds(installed));
       } catch (_) {
         // 残留清理失败不阻断本轮调度。
       }
@@ -253,7 +360,7 @@ class PluginBackgroundScheduler {
           plugin,
           defaultIntervalMinutes: defaultIntervalMinutes,
         );
-        final due = <PluginBackgroundSyncRoute>[];
+        final due = <({PluginBackgroundSyncRoute route, int generation})>[];
         for (final route in routes) {
           final keyBase = 'sync.${route.id}';
           final lastRaw = await storage.read(item.pluginId, '$keyBase.last');
@@ -267,6 +374,7 @@ class PluginBackgroundScheduler {
           )) {
             continue;
           }
+          final generation = taskRegistry.generationOf(item.pluginId, route.id);
           if (previous?.phase == PluginBackgroundTaskPhase.running) {
             final interrupted = previous!.copyWith(
               phase: PluginBackgroundTaskPhase.failed,
@@ -274,126 +382,121 @@ class PluginBackgroundScheduler {
               finishedAt: current,
               updatedAt: current,
             );
-            await _record(interrupted);
+            await _record(interrupted, generation: generation);
           }
-          due.add(route);
+          due.add((route: route, generation: generation));
         }
         if (due.isEmpty) continue;
-        due.sort((a, b) {
-          if (a.isFull == b.isFull) return 0;
-          return a.isFull ? 1 : -1;
-        });
-        final c = due.first;
-        final keyBase = 'sync.${c.id}';
-        {
-          final previous = await taskRegistry.read(item.pluginId, c.id);
-          var live = PluginBackgroundTaskState(
-            pluginId: item.pluginId,
-            taskId: c.id,
-            flowId: c.flow,
-            phase: PluginBackgroundTaskPhase.running,
-            attempts: previous?.attempts ?? 0,
-            startedAt: current,
-            updatedAt: current,
-          );
-          await _record(live);
-          try {
-            Map<String, Object?>? initialVars;
-            final contextReader = hostContext;
-            if (contextReader != null) {
-              try {
-                initialVars = Map.unmodifiable(contextReader(item.pluginId));
-              } catch (_) {
-                initialVars = null;
-              }
-            }
-            final broker = HostBroker(
-              transport: transport,
-              grants: {
-                plugin.manifest.id: PluginGrant.fromManifestApproved(
-                  plugin.manifest,
-                ),
-              },
-              storage: storage,
-            );
-            await plugin.runFlow(
-              c.flow,
-              broker: broker,
-              prompts: (_) async => throw const PluginFailure(
-                'FLOW_PROMPT_UNSUPPORTED',
-                '后台同步不支持交互表单',
-              ),
-              maxRequests: c.maxRequests,
-              initialVars: initialVars,
-              onStep: (completed, total, stepId) async {
-                live = live.copyWith(
-                  completedSteps: completed,
-                  totalSteps: total,
-                  currentStep: stepId,
-                  updatedAt: now().toUtc(),
-                );
-                await _record(live);
-              },
-            );
-            final finished = live.copyWith(
-              phase: PluginBackgroundTaskPhase.succeeded,
-              completedSteps: live.totalSteps,
-              currentStep: '',
-              errorCode: null,
-              attempts: 0,
-              nextAttemptAt: null,
-              finishedAt: now().toUtc(),
-              updatedAt: now().toUtc(),
-            );
-            await _record(finished);
-            await storage.write(
-              item.pluginId,
-              '$keyBase.last',
-              current.toIso8601String(),
-            );
-            await storage.write(item.pluginId, '$keyBase.status', 'ok');
-            await storage.remove(item.pluginId, '$keyBase.error');
-          } on PluginFailure catch (e) {
-            final attempts = live.attempts + 1;
-            final failed = live.copyWith(
-              phase: PluginBackgroundTaskPhase.failed,
-              errorCode: e.code,
-              attempts: attempts,
-              nextAttemptAt: now().toUtc().add(_retryDelay(attempts)),
-              finishedAt: now().toUtc(),
-              updatedAt: now().toUtc(),
-            );
-            await _record(failed);
-            await storage.write(
-              item.pluginId,
-              '$keyBase.last',
-              current.toIso8601String(),
-            );
-            await storage.write(item.pluginId, '$keyBase.status', 'error');
-            await storage.write(item.pluginId, '$keyBase.error', e.code);
-          } catch (_) {
-            final attempts = live.attempts + 1;
-            final failed = live.copyWith(
-              phase: PluginBackgroundTaskPhase.failed,
-              errorCode: 'TASK_FAILED',
-              attempts: attempts,
-              nextAttemptAt: now().toUtc().add(_retryDelay(attempts)),
-              finishedAt: now().toUtc(),
-              updatedAt: now().toUtc(),
-            );
-            await _record(failed);
-            await storage.write(
-              item.pluginId,
-              '$keyBase.last',
-              current.toIso8601String(),
-            );
-            await storage.write(item.pluginId, '$keyBase.status', 'error');
-            await storage.write(item.pluginId, '$keyBase.error', 'TASK_FAILED');
-          }
-        }
+        // 每插件每轮只跑一个到期档位，轻量优先。
+        final selected = due.firstWhere(
+          (candidate) => !candidate.route.isFull,
+          orElse: () => due.first,
+        );
+        await _runRoute(
+          pluginId: item.pluginId,
+          plugin: plugin,
+          route: selected.route,
+          storage: storage,
+          current: current,
+          generation: selected.generation,
+        );
       }
     } finally {
       _ticking = false;
+    }
+  }
+
+  Future<void> _runRoute({
+    required String pluginId,
+    required ExternalPlugin plugin,
+    required PluginBackgroundSyncRoute route,
+    required PluginStorage storage,
+    required DateTime current,
+    required int generation,
+  }) async {
+    final keyBase = 'sync.${route.id}';
+    final previous = await taskRegistry.read(pluginId, route.id);
+    var live = PluginBackgroundTaskState(
+      pluginId: pluginId,
+      taskId: route.id,
+      flowId: route.flow,
+      phase: PluginBackgroundTaskPhase.running,
+      attempts: previous?.attempts ?? 0,
+      startedAt: current,
+      updatedAt: current,
+    );
+    await _record(live, generation: generation);
+    try {
+      Map<String, Object?>? initialVars;
+      final contextReader = hostContext;
+      if (contextReader != null) {
+        try {
+          initialVars = Map.unmodifiable(contextReader(pluginId));
+        } catch (_) {
+          initialVars = null;
+        }
+      }
+      final broker = HostBroker(
+        transport: transport,
+        grants: {
+          plugin.manifest.id: PluginGrant.fromManifestApproved(plugin.manifest),
+        },
+        storage: storage,
+      );
+      await plugin.runFlow(
+        route.flow,
+        broker: broker,
+        prompts: (_) async =>
+            throw const PluginFailure('FLOW_PROMPT_UNSUPPORTED', '后台同步不支持交互表单'),
+        maxRequests: route.maxRequests,
+        initialVars: initialVars,
+        onStep: (completed, total, stepId) async {
+          live = live.copyWith(
+            completedSteps: completed,
+            totalSteps: total,
+            currentStep: stepId,
+            updatedAt: now().toUtc(),
+          );
+          await _record(live, generation: generation);
+        },
+      );
+      final finished = live.copyWith(
+        phase: PluginBackgroundTaskPhase.succeeded,
+        completedSteps: live.totalSteps,
+        currentStep: '',
+        errorCode: null,
+        attempts: 0,
+        nextAttemptAt: null,
+        finishedAt: now().toUtc(),
+        updatedAt: now().toUtc(),
+      );
+      if (!await _record(finished, generation: generation)) return;
+      await _markSuccess(
+        storage: storage,
+        pluginId: pluginId,
+        keyBase: keyBase,
+        current: current,
+      );
+    } on PluginFailure catch (e) {
+      await _markFailure(
+        storage: storage,
+        pluginId: pluginId,
+        keyBase: keyBase,
+        current: current,
+        live: live,
+        errorCode: e.code,
+        generation: generation,
+      );
+    } catch (_) {
+      await _markFailure(
+        storage: storage,
+        pluginId: pluginId,
+        keyBase: keyBase,
+        current: current,
+        live: live,
+        errorCode: 'TASK_FAILED',
+        generation: generation,
+      );
     }
   }
 }

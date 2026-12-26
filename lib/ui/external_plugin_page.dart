@@ -332,6 +332,17 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     );
   }
 
+  /// 下拉刷新只执行页面声明的那一个动作 id；授权仍由 `_runActionWithSeedChecked`
+  /// 内部按插件单次解析，数据源组在组内复用自己的 grant，不额外弹授权确认。
+  Future<void> _runPullRefresh(String action) async {
+    if (!mounted) return;
+    await _runActionWithSeedChecked(
+      action,
+      const {},
+      source: DeclarativeActionSource.user,
+    );
+  }
+
   Map<String, Object?> _stripHostResultFields(Map<String, Object?> outputs) => {
     for (final entry in outputs.entries)
       if (!_hostResultFields.contains(entry.key)) entry.key: entry.value,
@@ -1259,6 +1270,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
             onSeededAction: _runActionWithSeed,
             onSeededActionChecked: _runActionWithSeedChecked,
             onBeforeAction: _preflightAction,
+            onPullRefresh: _runPullRefresh,
           ),
           if (_busy)
             const Positioned(

@@ -109,6 +109,8 @@ class PageDefinition {
     this.sourceSync = const {},
     this.actionFollowUps = const {},
     this.actionReloadOnLoad = const [],
+    this.pullRefreshAction,
+    this.listPadding,
   });
   final String id;
   final String title;
@@ -138,6 +140,25 @@ class PageDefinition {
   final Map<String, List<SourceSyncEntry>> sourceSync;
   final Map<String, List<String>> actionFollowUps;
   final List<String> actionReloadOnLoad;
+
+  /// v2 可选：下拉刷新触发的单个动作 id，须在 [actions] 或 [sourceSync] 中已绑定。
+  final String? pullRefreshAction;
+  final V2ListPadding? listPadding;
+}
+
+class V2ListPadding {
+  const V2ListPadding({
+    this.left = 16,
+    this.top = 8,
+    this.right = 16,
+    this.bottom = 0,
+    this.bottomNav = true,
+  });
+  final double left;
+  final double top;
+  final double right;
+  final double bottom;
+  final bool bottomNav;
 }
 
 class DeclarativeViews {
@@ -181,6 +202,8 @@ class DeclarativeViews {
                 'sourceSync',
                 'actionFollowUps',
                 'actionReloadOnLoad',
+                'pullRefreshAction',
+                'listPadding',
               }
             : const {'title', 'root'},
         'pages.$id',
@@ -405,6 +428,27 @@ class DeclarativeViews {
           reloadOnLoad.add(action);
         }
       }
+      String? pullRefreshAction;
+      final rawPullRefresh = obj['pullRefreshAction'];
+      if (schemaVersion == 2 && rawPullRefresh != null) {
+        final action = _identifier(
+          rawPullRefresh,
+          'pages.$id.pullRefreshAction',
+        );
+        if (!actions.containsKey(action) && !sourceSync.containsKey(action)) {
+          throw PluginFailure(
+            'VIEW_INVALID',
+            'pages.$id.pullRefreshAction 须引用已绑定的动作或数据源组：$action',
+          );
+        }
+        if (root is! V2ColumnSpec) {
+          throw PluginFailure(
+            'VIEW_INVALID',
+            'pages.$id.pullRefreshAction 仅在页面根为 column 时可用',
+          );
+        }
+        pullRefreshAction = action;
+      }
       pages[id] = PageDefinition(
         id: id,
         title: title,
@@ -422,6 +466,11 @@ class DeclarativeViews {
         sourceSync: Map.unmodifiable(sourceSync),
         actionFollowUps: Map.unmodifiable(actionFollowUps),
         actionReloadOnLoad: List.unmodifiable(reloadOnLoad),
+        pullRefreshAction: pullRefreshAction,
+        listPadding: _parseListPadding(
+          obj['listPadding'],
+          'pages.$id.listPadding',
+        ),
       );
     }
     return DeclarativeViews._(Map.unmodifiable(pages));
@@ -630,4 +679,30 @@ void _keys(Map<String, Object?> value, Set<String> allowed, String path) {
   if (unknown.isNotEmpty) {
     throw PluginFailure('VIEW_INVALID', '$path 含未知字段：${unknown.join(', ')}');
   }
+}
+
+V2ListPadding? _parseListPadding(Object? raw, String path) {
+  if (raw == null) return null;
+  final obj = _obj(raw, path);
+  _keys(obj, const {'left', 'top', 'right', 'bottom', 'bottomNav'}, path);
+  double valueOf(String key, double fallback) {
+    final value = obj[key];
+    if (value == null) return fallback;
+    if (value is! num || !value.isFinite || value < 0 || value > 96) {
+      throw PluginFailure('VIEW_INVALID', '$path.$key 须为 0..96 数字');
+    }
+    return value.toDouble();
+  }
+
+  final bottomNav = obj['bottomNav'] ?? true;
+  if (bottomNav is! bool) {
+    throw PluginFailure('VIEW_INVALID', '$path.bottomNav 须为布尔值');
+  }
+  return V2ListPadding(
+    left: valueOf('left', 16),
+    top: valueOf('top', 8),
+    right: valueOf('right', 16),
+    bottom: valueOf('bottom', 0),
+    bottomNav: bottomNav,
+  );
 }

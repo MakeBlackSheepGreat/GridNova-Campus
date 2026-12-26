@@ -134,3 +134,29 @@ padding: EdgeInsets.fromLTRB(20, 10, 20, 24 + insets),
 `GlassSheet` 的 `maxHeight` 会在内部包 `ConstrainedBox` 并统一处理键盘
 避让，调用方只管给上限。
 
+---
+
+## 五、下拉刷新必须让滚动视图始终可拖动
+
+### 规则
+
+启用下拉刷新的页面，根滚动视图必须显式给「始终可拖动」的 physics：
+
+```dart
+RefreshIndicator(
+  onRefresh: handleRefresh,
+  child: SingleChildScrollView(
+    physics: const AlwaysScrollableScrollPhysics(),
+    child: content,
+  ),
+)
+```
+
+### 为什么
+
+`RefreshIndicator` 只对「真的能滚动」的子树产生虚线拖拽。默认 physics 在
+内容不足一屏时直接判定为不可滚，空成绩、空考试、空列表这些**恰好最想下拉
+刷新的页面**反而完全拖不动，用户只能以为功能坏了。
+
+声明式插件页同理：`pullRefreshAction` 生效时宿主自带
+`AlwaysScrollableScrollPhysics`，插件不需要再加占位撑高元素。
