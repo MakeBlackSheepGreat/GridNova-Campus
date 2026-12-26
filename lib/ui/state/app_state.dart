@@ -286,6 +286,8 @@ class AppState extends ChangeNotifier {
   Directory? get dataDir => _dataDir;
 
   PluginStoreService? _pluginStore;
+  String? _pluginStoreKey;
+  bool _pluginStoreOwned = false;
   VoidCallback? _pluginStoreRevisionListener;
   IoSessionNetworkTransport? _pluginSessionTransport;
   PluginSessionStore? _pluginSessionStore;
@@ -316,33 +318,63 @@ class AppState extends ChangeNotifier {
 
   /// 插件商店的真实安装/管理服务；随首个可用数据目录懒加载，不阻塞首屏。
   PluginStoreService? get pluginStore {
+    if (_disposed) return null;
     final override = _pluginStoreOverride;
-    if (override != null) return _bindPluginStore(override);
+    if (override != null) {
+      if (identical(_pluginStore, override)) return override;
+      _releasePluginStore();
+      return _bindPluginStore(override, key: null, owned: false);
+    }
     final dir = _dataDir ?? _vault?.directory;
     if (dir == null) return null;
+    final root = Directory('${dir.path}${Platform.pathSeparator}plugin_store');
+    if (_pluginStore != null && _pluginStoreKey == root.path) {
+      return _pluginStore;
+    }
+    _releasePluginStore();
     return _bindPluginStore(
       PluginStoreService(
-        rootDirectory: Directory(
-          '${dir.path}${Platform.pathSeparator}plugin_store',
-        ),
+        rootDirectory: root,
         pluginStateDirectory: PluginDataPaths.pluginStateDirectory(dir),
       ),
+      key: root.path,
+      owned: true,
     );
   }
 
-  PluginStoreService _bindPluginStore(PluginStoreService store) {
-    if (identical(_pluginStore, store)) return store;
-    if (_pluginStoreRevisionListener != null) {
-      _pluginStore?.revision.removeListener(_pluginStoreRevisionListener!);
+  PluginStoreService _bindPluginStore(
+    PluginStoreService store, {
+    required String? key,
+    required bool owned,
+  }) {
+    if (!identical(_pluginStore, store)) {
+      if (_pluginStoreRevisionListener != null) {
+        _pluginStore?.revision.removeListener(_pluginStoreRevisionListener!);
+      }
+      void listener() {
+        unawaited(reconcilePluginSessionsFor(this));
+      }
+
+      _pluginStoreRevisionListener = listener;
+      store.revision.addListener(listener);
     }
     _pluginStore = store;
-    void listener() {
-      unawaited(reconcilePluginSessionsFor(this));
-    }
-
-    _pluginStoreRevisionListener = listener;
-    store.revision.addListener(listener);
+    _pluginStoreKey = key;
+    _pluginStoreOwned = owned;
     return store;
+  }
+
+  void _releasePluginStore() {
+    if (_pluginStoreRevisionListener != null) {
+      _pluginStore?.revision.removeListener(_pluginStoreRevisionListener!);
+      _pluginStoreRevisionListener = null;
+    }
+    final store = _pluginStore;
+    final owned = _pluginStoreOwned;
+    _pluginStore = null;
+    _pluginStoreKey = null;
+    _pluginStoreOwned = false;
+    if (owned) store?.close();
   }
 
   // ───────────────────────────────────────────────────────────
@@ -741,14 +773,10 @@ class AppState extends ChangeNotifier {
     _widgetUpdateTimer?.cancel();
     _pluginBackgroundScheduler?.stop();
     _pluginBackgroundScheduler = null;
-    if (_pluginStoreRevisionListener != null) {
-      _pluginStore?.revision.removeListener(_pluginStoreRevisionListener!);
-      _pluginStoreRevisionListener = null;
-    }
+    _releasePluginStore();
     _pluginSessionsRestored = false;
     _pluginSessionStore = null;
     _pluginSessionMemory.clear();
-    _pluginStore?.close();
     _pluginSessionTransport?.close();
     _pluginSessionTransport = null;
     _vault?.dispose();

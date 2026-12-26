@@ -186,7 +186,7 @@ class _SessionEditSheetState extends State<_SessionEditSheet> {
                     entry.previousAdjustments
                         .map(
                           (item) =>
-                              '周${_dayNames[item.weekday - 1]} 第${item.startSlot}-${item.endSlot}节',
+                              '${_dayNames[item.weekday - 1]} 第${item.startSlot}-${item.endSlot}节',
                         )
                         .join('、'),
                   ),

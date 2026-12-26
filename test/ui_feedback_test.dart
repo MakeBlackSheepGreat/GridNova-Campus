@@ -33,6 +33,42 @@ class _State extends AppState {
   List<GradeRecord> gradesFor(String? semesterId) => repository.document.grades;
 }
 
+class _HistoryState extends _State {
+  final List<AdjustmentHistoryEntry> _history = [
+    AdjustmentHistoryEntry(
+      id: 'h1',
+      semesterId: 'a',
+      sourceSlotKey: '1-3-3',
+      startWeek: 3,
+      changedAt: DateTime(2026, 12, 26, 9, 5),
+      previousAdjustments: const [
+        CourseSession(
+          id: 'prev1',
+          courseId: 'c',
+          semesterId: 'a',
+          weeks: {3},
+          weekday: 2,
+          startSlot: 3,
+          endSlot: 3,
+        ),
+        CourseSession(
+          id: 'prev2',
+          courseId: 'c',
+          semesterId: 'a',
+          weeks: {3},
+          weekday: 5,
+          startSlot: 7,
+          endSlot: 8,
+        ),
+      ],
+    ),
+  ];
+
+  @override
+  List<AdjustmentHistoryEntry> adjustmentHistoryFor(CourseSession session) =>
+      _history;
+}
+
 Widget _app(Widget child) => ChangeNotifierProvider<AppState>(
   create: (_) => _State(),
   child: MaterialApp(home: Scaffold(body: child)),
@@ -78,6 +114,50 @@ void main() {
       expect(focus.hasFocus, isTrue);
       expect(find.text('A101'), findsOneWidget);
     }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('调课修改历史星期不重复周字前缀且保留节次与多条拼接', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(480, 800);
+    addTearDown(tester.view.reset);
+    const session = CourseSession(
+      id: 's',
+      courseId: 'c',
+      semesterId: 'a',
+      weeks: {3},
+      weekday: 1,
+      startSlot: 3,
+      endSlot: 3,
+    );
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>(
+        create: (_) => _HistoryState(),
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showSessionEditSheet(
+                  context,
+                  course: const Course(id: 'c', semesterId: 'a', name: '数学'),
+                  session: session,
+                ),
+                child: const Text('打开调课'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('打开调课'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('修改历史'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('调课修改历史'), findsOneWidget);
+    expect(find.text('周二 第3-3节、周五 第7-8节'), findsOneWidget);
+    expect(find.textContaining('周周'), findsNothing);
+    expect(find.byIcon(Icons.restore_rounded), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

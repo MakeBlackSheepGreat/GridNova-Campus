@@ -1429,8 +1429,12 @@ Object? _sortFieldValue(Object? item, String? field) {
 }
 
 /// 按 `kind` 归一化排序值；null、空串或不可解析都算缺失。
-({bool missing, Object? value}) _sortKeyValue(Object? item, _SortKey key) {
-  final raw = _sortFieldValue(item, key.field);
+({bool missing, Object? value}) _sortKeyValue(
+  Object? item,
+  _SortKey key, [
+  String? resolvedField,
+]) {
+  final raw = _sortFieldValue(item, resolvedField ?? key.field);
   final text = raw == null ? '' : '$raw'.trim();
   if (text.isEmpty) return (missing: true, value: null);
   switch (key.kind) {
@@ -1460,8 +1464,9 @@ Object? _sortFieldValue(Object? item, String? field) {
 int _compareSortKeys(
   ({bool missing, Object? value}) a,
   ({bool missing, Object? value}) b,
-  _SortKey key,
-) {
+  _SortKey key, {
+  bool? descending,
+}) {
   if (a.missing && b.missing) return 0;
   if (a.missing) return key.missingFirst ? -1 : 1;
   if (b.missing) return key.missingFirst ? 1 : -1;
@@ -1475,5 +1480,5 @@ int _compareSortKeys(
   } else {
     result = left.toString().compareTo(right.toString());
   }
-  return key.descending ? -result : result;
+  return (descending ?? key.descending) ? -result : result;
 }

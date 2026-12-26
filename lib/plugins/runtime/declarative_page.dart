@@ -60,6 +60,10 @@ class _DeclarativePageState extends State<DeclarativePage> {
   final Map<String, int> _groupedDimensions = {};
   final Map<String, String?> _groupedFilters = {};
   final Map<String, bool> _groupedExpanded = {};
+  final ScrollController _scrollController = ScrollController();
+  final Map<String, double> _routeScrollOffsets = {};
+  final List<String> _routeStack = [];
+  Map<String, Object?> _renderData = const {};
   final ValueNotifier<Map<String, Object?>> _pageData = ValueNotifier(
     const <String, Object?>{},
   );
@@ -91,6 +95,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
   @override
   void dispose() {
     _tickTimer?.cancel();
+    _scrollController.dispose();
     for (final controller in _queryControllers.values) {
       controller.dispose();
     }
@@ -102,6 +107,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
   void initState() {
     super.initState();
     _pageData.value = widget.data;
+    _routeStack.add(widget.definition.id);
   }
 
   @override
@@ -117,6 +123,29 @@ class _DeclarativePageState extends State<DeclarativePage> {
   @override
   void didUpdateWidget(covariant DeclarativePage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final oldPageId = oldWidget.definition.id;
+    final newPageId = widget.definition.id;
+    if (oldPageId != newPageId) {
+      if (_scrollController.hasClients) {
+        _routeScrollOffsets[oldPageId] = _scrollController.offset;
+      }
+      double targetOffset = 0;
+      final existingIndex = _routeStack.lastIndexOf(newPageId);
+      if (existingIndex >= 0) {
+        _routeStack.removeRange(existingIndex + 1, _routeStack.length);
+        targetOffset = _routeScrollOffsets[newPageId] ?? 0;
+        _routeScrollOffsets.remove(newPageId);
+      } else {
+        _routeStack.add(newPageId);
+        _routeScrollOffsets.remove(newPageId);
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_scrollController.hasClients) return;
+        _scrollController.jumpTo(
+          targetOffset.clamp(0.0, _scrollController.position.maxScrollExtent),
+        );
+      });
+    }
     if (!identical(oldWidget.data, widget.data)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -127,6 +156,12 @@ class _DeclarativePageState extends State<DeclarativePage> {
     if (oldWidget.definition != widget.definition) {
       if (_tickerEnabled) _scheduleOnLoad();
       _resetTickTimer();
+    }
+  }
+
+  void _rememberScrollPosition() {
+    if (_scrollController.hasClients) {
+      _routeScrollOffsets[widget.definition.id] = _scrollController.offset;
     }
   }
 
@@ -152,6 +187,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
 
   @override
   Widget build(BuildContext context) {
+    _renderData = widget.data;
     final warm = widget.definition.background == 'warm';
     final dark = Theme.of(context).brightness == Brightness.dark;
     final pageBackground = warm
@@ -166,6 +202,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
     final Widget body;
     if (extracted.bodyRoot is V2ColumnSpec) {
       body = SingleChildScrollView(
+        controller: _scrollController,
         padding: EdgeInsets.fromLTRB(16, 8, 16, bottomNavPadding(context)),
         child: _build(extracted.bodyRoot, null),
       );
@@ -188,7 +225,12 @@ class _DeclarativePageState extends State<DeclarativePage> {
               ),
         leading: widget.definition.routes['back'] == null || !_hasActionHandler
             ? null
-            : BackButton(onPressed: () => _dispatchAction('back')),
+            : BackButton(
+                onPressed: () {
+                  _rememberScrollPosition();
+                  _dispatchAction('back');
+                },
+              ),
         actions: [
           if (extracted.manage != null)
             _AppBarManageButton(
@@ -246,7 +288,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
         final value = row[field];
         if (value != null) return value.toString();
       }
-      final pageValue = widget.data[field];
+      final pageValue = _renderData[field];
       if (pageValue != null) return pageValue.toString();
     }
     final template = ref.template;
@@ -259,7 +301,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
           if (rowValue is String || rowValue is num || rowValue is bool) {
             return rowValue.toString();
           }
-          final pageValue = widget.data[name];
+          final pageValue = _renderData[name];
           return pageValue == null ? '' : pageValue.toString();
         },
       );
@@ -275,7 +317,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
     if (field == null) return fallback;
     final raw = row != null && row[field] != null
         ? row[field]
-        : widget.data[field];
+        : _renderData[field];
     return _v2Bool(raw, fallback: fallback);
   }
 
@@ -287,9 +329,103 @@ class _DeclarativePageState extends State<DeclarativePage> {
     if (field == null) return fallback;
     final raw = row != null && row[field] != null
         ? row[field]
-        : widget.data[field];
+        : _renderData[field];
     final value = raw?.toString() ?? '';
     return _v2ValidTones.contains(value) ? value : fallback;
+  }
+
+  Set<String> _dialogResultKeys(V2DialogSpec spec, Map<String, Object?>? row) {
+    final names = <String>{};
+    final fieldNames = {for (final field in spec.fields) field.name};
+    final templatePattern = RegExp(r'\{\{([a-zA-Z][a-zA-Z0-9_]*)\}\}');
+    void collectRefs(ValueRef ref) {
+      if (ref.field != null) names.add(ref.field!);
+      final template = ref.template;
+      if (template != null) {
+        for (final match in templatePattern.allMatches(template)) {
+          names.add(match.group(1)!);
+        }
+      }
+    }
+
+    void walk(ViewNode node) {
+      if (node is V2TextSpec) collectRefs(node.value);
+      if (node is V2TagSpec) collectRefs(node.label);
+      if (node is V2BadgeSpec) collectRefs(node.label);
+      if (node is V2ButtonSpec) collectRefs(node.label);
+      if (node is V2MetricSpec) {
+        collectRefs(node.label);
+        collectRefs(node.value);
+      }
+      for (final child in _dialogChildNodes(node)) {
+        walk(child);
+      }
+    }
+
+    for (final child in spec.children) {
+      walk(child);
+    }
+    names.removeAll(fieldNames);
+    names.removeAll(row?.keys ?? const Iterable<String>.empty());
+    return names;
+  }
+
+  bool _dialogNodeReferencesKeys(ViewNode node, Set<String> keys) {
+    bool refHas(ValueRef ref) {
+      if (ref.field != null && keys.contains(ref.field)) return true;
+      final template = ref.template;
+      if (template != null) {
+        for (final match in RegExp(
+          r'\{\{([a-zA-Z][a-zA-Z0-9_]*)\}\}',
+        ).allMatches(template)) {
+          if (keys.contains(match.group(1))) return true;
+        }
+      }
+      return false;
+    }
+
+    if (node is V2TextSpec && refHas(node.value)) return true;
+    if (node is V2TagSpec && refHas(node.label)) return true;
+    if (node is V2BadgeSpec && refHas(node.label)) return true;
+    if (node is V2ButtonSpec && refHas(node.label)) return true;
+    if (node is V2MetricSpec && (refHas(node.label) || refHas(node.value))) {
+      return true;
+    }
+    for (final child in _dialogChildNodes(node)) {
+      if (_dialogNodeReferencesKeys(child, keys)) return true;
+    }
+    return false;
+  }
+
+  Set<String> _dialogResultGateVars(V2DialogSpec spec, Set<String> resultKeys) {
+    final gates = <String>{};
+    void walk(ViewNode node) {
+      if (node is V2WhenSpec &&
+          node.varName != null &&
+          _dialogNodeReferencesKeys(node, resultKeys)) {
+        gates.add(node.varName!);
+      }
+      for (final child in _dialogChildNodes(node)) {
+        walk(child);
+      }
+    }
+
+    for (final child in spec.children) {
+      walk(child);
+    }
+    gates.removeAll(resultKeys);
+    return gates;
+  }
+
+  List<ViewNode> _dialogChildNodes(ViewNode node) {
+    if (node is V2ColumnSpec) return node.children;
+    if (node is V2RowSpec) return node.children;
+    if (node is V2WrapSpec) return node.children;
+    if (node is V2PanelSpec) return node.children;
+    if (node is V2PaddingSpec) return node.children;
+    if (node is V2CollapsibleSpec) return node.children;
+    if (node is V2WhenSpec) return node.children;
+    return const [];
   }
 
   Future<void> _openV2Dialog(
@@ -304,18 +440,156 @@ class _DeclarativePageState extends State<DeclarativePage> {
       for (final entry in spec.seed.entries)
         entry.key: row?[entry.value] ?? widget.data[entry.value],
     };
+    final resultKeys = _dialogResultKeys(spec, row);
+    final resultGateVars = _dialogResultGateVars(spec, resultKeys);
+    var revealResults = false;
     return showDialog<void>(
       context: context,
-      builder: (_) => _V2DialogHost(
-        spec: spec,
-        extraSeed: Map.unmodifiable(extraSeed),
-        resolveText: (ref) => _resolve(ref, row),
-        buildNode: _build,
-        onAction: _userActionHandler,
-        onSeededAction: widget.onSeededAction,
-        onSeededActionChecked: widget.onSeededActionChecked,
+      builder: (_) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          return ValueListenableBuilder<Map<String, Object?>>(
+            valueListenable: _pageData,
+            builder: (_, pageData, _) {
+              final dialogRow = <String, Object?>{...?row};
+              return _V2DialogHost(
+                spec: spec,
+                extraSeed: Map.unmodifiable(extraSeed),
+                resolveText: (ref) =>
+                    _resolveValueWith(ref, null, dialogRow, pageData),
+                buildNode: (node, childRow) => _buildDialogChild(
+                  node,
+                  <String, Object?>{...dialogRow, ...?childRow},
+                  pageData,
+                  resultKeys,
+                  resultGateVars: resultGateVars,
+                  revealResults: revealResults,
+                ),
+                onResultVisibilityChanged: (visible) {
+                  setDialogState(() => revealResults = visible);
+                },
+                onAction: _userActionHandler,
+                onSeededAction: widget.onSeededAction,
+                onSeededActionChecked: widget.onSeededActionChecked,
+              );
+            },
+          );
+        },
       ),
     );
+  }
+
+  String _resolveValueWith(
+    ValueRef ref,
+    Map<String, Object?>? fieldRow,
+    Map<String, Object?> dialogRow,
+    Map<String, Object?> pageData,
+  ) {
+    final field = ref.field;
+    if (field != null) {
+      final raw = fieldRow != null && fieldRow[field] != null
+          ? fieldRow[field]
+          : (dialogRow[field] ?? pageData[field]);
+      if (raw != null) return raw.toString();
+      return '';
+    }
+    final template = ref.template;
+    if (template != null) {
+      return template.replaceAllMapped(
+        RegExp(r'\{\{([a-zA-Z][a-zA-Z0-9_]*)\}\}'),
+        (match) {
+          final name = match[1]!;
+          final raw = fieldRow != null && fieldRow[name] != null
+              ? fieldRow[name]
+              : (dialogRow[name] ?? pageData[name]);
+          if (raw is String || raw is num || raw is bool) return raw.toString();
+          return raw == null ? '' : raw.toString();
+        },
+      );
+    }
+    return ref.resolve(fieldRow ?? dialogRow);
+  }
+
+  Widget _buildDialogChild(
+    ViewNode node,
+    Map<String, Object?> dialogRow,
+    Map<String, Object?> pageData,
+    Set<String> resultKeys, {
+    required Set<String> resultGateVars,
+    required bool revealResults,
+  }) {
+    final effectiveRow = <String, Object?>{...dialogRow};
+    if (!revealResults) {
+      for (final key in resultKeys) {
+        effectiveRow[key] = '';
+      }
+    }
+    if (node is V2WhenSpec) {
+      final bool matches;
+      if (node.toggleId != null) {
+        final value = _toggles[node.toggleId!] ?? false;
+        matches = value == node.toggleEquals;
+      } else if (node.varName != null) {
+        final name = node.varName!;
+        if (!revealResults && resultGateVars.contains(name)) {
+          return const SizedBox.shrink();
+        }
+        final resolved = effectiveRow[name] ?? pageData[name];
+        bool eq(Object? expected) =>
+            resolved == expected ||
+            (resolved != null &&
+                expected != null &&
+                resolved.toString() == expected.toString());
+        matches = node.varNotEquals != null
+            ? !eq(node.varNotEquals)
+            : eq(node.varEquals);
+      } else {
+        final selected = _segments['id:${node.segment}'] ?? 0;
+        matches = selected == node.equals;
+      }
+      if (!matches) return const SizedBox.shrink();
+      return _gapColumn([
+        for (final child in node.children)
+          _buildDialogChild(
+            child,
+            effectiveRow,
+            pageData,
+            resultKeys,
+            resultGateVars: resultGateVars,
+            revealResults: revealResults,
+          ),
+      ], node.children.length > 1 ? 12 : 0);
+    }
+    if (node is V2TextSpec) {
+      if (!revealResults && _dialogNodeReferencesKeys(node, resultKeys)) {
+        return const SizedBox.shrink();
+      }
+      return Text(
+        _resolveValueWith(node.value, effectiveRow, effectiveRow, pageData),
+        textAlign: switch (node.align) {
+          'center' => TextAlign.center,
+          'end' => TextAlign.end,
+          _ => TextAlign.start,
+        },
+        style: TextStyle(
+          fontSize: switch (node.style) {
+            'display' => 34.0,
+            'headline' => 26.0,
+            'title' => 20.0,
+            'subtitle' => 16.0,
+            'cardTitle' => 13.5,
+            'caption' => 12.5,
+            'label' => 13.5,
+            'meta' => 11.0,
+            'tiny' => 10.5,
+            _ => 14.0,
+          },
+          color: _toneColor(context, node.color, text: true),
+        ),
+        maxLines: node.maxLines,
+        overflow: node.maxLines == null ? null : TextOverflow.ellipsis,
+      );
+    }
+    return _build(node, dialogRow, {...pageData, ...dialogRow});
   }
 
   Future<void> _openManage(V2ManageSpec spec) async {
@@ -752,9 +1026,14 @@ class _DeclarativePageState extends State<DeclarativePage> {
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
-  Widget _build(ViewNode node, [Map<String, Object?>? row]) {
+  Widget _build(
+    ViewNode node, [
+    Map<String, Object?>? row,
+    Map<String, Object?>? data,
+  ]) {
+    final dataMap = data ?? _renderData;
     if (node is ListViewSpec) {
-      final value = widget.data[node.bind];
+      final value = dataMap[node.bind];
       final rows = value is List ? value : const [];
       if (rows.isEmpty) {
         return Center(
@@ -817,18 +1096,18 @@ class _DeclarativePageState extends State<DeclarativePage> {
     }
     if (node is V2ColumnSpec) {
       return _gapColumn([
-        for (final child in node.children) _build(child, row),
+        for (final child in node.children) _build(child, row, dataMap),
       ], node.gap);
     }
     if (node is V2RowSpec) {
       final children = [
         for (var i = 0; i < node.children.length; i++)
           if (node.children[i] is V2IconSpec)
-            _build(node.children[i], row)
+            _build(node.children[i], row, dataMap)
           else
             Expanded(
               flex: i < node.flex.length ? node.flex[i] : 1,
-              child: _build(node.children[i], row),
+              child: _build(node.children[i], row, dataMap),
             ),
       ];
       return Row(
@@ -916,7 +1195,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
           border: Border.all(color: borderColor),
         ),
         child: _gapColumn([
-          for (final child in node.children) _build(child, row),
+          for (final child in node.children) _build(child, row, dataMap),
         ], node.gap),
       );
     }
@@ -927,7 +1206,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
       if (colorField != null) {
         final rawValue = row != null && row[colorField] != null
             ? row[colorField]
-            : widget.data[colorField];
+            : dataMap[colorField];
         final value = (rawValue ?? '').toString().trim();
         if (value.isNotEmpty) colorName = value;
       }
@@ -1042,7 +1321,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
       } else if (node.varName != null) {
         final value = row != null && row[node.varName!] != null
             ? row[node.varName!]
-            : widget.data[node.varName!];
+            : dataMap[node.varName!];
         bool equalsExpected(Object? expected) =>
             value == expected ||
             (value != null &&
@@ -1058,7 +1337,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
       }
       if (!matches) return const SizedBox.shrink();
       return _gapColumn([
-        for (final child in node.children) _build(child, row),
+        for (final child in node.children) _build(child, row, dataMap),
       ], node.children.length > 1 ? 12 : 0);
     }
     if (node is V2TagSpec) {
@@ -1069,7 +1348,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
       if (toneField != null) {
         final raw = row != null && row[toneField] != null
             ? row[toneField]
-            : widget.data[toneField];
+            : dataMap[toneField];
         final value = (raw ?? '').toString().trim();
         if (value.isNotEmpty) tone = value;
       }
@@ -1100,7 +1379,9 @@ class _DeclarativePageState extends State<DeclarativePage> {
         spacing: node.spacing,
         runSpacing: node.runSpacing,
         crossAxisAlignment: WrapCrossAlignment.center,
-        children: [for (final child in node.children) _build(child, row)],
+        children: [
+          for (final child in node.children) _build(child, row, dataMap),
+        ],
       );
     }
     if (node is V2GroupedCollectionSpec) {
@@ -1114,7 +1395,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
       final query = queryRaw.toLowerCase();
       final filterIndex = _collectionFilters[key] ?? -1;
       final sortIndex = _collectionSorts[key] ?? -1;
-      final raw = widget.data[node.bind];
+      final raw = dataMap[node.bind];
       var rows = raw is List
           ? raw.whereType<Map>().map((e) => e.cast<String, Object?>()).toList()
           : <Map<String, Object?>>[];
@@ -1339,7 +1620,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
               for (final row in groups[groupKey]!)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: _build(node.item, row),
+                  child: _build(node.item, row, dataMap),
                 ),
               const SizedBox(height: 6),
             ]
@@ -1347,7 +1628,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
             for (final row in rows)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
-                child: _build(node.item, row),
+                child: _build(node.item, row, dataMap),
               ),
         ],
       );
@@ -1374,7 +1655,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
           node.altWhen != null &&
           (row?.containsKey(node.altWhen!) == true
                   ? row![node.altWhen!]
-                  : widget.data[node.altWhen!]) ==
+                  : dataMap[node.altWhen!]) ==
               true;
       return Align(
         alignment: Alignment.centerLeft,
@@ -1391,7 +1672,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
       if (node.iconField != null) {
         final raw = row != null && row[node.iconField!] != null
             ? row[node.iconField!]
-            : widget.data[node.iconField!];
+            : dataMap[node.iconField!];
         final value = raw?.toString().trim() ?? '';
         if (value.isNotEmpty) iconName = value;
       }
@@ -1610,7 +1891,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
       if (node.iconField != null) {
         final raw = row != null && row[node.iconField!] != null
             ? row[node.iconField!]
-            : widget.data[node.iconField!];
+            : dataMap[node.iconField!];
         final value = raw?.toString().trim() ?? '';
         if (value.isNotEmpty) iconName = value;
       }
@@ -1622,7 +1903,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
           for (final entry in node.seed.entries)
             entry.key: row != null && row[entry.value] != null
                 ? row[entry.value]
-                : widget.data[entry.value],
+                : dataMap[entry.value],
           node.valueKey: next,
         };
         final seeded = widget.onSeededAction;
@@ -1806,7 +2087,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
     }
     if (node is V2ParagraphsSpec) {
       final scheme = Theme.of(context).colorScheme;
-      final raw = widget.data[node.bind];
+      final raw = dataMap[node.bind];
       final items = raw is List
           ? raw.whereType<Map>().map((e) => e.cast<String, Object?>()).toList()
           : <Map<String, Object?>>[];
@@ -1879,7 +2160,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
       );
     }
     if (node is V2CalendarSpec) {
-      final rawMarks = node.marks.isEmpty ? null : widget.data[node.marks];
+      final rawMarks = node.marks.isEmpty ? null : dataMap[node.marks];
       final marks = <Map<String, Object?>>[
         if (rawMarks is List)
           for (final item in rawMarks)
@@ -2069,7 +2350,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
           node.bottom,
         ),
         child: _gapColumn([
-          for (final child in node.children) _build(child, row),
+          for (final child in node.children) _build(child, row, dataMap),
         ], 0),
       );
     }
@@ -2135,7 +2416,8 @@ class _DeclarativePageState extends State<DeclarativePage> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 child: _gapColumn([
-                  for (final child in node.children) _build(child, row),
+                  for (final child in node.children)
+                    _build(child, row, dataMap),
                 ], 12),
               ),
           ],
@@ -2207,10 +2489,10 @@ class _DeclarativePageState extends State<DeclarativePage> {
       final defaultIds = [for (final item in node.items) item.id];
       final ordered = _v2VisibleSectionOrder(
         defaultIds,
-        widget.data[node.orderField],
-        widget.data[node.pinnedField],
+        dataMap[node.orderField],
+        dataMap[node.pinnedField],
       );
-      final hidden = _v2StringList(widget.data[node.hiddenField]).toSet();
+      final hidden = _v2StringList(dataMap[node.hiddenField]).toSet();
       final byId = {for (final item in node.items) item.id: item};
       final visible = <Widget>[];
       for (final id in ordered) {
@@ -2218,7 +2500,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
         final section = byId[id];
         if (section == null) continue;
         final children = <Widget>[
-          for (final child in section.children) _build(child, row),
+          for (final child in section.children) _build(child, row, dataMap),
         ];
         visible.add(
           Column(
@@ -2234,7 +2516,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
     }
     if (node is V2SelectSpec) {
       final options = <({String value, String label})>[];
-      final rawOptions = widget.data[node.bind];
+      final rawOptions = dataMap[node.bind];
       if (rawOptions is List) {
         for (final raw in rawOptions) {
           if (raw is! Map) continue;
@@ -2244,7 +2526,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
           options.add((value: value, label: label));
         }
       }
-      final rawSelected = (widget.data[node.selected] ?? '').toString();
+      final rawSelected = (dataMap[node.selected] ?? '').toString();
       final selected = options.any((option) => option.value == rawSelected)
           ? rawSelected
           : options.isEmpty
@@ -2291,7 +2573,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
                 for (final entry in node.seed.entries)
                   entry.key: (row != null && row[entry.value] != null)
                       ? row[entry.value]
-                      : widget.data[entry.value],
+                      : dataMap[entry.value],
               };
               seeded(node.action, seedValues);
             }
@@ -2302,7 +2584,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
         borderRadius: BorderRadius.circular(node.radius),
         onTap: onTap,
         child: _gapColumn([
-          for (final child in node.children) _build(child, row),
+          for (final child in node.children) _build(child, row, dataMap),
         ], 0),
       );
     }
@@ -2346,7 +2628,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
                 for (final entry in node.seed.entries)
                   entry.key: (row != null && row[entry.value] != null)
                       ? row[entry.value]
-                      : widget.data[entry.value],
+                      : dataMap[entry.value],
               };
               seeded(node.action, seedValues);
             }
@@ -3236,6 +3518,7 @@ class _V2DialogHost extends StatefulWidget {
     required this.extraSeed,
     required this.resolveText,
     required this.buildNode,
+    this.onResultVisibilityChanged,
     this.onAction,
     this.onSeededAction,
     this.onSeededActionChecked,
@@ -3245,6 +3528,7 @@ class _V2DialogHost extends StatefulWidget {
   final Map<String, Object?> extraSeed;
   final String Function(ValueRef ref) resolveText;
   final Widget Function(ViewNode node, Map<String, Object?>? row) buildNode;
+  final void Function(bool visible)? onResultVisibilityChanged;
   final void Function(String action)? onAction;
   final Future<void> Function(String action, Map<String, Object?> seed)?
   onSeededAction;
@@ -3285,6 +3569,7 @@ class _V2DialogHostState extends State<_V2DialogHost> {
       Navigator.of(context).pop();
       return;
     }
+    widget.onResultVisibilityChanged?.call(false);
     final fieldError = _validateFields();
     if (fieldError != null) {
       setState(() => _fieldError = fieldError);
@@ -3313,6 +3598,22 @@ class _V2DialogHostState extends State<_V2DialogHost> {
           )?.showSnackBar(SnackBar(content: Text(spec.successMessage!)));
         }
         Navigator.of(context).pop();
+        return;
+      }
+      if (mounted) {
+        if (ok) {
+          widget.onResultVisibilityChanged?.call(true);
+        } else {
+          final fallback = _firstRangeOrFieldError();
+          setState(() => _fieldError ??= fallback);
+        }
+      }
+    } catch (error) {
+      if (mounted) {
+        widget.onResultVisibilityChanged?.call(false);
+        setState(() {
+          _fieldError = _firstFieldError() ?? '操作失败，请检查输入后重试';
+        });
       }
     } finally {
       if (mounted) {
@@ -3323,9 +3624,54 @@ class _V2DialogHostState extends State<_V2DialogHost> {
     }
   }
 
+  String? _firstFieldError() {
+    for (final field in widget.spec.fields) {
+      if (field.errorText != null) return field.errorText;
+    }
+    return null;
+  }
+
+  String? _firstRangeOrFieldError() {
+    final fieldError = _firstFieldError();
+    if (fieldError != null) return fieldError;
+    for (final field in widget.spec.fields) {
+      if (field.rangeErrorText != null) return field.rangeErrorText;
+    }
+    return null;
+  }
+
   String? _validateFields() {
     for (final field in widget.spec.fields) {
       final value = _controllers[field.name]?.text.trim() ?? '';
+      if (field.keyboard == 'number' || field.keyboard == 'decimal') {
+        final enabled =
+            field.errorText != null ||
+            field.rangeErrorText != null ||
+            field.min != null ||
+            field.max != null;
+        if (enabled) {
+          final pattern = field.keyboard == 'number'
+              ? RegExp(r'^[+-]?\d+$')
+              : RegExp(r'^[+-]?(\d+(\.\d*)?|\.\d+)$');
+          final number = pattern.hasMatch(value)
+              ? double.tryParse(value)
+              : null;
+          if (number == null || !number.isFinite) {
+            return field.errorText ?? '请输入有效数字';
+          }
+          final min = _resolveNumber(field.min);
+          final max = _resolveNumber(field.max);
+          final belowMin =
+              min != null &&
+              (field.exclusiveMin ? number <= min : number < min);
+          final aboveMax = max != null && number > max;
+          if ((min != null && max != null && min > max) ||
+              belowMin ||
+              aboveMax) {
+            return field.rangeErrorText ?? field.errorText ?? '数值超出允许范围';
+          }
+        }
+      }
       if (field.keyboard == 'date') {
         final date = _parseIsoDate(value);
         if (date == null) return '请选择有效日期';
@@ -3345,6 +3691,13 @@ class _V2DialogHostState extends State<_V2DialogHost> {
 
   DateTime? _resolveDate(ValueRef? ref) =>
       ref == null ? null : _parseIsoDate(widget.resolveText(ref));
+
+  double? _resolveNumber(ValueRef? ref) {
+    if (ref == null) return null;
+    final parsed = double.tryParse(widget.resolveText(ref).trim());
+    if (parsed == null || !parsed.isFinite) return null;
+    return parsed;
+  }
 
   DateTime? _parseIsoDate(String raw) {
     final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(raw);
@@ -3456,9 +3809,7 @@ class _V2DialogHostState extends State<_V2DialogHost> {
                         _ => null,
                       },
                       onChanged: (_) {
-                        if (_fieldError != null) {
-                          setState(() => _fieldError = null);
-                        }
+                        setState(() => _fieldError = null);
                       },
                       keyboardType: switch (field.keyboard) {
                         'number' => TextInputType.number,

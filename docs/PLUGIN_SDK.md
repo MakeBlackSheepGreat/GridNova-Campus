@@ -265,6 +265,14 @@ dart run tool/plugin_sdk.dart help
 - `legacy.notes`：机器可读说明码。`legacy.session.not_restorable` 表示旧 Cookie 没有服务端明确有效期，无法转成宿主持久会话（见 [DATA_COMPATIBILITY.md](DATA_COMPATIBILITY.md) D-32 规则），需要重新登录；`legacy.plan.not_adopted` 表示保险库尚无插件写入的 `planCourses`，旧方案仍以 `pdfPlan` 原样保存，插件可自行决定展示或采用。
 - 宿主不把旧 `pdfPlan` 自动写入 `planCourses`：旧数据没有可核对的状态、学年与绩点字段，自动写入会让 `hasPlan`/已修学分显示为无依据的数值，并与插件后续同步产生的带来源记录并存重复。采用动作由插件按其来源规则发起，写回走既有 `data.write` 事务。
 
+### data.read 学位课最小投影与成绩课程号（2026-12-26，C-41 数据面）
+
+- `grades[]` 新增 `courseCode`（可为 `null`），其余字段与顺序不变，供插件做「代码优先、名称回退」的匹配，不需要再自行解析备注或课程名。
+- 新增 `planDegreeCourseCount` 与 `planDegreeCourses`：从当前保险库**已存在**的旧培养方案里挑出 `isDegree == true` 的课程，只输出 `{courseCode, courseName}` 两个字段（去首尾空白；没有课程号写 `""`），按「课程号 + 课程名」去重，最多 2000 条；没有旧方案、没有学位课标记或课程名为空时跳过。空库下为 `0` 与 `[]`。
+- 边界：不新增权限、不新增存储、不跨会话缓存；快照仍只对声明 `data.read` 的插件开放，构建时一次性生成，只读，不写保险库或插件状态。学分、学时、学期、备注、成绩等字段不进入该数组，避免扩大可识别信息面。
+- 典型接线（`.47`）：`planDegreeCourses` 直接作为 `degree_match.degreeCourses`，`grades` 已带 `courseCode`，两边默认字段名都是 `courseName`/`courseCode`，不需要额外 `nameField`/`codeField`。
+- 回归：`test/plugin_data_snapshot_test.dart` 新增 4 条（空快照含 `planDegreeCourseCount/planDegreeCourses`、空旧库、最小字段与去空白、无课程号/重复/空名、2000 条上限）。
+
 ### v2 when/routes 回归测试（2026-12-23）
 
 - 新增 test/declarative_when_route_test.dart：验证 segmented 选中下标驱动 when 子树真实切换成绩/考试视图；验证 routes 可解析动作到目标页面且与 actions flow 映射保持独立。
@@ -506,7 +514,7 @@ dart run tool/plugin_sdk.dart help
 - 该常量已是以下入口的默认值，不再各自硬编码 `1.0.0`：`ExternalPlugin.fromJson`/`loadDirectory`、`PluginPackage.fromDirectory`/`fromSources`/`fromArtifactJson`/`toExternalPlugin`、`PluginMarketplace`、`PluginStoreService`（`AppState` 未显式传值时即采用）。因此商店安装、离线 zip 导入、SDK 制品解析与运行时加载使用同一判定基准。
 - `1.1.0` 覆盖本轮新增能力：`when.varNotEquals` 条件取反、`parse_table_grid` 表格网格解析、`pdf_text` PDF 文本抽取（另见对应小节）。
 - 兼容性：既有插件声明的 `>=1.0.0 <2.0.0` 在 `1.1.0` 下继续满足，安装与运行行为不变；依赖新能力的插件应把下限写成 `>=1.1.0`。把上限写死为 `<1.1.0` 的插件会被判 `MANIFEST_HOST_INCOMPATIBLE`，错误消息带实际宿主版本，便于定位。
-- 制品路径修正：`PluginPackage.fromArtifactJson` 之前固定按 `1.0.0` 校验，导致声明 `>=1.1.0` 的规范制品在解析阶段就被拒绝；现在与其余入口共用常量，`1.1.0` 制品可离线导入，声明更高下限（例如 `>=1.3.0`）的制品仍会被拒绝。
+- 制品路径修正：`PluginPackage.fromArtifactJson` 之前固定按 `1.0.0` 校验，导致声明 `>=1.1.0` 的规范制品在解析阶段就被拒绝；现在与其余入口共用常量，`1.1.0` 制品可离线导入，声明更高下限（例如 `>=1.5.0`）的制品仍会被拒绝。
 - 测试：`test/host_protocol_version_test.dart` 5 条（常量与两处默认值、原始包兼容与 `1.1.0` 接受、显式旧版本仍按旧版本判定、制品解析按 `1.1.0` 校验且不放行更高下限、包解析为运行时对象沿用默认版本）；插件商店/市场/离线包/SDK/Agent 安装/运行时探针 7 个测试文件共 44 条通过。
 
 ### flow v2 `parse_table_grid` 表格网格解析（2026-12-26，D-38）
@@ -630,6 +638,71 @@ dart run tool/plugin_sdk.dart help
 - **宿主协议**：这三项随 `1.3.0` 提供（`lib/plugins/runtime/host_version.dart`）。依赖它们的插件把 `hostRange` 写成 `>=1.3.0 <2.0.0`；只用 1.2.0 及更早能力的插件不受影响。
 - **回归**：`test/list_scope_runtime_test.dart` 16 条，覆盖 E-34 升序与 null 落位、G-58 倒序与缺失落位、数字/多键/稳定性与源变量不变、`sort_list` 运行期与解析期错误、`fallback_value` 四种回退路径、`inVar` 与 `inFieldVar` 成员过滤、E-37 的 21 天窗口（含边界、开区间、null 与窗外排除）与 `append_list.uniqueBy` 合并、成员/窗口互斥校验，以及 `count_list.saveNonEmptyAs` 空态布尔。
 
+### 成绩分析补全与培养方案匹配：`grade_analysis` 新输出、`plan_lookup`、`degree_match`（2026-12-26，协议 1.4.0）
+
+- **背景**：矩阵 `G-26`（最近两学期对比）、`G-27`/`G-29`~`G-31`（计算口径说明）、`C-41`（学位课匹配）、`C-42`（专业选方案）长期停在「缺失」，原因是宿主只输出整表 `trend`，没有「取尾两项」「逐课口径」与跨列表匹配能力，插件又不能在流程里安全切片或做代码/名称双键匹配。本轮只扩展现有指标算子并新增两个纯匹配算子，不引入脚本、表达式或校本词表。
+- **`grade_stats` 新增输出 `saveRequiredCreditAs`**：必修样本学分（`courseType + nature` 含「必修」、学分 > 0、有效绩点 > 0 的学分之和），与 `requiredGpa` 同口径。`v5.1.1` 成绩页用 `stats.requiredCredit > 0` 决定是否显示「必修绩点」，插件据此表达「没有必修」与「必修绩点为 0」的区别。
+- **`grade_analysis` 新增输出**（都向后兼容，不声明即不写变量）：
+  - `saveRecentComparisonAs`：`Map|null`。`trend` 不足两项时为 `null`。字段：`fromSemesterId`、`toSemesterId`、`fromGpa`、`toGpa`、`fromGpaText`、`toGpaText`、`fromWeightedAverage`、`toWeightedAverage`、`fromWeightedAverageText`、`toWeightedAverageText`，以及拼好的两行文案 `gpaLine`（如 `2025-2026-2  3.06 → 2026-2027-1  2.88`，学期与绩点之间两个空格）与 `weightedLine`（如 `加权均分 80.6 → 80.1`）。取值为 `trend` 尾两项，顺序与 `trend` 一致（`semesterId` 升序），对应 `G-26`。
+  - `saveHasRecentComparisonAs`：布尔，给 `when` 直接判空，避免对 `null` 变量做比较。
+  - `saveRecentGpaLineAs` / `saveRecentWeightedLineAs`：两个**无条件标量字符串**，无对比时为 `""`，有对比时分别等于 `gpaLine` 与 `weightedLine`。视图模板只支持一级 `{{变量}}`，绑定这两个变量即可，不需要点路径，也不会因 `recentComparison` 为 `null` 中断 `extract`。
+  - `emit` 仍拒绝 `null` 值：不要把可能为 `null` 的 `recentComparison` 直接 `emit`，用 `recentGpaLine`/`recentWeightedLine` 或 `hasRecentComparison`；`grade_analysis` 本身允许把 `null` 写进变量，不会再抛空值检查错误。
+  - `saveExplanationsAs`：数组，按输入顺序取前 5 条（对齐 `v5.1.1` `filteredGrades.take(5)`）。每项 `{courseName, credit, included, weight, explanation}`；`weight` 为「有效绩点 × 学分」，未计入时为 `null`。`explanation` 逐字为：`学分为零或缺失，不计入学分加权统计`、`成绩为文字状态，且没有教务绩点，不计入数值绩点`、`采用教务系统提供的原始绩点；按 3.0 学分加权`、`成绩低于 60，按学校五分制公式计为 0；按 4.0 学分加权`、`按学校五分制公式“成绩 / 10 - 5”换算；按 3.5 学分加权`（学分按 Dart double 文本，整数保留 `.0`），对应 `G-27`、`G-29`~`G-31`。
+- **`plan_lookup`（新）**：按专业名从方案列表选一份方案（`C-42`）。
+  ```json
+  {"id":"pl","op":"plan_lookup","major":"planMajorText","plans":"planCandidates",
+   "majorField":"major","coursesField":"degreeCourses",
+   "savePlanAs":"matchedPlan","savePlanIndexAs":"matchedPlanIndex",
+   "savePlanMajorAs":"matchedPlanMajor","saveHasPlanAs":"hasMatchedPlan",
+   "saveCoursesAs":"matchedDegreeCourses"}
+  ```
+  - 规则同 `v5.1.1` `DegreeCourseCatalog.planFor`：专业名与方案名都去掉全部空白（含全角空格）后比较；先精确相等，再双向包含，取命中名称最长者，同长保留先出现的方案；`major` 为 `null` 或空白、方案专业名为空都不命中。
+  - 输出：`plan`（`Map|null`）、`planIndex`（`int`，未命中 `-1`）、`planMajor`（`String`，未命中 `""`）、`hasPlan`（`bool`）、`courses`（命中方案的 `coursesField` 列表，字段缺失为 `[]`）。至少声明一个 `save*As`。
+  - 边界：`plans` 最多 200 项，每项必须是对象；`courses` 最多 2000 项且每项必须是对象；`major` 不是文本/`null` 时运行期 `FLOW_INPUT_INVALID`。
+- **`degree_match`（新）**：跨列表标记学位课（`C-41`）。
+  ```json
+  {"id":"dm","op":"degree_match","courses":"gradeRows","degreeCourses":"planDegreeCourses",
+   "nameField":"courseName","codeField":"courseCode",
+   "saveRowsAs":"degreeRows","saveDegreeCountAs":"degreeCount"}
+  ```
+  - 规则同 `v5.1.1` `isDegreeCourseCatalog`：双方课程代码都非空时只比代码，不等即跳过该条、不回退名称；否则比去空白后的名称；课程名归一化后为空、或学位课清单为空都返回 `false`。命中索引在建表时一次构建（代码集合、无代码名称集合、全部名称集合），批量标记为 O(行数 + 学位课数)，不会逐行重复归一化。
+  - 输出：`rows` 为原行追加 `isDegree` 布尔，顺序与字段不变；`degreeCount` 为命中数。至少声明一个 `save*As`。
+  - 边界：`courses` 最多 5000 行、`degreeCourses` 最多 2000 行，均为对象数组；`nameField`/`codeField` 必须是 1..64 位标识符。
+- **示例接线（可选）**：`plan_lookup`（`major` 取学籍专业名，`plans` 取候选方案数组）→ `matchedDegreeCourses` 直接作为 `degree_match.degreeCourses` → `courses` 取成绩行或培养方案行 → `degreeRows` 交给 `map_records`/`filter_list` 或直接绑定视图。`.47` 实际直接使用快照 `planDegreeCourses` 作为 `degree_match.degreeCourses`，不依赖 `plan_lookup`；本段仅作可选示例。两个算子都不发网络、不写存储、不读本地文件，trace 只记步骤与行数。
+- **错误码**：解析期 `FLOW_INVALID`（未知键、字段名非法、没有任何 `save*As`）；运行期 `FLOW_VARIABLE_MISSING`（输入变量不存在）、`FLOW_INPUT_INVALID`（输入不是数组、行不是对象、行数超限、专业名不是标量、方案课程字段不是数组）。
+- **宿主协议**：以上能力随 `1.4.0` 提供（`lib/plugins/runtime/host_version.dart`）。依赖它们的插件把 `hostRange` 写成 `>=1.4.0 <2.0.0`；只用 1.3.0 及更早能力的插件（含商店已安装版本）不受影响，声明 `>=1.5.0` 仍会被判 `MANIFEST_HOST_INCOMPATIBLE`。
+- **回归**：`test/grade_metrics_test.dart` 新增 4 条（`recentComparison` 两学期与单学期空态、`explanations` 四类文案与前 5 条截断、`requiredCredit` 与「没有必修」区别、`grade_analysis` 新输出经 `runFlow` 直接 emit）；`test/degree_metrics_test.dart` 新增 13 条（归一化、代码优先与名称回退、空清单/空名称、批量标记不改源行、精确/包含/最长/同长/空专业、`plan_lookup` 与 `degree_match` 全链路、未命中空输出、3 组运行期错误、3 组解析期错误）；`test/host_protocol_version_test.dart` 5 条按 `1.4.0` 基准更新。
+
+- **`plan_lookup` 收紧（同 1.4.0，未发布）**：`major` 只接受文本或 `null`；数字、布尔、对象、数组一律 `FLOW_INPUT_INVALID`（此前非 Map/List 会被 `toString` 放过，把 `123` 当成专业名）。`null` 与空白仍按「未命中」处理（`index=-1`、`courses=[]`）。
+- **`limit_list`（新，1.4.0）**：
+  ```json
+  {"id":"l","op":"limit_list","input":"sorted","max":8,"saveAs":"limited"}
+  ```
+  `input` 必须是数组，`max` 取 1..500；按输入顺序保留前 `max` 项，超限静默截断，不报错、不改元素。用于 `L-15` 放假最多 8 条、`L-18` 日程最多 10 条。错误：变量缺失 `FLOW_VARIABLE_MISSING`、非数组 `FLOW_INPUT_INVALID`、`max` 越界解析期 `FLOW_INVALID`。
+- **`group_rows`（新，1.4.0）**：
+  ```json
+  {"id":"g","op":"group_rows","input":"planPdfCourses",
+   "keyFields":["semester","courseCode","courseName"],"nameField":"courseName",
+   "ignoreWhitespace":true,"countAs":"rawCount",
+   "sumFields":{"credit":"creditSum","hours":"hoursSum"},
+   "firstRowAs":"row","saveAs":"mergedCourses"}
+  ```
+  - `keyFields` 1..3 项、不可重复；`ignoreWhitespace` 为真时对 `nameField` 字段做「去全部空白（含 U+3000）」再比较，未声明 `nameField` 时对所有键字段生效；`unifyHyphens` 为真时把 `—`/`–`/`－` 统一成 `-`（同样只作用于 `nameField`）；空键段直接忽略。
+  - 输出每组一行：`{row: 组内首行原字段, count: N, <keyFields 顶层标量>, <sumFields 目标名>: 数值}`；`countAs`/`firstRowAs` 可改输出键名，三者不得重名；键字段的顶层标量方便视图一级 `{{semester}}` 绑定；顺序按首次出现，求和对非数值按 0。
+  - C-38 接线：`keyFields` 用 `["semester","courseCode","courseName"]`，视图按 `semester` 走 `groupedCollection`（`sumField:"credit"` 出「N 条 · X 学分」），组内 `count>1` 绑「待核对」、`rowCount` 即「原表 N 条」，学分文本用 `format_number`。
+  - 错误：解析期 `keyFields` 空/重复/非法、输出键重名、`sumFields` 非法 → `FLOW_INVALID`；运行期非数组或行不是对象 → `FLOW_INPUT_INVALID`。
+- **`format_number`（新，1.4.0）**：
+  ```json
+  {"id":"f","op":"format_number","input":"credit","decimals":2,"trimZeros":true,"nullText":"—","saveAs":"creditText"}
+  ```
+  `decimals` 0..4（默认 2），`trimZeros` 默认真（去掉小数尾零与孤立小数点），null 或非数字文本输出 `nullText`（默认 `—`，≤16 字符）。C-37「最多 2 位小数、去尾零、缺省 —」直接用它。
+- **快照新增 `planCourseRows`（1.4.0，C-39 数据面）**：只读最小投影，每行 `{courseCode, courseName, credit, semester, hours, isDegree}`，来自当前保险库**已存在**的旧培养方案；空课程名跳过、保留原始重复行（供 `group_rows` 统计原表条数）、最多 2000 行，空库为 `[]`；另有 `planCourseRowCount`。
+- **快照 `planRequirements[]` 增补（1.4.0，C-10）**：在原字段上追加 `status`（`satisfied`/`unverified`/`progress`）与 `earnedCreditText`/`requiredCreditText`（1 位小数，缺失为 `""`），插件按 v5.1.1 三态文案渲染，不需要在宿主里写学校规则。另新增 `planRequirementActiveCount` 与 `planRequirementsActive`（只保留 `requiredCredit > 0` 的节点，顺序与字段同 `planRequirements`），用于「全为 0 时整卡不渲染」的边界，原 `planRequirements` 保持不过滤。
+- **`legacy.plan` 已有字段（C-35/C-36）**：`issue`、`fetchedAt`（ISO 8601 文本）、`college`、`major`、`version`、`totalCredits`。`issue` 只在旧方案存在可识别课程键时随方案出现；旧数据既没有可识别键、又没有 `sources`/`campus` 时，`legacy` 键整体不出现。
+- **快照顶层扁平方案字段（1.4.0，供视图一级绑定）**：`planMajorText`、`planCollegeText`、`planVersionText`、`planIssueText` 均为 `String`（无值时空串）；`planFetchedAtText` 为本地时间 `yyyy-MM-dd HH:mm`，无缓存时间时为 `已缓存`；`planTotalCredits` 为 `num|null`（旧方案原文总学分），`planTotalCreditsText` 为最多 2 位小数、去尾零的文本，缺失为 `—`。这些字段与 `legacy.plan` 同源，视图不必再做嵌套 `extract`；快照在每次流程执行后重新合并进页面数据，流程 `outputs` 只覆盖同名键。
+- **`.48` 接线顺序**：`data.read.planCourseRows` → `group_rows`（含 semester 键）→ 视图 `groupedCollection` 按学期分块 + `format_number` 出学分文本；`data.read.planDegreeCourses` → `degree_match.degreeCourses`。全部只读、无新增权限、无新增存储；旧数据不改写。
+- **回归（本轮新增）**：`test/row_metrics_test.dart` 10 条（`limit_list` 截断/不足/错误、`group_rows` 去空白合并与原字段/求和/关闭归一化/解析期拒绝、`format_number` 五种取值与越界）；`test/degree_metrics_test.dart` 增补 `major` 为数字/布尔/对象/数组时 `FLOW_INPUT_INVALID`、`null` 未命中；`test/plugin_data_snapshot_test.dart` 增补 `planCourseRows` 空快照、最小字段与重复行保留、2000 行上限。
+
 ### 附件链接发现：`extract_links` 解包与 PDF 信号过滤（2026-12-26）
 
 - **新增可选参数**（均不影响既有流程与输出形状）：
@@ -664,3 +737,40 @@ dart run tool/plugin_sdk.dart help
 - 新增可选字段 `urlVar`：`{"id":"bytes","op":"request","method":"GET","urlVar":"planPdfUrl","headers":{"Accept":"application/pdf"},"responseType":"base64","saveAs":"planPdfBase64"}`。运行时从变量取完整 URL，只 trim，不做插值编码；变量缺失或不是文本报 `FLOW_VARIABLE_MISSING`，空串报 `FLOW_REQUEST_INVALID`。`url` 与 `urlVar` 必须且只能提供一个，否则解析期 `FLOW_INVALID`。
 - 安全边界不变：目标仍经 `HostBroker` 的 `network.request` 权限与精确源校验，并受 16 次请求预算与 2 MiB 二进制上限约束；`urlVar` 只影响字符串来源，不跳过任何检查。
 - 回归：`test/plan_pdf_flow_recipe_test.dart` 的「培养方案 PDF 链路」用例覆盖 `extract_links → urlVar 请求 → pdf_text → emit` 全链路（合成 HTML + 现场生成的合成 PDF），并覆盖无候选链接、404、扫描版、损坏 PDF、2 MiB 超限五个失败分支。
+
+### 变量字面断言、映射默认值与筛选管线（2026-12-26，协议 1.5.0 / 1.5.1）
+
+- **`assert.containsVar` / `assert.notContainsVar`（1.5.0）**：用另一个变量的文本值做包含判定，供「PDF 文本含当前专业名 / 不含其他专业名」这类只有运行期才知道针值的场景使用。
+  ```json
+  {"id":"majorGuard","op":"assert","input":"planPdfText",
+   "containsVar":"planMajorText","message":"无法确认 PDF 与当前专业匹配"}
+  ```
+  - 参考变量缺失 → `FLOW_VARIABLE_MISSING`；参考值是空白串或非文本 → 视为「无法证明命中」：`containsVar` 失败、`notContainsVar` 通过。
+  - `input` 不是文本时 `containsVar` 失败、`notContainsVar` 通过（不做类型猜测）。
+  - `containsVar`/`notContainsVar` 可与 `contains`、`matches`、`equals` 等同时声明，全部按与关系求值；至少声明一种断言，否则解析期 `FLOW_INVALID`。
+  - 宿主只做字面包含：去空白、去括号、标题切分由插件在流程里先做，宿主不内置任何专业名或校本词表。
+  - 回归：`test/declarative_assert_contains_var_test.dart` 11 条，覆盖命中、未命中、参考变量缺失、空白参考值、非文本参考值、非文本输入、与 `contains` 并用、非法变量名，以及 `notContainsVar` 含/不含其他专业名两态。
+- **`map_records` 空串回退默认值（1.5.1 行为澄清）**：`path` 取到 `null` 时按既有规则用 `default`；若取到的是空白字符串、字段声明了 `default` 且 `type` 不是 `string`/`auto`，同样回退 `default`。`string` 字段保留空串本身（合法的空文本不被吞掉）。上游 `group_rows` 会把缺失键压成空串，这条规则让 `{path:"semester", type:"int", default:0}` 这类声明拿到 0 而不是 `FLOW_MAP_INVALID`；非空非法值仍然报错。
+  - 回归：`test/declarative_flow_v2_map_records_test.dart` 新增三行向量（`null`→default、`''`→default、`''` 的 string 字段保留）、非空非法整数仍 `FLOW_MAP_INVALID`。
+- **`filter_list.fields` + `optionalVars` + `trimVar`（1.5.1）**：成绩页筛选管线（G-44/G-46）需要「`courseType + nature` 拼接后包含」「筛选项为全部时条件不生效」与「关键词去掉首尾空白」，三项都做成通用参数。
+  ```json
+  {"id":"gradeType","op":"filter_list","input":"gradeRows",
+   "fields":["courseType","nature"],"containsVar":"gradeTypeToken",
+   "optionalVars":true,"saveAs":"gradeRowsByType"}
+  ```
+  - `fields`：1..8 个字段，与 `field` 互斥；多个字段时按声明顺序把非空值拼成一段文本，再交给 `contains`/`containsVar`/`matches`/`notEmpty` 等谓词。日期窗口（`afterVar`/`beforeVar`）只允许单字段。
+  - `optionalVars`：默认 `false`（保持旧行为）。为 `true` 时，`equalsVar`/`notEqualsVar`/`containsVar`/`inVar`/`inFieldVar` 的引用变量缺失、为 `null` 或纯空白，则该谓词跳过而不是把整行判为不匹配；用于「只看不及格」关闭、关键词为空、类型选「全部」这类中性态。
+  - `trimVar`：默认 `false`，只能与 `containsVar` 一起声明；为 `true` 时先把参考值 `trim()` 再做包含匹配，用于搜索框输入（对齐 v5.1.1 的 `query.trim()`）。
+  - 两个参数都只影响纯函数过滤，不产生网络/存储副作用；trace 仍只记步骤与条数。
+  - 回归：`test/list_scope_runtime_test.dart` 新增 7 条（拼接包含、体育按课程名包含、`optionalVars` 的缺失/null/空白三态与组合、`optionalVars=false` 旧行为、`trimVar` 去空白、`trimVar` 缺 `containsVar`、`field`/`fields` 互斥与日期窗口单字段校验）。
+- **`sort_list.keys.fieldVar` / `orderVar`（1.5.1）**：排序字段名与方向可以由变量给出，用于「用户选默认/学分/成绩/绩点」这类可变排序。
+  ```json
+  {"id":"sort","op":"sort_list","input":"rows",
+   "keys":[{"fieldVar":"sortField","orderVar":"sortOrder","kind":"number","missing":"last"}],
+   "saveAs":"sorted"}
+  ```
+  - `fieldVar` 与 `field` 互斥，`orderVar` 与 `order` 互斥，同时声明报 `FLOW_INVALID`。
+  - 运行期 `fieldVar` 变量缺失/空白 → 该排序键整体跳过（稳定排序保持原顺序），用于「默认排序」的中性态；`orderVar` 取 `desc` 为降序，其余按升序。
+  - 既有 `field`/`order` 写法行为不变。
+  - 回归：`test/list_scope_runtime_test.dart` 新增 3 条（变量给字段/方向、空变量保持原序、两对参数互斥）。
+- **成绩筛选的接线边界**：`failedGrades`、`gradesInScope`、`gradeFilteredCount`、`anScoped*` 由插件流程产出。`0.1.51` 把「不及格 → 类型 → 关键词 → 排序」整条管线放进 `setGradeFilters`：类型用两个互斥可选谓词表达 v5.1.1 的 `_matchType`（必修/限选/任选只拼 `courseType+nature`，体育只看 `courseName`），排序在分析之前、逐课口径取排序后前 5 条，列表统一绑 `gradeFilteredRows`。把开关/下拉/搜索框/排序的状态写回页面变量并触发该流程由页面编排负责，宿主不内置「不及格/必修/体育」等校本语义。

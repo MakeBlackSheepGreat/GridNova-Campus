@@ -4,6 +4,7 @@ library;
 import '../../data/legacy_vault_view.dart';
 import '../../data/models.dart';
 import '../../ui/state/app_state.dart';
+import 'row_metrics.dart';
 
 Map<String, Object?> buildPluginDataSnapshot(AppState state) {
   final legacy = LegacyVaultView.fromDocument(state.repository?.document);
@@ -17,7 +18,14 @@ Map<String, Object?> buildPluginDataSnapshot(AppState state) {
   final examDateById = {for (final exam in exams) exam.id: exam.examDate};
   final examIds = {for (final exam in exams) exam.id};
   final planRequirements = state.planRequirements;
+  final activePlanRequirements = [
+    for (final requirement in planRequirements)
+      if ((requirement.requiredCredit ?? 0) > 0) requirement,
+  ];
   final stats = state.cumulativeStats;
+  final planDegreeCourses = planDegreeCoursesFrom(legacy);
+  final planCourseRows = planCourseRowsFrom(legacy);
+  final plan = legacy.plan;
   var numericCount = 0;
   final buckets = [0, 0, 0, 0, 0];
   var requiredGpaWeighted = 0.0;
@@ -89,14 +97,12 @@ Map<String, Object?> buildPluginDataSnapshot(AppState state) {
     'semesters': [for (final s in semesters) _semester(s)],
     'planRequirementCount': planRequirements.length,
     'planRequirements': [
-      for (final requirement in planRequirements)
-        {
-          'id': requirement.id,
-          'name': requirement.name,
-          'requiredCredit': requirement.requiredCredit,
-          'earnedCredit': requirement.earnedCredit,
-          'passed': requirement.passed,
-        },
+      for (final requirement in planRequirements) _planRequirement(requirement),
+    ],
+    'planRequirementActiveCount': activePlanRequirements.length,
+    'planRequirementsActive': [
+      for (final requirement in activePlanRequirements)
+        _planRequirement(requirement),
     ],
     'grades': [for (final g in grades) _grade(g)],
     'exams': [for (final e in exams) _exam(e)],
@@ -113,15 +119,95 @@ Map<String, Object?> buildPluginDataSnapshot(AppState state) {
         ),
     ],
     'planCourses': [for (final c in planCourses) _planCourse(c)],
+    'planDegreeCourseCount': planDegreeCourses.length,
+    'planDegreeCourses': planDegreeCourses,
+    'planCourseRowCount': planCourseRows.length,
+    'planCourseRows': planCourseRows,
+    'planMajorText': plan?.major ?? '',
+    'planCollegeText': plan?.college ?? '',
+    'planVersionText': plan?.version ?? '',
+    'planIssueText': plan?.issue ?? '',
+    'planFetchedAtText': _planFetchedAtText(plan?.fetchedAt),
+    'planTotalCredits': plan?.totalCredits,
+    'planTotalCreditsText': formatNumberText(plan?.totalCredits, nullText: '—'),
     // 旧版保险库字段的只读兼容投影：只含脱敏元数据与中性课程字段，
     // 不含 Cookie、原始手机号、学号与姓名；插件可据此展示或自行采用。
     if (!legacy.isEmpty) 'legacy': legacy.toJson(),
   };
 }
 
+const int _maxPlanDegreeCourses = 2000;
+
+String _planFetchedAtText(DateTime? value) {
+  if (value == null) return '已缓存';
+  final local = value.toLocal();
+  String two(int part) => part.toString().padLeft(2, '0');
+  return '${local.year}-${two(local.month)}-${two(local.day)} '
+      '${two(local.hour)}:${two(local.minute)}';
+}
+
+Map<String, Object?> _planRequirement(PlanRequirement requirement) => {
+  'id': requirement.id,
+  'name': requirement.name,
+  'requiredCredit': requirement.requiredCredit,
+  'earnedCredit': requirement.earnedCredit,
+  'passed': requirement.passed,
+  'status': requirement.passed
+      ? 'satisfied'
+      : requirement.earnedCredit == null
+      ? 'unverified'
+      : 'progress',
+  'earnedCreditText': requirement.earnedCredit?.toStringAsFixed(1) ?? '',
+  'requiredCreditText': requirement.requiredCredit?.toStringAsFixed(1) ?? '',
+};
+
+const int _maxPlanCourseRows = 2000;
+
+List<Map<String, Object?>> planCourseRowsFrom(LegacyVaultView legacy) {
+  final courses = legacy.plan?.courses;
+  if (courses == null || courses.isEmpty) {
+    return const <Map<String, Object?>>[];
+  }
+  final rows = <Map<String, Object?>>[];
+  for (final course in courses) {
+    final name = course.name.trim();
+    if (name.isEmpty) continue;
+    rows.add({
+      'courseCode': (course.code ?? '').trim(),
+      'courseName': name,
+      'credit': course.credit,
+      'semester': course.semester,
+      'hours': course.hours,
+      'isDegree': course.isDegree == true,
+    });
+    if (rows.length >= _maxPlanCourseRows) break;
+  }
+  return rows;
+}
+
+List<Map<String, Object?>> planDegreeCoursesFrom(LegacyVaultView legacy) {
+  final courses = legacy.plan?.courses;
+  if (courses == null || courses.isEmpty) {
+    return const <Map<String, Object?>>[];
+  }
+  final seen = <String>{};
+  final rows = <Map<String, Object?>>[];
+  for (final course in courses) {
+    if (course.isDegree != true) continue;
+    final name = course.name.trim();
+    if (name.isEmpty) continue;
+    final code = (course.code ?? '').trim();
+    if (!seen.add('$code\u0000$name')) continue;
+    rows.add({'courseCode': code, 'courseName': name});
+    if (rows.length >= _maxPlanDegreeCourses) break;
+  }
+  return rows;
+}
+
 Map<String, Object?> _grade(GradeRecord g) => {
   'id': g.id,
   'courseName': g.courseName,
+  'courseCode': g.courseCode,
   'semesterId': g.semesterId,
   'score': g.score,
   'scoreText': g.scoreText,

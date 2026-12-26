@@ -563,4 +563,267 @@ void main() {
       );
     });
   });
+
+  group('filter_list fields/optionalVars', () {
+    const rows = [
+      {
+        'courseName': '高等数学',
+        'courseType': '必修',
+        'nature': '学科基础',
+        'passed': true,
+      },
+      {
+        'courseName': '体育（一）',
+        'courseType': '必修',
+        'nature': '通识',
+        'passed': false,
+      },
+      {
+        'courseName': '创新实践',
+        'courseType': '任选',
+        'nature': '素拓',
+        'passed': true,
+      },
+    ];
+
+    test('G-44：courseType+nature 拼接后包含匹配', () async {
+      final result = await _run(
+        [
+          {
+            'id': 'f',
+            'op': 'filter_list',
+            'input': 'rows',
+            'fields': ['courseType', 'nature'],
+            'contains': '学科',
+            'saveAs': 'kept',
+          },
+          {'id': 'out', 'op': 'emit', 'input': 'kept', 'saveAs': 'kept'},
+        ],
+        vars: {'rows': rows},
+      );
+      final kept = (result['kept'] as List).cast<Map>();
+      expect(kept.map((row) => row['courseName']), ['高等数学']);
+    });
+
+    test('G-44：体育按课程名包含匹配', () async {
+      final result = await _run(
+        [
+          {
+            'id': 'f',
+            'op': 'filter_list',
+            'input': 'rows',
+            'field': 'courseName',
+            'contains': '体育',
+            'saveAs': 'kept',
+          },
+          {'id': 'out', 'op': 'emit', 'input': 'kept', 'saveAs': 'kept'},
+        ],
+        vars: {'rows': rows},
+      );
+      expect((result['kept'] as List).length, 1);
+    });
+
+    test('optionalVars：条件变量缺失/null/空白时该谓词不生效', () async {
+      Future<List<Object?>> run(Object? type, Object? query) async {
+        final result = await _run(
+          [
+            {
+              'id': 'type',
+              'op': 'filter_list',
+              'input': 'rows',
+              'fields': ['courseType', 'nature'],
+              'containsVar': 'typeToken',
+              'optionalVars': true,
+              'saveAs': 'byType',
+            },
+            {
+              'id': 'query',
+              'op': 'filter_list',
+              'input': 'byType',
+              'field': 'courseName',
+              'containsVar': 'keyword',
+              'optionalVars': true,
+              'saveAs': 'byQuery',
+            },
+            {'id': 'out', 'op': 'emit', 'input': 'byQuery', 'saveAs': 'rows'},
+          ],
+          vars: {'rows': rows, 'typeToken': type, 'keyword': query},
+        );
+        return result['rows'] as List<Object?>;
+      }
+
+      expect((await run('', '')).length, 3);
+      expect((await run(null, null)).length, 3);
+      expect((await run('任选', '')).length, 1);
+      expect((await run('', '数学')).length, 1);
+      expect((await run('必修', '体育')).length, 1);
+    });
+
+    test('optionalVars=false 保持旧行为：变量缺失时过滤为空', () async {
+      final result = await _run(
+        [
+          {
+            'id': 'f',
+            'op': 'filter_list',
+            'input': 'rows',
+            'field': 'courseName',
+            'containsVar': 'keyword',
+            'saveAs': 'kept',
+          },
+          {'id': 'out', 'op': 'emit', 'input': 'kept', 'saveAs': 'kept'},
+        ],
+        vars: {'rows': rows},
+      );
+      expect(result['kept'], isEmpty);
+    });
+
+    test('trimVar：关键词首尾空白不影响包含匹配', () async {
+      final result = await _run(
+        [
+          {
+            'id': 'f',
+            'op': 'filter_list',
+            'input': 'rows',
+            'field': 'courseName',
+            'containsVar': 'keyword',
+            'trimVar': true,
+            'optionalVars': true,
+            'saveAs': 'kept',
+          },
+          {'id': 'out', 'op': 'emit', 'input': 'kept', 'saveAs': 'kept'},
+        ],
+        vars: {'rows': rows, 'keyword': '  数学  '},
+      );
+      expect((result['kept'] as List).length, 1);
+    });
+
+    test('field 与 fields 互斥、日期窗口只允许单字段', () {
+      expect(
+        () => _flow([
+          {
+            'id': 'f',
+            'op': 'filter_list',
+            'input': 'rows',
+            'field': 'courseName',
+            'trimVar': true,
+            'saveAs': 'kept',
+          },
+        ]),
+        throwsA(
+          isA<PluginFailure>().having((e) => e.code, 'code', 'FLOW_INVALID'),
+        ),
+      );
+      expect(
+        () => _flow([
+          {
+            'id': 'f',
+            'op': 'filter_list',
+            'input': 'rows',
+            'field': 'courseName',
+            'fields': ['courseType', 'nature'],
+            'contains': '必修',
+            'saveAs': 'kept',
+          },
+        ]),
+        throwsA(
+          isA<PluginFailure>().having((e) => e.code, 'code', 'FLOW_INVALID'),
+        ),
+      );
+      expect(
+        () => _flow([
+          {
+            'id': 'f',
+            'op': 'filter_list',
+            'input': 'rows',
+            'fields': ['courseType', 'nature'],
+            'afterVar': 'from',
+            'saveAs': 'kept',
+          },
+        ]),
+        throwsA(
+          isA<PluginFailure>().having((e) => e.code, 'code', 'FLOW_INVALID'),
+        ),
+      );
+    });
+  });
+
+  group('sort_list fieldVar/orderVar', () {
+    const rows = [
+      {'name': '甲', 'score': 60, 'credit': 3},
+      {'name': '乙', 'score': 90, 'credit': 1},
+      {'name': '丙', 'score': 75, 'credit': 2},
+    ];
+
+    Future<List<Object?>> sortWith(String? field, String? order) async {
+      final result = await _run(
+        [
+          {
+            'id': 'sorted',
+            'op': 'sort_list',
+            'input': 'rows',
+            'keys': [
+              {
+                'fieldVar': 'sortField',
+                'orderVar': 'sortOrder',
+                'kind': 'number',
+              },
+            ],
+            'saveAs': 'sorted',
+          },
+          {'id': 'out', 'op': 'emit', 'input': 'sorted', 'saveAs': 'rows'},
+        ],
+        vars: {'rows': rows, 'sortField': ?field, 'sortOrder': ?order},
+      );
+      return result['rows'] as List<Object?>;
+    }
+
+    test('字段名与方向由变量给出', () async {
+      final desc = (await sortWith('score', 'desc')).cast<Map>();
+      expect(desc.map((row) => row['name']), ['乙', '丙', '甲']);
+      final byCredit = (await sortWith('credit', 'asc')).cast<Map>();
+      expect(byCredit.map((row) => row['name']), ['乙', '丙', '甲']);
+    });
+
+    test('字段变量为空或缺失时保持原顺序（中性）', () async {
+      final empty = (await sortWith('', 'desc')).cast<Map>();
+      expect(empty.map((row) => row['name']), ['甲', '乙', '丙']);
+      final missing = (await sortWith(null, null)).cast<Map>();
+      expect(missing.map((row) => row['name']), ['甲', '乙', '丙']);
+    });
+
+    test('field 与 fieldVar、order 与 orderVar 不能同时声明', () {
+      expect(
+        () => _flow([
+          {
+            'id': 's',
+            'op': 'sort_list',
+            'input': 'rows',
+            'keys': [
+              {'field': 'score', 'fieldVar': 'sortField'},
+            ],
+            'saveAs': 'sorted',
+          },
+        ]),
+        throwsA(
+          isA<PluginFailure>().having((e) => e.code, 'code', 'FLOW_INVALID'),
+        ),
+      );
+      expect(
+        () => _flow([
+          {
+            'id': 's',
+            'op': 'sort_list',
+            'input': 'rows',
+            'keys': [
+              {'field': 'score', 'order': 'desc', 'orderVar': 'sortOrder'},
+            ],
+            'saveAs': 'sorted',
+          },
+        ]),
+        throwsA(
+          isA<PluginFailure>().having((e) => e.code, 'code', 'FLOW_INVALID'),
+        ),
+      );
+    });
+  });
 }

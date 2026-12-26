@@ -64,6 +64,8 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
   bool _busy = false;
   String? _error;
   PageDefinition? _page;
+  PageDefinition? _rootPage;
+  final List<PageDefinition> _history = <PageDefinition>[];
   ExternalPlugin? _plugin;
   Map<String, Object?> _data = const {};
   bool _authorized = true;
@@ -146,6 +148,8 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       setState(() {
         _plugin = plugin;
         _page = page;
+        _rootPage = page;
+        _history.clear();
         _data = baseData;
         _authorized = authorized;
         _loading = false;
@@ -354,7 +358,12 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         return false;
       }
       setState(() {
-        _page = target;
+        if (action == 'back') {
+          _page = _popPageStack() ?? target;
+        } else {
+          if (target.id != page.id) _history.add(page);
+          _page = target;
+        }
         _data = {..._data, ..._seedForPage(seed)};
       });
       outcome
@@ -1143,6 +1152,33 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     messenger.showSnackBar(SnackBar(content: Text(text)));
   }
 
+  PageDefinition? _popPageStack() {
+    final current = _page;
+    final plugin = _plugin;
+    if (current == null || plugin == null) return null;
+    if (_history.isNotEmpty) {
+      return _history.removeLast();
+    }
+    final declaredBack = current.routes['back'];
+    if (declaredBack != null && current.id != _rootPage?.id) {
+      final target = plugin.views.page(declaredBack);
+      if (target != null && target.id != current.id) {
+        return target;
+      }
+    }
+    return null;
+  }
+
+  bool _handleInternalSystemBack() {
+    final target = _popPageStack();
+    if (target == null) return false;
+    setState(() {
+      _page = target;
+      _data = {..._data};
+    });
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) {
     final page = _page;
@@ -1160,52 +1196,72 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         ),
       );
     }
-    return Stack(
-      children: [
-        DeclarativePage(
-          definition: page,
-          data: _data,
-          onActionWithSource: _runAction,
-          onSeededAction: _runActionWithSeed,
-          onSeededActionChecked: _runActionWithSeedChecked,
-          onBeforeAction: _preflightAction,
-        ),
-        if (_busy)
-          const Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: LinearProgressIndicator(minHeight: 2),
+    final tickerEnabled = TickerMode.valuesOf(context).enabled;
+    final route = ModalRoute.of(context);
+    final isRouteCurrent = route?.isCurrent ?? true;
+    final canInterceptBack =
+        tickerEnabled &&
+        isRouteCurrent &&
+        (_history.isNotEmpty ||
+            (page.routes['back'] != null && page.id != _rootPage?.id));
+    return PopScope<void>(
+      canPop: !canInterceptBack,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop || !mounted) return;
+        final currentRoute = ModalRoute.of(context);
+        if (!TickerMode.valuesOf(context).enabled ||
+            (currentRoute != null && !currentRoute.isCurrent)) {
+          return;
+        }
+        _handleInternalSystemBack();
+      },
+      child: Stack(
+        children: [
+          DeclarativePage(
+            definition: page,
+            data: _data,
+            onActionWithSource: _runAction,
+            onSeededAction: _runActionWithSeed,
+            onSeededActionChecked: _runActionWithSeedChecked,
+            onBeforeAction: _preflightAction,
           ),
-        if (!_authorized && _plugin!.manifest.permissions.isNotEmpty)
-          Positioned(
-            left: 12,
-            right: 12,
-            bottom: 12,
-            child: SafeArea(
-              top: false,
-              child: Card(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.info_outline_rounded, size: 18),
-                      const SizedBox(width: 10),
-                      const Expanded(
-                        child: Text('该插件尚未获得本机运行授权，请前往插件管理页启用后使用。'),
-                      ),
-                      TextButton(
-                        onPressed: _openPluginManager,
-                        child: const Text('去插件管理启用'),
-                      ),
-                    ],
+          if (_busy)
+            const Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: LinearProgressIndicator(minHeight: 2),
+            ),
+          if (!_authorized && _plugin!.manifest.permissions.isNotEmpty)
+            Positioned(
+              left: 12,
+              right: 12,
+              bottom: 12,
+              child: SafeArea(
+                top: false,
+                child: Card(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.info_outline_rounded, size: 18),
+                        const SizedBox(width: 10),
+                        const Expanded(
+                          child: Text('该插件尚未获得本机运行授权，请前往插件管理页启用后使用。'),
+                        ),
+                        TextButton(
+                          onPressed: _openPluginManager,
+                          child: const Text('去插件管理启用'),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

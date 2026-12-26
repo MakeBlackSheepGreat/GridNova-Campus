@@ -726,6 +726,7 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'saveWeightedAverageTextAs',
         'saveRequiredGpaAs',
         'saveRequiredGpaTextAs',
+        'saveRequiredCreditAs',
         'saveTotalCreditAs',
         'saveTotalCreditTextAs',
         'saveEarnedCreditAs',
@@ -743,6 +744,7 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'weightedAverageText': 'saveWeightedAverageTextAs',
         'requiredGpa': 'saveRequiredGpaAs',
         'requiredGpaText': 'saveRequiredGpaTextAs',
+        'requiredCredit': 'saveRequiredCreditAs',
         'totalCredit': 'saveTotalCreditAs',
         'totalCreditText': 'saveTotalCreditTextAs',
         'earnedCredit': 'saveEarnedCreditAs',
@@ -782,6 +784,11 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'saveNonNumericAs',
         'saveTrendAs',
         'saveTrendCountAs',
+        'saveRecentComparisonAs',
+        'saveHasRecentComparisonAs',
+        'saveRecentGpaLineAs',
+        'saveRecentWeightedLineAs',
+        'saveExplanationsAs',
       }, 'grade_analysis');
       const analysisKeys = {
         'bucket90': 'saveBucket90As',
@@ -792,6 +799,11 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'nonNumeric': 'saveNonNumericAs',
         'trend': 'saveTrendAs',
         'trendCount': 'saveTrendCountAs',
+        'recentComparison': 'saveRecentComparisonAs',
+        'hasRecentComparison': 'saveHasRecentComparisonAs',
+        'recentGpaLine': 'saveRecentGpaLineAs',
+        'recentWeightedLine': 'saveRecentWeightedLineAs',
+        'explanations': 'saveExplanationsAs',
       };
       final analysisSaves = <String, String>{
         for (final entry in analysisKeys.entries)
@@ -961,6 +973,7 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'op',
         'input',
         'field',
+        'fields',
         'equals',
         'equalsVar',
         'contains',
@@ -975,12 +988,47 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'afterVar',
         'beforeVar',
         'inclusive',
+        'optionalVars',
+        'trimVar',
         'saveAs',
       }, 'filter_list');
       final rawField = json['field'];
-      if (rawField is! String ||
-          !RegExp(r'^[a-zA-Z][a-zA-Z0-9_]{0,31}$').hasMatch(rawField)) {
+      final rawFields = json['fields'];
+      final fieldPattern = RegExp(r'^[a-zA-Z][a-zA-Z0-9_]{0,31}$');
+      if (rawFields != null) {
+        if (rawField != null) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'filter_list.field 与 fields 只能声明一个',
+          );
+        }
+        if (rawFields is! List ||
+            rawFields.isEmpty ||
+            rawFields.length > 8 ||
+            rawFields.any(
+              (item) => item is! String || !fieldPattern.hasMatch(item),
+            )) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'filter_list.fields 须为 1..8 个字段名',
+          );
+        }
+      } else if (rawField is! String || !fieldPattern.hasMatch(rawField)) {
         throw const PluginFailure('FLOW_INVALID', 'filter_list.field 无效');
+      }
+      final fields = rawFields == null
+          ? <String>[rawField as String]
+          : (rawFields as List).cast<String>();
+      final optionalVars = json['optionalVars'];
+      if (optionalVars != null && optionalVars is! bool) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'filter_list.optionalVars 须为布尔值',
+        );
+      }
+      final trimVar = json['trimVar'];
+      if (trimVar != null && trimVar is! bool) {
+        throw const PluginFailure('FLOW_INVALID', 'filter_list.trimVar 须为布尔值');
       }
       final equals = json['equals'];
       final equalsVar = json['equalsVar'] == null
@@ -990,6 +1038,12 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
       final containsVar = json['containsVar'] == null
           ? null
           : _variableName(json, 'containsVar', 'filter_list');
+      if (trimVar == true && containsVar == null) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'filter_list.trimVar 须与 containsVar 一起声明',
+        );
+      }
       final notEquals = json['notEquals'];
       final notEqualsVar = json['notEqualsVar'] == null
           ? null
@@ -1045,6 +1099,9 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
           'FLOW_INVALID',
           'filter_list 的日期窗口与成员过滤不能同时声明',
         );
+      }
+      if ((afterVar != null || beforeVar != null) && fields.length > 1) {
+        throw const PluginFailure('FLOW_INVALID', 'filter_list 的日期窗口只支持单字段');
       }
       if (equals == null &&
           equalsVar == null &&
@@ -1107,7 +1164,7 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
       return _FilterListStep(
         id,
         _variableName(json, 'input', 'filter_list'),
-        rawField,
+        fields.first,
         equals,
         equalsVar,
         contains as String?,
@@ -1123,6 +1180,9 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         afterVar: afterVar,
         beforeVar: beforeVar,
         inclusive: inclusive,
+        fields: fields.length > 1 ? List.unmodifiable(fields) : null,
+        optionalVars: optionalVars == true,
+        trimVar: trimVar == true,
       );
     case 'count_list':
       _flowKeys(json, const {
@@ -1150,6 +1210,255 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         saveAs: saveAs,
         saveNonEmptyAs: saveNonEmptyAs,
       );
+    case 'plan_lookup':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'major',
+        'plans',
+        'majorField',
+        'coursesField',
+        'savePlanAs',
+        'savePlanIndexAs',
+        'savePlanMajorAs',
+        'saveHasPlanAs',
+        'saveCoursesAs',
+      }, 'plan_lookup');
+      final planSaves = <String, String>{
+        for (final entry in const {
+          'savePlanAs': 'plan',
+          'savePlanIndexAs': 'planIndex',
+          'savePlanMajorAs': 'planMajor',
+          'saveHasPlanAs': 'hasPlan',
+          'saveCoursesAs': 'courses',
+        }.entries)
+          if (json[entry.key] != null)
+            entry.value: _variableName(json, entry.key, 'plan_lookup'),
+      };
+      if (planSaves.isEmpty) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'plan_lookup 须至少提供一个 save*As 输出',
+        );
+      }
+      return _PlanLookupStep(
+        id,
+        _variableName(json, 'major', 'plan_lookup'),
+        _variableName(json, 'plans', 'plan_lookup'),
+        majorField: _fieldName(json, 'majorField', 'plan_lookup', 'major'),
+        coursesField: _fieldName(
+          json,
+          'coursesField',
+          'plan_lookup',
+          'degreeCourses',
+        ),
+        savePlanAs: planSaves['plan'],
+        savePlanIndexAs: planSaves['planIndex'],
+        savePlanMajorAs: planSaves['planMajor'],
+        saveHasPlanAs: planSaves['hasPlan'],
+        saveCoursesAs: planSaves['courses'],
+      );
+    case 'degree_match':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'courses',
+        'degreeCourses',
+        'nameField',
+        'codeField',
+        'saveRowsAs',
+        'saveDegreeCountAs',
+      }, 'degree_match');
+      final degreeSaves = <String, String>{
+        for (final entry in const {
+          'saveRowsAs': 'rows',
+          'saveDegreeCountAs': 'degreeCount',
+        }.entries)
+          if (json[entry.key] != null)
+            entry.value: _variableName(json, entry.key, 'degree_match'),
+      };
+      if (degreeSaves.isEmpty) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'degree_match 须至少提供一个 save*As 输出',
+        );
+      }
+      return _DegreeMatchStep(
+        id,
+        _variableName(json, 'courses', 'degree_match'),
+        _variableName(json, 'degreeCourses', 'degree_match'),
+        nameField: _fieldName(json, 'nameField', 'degree_match', 'courseName'),
+        codeField: _fieldName(json, 'codeField', 'degree_match', 'courseCode'),
+        saveRowsAs: degreeSaves['rows'],
+        saveDegreeCountAs: degreeSaves['degreeCount'],
+      );
+    case 'limit_list':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'max',
+        'saveAs',
+      }, 'limit_list');
+      final max = json['max'];
+      if (max is! int || max < 1 || max > 500) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'limit_list.max 须为 1..500 的整数',
+        );
+      }
+      return _LimitListStep(
+        id,
+        _variableName(json, 'input', 'limit_list'),
+        max,
+        _variableName(json, 'saveAs', 'limit_list'),
+      );
+    case 'group_rows':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'keyFields',
+        'nameField',
+        'ignoreWhitespace',
+        'unifyHyphens',
+        'countAs',
+        'sumFields',
+        'firstRowAs',
+        'saveAs',
+      }, 'group_rows');
+      final rawKeyFields = json['keyFields'];
+      if (rawKeyFields is! List ||
+          rawKeyFields.isEmpty ||
+          rawKeyFields.length > 3) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'group_rows.keyFields 须为 1..3 项数组',
+        );
+      }
+      final keyFields = <String>[];
+      for (final item in rawKeyFields) {
+        if (item is! String ||
+            !RegExp(r'^[A-Za-z_][A-Za-z0-9_]{0,63}$').hasMatch(item)) {
+          throw const PluginFailure('FLOW_INVALID', 'group_rows.keyFields 项无效');
+        }
+        if (keyFields.contains(item)) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'group_rows.keyFields 不能重复',
+          );
+        }
+        keyFields.add(item);
+      }
+      final ignoreWhitespace = json['ignoreWhitespace'] ?? false;
+      if (ignoreWhitespace is! bool) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'group_rows.ignoreWhitespace 须为布尔',
+        );
+      }
+      final unifyHyphens = json['unifyHyphens'] ?? false;
+      if (unifyHyphens is! bool) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'group_rows.unifyHyphens 须为布尔',
+        );
+      }
+      final countAs = _fieldName(json, 'countAs', 'group_rows', 'count');
+      final firstRowAs = _fieldName(json, 'firstRowAs', 'group_rows', 'row');
+      if (countAs == firstRowAs) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'group_rows.countAs 与 firstRowAs 不能同名',
+        );
+      }
+      final rawSumFields = json['sumFields'];
+      final sumFields = <String, String>{};
+      if (rawSumFields != null) {
+        if (rawSumFields is! Map ||
+            rawSumFields.isEmpty ||
+            rawSumFields.length > 12) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'group_rows.sumFields 须为 1..12 项对象',
+          );
+        }
+        for (final entry in rawSumFields.entries) {
+          final source = entry.key;
+          final target = entry.value;
+          if (source is! String ||
+              !RegExp(r'^[A-Za-z_][A-Za-z0-9_]{0,63}$').hasMatch(source) ||
+              target is! String ||
+              !RegExp(r'^[A-Za-z_][A-Za-z0-9_]{0,63}$').hasMatch(target) ||
+              target == countAs ||
+              target == firstRowAs ||
+              sumFields.containsValue(target)) {
+            throw const PluginFailure(
+              'FLOW_INVALID',
+              'group_rows.sumFields 输出名无效或重复',
+            );
+          }
+          sumFields[source] = target;
+        }
+      }
+      String? nameField;
+      if (json['nameField'] != null) {
+        nameField = _fieldName(json, 'nameField', 'group_rows', '');
+        if (nameField.isEmpty) {
+          throw const PluginFailure('FLOW_INVALID', 'group_rows.nameField 无效');
+        }
+      }
+      return _GroupRowsStep(
+        id,
+        _variableName(json, 'input', 'group_rows'),
+        keyFields: List.unmodifiable(keyFields),
+        nameField: nameField,
+        ignoreWhitespace: ignoreWhitespace,
+        unifyHyphens: unifyHyphens,
+        countAs: countAs,
+        sumFields: Map.unmodifiable(sumFields),
+        firstRowAs: firstRowAs,
+        saveAs: _variableName(json, 'saveAs', 'group_rows'),
+      );
+    case 'format_number':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'decimals',
+        'trimZeros',
+        'nullText',
+        'saveAs',
+      }, 'format_number');
+      final decimals = json['decimals'] ?? 2;
+      if (decimals is! int || decimals < 0 || decimals > 4) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'format_number.decimals 须为 0..4 的整数',
+        );
+      }
+      final trimZeros = json['trimZeros'] ?? true;
+      if (trimZeros is! bool) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'format_number.trimZeros 须为布尔',
+        );
+      }
+      final nullText = json['nullText'] ?? '—';
+      if (nullText is! String || nullText.length > 16) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'format_number.nullText 须为不超过 16 字符的文本',
+        );
+      }
+      return _FormatNumberStep(
+        id,
+        _variableName(json, 'input', 'format_number'),
+        decimals: decimals,
+        trimZeros: trimZeros,
+        nullText: nullText,
+        saveAs: _variableName(json, 'saveAs', 'format_number'),
+      );
     case 'sort_list':
       _flowKeys(json, const {
         'id',
@@ -1166,7 +1475,14 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
       for (final rawKey in rawKeys) {
         const path = 'sort_list.keys';
         final key = _requireObject(rawKey, path);
-        _flowKeys(key, const {'field', 'order', 'missing', 'kind'}, path);
+        _flowKeys(key, const {
+          'field',
+          'fieldVar',
+          'order',
+          'orderVar',
+          'missing',
+          'kind',
+        }, path);
         String? field;
         if (key['field'] != null) {
           final rawField = key['field'];
@@ -1179,12 +1495,32 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
           }
           field = rawField;
         }
+        String? fieldVar;
+        if (key['fieldVar'] != null) {
+          if (field != null) {
+            throw const PluginFailure(
+              'FLOW_INVALID',
+              'sort_list.keys.field 与 fieldVar 只能声明一个',
+            );
+          }
+          fieldVar = _variableName(key, 'fieldVar', 'sort_list.keys');
+        }
         final order = key['order'] ?? 'asc';
         if (order is! String || !const {'asc', 'desc'}.contains(order)) {
           throw const PluginFailure(
             'FLOW_INVALID',
             'sort_list.keys.order 仅支持 asc/desc',
           );
+        }
+        String? orderVar;
+        if (key['orderVar'] != null) {
+          if (key.containsKey('order')) {
+            throw const PluginFailure(
+              'FLOW_INVALID',
+              'sort_list.keys.order 与 orderVar 只能声明一个',
+            );
+          }
+          orderVar = _variableName(key, 'orderVar', 'sort_list.keys');
         }
         final missing = key['missing'] ?? 'last';
         if (missing is! String || !const {'last', 'first'}.contains(missing)) {
@@ -1210,6 +1546,8 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         sortKeys.add(
           _SortKey(
             field: field,
+            fieldVar: fieldVar,
+            orderVar: orderVar,
             descending: order == 'desc',
             missingFirst: missing == 'first',
             kind: kind,
@@ -1701,6 +2039,8 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'notEquals',
         'contains',
         'notContains',
+        'containsVar',
+        'notContainsVar',
         'matches',
         'empty',
         'gtVar',
@@ -1720,10 +2060,14 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
       final gteVar = comparisonVar('gteVar');
       final ltVar = comparisonVar('ltVar');
       final lteVar = comparisonVar('lteVar');
+      final containsVar = comparisonVar('containsVar');
+      final notContainsVar = comparisonVar('notContainsVar');
       if (!json.containsKey('equals') &&
           !json.containsKey('notEquals') &&
           !json.containsKey('contains') &&
           !json.containsKey('notContains') &&
+          containsVar == null &&
+          notContainsVar == null &&
           !json.containsKey('matches') &&
           !json.containsKey('empty') &&
           gtVar == null &&
@@ -1757,6 +2101,8 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         notEquals: json['notEquals'],
         contains: stringRule('contains'),
         notContains: stringRule('notContains'),
+        containsVar: containsVar,
+        notContainsVar: notContainsVar,
         matches: matches,
         empty: empty as bool?,
         gtVar: gtVar,

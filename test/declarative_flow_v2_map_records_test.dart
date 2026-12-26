@@ -177,4 +177,89 @@ void main() {
       ),
     );
   });
+
+  test('map_records 空串在类型化字段上回退 default，空文本字段保留空串', () async {
+    final flow = {
+      'schemaVersion': 2,
+      'flows': {
+        'main': {
+          'id': 'main',
+          'steps': [
+            {
+              'id': 'seed',
+              'op': 'set',
+              'value': [
+                {'semester': null, 'name': null, 'count': '2'},
+                {'semester': '3', 'name': '线性代数', 'count': null},
+                {'semester': '', 'name': '', 'count': ''},
+              ],
+              'saveAs': 'rows',
+            },
+            {
+              'id': 'map',
+              'op': 'map_records',
+              'input': 'rows',
+              'saveAs': 'mapped',
+              'fields': {
+                'semesterSort': {
+                  'path': 'semester',
+                  'type': 'int',
+                  'default': 0,
+                },
+                'name': {'path': 'name', 'type': 'string', 'default': '未命名'},
+                'count': {'path': 'count', 'type': 'int', 'default': 1},
+              },
+            },
+            {'id': 'out', 'op': 'emit', 'input': 'mapped', 'saveAs': 'mapped'},
+          ],
+        },
+      },
+    };
+    final out = await _run(flow);
+    expect(out['mapped'], [
+      {'semesterSort': 0, 'name': '未命名', 'count': 2},
+      {'semesterSort': 3, 'name': '线性代数', 'count': 1},
+      {'semesterSort': 0, 'name': '', 'count': 1},
+    ]);
+  });
+
+  test('map_records 非空非法整数仍然报错，不会被 default 掩盖', () async {
+    final flow = {
+      'schemaVersion': 2,
+      'flows': {
+        'main': {
+          'id': 'main',
+          'steps': [
+            {
+              'id': 'seed',
+              'op': 'set',
+              'value': [
+                {'semester': '第一学期'},
+              ],
+              'saveAs': 'rows',
+            },
+            {
+              'id': 'map',
+              'op': 'map_records',
+              'input': 'rows',
+              'saveAs': 'mapped',
+              'fields': {
+                'semesterSort': {
+                  'path': 'semester',
+                  'type': 'int',
+                  'default': 0,
+                },
+              },
+            },
+          ],
+        },
+      },
+    };
+    await expectLater(
+      _run(flow),
+      throwsA(
+        isA<PluginFailure>().having((e) => e.code, 'code', 'FLOW_MAP_INVALID'),
+      ),
+    );
+  });
 }

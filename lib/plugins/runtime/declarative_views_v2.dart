@@ -186,6 +186,9 @@ class V2DialogFieldSpec {
     this.min,
     this.max,
     this.help,
+    this.errorText,
+    this.rangeErrorText,
+    this.exclusiveMin = false,
   });
   final String name;
   final String label;
@@ -194,6 +197,9 @@ class V2DialogFieldSpec {
   final ValueRef? min;
   final ValueRef? max;
   final ValueRef? help;
+  final String? errorText;
+  final String? rangeErrorText;
+  final bool exclusiveMin;
 }
 
 class V2SheetSpec extends ViewNode {
@@ -1027,6 +1033,9 @@ ViewNode _parseV2Node(
             'min',
             'max',
             'help',
+            'errorText',
+            'rangeErrorText',
+            'exclusiveMin',
           }, fieldPath);
           final name = field['name'];
           final label = field['label'];
@@ -1071,6 +1080,28 @@ ViewNode _parseV2Node(
             '$fieldPath.help',
             required: false,
           );
+          final rawExclusiveMin = field['exclusiveMin'];
+          if (rawExclusiveMin != null && rawExclusiveMin is! bool) {
+            throw PluginFailure(
+              'VIEW_INVALID',
+              '$fieldPath.exclusiveMin 须为布尔值',
+            );
+          }
+          final errorText = field['errorText'];
+          final rangeErrorText = field['rangeErrorText'];
+          if ((errorText != null &&
+                  (errorText is! String ||
+                      errorText.isEmpty ||
+                      errorText.length > 80)) ||
+              (rangeErrorText != null &&
+                  (rangeErrorText is! String ||
+                      rangeErrorText.isEmpty ||
+                      rangeErrorText.length > 80))) {
+            throw PluginFailure(
+              'VIEW_INVALID',
+              '$fieldPath.errorText/rangeErrorText 须为 1..80 字字符串',
+            );
+          }
           fields.add(
             V2DialogFieldSpec(
               name: name,
@@ -1080,6 +1111,9 @@ ViewNode _parseV2Node(
               min: minValue,
               max: maxValue,
               help: help,
+              errorText: errorText as String?,
+              rangeErrorText: rangeErrorText as String?,
+              exclusiveMin: rawExclusiveMin == true,
             ),
           );
         }

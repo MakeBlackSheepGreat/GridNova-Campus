@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gridnova_campus/plugins/runtime/declarative_flow.dart';
 import 'package:gridnova_campus/plugins/runtime/external_plugin.dart';
 import 'package:gridnova_campus/plugins/runtime/grade_metrics.dart';
 import 'package:gridnova_campus/plugins/runtime/host_broker.dart';
@@ -112,6 +113,7 @@ void main() {
     expect(stats['gpaText'], '3.37');
     expect(stats['weightedAverageText'], '80.3');
     expect(stats['requiredGpaText'], '3.29');
+    expect(stats['requiredCredit'], closeTo(24.5, 1e-9));
     expect(stats['totalCreditText'], '36.0');
     expect(stats['earnedCreditText'], '32.0');
     expect(stats['failedCount'], 1);
@@ -119,6 +121,20 @@ void main() {
     expect((stats['gpa'] as double), closeTo(3.3689, 0.0001));
     expect(stats['simCreditsText'], '33.0');
     expect(stats['simGpa'] as double, closeTo(97.7 / 33, 1e-9));
+  });
+
+  test('grade_stats 用 requiredCredit 区分「没有必修」与零绩点', () {
+    final noRequired = computeGradeStats([
+      {'credit': 2.0, 'score': 90.0, 'courseType': '限选'},
+    ]);
+    expect(noRequired['requiredGpa'], 0.0);
+    expect(noRequired['requiredCredit'], 0.0);
+
+    final failedRequired = computeGradeStats([
+      {'credit': 4.0, 'score': 50.0, 'courseType': '必修'},
+    ]);
+    expect(failedRequired['requiredGpa'], 0.0);
+    expect(failedRequired['requiredCredit'], 0.0);
   });
 
   test('grade_stats 原始绩点优先，零学分与文字成绩按规则排除', () {
@@ -209,6 +225,7 @@ void main() {
               'input': 'grades',
               'saveGpaTextAs': 'gpaText',
               'saveRequiredGpaTextAs': 'reqText',
+              'saveRequiredCreditAs': 'reqCredit',
               'saveEarnedCreditTextAs': 'earnedText',
             },
             {
@@ -234,6 +251,12 @@ void main() {
               'op': 'emit',
               'input': 'trendCount',
               'saveAs': 'trendCount',
+            },
+            {
+              'id': 'e7',
+              'op': 'emit',
+              'input': 'reqCredit',
+              'saveAs': 'reqCredit',
             },
           ],
         },
@@ -271,5 +294,116 @@ void main() {
     expect(out['b90'], 2);
     expect(out['nonNum'], 2);
     expect(out['trendCount'], 2);
+    expect(out['reqCredit'], closeTo(24.5, 1e-9));
+  });
+
+  test('grade_analysis 输出最近两学期对比（G-26）', () {
+    final analysis = computeGradeAnalysis(_sampleGrades());
+    expect(analysis['hasRecentComparison'], true);
+    final recent = analysis['recentComparison']! as Map<String, Object?>;
+    expect(recent['fromSemesterId'], '2025-2026-2');
+    expect(recent['toSemesterId'], '2026-2027-1');
+    expect(recent['fromGpaText'], '3.06');
+    expect(recent['toGpaText'], '2.88');
+    expect(recent['fromWeightedAverageText'], '80.6');
+    expect(recent['toWeightedAverageText'], '80.1');
+    expect(recent['gpaLine'], '2025-2026-2  3.06 → 2026-2027-1  2.88');
+    expect(recent['weightedLine'], '加权均分 80.6 → 80.1');
+    expect(analysis['recentGpaLine'], '2025-2026-2  3.06 → 2026-2027-1  2.88');
+    expect(analysis['recentWeightedLine'], '加权均分 80.6 → 80.1');
+
+    final single = computeGradeAnalysis([
+      {'semesterId': '2026-2027-1', 'credit': 3.0, 'score': 90.0},
+    ]);
+    expect(single['hasRecentComparison'], false);
+    expect(single['recentComparison'], isNull);
+    expect(single['recentGpaLine'], '');
+    expect(single['recentWeightedLine'], '');
+  });
+
+  test('grade_analysis 输出前 5 条计算口径说明（G-27/G-29~G-31）', () {
+    final analysis = computeGradeAnalysis([
+      {'courseName': '零学分课', 'credit': 0.0, 'score': 90.0},
+      {'courseName': '文字成绩', 'credit': 3.0, 'scoreText': '优秀'},
+      {'courseName': '原始绩点课', 'credit': 3.0, 'score': 88.0, 'gradePoint': 4.2},
+      {'courseName': '挂科课', 'credit': 4.0, 'score': 56.0},
+      {'courseName': '公式换算课', 'credit': 3.5, 'score': 85.0},
+      {'courseName': '第六条不输出', 'credit': 2.0, 'score': 80.0},
+    ]);
+    final rows = analysis['explanations']! as List<Map<String, Object?>>;
+    expect(rows.length, 5);
+    expect(rows[0]['courseName'], '零学分课');
+    expect(rows[0]['included'], false);
+    expect(rows[0]['weight'], isNull);
+    expect(rows[0]['explanation'], '学分为零或缺失，不计入学分加权统计');
+    expect(rows[1]['explanation'], '成绩为文字状态，且没有教务绩点，不计入数值绩点');
+    expect(rows[1]['included'], false);
+    expect(rows[2]['explanation'], '采用教务系统提供的原始绩点；按 3.0 学分加权');
+    expect(rows[2]['weight']! as double, closeTo(12.6, 1e-9));
+    expect(rows[3]['explanation'], '成绩低于 60，按学校五分制公式计为 0；按 4.0 学分加权');
+    expect(rows[3]['weight']! as double, closeTo(0, 1e-9));
+    expect(rows[4]['explanation'], '按学校五分制公式“成绩 / 10 - 5”换算；按 3.5 学分加权');
+    expect(rows[4]['weight']! as double, closeTo(12.25, 1e-9));
+  });
+
+  test('flow v2 grade_analysis 新输出可直接 emit', () async {
+    final flow = DeclarativeFlow.fromDocument({
+      'schemaVersion': 2,
+      'flows': {
+        'f': {
+          'id': 'f',
+          'steps': [
+            {
+              'id': 'an',
+              'op': 'grade_analysis',
+              'input': 'grades',
+              'saveRecentComparisonAs': 'recent',
+              'saveHasRecentComparisonAs': 'hasRecent',
+              'saveRecentGpaLineAs': 'recentGpaLine',
+              'saveRecentWeightedLineAs': 'recentWeightedLine',
+              'saveExplanationsAs': 'explain',
+            },
+            {'id': 'e1', 'op': 'emit', 'input': 'recent', 'saveAs': 'recent'},
+            {
+              'id': 'e2',
+              'op': 'emit',
+              'input': 'hasRecent',
+              'saveAs': 'hasRecent',
+            },
+            {'id': 'e3', 'op': 'emit', 'input': 'explain', 'saveAs': 'explain'},
+            {
+              'id': 'e4',
+              'op': 'emit',
+              'input': 'recentGpaLine',
+              'saveAs': 'recentGpaLine',
+            },
+            {
+              'id': 'e5',
+              'op': 'emit',
+              'input': 'recentWeightedLine',
+              'saveAs': 'recentWeightedLine',
+            },
+          ],
+        },
+      },
+    }, 'f');
+    final out = await flow.run(
+      broker: HostBroker(
+        transport: _NoTransport(),
+        grants: const <String, PluginGrant>{},
+      ),
+      pluginId: 'org.demo.grades',
+      prompts: (_) async => const <String, String>{},
+      initialVars: {'grades': _sampleGrades()},
+    );
+    final recent = out.outputs['recent']! as Map<String, Object?>;
+    expect(recent['gpaLine'], '2025-2026-2  3.06 → 2026-2027-1  2.88');
+    expect(out.outputs['hasRecent'], true);
+    expect((out.outputs['explain']! as List).length, 5);
+    expect(
+      out.outputs['recentGpaLine'],
+      '2025-2026-2  3.06 → 2026-2027-1  2.88',
+    );
+    expect(out.outputs['recentWeightedLine'], '加权均分 80.6 → 80.1');
   });
 }

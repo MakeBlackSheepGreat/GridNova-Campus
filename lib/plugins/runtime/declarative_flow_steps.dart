@@ -123,6 +123,9 @@ class _FilterListStep extends _FlowStep {
     this.afterVar,
     this.beforeVar,
     this.inclusive = true,
+    this.fields,
+    this.optionalVars = false,
+    this.trimVar = false,
   });
   final String input;
   final String field;
@@ -141,17 +144,34 @@ class _FilterListStep extends _FlowStep {
   final String? afterVar;
   final String? beforeVar;
   final bool inclusive;
+
+  /// 多字段拼接后再做文本谓词；为空表示只用 [field]。
+  final List<String>? fields;
+
+  /// 引用变量缺失/为 null 时跳过该谓词（可选条件），默认按旧行为判不匹配。
+  final bool optionalVars;
+
+  /// `containsVar` 的针值是否先去首尾空白，默认保留原样。
+  final bool trimVar;
 }
 
 /// `sort_list` 的一条排序键。
 class _SortKey {
   const _SortKey({
     this.field,
+    this.fieldVar,
+    this.orderVar,
     this.descending = false,
     this.missingFirst = false,
     this.kind = 'auto',
   });
   final String? field;
+
+  /// 运行期取字段名：变量缺失或为空时该排序键整体跳过（中性）。
+  final String? fieldVar;
+
+  /// 运行期取方向：`desc` 为降序，其余按升序。
+  final String? orderVar;
   final bool descending;
   final bool missingFirst;
   final String kind;
@@ -188,6 +208,95 @@ class _CountListStep extends _FlowStep {
   final String input;
   final String? saveAs;
   final String? saveNonEmptyAs;
+}
+
+class _PlanLookupStep extends _FlowStep {
+  const _PlanLookupStep(
+    super.id,
+    this.majorInput,
+    this.plansInput, {
+    this.majorField = 'major',
+    this.coursesField = 'degreeCourses',
+    this.savePlanAs,
+    this.savePlanIndexAs,
+    this.savePlanMajorAs,
+    this.saveHasPlanAs,
+    this.saveCoursesAs,
+  });
+  final String majorInput;
+  final String plansInput;
+  final String majorField;
+  final String coursesField;
+  final String? savePlanAs;
+  final String? savePlanIndexAs;
+  final String? savePlanMajorAs;
+  final String? saveHasPlanAs;
+  final String? saveCoursesAs;
+}
+
+class _DegreeMatchStep extends _FlowStep {
+  const _DegreeMatchStep(
+    super.id,
+    this.coursesInput,
+    this.degreeCoursesInput, {
+    this.nameField = 'courseName',
+    this.codeField = 'courseCode',
+    this.saveRowsAs,
+    this.saveDegreeCountAs,
+  });
+  final String coursesInput;
+  final String degreeCoursesInput;
+  final String nameField;
+  final String codeField;
+  final String? saveRowsAs;
+  final String? saveDegreeCountAs;
+}
+
+class _LimitListStep extends _FlowStep {
+  const _LimitListStep(super.id, this.input, this.max, this.saveAs);
+  final String input;
+  final int max;
+  final String saveAs;
+}
+
+class _GroupRowsStep extends _FlowStep {
+  const _GroupRowsStep(
+    super.id,
+    this.input, {
+    required this.keyFields,
+    this.nameField,
+    this.ignoreWhitespace = false,
+    this.unifyHyphens = false,
+    this.countAs = 'count',
+    this.sumFields = const {},
+    this.firstRowAs = 'row',
+    required this.saveAs,
+  });
+  final String input;
+  final List<String> keyFields;
+  final String? nameField;
+  final bool ignoreWhitespace;
+  final bool unifyHyphens;
+  final String countAs;
+  final Map<String, String> sumFields;
+  final String firstRowAs;
+  final String saveAs;
+}
+
+class _FormatNumberStep extends _FlowStep {
+  const _FormatNumberStep(
+    super.id,
+    this.input, {
+    this.decimals = 2,
+    this.trimZeros = true,
+    this.nullText = '—',
+    required this.saveAs,
+  });
+  final String input;
+  final int decimals;
+  final bool trimZeros;
+  final String nullText;
+  final String saveAs;
 }
 
 class _CalendarAddStep extends _FlowStep {
@@ -436,6 +545,8 @@ class _AssertStep extends _FlowStep {
     required this.notEquals,
     required this.contains,
     required this.notContains,
+    required this.containsVar,
+    required this.notContainsVar,
     required this.matches,
     required this.empty,
     required this.gtVar,
@@ -451,6 +562,8 @@ class _AssertStep extends _FlowStep {
   final Object? notEquals;
   final String? contains;
   final String? notContains;
+  final String? containsVar;
+  final String? notContainsVar;
   final String? matches;
   final bool? empty;
   final String? gtVar;
@@ -1093,6 +1206,22 @@ String _variableName(Map<String, Object?> json, String key, String op) {
   final value = json[key];
   if (value is! String || !RegExp(r'^[a-z][a-zA-Z0-9]*$').hasMatch(value)) {
     throw PluginFailure('FLOW_INVALID', '$op.$key 变量名无效');
+  }
+  return value;
+}
+
+String _fieldName(
+  Map<String, Object?> json,
+  String key,
+  String op,
+  String fallback,
+) {
+  final value = json[key];
+  if (value == null) return fallback;
+  if (value is! String ||
+      value.isEmpty ||
+      !RegExp(r'^[A-Za-z_][A-Za-z0-9_]{0,63}$').hasMatch(value)) {
+    throw PluginFailure('FLOW_INVALID', '$op.$key 字段名无效');
   }
   return value;
 }

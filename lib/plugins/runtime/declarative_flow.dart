@@ -15,11 +15,13 @@ import 'package:html/parser.dart' as html_parser;
 import 'flow_crypto.dart';
 import 'calendar_metrics.dart';
 import 'credit_metrics.dart';
+import 'degree_metrics.dart';
 import 'exam_metrics.dart';
 import 'grade_metrics.dart';
 import 'host_broker.dart';
 import 'pdf_text.dart';
 import 'plugin_manifest.dart';
+import 'row_metrics.dart';
 import 'table_grid.dart';
 
 part 'declarative_flow_steps.dart';
@@ -72,6 +74,11 @@ const Set<String> kFlowOperationsV2 = {
   'fallback_value',
   'pdf_text',
   'match_records',
+  'plan_lookup',
+  'degree_match',
+  'limit_list',
+  'group_rows',
+  'format_number',
 };
 
 class PromptFieldSpec {
@@ -404,6 +411,16 @@ class DeclarativeFlow {
               }
               raw = entry.value.defaultValue;
             }
+            // 上游算子（如 group_rows）会把缺失键压成空串。声明了默认值且字段
+            // 需要类型转换时，空串按「值不可用」回退默认值；string/auto 保留
+            // 空串本身，避免吞掉合法的空文本。
+            if (raw is String &&
+                raw.trim().isEmpty &&
+                entry.value.hasDefault &&
+                entry.value.type != 'string' &&
+                entry.value.type != 'auto') {
+              raw = entry.value.defaultValue;
+            }
             raw = _applyMapTransforms(raw, entry.value, entry.key);
             row[entry.key] = _coerceMappedValue(
               raw,
@@ -427,6 +444,13 @@ class DeclarativeFlow {
               }
               var raw = _resolveV2(entry.value.valueTemplate, scope);
               raw = _applyMapTransforms(raw, entry.value, entry.key);
+              if (raw is String &&
+                  raw.trim().isEmpty &&
+                  entry.value.hasDefault &&
+                  entry.value.defaultValue != null &&
+                  (entry.value.type == 'int' || entry.value.type == 'double')) {
+                raw = entry.value.defaultValue;
+              }
               row[entry.key] = _coerceMappedValue(
                 raw,
                 entry.value.type,
@@ -561,7 +585,7 @@ class DeclarativeFlow {
         );
         final analysis = computeGradeAnalysis(grades);
         for (final entry in step.saves.entries) {
-          vars[entry.value] = analysis[entry.key]!;
+          vars[entry.value] = analysis[entry.key];
         }
       } else if (step is _CreditSummaryStep) {
         final courses = _gradeRowsFrom(
@@ -666,12 +690,28 @@ class DeclarativeFlow {
         final filtered = <Object?>[];
         for (final item in raw) {
           if (item is! Map) continue;
-          final value = item[step.field];
+          final fields = step.fields ?? <String>[step.field];
+          final Object? value = fields.length == 1
+              ? item[step.field]
+              : fields
+                    .map((name) => item[name])
+                    .where((part) => part != null)
+                    .map((part) => part.toString())
+                    .join();
+          // optionalVars：引用变量缺失、null 或纯空白时该谓词不生效，
+          // 用于「筛选项=全部/未填写」时把条件中性化。
+          bool optionalSkip(String? variable) {
+            if (variable == null || !step.optionalVars) return false;
+            final raw = vars[variable];
+            if (raw == null) return true;
+            return raw is String && raw.trim().isEmpty;
+          }
+
           var matched = true;
-          if (expected != null) {
+          if (expected != null && !optionalSkip(step.equalsVar)) {
             matched = sameValue(value, expected);
           }
-          if (matched && hasNotEquals) {
+          if (matched && hasNotEquals && !optionalSkip(step.notEqualsVar)) {
             matched = !sameValue(value, notEqualsExpected);
           }
           if (matched && step.notEmpty != null) {
@@ -684,10 +724,16 @@ class DeclarativeFlow {
           }
           if (matched && step.containsVar != null) {
             final needle = vars[step.containsVar];
+            final needleText = needle == null
+                ? ''
+                : step.trimVar
+                ? needle.toString().trim()
+                : needle.toString();
             matched =
+                optionalSkip(step.containsVar) ||
                 value != null &&
-                needle != null &&
-                value.toString().contains(needle.toString());
+                    needle != null &&
+                    value.toString().contains(needleText);
           }
           if (matched && matchesRegex != null) {
             matched = value != null && matchesRegex.hasMatch(value.toString());
@@ -695,19 +741,21 @@ class DeclarativeFlow {
           if (matched && step.inVar != null) {
             final allowed = vars[step.inVar!];
             matched =
+                optionalSkip(step.inVar) ||
                 value != null &&
-                allowed is List &&
-                allowed.any((item) => sameValue(item, value));
+                    allowed is List &&
+                    allowed.any((item) => sameValue(item, value));
           }
           if (matched && step.inFieldVar != null) {
             final others = vars[step.inFieldVar!];
             final inField = step.inField!;
             matched =
+                optionalSkip(step.inFieldVar) ||
                 value != null &&
-                others is List &&
-                others.any(
-                  (item) => item is Map && sameValue(item[inField], value),
-                );
+                    others is List &&
+                    others.any(
+                      (item) => item is Map && sameValue(item[inField], value),
+                    );
           }
           if (matched && (step.afterVar != null || step.beforeVar != null)) {
             final text = value == null ? '' : value.toString().trim();
@@ -748,12 +796,30 @@ class DeclarativeFlow {
           for (var index = 0; index < raw.length; index++)
             (index: index, value: raw[index]),
         ];
+        // `fieldVar`/`orderVar`：字段名与方向由变量给出；变量缺失或为空时
+        // 整个排序键跳过，保持稳定排序的原顺序（用于「默认排序」中性态）。
+        final resolvedKeys = <(_SortKey, String?, bool)>[];
+        for (final key in step.keys) {
+          var keyField = key.field;
+          if (key.fieldVar != null) {
+            final rawName = vars[key.fieldVar!];
+            final name = rawName == null ? '' : rawName.toString().trim();
+            if (name.isEmpty) continue;
+            keyField = name;
+          }
+          final descending = key.orderVar == null
+              ? key.descending
+              : (vars[key.orderVar] ?? '').toString().trim() == 'desc';
+          resolvedKeys.add((key, keyField, descending));
+        }
         indexed.sort((a, b) {
-          for (final key in step.keys) {
+          for (final resolved in resolvedKeys) {
+            final key = resolved.$1;
             final cmp = _compareSortKeys(
-              _sortKeyValue(a.value, key),
-              _sortKeyValue(b.value, key),
+              _sortKeyValue(a.value, key, resolved.$2),
+              _sortKeyValue(b.value, key, resolved.$2),
               key,
+              descending: resolved.$3,
             );
             if (cmp != 0) return cmp;
           }
@@ -783,6 +849,116 @@ class DeclarativeFlow {
         if (step.saveNonEmptyAs != null) {
           vars[step.saveNonEmptyAs!] = count > 0;
         }
+      } else if (step is _PlanLookupStep) {
+        final plans = _objectRowsFrom(
+          vars[step.plansInput],
+          step.plansInput,
+          'plan_lookup',
+          '方案',
+          maxRows: 200,
+        );
+        if (!vars.containsKey(step.majorInput)) {
+          throw PluginFailure(
+            'FLOW_VARIABLE_MISSING',
+            'plan_lookup 输入变量 ${step.majorInput} 不存在',
+          );
+        }
+        final rawMajor = vars[step.majorInput];
+        if (rawMajor != null && rawMajor is! String) {
+          throw const PluginFailure(
+            'FLOW_INPUT_INVALID',
+            'plan_lookup 的专业名须为文本或 null',
+          );
+        }
+        final result = lookupDegreePlan(
+          rawMajor as String?,
+          plans,
+          majorField: step.majorField,
+        );
+        if (step.savePlanAs != null) vars[step.savePlanAs!] = result.plan;
+        if (step.savePlanIndexAs != null) {
+          vars[step.savePlanIndexAs!] = result.index;
+        }
+        if (step.savePlanMajorAs != null) {
+          vars[step.savePlanMajorAs!] = result.major;
+        }
+        if (step.saveHasPlanAs != null) {
+          vars[step.saveHasPlanAs!] = result.hasPlan;
+        }
+        if (step.saveCoursesAs != null) {
+          vars[step.saveCoursesAs!] = _planCoursesOf(
+            result.plan,
+            step.coursesField,
+          );
+        }
+      } else if (step is _DegreeMatchStep) {
+        final courses = _objectRowsFrom(
+          vars[step.coursesInput],
+          step.coursesInput,
+          'degree_match',
+          '课程记录',
+        );
+        final degreeCourses = _objectRowsFrom(
+          vars[step.degreeCoursesInput],
+          step.degreeCoursesInput,
+          'degree_match',
+          '学位课',
+          maxRows: 2000,
+        );
+        final rows = flagDegreeCourses(
+          courses,
+          degreeCourses,
+          nameField: step.nameField,
+          codeField: step.codeField,
+        );
+        if (step.saveRowsAs != null) vars[step.saveRowsAs!] = rows;
+        if (step.saveDegreeCountAs != null) {
+          vars[step.saveDegreeCountAs!] = rows
+              .where((row) => row['isDegree'] == true)
+              .length;
+        }
+      } else if (step is _LimitListStep) {
+        final raw = vars[step.input];
+        if (raw == null) {
+          throw PluginFailure(
+            'FLOW_VARIABLE_MISSING',
+            'limit_list 输入变量 ${step.input} 不存在',
+          );
+        }
+        if (raw is! List) {
+          throw const PluginFailure('FLOW_INPUT_INVALID', 'limit_list 输入须为数组');
+        }
+        vars[step.saveAs] = limitRows(raw, step.max);
+      } else if (step is _GroupRowsStep) {
+        final rows = _objectRowsFrom(
+          vars[step.input],
+          step.input,
+          'group_rows',
+          '行',
+        );
+        vars[step.saveAs] = groupRows(
+          rows,
+          keyFields: step.keyFields,
+          nameField: step.nameField,
+          ignoreWhitespace: step.ignoreWhitespace,
+          unifyHyphens: step.unifyHyphens,
+          countAs: step.countAs,
+          sumFields: step.sumFields,
+          firstRowAs: step.firstRowAs,
+        );
+      } else if (step is _FormatNumberStep) {
+        if (!vars.containsKey(step.input)) {
+          throw PluginFailure(
+            'FLOW_VARIABLE_MISSING',
+            'format_number 输入变量 ${step.input} 不存在',
+          );
+        }
+        vars[step.saveAs] = formatNumberText(
+          vars[step.input],
+          decimals: step.decimals,
+          trimZeros: step.trimZeros,
+          nullText: step.nullText,
+        );
       } else if (step is _CalendarAddStep) {
         final args = <String, Object?>{
           'title': (vars[step.title] ?? '').toString(),
@@ -1093,6 +1269,32 @@ class DeclarativeFlow {
         }
         if (step.notContains != null) {
           ok = ok && (text == null || !text.contains(step.notContains!));
+        }
+        // 变量针：判断文本是否包含另一个变量的字符串值。空值、纯空白与非文本
+        // 一律视为「无法证明命中」（contains*Var 失败、notContains*Var 通过），
+        // 避免专业名为空时把任意文本判成命中；去空白、去括号等归一化由流程侧
+        // 动作负责，宿主只做字面包含。
+        String? needleOf(String? variable) {
+          if (variable == null) return null;
+          if (!vars.containsKey(variable)) {
+            throw PluginFailure(
+              'FLOW_VARIABLE_MISSING',
+              'assert 参考变量不存在：$variable',
+            );
+          }
+          final raw = vars[variable];
+          if (raw is! String) return null;
+          final trimmed = raw.trim();
+          return trimmed.isEmpty ? null : trimmed;
+        }
+
+        if (step.containsVar != null) {
+          final needle = needleOf(step.containsVar);
+          ok = ok && text != null && needle != null && text.contains(needle);
+        }
+        if (step.notContainsVar != null) {
+          final needle = needleOf(step.notContainsVar);
+          ok = ok && (text == null || needle == null || !text.contains(needle));
         }
         if (step.matches != null) {
           ok = ok && text != null && RegExp(step.matches!).hasMatch(text);
@@ -1795,14 +1997,22 @@ List<Map<String, Object?>> _gradeRowsFrom(
   Object? raw,
   String inputVar,
   String op,
-) {
+) => _objectRowsFrom(raw, inputVar, op, '成绩记录');
+
+List<Map<String, Object?>> _objectRowsFrom(
+  Object? raw,
+  String inputVar,
+  String op,
+  String label, {
+  int maxRows = 5000,
+}) {
   if (raw == null) {
     throw PluginFailure('FLOW_VARIABLE_MISSING', '$op 输入变量 $inputVar 不存在');
   }
   if (raw is! List) {
-    throw PluginFailure('FLOW_INPUT_INVALID', '$op 输入须为成绩记录数组');
+    throw PluginFailure('FLOW_INPUT_INVALID', '$op 输入须为$label数组');
   }
-  if (raw.length > 5000) {
+  if (raw.length > maxRows) {
     throw PluginFailure('FLOW_INPUT_INVALID', '$op 行数超过上限');
   }
   final rows = <Map<String, Object?>>[];
@@ -1812,9 +2022,25 @@ List<Map<String, Object?>> _gradeRowsFrom(
         for (final entry in item.entries) entry.key.toString(): entry.value,
       });
     } else {
-      throw PluginFailure('FLOW_INPUT_INVALID', '$op 成绩记录须为对象');
+      throw PluginFailure('FLOW_INPUT_INVALID', '$op $label须为对象');
     }
   }
+  return rows;
+}
+
+List<Map<String, Object?>> _planCoursesOf(
+  Map<String, Object?>? plan,
+  String field,
+) {
+  final raw = plan == null ? null : plan[field];
+  if (raw == null) return const <Map<String, Object?>>[];
+  final rows = _objectRowsFrom(
+    raw,
+    field,
+    'plan_lookup',
+    '方案课程',
+    maxRows: 2000,
+  );
   return rows;
 }
 

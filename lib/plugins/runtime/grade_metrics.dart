@@ -103,6 +103,7 @@ Map<String, Object> computeGradeStats(List<Map<String, Object?>> grades) {
     'weightedAverageText': weightedAverage.toStringAsFixed(1),
     'requiredGpa': requiredGpa,
     'requiredGpaText': requiredGpa.toStringAsFixed(2),
+    'requiredCredit': requiredCredit,
     'totalCredit': totalCredit,
     'totalCreditText': totalCredit.toStringAsFixed(1),
     'earnedCredit': earnedCredit,
@@ -117,10 +118,50 @@ Map<String, Object> computeGradeStats(List<Map<String, Object?>> grades) {
   };
 }
 
+Map<String, Object?> explainGradeCalculationOf(Map<String, Object?> grade) {
+  final credit = _doubleOf(grade['credit']);
+  final courseName = (grade['courseName'] ?? '').toString();
+  if (credit <= 0) {
+    return {
+      'courseName': courseName,
+      'credit': credit,
+      'included': false,
+      'weight': null,
+      'explanation': '学分为零或缺失，不计入学分加权统计',
+    };
+  }
+  final score = _nullableDouble(grade['score']);
+  final gradePoint = _nullableDouble(grade['gradePoint']);
+  if (score == null && gradePoint == null) {
+    return {
+      'courseName': courseName,
+      'credit': credit,
+      'included': false,
+      'weight': null,
+      'explanation': '成绩为文字状态，且没有教务绩点，不计入数值绩点',
+    };
+  }
+  final String source;
+  if (gradePoint != null) {
+    source = '采用教务系统提供的原始绩点';
+  } else if (score! < 60) {
+    source = '成绩低于 60，按学校五分制公式计为 0';
+  } else {
+    source = '按学校五分制公式“成绩 / 10 - 5”换算';
+  }
+  return {
+    'courseName': courseName,
+    'credit': credit,
+    'included': true,
+    'weight': effectiveGradePointOf(grade) * credit,
+    'explanation': '$source；按 $credit 学分加权',
+  };
+}
+
 /// 分析输出字段：bucket90 / bucket80 / bucket70 / bucket60 / bucketFail /
 /// nonNumeric / trend / trendCount。trend 每项含 semesterId、count、
 /// credit、creditText、gpa、gpaText、weightedAverage、weightedAverageText。
-Map<String, Object> computeGradeAnalysis(List<Map<String, Object?>> grades) {
+Map<String, Object?> computeGradeAnalysis(List<Map<String, Object?>> grades) {
   const ranges = [
     ('bucket90', 90.0, 100.0),
     ('bucket80', 80.0, 90.0),
@@ -193,6 +234,33 @@ Map<String, Object> computeGradeAnalysis(List<Map<String, Object?>> grades) {
     });
   }
 
+  Map<String, Object?>? recentComparison;
+  if (trend.length >= 2) {
+    final from = trend[trend.length - 2];
+    final to = trend.last;
+    recentComparison = {
+      'fromSemesterId': from['semesterId'],
+      'toSemesterId': to['semesterId'],
+      'fromGpa': from['gpa'],
+      'toGpa': to['gpa'],
+      'fromGpaText': from['gpaText'],
+      'toGpaText': to['gpaText'],
+      'fromWeightedAverage': from['weightedAverage'],
+      'toWeightedAverage': to['weightedAverage'],
+      'fromWeightedAverageText': from['weightedAverageText'],
+      'toWeightedAverageText': to['weightedAverageText'],
+      'gpaLine':
+          '${from['semesterId']}  ${from['gpaText']} → '
+          '${to['semesterId']}  ${to['gpaText']}',
+      'weightedLine':
+          '加权均分 ${from['weightedAverageText']} → '
+          '${to['weightedAverageText']}',
+    };
+  }
+  final explanations = <Map<String, Object?>>[
+    for (final grade in grades.take(5)) explainGradeCalculationOf(grade),
+  ];
+
   return {
     'bucket90': counts['bucket90']!,
     'bucket80': counts['bucket80']!,
@@ -202,5 +270,10 @@ Map<String, Object> computeGradeAnalysis(List<Map<String, Object?>> grades) {
     'nonNumeric': nonNumeric,
     'trend': trend,
     'trendCount': trend.length,
+    'recentComparison': recentComparison,
+    'hasRecentComparison': recentComparison != null,
+    'recentGpaLine': recentComparison?['gpaLine'] ?? '',
+    'recentWeightedLine': recentComparison?['weightedLine'] ?? '',
+    'explanations': explanations,
   };
 }
