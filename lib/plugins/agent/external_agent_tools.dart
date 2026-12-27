@@ -31,8 +31,12 @@ class ExternalAgentTool implements ReadOnlyAgentTool {
 
   @override
   Future<Object?> call(Map<String, Object?> arguments) async {
+    final flow = contribution.flow;
+    if (flow == null) {
+      throw const PluginFailure('CONTRIBUTION_NOT_RUNNABLE', 'AI 工具贡献缺少 flow');
+    }
     final outputs = await plugin.runFlow(
-      contribution.flow,
+      flow,
       broker: brokerFactory(),
       prompts: (_) async => throw const PluginFailure(
         'FLOW_PROMPT_UNSUPPORTED',

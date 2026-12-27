@@ -151,7 +151,12 @@ class _InstalledPluginEntriesState extends State<InstalledPluginEntries> {
     for (final entry in entries) {
       final contributions =
           entry.plugin.manifest.contributes
-              .where((c) => c.slot == 'settings.entry' && c.label != null)
+              .where(
+                (c) =>
+                    c.slot == 'settings.entry' &&
+                    c.label != null &&
+                    c.view != null,
+              )
               .toList()
             ..sort((a, b) => (a.order ?? 0).compareTo(b.order ?? 0));
       for (final c in contributions) {
@@ -161,7 +166,7 @@ class _InstalledPluginEntriesState extends State<InstalledPluginEntries> {
             title: c.label!,
             subtitle:
                 'v${entry.installed.activeVersion} · ${entry.plugin.manifest.name}',
-            onTap: () => _openView(entry, c.view),
+            onTap: () => _openView(entry, c.view!),
           ),
         );
       }

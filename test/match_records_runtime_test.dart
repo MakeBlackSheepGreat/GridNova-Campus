@@ -444,14 +444,136 @@ void main() {
       expect(failure, 'FLOW_EXTRACT_NOT_FOUND');
     });
 
+    Future<Object?> jsonValue({
+      required Object? source,
+      required String path,
+      Map<String, Object?> extra = const {},
+    }) async {
+      final result = await _run(
+        [
+          {
+            'id': 'field',
+            'op': 'extract',
+            'input': 'payload',
+            'format': 'json',
+            'path': path,
+            'saveAs': 'field',
+            ...extra,
+          },
+          {'id': 'out', 'op': 'emit', 'input': 'field', 'saveAs': 'field'},
+        ],
+        vars: {'payload': source},
+      );
+      return result['field'];
+    }
+
+    Future<String?> jsonFailure({
+      required Object? source,
+      required String path,
+      Map<String, Object?> extra = const {},
+    }) async {
+      try {
+        await jsonValue(source: source, path: path, extra: extra);
+      } on PluginFailure catch (error) {
+        return error.code;
+      }
+      return null;
+    }
+
+    test('json 路径缺失时 optional 回退到 default', () async {
+      const page = {
+        'url': 'https://example.invalid/login',
+        'status': 200,
+        'ok': true,
+      };
+      expect(
+        await jsonValue(
+          source: [page],
+          path: '0.body',
+          extra: {'optional': true, 'default': ''},
+        ),
+        '',
+      );
+      expect(
+        await jsonValue(
+          source: [page],
+          path: '0.finalUrl',
+          extra: {'optional': true, 'default': 'https://example.invalid/login'},
+        ),
+        'https://example.invalid/login',
+      );
+      expect(
+        await jsonValue(
+          source: page,
+          path: 'status',
+          extra: {'optional': true, 'default': 0},
+        ),
+        200,
+      );
+    });
+
+    test('json 索引越界与中间节点非容器同样回退', () async {
+      const page = {'body': '<html></html>'};
+      expect(
+        await jsonValue(
+          source: [page],
+          path: '1.body',
+          extra: {'optional': true, 'default': '无'},
+        ),
+        '无',
+      );
+      expect(
+        await jsonValue(
+          source: page,
+          path: 'body.0',
+          extra: {'optional': true},
+        ),
+        '',
+      );
+      expect(
+        await jsonValue(
+          source: 'text',
+          path: 'body',
+          extra: {'optional': true, 'default': '缺'},
+        ),
+        '缺',
+      );
+    });
+
+    test('json 路径存在但值为 null 时 optional 写 default', () async {
+      expect(
+        await jsonValue(
+          source: {'finalUrl': null},
+          path: 'finalUrl',
+          extra: {'optional': true, 'default': '未跳转'},
+        ),
+        '未跳转',
+      );
+    });
+
+    test('json 未声明 optional 时三种缺失原因仍失败', () async {
+      expect(
+        await jsonFailure(source: {'a': 1}, path: 'b'),
+        'FLOW_EXTRACT_NOT_FOUND',
+      );
+      expect(
+        await jsonFailure(source: [1], path: '3'),
+        'FLOW_EXTRACT_NOT_FOUND',
+      );
+      expect(
+        await jsonFailure(source: 'text', path: 'a.b'),
+        'FLOW_EXTRACT_NOT_FOUND',
+      );
+    });
+
     test('optional/default 的非法组合在解析期被拒绝', () {
       final invalid = <Map<String, Object?>>[
         {
           'id': 'version',
           'op': 'extract',
           'input': 'text',
-          'format': 'json',
-          'path': 'a',
+          'format': 'html',
+          'selector': 'a[href]',
           'optional': true,
           'saveAs': 'version',
         },

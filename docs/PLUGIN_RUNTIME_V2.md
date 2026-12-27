@@ -10,6 +10,11 @@
 - `responseType`: json/html/text/base64。base64 保存原始响应字节（≤1 MiB），供验证码图片等使用。
 - `saveAs` 保存正文/JSON；`saveStatusAs`、`saveHeadersAs`、`saveUrlAs` 保存状态、清洗响应头与最终地址到私有变量。v2 JSON 不强制 `ok:true`。
 - 宿主 `IoSessionNetworkTransport` 管理按插件隔离的内存 Cookie Jar；只向请求附加 Cookie，不暴露 Set-Cookie/请求 Cookie 到变量、插件或 trace。手动重定向有上限，跨源清理敏感头。
+- 宿主会话默认值（对应矩阵 `S-48`）：请求超时 25s、连接空闲 30s、显式自动解压、`findProxy` 固定 `DIRECT`（`bypassSystemProxy` 可关以改用宿主注入的代理设置）、默认 `User-Agent` 为不含学校信息的桌面形态串 `kHostHttpDefaultUserAgent`。插件仍可用 `headers.User-Agent` 按请求覆盖（例如登录页用移动端 UA、业务页用桌面端 UA）。
+- 响应摘要钩子 `onResponse` 只收到方法、最终地址、状态码、重定向次数、响应字节数与耗时，不含请求头、响应头、Cookie、正文或变量值；最终地址经 `redactTraceUri` 去掉 query 与 fragment，避免一次性 token 进日志，钩子抛异常不影响请求结果或 Cookie 状态。
+- 自签证书例外（`HostTlsExceptionPolicy` / `HostTlsHandshakeGuard`）：默认 `HostTlsExceptionPolicy.strict`，此时主 `HttpClient` 的 `badCertificateCallback` 恒为 `null`，完全走平台校验。例外必须同时满足「会话键匹配」与「连接的 host/port 与精确 HTTPS 源逐字匹配」，且该源必须属于插件清单 `permissions[].origins` 的已批准集合，否则构造策略直接抛 `TLS_EXCEPTION_ORIGIN_NOT_APPROVED`；共用一份策略时用 `approvedOriginsBySession` 按会话给出各自的批准源，别的插件的批准源不能充当本插件的例外依据。宿主不硬编码任何域名，也不提供「忽略全部证书」开关；`updateTlsExceptionPolicy` 可在用户确认/撤销后就地替换策略，Cookie 罐保留，例外会话的专用客户端被关闭丢弃。放行动作可通过 `onTlsExceptionAccepted` 记录会话键与精确源用于审计。
+- 例外客户端的隔离（`S-48` 后续修复）：`HttpClient` 连接池按 host:port 复用，若例外与其它会话共用一个客户端，A 会话放行的握手会被 B 会话直接复用。因此有例外源的会话走 `_clientFor(sessionKey)` 单建客户端，回调只结算本会话在途目标（`HostTlsHandshakeGuard.acceptForSession`）；没有例外的会话共用严格主客户端。`HostTlsHandshakeGuard.accept` 保留给共用客户端的调用方，按 host/port 汇总所有在途会话、任一未授权即整体拒绝。
+- 边界与残留：v5.1.1 的 `AcademicSession` 只为校本域放行自签证书，这条规则留在插件/宿主同意层，宿主运行时只提供上面的通用白名单机制；宿主 UI 侧「按源弹出自签证书确认并持久化」尚未接线，因此当前默认行为等价严格校验。
 
 ### 宿主密码预处理 `crypto`
 
@@ -40,6 +45,7 @@
 - `test/declarative_flow_v2_test.dart`：表单/头/URL 模板与 JSON 响应。
 - `test/declarative_flow_v2_auth_ops_test.dart`：HTML/JSON/正则提取、断言失败、RSA/AES 预处理、验证码回调/取消/无处理器。
 - `test/io_session_network_transport_test.dart`：真实回环 Cookie 隔离与重定向安全。
+- `test/io_session_transport_defaults_test.dart`：默认超时/空闲/解压/直连开关、默认 UA 与请求级覆盖、脱敏响应摘要、TLS 例外策略的批准源约束与会话 + 精确源守卫（合成 `X509Certificate`，不入库任何私钥）。
 - `test/external_runtime_probe_test.dart`：v1 全部兼容。
 
 ## 第3切片：数据映射与通用写回

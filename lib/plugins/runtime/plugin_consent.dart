@@ -18,6 +18,8 @@ const int kPluginConsentStoreMaxBytes = 128 * 1024;
 const int kPluginConsentStoreMaxRecords = 256;
 const String kPluginInstallConsentPurpose = 'install';
 const String kPluginInstallConsentKind = 'install';
+const String kPluginTlsExceptionPurpose = 'tls-self-signed';
+const String kPluginTlsExceptionKind = 'tls-exception';
 
 /// 将权限声明归一化为稳定顺序（按能力名与精确源排序并去重）。
 List<PermissionRequest> canonicalPermissionRequests(
@@ -50,6 +52,20 @@ String permissionSnapshotSignature(Iterable<PermissionRequest> permissions) {
     for (final permission in canonical)
       [permission.capability.wireName, permission.origins],
   ]);
+}
+
+/// 当前权限快照里可由 `network.request` 使用的精确 HTTPS 源。
+///
+/// 自签证书例外只使用这里的源；`browserSession` 等其它能力的源不能作为 TLS
+/// 例外依据，避免把浏览会话范围混入网络请求范围。
+Set<String> networkRequestOrigins(Iterable<PermissionRequest> permissions) {
+  final origins = <String>{};
+  for (final permission in canonicalPermissionRequests(permissions)) {
+    if (permission.capability == PluginCapability.networkRequest) {
+      origins.addAll(permission.origins);
+    }
+  }
+  return Set.unmodifiable(origins);
 }
 
 /// 授权指纹覆盖插件身份、发布者、安装来源与完整权限/源快照。
@@ -247,6 +263,120 @@ class PluginConsentStore {
     purpose: kPluginInstallConsentPurpose,
   );
 
+  /// 该插件是否为某个精确 `network.request` 源保存过自签证书例外。
+  ///
+  /// 默认无记录即严格校验。指纹同时覆盖插件、发布者、安装来源、完整权限快照、
+  /// 固定用途和精确源，因此清单里声明了该源也不会自动变成例外。
+  Future<bool> hasTlsExceptionConsent({
+    required String pluginId,
+    String? publisherKeyId,
+    String? source,
+    required Iterable<PermissionRequest> permissions,
+    required String origin,
+  }) async {
+    _ensureLoaded();
+    final normalized = normalizeHttpsOrigin(origin);
+    if (!networkRequestOrigins(permissions).contains(normalized)) return false;
+    return _records.containsKey(
+      pluginConsentFingerprint(
+        pluginId: pluginId,
+        publisherKeyId: publisherKeyId,
+        source: source,
+        permissions: permissions,
+        purpose: kPluginTlsExceptionPurpose,
+        scope: normalized,
+      ),
+    );
+  }
+
+  /// 用户在一次明确确认后为单个精确源保存自签证书例外。
+  ///
+  /// 调用方只能传入当前 `network.request` 已批准的源；不在该范围时写入失败。
+  Future<void> rememberTlsExceptionConsent({
+    required String pluginId,
+    String? publisherKeyId,
+    String? source,
+    required Iterable<PermissionRequest> permissions,
+    required String origin,
+  }) async {
+    final normalized = normalizeHttpsOrigin(origin);
+    if (!networkRequestOrigins(permissions).contains(normalized)) {
+      throw const PluginFailure(
+        'TLS_EXCEPTION_ORIGIN_NOT_APPROVED',
+        '自签证书例外必须是当前 network.request 已批准的精确源',
+      );
+    }
+    await remember(
+      pluginId: pluginId,
+      publisherKeyId: publisherKeyId,
+      source: source,
+      permissions: permissions,
+      kind: kPluginTlsExceptionKind,
+      purpose: kPluginTlsExceptionPurpose,
+      scope: normalized,
+    );
+  }
+
+  /// 撤回单个精确源的自签证书例外；不存在时无操作。
+  Future<void> revokeTlsExceptionConsent({
+    required String pluginId,
+    String? publisherKeyId,
+    String? source,
+    required Iterable<PermissionRequest> permissions,
+    required String origin,
+  }) async {
+    _ensureLoaded();
+    final normalized = normalizeHttpsOrigin(origin);
+    final fingerprint = pluginConsentFingerprint(
+      pluginId: pluginId,
+      publisherKeyId: publisherKeyId,
+      source: source,
+      permissions: permissions,
+      purpose: kPluginTlsExceptionPurpose,
+      scope: normalized,
+    );
+    if (!_records.containsKey(fingerprint)) return;
+    final previous = Map<String, PluginConsentRecord>.of(_records);
+    _records.remove(fingerprint);
+    try {
+      _save();
+    } catch (_) {
+      _records
+        ..clear()
+        ..addAll(previous);
+      rethrow;
+    }
+  }
+
+  /// 当前安装范围内仍有效的自签证书例外源。
+  ///
+  /// 只返回同时存在于当前 `network.request` 权限快照和例外记录中的精确源；
+  /// 发布者、来源、权限快照任一变化都会让旧记录自然落选。
+  Future<Set<String>> tlsExceptionOriginsFor({
+    required String pluginId,
+    String? publisherKeyId,
+    String? source,
+    required Iterable<PermissionRequest> permissions,
+  }) async {
+    _ensureLoaded();
+    final out = <String>{};
+    for (final origin in networkRequestOrigins(permissions)) {
+      if (_records.containsKey(
+        pluginConsentFingerprint(
+          pluginId: pluginId,
+          publisherKeyId: publisherKeyId,
+          source: source,
+          permissions: permissions,
+          purpose: kPluginTlsExceptionPurpose,
+          scope: origin,
+        ),
+      )) {
+        out.add(origin);
+      }
+    }
+    return Set.unmodifiable(out);
+  }
+
   /// 页面/同步动作是否已有有效授权：兼容商店安装确认与旧版已保存的明确同意记录。
   Future<bool> hasRuntimeAuthorization({
     required String pluginId,
@@ -297,6 +427,15 @@ class PluginConsentStore {
         permissions: snapshot,
         purpose: kPluginInstallConsentPurpose,
       ),
+      for (final origin in networkRequestOrigins(snapshot))
+        pluginConsentFingerprint(
+          pluginId: normalized,
+          publisherKeyId: publisherKeyId,
+          source: source,
+          permissions: snapshot,
+          purpose: kPluginTlsExceptionPurpose,
+          scope: origin,
+        ),
     };
     final previous = Map<String, PluginConsentRecord>.of(_records);
     _records.removeWhere(

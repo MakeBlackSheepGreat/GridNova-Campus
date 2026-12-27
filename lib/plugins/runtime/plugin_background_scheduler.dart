@@ -44,11 +44,13 @@ class PluginBackgroundSyncRoute {
     final seen = <String>{};
     for (final c in plugin.manifest.contributes) {
       if (c.slot != 'background.sync' || c.id == null) continue;
+      final flow = c.flow;
+      if (flow == null) continue;
       if (!seen.add(c.id!)) continue;
       routes.add(
         PluginBackgroundSyncRoute(
           id: c.id!,
-          flow: c.flow,
+          flow: flow,
           mode: c.mode ?? 'light',
           interval: Duration(
             minutes: c.intervalMinutes ?? defaultIntervalMinutes,

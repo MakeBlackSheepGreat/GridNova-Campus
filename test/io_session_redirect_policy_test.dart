@@ -266,4 +266,43 @@ void main() {
     expect(response.status, 200);
     expect(response.body, 'cookie-ok');
   });
+
+  test('重定向每跳复核 grant：未批准落点不发请求，批准后才继续', () async {
+    final primaryOrigin = 'http://127.0.0.1:${primary.port}';
+    final secondaryOrigin = 'http://127.0.0.1:${secondary.port}';
+    await expectLater(
+      transport.send(
+        TransportRequest(
+          method: 'GET',
+          url: Uri.parse('${baseUrl}cross'),
+          jsonBody: null,
+          sessionKey: 'pluginA#session',
+          approvedOrigins: {primaryOrigin},
+        ),
+      ),
+      throwsA(
+        isA<PluginFailure>().having(
+          (failure) => failure.code,
+          'code',
+          'PERMISSION_ORIGIN_DENIED',
+        ),
+      ),
+    );
+    expect(seen.where((request) => request.path == '/cross-target'), isEmpty);
+
+    final response = await transport.send(
+      TransportRequest(
+        method: 'GET',
+        url: Uri.parse('${baseUrl}cross'),
+        jsonBody: null,
+        sessionKey: 'pluginA#session',
+        approvedOrigins: {primaryOrigin, secondaryOrigin},
+      ),
+    );
+    expect(response.body, 'cross-ok');
+    expect(
+      seen.where((request) => request.path == '/cross-target'),
+      hasLength(1),
+    );
+  });
 }

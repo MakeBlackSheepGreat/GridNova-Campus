@@ -12,6 +12,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show ValueNotifier;
 
+import '../../school/school_profile.dart';
 import '../runtime/external_plugin.dart';
 import '../runtime/host_version.dart';
 import '../runtime/plugin_consent.dart';
@@ -251,6 +252,7 @@ class PluginStoreService {
     this.pluginStateDirectory,
     PluginSourceTransport? transport,
     this.hostVersion = kHostProtocolVersion,
+    this.schoolProfileRegistry,
   }) : _transport =
            transport ??
            RetryingPluginSourceTransport(
@@ -265,6 +267,7 @@ class PluginStoreService {
   /// 宿主实际使用的 `plugin_state` 根目录；未显式提供时不推断、不清理。
   final Directory? pluginStateDirectory;
   final String hostVersion;
+  final SchoolProfileRegistry? schoolProfileRegistry;
   late final PluginConsentStore consentStore;
   final PluginSourceTransport _transport;
   final bool _ownsTransport;
@@ -361,6 +364,7 @@ class PluginStoreService {
       await _retainCurrentConsent(pluginId);
       revision.value++;
     });
+    await refreshSchoolProfiles();
   }
 
   Future<void> uninstall(String pluginId, {bool purgeData = false}) async {
@@ -378,6 +382,7 @@ class PluginStoreService {
       await _revokeConsent(pluginId);
       revision.value++;
     });
+    await refreshSchoolProfiles();
   }
 
   /// 宿主可见的待清理暂存目录；提交后清理失败时用于展示与重试。
@@ -388,12 +393,16 @@ class PluginStoreService {
   Future<int> retryPendingPurge({String? pluginId}) =>
       _serial(() async => _marketplace!.retryPendingPurge(pluginId: pluginId));
 
-  Future<InstalledPlugin> rollback(String pluginId) => _serial(() async {
-    final result = await _marketplace!.rollback(pluginId);
-    await _retainCurrentConsent(pluginId);
-    revision.value++;
+  Future<InstalledPlugin> rollback(String pluginId) async {
+    final result = await _serial(() async {
+      final result = await _marketplace!.rollback(pluginId);
+      await _retainCurrentConsent(pluginId);
+      revision.value++;
+      return result;
+    });
+    await refreshSchoolProfiles();
     return result;
-  });
+  }
 
   /// 用户显式撤回该插件的全部运行授权，并通知宿主清理运行会话。
   Future<void> revokeConsent(String pluginId) async {
@@ -407,6 +416,36 @@ class PluginStoreService {
   /// 读取已安装插件的清单元数据（包含停用插件），供管理页展示名称与子功能。
   Future<ExternalPlugin> describeInstalled(String pluginId) =>
       _serial(() async => _marketplace!.describeActive(pluginId));
+
+  /// 从当前已启用插件重建学校档案注册表；停用、更新、回滚与卸载都会调用。
+  ///
+  /// 没有注册表注入时该方法无操作，测试与纯插件使用方不会被全局状态影响。
+  Future<void> refreshSchoolProfiles() async {
+    final registry = schoolProfileRegistry;
+    if (registry == null) return;
+    await _serial(() async {
+      final installed = await _marketplace!.list();
+      final profiles = <String, SchoolProfile>{};
+      for (final entry in installed) {
+        if (!entry.enabled) continue;
+        final plugin = await _marketplace!.describeActive(entry.pluginId);
+        for (final contribution in plugin.manifest.contributes) {
+          final profile = contribution.schoolProfile;
+          if (contribution.slot != 'school.profile' || profile == null) {
+            continue;
+          }
+          if (profiles.containsKey(entry.pluginId)) {
+            throw const MarketException(
+              'SCHOOL_PROFILE_DUPLICATE',
+              '同一插件只能声明一份学校档案',
+            );
+          }
+          profiles[entry.pluginId] = profile;
+        }
+      }
+      registry.replaceAll(profiles);
+    });
+  }
 
   Future<void> _revokeConsent(String pluginId) async {
     try {
@@ -546,18 +585,22 @@ class PluginStoreService {
     ResolvedPluginCandidate candidate, {
     required bool userApproved,
     bool permissionsConfirmed = false,
-  }) => _serial(() async {
-    final result = await _installOrUpdateCore(
-      candidate,
-      userApproved: userApproved,
-    );
-    if (permissionsConfirmed) {
-      await _rememberInstallConsent(candidate);
-    }
-    await _retainCurrentConsent(candidate.package.pluginId);
-    revision.value++;
+  }) async {
+    final result = await _serial(() async {
+      final result = await _installOrUpdateCore(
+        candidate,
+        userApproved: userApproved,
+      );
+      if (permissionsConfirmed) {
+        await _rememberInstallConsent(candidate);
+      }
+      await _retainCurrentConsent(candidate.package.pluginId);
+      revision.value++;
+      return result;
+    });
+    await refreshSchoolProfiles();
     return result;
-  });
+  }
 
   Future<void> _rememberInstallConsent(
     ResolvedPluginCandidate candidate,

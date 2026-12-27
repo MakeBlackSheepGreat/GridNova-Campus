@@ -160,3 +160,20 @@ RefreshIndicator(
 
 声明式插件页同理：`pullRefreshAction` 生效时宿主自带
 `AlwaysScrollableScrollPhysics`，插件不需要再加占位撑高元素。
+
+## 六、紧凑控件行按自然宽度排版，颜色只取主题语义色
+
+### 规则
+
+- 一行里同时放下拉选择、状态标签和开关/图标动作时，主字段用 `row.flex` 的
+  `1` 以上权重，标签与开关写 `0`（自然宽度）；开关只需图标时用
+  `toggle.iconOnly`。不要靠调小字号或放大字体来凑宽度。
+- 插件面板、页面底色、强调卡一律从 `Theme.colorScheme`
+  （`primaryContainer`/`onPrimaryContainer`/`surface`/`outline`）取值，不写
+  固定校色或固定暖米色。`warm` 已改为跟随种子色，语义警示用 `warning`。
+
+### 为什么
+
+按比例平均分宽会把「隐藏成绩」「只看不及格」这类中文标签压到几十 dp，
+在 360dp 屏上直接折成两行，破坏与 5.1.1 的一行对照。固定暖米色则会让
+用户切到雾蓝主题后仍看到琥珀底，看起来像主题失效。

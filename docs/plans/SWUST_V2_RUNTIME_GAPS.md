@@ -1,6 +1,6 @@
 # 声明式底座能力缺口清单（v5.1.1 对齐用）
 
-> 整理日期：2026-12-24，最近更新：2026-12-26（第十轮，协议 1.6.0）。来源：[SWUST_V511_PARITY_MATRIX.md](SWUST_V511_PARITY_MATRIX.md) 的「需要的通用底座能力」列，对照当前 v2 运行时（`lib/plugins/runtime/declarative_views_v2.dart`、`declarative_flow*.dart`、`docs/PLUGIN_RUNTIME_V2.md`）。
+> 整理日期：2026-12-24，最近更新：2026-12-27（D-26，协议 1.17.0）。来源：[SWUST_V511_PARITY_MATRIX.md](SWUST_V511_PARITY_MATRIX.md) 的「需要的通用底座能力」列，对照当前 v2 运行时（`lib/plugins/runtime/declarative_views_v2.dart`、`declarative_flow*.dart`、`docs/PLUGIN_RUNTIME_V2.md`）。
 > 原则：下列能力全部按通用能力设计，参数与数据由插件提供；不得在宿主写学校名称、域名、认证或校历规则。
 
 ## 1. 已有可复用，不计缺口
@@ -35,7 +35,7 @@
 | D-23 | 学分模型动作 | 已修/在修/未修判定、计划外课程、通识选修要求、进度、按性质/修读情况/建议学期分组与二级筛选（0.1.24：`groupedCollection` + 快照 `natureGroup/studyStatus/semesterGroup/statusTag/courseTypeTone/creditText/planMetaLine` 已落地） | A4 |
 | D-24 | 考试状态动作 | 进行中/即将开始/时间待确认/已结束分组、倒计时、周次换算、最近考试选取 | A3 |
 | D-25 | 搜索/筛选/排序动作 | 类型包含匹配（必修/限选/任选/体育）、3 种排序（学分/分数/绩点，稳定）、名称/内容搜索；2026-12-26：协议 1.6.0 起 `collection` 的 `searchAction/searchVar`、`filterAction/filterVar`、`sortAction/sortVar` 已接线（`test/declarative_filter_binding_test.dart`），`.51 setGradeFilters` 管线与 `.53 gradeScope` 范围过滤有纯 Dart 验证器；设备未导入 `.55` | A2/A3/A7 |
-| D-26 | 日期与周次工具 | 学期起始日、周次、自然日差、ISO 日期解析与格式化 | A3/A5 |
+| D-26 | 日期与周次工具 | 学期起始日、周次、自然日差、ISO 日期解析与格式化。宿主侧 2026-12-27 新增协议 1.17.0 `date_calc`：ISO/`DateTime` 输入、可选学期起始日、标准化日期/时间、星期、自然日差、未截断周次与周一/周日区间，回归 `test/date_calc_flow_test.dart` 6 条；插件接线与设备验收未做 | A3/A5 |
 
 ## 4. P2 通用数据、会话与同步能力
 
@@ -43,7 +43,7 @@
 | --- | --- | --- | --- |
 | D-30 | 插件数据集持久化 | 学期/课程/时段/成绩/考试/培养方案/校历/身份等多数据集命名空间存储，跨重启 | A8 |
 | D-31 | 会话与凭据安全存储 | Cookie/会话跨重启保存，存宿主安全存储，不暴露给插件、trace、日志 | A8 |
-| D-32 | 持久 Cookie 会话 | 跨重启恢复服务端明确 `Expires/Max-Age` 的 Cookie；待验证态复核、登出/撤销与过期清理 | A8 |
+| D-32 | 持久 Cookie 会话 | **宿主侧已闭环（2026-12-27 审计）**：`plugin_session_store.dart` 使用设备绑定 AES-GCM 独立文件，只保存明确过期 Cookie 与脱敏元数据；`AppState` 跨重启恢复先进入待验证态，绑定发布者/来源/权限指纹/保险库 salt，服务端复核后才 `signedIn`；停用、卸载、撤回授权、登出、记录/Cookie 过期、切库与绑定不符均清理，同范围版本更新/回滚保留。`test/plugin_session_persistence_test.dart` 9/9 覆盖跨重启、记录级 TTL、logout 三文件清理与同范围版本变化；真实设备/真实账号验收归 D-42 | A8 |
 | D-33 | 验证码图片弹窗 | 宿主验证码 UI（现有 `captcha` 回调）；接入正式已安装插件运行器 | A8 |
 | D-34 | 短信验证码状态 | 发送/倒计时/重发/错误文案，手机号校验 | A8 |
 | D-35 | 同步任务与 background.sync | 宿主侧完成（2026-12-25 full suite 主验收 839/839 通过）：后台调度、宿主任务状态/步骤进度、全量/轻量档位路由、失败指数退避（封顶 60 分钟）、卸载即清理（商店 revision 订阅 + `pruneToInstalled` 兜底）；仍缺真实插件 `background.sync` 声明与设备验收——`0.1.37` 清单只有 `ui.navTab`×2 与 `settings.entry`，未声明后台贡献 | A8 |
@@ -106,5 +106,7 @@
 | `.50` PDF 魔数与专业过滤词表 | 44 | 由 `.49` 派生（digest `5dc85ac2…`）；`pdfMagicGuard` 用 `^JVBERi0` 锁到第 5 字节 `-`（失败文案「无法获取培养方案 PDF」），`majorFilter.notMajorTokens` 补通用词；`verify_v2_0_1_50_plan_pdf.dart` 5/5；`plugin_sdk validate` `VALID`；已用本地 QA 临时签名 zip 在隔离用户上机，未正式发布 |
 | 宿主协议 1.4.0 | — | `grade_analysis` 的 `recentComparison`/标量行/`explanations` 与 `plan_lookup`/`degree_match`；主仓 997/997、analyze 与格式检查通过 |
 | 宿主协议 1.5.0 | — | 视图 `dialog` 本地数字校验（`errorText`/`rangeErrorText`、`min`/`max` 闭区间、`exclusiveMin`、`number`/`decimal`）、方案只读快照字段（`planCourseRows`/`planTotalCredits`/`planRequirementsActive`/`planIssueText`）与 `assert.containsVar`/`notContainsVar`；`.48` 的 `hostRange` 取 `>=1.5.0` 依赖该批能力，定义见 `lib/plugins/runtime/host_version.dart:25-31`。`.49` 的 `G-37`/`G-38` 走对话框本地校验，`assert.containsVar` 已由 `reviewDatePrefix` 使用，`C-47` 只差把专业名/年级判定接到该断点 |
+| 宿主协议 1.17.0 | — | D-26 宿主侧 `date_calc`：ISO/`DateTime` 输入、可选起始日、日期/时间、星期、自然日差、未截断周次与自然周区间；`test/date_calc_flow_test.dart` 6 条、`lib`/`test` analyze 通过；插件接线与设备验收未做 |
+| D-32 持久 Cookie 会话 | — | 2026-12-27 宿主侧审计结项：设备绑定加密、待验证恢复、精确绑定、记录/Cookie 过期、logout `.sbk/.bak/.tmp` 清理、同范围版本更新/回滚保留；`test/plugin_session_persistence_test.dart` 9/9；真实设备/账号未验 |
 
-未结项：D-11 带参路由完善、D-26 日期/周次扩展、D-30/D-31 数据与凭据存储、D-32 跨重启 Cookie、D-33 验证码弹窗、D-34 短信状态、D-36 全量写回、D-37 缓存与插件入口、D-40–D-42 发布与双形态验收。D-35 与 D-37 仍不结项。
+未结项：D-11 带参路由完善、D-26 插件接线与设备验收、D-30/D-31 数据与凭据存储、D-33 验证码弹窗、D-34 短信状态、D-36 全量写回、D-37 缓存与插件入口、D-40–D-42 发布与双形态验收。D-35 与 D-37 仍不结项。

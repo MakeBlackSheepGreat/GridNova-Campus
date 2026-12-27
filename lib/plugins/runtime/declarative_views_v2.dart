@@ -2,9 +2,14 @@ part of 'declarative_views.dart';
 
 /// v2 富 UI 节点：布局、总览指标、进度、徽标、分段栏、折叠区与按钮。
 class V2ColumnSpec extends ViewNode {
-  const V2ColumnSpec({required this.children, this.gap = 12});
+  const V2ColumnSpec({
+    required this.children,
+    this.gap = 12,
+    this.align = 'stretch',
+  });
   final List<ViewNode> children;
   final double gap;
+  final String align;
 }
 
 class V2RowSpec extends ViewNode {
@@ -113,13 +118,23 @@ class V2BadgeSpec extends ViewNode {
 
 class V2DividerSpec extends ViewNode {
   const V2DividerSpec({
+    this.orientation = 'horizontal',
     this.indent = 0,
     this.endIndent = 0,
     this.thickness = 1,
+    this.height,
+    this.tone,
+    this.toneField,
+    this.alpha,
   });
+  final String orientation;
   final double indent;
   final double endIndent;
   final double thickness;
+  final double? height;
+  final String? tone;
+  final String? toneField;
+  final double? alpha;
 }
 
 class V2SpacerSpec extends ViewNode {
@@ -291,10 +306,16 @@ class V2ParagraphsSpec extends ViewNode {
 }
 
 class V2CalendarSpec extends ViewNode {
-  const V2CalendarSpec({required this.month, this.marks = '', this.id = ''});
+  const V2CalendarSpec({
+    required this.month,
+    this.marks = '',
+    this.id = '',
+    this.markLabels = false,
+  });
   final ValueRef month;
   final String marks;
   final String id;
+  final bool markLabels;
 }
 
 class V2ToggleSpec extends ViewNode {
@@ -304,12 +325,18 @@ class V2ToggleSpec extends ViewNode {
     this.altLabel,
     this.action = '',
     this.valueVar = '',
+    this.iconOnly = false,
+    this.icon,
+    this.activeIcon,
   });
   final String id;
   final ValueRef label;
   final ValueRef? altLabel;
   final String action;
   final String valueVar;
+  final bool iconOnly;
+  final String? icon;
+  final String? activeIcon;
 }
 
 class V2CollapsibleSpec extends ViewNode {
@@ -319,11 +346,19 @@ class V2CollapsibleSpec extends ViewNode {
     required this.children,
     this.initiallyExpanded = false,
     this.countFrom = '',
+    this.trailing = const [],
+    this.collectionSortFor = '',
+    this.flat = false,
+    this.subtitleInline = false,
   });
   final ValueRef title;
   final ValueRef? subtitle;
   final List<ViewNode> children;
   final bool initiallyExpanded;
+  final List<ViewNode> trailing;
+  final String collectionSortFor;
+  final bool flat;
+  final bool subtitleInline;
 
   /// 标题/副标题里的 `{{count}}` 取哪个集合的过滤后行数；空则取第一个后代集合。
   final String countFrom;
@@ -353,6 +388,9 @@ class V2SelectSpec extends ViewNode {
     required this.seedField,
     this.options = const [],
     this.debounceMs = 0,
+    this.compact = false,
+    this.icon,
+    this.maxWidth,
   });
   final String? label;
   final String bind;
@@ -363,6 +401,9 @@ class V2SelectSpec extends ViewNode {
   final String action;
   final String seedField;
   final int debounceMs;
+  final bool compact;
+  final String? icon;
+  final double? maxWidth;
 }
 
 class V2ButtonSpec extends ViewNode {
@@ -675,6 +716,10 @@ class V2GroupedCollectionSpec extends ViewNode {
     this.sumTemplate = '{{sum}} 分',
     this.emptyText = '这个筛选下没有课程',
     this.filterAllLabel = '全部',
+    this.showControls = true,
+    this.sumDecimals = 1,
+    this.sumTrimZeros = false,
+    this.summaryTemplate,
   });
   final String bind;
   final String id;
@@ -686,6 +731,10 @@ class V2GroupedCollectionSpec extends ViewNode {
   final String sumTemplate;
   final String emptyText;
   final String filterAllLabel;
+  final bool showControls;
+  final int sumDecimals;
+  final bool sumTrimZeros;
+  final String? summaryTemplate;
   final ViewNode item;
 }
 
@@ -694,6 +743,8 @@ const Set<String> _v2Tones = {
   'card',
   'warm',
   'hero',
+  'heroSecondary',
+  'heroTertiary',
   'primary',
   'accent',
   'success',
@@ -792,6 +843,25 @@ String _tone(Object? raw, String path) {
   return value;
 }
 
+String _dividerOrientation(Map<String, Object?> node, String path) {
+  final raw = node['orientation'];
+  final alias = node['direction'];
+  if (raw != null && alias != null && raw != alias) {
+    throw PluginFailure(
+      'VIEW_INVALID',
+      '$path.orientation 与 $path.direction 冲突',
+    );
+  }
+  final value = _textOr(raw ?? alias, 'horizontal', '$path.orientation');
+  if (value != 'horizontal' && value != 'vertical') {
+    throw PluginFailure(
+      'VIEW_INVALID',
+      '$path.orientation 须为 horizontal/vertical',
+    );
+  }
+  return value;
+}
+
 String _tagFontWeight(Object? raw, String path) {
   final value = _textOr(raw, 'w600', path);
   if (!_tagFontWeights.contains(value)) {
@@ -828,7 +898,15 @@ ViewNode _parseV2Node(
   final type = node['type'];
   switch (type) {
     case 'column':
-      _keys(node, const {'type', 'children', 'gap'}, path);
+      _keys(node, const {'type', 'children', 'gap', 'align'}, path);
+      final columnAlign = node['align'] ?? 'stretch';
+      if (columnAlign is! String ||
+          !const {'stretch', 'start', 'center', 'end'}.contains(columnAlign)) {
+        throw PluginFailure(
+          'VIEW_INVALID',
+          '$path.align 仅支持 stretch/start/center/end',
+        );
+      }
       return V2ColumnSpec(
         children: List.unmodifiable(
           _v2Children(
@@ -842,6 +920,7 @@ ViewNode _parseV2Node(
         gap: node['gap'] == null
             ? 12
             : _number(node['gap'], '$path.gap', min: 0, max: 40),
+        align: columnAlign,
       );
     case 'row':
       _keys(node, const {
@@ -871,8 +950,8 @@ ViewNode _parseV2Node(
         }
         for (var i = 0; i < rawFlex.length; i++) {
           final value = rawFlex[i];
-          if (value is! int || value < 1 || value > 8) {
-            throw PluginFailure('VIEW_INVALID', '$path.flex[$i] 须为 1..8');
+          if (value is! int || value < 0 || value > 8) {
+            throw PluginFailure('VIEW_INVALID', '$path.flex[$i] 须为 0..8');
           }
           flex.add(value);
         }
@@ -1063,8 +1142,30 @@ ViewNode _parseV2Node(
             : _identifier(node['toneField'], '$path.toneField'),
       );
     case 'divider':
-      _keys(node, const {'type', 'indent', 'endIndent', 'thickness'}, path);
+      _keys(node, const {
+        'type',
+        'orientation',
+        'direction',
+        'indent',
+        'endIndent',
+        'thickness',
+        'height',
+        'tone',
+        'toneField',
+        'alpha',
+      }, path);
+      final orientation = _dividerOrientation(node, path);
+      final double? height;
+      if (node['height'] == null) {
+        if (orientation == 'vertical') {
+          throw PluginFailure('VIEW_INVALID', '$path.height 竖向分隔线须显式声明高度');
+        }
+        height = null;
+      } else {
+        height = _number(node['height'], '$path.height', min: 1, max: 240);
+      }
       return V2DividerSpec(
+        orientation: orientation,
         indent: node['indent'] == null
             ? 0
             : _number(node['indent'], '$path.indent', min: 0, max: 64),
@@ -1074,6 +1175,14 @@ ViewNode _parseV2Node(
         thickness: node['thickness'] == null
             ? 1
             : _number(node['thickness'], '$path.thickness', min: 0.1, max: 8),
+        height: height,
+        tone: node['tone'] == null ? null : _tone(node['tone'], '$path.tone'),
+        toneField: node['toneField'] == null
+            ? null
+            : _identifier(node['toneField'], '$path.toneField'),
+        alpha: node['alpha'] == null
+            ? null
+            : _number(node['alpha'], '$path.alpha', min: 0, max: 1),
       );
     case 'bars':
       _keys(node, const {'type', 'items'}, path);
@@ -1909,6 +2018,10 @@ ViewNode _parseV2Node(
         'sumTemplate',
         'emptyText',
         'filterAllLabel',
+        'showControls',
+        'sumDecimals',
+        'sumTrimZeros',
+        'summaryTemplate',
         'item',
       }, path);
       final bind = _identifier(node['bind'], '$path.bind');
@@ -1996,6 +2109,54 @@ ViewNode _parseV2Node(
         }
         return value;
       }
+      final showControls = node['showControls'] ?? true;
+      if (showControls is! bool) {
+        throw PluginFailure('VIEW_INVALID', '$path.showControls 须为布尔值');
+      }
+      final sumDecimals = node['sumDecimals'] ?? 1;
+      if (sumDecimals is! int || sumDecimals < 0 || sumDecimals > 4) {
+        throw PluginFailure('VIEW_INVALID', '$path.sumDecimals 须为 0..4 的整数');
+      }
+      final sumTrimZeros = node['sumTrimZeros'] ?? false;
+      if (sumTrimZeros is! bool) {
+        throw PluginFailure('VIEW_INVALID', '$path.sumTrimZeros 须为布尔值');
+      }
+      String? summaryTemplate;
+      if (node['summaryTemplate'] != null) {
+        final rawSummary = node['summaryTemplate'];
+        if (rawSummary is! String ||
+            rawSummary.isEmpty ||
+            rawSummary.length > 120) {
+          throw PluginFailure(
+            'VIEW_INVALID',
+            '$path.summaryTemplate 须为 1..120 字符文本',
+          );
+        }
+        final sumOfFields = <String>{};
+        for (final match in RegExp(
+          r'\{\{([^{}]*)\}\}',
+        ).allMatches(rawSummary)) {
+          final token = match.group(1)!;
+          if (token == 'count' || token == 'sum' || token == 'group') continue;
+          final field = token.startsWith('sumOf.')
+              ? token.substring('sumOf.'.length)
+              : '';
+          if (!RegExp(r'^[A-Za-z_][A-Za-z0-9_]{0,63}$').hasMatch(field)) {
+            throw PluginFailure(
+              'VIEW_INVALID',
+              '$path.summaryTemplate 含未知占位符：{{$token}}',
+            );
+          }
+          sumOfFields.add(field);
+        }
+        if (sumOfFields.length > 4) {
+          throw PluginFailure(
+            'VIEW_INVALID',
+            '$path.summaryTemplate 的 sumOf 字段不得超过 4 个',
+          );
+        }
+        summaryTemplate = rawSummary;
+      }
       return V2GroupedCollectionSpec(
         bind: bind,
         id: id,
@@ -2007,6 +2168,10 @@ ViewNode _parseV2Node(
         sumTemplate: text('sumTemplate', '{{sum}} 分'),
         emptyText: text('emptyText', '这个筛选下没有课程'),
         filterAllLabel: text('filterAllLabel', '全部'),
+        showControls: showControls,
+        sumDecimals: sumDecimals,
+        sumTrimZeros: sumTrimZeros,
+        summaryTemplate: summaryTemplate,
         item: _parseV2Node(
           _obj(node['item'], '$path.item'),
           '$path.item',
@@ -2103,17 +2268,22 @@ ViewNode _parseV2Node(
         emptyText: (emptyText as String?) ?? '暂无内容',
       );
     case 'calendar':
-      _keys(node, const {'type', 'month', 'marks', 'id'}, path);
+      _keys(node, const {'type', 'month', 'marks', 'id', 'markLabels'}, path);
       final rawMarks = node['marks'];
       final marks = rawMarks == null
           ? ''
           : _identifier(rawMarks, '$path.marks');
       final rawId = node['id'];
       final id = rawId == null ? '' : _identifier(rawId, '$path.id');
+      final rawMarkLabels = node['markLabels'] ?? false;
+      if (rawMarkLabels is! bool) {
+        throw PluginFailure('VIEW_INVALID', '$path.markLabels 须为布尔值');
+      }
       return V2CalendarSpec(
         month: _valueRef(node['month'], '$path.month', required: true)!,
         marks: marks,
         id: id,
+        markLabels: rawMarkLabels,
       );
     case 'toggle':
       _keys(node, const {
@@ -2123,7 +2293,24 @@ ViewNode _parseV2Node(
         'altLabel',
         'action',
         'valueVar',
+        'iconOnly',
+        'icon',
+        'activeIcon',
       }, path);
+      final iconOnly = node['iconOnly'] ?? false;
+      if (iconOnly is! bool) {
+        throw PluginFailure('VIEW_INVALID', '$path.iconOnly 须为布尔值');
+      }
+      String? optionalIcon(String key) {
+        final raw = node[key];
+        if (raw == null) return null;
+        final value = _textOr(raw, '', '$path.$key');
+        if (!_v2IconNames.contains(value)) {
+          throw PluginFailure('VIEW_INVALID', '$path.$key 无效');
+        }
+        return value;
+      }
+
       return V2ToggleSpec(
         id: _identifier(node['id'], '$path.id'),
         label: _valueRef(node['label'], '$path.label', required: true)!,
@@ -2138,6 +2325,9 @@ ViewNode _parseV2Node(
         valueVar: node['valueVar'] == null
             ? ''
             : _variableRef(node['valueVar'], '$path.valueVar'),
+        iconOnly: iconOnly,
+        icon: optionalIcon('icon'),
+        activeIcon: optionalIcon('activeIcon'),
       );
     case 'spacer':
       _keys(node, const {'type', 'height'}, path);
@@ -2181,15 +2371,27 @@ ViewNode _parseV2Node(
         'children',
         'initiallyExpanded',
         'countFrom',
+        'trailing',
+        'collectionSortFor',
+        'flat',
+        'subtitleInline',
       }, path);
       final expanded = node['initiallyExpanded'];
       if (expanded != null && expanded is! bool) {
         throw PluginFailure('VIEW_INVALID', '$path.initiallyExpanded 须为布尔值');
       }
+      final flat = node['flat'] ?? false;
+      final subtitleInline = node['subtitleInline'] ?? false;
+      if (flat is! bool || subtitleInline is! bool) {
+        throw PluginFailure('VIEW_INVALID', '$path.flat/subtitleInline 须为布尔值');
+      }
       final rawCountFrom = node['countFrom'];
       final countFrom = rawCountFrom == null
           ? ''
           : _identifier(rawCountFrom, '$path.countFrom');
+      final collectionSortFor = node['collectionSortFor'] == null
+          ? ''
+          : _identifier(node['collectionSortFor'], '$path.collectionSortFor');
       return V2CollapsibleSpec(
         title: _valueRef(node['title'], '$path.title', required: true)!,
         subtitle: _valueRef(
@@ -2208,6 +2410,20 @@ ViewNode _parseV2Node(
         ),
         initiallyExpanded: expanded == true,
         countFrom: countFrom,
+        trailing: node['trailing'] == null
+            ? const <ViewNode>[]
+            : List<ViewNode>.unmodifiable(
+                _v2Children(
+                  node['trailing'],
+                  '$path.trailing',
+                  depth,
+                  count,
+                  version,
+                ),
+              ),
+        collectionSortFor: collectionSortFor,
+        flat: flat,
+        subtitleInline: subtitleInline,
       );
     case 'segmented':
       _keys(node, const {
@@ -2257,7 +2473,21 @@ ViewNode _parseV2Node(
         'action',
         'seedField',
         'debounceMs',
+        'compact',
+        'icon',
+        'maxWidth',
       }, path);
+      final compact = node['compact'] ?? false;
+      if (compact is! bool) {
+        throw PluginFailure('VIEW_INVALID', '$path.compact 须为布尔值');
+      }
+      String? selectIcon;
+      if (node['icon'] != null) {
+        selectIcon = _textOr(node['icon'], '', '$path.icon');
+        if (!_v2IconNames.contains(selectIcon)) {
+          throw PluginFailure('VIEW_INVALID', '$path.icon 无效');
+        }
+      }
       final label = node['label'];
       if (label != null &&
           (label is! String || label.isEmpty || label.length > 40)) {
@@ -2301,6 +2531,9 @@ ViewNode _parseV2Node(
       if (rawDebounce is! int || rawDebounce < 0 || rawDebounce > 2000) {
         throw PluginFailure('VIEW_INVALID', '$path.debounceMs 须为 0..2000 的整数');
       }
+      final maxWidth = node['maxWidth'] == null
+          ? null
+          : _number(node['maxWidth'], '$path.maxWidth', min: 24, max: 1200);
       return V2SelectSpec(
         label: label as String?,
         bind: hasBind ? identifier('bind') : '',
@@ -2313,6 +2546,9 @@ ViewNode _parseV2Node(
             : _identifier(node['action'], '$path.action'),
         seedField: identifier('seedField'),
         debounceMs: rawDebounce,
+        compact: compact,
+        icon: selectIcon,
+        maxWidth: maxWidth,
       );
     case 'button':
       _keys(node, const {
@@ -2560,7 +2796,58 @@ ViewNode _parseV2Node(
         'sortItemHeight',
         'searchHeight',
         'searchRadius',
+        'searchTrailing',
+        'hideSortMenu',
+        'emptyVariants',
       }, path);
+      final hideSortMenu = node['hideSortMenu'] ?? false;
+      if (hideSortMenu is! bool) {
+        throw PluginFailure('VIEW_INVALID', '$path.hideSortMenu 须为布尔值');
+      }
+      final emptyVariants = <V2EmptyVariant>[];
+      if (node['emptyVariants'] != null) {
+        final rawVariants = node['emptyVariants'];
+        if (rawVariants is! List || rawVariants.length > 8) {
+          throw PluginFailure(
+            'VIEW_INVALID',
+            '$path.emptyVariants 须为不超过 8 项的数组',
+          );
+        }
+        for (var i = 0; i < rawVariants.length; i++) {
+          final item = _obj(rawVariants[i], '$path.emptyVariants[$i]');
+          _keys(item, const {
+            'text',
+            'var',
+            'equals',
+            'nonEmpty',
+          }, '$path.emptyVariants[$i]');
+          final hasVar = item['var'] != null;
+          final hasEquals = item.containsKey('equals');
+          final nonEmpty = item['nonEmpty'] ?? false;
+          if (item['text'] is! String ||
+              (item['text'] as String).isEmpty ||
+              (item['text'] as String).length > 120 ||
+              nonEmpty is! bool ||
+              (!hasVar && nonEmpty == false) ||
+              (hasVar && hasEquals == nonEmpty) ||
+              (hasVar && item['var'] is! String)) {
+            throw PluginFailure(
+              'VIEW_INVALID',
+              '$path.emptyVariants[$i] 条件或文案无效',
+            );
+          }
+          emptyVariants.add(
+            V2EmptyVariant(
+              text: item['text'] as String,
+              varName: hasVar
+                  ? _identifier(item['var'], '$path.emptyVariants[$i].var')
+                  : null,
+              equals: item['equals'],
+              nonEmpty: nonEmpty,
+            ),
+          );
+        }
+      }
       final bind = node['bind'];
       if (bind is! String ||
           !RegExp(r'^[a-zA-Z][a-zA-Z0-9_]{0,31}$').hasMatch(bind)) {
@@ -2825,6 +3112,19 @@ ViewNode _parseV2Node(
                 min: 0,
                 max: 24,
               ),
+        searchTrailing: node['searchTrailing'] == null
+            ? const <ViewNode>[]
+            : List<ViewNode>.unmodifiable(
+                _v2Children(
+                  node['searchTrailing'],
+                  '$path.searchTrailing',
+                  depth,
+                  count,
+                  version,
+                ),
+              ),
+        hideSortMenu: hideSortMenu,
+        emptyVariants: List.unmodifiable(emptyVariants),
         item: _parseV2Node(
           _obj(node['item'], '$path.item'),
           '$path.item',
@@ -2964,6 +3264,9 @@ class V2CollectionSpec extends ViewNode {
     this.sortItemHeight,
     this.searchHeight = 38,
     this.searchRadius = 10,
+    this.searchTrailing = const [],
+    this.hideSortMenu = false,
+    this.emptyVariants = const [],
   });
   final String bind;
   final String emptyText;
@@ -3002,7 +3305,23 @@ class V2CollectionSpec extends ViewNode {
   final double? sortItemHeight;
   final double searchHeight;
   final double searchRadius;
+  final List<ViewNode> searchTrailing;
+  final bool hideSortMenu;
+  final List<V2EmptyVariant> emptyVariants;
   final ViewNode item;
+}
+
+class V2EmptyVariant {
+  const V2EmptyVariant({
+    required this.text,
+    this.varName,
+    this.equals,
+    this.nonEmpty = false,
+  });
+  final String text;
+  final String? varName;
+  final Object? equals;
+  final bool nonEmpty;
 }
 
 class V2CollectionFilter {

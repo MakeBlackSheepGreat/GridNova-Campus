@@ -7,6 +7,7 @@ library;
 import 'dart:convert';
 
 import '../plugin_descriptor.dart';
+import '../../school/school_profile.dart';
 
 enum PluginCapability {
   networkRequest('network.request'),
@@ -258,7 +259,17 @@ class ExternalPluginManifest {
     }
 
     final backgroundModes = <String>{};
+    var schoolProfiles = 0;
     for (final contribution in contributions) {
+      if (contribution.slot == 'school.profile') {
+        schoolProfiles++;
+        if (schoolProfiles > 1) {
+          throw const PluginFailure(
+            'MANIFEST_INVALID',
+            '同一清单只能声明一份 school.profile',
+          );
+        }
+      }
       if (contribution.slot != 'background.sync') continue;
       if (contribution.id == null) {
         throw const PluginFailure(
@@ -371,8 +382,8 @@ class PluginDependency {
 class PluginContribution {
   const PluginContribution({
     required this.slot,
-    required this.flow,
-    required this.view,
+    this.flow,
+    this.view,
     this.id,
     this.label,
     this.icon,
@@ -383,11 +394,12 @@ class PluginContribution {
     this.intervalMinutes,
     this.mode,
     this.maxRequests,
+    this.schoolProfile,
   });
 
   final String slot;
-  final String flow;
-  final String view;
+  final String? flow;
+  final String? view;
 
   /// v2 可选：导航/设置等宿主槽位使用的稳定 id、标题、图标与排序。
   final String? id;
@@ -409,6 +421,9 @@ class PluginContribution {
   /// v2 可选：background.sync 单轮请求预算；缺省由宿主按 8 处理。
   final int? maxRequests;
 
+  /// v2 可选：`school.profile` 的通用档案数据。
+  final SchoolProfile? schoolProfile;
+
   static PluginContribution parse(
     Object? input,
     String path, {
@@ -429,6 +444,7 @@ class PluginContribution {
       'intervalMinutes',
       'mode',
       'maxRequests',
+      'profile',
     }, path);
     final slot = _string(json, 'slot', path);
     if (!RegExp(r'^[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9]*)+$').hasMatch(slot)) {
@@ -444,6 +460,7 @@ class PluginContribution {
     int? intervalMinutes;
     String? mode;
     int? maxRequests;
+    SchoolProfile? schoolProfile;
     if (schemaVersion >= 2) {
       final rawId = json['id'];
       if (rawId != null) {
@@ -541,11 +558,46 @@ class PluginContribution {
         }
         maxRequests = rawMaxRequests;
       }
+      final rawProfile = json['profile'];
+      if (slot == 'school.profile') {
+        if (rawProfile == null) {
+          throw PluginFailure(
+            'MANIFEST_INVALID',
+            '$path.profile 为 school.profile 的必填字段',
+          );
+        }
+        if (json.containsKey('flow') || json.containsKey('view')) {
+          throw PluginFailure(
+            'MANIFEST_INVALID',
+            '$path 的 school.profile 不接受 flow/view',
+          );
+        }
+        schoolProfile = SchoolProfile.fromJson(rawProfile, '$path.profile');
+      } else if (rawProfile != null) {
+        throw PluginFailure(
+          'MANIFEST_INVALID',
+          '$path.profile 仅 school.profile 支持',
+        );
+      }
+    }
+    if (slot == 'school.profile' && schemaVersion < 2) {
+      throw const PluginFailure(
+        'MANIFEST_SCHEMA_UNSUPPORTED',
+        'school.profile 需要 schemaVersion 2',
+      );
+    }
+    if (slot != 'school.profile') {
+      if (json['flow'] == null || json['view'] == null) {
+        throw PluginFailure(
+          'MANIFEST_INVALID',
+          '$path.flow 与 view 为非档案贡献的必填字段',
+        );
+      }
     }
     return PluginContribution(
       slot: slot,
-      flow: _string(json, 'flow', path),
-      view: _string(json, 'view', path),
+      flow: slot == 'school.profile' ? null : _string(json, 'flow', path),
+      view: slot == 'school.profile' ? null : _string(json, 'view', path),
       id: id,
       label: label,
       icon: icon,
@@ -556,13 +608,14 @@ class PluginContribution {
       intervalMinutes: intervalMinutes,
       mode: mode,
       maxRequests: maxRequests,
+      schoolProfile: schoolProfile,
     );
   }
 
   Map<String, Object?> toJson() => {
     'slot': slot,
-    'flow': flow,
-    'view': view,
+    if (flow != null) 'flow': flow,
+    if (view != null) 'view': view,
     if (id != null) 'id': id,
     if (label != null) 'label': label,
     if (icon != null) 'icon': icon,
@@ -573,6 +626,7 @@ class PluginContribution {
     if (intervalMinutes != null) 'intervalMinutes': intervalMinutes,
     if (mode != null) 'mode': mode,
     if (maxRequests != null) 'maxRequests': maxRequests,
+    if (schoolProfile != null) 'profile': schoolProfile!.toJson(),
   };
 }
 

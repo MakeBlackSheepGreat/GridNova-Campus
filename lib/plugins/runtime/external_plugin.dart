@@ -68,18 +68,18 @@ class ExternalPlugin {
       decodeJsonObject(viewsSource, 'views', 'VIEW_INVALID'),
     );
     final flowIds = <String>{
-      for (final contribution in manifest.contributes) contribution.flow,
+      for (final contribution in manifest.contributes)
+        if (contribution.flow != null) contribution.flow!,
       for (final id in views.pageIds) ...views.page(id)!.actions.values,
     };
     final flows = <String, DeclarativeFlow>{
       for (final id in flowIds) id: DeclarativeFlow.fromDocument(flowsDoc, id),
     };
     for (final contribution in manifest.contributes) {
-      if (views.page(contribution.view) == null) {
-        throw PluginFailure(
-          'VIEW_NOT_FOUND',
-          '贡献引用了未声明页面 ${contribution.view}',
-        );
+      final view = contribution.view;
+      if (view == null) continue;
+      if (views.page(view) == null) {
+        throw PluginFailure('VIEW_NOT_FOUND', '贡献引用了未声明页面 $view');
       }
     }
     return ExternalPlugin._(
@@ -148,7 +148,12 @@ class ExternalPlugin {
     int maxRequests = 16,
   }) async {
     final contribution = contributionFor(slot);
-    final flow = _flows[contribution.flow]!;
+    final flowId = contribution.flow;
+    final viewId = contribution.view;
+    if (flowId == null || viewId == null) {
+      throw PluginFailure('CONTRIBUTION_NOT_RUNNABLE', '槽位 $slot 不是可运行页面贡献');
+    }
+    final flow = _flows[flowId]!;
     final result = await flow.run(
       broker: broker,
       pluginId: manifest.id,
@@ -157,7 +162,7 @@ class ExternalPlugin {
       maxRequests: maxRequests,
     );
     return PluginPageResult(
-      definition: views.page(contribution.view)!,
+      definition: views.page(viewId)!,
       data: result.outputs,
     );
   }

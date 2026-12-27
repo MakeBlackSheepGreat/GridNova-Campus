@@ -48,6 +48,15 @@ void main() {
   late Directory root;
   late Directory otherRoot;
   late PublisherKeyPair key;
+  late List<AppState> states;
+
+  AppState newState(Directory directory) {
+    final state = AppState(
+      vault: Vault(directory: directory, keyStore: InMemoryKeyStore()),
+    );
+    states.add(state);
+    return state;
+  }
 
   setUp(() async {
     root = await Directory.systemTemp.createTemp('gridnova_appstate_store_');
@@ -55,19 +64,26 @@ void main() {
       'gridnova_appstate_store_other_',
     );
     key = await PublisherKeyPair.generate();
+    states = <AppState>[];
   });
 
   tearDown(() async {
+    // dispose 之后首次绑定插件商店触发的档案刷新仍可能在建目录/写信任文件。
+    // 先等这批后台任务收尾，再删临时目录，避免 Windows 上删除与写入并发。
+    for (final state in states) {
+      state.dispose();
+    }
+    for (final state in states) {
+      await state.pluginStorePendingRefresh;
+    }
+    states.clear();
     for (final dir in [root, otherRoot]) {
       if (await dir.exists()) await dir.delete(recursive: true);
     }
   });
 
   test('同一数据目录复用同一个 PluginStoreService 实例', () async {
-    final state = AppState(
-      vault: Vault(directory: root, keyStore: InMemoryKeyStore()),
-    );
-    addTearDown(state.dispose);
+    final state = newState(root);
 
     final first = state.pluginStore;
     expect(first, isNotNull);
@@ -83,10 +99,7 @@ void main() {
   });
 
   test('安装后的 revision 落在 getter 返回的同一实例上', () async {
-    final state = AppState(
-      vault: Vault(directory: root, keyStore: InMemoryKeyStore()),
-    );
-    addTearDown(state.dispose);
+    final state = newState(root);
 
     final store = state.pluginStore!;
     var revisionBumps = 0;
@@ -106,13 +119,8 @@ void main() {
   });
 
   test('不同数据目录各自持有独立实例，dispose 后重开得到新实例', () async {
-    final state = AppState(
-      vault: Vault(directory: root, keyStore: InMemoryKeyStore()),
-    );
-    final other = AppState(
-      vault: Vault(directory: otherRoot, keyStore: InMemoryKeyStore()),
-    );
-    addTearDown(other.dispose);
+    final state = newState(root);
+    final other = newState(otherRoot);
 
     final store = state.pluginStore!;
     final otherStore = other.pluginStore!;
@@ -120,11 +128,26 @@ void main() {
     expect(store.rootDirectory.path, isNot(otherStore.rootDirectory.path));
 
     state.dispose();
-    final reopened = AppState(
-      vault: Vault(directory: root, keyStore: InMemoryKeyStore()),
-    );
-    addTearDown(reopened.dispose);
+    final reopened = newState(root);
     expect(identical(reopened.pluginStore, store), isFalse);
     expect(identical(reopened.pluginStore, reopened.pluginStore), isTrue);
+  });
+
+  test('等待 pluginStorePendingRefresh 后临时目录可稳定删除', () async {
+    for (var i = 0; i < 10; i++) {
+      final dir = await Directory.systemTemp.createTemp(
+        'gridnova_appstate_race_',
+      );
+      final state = newState(dir);
+      expect(state.pluginStore, isNotNull);
+      state.dispose();
+      await state.pluginStorePendingRefresh;
+      final storeDir = Directory(
+        '${dir.path}${Platform.pathSeparator}plugin_store',
+      );
+      expect(storeDir.existsSync(), isTrue);
+      await dir.delete(recursive: true);
+      expect(dir.existsSync(), isFalse);
+    }
   });
 }

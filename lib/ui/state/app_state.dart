@@ -25,6 +25,7 @@ import '../../sync/reminder_service.dart';
 import '../../sync/calendar_sync.dart';
 import '../../data/schedule_resolver.dart';
 import '../../platform/platform_bridge.dart';
+import '../../school/school_profile.dart';
 import '../../sync/widget_snapshot.dart';
 import '../../update/update_controller.dart';
 import '../../update/update_models.dart';
@@ -289,7 +290,11 @@ class AppState extends ChangeNotifier {
   String? _pluginStoreKey;
   bool _pluginStoreOwned = false;
   VoidCallback? _pluginStoreRevisionListener;
+  Future<void>? _pluginStoreRefresh;
   IoSessionNetworkTransport? _pluginSessionTransport;
+  Future<void>? _pluginTransportPolicyRefresh;
+  int _pluginTransportPolicyRevision = 0;
+  Set<String> _pluginTransportPolicySessions = const {};
   PluginSessionStore? _pluginSessionStore;
   final Map<String, _PluginSessionMemory> _pluginSessionMemory = {};
   Future<void> _pluginSessionWriteTail = Future<void>.value();
@@ -310,11 +315,17 @@ class AppState extends ChangeNotifier {
 
   /// 应用生命周期内共享的宿主会话传输：各插件仍按 pluginId#session 隔离 Cookie 罐，
   /// 但登录页、同步页和后续后台任务可以复用同一登录态。
-  IoSessionNetworkTransport get pluginSessionTransport =>
-      _pluginSessionTransport ??= IoSessionNetworkTransport(
-        onSessionChanged: (sessionKey) =>
-            handlePluginSessionCookieChangeFor(this, sessionKey),
-      );
+  IoSessionNetworkTransport get pluginSessionTransport {
+    final existing = _pluginSessionTransport;
+    if (existing != null) return existing;
+    final created = IoSessionNetworkTransport(
+      onSessionChanged: (sessionKey) =>
+          handlePluginSessionCookieChangeFor(this, sessionKey),
+    );
+    _pluginSessionTransport = created;
+    unawaited(refreshPluginTransportPolicyFor(this));
+    return created;
+  }
 
   /// 插件商店的真实安装/管理服务；随首个可用数据目录懒加载，不阻塞首屏。
   PluginStoreService? get pluginStore {
@@ -336,6 +347,7 @@ class AppState extends ChangeNotifier {
       PluginStoreService(
         rootDirectory: root,
         pluginStateDirectory: PluginDataPaths.pluginStateDirectory(dir),
+        schoolProfileRegistry: SchoolProfileRegistry.instance,
       ),
       key: root.path,
       owned: true,
@@ -353,6 +365,7 @@ class AppState extends ChangeNotifier {
       }
       void listener() {
         unawaited(reconcilePluginSessionsFor(this));
+        unawaited(refreshPluginTransportPolicyFor(this));
       }
 
       _pluginStoreRevisionListener = listener;
@@ -361,8 +374,16 @@ class AppState extends ChangeNotifier {
     _pluginStore = store;
     _pluginStoreKey = key;
     _pluginStoreOwned = owned;
+    _pluginStoreRefresh = _refreshSchoolProfilesQuietly(store);
+    unawaited(refreshPluginTransportPolicyFor(this));
     return store;
   }
+
+  /// 首次绑定插件商店时触发的学校档案刷新；测试可在删除临时目录前等待它，
+  /// 避免 `_loadTrust` 的建目录/写信任文件与清理并发。
+  @visibleForTesting
+  Future<void> get pluginStorePendingRefresh =>
+      _pluginStoreRefresh ?? Future<void>.value();
 
   void _releasePluginStore() {
     if (_pluginStoreRevisionListener != null) {
@@ -374,7 +395,15 @@ class AppState extends ChangeNotifier {
     _pluginStore = null;
     _pluginStoreKey = null;
     _pluginStoreOwned = false;
-    if (owned) store?.close();
+    if (owned) {
+      if (identical(
+        store?.schoolProfileRegistry,
+        SchoolProfileRegistry.instance,
+      )) {
+        SchoolProfileRegistry.instance.clear();
+      }
+      store?.close();
+    }
   }
 
   // ───────────────────────────────────────────────────────────
@@ -767,6 +796,7 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    if (_disposed) return;
     _disposed = true;
     _startupTimer?.cancel();
     _updateCheckTimer?.cancel();
@@ -781,6 +811,14 @@ class AppState extends ChangeNotifier {
     _pluginSessionTransport = null;
     _vault?.dispose();
     super.dispose();
+  }
+}
+
+Future<void> _refreshSchoolProfilesQuietly(PluginStoreService store) async {
+  try {
+    await store.refreshSchoolProfiles();
+  } catch (_) {
+    // 档案刷新失败不应阻断首屏或其他插件；下次插件变更会再次重建。
   }
 }
 

@@ -18,6 +18,7 @@ class TransportRequest {
     this.formBody,
     this.headers = const {},
     this.redirectMethodPolicy = 'browser',
+    this.approvedOrigins,
   });
 
   final String method;
@@ -35,6 +36,12 @@ class TransportRequest {
   /// - `browser`（默认）按浏览器语义改为 GET 并清空请求体；
   /// - `strict` 对齐 v5.1.1，只有 303 改 GET，301/302 保留方法与请求体。
   final String redirectMethodPolicy;
+
+  /// 本次请求所属能力已批准的精确 HTTPS 源；传输层逐跳复核。
+  ///
+  /// `null` 只用于宿主内部直接构造的合成传输请求；经 [HostBroker] 发出的请求
+  /// 总会带上当前能力的批准源，空集合表示没有可用源。
+  final Set<String>? approvedOrigins;
 }
 
 class TransportResponse {
@@ -346,6 +353,9 @@ class HostBroker {
         headers: Map.unmodifiable(headers),
         sessionKey: '$pluginId#session',
         redirectMethodPolicy: redirectMethodPolicy,
+        approvedOrigins: Set.unmodifiable(
+          grant.origins[capability] ?? const <String>{},
+        ),
       ),
     );
   }

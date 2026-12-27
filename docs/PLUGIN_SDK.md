@@ -416,7 +416,7 @@ dart run tool/plugin_sdk.dart help
 
 ### 分组列表与校务 0.1.24（2026-12-24，A4 学分页）
 
-- 新增 `groupedCollection` 节点：`bind/id/dimensions[{label,field,order,tones}]/defaultDimension/initialExpanded/countTemplate/sumField/sumTemplate/emptyText/filterAllLabel/item`；自带维度分段控件（选中 accent、160ms 动画）、二级筛选 chips（`全部` + `组名 · 数量`，切换维度清空筛选）、分组折叠头（颜色圆点/标题/门数/组内 `sumField` 合计 1 位小数/展开箭头，初始仅 `initialExpanded` 组展开）、空态文本与逐行 item 模板渲染。
+- 新增 `groupedCollection` 节点：`bind/id/dimensions[{label,field,order,tones}]/defaultDimension/initialExpanded/countTemplate/sumField/sumTemplate/emptyText/filterAllLabel/showControls/sumDecimals/sumTrimZeros/summaryTemplate/item`；自带维度分段控件（选中 accent、160ms 动画）、二级筛选 chips（`全部` + `组名 · 数量`，切换维度清空筛选）、分组折叠头（颜色圆点/标题/门数/组内 `sumField` 合计/展开箭头，初始仅 `initialExpanded` 组展开）、空态文本与逐行 item 模板渲染。`showControls`（默认 `true`）为 `false` 时隐藏这两层过滤控件（见 1.14.0 小节）；合计小数位、去尾零与组头单条 summary 见 1.15.0 小节。
 - 新增 `tag` 节点（`label`、`tone` 或 `tone: {field:…}`、`toneField`；紧凑 8.5px 600/圆角 3/13% 底色，空 label 自动不渲染）与 `wrap` 节点（`children`、`spacing`、`runSpacing`，标签/metadata 行内流式布局）；`row` 新增 `flex`（与 children 等长 1..8，Icon 不参与 Expanded）；`styledText` 新增 `tileTitle`（12.5 w500）与 `micro`（9.5）样式。
 - 快照 `planCourses` 新增 `natureGroup`（必修/限选/任选/其他）、`studyStatus`（已修/在修/未修）、`semesterGroup`（建议学期→实际学期→未安排）、`statusTag`、`courseTypeTone`、`creditText`、`planMetaLine`。根列为 `column` 时滚动底部使用 `bottomNavPadding(context)`，避免悬浮底栏遮挡最后内容。
 - 校务 0.1.24（插件仓库 `dd4e72f`）：学分页标题「学分修读进度」19px、移除旧「返回成绩」按钮、底色默认；课程列表替换为 `groupedCollection`（按性质/按状态/按学期三维度 + 二级 chips + 折叠分组 + 课程瓦片：课程名/性质 tag/未修状态 tag/建议学期·类别/学分/成绩）。模拟器实测 20 门合成课程：性质 14/2/4、状态 14/2/4、未修组展开显示 软件工程/编译原理，切换维度清空筛选；验收见 [v2-0.1.24-credit-groups.md](acceptance/v2-0.1.24-credit-groups.md)。全量 `flutter test --no-pub` 663/663。
@@ -481,7 +481,7 @@ dart run tool/plugin_sdk.dart help
 - **服务端有效期与范围**：只持久化服务端明确声明 `Expires` 或 `Max-Age` 的 Cookie，`session-only`（无过期时间）不落盘、不延长服务端有效期；7 天仅为宿主会话 TTL 上限，逐 Cookie 过期仍以其自身时间为准。记录按 `pluginId#session` 隔离，并严格绑定已签名发布者 `publisherKeyId`、安装来源 `source`、精确权限/源指纹（`pluginConsentFingerprint`）、当前 `PluginConsentStore` 未撤回同意、插件已安装且启用、`plugin.manifest` 的 `network.request`/`browser.session` 精确 origins 与 `vault.sbk` 容器 salt 绑定。停用、卸载、显式撤回运行授权、权限/来源/发布者变化、登出、过期、导入/恢复/销毁/切换保险库均清除运行时 Cookie 与对应持久记录，禁止恢复；同范围回滚保留授权，会话按当前身份/权限指纹继续校验。Cookie 导出、恢复与过期判断统一使用传入时钟（默认真实当前时间），不再混用真实墙钟。
 - **恢复先待验证**：本地校验通过只恢复 Cookie 并进入 `authState='reauthRequired'`、`needsReauth=true`、`sessionRestorePending=true`、`authenticated=''`（保留 `authPhoneMasked`），不得直接显示已登录。插件 0.1.35 恢复 flow 必须使用已恢复 Cookie 执行已授权的服务端探测，确认成功后才发出复核信号。
 - **`verifyExisting` 协议**：`session_activate` 新增可选布尔 `verifyExisting`（默认 `false`）。`true` 时省略 `input`、不接受/不记录新标识符，直接调用 `HostBroker.verifySession(pluginId)`；仅当待验证态仍存在、插件/授权指纹/保险库绑定未变化且未过期时才提升为 `authState='signedIn'`、`needsReauth=false`、`sessionRestorePending=false`、`authenticated='1'`。无待验证会话、过期、Cookie 失效或绑定变化时抛 `SESSION_VERIFY_FAILED`，flow 失败并应调用 `session_logout` 后引导重新登录。`false`/缺省保持原 `activateSession(pluginId, input)` 登录语义。
-- **失败关闭与验收**：持久化、登出或复核失败的写盘错误清理运行时会话与 Cookie，不留下可恢复的旧密文；所有验收使用合成 Cookie/假插件/临时目录，覆盖 `test/plugin_session_persistence_test.dart`、`test/io_session_network_transport_test.dart`、`test/declarative_flow_v2_resilience_test.dart` 与 `test/plugin_action_consent_test.dart`。
+- **失败关闭与验收**：持久化、登出或复核失败的写盘错误清理运行时会话与 Cookie，不留下可恢复的旧密文；所有验收使用合成 Cookie/假插件/临时目录，覆盖 `test/plugin_session_persistence_test.dart`（设备绑定加密、记录/Cookie 过期、恢复待验证、同范围版本更新/回滚、停用/卸载/撤回/登出/切库清理）、`test/io_session_network_transport_test.dart`、`test/declarative_flow_v2_resilience_test.dart` 与 `test/plugin_action_consent_test.dart`。
 
 ### flow v2 容错、分页、多表聚合与多源来源（2026-12-24）
 
@@ -510,7 +510,7 @@ dart run tool/plugin_sdk.dart help
 
 ### 宿主插件协议版本 1.1.0 与能力下限（2026-12-26）
 
-- 新增集中常量 `kHostProtocolVersion`（`lib/plugins/runtime/host_version.dart`），当前值 `1.12.0`。它表示宿主提供给外部声明式插件的协议与通用能力集合，不是应用发布版本；新增向后兼容能力提升次版本号，移除或改变既有语义才提升主版本号。
+- 新增集中常量 `kHostProtocolVersion`（`lib/plugins/runtime/host_version.dart`），当前值 `1.25.0`。它表示宿主提供给外部声明式插件的协议与通用能力集合，不是应用发布版本；新增向后兼容能力提升次版本号，移除或改变既有语义才提升主版本号。
 - 该常量已是以下入口的默认值，不再各自硬编码 `1.0.0`：`ExternalPlugin.fromJson`/`loadDirectory`、`PluginPackage.fromDirectory`/`fromSources`/`fromArtifactJson`/`toExternalPlugin`、`PluginMarketplace`、`PluginStoreService`（`AppState` 未显式传值时即采用）。因此商店安装、离线 zip 导入、SDK 制品解析与运行时加载使用同一判定基准。
 - `1.1.0` 覆盖本轮新增能力：`when.varNotEquals` 条件取反、`parse_table_grid` 表格网格解析、`pdf_text` PDF 文本抽取（另见对应小节）。
 - 兼容性：既有插件声明的 `>=1.0.0 <2.0.0` 在 `1.1.0` 下继续满足，安装与运行行为不变；依赖新能力的插件应把下限写成 `>=1.1.0`。把上限写死为 `<1.1.0` 的插件会被判 `MANIFEST_HOST_INCOMPATIBLE`，错误消息带实际宿主版本，便于定位。
@@ -537,6 +537,69 @@ dart run tool/plugin_sdk.dart help
 - 边界：宿主只做版式枚举，不内置任何中文/校务词表或打分阈值。分类由插件用自己的关键词（例如对 `headerText` 做 `filter_list contains`）声明；`rowCount` 已排除占位行（暂无数据/暂无记录/没有记录）。
 - 上限与错误同 `parse_table_grid`：32 个文档 / 8 MiB HTML / 64 张表 / 5000 行 / 64 列，超限 `FLOW_INPUT_INVALID` 或 `PARSER_TABLE_INVALID`，非法参数与选择器 `FLOW_INVALID`。
 - 测试：`test/declarative_table_index_test.dart` 8 条（枚举顺序与下标、`includeEmpty` 不改变下标、合并表头与 `headerRows: 0`、多文档合并、`allowEmpty` 两态、库层与解析期非法参数、flow 端按 `headerText` 选表后取网格、空页面 `count: 0`）。
+
+### 宿主插件协议版本 1.21.0：通用表格分类、课表解析与 `select.maxWidth`（2026-12-28，S-31/S-32）
+
+- `table_classify`：按表头关键词打分判定表格用途，阈值与 v5.1.1 `GenericTableParser.classify` 完全一致（只读前 3 行非覆盖格文本）：
+  课表＝`星期一`/`周一` +3、`星期日`/`周七`/`周日` +3、`节次` +2、`星期` +1，`>=4` 判课表；
+  成绩＝`成绩` +3、`学分` +2、`绩点` +3、`课程名称`/`课程名` +1，`>=3` 判成绩；
+  考试＝`考试时间` +3、`考试地点`/`考场` +3、`座位号` +2，`>=3` 且严格高于成绩分时判考试。三者都不满足为 `unknown`。
+  声明形如 `{"op":"table_classify","input":"pageHtml","tableSelector":"table","tableIndex":0,"all":false,"allowEmpty":false,"saveAs":"kind"}`；
+  单表输出 `{"index":0,"kind":"timetable","scores":{"timetable":9,"grades":0,"exams":0}}`，`all: true` 输出 `{"count":N,"tables":[…]}`（`index` 与 `parse_table_grid.tableIndex` 同一匹配序列）。
+- `parse_timetable_table`：在表头前 5 行内定位含 `星期`/`周一` 的行，按 `星期一`…`周日`/`周天` 建立星期列；数据行首格用 v5.1.1 `parseSlots` 解析节次（缺省 1..1），每个星期列单元格按换行或 2+ 空白拆分：首行课程名，含「周」且带数字的行解析周次（缺省 `[1]`），含楼/室/馆/场/中心或 `字母?数字-数字` 的行作地点，其余首条作教师；课程名含「星期」/「节次」的单元格跳过。
+  输出 `{"courseCount":N,"sessionCount":M,"courses":[{"id":"mx-…","semesterId","name","teacher"}],"sessions":[{"id":"mxs-…","courseId","semesterId","weekday","startSlot","endSlot","weeks":[1,…],"location","teacher"}]}`；id 由 `stableId` 生成，同输入稳定复现。`rowspan`/`colspan` 覆盖格不重复生成时段。
+- `select.maxWidth`：视图 `select` 新增可选宽度上限（24..1200，整数或小数）。紧凑形态覆盖内建上限（无图标 118、有图标 188），普通形态在声明时收窄并左对齐；缺省渲染与 1.20.0 一致。
+- 边界与错误：宿主不内置学校域名、校名、校历或任何中文业务词表，`tableSelector`/`tableIndex`/`semesterId` 全部由插件声明；无匹配表为 `PARSER_TABLE_NOT_FOUND`，缺少星期表头/星期列、行数/列数/课程/时段超限为 `PARSER_TABLE_INVALID`（`allowEmpty: true` 时前者返回空结果），非法参数与选择器为 `FLOW_INVALID`。
+- 测试：`test/generic_table_flow_test.dart` 11 条（打分与阈值、同分优先级、只读前 3 行、枚举下标、单元格拆分与默认值、前 5 行表头、rowspan 去重、周天别名、id 稳定性、flow 端两个算子、错误码与 `allowEmpty`）；`test/declarative_select_max_width_test.dart` 3 条（解析边界、紧凑宽度覆盖、普通形态收窄）；`test/host_protocol_version_test.dart` 同步断言 `1.21.0`。
+
+### 宿主插件协议版本 1.22.0：`calendar.markLabels` 日格标签与等高占位（2026-12-28，L-13）
+
+- `calendar` 视图节点新增可选布尔 `markLabels`（缺省 `false`）；`marks` 列表的每一项除原有 `date`（`YYYY-MM-DD`）与 `tone` 外可附通用文本 `label`（如 `{"date":"2027-01-01","tone":"danger","label":"休"}`）。宿主只负责按声明渲染，不内置任何节假日名称、日期或「休」字。
+- `markLabels` 为 `true` 时采用固定结构的日格：
+  - 上层固定 `26×26` 圆底：今日为 `primary` 实底白字、带非空 `label` 的 mark 为对应 `tone` 色 13% 透明圆底与同色 w700 文字、普通日为透明底 `onSurfaceVariant`（textSecondary 口径）w400 文字；日期字号 `11.5`、`height: 1`。
+  - 下层固定 `10px` 高度槽位：有非空 `label` 时显示 `8px`、`height: 1.2`、`w600`、tone 色的标签文字；无标签但该日有普通 tone mark 时仍居中显示原 `5×5` 圆点；既无标签也无 mark 时留空占位。三种分支外层高度恒为 10px，`GridView` `mainAxisExtent` 为 40（`26 + 10 = 36` 内容，四周留 4dp 内余量），与 v5.1.1 `_DayCell` 的 `40px` 高度一致。
+  - `markLabels` 为 `false` 或省略时，沿用原「13px 日期 + 3px 间距 + 5px 圆点」与今日/选中态背景框，既有插件视图逐像素不变。
+- 非法 `markLabels`（非布尔值）在解析期以 `VIEW_INVALID` 拒绝；`marks` 项未提供 `label` 或 `label` 为空串/null 均按无标签处理，不会报错。
+- 依赖该能力的插件必须声明 `hostRange: ">=1.22.0 <2.0.0"`，避免 `<1.22.0` 宿主按未知字段拒绝。
+- 专测：`test/declarative_calendar_mark_labels_test.dart`（解析校验、协议门禁、假日标签与普通圆点共存、无标签占位高度一致、legacy 圆点模式不变）。
+
+### 宿主插件协议版本 1.23.0：flow v2 `random_string` 受限随机串（2026-12-28，S-54）
+
+- 新动作 `random_string`：生成随机字母数字串，服务 CAS 等口令盐/一次性口令的 64 位前缀场景。声明形如
+  `{"id":"salt","op":"random_string","length":64,"saveAs":"casSalt"}`。
+- 参数：`length` 可选整数，范围 1..256，缺省 `64`；越界、非整数（含 `"64"`、`64.0`、布尔）在解析期以 `FLOW_INVALID` 拒绝。`saveAs` 必填，必须是合法变量名（`^[a-z][a-zA-Z0-9]*$`），缺失或非法同样在解析期拒绝。
+- 字符集固定：`0-9A-Za-z` 共 62 个 ASCII 字符（`kRandomStringCharset`）。插件不能传 `charset`/`alphabet`/`characters`/`regex` 等自定义字符集字段，传入即按未知字段以 `FLOW_INVALID` 拒绝；宿主也不接受大小写开关等变体。
+- 随机源固定 `Random.secure()`（`lib/plugins/runtime/random_string.dart`），使用 `nextInt(62)` 的均匀取值，不引入取模偏差；纯函数层允许测试注入 `Random` 复现，生产路径不注入。
+- 隐私：生成值只写入 `saveAs` 变量，`vars` 是解释器私有状态；broker trace 只记录 `{type:"random_string", step, name, length}`，不记录生成值，宿主不打印、不落盘。需要输出到流程结果时必须由插件显式声明 `emit`，宿主不做隐式透出。
+- 兼容性：`random_string` 只登记在 flow v2 能力集合（`kFlowOperationsV2`），schemaVersion 1 流程使用它仍报 `FLOW_UNKNOWN_OP`。依赖该操作的插件必须声明 `hostRange: ">=1.23.0 <2.0.0"`；`1.22.0` 宿主会按未知操作码拒绝，声明 `>=1.26.0` 的插件在当前 `1.25.0` 宿主被判 `MANIFEST_HOST_INCOMPATIBLE`。
+- 专测：`test/random_string_flow_test.dart` 21 条（字符集唯一性与 62 位长度、1/2/63/64/255/256 边界、缺省 64、连续生成不重复、越界 `ArgumentError`、注入随机源可复现、解析期长度与 `saveAs` 拒绝、未知字段拒绝、v1 未知操作码、v2 集合登记、`saveAs` 写入与 `emit`、两次运行独立、trace 不含生成值、零 `print` 输出、协议门禁两向）；`test/host_protocol_version_test.dart` 5 条同步断言当前协议值 `1.25.0`。
+
+### 宿主插件协议版本 1.24.0：`extract.optional` 支持 `format: json`（2026-12-28，S-02）
+
+- 能力：`extract` 在 `format: "json"` 下也能声明 `optional: true`，用于「按路径取一个可能不存在的字段」这类读取。声明形如
+  `{"id":"body","op":"extract","input":"pages","format":"json","path":"0.body","optional":true,"default":"","saveAs":"body"}`。
+- 三条缺失路径统一回退到 `default`（缺省 `""`）：路径键不存在、数组下标非整数或越界、路径中间节点不是 `Map`/`List`。路径存在但值为 `null` 时沿用既有「值为空」回退，写 `default`。
+- 未声明 `optional` 时行为与 1.23.0 完全一致：仍抛 `FLOW_EXTRACT_NOT_FOUND`，错误消息区分「JSON 路径不存在」「JSON 数组索引无效」「JSON 路径中间节点不是容器」「提取结果为空」四类。
+- 边界：`default` 必须与 `optional: true` 同时出现且为标量，`format: html` 仍拒绝 `optional`（HTML 选择器缺失不属于可降级路径，宿主不把「选择器没命中」变成空串）；`path` 语法与 1.23.0 相同，仍是 ≤512 字符的点号段序列。
+- 兼容性：依赖该组合的插件必须声明 `hostRange: ">=1.24.0 <2.0.0"`；`1.23.0` 宿主在解析期以 `FLOW_INVALID`（消息含「extract.optional 仅支持 format: regex/json」）拒绝，不会运行到取值阶段。只用 `format: regex` 的既有插件不受影响。
+- 典型用法（S-02 站点探测）：探测结果每一行由宿主 `fetch_urls` 写入，`status`/`ok`/`finalUrl`/`body` 在「拿不到页面」的分支上不保证有值；把这四处声明为可选后，缺字段的探测结果会落到「离线/未命中」结论，而不是整段流程以提取失败中断。
+- 专测：`test/match_records_runtime_test.dart` 的 `extract.optional` 组扩到 6 条（regex 三态、json 缺失键/越界/中间节点非容器回退、值为 `null` 回退、未声明 optional 时三种原因仍失败、解析期非法组合含 `format: html` 拒绝）；`test/host_protocol_version_test.dart` 同步断言当前协议值 `1.25.0`。
+
+### 宿主插件协议版本 1.25.0：flow v2 `semester_terms` 与 `calendar_terms`（2026-12-28，S-10/S-20）
+
+- `semester_terms`：只读本地输入，不发起网络请求。声明形如
+  `{"id":"terms","op":"semester_terms","semester":"semesterId","page":"timetableHtml","now":"nowIso","studentId":"studentId","studentIdYearDigits":4,"minEnrollmentYear":2015,"historyYears":3,"saveXnmAs":"xnm","saveXqmAs":"xqm","saveSourceAs":"termSource","saveTermsAs":"termOptions","saveSemesterIdAs":"semesterIdOut"}`。
+- 学期解析优先级与 v5.1.1 一致：先用 `semester` 变量的 `yyyy-(yyyy+1)-idx` 反推 `xnm/xqm`；否则读 `page` HTML 的 `select#xnm/xqm` 选中项（无 `selected` 取第一项），再回退 `input#xnm/xqm`；最后按本地月份分界，8 月及以后取当年秋季，其他月份取上一年春季。`termSource` 分别为 `semester`/`page`/`month`。
+- 默认 `indexCodes` 为 `["3","12","16"]`，序号映射为 1↔3、2↔12、3↔16；其他数值沿用 v5.1.1 的兜底（不大于 3 记第一学期，其余记第二学期）。`termOptions` 每项含 `xnm`、`xqm`、`index`、`semesterId`，按学年降序、同一学年秋在前春在后。
+- 枚举入学年优先取 `studentId` 开头 `studentIdYearDigits` 位数字（默认 4），且必须落在 `minEnrollmentYear..当前学年`；否则回退 `当前学年-historyYears`（默认 3）。当前学年只补已开始学期：`xqm` 为第二学期时先加秋季，再加当前学期。
+- `calendar_terms`：按声明顺序尝试 1..8 个候选请求，任一候选返回至少一条有效学期即停止。声明形如
+  `{"id":"calendar","op":"calendar_terms","candidates":[{"url":"https://example.test/xtgl/index_cxXqlb.html","method":"POST","form":{"xnm":"","xqm":""},"headers":{"Referer":"https://example.test/xtgl/index_cxXqlb.html"}},{"url":"https://example.test/xqlb/xqlb_cxXqlb.html"}],"saveTermsAs":"calendarTerms","saveSourceAs":"calendarSource"}`。
+- 默认列表字段为 `xqlbList`/`items`/`rows`，学年、学期、开学日、结束日字段候选分别为 `xnm`、`xqm`、`xqkssj`/`qsrq`/`startDate`、`xqjssj`/`jsrq`/`endDate`；均可用 `listFields`、`xnmFields`、`xqmFields`、`startFields`、`endFields` 覆盖。非 2xx、非 JSON、根不是对象、列表字段缺失或不是数组都继续尝试下一候选；列表为空也继续。
+- 输出每项含 `xnm`、`xqm`、`index`、`semesterId`、`name`、`startDate`、`endDate`、`totalWeeks`。默认名称模板为 `{xnm}-{nextYear}学年{label}学期`，可用 `{xnm}`/`{nextYear}`/`{index}`/`{label}`/`{xqm}`；`indexCodes`、`termLabels` 也可覆盖。宿主不内置学校域名、接口路径、校名或校历常量。
+- 日期按本地日期解析，接受 `2026-09-07`、`2026/9/7`、`2026年9月7日` 等分隔形式；只校验月 1..12、日 1..31，超出当月天数的日期交给 `DateTime` 归一化。周数为 `ceil(结束日-开学日天数/7)`，默认夹在 16..26；无结束日取 `defaultWeeks`（默认 20）。`xnm` 非数字会使当前候选整体失败并尝试下一候选，与 v5.1.1 外层 `try/catch` 一致。
+- `allowEmpty` 默认 `true`：所有候选都没有有效学期时写空数组、`source` 为 `-1`；设为 `false` 时抛 `FLOW_RESPONSE_INVALID`。候选数量、方法/请求体组合、模板占位符、字段列表与周数范围均在解析期拒绝非法值。两个 op 只登记在 flow v2 能力集合，schemaVersion 1 使用报 `FLOW_UNKNOWN_OP`。
+- 兼容性：依赖这两个 op 的插件必须声明 `hostRange: ">=1.25.0 <2.0.0"`；1.24.0 宿主会按未知操作码拒绝，不会运行到请求阶段。
+- 专测：`test/academic_terms_flow_test.dart` 20 条，覆盖日期解析、学期 id/页面/月份三级优先级、8 月边界、学号反推与倒序枚举、当前学期补齐、自定义代码、无网络断言、校历默认/自定义字段、候选 404/非 JSON/空列表/错误结构回退、`allowEmpty` 两态、名称模板与周数 clamp；`test/host_protocol_version_test.dart` 同步断言 `1.25.0`。
 
 ### 宿主受控 HTTP 会话：默认头与重定向策略（2026-12-26，S-49）
 
@@ -600,7 +663,7 @@ dart run tool/plugin_sdk.dart help
   - `allowEmpty`：默认 `true`；为 `false` 且 0 条记录时报 `FLOW_RECORDS_EMPTY`（对应「未识别到课程表」这类必须失败的链路）。
 - **输出**：`List<Map<String,Object?>>`。每条记录含全部命名组（未参与匹配为 `null`，不是空串）+ 每个 flag 的布尔值 + `_item`（元素在**输入里的原始下标**，跳过空元素不压缩；文本输入恒为 0）；声明了 `requireItemMatches` 时另有 `_itemMatched`。数值/布尔收敛交给 `map_records` 的 `type: int/double/bool` 与 `default`，宿主不推断单位。
 - **限额与错误**：元素 ≤256、总字符 ≤1 MiB、单元素 ≤64 KiB、扫描匹配数 ≤20000（`FLOW_INPUT_INVALID`）；正则/组名/条件/取值非法为解析期 `FLOW_INVALID`。正则本身不做静态白名单，运行时间由 `maxMillis` 兜底，请避免嵌套量词。
-- **`extract.optional`**：`{"op":"extract","format":"regex","pattern":"(20\\d{2})\\s*版","group":1,"optional":true,"default":"","saveAs":"planPdfVersion"}`。未命中或捕获组为空时写 `default`（缺省 `""`），不再抛 `FLOW_EXTRACT_NOT_FOUND`；`optional` 只对 `format: regex` 开放，`default` 必须与 `optional: true` 同时出现且为标量，否则解析期 `FLOW_INVALID`。未声明 `optional` 时行为与之前完全一致。
+- **`extract.optional`**：`{"op":"extract","format":"regex","pattern":"(20\\d{2})\\s*版","group":1,"optional":true,"default":"","saveAs":"planPdfVersion"}`。未命中或捕获组为空时写 `default`（缺省 `""`），不再抛 `FLOW_EXTRACT_NOT_FOUND`；`optional` 对 `format: regex`（1.2.0 起）与 `format: json`（1.24.0 起）开放，`format: html` 仍拒绝，`default` 必须与 `optional: true` 同时出现且为标量，否则解析期 `FLOW_INVALID`。未声明 `optional` 时行为与之前完全一致。
 - **典型接线**（培养方案 PDF → 课程记录）：`pdf_text`（分页文本）→ `match_records`（命名组出条 + `where.groupSum` 校验总学时 + `flags.isDegree` 做页级学位课门控 + `dedupeBy`）→ `filter_list`（`field:"hasChineseName", equals:true` 丢掉无中文名的行）→ `map_records`（转 `credit/hours/semester` 数值与 `isDegree` 布尔）→ `emit`。方案版本这类可选字段用 `extract.optional`。
 - **轨迹**：只记录 `records` 条数，不记录文本、正则匹配内容或 URL。
 - **宿主协议**：这两项能力随宿主协议 `1.2.0` 提供（见 `lib/plugins/runtime/host_version.dart`）。依赖它们的插件把 `hostRange` 写成 `>=1.2.0 <2.0.0`；不用它们的旧插件（含 `>=1.1.0`、`>=1.0.0 <2.0.0`）安装与运行行为不变。
@@ -690,7 +753,15 @@ dart run tool/plugin_sdk.dart help
   - `keyFields` 1..3 项、不可重复；`ignoreWhitespace` 为真时对 `nameField` 字段做「去全部空白（含 U+3000）」再比较，未声明 `nameField` 时对所有键字段生效；`unifyHyphens` 为真时把 `—`/`–`/`－` 统一成 `-`（同样只作用于 `nameField`）；空键段直接忽略。
   - 输出每组一行：`{row: 组内首行原字段, count: N, <keyFields 顶层标量>, <sumFields 目标名>: 数值}`；`countAs`/`firstRowAs` 可改输出键名，三者不得重名；键字段的顶层标量方便视图一级 `{{semester}}` 绑定；顺序按首次出现，求和对非数值按 0。
   - C-38 接线：`keyFields` 用 `["semester","courseCode","courseName"]`，视图按 `semester` 走 `groupedCollection`（`sumField:"credit"` 出「N 条 · X 学分」），组内 `count>1` 绑「待核对」、`rowCount` 即「原表 N 条」，学分文本用 `format_number`。
-  - 错误：解析期 `keyFields` 空/重复/非法、输出键重名、`sumFields` 非法 → `FLOW_INVALID`；运行期非数组或行不是对象 → `FLOW_INPUT_INVALID`。
+  - 有序明细聚合（1.15.0）：`detailField` 指向成员行的普通文本字段，`detailAs` 为输出键名，按成员行的**输入顺序**拼接成一条字符串写到该键；`detailSeparator` 缺省 `、`（1..8 字符），`skipEmpty` 缺省 `true`（空白值整条跳过，设为 `false` 时保留空串占位）。宿主只做字符串 join，不拼单位、不认课程词汇，明细内容由插件在行上预格式化。组内无有效值时输出 `''`（键仍存在）。
+  ```json
+  {"id":"g","op":"group_rows","input":"planCourseRows",
+   "keyFields":["semester","courseCode","courseName"],"nameField":"courseName",
+   "ignoreWhitespace":true,"countAs":"rawCount",
+   "sumFields":{"credit":"creditSum","hours":"hoursSum"},
+   "detailField":"detailText","detailAs":"detailJoined","saveAs":"planSemesterCourses"}
+  ```
+  - 错误：解析期 `keyFields` 空/重复/非法、输出键重名、`sumFields` 非法 → `FLOW_INVALID`；运行期非数组或行不是对象 → `FLOW_INPUT_INVALID`。`detailField`/`detailAs` 只声明其一时解析期 `FLOW_INVALID`；`detailAs` 与 `countAs`/`firstRowAs`/`keyFields`/`sumFields` 输出名重复同样拒绝；`detailSeparator`/`skipEmpty` 不配 `detailField` 也拒绝。
 - **`format_number`（新，1.4.0）**：
   ```json
   {"id":"f","op":"format_number","input":"credit","decimals":2,"trimZeros":true,"nullText":"—","saveAs":"creditText"}
@@ -863,6 +934,96 @@ dart run tool/plugin_sdk.dart help
 - **兼容性**：字段可选，未声明时渲染与 1.11.0 一致；依赖它的插件应声明 `hostRange: ">=1.12.0 <2.0.0"`。
 - **回归**：`test/declarative_text_scale_test.dart` 覆盖三类节点解析、非法类型拒绝，以及 320/360dp × 1.3 倍字号下普通节点仍缩放、显式节点及 `row` 子树固定为 1.0 倍字号且无渲染异常。
 
+### 语义次级文字色与通用分隔线（2026-12-27，协议 1.13.0）
+
+新增两个跟随主题的语义文字色 `heroSecondary`、`heroTertiary`，以及 `divider` 节点的方向、色调与高度参数。全部字段可选，未声明时渲染与 1.12.0 完全一致；依赖它们的插件应声明 `hostRange: ">=1.13.0 <2.0.0"`。
+
+**语义文字色**
+
+- **取色**：`heroSecondary` 取 `onPrimaryContainer` 以 0.72 叠加 `primaryContainer`，`heroTertiary` 以 0.55 叠加，与 `lib/ui/theme.dart` 的 `onHeroSecondary`/`onHeroTertiary` 同式；颜色随当前 `colorScheme` 变化，宿主不写入固定校色。
+- **可用位置**：`styledText.color`（含 `color: {"field": "…"}` 动态引用）、`tag.tone`（含 `tone: {"field": …}` 与 `toneField`），以及其它走统一色调的文本位置（如 `metric.tone`、`badge.tone`、`icon.tone`）。
+- **`tag` 前景与底色分离**：底色仍取该 tone 的基础色并以 `backgroundAlpha`（默认 0.13）着色，`heroSecondary`/`heroTertiary` 与 `hero` 同底（`onPrimaryContainer`）；文字色取上面的叠加色。`hero`、`accent` 等既有 tone 的前景与底色与 1.12.0 完全一致。
+- **未知值兼容**：动态取值（`color: {"field": …}`、`toneField`）未命中色调表时回落到节点默认色，不中断渲染；静态声明未知色调仍在解析期给 `VIEW_INVALID`。
+
+**通用分隔线**
+
+```json
+{
+  "type": "divider",
+  "orientation": "vertical",
+  "thickness": 1,
+  "height": 32,
+  "tone": "hero",
+  "alpha": 0.14
+}
+```
+
+- **字段**：`thickness`（0.1..8，默认 1）、`orientation`（`horizontal`/`vertical`，默认 `horizontal`；`direction` 为等价别名）、`height`（1..240）、`tone`、`toneField`、`alpha`（0..1）；`indent`/`endIndent`（0..64）语义不变。
+- **高度语义**：横线的 `height` 是整条线的占位高度，缺省等于 `thickness`（等价于 1.12.0 的固定行为）；竖线的 `height` 必填，缺省给 `VIEW_INVALID`，避免出现无法确定高度的竖线。
+- **颜色语义**：未声明 `tone` 时沿用 `colorScheme.outline`（35% 透明度）；声明 `tone` 时取该语义色本身，`alpha` 缺省保留语义色自带的透明度，显式声明则以 `alpha` 覆盖。`toneField` 与 `tone` 同时存在时按字段值覆盖，字段值未命中色调表时回落 `tone`。
+- **布局**：竖线在 `row` 内按 `thickness` 固定宽度渲染，不参与 `Expanded` 分配（与 `icon` 同级处理），`row.flex` 只作用于被拉伸的子节点；横线仍按 `indent`/`endIndent` 缩进。`row.flex` 的既有约束不变（长度仍须等于 `children` 长度），竖线在数组里占一个位置但该位置权重不生效。
+- **拒绝条件**：`orientation` 非 `horizontal`/`vertical`、`orientation` 与 `direction` 同时声明且不一致、竖线缺 `height`、`height` 越界、`alpha` 越界、`tone` 非法、出现未知键，均在解析期给 `VIEW_INVALID`。
+- **回归**：`test/declarative_divider_node_test.dart` 覆盖旧默认（1px 横线、`outline` 35%）与新竖线（1px×32、`hero` 14%）、方向别名、`toneField` 动态色、行内不拉伸，以及方向非法/竖线缺高度/方向冲突/`height` 与 `alpha` 越界/未知色调/未知键的解析拒绝；`test/declarative_hero_tone_test.dart` 覆盖两个新文字色的解析、叠加取色、`tag` 前后景分离与既有 `hero`/`accent` 视觉不变、未知动态色回落；`test/declarative_text_scale_test.dart` 覆盖 `disableTextScaling` 从 `row` 覆盖到左右两列子树的字号固定。
+
+### 分组列表可选过滤控件 groupedCollection.showControls（2026-12-27，协议 1.14.0）
+
+`groupedCollection` 新增可选布尔字段 `showControls`，用于「只要按组展示、不要筛选入口」的场景（如 v5.1.1 培养方案逐学期课程列表）。全部缺省行为不变：不声明时与 1.13.0 渲染一致。依赖该字段的插件应声明 `hostRange: ">=1.14.0 <2.0.0"`。
+
+```json
+{
+  "type": "groupedCollection",
+  "id": "planCoursesBySemester",
+  "bind": "planCourseGroups",
+  "dimensions": [{"label": "按学期", "field": "semester", "order": ["2026-2027-1"]}],
+  "initialExpanded": ["2026-2027-1"],
+  "sumField": "credit",
+  "countTemplate": "{{count}} 门课程",
+  "sumTemplate": "{{sum}} 学分",
+  "showControls": false,
+  "item": {"type": "styledText", "value": {"field": "courseName"}}
+}
+```
+
+- **语义**：`false` 时只隐藏两层过滤入口——维度分段控件（`dimensions` 的切换条）与二级筛选 chips（`全部` + `组名 · 数量`）；分组折叠头（颜色圆点/组名/`countTemplate`/`sumTemplate` 合计/展开箭头）、`initialExpanded` 的初始展开状态、item 逐行渲染、空态 `emptyText` 全部保留，交互仍可折叠分组。
+- **维度固定**：`showControls: false` 时分组维度始终取 `defaultDimension`（多维度声明仍合法，供切换能力保留或许可放松），渲染侧不再读取该节点的维度切换与筛选状态，切走再切回页面不会带回旧的筛选结果。
+- **间距**：控件隐藏时同时省略控件与列表之间的 18px 间距，避免顶部多出一段空白；分组块之间 10px、组头与 item 之间 6px 保持不变。
+- **组头窄屏**：组头左侧（组名 + `countTemplate` 文本）现由 `Expanded` 包裹，组名单行省略号截断，`sumTemplate` 文本仍右对齐；内容能放下时像素位置与旧版一致，仅在超长组名（如「2026-2027 学年第一学期（1-16 周）」在 320dp、1.3 倍字号下）时才触发省略，不再整行溢出。`countTemplate`/`sumTemplate` 文本本身不做省略，模板应保持简短（`{{count}} 门`、`{{sum}} 学分`）。
+- **学分小数位**：组内 `sumField` 合计固定按 1 位小数格式化（`{{sum}}` 替换为 `toStringAsFixed(1)`），本版未开放自定义小数位或字段级格式化；需要其它精度时由插件在数据行里预算好文本再渲染。此项为 1.14.0 的已知协议残留，已由 1.15.0 的 `sumDecimals`/`sumTrimZeros` 收口。
+- **拒绝条件**：`showControls` 不是布尔值（字符串、数字、对象）在解析期给 `VIEW_INVALID`，消息形如「… .showControls 须为布尔值」；出现未知键仍按既有白名单拒绝。
+- **兼容性**：`schemaVersion` 仍为 2，字段可选且默认 `true`；旧插件未声明时控件、筛选、折叠与计数渲染逐项不变，1.13.0 宿主解析含该字段的视图会按未知字段拒绝，因此插件须同步把 `hostRange` 下限提到 `>=1.14.0`。
+- **回归**：`test/declarative_grouped_collection_controls_test.dart` 覆盖默认 `true` 的维度标签/`全部`/`组名 · 数量` chips 逐项不变、`false` 时维度标签与 chips 全隐藏而组头/门数/合计/初始展开课程仍渲染且折叠仍可用、无分组时保留 `emptyText`、非布尔值（字符串/数字/对象）解析期拒绝、以及 320dp + 1.3 倍字号下超长组名省略而不抛渲染异常；`test/declarative_grouped_collection_test.dart` 的既有用例继续验证默认控件、维度切换与空筛选态，`test/host_protocol_version_test.dart` 断言协议常量（1.14.0 切片时断言 `1.14.0`，1.15.0 起改为 `1.15.0`）。
+
+### 分组合计紧凑格式与合并组头 summaryTemplate（2026-12-27，协议 1.15.0）
+
+`groupedCollection` 新增三个可选字段，用于「组头一行说清条数与合计、合计按需去尾零」的场景（如 v5.1.1 培养方案逐学期块头「3 条 · 13 学分」）。全部缺省时渲染与 1.14.0 逐像素一致。依赖这些字段的插件应声明 `hostRange: ">=1.15.0 <2.0.0"`。
+
+```json
+{
+  "type": "groupedCollection",
+  "id": "planSemesterGroups",
+  "bind": "planSemesterCourses",
+  "dimensions": [{"label": "按学期", "field": "semesterTitle"}],
+  "sumField": "creditSum",
+  "sumDecimals": 2,
+  "sumTrimZeros": true,
+  "summaryTemplate": "{{sumOf.rawCount}} 条 · {{sum}} 学分",
+  "showControls": false,
+  "item": {"type": "styledText", "value": {"field": "courseName"}}
+}
+```
+
+- **`sumDecimals`**：合计小数位，`0..4`，缺省 `1`。缺省值等价于 1.14.0 的 `toStringAsFixed(1)`。
+- **`sumTrimZeros`**：去尾零（含孤立小数点），缺省 `false`。与 `sumDecimals` 一起决定 `{{sum}}` 的文本：`sumDecimals:2 + sumTrimZeros:true` 时 `13.0 -> 13`、`12.5 -> 12.5`、`0.0 -> 0`。
+- **`summaryTemplate`**：组头右侧的单条文本模板，1..120 字符。声明后组头不再分别渲染 `countTemplate` 与 `sumTemplate`，只渲染这一条；组名、圆点、折叠交互与组名省略规则不变。
+  - `{{count}}`：组内**绑定行**条数（合并后的条数，与 `countTemplate` 同义）。
+  - `{{sum}}`：`sumField` 组内合计，按 `sumDecimals`/`sumTrimZeros` 格式化。
+  - `{{sumOf.<field>}}`：组内任意数值字段合计（缺失或非数值按 0），同样按 `sumDecimals`/`sumTrimZeros` 格式化；一条模板最多引用 4 个不同字段。用于「合并前原始条数」这类需要插件自己聚合的量（`{{sumOf.rawCount}}` 配 `group_rows` 的 `countAs:"rawCount"`）。
+  - `{{group}}`：组名。
+- **窄屏**：`summaryTemplate` 文本与组名在同一行内按 `Flexible` 分配并单行省略，320dp、1.3 倍字号下不产生横向溢出；内容放得下时按自然宽度渲染。
+- **拒绝条件**：`sumDecimals` 非 `0..4` 整数、`sumTrimZeros` 非布尔、`summaryTemplate` 非文本/空/超 120 字符、模板含未知占位符（如 `{{total}}`、`{{sumOf.}}`）或引用超过 4 个 `sumOf` 字段、出现未知键，均在解析期给 `VIEW_INVALID`。
+- **兼容性**：`schemaVersion` 仍为 2，三个字段全部可选；未声明时组头两段文本与 1 位小数合计逐项不变，旧的 `countTemplate`/`sumTemplate` 继续生效。1.14.0 宿主解析含新字段的视图会按未知字段拒绝，因此插件须同步把 `hostRange` 下限提到 `>=1.15.0`。
+- **回归**：`test/declarative_grouped_summary_test.dart` 覆盖缺省 `sumDecimals:1`/不去尾零/无 summary 的组头逐项不变、`sumDecimals:2 + sumTrimZeros` 的整数与小数合计、`summaryTemplate` 合并为单条「N 条 · X 学分」且不再出现独立条数/合计文本、`{{group}}` 与缺失字段按 0、320dp + 1.3 倍字号无溢出，以及 `sumDecimals`/`sumTrimZeros`/`summaryTemplate` 各类非法值、未知占位符、`sumOf` 字段超过 4 个与未知键的解析拒绝；`test/row_metrics_test.dart` 覆盖 `group_rows` 明细聚合的保序、默认分隔符、去空、`skipEmpty:false`、未声明时不多写键、与 `countAs`/`sumFields` 并存以及 8 条解析期拒绝。
+
 ### data.read 快照成绩口径修正（2026-12-27）
 
 `data.read` 快照的成绩相关字段改为复用算子层公式，去掉快照自带的一份实现：
@@ -888,3 +1049,85 @@ dart run tool/plugin_sdk.dart help
 - 与既有 `creditRate`（0..1，clamp 后给视图画进度条）分工不同：`creditRate` 供进度条比例，`creditRatioPercent` 供百分比文案，插件不需要再自算取整。
 - 同为向后兼容追加，未提升协议版本号；旧宿主缺该字段时取到 `null`，依赖它的视图应容忍缺省。
 - **回归**：`test/plugin_data_snapshot_test.dart` 的「`creditRatioPercent` 按 已修/需修 四舍五入，需修为 0 时给 0」覆盖 37/54 → `69`、40/40 → `100`、已修 20 / 计划 10（原始 200%）→ `100`、计划外已修但计划内总学分为 0 → `0`，并断言取值是 `int`。
+### 紧凑单行控件与主题跟随 warm 色调（2026-12-27，协议 1.16.0）
+
+- **`row.flex` 的 `0`**：`flex` 数组仍须与 `children` 等长，取值放宽为 0..8；`0` 表示该槽位按内容取自然宽度（`IntrinsicWidth`），不参与剩余空间等分。`icon` 与竖向 `divider` 继续按固定尺寸渲染，不受 `flex` 影响；缺省数组时所有可拉伸子节点仍等分为 1。
+- **使用场景**：「下拉选择 + 累积标签 + 眼睛开关」这类行，主字段写 `1`、标签与开关写 `0`，320dp 级窄屏下主字段吃掉剩余宽度、开关按图标加标签的自然宽度排版，不再被平均分成三份后折行。`test/declarative_row_density_test.dart` 覆盖 320dp 下自然宽度大于等分宽度、开关标签单行（`maxLines: 1`、`softWrap: false`）与非法负权重拒绝。
+- **`toggle.iconOnly`**：可选布尔，缺省 `false`；为 `true` 时只渲染 20px 眼睛图标（`visibility_outlined` / 隐藏后 `visibility_off_outlined`），点击行为、动作派发与 `valueVar` 语义与带文字版本完全一致，`label`/`altLabel` 转为 `IconButton.tooltip` 无障碍提示。用于还原 5.1.1 成绩页右上角仅图标的隐藏成绩入口。
+- **`warm` 跟随主题**：`panel.tone: warm`、`styledText.color: warm` 与 `pages.<id>.background: warm` 不再使用固定暖米色（原 `#FFF5E6` / 文字 `#9A6413` / 页面 `#FFF8EC`）。面板取 `primaryContainer` 以 0.85（深色 0.75）叠加 `surface`，描边取 `primary` 28% 叠加容器色，文字取 `onPrimaryContainer`，页面背景回到主题 `surface`。切换雾蓝等冷色主题后不再残留琥珀底。
+- **浅色容器层级**：浅色 `primaryContainer` 明度由 0.91 调整为 0.85、色度取原值 1.3 倍（0.14..0.60 夹紧），雾蓝对应约 `#C3CFE9`，与 5.1.1 统计卡的浅蓝面板同档；`onPrimaryContainer` 明度同步压到 0.26，保证所有内置主题的 hero 文字对比不低于 3.7。
+- **回归**：`test/theme_md3_hero_container_test.dart` 覆盖浅色容器色相/色度/明度区间、全主题对比度与深色公式不变；`test/declarative_hero_tone_test.dart` 覆盖 warm 面板与文字随种子色变化；`test/declarative_row_density_test.dart` 覆盖 `flex: 0`、`iconOnly` 与非法参数。
+
+### 日期与学期周次计算 date_calc（2026-12-27，协议 1.17.0）
+
+flow v2 新增只读动作 `date_calc`，补齐学期起始日、自然日差、周次与 ISO 日期格式化的通用计算。动作不读取宿主课表或校历，不内置学校规则，全部输入由插件提供。
+
+- **参数**：`input` 可选变量名，接受 ISO 日期/时间或 `DateTime`，省略时取当前时间；`start` 可选学期第 1 周周一，接受同一日期格式。至少声明一个输出：
+  `saveDateAs`（`YYYY-MM-DD`）、`saveDateTimeAs`（本地 ISO 时间）、`saveWeekdayAs`（1=周一..7=周日）、`saveWeekdayNameAs`（周一..周日）、`saveDayOffsetAs`（相对 `start` 的自然日差，开学前为负）、`saveWeekAs`（相对 `start` 的 1 基周次，开学前为 0，不按学期总周数截断）、`saveTermStartAs`（归一化起始日）、`saveWeekStartAs`/`saveWeekEndAs`（目标日期所在周一/周日）。
+- **约束**：未提供 `start` 时只允许日期、时间和周区间输出；声明 `dayOffset`、`week` 或 `termStart` 会在解析期以 `FLOW_INVALID` 拒绝。`input` 为空白时所有声明输出写空串；非法日期或声明了 `start` 但起始日空白/非法时以 `FLOW_INPUT_INVALID` 失败关闭。`weekOf` 口径与 `Semester.weekOf` 一致，周日仍属同一周。
+- **示例**：`{"id":"week","op":"date_calc","input":"nowIso","start":"semesterStart","saveDateAs":"todayDate","saveDayOffsetAs":"termDay","saveWeekAs":"termWeek","saveWeekStartAs":"weekStart","saveWeekEndAs":"weekEnd"}`。
+- **回归**：`test/date_calc_flow_test.dart` 6 条覆盖自然日差/周次/周区间、开学前周次为 0、无起始日、周日边界、只写声明输出、空输入、非法起始日、未知字段、空输出与缺少 `start` 的解析期拒绝；`test/declarative_date_controls_test.dart` 的既有 `date_math` 用例保持通过。
+- **兼容性**：`date_math` 的偏移、今日下限与 ISO 输出语义不变；依赖 `date_calc` 的插件把 `hostRange` 下限写为 `>=1.17.0`。
+
+### 紧凑筛选与扁平折叠区参数（2026-12-28，协议 1.19.0）
+
+- **适用位置**：`select` 新增可选 `compact`（布尔，默认 `false`）与 `icon`（通用图标白名单字符串）；`toggle` 新增可选 `icon`、`activeIcon`（通用图标白名单字符串）；`collection` 新增可选 `searchTrailing`（节点数组，上限与既有子节点一致）与 `hideSortMenu`（布尔，默认 `false`，设为 `true` 时隐藏集合自身的排序按钮以配合折叠区标题行排序）；`collapsible` 新增可选 `flat`（布尔，默认 `false`）、`collectionSortFor`（集合 id 或 bind）与 `subtitleInline`（布尔，默认 `false`）。
+- **渲染行为**：
+  - `select.compact: true` 时不渲染浮动 `labelText` 外框，改用单行省略的紧凑胶囊下拉（34–40dp 高、圆角 10/11）；提供 `icon` 时渲染前缀图标并采用中性胶囊样式，适合卡片顶部的学期切换；未提供 `icon` 时选中非「全部/全部修读记录」项显示强调色。
+  - `toggle.icon` 非空时渲染方形图标开关（34×34dp、圆角 10、激活态 error 浅底与边框），未设置 `activeIcon` 时切换前后沿用同一图标；若同时设置 `iconOnly: true`，则渲染紧凑 IconButton 并使用对应图标。
+  - `collection.searchTrailing` 非空且页面配置了 `searchHint` 时，搜索框占据剩余宽度，尾部控件排在同一行；没有 `searchHint` 时作为独立子节点渲染在 header 前。
+  - `collapsible.flat: true` 时不渲染卡片外框与 17px 大标题，标题区改为「标题 + 副标题（单行省略）+ 展开箭头」左侧紧凑行；`collectionSortFor` 指向的集合若声明了 `sorts`，其排序菜单显示在同一标题行右侧并共享同一排序状态。
+- **兼容性**：所有新字段均可选且缺省保持旧渲染路径；使用新字段的插件把 `hostRange` 下限写为 `>=1.19.0`。
+- **回归**：`test/declarative_compact_filter_test.dart` 覆盖缺省路径不变、参数类型/图标白名单拒绝、紧凑下拉与方块开关交互、同行搜索尾部控件及跨容器排序菜单同步。
+
+### date_calc 分钟偏移 offsetMinutes（2026-12-27，协议 1.18.0）
+
+`date_calc` 新增可选参数 `offsetMinutes`，用于从开始时刻推导固定时长结束时刻，例如复习任务固定 90 分钟。
+
+- **参数**：`offsetMinutes` 为可选整数，缺省 `0`；允许 `-5256000..5256000`（±3650 天），负值向过去移动。越界、浮点、字符串或布尔值在解析期以 `FLOW_INVALID` 拒绝。
+- **计算顺序**：`input` 先按 `DateTime.toLocal()` 归一化，再以经过时长 `Duration(minutes: offsetMinutes)` 加减，最后计算日期、星期、自然日差、周次、周区间与 `dateTime`。负偏移与跨午夜、跨月、跨年均按偏移后的本地日期计算。
+- **时区**：无时区的 ISO 日期/时间按本地时间解释，`Z` 或显式偏移的输入先换算到本地时间；`offsetMinutes` 是绝对经过分钟，不是墙钟字段加减。`saveDateTimeAs` 输出本地 ISO 时间，不带 `Z` 后缀。
+- **`start` 边界**：偏移只作用于目标 `input`，`start` 仍表示学期第 1 周周一；目标跨过 `start` 时自然日差与周次随偏移后的日期变化。未声明 `offsetMinutes` 时行为与 1.17.0 完全一致。
+- **示例**：`{"id":"end","op":"date_calc","input":"reviewStartAt","offsetMinutes":90,"saveDateTimeAs":"reviewEndAt"}`。
+- **回归**：`test/date_calc_flow_test.dart` 10 条，新增正向 90 分钟跨午夜到次日、负向 90 分钟跨月、UTC 输入本地化、运行期输出与 `±5256000` 边界/非法类型拒绝；原有 1.17.0 用例保持通过。`test/host_protocol_version_test.dart` 断言协议常量为 `1.18.0` 并接受 `>=1.18.0` 下限。
+- **兼容性**：字段可选且缺省保持旧行为；依赖 `offsetMinutes` 的插件把 `hostRange` 下限写为 `>=1.18.0`。
+
+### school.profile 通用学校档案贡献（2026-12-28，协议 1.20.0）
+
+外部插件可在 schemaVersion 2 清单中用 `school.profile` 声明学校档案。该贡献
+不执行 flow、不引用 view，也不包含宿主内置的学校值；档案字段全部来自插件，
+宿主只做格式、范围和来源归属校验。
+
+- **清单结构**：
+  ```json
+  {
+    "schemaVersion": 2,
+    "contributes": [
+      {
+        "slot": "school.profile",
+        "profile": {
+          "id": "example",
+          "name": "Example University",
+          "shortName": "Example",
+          "tagline": "Campus profile",
+          "sourceKinds": [{"id": "primary", "label": "Primary"}]
+        }
+      }
+    ]
+  }
+  ```
+- **字段**：`id`、`name`、`shortName`、`tagline` 必填；可选 `casBaseUrl`、
+  `vpnHint`、`sourceKinds`、`defaultSchedule`、`calendar`、`holidays`、
+  `bands`、`generalRequirements`、`campusLinks`、`contacts`、`shuttles`、
+  `facilities`。`campusLinks.url` 只接受无凭据的 HTTP(S) 地址，`casBaseUrl`
+  只接受不带路径的 HTTPS 源；所有列表均有上限，未知字段与越界值会被拒绝。
+- **生命周期**：宿主在安装、更新、启用、回滚和卸载后按当前启用插件集合
+  原子重建 `SchoolProfileRegistry`；停用或卸载立即移除对应档案。同一
+  `profile.id` 不允许被两个插件声明，冲突时保留上一次完整注册结果。
+- **无校本回落**：注册表为空时 `fallback` 抛出
+  `SCHOOL_PROFILE_REGISTRY_EMPTY`，不会回落到任何默认学校；插件贡献只
+  在启用状态下可见。
+- **回归**：`test/school_profile_registry_test.dart` 覆盖全部字段、序列化、
+  非法 URL/日期与注册冲突；`test/school_profile_plugin_lifecycle_test.dart`
+  覆盖安装、停用、重新启用、无档案更新与卸载。依赖该贡献的插件把
+  `hostRange` 下限写为 `>=1.20.0`。

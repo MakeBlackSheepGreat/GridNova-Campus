@@ -270,6 +270,10 @@ class _GroupRowsStep extends _FlowStep {
     this.countAs = 'count',
     this.sumFields = const {},
     this.firstRowAs = 'row',
+    this.detailField,
+    this.detailAs,
+    this.detailSeparator = '、',
+    this.skipEmpty = true,
     required this.saveAs,
   });
   final String input;
@@ -280,6 +284,10 @@ class _GroupRowsStep extends _FlowStep {
   final String countAs;
   final Map<String, String> sumFields;
   final String firstRowAs;
+  final String? detailField;
+  final String? detailAs;
+  final String detailSeparator;
+  final bool skipEmpty;
   final String saveAs;
 }
 
@@ -290,12 +298,14 @@ class _FormatNumberStep extends _FlowStep {
     this.decimals = 2,
     this.trimZeros = true,
     this.nullText = '—',
+    this.multiplier = 1,
     required this.saveAs,
   });
   final String input;
   final int decimals;
   final bool trimZeros;
   final String nullText;
+  final double multiplier;
   final String saveAs;
 }
 
@@ -456,6 +466,12 @@ class _SetStep extends _FlowStep {
   final String saveAs;
 }
 
+class _RandomStringStep extends _FlowStep {
+  const _RandomStringStep(super.id, this.length, this.saveAs);
+  final int length;
+  final String saveAs;
+}
+
 class _DateMathStep extends _FlowStep {
   const _DateMathStep(
     super.id,
@@ -470,6 +486,90 @@ class _DateMathStep extends _FlowStep {
   final bool clampMinToday;
   final String format;
   final String saveAs;
+}
+
+class _DateCalcStep extends _FlowStep {
+  const _DateCalcStep(
+    super.id,
+    this.input,
+    this.start,
+    this.offsetMinutes,
+    this.saves,
+  );
+  final String? input;
+  final String? start;
+  final int offsetMinutes;
+  final Map<String, String> saves;
+}
+
+class _SemesterTermsStep extends _FlowStep {
+  const _SemesterTermsStep(
+    super.id, {
+    this.semester,
+    this.page,
+    this.now,
+    this.studentId,
+    this.studentIdYearDigits = 4,
+    this.minEnrollmentYear = 2015,
+    this.historyYears = 3,
+    this.indexCodes = kDefaultTermIndexCodes,
+    this.saveXnmAs,
+    this.saveXqmAs,
+    this.saveSourceAs,
+    this.saveTermsAs,
+    this.saveSemesterIdAs,
+  });
+
+  final String? semester;
+  final String? page;
+  final String? now;
+  final String? studentId;
+  final int studentIdYearDigits;
+  final int minEnrollmentYear;
+  final int historyYears;
+  final List<String> indexCodes;
+  final String? saveXnmAs;
+  final String? saveXqmAs;
+  final String? saveSourceAs;
+  final String? saveTermsAs;
+  final String? saveSemesterIdAs;
+}
+
+class _CalendarCandidate {
+  const _CalendarCandidate({
+    required this.url,
+    required this.method,
+    required this.label,
+    required this.redirectMethodPolicy,
+    this.jsonBody,
+    this.formBody,
+    this.headers = const {},
+  });
+
+  final String url;
+  final String method;
+  final String label;
+  final String redirectMethodPolicy;
+  final Map<String, Object?>? jsonBody;
+  final Map<String, String>? formBody;
+  final Map<String, String> headers;
+}
+
+class _CalendarTermsStep extends _FlowStep {
+  const _CalendarTermsStep(
+    super.id, {
+    required this.candidates,
+    required this.rules,
+    required this.saveTermsAs,
+    required this.allowEmpty,
+    this.saveSourceAs,
+  });
+
+  final List<_CalendarCandidate> candidates;
+  final CalendarTermRules rules;
+  final String saveTermsAs;
+  final bool allowEmpty;
+  final String? saveSourceAs;
 }
 
 class _MapFieldSpec {
@@ -764,6 +864,42 @@ class _ParseTableIndexStep extends _FlowStep {
   final String saveAs;
   final int headerRows;
   final bool includeEmpty;
+  final bool allowEmpty;
+}
+
+class _TableClassifyStep extends _FlowStep {
+  const _TableClassifyStep(
+    super.id,
+    this.input,
+    this.tableSelector,
+    this.saveAs, {
+    this.tableIndex = 0,
+    this.all = false,
+    this.allowEmpty = false,
+  });
+  final String input;
+  final String tableSelector;
+  final String saveAs;
+  final int tableIndex;
+  final bool all;
+  final bool allowEmpty;
+}
+
+class _ParseTimetableTableStep extends _FlowStep {
+  const _ParseTimetableTableStep(
+    super.id,
+    this.input,
+    this.tableSelector,
+    this.saveAs, {
+    this.tableIndex = 0,
+    this.semesterId = '',
+    this.allowEmpty = false,
+  });
+  final String input;
+  final String tableSelector;
+  final String saveAs;
+  final int tableIndex;
+  final String semesterId;
   final bool allowEmpty;
 }
 

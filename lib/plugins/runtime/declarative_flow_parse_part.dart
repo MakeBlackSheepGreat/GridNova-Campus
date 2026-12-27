@@ -1325,6 +1325,10 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'countAs',
         'sumFields',
         'firstRowAs',
+        'detailField',
+        'detailAs',
+        'detailSeparator',
+        'skipEmpty',
         'saveAs',
       }, 'group_rows');
       final rawKeyFields = json['keyFields'];
@@ -1408,6 +1412,43 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
           throw const PluginFailure('FLOW_INVALID', 'group_rows.nameField 无效');
         }
       }
+      final detailField = _fieldName(json, 'detailField', 'group_rows', '');
+      final detailAs = _fieldName(json, 'detailAs', 'group_rows', '');
+      if (detailField.isEmpty != detailAs.isEmpty) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'group_rows.detailField 与 detailAs 必须同时声明',
+        );
+      }
+      if (detailField.isEmpty &&
+          (json['detailSeparator'] != null || json['skipEmpty'] != null)) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'group_rows.detailSeparator 与 skipEmpty 须配合 detailField 使用',
+        );
+      }
+      if (detailAs.isNotEmpty) {
+        final taken = {countAs, firstRowAs, ...keyFields, ...sumFields.values};
+        if (taken.contains(detailAs)) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'group_rows.detailAs 与既有输出名重复',
+          );
+        }
+      }
+      final detailSeparator = json['detailSeparator'] ?? '、';
+      if (detailSeparator is! String ||
+          detailSeparator.isEmpty ||
+          detailSeparator.length > 8) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'group_rows.detailSeparator 须为 1..8 字符文本',
+        );
+      }
+      final skipEmpty = json['skipEmpty'] ?? true;
+      if (skipEmpty is! bool) {
+        throw const PluginFailure('FLOW_INVALID', 'group_rows.skipEmpty 须为布尔');
+      }
       return _GroupRowsStep(
         id,
         _variableName(json, 'input', 'group_rows'),
@@ -1418,6 +1459,10 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         countAs: countAs,
         sumFields: Map.unmodifiable(sumFields),
         firstRowAs: firstRowAs,
+        detailField: detailField.isEmpty ? null : detailField,
+        detailAs: detailAs.isEmpty ? null : detailAs,
+        detailSeparator: detailSeparator,
+        skipEmpty: skipEmpty,
         saveAs: _variableName(json, 'saveAs', 'group_rows'),
       );
     case 'format_number':
@@ -1428,8 +1473,16 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'decimals',
         'trimZeros',
         'nullText',
+        'multiplier',
         'saveAs',
       }, 'format_number');
+      final rawMultiplier = json['multiplier'] ?? 1;
+      if (rawMultiplier is! num || !rawMultiplier.isFinite) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'format_number.multiplier 须为有限数值',
+        );
+      }
       final decimals = json['decimals'] ?? 2;
       if (decimals is! int || decimals < 0 || decimals > 4) {
         throw const PluginFailure(
@@ -1457,6 +1510,7 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         decimals: decimals,
         trimZeros: trimZeros,
         nullText: nullText,
+        multiplier: rawMultiplier.toDouble(),
         saveAs: _variableName(json, 'saveAs', 'format_number'),
       );
     case 'sort_list':
@@ -2025,6 +2079,513 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         format,
         _variableName(json, 'saveAs', 'date_math'),
       );
+    case 'date_calc':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'start',
+        'offsetMinutes',
+        'saveDateAs',
+        'saveDateTimeAs',
+        'saveWeekdayAs',
+        'saveWeekdayNameAs',
+        'saveDayOffsetAs',
+        'saveWeekAs',
+        'saveTermStartAs',
+        'saveWeekStartAs',
+        'saveWeekEndAs',
+      }, 'date_calc');
+      final input = json['input'] == null
+          ? null
+          : _variableName(json, 'input', 'date_calc');
+      final start = json['start'] == null
+          ? null
+          : _variableName(json, 'start', 'date_calc');
+      final offsetMinutes = json['offsetMinutes'] ?? 0;
+      if (offsetMinutes is! int ||
+          offsetMinutes.abs() > kDateCalcMaxOffsetMinutes) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'date_calc.offsetMinutes 须为 -5256000..5256000 整数',
+        );
+      }
+      const dateKeys = {
+        'date': 'saveDateAs',
+        'dateTime': 'saveDateTimeAs',
+        'weekday': 'saveWeekdayAs',
+        'weekdayName': 'saveWeekdayNameAs',
+        'dayOffset': 'saveDayOffsetAs',
+        'week': 'saveWeekAs',
+        'termStart': 'saveTermStartAs',
+        'weekStart': 'saveWeekStartAs',
+        'weekEnd': 'saveWeekEndAs',
+      };
+      final saves = <String, String>{
+        for (final entry in dateKeys.entries)
+          if (json[entry.value] != null)
+            entry.key: _variableName(json, entry.value, 'date_calc'),
+      };
+      if (saves.isEmpty) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'date_calc 须至少提供一个 save*As 输出',
+        );
+      }
+      if (start == null &&
+          saves.keys.any(
+            (key) => key == 'dayOffset' || key == 'week' || key == 'termStart',
+          )) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'date_calc 输出 dayOffset/week/termStart 时必须提供 start',
+        );
+      }
+      return _DateCalcStep(
+        id,
+        input,
+        start,
+        offsetMinutes,
+        Map.unmodifiable(saves),
+      );
+    case 'semester_terms':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'semester',
+        'page',
+        'now',
+        'studentId',
+        'studentIdYearDigits',
+        'minEnrollmentYear',
+        'historyYears',
+        'indexCodes',
+        'saveXnmAs',
+        'saveXqmAs',
+        'saveSourceAs',
+        'saveTermsAs',
+        'saveSemesterIdAs',
+      }, 'semester_terms');
+      final semester = json['semester'] == null
+          ? null
+          : _variableName(json, 'semester', 'semester_terms');
+      final page = json['page'] == null
+          ? null
+          : _variableName(json, 'page', 'semester_terms');
+      final now = json['now'] == null
+          ? null
+          : _variableName(json, 'now', 'semester_terms');
+      final studentId = json['studentId'] == null
+          ? null
+          : _variableName(json, 'studentId', 'semester_terms');
+      final studentIdYearDigits = json['studentIdYearDigits'] ?? 4;
+      if (studentIdYearDigits is! int ||
+          studentIdYearDigits < 2 ||
+          studentIdYearDigits > 8) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'semester_terms.studentIdYearDigits 须为 2..8 整数',
+        );
+      }
+      final minEnrollmentYear = json['minEnrollmentYear'] ?? 2015;
+      if (minEnrollmentYear is! int ||
+          minEnrollmentYear < 1900 ||
+          minEnrollmentYear > 2100) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'semester_terms.minEnrollmentYear 须为 1900..2100 整数',
+        );
+      }
+      final historyYears = json['historyYears'] ?? 3;
+      if (historyYears is! int || historyYears < 0 || historyYears > 10) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'semester_terms.historyYears 须为 0..10 整数',
+        );
+      }
+      final indexCodes = json['indexCodes'] == null
+          ? kDefaultTermIndexCodes
+          : _stringList(
+              json['indexCodes'],
+              'semester_terms.indexCodes',
+              maxItems: 4,
+              maxLength: 8,
+            );
+      if (indexCodes.length < 2) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'semester_terms.indexCodes 须为 2..4 项数组',
+        );
+      }
+      if (indexCodes.toSet().length != indexCodes.length) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'semester_terms.indexCodes 含重复取值',
+        );
+      }
+      final saves = <String>[
+        if (json['saveXnmAs'] != null)
+          _variableName(json, 'saveXnmAs', 'semester_terms'),
+        if (json['saveXqmAs'] != null)
+          _variableName(json, 'saveXqmAs', 'semester_terms'),
+        if (json['saveSourceAs'] != null)
+          _variableName(json, 'saveSourceAs', 'semester_terms'),
+        if (json['saveTermsAs'] != null)
+          _variableName(json, 'saveTermsAs', 'semester_terms'),
+        if (json['saveSemesterIdAs'] != null)
+          _variableName(json, 'saveSemesterIdAs', 'semester_terms'),
+      ];
+      if (saves.isEmpty) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'semester_terms 须至少提供一个 save*As 输出',
+        );
+      }
+      if (saves.toSet().length != saves.length) {
+        throw const PluginFailure('FLOW_INVALID', 'semester_terms 的输出名称不得重复');
+      }
+      return _SemesterTermsStep(
+        id,
+        semester: semester,
+        page: page,
+        now: now,
+        studentId: studentId,
+        studentIdYearDigits: studentIdYearDigits,
+        minEnrollmentYear: minEnrollmentYear,
+        historyYears: historyYears,
+        indexCodes: List.unmodifiable(indexCodes),
+        saveXnmAs: json['saveXnmAs'] == null
+            ? null
+            : _variableName(json, 'saveXnmAs', 'semester_terms'),
+        saveXqmAs: json['saveXqmAs'] == null
+            ? null
+            : _variableName(json, 'saveXqmAs', 'semester_terms'),
+        saveSourceAs: json['saveSourceAs'] == null
+            ? null
+            : _variableName(json, 'saveSourceAs', 'semester_terms'),
+        saveTermsAs: json['saveTermsAs'] == null
+            ? null
+            : _variableName(json, 'saveTermsAs', 'semester_terms'),
+        saveSemesterIdAs: json['saveSemesterIdAs'] == null
+            ? null
+            : _variableName(json, 'saveSemesterIdAs', 'semester_terms'),
+      );
+    case 'calendar_terms':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'candidates',
+        'listFields',
+        'xnmFields',
+        'xqmFields',
+        'startFields',
+        'endFields',
+        'indexCodes',
+        'termLabels',
+        'nameTemplate',
+        'minWeeks',
+        'maxWeeks',
+        'defaultWeeks',
+        'allowEmpty',
+        'saveTermsAs',
+        'saveSourceAs',
+      }, 'calendar_terms');
+      final rawCandidates = json['candidates'];
+      if (rawCandidates is! List ||
+          rawCandidates.isEmpty ||
+          rawCandidates.length > 8) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'calendar_terms.candidates 须为 1..8 项数组',
+        );
+      }
+      final candidates = <_CalendarCandidate>[];
+      for (final raw in rawCandidates) {
+        final candidate = _requireObject(raw, 'calendar_terms.candidate');
+        _flowKeys(candidate, const {
+          'url',
+          'label',
+          'method',
+          'form',
+          'json',
+          'headers',
+          'redirectMethodPolicy',
+        }, 'calendar_terms.candidate');
+        final url = _str(candidate, 'url');
+        if (url.length > 2048) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'calendar_terms.candidate.url 过长',
+          );
+        }
+        _validateTemplateString(url, 'calendar_terms.candidate.url');
+        final method = candidate['method'] ?? 'GET';
+        if (method is! String || !const {'GET', 'POST'}.contains(method)) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'calendar_terms.candidate.method 仅支持 GET/POST',
+          );
+        }
+        final rawLabel = candidate['label'] ?? '';
+        if (rawLabel is! String || rawLabel.length > 32) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'calendar_terms.candidate.label 须为不超过 32 字符的文本',
+          );
+        }
+        final rawJson = candidate['json'];
+        final rawForm = candidate['form'];
+        if (rawJson != null && rawForm != null) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'calendar_terms.candidate.json 与 form 只能选择一个',
+          );
+        }
+        if (method == 'GET' && (rawJson != null || rawForm != null)) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'calendar_terms.candidate GET 不接受请求体',
+          );
+        }
+        if (method == 'POST' && rawJson == null && rawForm == null) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'calendar_terms.candidate POST 须提供 json 或 form',
+          );
+        }
+        final jsonBody = rawJson == null
+            ? null
+            : _requireObject(rawJson, 'calendar_terms.candidate.json');
+        if (jsonBody != null) {
+          _validateBodyTemplate(jsonBody, 'calendar_terms.candidate.json');
+        }
+        final formBody = <String, String>{};
+        if (rawForm != null) {
+          if (rawForm is! Map || rawForm.isEmpty || rawForm.length > 64) {
+            throw const PluginFailure(
+              'FLOW_INVALID',
+              'calendar_terms.candidate.form 须为 1..64 项对象',
+            );
+          }
+          for (final entry in rawForm.entries) {
+            final key = entry.key.toString();
+            if (!RegExp(r'^[A-Za-z0-9_.-]{1,80}$').hasMatch(key) ||
+                entry.value is! String) {
+              throw const PluginFailure(
+                'FLOW_INVALID',
+                'calendar_terms.candidate.form 字段无效',
+              );
+            }
+            _validateTemplateString(
+              entry.value as String,
+              'calendar_terms.candidate.form.$key',
+            );
+            formBody[key] = entry.value as String;
+          }
+        }
+        final redirectMethodPolicy =
+            candidate['redirectMethodPolicy'] ?? 'browser';
+        if (redirectMethodPolicy is! String ||
+            !const {'browser', 'strict'}.contains(redirectMethodPolicy)) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'calendar_terms.candidate.redirectMethodPolicy 仅支持 browser/strict',
+          );
+        }
+        candidates.add(
+          _CalendarCandidate(
+            url: url,
+            method: method,
+            label: rawLabel,
+            redirectMethodPolicy: redirectMethodPolicy,
+            jsonBody: jsonBody,
+            formBody: formBody.isEmpty ? null : formBody,
+            headers: _parseHeaders(
+              candidate['headers'],
+              'calendar_terms.candidate.headers',
+            ),
+          ),
+        );
+      }
+      final indexCodes = json['indexCodes'] == null
+          ? kDefaultTermIndexCodes
+          : _stringList(
+              json['indexCodes'],
+              'calendar_terms.indexCodes',
+              maxItems: 4,
+              maxLength: 8,
+            );
+      if (indexCodes.length < 2 || indexCodes.length > 4) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'calendar_terms.indexCodes 须为 2..4 项数组',
+        );
+      }
+      if (indexCodes.toSet().length != indexCodes.length) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'calendar_terms.indexCodes 含重复取值',
+        );
+      }
+      final termLabels = json['termLabels'] == null
+          ? kDefaultTermLabels
+          : _stringList(
+              json['termLabels'],
+              'calendar_terms.termLabels',
+              maxItems: 4,
+              maxLength: 16,
+            );
+      if (termLabels.isEmpty || termLabels.length > 4) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'calendar_terms.termLabels 须为 1..4 项数组',
+        );
+      }
+      final nameTemplate = json['nameTemplate'] ?? kDefaultTermNameTemplate;
+      if (nameTemplate is! String || nameTemplate.isEmpty) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'calendar_terms.nameTemplate 须为非空文本',
+        );
+      }
+      if (nameTemplate.length > 120) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'calendar_terms.nameTemplate 过长',
+        );
+      }
+      final placeholderMatches = RegExp(
+        r'\{([^{}]*)\}',
+      ).allMatches(nameTemplate);
+      final strippedTemplate = nameTemplate.replaceAll(
+        RegExp(r'\{[^{}]*\}'),
+        '',
+      );
+      if (strippedTemplate.contains('{') || strippedTemplate.contains('}')) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'calendar_terms.nameTemplate 含未闭合占位符',
+        );
+      }
+      for (final match in placeholderMatches) {
+        if (!kTermNameTemplatePlaceholders.contains(match.group(1))) {
+          throw PluginFailure(
+            'FLOW_INVALID',
+            'calendar_terms.nameTemplate 含未知占位符：${match.group(1)}',
+          );
+        }
+      }
+      final minWeeks = json['minWeeks'] ?? 16;
+      final maxWeeks = json['maxWeeks'] ?? 26;
+      final defaultWeeks = json['defaultWeeks'] ?? 20;
+      if (minWeeks is! int || minWeeks < 1 || minWeeks > 60) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'calendar_terms.minWeeks 须为 1..60 整数',
+        );
+      }
+      if (maxWeeks is! int || maxWeeks < minWeeks || maxWeeks > 60) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'calendar_terms.maxWeeks 须为 minWeeks..60 整数',
+        );
+      }
+      if (defaultWeeks is! int ||
+          defaultWeeks < minWeeks ||
+          defaultWeeks > maxWeeks) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'calendar_terms.defaultWeeks 须落在 minWeeks..maxWeeks',
+        );
+      }
+      final allowEmpty = json['allowEmpty'] ?? true;
+      if (allowEmpty is! bool) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'calendar_terms.allowEmpty 须为布尔值',
+        );
+      }
+      return _CalendarTermsStep(
+        id,
+        candidates: List.unmodifiable(candidates),
+        rules: CalendarTermRules(
+          indexCodes: List.unmodifiable(indexCodes),
+          termLabels: List.unmodifiable(termLabels),
+          listFields: json['listFields'] == null
+              ? kDefaultCalendarListFields
+              : List.unmodifiable(
+                  _stringList(
+                    json['listFields'],
+                    'calendar_terms.listFields',
+                    maxItems: 8,
+                    maxLength: 32,
+                  ),
+                ),
+          xnmFields: json['xnmFields'] == null
+              ? kDefaultCalendarXnmFields
+              : List.unmodifiable(
+                  _stringList(
+                    json['xnmFields'],
+                    'calendar_terms.xnmFields',
+                    maxItems: 8,
+                    maxLength: 32,
+                  ),
+                ),
+          xqmFields: json['xqmFields'] == null
+              ? kDefaultCalendarXqmFields
+              : List.unmodifiable(
+                  _stringList(
+                    json['xqmFields'],
+                    'calendar_terms.xqmFields',
+                    maxItems: 8,
+                    maxLength: 32,
+                  ),
+                ),
+          startFields: json['startFields'] == null
+              ? kDefaultCalendarStartFields
+              : List.unmodifiable(
+                  _stringList(
+                    json['startFields'],
+                    'calendar_terms.startFields',
+                    maxItems: 8,
+                    maxLength: 32,
+                  ),
+                ),
+          endFields: json['endFields'] == null
+              ? kDefaultCalendarEndFields
+              : List.unmodifiable(
+                  _stringList(
+                    json['endFields'],
+                    'calendar_terms.endFields',
+                    maxItems: 8,
+                    maxLength: 32,
+                  ),
+                ),
+          nameTemplate: nameTemplate,
+          minWeeks: minWeeks,
+          maxWeeks: maxWeeks,
+          defaultWeeks: defaultWeeks,
+        ),
+        saveTermsAs: _variableName(json, 'saveTermsAs', 'calendar_terms'),
+        saveSourceAs: json['saveSourceAs'] == null
+            ? null
+            : _variableName(json, 'saveSourceAs', 'calendar_terms'),
+        allowEmpty: allowEmpty,
+      );
+    case 'random_string':
+      _flowKeys(json, const {'id', 'op', 'length', 'saveAs'}, 'random_string');
+      final length = json['length'] ?? kRandomStringDefaultLength;
+      if (length is! int || !isRandomStringLengthSupported(length)) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'random_string.length 须为 1..256 整数',
+        );
+      }
+      return _RandomStringStep(
+        id,
+        length,
+        _variableName(json, 'saveAs', 'random_string'),
+      );
     case 'emit':
       _flowKeys(json, const {'id', 'op', 'input', 'saveAs'}, 'emit');
       final inputName = _variableName(json, 'input', 'emit');
@@ -2180,10 +2741,10 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
       var optional = false;
       Object? defaultValue;
       if (json['optional'] != null) {
-        if (format != 'regex') {
+        if (format == 'html') {
           throw const PluginFailure(
             'FLOW_INVALID',
-            'extract.optional 仅支持 format: regex',
+            'extract.optional 仅支持 format: regex/json',
           );
         }
         final rawOptional = json['optional'];
@@ -2546,6 +3107,111 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         headerRows: indexHeaderRows,
         includeEmpty: indexIncludeEmpty,
         allowEmpty: indexAllowEmpty,
+      );
+    case 'table_classify':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'tableSelector',
+        'tableIndex',
+        'all',
+        'allowEmpty',
+        'saveAs',
+      }, 'table_classify');
+      final classifySelector = json['tableSelector'] ?? 'table';
+      if (classifySelector is! String ||
+          classifySelector.isEmpty ||
+          classifySelector.length > 128) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'table_classify.tableSelector 须为 1..128 字符',
+        );
+      }
+      final classifyTableIndex = json['tableIndex'] ?? 0;
+      if (classifyTableIndex is! int ||
+          classifyTableIndex < 0 ||
+          classifyTableIndex > 20) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'table_classify.tableIndex 须为 0..20 的整数',
+        );
+      }
+      final classifyAll = json['all'] ?? false;
+      if (classifyAll is! bool) {
+        throw const PluginFailure('FLOW_INVALID', 'table_classify.all 须为布尔值');
+      }
+      final classifyAllowEmpty = json['allowEmpty'] ?? false;
+      if (classifyAllowEmpty is! bool) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'table_classify.allowEmpty 须为布尔值',
+        );
+      }
+      return _TableClassifyStep(
+        id,
+        _variableName(json, 'input', 'table_classify'),
+        classifySelector,
+        _variableName(json, 'saveAs', 'table_classify'),
+        tableIndex: classifyTableIndex,
+        all: classifyAll,
+        allowEmpty: classifyAllowEmpty,
+      );
+    case 'parse_timetable_table':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'tableSelector',
+        'tableIndex',
+        'semesterId',
+        'allowEmpty',
+        'saveAs',
+      }, 'parse_timetable_table');
+      final timetableSelector = json['tableSelector'] ?? 'table';
+      if (timetableSelector is! String ||
+          timetableSelector.isEmpty ||
+          timetableSelector.length > 128) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'parse_timetable_table.tableSelector 须为 1..128 字符',
+        );
+      }
+      final timetableTableIndex = json['tableIndex'] ?? 0;
+      if (timetableTableIndex is! int ||
+          timetableTableIndex < 0 ||
+          timetableTableIndex > 20) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'parse_timetable_table.tableIndex 须为 0..20 的整数',
+        );
+      }
+      String timetableSemester = '';
+      if (json['semesterId'] != null) {
+        final rawSemester = json['semesterId'];
+        if (rawSemester is! String || rawSemester.length > 128) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'parse_timetable_table.semesterId 须为不超过 128 字符的文本',
+          );
+        }
+        timetableSemester = rawSemester;
+      }
+      final timetableAllowEmpty = json['allowEmpty'] ?? false;
+      if (timetableAllowEmpty is! bool) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'parse_timetable_table.allowEmpty 须为布尔值',
+        );
+      }
+      return _ParseTimetableTableStep(
+        id,
+        _variableName(json, 'input', 'parse_timetable_table'),
+        timetableSelector,
+        _variableName(json, 'saveAs', 'parse_timetable_table'),
+        tableIndex: timetableTableIndex,
+        semesterId: timetableSemester,
+        allowEmpty: timetableAllowEmpty,
       );
     case 'parse_html_records':
       _flowKeys(json, const {

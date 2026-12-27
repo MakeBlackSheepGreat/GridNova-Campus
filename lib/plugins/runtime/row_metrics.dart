@@ -10,12 +10,13 @@ String formatNumberText(
   int decimals = 2,
   bool trimZeros = true,
   String nullText = '—',
+  double multiplier = 1,
 }) {
   final double? value = raw is num
       ? raw.toDouble()
       : double.tryParse((raw ?? '').toString().trim());
   if (value == null || value.isNaN || value.isInfinite) return nullText;
-  var text = value.toStringAsFixed(decimals);
+  var text = (value * multiplier).toStringAsFixed(decimals);
   if (trimZeros && text.contains('.')) {
     text = text.replaceFirst(RegExp(r'\.?0+$'), '');
   }
@@ -43,6 +44,10 @@ List<Map<String, Object?>> groupRows(
   String countAs = 'count',
   Map<String, String> sumFields = const {},
   String firstRowAs = 'row',
+  String? detailField,
+  String? detailAs,
+  String detailSeparator = '、',
+  bool skipEmpty = true,
 }) {
   final groups = <String, List<Map<String, Object?>>>{};
   for (final row in rows) {
@@ -69,6 +74,10 @@ List<Map<String, Object?>> groupRows(
         countAs: countAs,
         sumFields: sumFields,
         firstRowAs: firstRowAs,
+        detailField: detailField,
+        detailAs: detailAs,
+        detailSeparator: detailSeparator,
+        skipEmpty: skipEmpty,
       ),
   ];
 }
@@ -79,9 +88,13 @@ Map<String, Object?> _groupedRow(
   required String countAs,
   required Map<String, String> sumFields,
   required String firstRowAs,
+  String? detailField,
+  String? detailAs,
+  String detailSeparator = '、',
+  bool skipEmpty = true,
 }) {
   final first = entries.first;
-  final reserved = {firstRowAs, countAs, ...sumFields.values};
+  final reserved = {firstRowAs, countAs, ...sumFields.values, ?detailAs};
   final row = <String, Object?>{
     firstRowAs: first,
     countAs: entries.length,
@@ -92,6 +105,29 @@ Map<String, Object?> _groupedRow(
         0,
         (sum, item) => sum + (_numberOf(item[entry.key]) ?? 0),
       ),
+    if (detailField != null && detailAs != null)
+      detailAs: _joinDetails(entries, detailField, detailSeparator, skipEmpty),
   };
   return row;
+}
+
+String _detailTextOf(Object? raw) {
+  if (raw is String) return raw.trim();
+  if (raw is num || raw is bool) return raw.toString();
+  return '';
+}
+
+String _joinDetails(
+  List<Map<String, Object?>> entries,
+  String field,
+  String separator,
+  bool skipEmpty,
+) {
+  final parts = <String>[];
+  for (final entry in entries) {
+    final text = _detailTextOf(entry[field]);
+    if (text.isEmpty && skipEmpty) continue;
+    parts.add(text);
+  }
+  return parts.join(separator);
 }

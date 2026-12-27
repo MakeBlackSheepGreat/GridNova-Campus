@@ -109,7 +109,9 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
           }
         }
         if (contribution == null) throw StateError('no ui.page');
-        page = plugin.views.page(contribution.view);
+        final view = contribution.view;
+        if (view == null) throw StateError('no ui.page view');
+        page = plugin.views.page(view);
       }
       if (page == null) throw StateError('page missing');
       var authorized = true;

@@ -44,6 +44,9 @@ Future<void> restorePluginSessionsFor(AppState state) =>
 Future<void> reconcilePluginSessionsFor(AppState state) =>
     state.reconcilePluginSessions();
 
+Future<void> refreshPluginTransportPolicyFor(AppState state) =>
+    state.refreshPluginTransportPolicy();
+
 Future<void> resetPluginSessionsForVaultChange(AppState state) =>
     state.resetPluginSessionsForVaultChange();
 
@@ -56,6 +59,177 @@ Future<void> handlePluginSessionCookieChangeFor(
 ) => state.handlePluginSessionCookieChange(sessionKey);
 
 extension AppStatePluginSessionPart on AppState {
+  /// 按已安装、已启用、当前授权有效的插件范围重建 TLS 例外策略。
+  ///
+  /// 每次重建先落严格策略并关闭例外会话客户端，再异步读取商店与授权记录。
+  /// 只有插件、发布者、来源、完整权限快照全部与记录匹配的精确源才会重新进入
+  /// 策略；任何一步失败都保持严格校验。
+  Future<void> refreshPluginTransportPolicy() {
+    final future = _refreshPluginTransportPolicy();
+    _pluginTransportPolicyRefresh = future;
+    return future;
+  }
+
+  @visibleForTesting
+  Future<void> get pluginTransportPolicyPendingRefresh =>
+      _pluginTransportPolicyRefresh ?? Future<void>.value();
+
+  Future<void> _refreshPluginTransportPolicy() async {
+    if (_disposed) return;
+    final transport = _pluginSessionTransport;
+    if (transport == null) return;
+    final generation = ++_pluginTransportPolicyRevision;
+    final previousSessions = _pluginTransportPolicySessions;
+
+    // 先失败关闭，避免停用、卸载或撤回授权后的异步重建窗口继续复用旧连接。
+    transport.updateTlsExceptionPolicy(HostTlsExceptionPolicy.strict);
+
+    final store = _pluginStore ?? _pluginStoreOverride;
+    if (store == null) {
+      _pluginTransportPolicySessions = const {};
+      return;
+    }
+
+    final approvedBySession = <String, Set<String>>{};
+    final exceptionsBySession = <String, Set<String>>{};
+    final activeSessions = <String>{};
+    try {
+      final installed = await store.listInstalled();
+      for (final item in installed) {
+        if (generation != _pluginTransportPolicyRevision || _disposed) return;
+        if (!item.enabled) continue;
+        final ExternalPlugin plugin;
+        try {
+          plugin = await store.describeInstalled(item.pluginId);
+        } catch (_) {
+          continue;
+        }
+        final publisherKeyId = plugin.publisherKeyId?.trim() ?? '';
+        final source = plugin.source?.trim() ?? '';
+        final permissions = plugin.manifest.permissions;
+        if (publisherKeyId.isEmpty || source.isEmpty || permissions.isEmpty) {
+          continue;
+        }
+        var authorized = false;
+        try {
+          authorized = await store.consentStore.hasRuntimeAuthorization(
+            pluginId: plugin.manifest.id,
+            publisherKeyId: publisherKeyId,
+            source: source,
+            permissions: permissions,
+          );
+        } catch (_) {
+          authorized = false;
+        }
+        if (!authorized) continue;
+
+        final approvedOrigins = networkRequestOrigins(permissions);
+        if (approvedOrigins.isEmpty) continue;
+        final exceptions = await store.consentStore.tlsExceptionOriginsFor(
+          pluginId: plugin.manifest.id,
+          publisherKeyId: publisherKeyId,
+          source: source,
+          permissions: permissions,
+        );
+        if (generation != _pluginTransportPolicyRevision || _disposed) return;
+        final sessionKey = '${plugin.manifest.id}#session';
+        activeSessions.add(sessionKey);
+        approvedBySession[sessionKey] = approvedOrigins;
+        if (exceptions.isNotEmpty) exceptionsBySession[sessionKey] = exceptions;
+      }
+    } catch (_) {
+      if (generation == _pluginTransportPolicyRevision && !_disposed) {
+        transport.updateTlsExceptionPolicy(HostTlsExceptionPolicy.strict);
+        _pluginTransportPolicySessions = const {};
+      }
+      return;
+    }
+    if (generation != _pluginTransportPolicyRevision || _disposed) return;
+
+    try {
+      transport.updateTlsExceptionPolicy(
+        HostTlsExceptionPolicy.forSessions(
+          approvedOriginsBySession: approvedBySession,
+          exceptionsBySession: exceptionsBySession,
+        ),
+      );
+      _pluginTransportPolicySessions = Set.unmodifiable(activeSessions);
+    } catch (_) {
+      transport.updateTlsExceptionPolicy(HostTlsExceptionPolicy.strict);
+      _pluginTransportPolicySessions = const {};
+    }
+    for (final sessionKey in previousSessions.difference(activeSessions)) {
+      transport.clearSession(sessionKey);
+    }
+  }
+
+  /// 当前安装范围内是否已保存某个精确源的自签证书例外。
+  Future<bool> hasPluginTlsException(String pluginId, String origin) async {
+    final store = _pluginStore ?? _pluginStoreOverride;
+    if (store == null) return false;
+    final plugin = await store.describeInstalled(pluginId);
+    final normalized = normalizeHttpsOrigin(origin);
+    return store.consentStore.hasTlsExceptionConsent(
+      pluginId: pluginId,
+      publisherKeyId: plugin.publisherKeyId,
+      source: plugin.source,
+      permissions: plugin.manifest.permissions,
+      origin: normalized,
+    );
+  }
+
+  /// 在插件仍启用且当前安装范围已获运行授权时，保存单个精确源的 TLS 例外。
+  ///
+  /// 这是供用户确认后调用的持久化接口；普通网络请求不调用它，也不会因此弹窗。
+  Future<bool> authorizePluginTlsException(
+    String pluginId,
+    String origin,
+  ) async {
+    final store = _pluginStore ?? _pluginStoreOverride;
+    if (store == null || _disposed) return false;
+    final normalized = normalizeHttpsOrigin(origin);
+    final binding = await _resolvePluginBinding(
+      store,
+      pluginId,
+      requireConsent: true,
+    );
+    if (binding == null) return false;
+    final plugin = await store.describeInstalled(pluginId);
+    final permissions = plugin.manifest.permissions;
+    if (!networkRequestOrigins(permissions).contains(normalized)) return false;
+    await store.consentStore.rememberTlsExceptionConsent(
+      pluginId: pluginId,
+      publisherKeyId: binding.publisherKeyId,
+      source: binding.source,
+      permissions: permissions,
+      origin: normalized,
+    );
+    await refreshPluginTransportPolicy();
+    return !_disposed &&
+        pluginSessionTransport.tlsExceptionPolicy
+            .originsForSession('$pluginId#session')
+            .contains(normalized);
+  }
+
+  /// 撤回单个精确源的 TLS 例外，并立即重建为严格策略。
+  Future<void> revokePluginTlsException(String pluginId, String origin) async {
+    final store = _pluginStore ?? _pluginStoreOverride;
+    if (store == null) return;
+    final normalized = normalizeHttpsOrigin(origin);
+    try {
+      final plugin = await store.describeInstalled(pluginId);
+      await store.consentStore.revokeTlsExceptionConsent(
+        pluginId: pluginId,
+        publisherKeyId: plugin.publisherKeyId,
+        source: plugin.source,
+        permissions: plugin.manifest.permissions,
+        origin: normalized,
+      );
+    } finally {
+      await refreshPluginTransportPolicy();
+    }
+  }
+
   /// 仅进程内或安全恢复的脱敏认证状态；待验证态不显示已登录。
   Map<String, Object?> pluginSessionFields(String pluginId) {
     final entry = _pluginSessionMemory[pluginId];
@@ -252,7 +426,12 @@ extension AppStatePluginSessionPart on AppState {
   Future<void> flushPluginSessionWrites() => _pluginSessionWriteTail;
 
   void clearPluginSessionRuntime() {
+    _pluginTransportPolicyRevision++;
+    _pluginTransportPolicySessions = const {};
     _pluginSessionMemory.clear();
+    _pluginSessionTransport?.updateTlsExceptionPolicy(
+      HostTlsExceptionPolicy.strict,
+    );
     _pluginSessionTransport?.clearAllSessions();
   }
 

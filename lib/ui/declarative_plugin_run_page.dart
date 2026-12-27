@@ -3,7 +3,6 @@
 library;
 
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -19,6 +18,7 @@ import '../plugins/runtime/plugin_manifest.dart';
 import '../plugins/runtime/plugin_storage.dart';
 import 'plugin_manager_page.dart';
 import 'state/app_state.dart';
+import 'widgets/plugin_interaction_dialogs.dart';
 
 class DeclarativePluginRunPage extends StatefulWidget {
   const DeclarativePluginRunPage({
@@ -243,11 +243,7 @@ class _DeclarativePluginRunPageState extends State<DeclarativePluginRunPage> {
   }
 
   Future<String?> _collectCaptcha(FlowCaptchaChallenge challenge) {
-    return showDialog<String>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => _CaptchaDialog(challenge: challenge),
-    );
+    return showPluginCaptchaDialog(context, challenge);
   }
 
   Future<void> _run() async {
@@ -492,62 +488,6 @@ class _PromptDialogState extends State<_PromptDialog> {
               entry.key: entry.value.text,
           }),
           child: const Text('继续'),
-        ),
-      ],
-    );
-  }
-}
-
-class _CaptchaDialog extends StatefulWidget {
-  const _CaptchaDialog({required this.challenge});
-  final FlowCaptchaChallenge challenge;
-  @override
-  State<_CaptchaDialog> createState() => _CaptchaDialogState();
-}
-
-class _CaptchaDialogState extends State<_CaptchaDialog> {
-  final _controller = TextEditingController();
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('请输入验证码'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (widget.challenge.imageBytes.isNotEmpty)
-            Image.memory(
-              Uint8List.fromList(widget.challenge.imageBytes),
-              height: 96,
-              errorBuilder: (_, _, _) =>
-                  const Icon(Icons.image_not_supported_outlined, size: 48),
-            ),
-          const SizedBox(height: 8),
-          Text(widget.challenge.hint),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _controller,
-            autofocus: true,
-            decoration: const InputDecoration(
-              labelText: '验证码',
-              border: OutlineInputBorder(),
-            ),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(null),
-          child: const Text('取消'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
-          child: const Text('确认'),
         ),
       ],
     );

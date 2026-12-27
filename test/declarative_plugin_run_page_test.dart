@@ -14,7 +14,14 @@ import 'package:gridnova_campus/plugins/runtime/plugin_consent.dart';
 import 'package:gridnova_campus/plugins/runtime/plugin_manifest.dart';
 import 'package:gridnova_campus/ui/declarative_plugin_run_page.dart';
 import 'package:gridnova_campus/ui/state/app_state.dart';
+import 'package:gridnova_campus/ui/widgets/plugin_interaction_dialogs.dart';
 import 'package:provider/provider.dart';
+
+final _captchaPng = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAAXNSR0IArs4c6QAAAARnQU1B'
+  'AACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAANSURBVBhXY4iqOPEfAAVkApqVM3uN'
+  'AAAAAElFTkSuQmCC',
+);
 
 class _PageTransport implements NetworkTransport {
   @override
@@ -33,6 +40,19 @@ class _PageTransport implements NetworkTransport {
           ],
         }),
       );
+}
+
+class _CaptchaPageTransport implements NetworkTransport {
+  final calls = <String>[];
+
+  @override
+  Future<TransportResponse> send(TransportRequest request) async {
+    calls.add(request.url.toString());
+    if (request.url.path == '/captcha') {
+      return TransportResponse(status: 200, body: '', bodyBytes: _captchaPng);
+    }
+    return TransportResponse(status: 200, body: jsonEncode({'ok': true}));
+  }
 }
 
 ExternalPlugin _plugin() {
@@ -150,6 +170,82 @@ ExternalPlugin _plugin() {
     'pages': {
       'report': {
         'title': '同步预览',
+        'root': {'type': 'text', 'value': 'ok'},
+      },
+    },
+  };
+  return ExternalPlugin.fromJson(
+    manifestSource: jsonEncode(manifest),
+    flowsSource: jsonEncode(flow),
+    viewsSource: jsonEncode(views),
+  );
+}
+
+ExternalPlugin _captchaPlugin() {
+  final manifest = {
+    'schemaVersion': 1,
+    'id': 'org.example.runnercaptcha',
+    'name': '验证码运行页合成插件',
+    'description': 'Widget 测试用验证码声明式数据源',
+    'version': '0.1.0',
+    'hostRange': '>=1.0.0 <2.0.0',
+    'license': 'MIT',
+    'permissions': [
+      {
+        'capability': 'network.request',
+        'origins': ['https://school.example'],
+      },
+    ],
+    'dependencies': [],
+    'entry': {'flows': 'f.json', 'views': 'v.json'},
+    'contributes': [
+      {'slot': 'source.adapter', 'flow': 'sync', 'view': 'report'},
+    ],
+  };
+  final flow = {
+    'schemaVersion': 2,
+    'flows': {
+      'sync': {
+        'id': 'sync',
+        'steps': [
+          {
+            'id': 'img',
+            'op': 'request',
+            'method': 'GET',
+            'url': 'https://school.example/captcha',
+            'responseType': 'base64',
+            'saveAs': 'image',
+          },
+          {
+            'id': 'askCaptcha',
+            'op': 'captcha',
+            'image': 'image',
+            'hint': '请输入统一身份认证的图形验证码',
+            'saveAs': 'captcha',
+          },
+          {
+            'id': 'get',
+            'op': 'request',
+            'method': 'GET',
+            'url': 'https://school.example/data?code={{captcha}}',
+            'responseType': 'json',
+            'saveAs': 'payload',
+          },
+          {
+            'id': 'emitPayload',
+            'op': 'emit',
+            'input': 'payload',
+            'saveAs': 'payload',
+          },
+        ],
+      },
+    },
+  };
+  final views = {
+    'schemaVersion': 1,
+    'pages': {
+      'report': {
+        'title': '验证码预览',
         'root': {'type': 'text', 'value': 'ok'},
       },
     },
@@ -280,5 +376,52 @@ void main() {
     expect(find.text('填写插件所需信息'), findsNothing);
     expect(state.committed, isFalse);
     expect(find.textContaining('尚未获得本机运行授权'), findsOneWidget);
+  });
+
+  testWidgets('验证码复用通用弹窗：320dp 可取消，取消后不继续执行流', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final plugin = _captchaPlugin();
+    final transport = _CaptchaPageTransport();
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: state,
+        child: MaterialApp(
+          home: DeclarativePluginRunPage(
+            pluginId: 'org.example.runnercaptcha',
+            pluginOverride: plugin,
+            grantOverride: PluginGrant.fromManifestApproved(plugin.manifest),
+            transportOverride: transport,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('开始同步'));
+    await tester.tap(find.text('开始同步'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(PluginCaptchaDialog), findsOneWidget);
+    expect(find.text('需要验证码'), findsOneWidget);
+    expect(find.text('请输入验证码'), findsNothing);
+    expect(find.text('请输入统一身份认证的图形验证码'), findsOneWidget);
+    expect(find.byKey(const ValueKey('plugin-captcha-image')), findsOneWidget);
+    expect(find.text('输入图中字符'), findsOneWidget);
+    expect(find.text('确定'), findsOneWidget);
+    expect(find.text('确认'), findsNothing);
+
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('FLOW_CAPTCHA_CANCELLED：用户取消了验证码输入'), findsOneWidget);
+    expect(transport.calls, ['https://school.example/captcha']);
+    expect(state.committed, isFalse);
   });
 }

@@ -31,6 +31,35 @@ Map<String, Object?> _doc() => {
             'value': '33.0',
             'disableTextScaling': true,
           },
+          {
+            'type': 'row',
+            'disableTextScaling': true,
+            'gap': 8,
+            'children': [
+              {
+                'type': 'column',
+                'gap': 4,
+                'children': const [
+                  {'type': 'styledText', 'value': '左列标签'},
+                  {'type': 'styledText', 'value': '左列数值'},
+                ],
+              },
+              {
+                'type': 'divider',
+                'orientation': 'vertical',
+                'thickness': 1,
+                'height': 28,
+              },
+              {
+                'type': 'column',
+                'gap': 4,
+                'children': const [
+                  {'type': 'styledText', 'value': '右列标签'},
+                  {'type': 'styledText', 'value': '右列数值'},
+                ],
+              },
+            ],
+          },
         ],
       },
     },
@@ -128,6 +157,10 @@ void main() {
       expect(_effectiveTextScale(tester, '22.0'), closeTo(1.3, 1e-9));
       expect(_effectiveTextScale(tester, '固定指标'), closeTo(1.0, 1e-9));
       expect(_effectiveTextScale(tester, '33.0'), closeTo(1.0, 1e-9));
+      expect(_effectiveTextScale(tester, '左列标签'), closeTo(1.0, 1e-9));
+      expect(_effectiveTextScale(tester, '左列数值'), closeTo(1.0, 1e-9));
+      expect(_effectiveTextScale(tester, '右列标签'), closeTo(1.0, 1e-9));
+      expect(_effectiveTextScale(tester, '右列数值'), closeTo(1.0, 1e-9));
       expect(tester.takeException(), isNull);
     });
   }

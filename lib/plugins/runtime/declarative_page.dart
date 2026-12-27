@@ -235,13 +235,10 @@ class _DeclarativePageState extends State<DeclarativePage> {
   @override
   Widget build(BuildContext context) {
     _renderData = <String, Object?>{...widget.data, ..._localVarOverrides};
-    final warm = widget.definition.background == 'warm';
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final pageBackground = warm
-        ? (dark ? const Color(0xFF1E1710) : const Color(0xFFFFF8EC))
-        : null;
-    final appBarBackground =
-        pageBackground ?? Theme.of(context).scaffoldBackgroundColor;
+    // 旧版 `background: warm` 是固定暖米色纸张底，切主题后不再跟随种子色；
+    // 现在所有页面背景统一走主题 surface，warm 不再产生独立底色。
+    final pageBackground = Theme.of(context).scaffoldBackgroundColor;
+    final appBarBackground = pageBackground;
     final root = widget.definition.root;
     final extracted = root is V2ColumnSpec
         ? _extractLeadingManage(root)
@@ -522,7 +519,12 @@ class _DeclarativePageState extends State<DeclarativePage> {
     if (node is V2WrapSpec) return node.children;
     if (node is V2TapSpec) return node.children;
     if (node is V2WhenSpec) return node.children;
-    if (node is V2CollapsibleSpec) return node.children;
+    if (node is V2CollapsibleSpec) {
+      return [...node.trailing, ...node.children];
+    }
+    if (node is V2CollectionSpec) {
+      return [...node.header, ...node.searchTrailing];
+    }
     if (node is V2ManagedSectionsSpec) {
       return [for (final item in node.items) ...item.children];
     }
@@ -618,9 +620,142 @@ class _DeclarativePageState extends State<DeclarativePage> {
     if (node is V2WrapSpec) return node.children;
     if (node is V2PanelSpec) return node.children;
     if (node is V2PaddingSpec) return node.children;
-    if (node is V2CollapsibleSpec) return node.children;
+    if (node is V2CollapsibleSpec) {
+      return [...node.trailing, ...node.children];
+    }
+    if (node is V2CollectionSpec) {
+      return [...node.header, ...node.searchTrailing];
+    }
     if (node is V2WhenSpec) return node.children;
     return const [];
+  }
+
+  String _resolveCollectionEmptyText(
+    V2CollectionSpec node,
+    Map<String, Object?> dataMap,
+  ) {
+    for (final variant in node.emptyVariants) {
+      if (variant.varName == null) continue;
+      final value = dataMap[variant.varName];
+      if (variant.nonEmpty) {
+        if ((value ?? '').toString().trim().isNotEmpty) return variant.text;
+      } else if (value == variant.equals ||
+          (value?.toString() == variant.equals?.toString())) {
+        return variant.text;
+      }
+    }
+    return node.emptyText;
+  }
+
+  Widget _buildCollectionSortMenu(V2CollectionSpec node) {
+    final key = node.id.isEmpty
+        ? 'node:${identityHashCode(node)}'
+        : 'id:${node.id}';
+    final rawSortIndex = _collectionSorts[key] ?? -1;
+    final sortIndex = rawSortIndex >= 0 && rawSortIndex < node.sorts.length
+        ? rawSortIndex
+        : -1;
+    final sortActive = sortIndex >= 0;
+    final accentColor = _toneColor(context, 'accent', text: true);
+    final label = node.sortInactiveText != null
+        ? (sortActive ? node.sorts[sortIndex].label : node.sortInactiveText!)
+        : '${node.sortActivePrefix}${sortActive ? node.sorts[sortIndex].label : node.sortDefaultLabel}';
+    final compactSort = node.sortAccentActive;
+    final scheme = Theme.of(context).colorScheme;
+    final menuChild = Container(
+      padding: compactSort
+          ? const EdgeInsets.symmetric(horizontal: 9, vertical: 4)
+          : const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: compactSort
+          ? BoxDecoration(
+              color: sortActive
+                  ? accentColor.withValues(alpha: 0.12)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(7),
+              border: Border.all(
+                color: sortActive ? accentColor : scheme.outline,
+              ),
+            )
+          : null,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            node.sortMenuIcon == 'swapVert'
+                ? Icons.swap_vert_rounded
+                : Icons.sort_rounded,
+            size: compactSort ? 14 : 18,
+            color: compactSort
+                ? (sortActive ? accentColor : scheme.onSurfaceVariant)
+                : scheme.onSurfaceVariant,
+          ),
+          SizedBox(width: compactSort ? 3 : 6),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: compactSort ? 11.5 : null,
+              fontWeight: compactSort && sortActive
+                  ? FontWeight.w600
+                  : FontWeight.w400,
+              color: compactSort
+                  ? (sortActive ? accentColor : scheme.onSurfaceVariant)
+                  : null,
+            ),
+          ),
+        ],
+      ),
+    );
+    return PopupMenuButton<int>(
+      tooltip: node.sortTooltip,
+      initialValue: sortIndex,
+      onSelected: (value) {
+        setState(() {
+          _collectionSorts[key] = value;
+          if (node.sortVar.isNotEmpty) {
+            _localVarOverrides[node.sortVar] = value < 0
+                ? node.sortDefaultValue
+                : (node.sorts[value].value ?? node.sorts[value].field);
+          }
+        });
+        if (node.sortVar.isNotEmpty) {
+          _runSeededControlAction(node.sortAction, {
+            node.sortVar: value < 0
+                ? node.sortDefaultValue
+                : (node.sorts[value].value ?? node.sorts[value].field),
+          });
+        }
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem<int>(
+          value: -1,
+          height: node.sortItemHeight ?? kMinInteractiveDimension,
+          child: Text(
+            node.sortDefaultLabel,
+            style: node.sortShowCheck ? const TextStyle(fontSize: 13) : null,
+          ),
+        ),
+        for (var i = 0; i < node.sorts.length; i++)
+          PopupMenuItem<int>(
+            value: i,
+            height: node.sortItemHeight ?? kMinInteractiveDimension,
+            child: node.sortShowCheck
+                ? Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          node.sorts[i].label,
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                      ),
+                      if (sortIndex == i)
+                        Icon(Icons.check_rounded, size: 15, color: accentColor),
+                    ],
+                  )
+                : Text(node.sorts[i].label),
+          ),
+      ],
+      child: menuChild,
+    );
   }
 
   Future<void> _openV2Dialog(
@@ -937,10 +1072,12 @@ class _DeclarativePageState extends State<DeclarativePage> {
           );
     final border = scheme.outline.withValues(alpha: dark ? 0.55 : 0.34);
     final key = 'grouped:${node.id}';
-    final dimIndex = (_groupedDimensions[key] ?? node.defaultDimension).clamp(
-      0,
-      node.dimensions.length - 1,
-    );
+    final dimIndex = node.showControls
+        ? (_groupedDimensions[key] ?? node.defaultDimension).clamp(
+            0,
+            node.dimensions.length - 1,
+          )
+        : node.defaultDimension;
     final dimension = node.dimensions[dimIndex];
     final raw = widget.data[node.bind];
     final rows = raw is List
@@ -967,7 +1104,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
       (allGroups[group] ??= []).add(row);
     }
     final allKeys = sortedGroups(allGroups.keys);
-    final filter = _groupedFilters[key];
+    final filter = node.showControls ? _groupedFilters[key] : null;
     final shownRows = filter == null
         ? rows
         : rows
@@ -991,33 +1128,41 @@ class _DeclarativePageState extends State<DeclarativePage> {
         children: [
           for (var i = 0; i < node.dimensions.length; i++)
             Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  if (i == dimIndex) return;
-                  setState(() {
-                    _groupedDimensions[key] = i;
-                    _groupedFilters[key] = null;
-                  });
-                },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: i == dimIndex ? scheme.primary : Colors.transparent,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    node.dimensions[i].label,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: i == dimIndex
-                          ? FontWeight.w600
-                          : FontWeight.w400,
+              child: Semantics(
+                container: true,
+                button: true,
+                inMutuallyExclusiveGroup: true,
+                selected: i == dimIndex,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    if (i == dimIndex) return;
+                    setState(() {
+                      _groupedDimensions[key] = i;
+                      _groupedFilters[key] = null;
+                    });
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
                       color: i == dimIndex
-                          ? scheme.onPrimary
-                          : scheme.onSurfaceVariant,
+                          ? scheme.primary
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      node.dimensions[i].label,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: i == dimIndex
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                        color: i == dimIndex
+                            ? scheme.onPrimary
+                            : scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ),
@@ -1032,25 +1177,31 @@ class _DeclarativePageState extends State<DeclarativePage> {
       final color = selected ? scheme.primary : scheme.onSurfaceVariant;
       return Padding(
         padding: const EdgeInsets.only(right: 7),
-        child: GestureDetector(
-          onTap: () => setState(() => _groupedFilters[key] = value),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-            decoration: BoxDecoration(
-              color: selected
-                  ? scheme.primary.withValues(alpha: 0.14)
-                  : cardFill,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: selected ? scheme.primary : scheme.outline,
+        child: Semantics(
+          container: true,
+          button: true,
+          inMutuallyExclusiveGroup: true,
+          selected: selected,
+          child: GestureDetector(
+            onTap: () => setState(() => _groupedFilters[key] = value),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+              decoration: BoxDecoration(
+                color: selected
+                    ? scheme.primary.withValues(alpha: 0.14)
+                    : cardFill,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: selected ? scheme.primary : scheme.outline,
+                ),
               ),
-            ),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                color: color,
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                  color: color,
+                ),
               ),
             ),
           ),
@@ -1077,8 +1228,34 @@ class _DeclarativePageState extends State<DeclarativePage> {
           .replaceAll('{{count}}', groupRows.length.toString())
           .replaceAll('{{group}}', group);
       final sumText = node.sumTemplate
-          .replaceAll('{{sum}}', sum.toStringAsFixed(1))
+          .replaceAll(
+            '{{sum}}',
+            _formatGroupSum(
+              sum,
+              decimals: node.sumDecimals,
+              trimZeros: node.sumTrimZeros,
+            ),
+          )
           .replaceAll('{{count}}', groupRows.length.toString());
+      final summaryText = node.summaryTemplate
+          ?.replaceAll('{{count}}', groupRows.length.toString())
+          .replaceAll('{{group}}', group)
+          .replaceAllMapped(
+            RegExp(r'\{\{sumOf\.([A-Za-z_][A-Za-z0-9_]{0,63})\}\}'),
+            (match) => _formatGroupSum(
+              _groupFieldSum(groupRows, match.group(1)!),
+              decimals: node.sumDecimals,
+              trimZeros: node.sumTrimZeros,
+            ),
+          )
+          .replaceAll(
+            '{{sum}}',
+            _formatGroupSum(
+              sum,
+              decimals: node.sumDecimals,
+              trimZeros: node.sumTrimZeros,
+            ),
+          );
       final dotColor = _toneColor(
         context,
         dimension.tones[group] ?? 'neutral',
@@ -1089,61 +1266,95 @@ class _DeclarativePageState extends State<DeclarativePage> {
           padding: const EdgeInsets.only(bottom: 10),
           child: Column(
             children: [
-              InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: () =>
-                    setState(() => _groupedExpanded[expandedKey] = !expanded),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 13,
-                    vertical: 11,
-                  ),
-                  decoration: BoxDecoration(
-                    color: cardFill,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: border),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: BoxDecoration(
-                          color: dotColor,
-                          shape: BoxShape.circle,
+              Semantics(
+                container: true,
+                button: true,
+                expanded: expanded,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () =>
+                      setState(() => _groupedExpanded[expandedKey] = !expanded),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 13,
+                      vertical: 11,
+                    ),
+                    decoration: BoxDecoration(
+                      color: cardFill,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: border),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            color: dotColor,
+                            shape: BoxShape.circle,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 9),
-                      Text(
-                        group,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Row(
+                            children: [
+                              Flexible(
+                                flex: summaryText == null ? 1 : 3,
+                                child: Text(
+                                  group,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 7),
+                              if (summaryText == null)
+                                Text(
+                                  countText,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    color: muted,
+                                  ),
+                                )
+                              else
+                                Flexible(
+                                  flex: 2,
+                                  child: Text(
+                                    summaryText,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w500,
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 7),
-                      Text(
-                        countText,
-                        style: TextStyle(fontSize: 10.5, color: muted),
-                      ),
-                      const Spacer(),
-                      Text(
-                        sumText,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w500,
-                          color: scheme.onSurfaceVariant,
+                        if (summaryText == null)
+                          Text(
+                            sumText,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w500,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        const SizedBox(width: 3),
+                        Icon(
+                          expanded
+                              ? Icons.expand_less_rounded
+                              : Icons.expand_more_rounded,
+                          size: 18,
+                          color: muted,
                         ),
-                      ),
-                      const SizedBox(width: 3),
-                      Icon(
-                        expanded
-                            ? Icons.expand_less_rounded
-                            : Icons.expand_more_rounded,
-                        size: 18,
-                        color: muted,
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1164,22 +1375,24 @@ class _DeclarativePageState extends State<DeclarativePage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        segmented,
-        if (allKeys.length > 1) ...[
-          const SizedBox(height: 9),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            child: Row(
-              children: [
-                chip(node.filterAllLabel, null),
-                for (final group in allKeys)
-                  chip('$group · ${allGroups[group]!.length}', group),
-              ],
+        if (node.showControls) ...[
+          segmented,
+          if (allKeys.length > 1) ...[
+            const SizedBox(height: 9),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              child: Row(
+                children: [
+                  chip(node.filterAllLabel, null),
+                  for (final group in allKeys)
+                    chip('$group · ${allGroups[group]!.length}', group),
+                ],
+              ),
             ),
-          ),
+          ],
+          const SizedBox(height: 18),
         ],
-        const SizedBox(height: 18),
         if (shownRows.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 40),
@@ -1307,15 +1520,26 @@ class _DeclarativePageState extends State<DeclarativePage> {
       );
     }
     if (node is V2ColumnSpec) {
-      return _gapColumn([
-        for (final child in node.children) _build(child, row, dataMap),
-      ], node.gap);
+      return _gapColumn(
+        [for (final child in node.children) _build(child, row, dataMap)],
+        node.gap,
+        align: node.align,
+      );
     }
     if (node is V2RowSpec) {
+      // flex 为 0 的槽位按内容取自然宽度，不参与剩余空间的等分。
+      // 一行里的「折叠标签 + 开关」类控件按比例分宽会被压到
+      // 只剩几十 dp，中文标签立刻折成两行；自然宽度能保证
+      // 控件按 5.1.1 的紧凑单行排布，主字段吃掉剩余宽度。
       final children = [
         for (var i = 0; i < node.children.length; i++)
-          if (node.children[i] is V2IconSpec)
+          if (node.children[i] is V2IconSpec ||
+              (node.children[i] is V2DividerSpec &&
+                  (node.children[i] as V2DividerSpec).orientation ==
+                      'vertical'))
             _build(node.children[i], row, dataMap)
+          else if (i < node.flex.length && node.flex[i] == 0)
+            IntrinsicWidth(child: _build(node.children[i], row, dataMap))
           else
             Expanded(
               flex: i < node.flex.length ? node.flex[i] : 1,
@@ -1339,10 +1563,19 @@ class _DeclarativePageState extends State<DeclarativePage> {
       final dark = Theme.of(context).brightness == Brightness.dark;
       final tone = _resolveToneField(node.toneField, node.tone, row);
       final (Color fill, Color border) = switch (tone) {
-        'warm' =>
-          dark
-              ? (const Color(0xFF2A2114), const Color(0xFF7A5B2A))
-              : (const Color(0xFFFFF5E6), const Color(0xFFE2B77C)),
+        // 旧版 warm 是固定暖米色，不跟随主题种子色；用户切到雾蓝后
+        // 页面底色与卡片会留下琥珀色，和主题直接冲突。
+        // 现在 warm 走主题容器色，弱于 hero 一档，保留「提示卡」层级。
+        'warm' => (
+          Color.alphaBlend(
+            scheme.primaryContainer.withValues(alpha: dark ? 0.75 : 0.85),
+            scheme.surface,
+          ),
+          Color.alphaBlend(
+            scheme.primary.withValues(alpha: 0.28),
+            scheme.primaryContainer,
+          ),
+        ),
         'hero' => (
           scheme.primaryContainer,
           Color.alphaBlend(
@@ -1580,7 +1813,8 @@ class _DeclarativePageState extends State<DeclarativePage> {
         final value = (raw ?? '').toString().trim();
         if (value.isNotEmpty) tone = value;
       }
-      final color = _toneColor(context, tone, text: true);
+      final fillTone = _toneColor(context, tone);
+      final textTone = _toneColor(context, tone, text: true);
       return Align(
         alignment: Alignment.centerLeft,
         widthFactor: 1,
@@ -1590,7 +1824,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
             vertical: node.paddingVertical,
           ),
           decoration: BoxDecoration(
-            color: color.withValues(alpha: node.backgroundAlpha),
+            color: fillTone.withValues(alpha: node.backgroundAlpha),
             borderRadius: BorderRadius.circular(node.radius),
           ),
           child: Text(
@@ -1604,7 +1838,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
                 'w700' => FontWeight.w700,
                 _ => FontWeight.w600,
               },
-              color: color,
+              color: textTone,
             ),
           ),
         ),
@@ -1628,7 +1862,6 @@ class _DeclarativePageState extends State<DeclarativePage> {
       final key = view.key;
       final queryRaw = view.query;
       final filterIndex = view.filterIndex;
-      final sortIndex = view.sortIndex;
       final rows = view.rows;
       final groupKeys = view.groupKeys;
       final groups = view.groups;
@@ -1643,92 +1876,106 @@ class _DeclarativePageState extends State<DeclarativePage> {
       }
       final controller = _queryController(key);
       final scheme = Theme.of(context).colorScheme;
+      final searchField = SizedBox(
+        height: node.searchHeight,
+        child: TextField(
+          controller: controller,
+          style: const TextStyle(fontSize: 13),
+          decoration: InputDecoration(
+            isDense: true,
+            hintText: node.searchHint,
+            hintStyle: TextStyle(
+              fontSize: 12,
+              color: scheme.onSurfaceVariant.withValues(alpha: 0.65),
+            ),
+            prefixIcon: Icon(
+              Icons.search_rounded,
+              size: 17,
+              color: scheme.onSurfaceVariant.withValues(alpha: 0.65),
+            ),
+            prefixIconConstraints: const BoxConstraints(minWidth: 34),
+            suffixIcon: queryRaw.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: '清空搜索',
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 34),
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 16,
+                      color: scheme.onSurfaceVariant.withValues(alpha: 0.65),
+                    ),
+                    onPressed: () {
+                      controller.clear();
+                      setState(() {
+                        _queries[key] = '';
+                        _localVarOverrides[node.searchVar] = '';
+                      });
+                      _runSeededControlAction(
+                        node.searchAction,
+                        {node.searchVar: ''},
+                        debounceMs: node.debounceMs,
+                        debounceKey: key,
+                      );
+                    },
+                  ),
+            filled: true,
+            fillColor: Color.alphaBlend(
+              scheme.onSurface.withValues(alpha: 0.08),
+              scheme.surface,
+            ),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: 6,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(node.searchRadius),
+              borderSide: BorderSide(color: scheme.outline),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(node.searchRadius),
+              borderSide: BorderSide(color: scheme.outline),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(node.searchRadius),
+              borderSide: BorderSide(color: scheme.primary),
+            ),
+          ),
+          onChanged: (value) {
+            setState(() {
+              _queries[key] = value;
+              _localVarOverrides[node.searchVar] = value;
+            });
+            _runSeededControlAction(
+              node.searchAction,
+              {node.searchVar: value},
+              debounceMs: node.debounceMs,
+              debounceKey: key,
+            );
+          },
+        ),
+      );
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (node.searchHint != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: SizedBox(
-                height: node.searchHeight,
-                child: TextField(
-                  controller: controller,
-                  style: const TextStyle(fontSize: 13),
-                  decoration: InputDecoration(
-                    hintText: node.searchHint,
-                    hintStyle: TextStyle(
-                      fontSize: 12,
-                      color: scheme.onSurfaceVariant.withValues(alpha: 0.65),
-                    ),
-                    prefixIcon: Icon(
-                      Icons.search_rounded,
-                      size: 17,
-                      color: scheme.onSurfaceVariant.withValues(alpha: 0.65),
-                    ),
-                    prefixIconConstraints: const BoxConstraints(minWidth: 34),
-                    suffixIcon: queryRaw.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: '清空搜索',
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(minWidth: 34),
-                            icon: Icon(
-                              Icons.close_rounded,
-                              size: 16,
-                              color: scheme.onSurfaceVariant.withValues(
-                                alpha: 0.65,
-                              ),
-                            ),
-                            onPressed: () {
-                              controller.clear();
-                              setState(() {
-                                _queries[key] = '';
-                                _localVarOverrides[node.searchVar] = '';
-                              });
-                              _runSeededControlAction(
-                                node.searchAction,
-                                {node.searchVar: ''},
-                                debounceMs: node.debounceMs,
-                                debounceKey: key,
-                              );
-                            },
+              child: node.searchTrailing.isEmpty
+                  ? searchField
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(child: searchField),
+                        for (final child in node.searchTrailing) ...[
+                          const SizedBox(width: 6),
+                          Flexible(
+                            fit: FlexFit.loose,
+                            child: _build(child, statsRow),
                           ),
-                    filled: true,
-                    fillColor: Color.alphaBlend(
-                      scheme.onSurface.withValues(alpha: 0.08),
-                      scheme.surface,
+                        ],
+                      ],
                     ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(node.searchRadius),
-                      borderSide: BorderSide(color: scheme.outline),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(node.searchRadius),
-                      borderSide: BorderSide(color: scheme.outline),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(node.searchRadius),
-                      borderSide: BorderSide(color: scheme.primary),
-                    ),
-                  ),
-                  onChanged: (value) {
-                    setState(() {
-                      _queries[key] = value;
-                      _localVarOverrides[node.searchVar] = value;
-                    });
-                    _runSeededControlAction(
-                      node.searchAction,
-                      {node.searchVar: value},
-                      debounceMs: node.debounceMs,
-                      debounceKey: key,
-                    );
-                  },
-                ),
-              ),
             ),
           if (node.filters.isNotEmpty)
             Padding(
@@ -1785,134 +2032,18 @@ class _DeclarativePageState extends State<DeclarativePage> {
                 ),
               ),
             ),
-          if (node.sorts.isNotEmpty)
+          if (node.sorts.isNotEmpty && !node.hideSortMenu)
             Align(
               alignment: Alignment.centerLeft,
-              child: Builder(
-                builder: (context) {
-                  final sortActive =
-                      sortIndex >= 0 && sortIndex < node.sorts.length;
-                  final accentColor = _toneColor(context, 'accent', text: true);
-                  final label = node.sortInactiveText != null
-                      ? (sortActive
-                            ? node.sorts[sortIndex].label
-                            : node.sortInactiveText!)
-                      : '${node.sortActivePrefix}${sortActive ? node.sorts[sortIndex].label : node.sortDefaultLabel}';
-                  final compactSort = node.sortAccentActive;
-                  final scheme = Theme.of(context).colorScheme;
-                  final menuChild = Container(
-                    padding: compactSort
-                        ? const EdgeInsets.symmetric(horizontal: 9, vertical: 4)
-                        : const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 6,
-                          ),
-                    decoration: compactSort
-                        ? BoxDecoration(
-                            color: sortActive
-                                ? accentColor.withValues(alpha: 0.12)
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(7),
-                            border: Border.all(
-                              color: sortActive ? accentColor : scheme.outline,
-                            ),
-                          )
-                        : null,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          node.sortMenuIcon == 'swapVert'
-                              ? Icons.swap_vert_rounded
-                              : Icons.sort_rounded,
-                          size: compactSort ? 14 : 18,
-                          color: compactSort
-                              ? (sortActive
-                                    ? accentColor
-                                    : scheme.onSurfaceVariant)
-                              : scheme.onSurfaceVariant,
-                        ),
-                        SizedBox(width: compactSort ? 3 : 6),
-                        Text(
-                          label,
-                          style: TextStyle(
-                            fontSize: compactSort ? 11.5 : null,
-                            fontWeight: compactSort && sortActive
-                                ? FontWeight.w600
-                                : FontWeight.w400,
-                            color: compactSort
-                                ? (sortActive
-                                      ? accentColor
-                                      : scheme.onSurfaceVariant)
-                                : null,
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                  final menuButton = PopupMenuButton<int>(
-                    tooltip: node.sortTooltip,
-                    initialValue: sortActive ? sortIndex : -1,
-                    onSelected: (value) {
-                      setState(() {
-                        _collectionSorts[key] = value;
-                        if (node.sortVar.isNotEmpty) {
-                          _localVarOverrides[node.sortVar] = value < 0
-                              ? node.sortDefaultValue
-                              : (node.sorts[value].value ??
-                                    node.sorts[value].field);
-                        }
-                      });
-                      if (node.sortVar.isNotEmpty) {
-                        _runSeededControlAction(node.sortAction, {
-                          node.sortVar: value < 0
-                              ? node.sortDefaultValue
-                              : (node.sorts[value].value ??
-                                    node.sorts[value].field),
-                        });
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      PopupMenuItem<int>(
-                        value: -1,
-                        height: node.sortItemHeight ?? kMinInteractiveDimension,
-                        child: Text(
-                          node.sortDefaultLabel,
-                          style: node.sortShowCheck
-                              ? const TextStyle(fontSize: 13)
-                              : null,
-                        ),
-                      ),
-                      for (var i = 0; i < node.sorts.length; i++)
-                        PopupMenuItem<int>(
-                          value: i,
-                          height:
-                              node.sortItemHeight ?? kMinInteractiveDimension,
-                          child: node.sortShowCheck
-                              ? Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        node.sorts[i].label,
-                                        style: const TextStyle(fontSize: 13),
-                                      ),
-                                    ),
-                                    if (sortIndex == i)
-                                      Icon(
-                                        Icons.check_rounded,
-                                        size: 15,
-                                        color: accentColor,
-                                      ),
-                                  ],
-                                )
-                              : Text(node.sorts[i].label),
-                        ),
-                    ],
-                    child: menuChild,
-                  );
-                  return menuButton;
-                },
-              ),
+              child: _buildCollectionSortMenu(node),
+            ),
+          if (node.searchTrailing.isNotEmpty && node.searchHint == null)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final child in node.searchTrailing)
+                  _build(child, statsRow),
+              ],
             ),
           if (node.header.isNotEmpty)
             Column(
@@ -1921,13 +2052,17 @@ class _DeclarativePageState extends State<DeclarativePage> {
                 for (final child in node.header) _build(child, statsRow),
               ],
             ),
-          const SizedBox(height: 6),
+          if (node.sorts.isNotEmpty ||
+              node.header.isNotEmpty ||
+              node.searchTrailing.isNotEmpty ||
+              node.searchHint != null)
+            const SizedBox(height: 6),
           if (rows.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 40),
               child: Center(
                 child: Text(
-                  node.emptyText
+                  _resolveCollectionEmptyText(node, dataMap)
                       .replaceAll('{{query}}', queryRaw)
                       .replaceAll('{{count}}', rows.length.toString()),
                 ),
@@ -1975,27 +2110,98 @@ class _DeclarativePageState extends State<DeclarativePage> {
       final on = node.valueVar.isEmpty
           ? (_toggles[node.id] ?? false)
           : _v2Bool(_renderData[node.valueVar], fallback: false);
+      final label = _resolve(
+        on ? (node.altLabel ?? node.label) : node.label,
+        row,
+      );
+      void toggle() {
+        final next = !on;
+        setState(() {
+          _toggles[node.id] = next;
+          if (node.valueVar.isNotEmpty) {
+            _localVarOverrides[node.valueVar] = next;
+          }
+        });
+        if (node.valueVar.isNotEmpty) {
+          _runSeededControlAction(node.action, {node.valueVar: next});
+        }
+      }
+
+      if (node.iconOnly) {
+        if (node.icon != null) {
+          final scheme = Theme.of(context).colorScheme;
+          return Align(
+            alignment: Alignment.centerLeft,
+            child: IconButton(
+              onPressed: toggle,
+              tooltip: label,
+              visualDensity: VisualDensity.compact,
+              iconSize: 20,
+              color: on ? scheme.error : scheme.onSurfaceVariant,
+              icon: Icon(
+                _v2IconData(on ? (node.activeIcon ?? node.icon!) : node.icon!),
+              ),
+            ),
+          );
+        }
+        return Align(
+          alignment: Alignment.centerLeft,
+          child: IconButton(
+            onPressed: toggle,
+            tooltip: label,
+            visualDensity: VisualDensity.compact,
+            iconSize: 20,
+            icon: Icon(
+              on ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+            ),
+          ),
+        );
+      }
+      if (node.icon != null) {
+        final scheme = Theme.of(context).colorScheme;
+        return Align(
+          alignment: Alignment.centerLeft,
+          child: Tooltip(
+            message: label,
+            child: InkWell(
+              onTap: toggle,
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                width: 34,
+                height: 34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: on
+                      ? scheme.error.withValues(alpha: 0.12)
+                      : scheme.surfaceContainerLowest,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: on ? scheme.error : scheme.outline),
+                ),
+                child: Icon(
+                  _v2IconData(
+                    on ? (node.activeIcon ?? node.icon!) : node.icon!,
+                  ),
+                  size: 17,
+                  color: on ? scheme.error : scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
+        );
+      }
       return Align(
         alignment: Alignment.centerLeft,
         child: TextButton.icon(
-          onPressed: () {
-            final next = !on;
-            setState(() {
-              _toggles[node.id] = next;
-              if (node.valueVar.isNotEmpty) {
-                _localVarOverrides[node.valueVar] = next;
-              }
-            });
-            if (node.valueVar.isNotEmpty) {
-              _runSeededControlAction(node.action, {node.valueVar: next});
-            }
-          },
+          onPressed: toggle,
           icon: Icon(
             on ? Icons.visibility_off_outlined : Icons.visibility_outlined,
             size: 18,
           ),
           label: Text(
-            _resolve(on ? (node.altLabel ?? node.label) : node.label, row),
+            label,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.fade,
           ),
         ),
       );
@@ -2525,6 +2731,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
         key: ValueKey('calendar-${node.id}'),
         month: _resolve(node.month, row),
         marks: marks,
+        markLabels: node.markLabels,
       );
     }
     if (node is V2BarsSpec) {
@@ -2761,12 +2968,20 @@ class _DeclarativePageState extends State<DeclarativePage> {
       );
     }
     if (node is V2DividerSpec) {
+      final color = _dividerColor(context, node, row);
+      if (node.orientation == 'vertical') {
+        return SizedBox(
+          width: node.thickness,
+          height: node.height,
+          child: ColoredBox(color: color),
+        );
+      }
       return Divider(
-        height: node.thickness,
+        height: node.height ?? node.thickness,
         thickness: node.thickness,
         indent: node.indent,
         endIndent: node.endIndent,
-        color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.35),
+        color: color,
       );
     }
     if (node is V2SpacerSpec) return SizedBox(height: node.height);
@@ -2787,7 +3002,12 @@ class _DeclarativePageState extends State<DeclarativePage> {
       final expanded = _expanded[node] ?? node.initiallyExpanded;
       final scheme = Theme.of(context).colorScheme;
       final dark = Theme.of(context).brightness == Brightness.dark;
-      final countNode = _collectionForCount(node, node.countFrom);
+      final countNode = _collectionForCount(
+        node.collectionSortFor.isNotEmpty ? widget.definition.root : node,
+        node.collectionSortFor.isNotEmpty
+            ? node.collectionSortFor
+            : node.countFrom,
+      );
       final countView = countNode == null
           ? null
           : _collectionView(countNode, _renderData);
@@ -2800,6 +3020,79 @@ class _DeclarativePageState extends State<DeclarativePage> {
               'groups': countView.groupKeys.length,
               'query': countView.query,
             };
+      if (node.flat) {
+        return Padding(
+          padding: const EdgeInsets.only(top: 2, bottom: 2),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => setState(() => _expanded[node] = !expanded),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                _resolve(node.title, scope),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            if (node.subtitle != null) ...[
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  _resolve(node.subtitle!, scope),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: scheme.onSurfaceVariant.withValues(
+                                      alpha: 0.85,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                            const SizedBox(width: 4),
+                            Icon(
+                              expanded
+                                  ? Icons.expand_less_rounded
+                                  : Icons.expand_more_rounded,
+                              size: 18,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (countNode != null && countNode.sorts.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    _buildCollectionSortMenu(countNode),
+                  ],
+                ],
+              ),
+              if (expanded)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 4),
+                  child: _gapColumn([
+                    for (final child in node.children)
+                      _build(child, row, dataMap),
+                  ], 8),
+                ),
+            ],
+          ),
+        );
+      }
       return Container(
         decoration: BoxDecoration(
           color: scheme.surfaceContainerLowest.withValues(
@@ -2984,7 +3277,135 @@ class _DeclarativePageState extends State<DeclarativePage> {
           ? ''
           : options.first.value;
       final seeded = widget.onSeededAction;
-      return InputDecorator(
+      void onSelected(String? value) {
+        if (value == null) return;
+        setState(() => _localVarOverrides[node.seedField] = value);
+        if (node.action.isNotEmpty && seeded != null) {
+          void invoke() {
+            if (!mounted) return;
+            seeded(node.action, {node.seedField: value});
+          }
+
+          if (node.debounceMs > 0) {
+            final timerKey = 'select:${node.seedField}';
+            _controlDebounceTimers.remove(timerKey)?.cancel();
+            _controlDebounceTimers[timerKey] = Timer(
+              Duration(milliseconds: node.debounceMs),
+              invoke,
+            );
+          } else {
+            invoke();
+          }
+        } else if (node.action.isNotEmpty && _hasActionHandler) {
+          _dispatchAction(node.action);
+        }
+      }
+
+      if (node.compact) {
+        final scheme = Theme.of(context).colorScheme;
+        final active =
+            node.label != null &&
+            node.label!.isNotEmpty &&
+            rawSelected.isNotEmpty &&
+            rawSelected != '全部' &&
+            rawSelected != '全部修读记录';
+        return Align(
+          alignment: Alignment.centerLeft,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: 34,
+              maxHeight: 40,
+              maxWidth: node.maxWidth ?? (node.icon != null ? 188 : 118),
+            ),
+            child: Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: node.icon != null ? 11 : 9,
+                vertical: 3,
+              ),
+              decoration: BoxDecoration(
+                color: node.icon != null
+                    ? scheme.surfaceContainer
+                    : (active
+                          ? scheme.primary.withValues(alpha: 0.12)
+                          : scheme.surfaceContainerLowest),
+                borderRadius: BorderRadius.circular(
+                  node.icon != null ? 11 : 10,
+                ),
+                border: Border.all(
+                  color: active
+                      ? scheme.primary.withValues(alpha: 0.45)
+                      : scheme.outline,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (node.icon != null) ...[
+                    Icon(
+                      _v2IconData(node.icon!),
+                      size: 15,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  Flexible(
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        value: options.isEmpty ? null : selected,
+                        isDense: true,
+                        isExpanded: true,
+                        // 菜单宽度默认等于按钮宽，学期胶囊在紧凑行里会把菜单项也挤成省略。
+                        menuWidth: 272,
+                        borderRadius: BorderRadius.circular(11),
+                        icon: Icon(
+                          Icons.arrow_drop_down_rounded,
+                          size: 18,
+                          color: active
+                              ? scheme.primary
+                              : scheme.onSurfaceVariant,
+                        ),
+                        items: [
+                          for (final option in options)
+                            DropdownMenuItem<String>(
+                              value: option.value,
+                              child: Text(
+                                option.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        selectedItemBuilder: (context) => [
+                          for (final option in options)
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                option.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: node.icon != null ? 13 : 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: node.icon != null
+                                      ? scheme.onSurface
+                                      : (active
+                                            ? scheme.primary
+                                            : scheme.onSurfaceVariant),
+                                ),
+                              ),
+                            ),
+                        ],
+                        onChanged: onSelected,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }
+      final field = InputDecorator(
         decoration: InputDecoration(
           labelText: node.label,
           border: const OutlineInputBorder(),
@@ -3028,6 +3449,14 @@ class _DeclarativePageState extends State<DeclarativePage> {
                     }
                   },
           ),
+        ),
+      );
+      if (node.maxWidth == null) return field;
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: node.maxWidth!),
+          child: field,
         ),
       );
     }
@@ -3144,14 +3573,50 @@ class _DeclarativePageState extends State<DeclarativePage> {
     return _v2ToneColor(context, tone, text: text);
   }
 
-  Widget _gapColumn(List<Widget> children, double gap) {
+  Color _dividerColor(
+    BuildContext context,
+    V2DividerSpec node,
+    Map<String, Object?>? row,
+  ) {
+    final outline = Theme.of(context).colorScheme.outline;
+    final tone = _resolveToneField(node.toneField, node.tone ?? '', row);
+    final alpha = node.alpha;
+    if (tone.isEmpty) {
+      return outline.withValues(alpha: alpha ?? 0.35);
+    }
+    final base = _toneColor(context, tone);
+    return alpha == null ? base : base.withValues(alpha: alpha);
+  }
+
+  Widget _gapColumn(
+    List<Widget> children,
+    double gap, {
+    String align = 'stretch',
+  }) {
     final out = <Widget>[];
     for (var i = 0; i < children.length; i++) {
       if (i > 0) out.add(SizedBox(height: gap));
-      out.add(children[i]);
+      out.add(
+        align == 'stretch'
+            ? children[i]
+            : Align(
+                alignment: switch (align) {
+                  'start' => Alignment.centerLeft,
+                  'center' => Alignment.center,
+                  'end' => Alignment.centerRight,
+                  _ => Alignment.center,
+                },
+                child: children[i],
+              ),
+      );
     }
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      crossAxisAlignment: switch (align) {
+        'start' => CrossAxisAlignment.start,
+        'center' => CrossAxisAlignment.center,
+        'end' => CrossAxisAlignment.end,
+        _ => CrossAxisAlignment.stretch,
+      },
       mainAxisSize: MainAxisSize.min,
       children: out,
     );
@@ -3183,6 +3648,8 @@ const Set<String> _v2ValidTones = {
   'card',
   'warm',
   'hero',
+  'heroSecondary',
+  'heroTertiary',
   'primary',
   'accent',
   'success',
@@ -3192,12 +3659,23 @@ const Set<String> _v2ValidTones = {
   'muted',
 };
 
+Color _v2HeroOn(ColorScheme scheme, double alpha) {
+  return Color.alphaBlend(
+    scheme.onPrimaryContainer.withValues(alpha: alpha),
+    scheme.primaryContainer,
+  );
+}
+
 Color _v2ToneColor(BuildContext context, String tone, {bool text = false}) {
   final scheme = Theme.of(context).colorScheme;
   final dark = Theme.of(context).brightness == Brightness.dark;
   return switch (tone) {
-    'warm' => dark ? const Color(0xFFF2C27B) : const Color(0xFF9A6413),
+    'warm' => scheme.onPrimaryContainer,
     'hero' => scheme.onPrimaryContainer,
+    'heroSecondary' =>
+      text ? _v2HeroOn(scheme, 0.72) : scheme.onPrimaryContainer,
+    'heroTertiary' =>
+      text ? _v2HeroOn(scheme, 0.55) : scheme.onPrimaryContainer,
     'primary' || 'accent' => scheme.primary,
     'success' => dark ? const Color(0xFF7ADFA8) : const Color(0xFF237A52),
     'warning' => dark ? const Color(0xFFFFC46B) : const Color(0xFF9A6400),
@@ -3253,10 +3731,16 @@ double _barRatio(double value, double max) {
 }
 
 class _V2CalendarView extends StatefulWidget {
-  const _V2CalendarView({super.key, required this.month, required this.marks});
+  const _V2CalendarView({
+    super.key,
+    required this.month,
+    required this.marks,
+    this.markLabels = false,
+  });
 
   final String month;
   final List<Map<String, Object?>> marks;
+  final bool markLabels;
 
   @override
   State<_V2CalendarView> createState() => _V2CalendarViewState();
@@ -3322,11 +3806,11 @@ class _V2CalendarViewState extends State<_V2CalendarView> {
         '${now.year.toString().padLeft(4, '0')}-'
         '${now.month.toString().padLeft(2, '0')}-'
         '${now.day.toString().padLeft(2, '0')}';
-    final markByDate = <String, String>{};
+    final markByDate = <String, Map<String, Object?>>{};
     for (final mark in widget.marks) {
       final date = (mark['date'] ?? '').toString();
       if (date.isEmpty) continue;
-      markByDate[date] = (mark['tone'] ?? 'accent').toString();
+      markByDate[date] = mark;
     }
     final cells = <Widget>[];
     for (var i = 0; i < leading; i++) {
@@ -3337,50 +3821,121 @@ class _V2CalendarViewState extends State<_V2CalendarView> {
           '${_year.toString().padLeft(4, '0')}-'
           '${_month.toString().padLeft(2, '0')}-'
           '${day.toString().padLeft(2, '0')}';
-      final tone = markByDate[dateKey];
+      final mark = markByDate[dateKey];
+      final tone = mark == null ? null : (mark['tone'] ?? 'accent').toString();
+      final markLabel = widget.markLabels
+          ? (mark?['label'] ?? '').toString().trim()
+          : '';
       final selected = _selected == dateKey;
       final isToday = dateKey == todayKey;
+      final markColor = tone == null
+          ? scheme.primary
+          : _markColor(scheme, tone);
       cells.add(
         InkWell(
           borderRadius: BorderRadius.circular(8),
           onTap: () => setState(() => _selected = dateKey),
           child: Container(
-            margin: const EdgeInsets.all(2),
-            decoration: BoxDecoration(
-              color: selected
-                  ? scheme.primaryContainer
-                  : isToday
-                  ? scheme.primary.withValues(alpha: 0.12)
-                  : null,
-              border: isToday ? Border.all(color: scheme.primary) : null,
-              borderRadius: BorderRadius.circular(8),
-            ),
+            margin: widget.markLabels
+                ? EdgeInsets.zero
+                : const EdgeInsets.all(2),
+            decoration: widget.markLabels
+                ? null
+                : BoxDecoration(
+                    color: selected
+                        ? scheme.primaryContainer
+                        : isToday
+                        ? scheme.primary.withValues(alpha: 0.12)
+                        : null,
+                    border: isToday ? Border.all(color: scheme.primary) : null,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(
-                  '$day',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: tone == null
-                        ? FontWeight.w400
-                        : FontWeight.w700,
-                    color: tone == null
-                        ? (isToday ? scheme.primary : scheme.onSurface)
-                        : _markColor(scheme, tone),
+                if (widget.markLabels)
+                  Container(
+                    width: 26,
+                    height: 26,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: isToday
+                          ? scheme.primary
+                          : markLabel.isNotEmpty
+                          ? markColor.withValues(alpha: 0.13)
+                          : Colors.transparent,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text(
+                      '$day',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        height: 1,
+                        fontWeight: isToday || markLabel.isNotEmpty
+                            ? FontWeight.w700
+                            : FontWeight.w400,
+                        color: isToday
+                            ? Colors.white
+                            : markLabel.isNotEmpty
+                            ? markColor
+                            : scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  )
+                else
+                  Text(
+                    '$day',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: tone == null
+                          ? FontWeight.w400
+                          : FontWeight.w700,
+                      color: tone == null
+                          ? (isToday ? scheme.primary : scheme.onSurface)
+                          : markColor,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 3),
-                Container(
-                  width: 5,
-                  height: 5,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: tone == null
-                        ? Colors.transparent
-                        : _markColor(scheme, tone),
+                if (widget.markLabels)
+                  SizedBox(
+                    height: 10,
+                    child: markLabel.isNotEmpty
+                        ? Center(
+                            child: Text(
+                              markLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 8,
+                                height: 1.2,
+                                fontWeight: FontWeight.w600,
+                                color: markColor,
+                              ),
+                            ),
+                          )
+                        : tone != null
+                        ? Center(
+                            child: Container(
+                              width: 5,
+                              height: 5,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: markColor,
+                              ),
+                            ),
+                          )
+                        : null,
+                  )
+                else ...[
+                  const SizedBox(height: 3),
+                  Container(
+                    width: 5,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: tone == null ? Colors.transparent : markColor,
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
@@ -3432,9 +3987,9 @@ class _V2CalendarViewState extends State<_V2CalendarView> {
         GridView(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 7,
-            mainAxisExtent: 44,
+            mainAxisExtent: widget.markLabels ? 40 : 44,
           ),
           children: cells,
         ),
@@ -4771,4 +5326,29 @@ class _V2CollectionGroupHeader extends StatelessWidget {
       ),
     );
   }
+}
+
+double _groupFieldSum(List<Map<String, Object?>> rows, String field) {
+  var sum = 0.0;
+  for (final row in rows) {
+    final value = row[field];
+    sum += value is num
+        ? value.toDouble()
+        : double.tryParse(value?.toString() ?? '') ?? 0;
+  }
+  return sum;
+}
+
+String _formatGroupSum(
+  double value, {
+  required int decimals,
+  required bool trimZeros,
+}) {
+  final safe = value.isFinite ? value : 0.0;
+  var text = safe.toStringAsFixed(decimals);
+  if (trimZeros && text.contains('.')) {
+    text = text.replaceFirst(RegExp(r'\.?0+$'), '');
+  }
+  if (text == '-0') return '0';
+  return text;
 }

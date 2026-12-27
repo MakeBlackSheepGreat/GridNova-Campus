@@ -89,4 +89,109 @@
 /// `false` 的节点仍按系统字号缩放。该能力用于固定宽度、已知会溢出的局部
 /// 排版，默认行为与 1.11.0 一致；依赖它的插件 `hostRange` 下限应写
 /// `>=1.12.0`。
-const String kHostProtocolVersion = '1.12.0';
+///
+/// 1.13.0（2026-12-27）新增：语义文字色 `heroSecondary`、`heroTertiary`
+/// （`hero` 强调卡片上的次级/三级文字，取
+/// `onPrimaryContainer` 以 72%/55% 叠加 `primaryContainer`，随当前
+/// `Theme.colorScheme` 变化），可用于 `styledText.color`（含 `{field: …}`
+/// 动态引用）、`tag.tone` 等既有色调位置；`tag` 底色与文字色分开推导，
+/// 两个新色作为 `tag.tone` 时底色仍按 hero 派生。`divider` 节点新增可选
+/// `orientation`（`horizontal`/`vertical`，等价别名 `direction`）、`tone`
+/// 与 `toneField`（分隔线颜色取语义色）、`alpha`（覆盖基础色透明度）与
+/// `height`（横线占位高度，竖线必填高度）；缺省行为与 1.12.0 一致。
+/// 依赖这些字段的插件 `hostRange` 下限应写 `>=1.13.0`。
+///
+/// 1.14.0（2026-12-27）新增：`groupedCollection` 可选布尔 `showControls`
+/// （默认 `true`）。设为 `false` 时只隐藏维度分段控件与二级筛选 chips，
+/// 分组标题、组内合计、`initialExpanded` 初始展开与 item 列表保持渲染，
+/// 分组维度固定按 `defaultDimension`；`true` 或缺省时渲染与 1.13.0 一致。
+/// 依赖该字段的插件 `hostRange` 下限应写 `>=1.14.0`。
+///
+/// 1.15.0（2026-12-27）新增：`group_rows` 可选字符串明细聚合
+/// `detailField`/`detailAs`（成员行普通文本字段按输入顺序拼接、默认去空、
+/// 分隔符 `detailSeparator` 缺省 `、`、`skipEmpty` 缺省 `true`，宿主不做
+/// 单位或业务词汇拼接）；`groupedCollection` 可选 `sumDecimals`（0..4，
+/// 缺省 1）、`sumTrimZeros`（缺省 `false`）与 `summaryTemplate`
+/// （支持 `{{count}}`/`{{sum}}`/`{{sumOf.<field>}}`/`{{group}}`，存在时
+/// 组头右侧只渲染这一条文本）。全部缺省时输出与渲染与 1.14.0 一致；
+/// 依赖这些字段的插件 `hostRange` 下限应写 `>=1.15.0`。
+///
+/// 1.16.0（2026-12-27）新增：`row.flex` 允许 `0`，表示该槽位按内容取
+/// 自然宽度、不参与剩余空间等分，用于「下拉选择 + 累积标签 + 眼睛开关」
+/// 这类必须保持单行的紧凑控件；`toggle` 新增可选布尔 `iconOnly`
+/// （缺省 `false`），为 `true` 时只渲染眼睛图标并保留 `label` 作为无障碍
+/// 提示。同时 `warm` 色调与 `pages.<id>.background: warm` 改为跟随主题
+/// 种子色（旧版固定暖米色 `#FFF5E6`/`#FFF8EC`），浅色 `primaryContainer`
+/// 明度由 0.91 调整为 0.85，恢复 5.1.1 统计卡的面板层级。
+/// 依赖新字段的插件 `hostRange` 下限应写 `>=1.16.0`。
+///
+/// 1.17.0（2026-12-27）新增：flow v2 `date_calc`。只读日期/周次计算动作，
+/// 输入 ISO 日期时间与可选学期起始日，按声明输出标准化日期、本地 ISO 时间、
+/// 星期序号/名称、自然日差、未截断学期周次（开学前为 0）、学期起始日与
+/// 目标日期所在周一/周日。缺少 `start` 时只允许日期/星期/周区间输出；
+/// 引用 `dayOffset`/`week`/`termStart` 会在解析期拒绝。旧 `date_math`
+/// 行为不变；依赖 `date_calc` 的插件 `hostRange` 下限应写 `>=1.17.0`。
+///
+/// 1.18.0（2026-12-27）新增：`date_calc.offsetMinutes`。可选分钟偏移，
+/// 缺省 `0` 保持 1.17.0 行为；取值为 -5256000..5256000（±3650 天）整数。
+/// 输入先按 `DateTime.toLocal()` 归一化，再按经过时长加减分钟，负值向过去
+/// 移动；输出日期、星期、周次与 `dateTime` 均以偏移后的本地时间计算。
+/// 依赖该字段的插件 `hostRange` 下限应写 `>=1.18.0`。
+/// 1.19.0（2026-12-28）新增通用紧凑筛选控件参数（均可选，缺省行为不变）：
+/// `select.compact`（无边框浮标的紧凑胶囊下拉、单行省略）与 `select.icon`
+/// （胶囊前缀图标，取值来自通用图标白名单）；`toggle.icon` / `toggle.activeIcon`
+/// （方块图标开关与激活态图标，`iconOnly` 时渲染紧凑 IconButton）；
+/// `collection.searchTrailing`（与搜索框同一行右侧排列的紧凑筛选控件列表）；
+/// `collapsible.flat`（无卡片底的无边框折叠标题区）、`collectionSortFor`
+/// （从整页根节点按 id/bind 查找排序菜单来源集合）与 `subtitleInline`。
+/// 依赖上述字段的插件 `hostRange` 下限应写 `>=1.19.0`。
+///
+/// 1.20.0（2026-12-28）新增 `school.profile` 通用清单贡献。schemaVersion 2
+/// 插件可在 `profile` 中声明学校档案；该贡献不执行 flow、不引用 view。
+/// 宿主按启用插件集合原子注册档案，停用、更新或卸载时移除对应项；同一
+/// 档案 id 不允许被两个插件声明。宿主不内置任何学校档案或默认值。依赖
+/// 该贡献的插件 `hostRange` 下限应写 `>=1.20.0`。
+///
+/// 1.21.0（2026-12-28）新增通用表格识别与课表网格解析：`table_classify`
+/// 按表头关键词打分判定表格用途（课表/成绩/考试/未知），可选 `all` 枚举
+/// 页面内全部表格；`parse_timetable_table` 在前 5 行内定位星期表头，按
+/// 单元格换行或 2+ 空格拆分课程名、教师、周次与地点，节次缺省 1、周次
+/// 缺省 `{1}`，输出 `courses`/`sessions` 中性行。宿主不内置学校域名、
+/// 校名或校历常量；`select` 新增可选 `maxWidth`（24..1200），在紧凑与
+/// 普通两种形态下覆盖内建宽度（紧凑缺省无图标 118 / 有图标 188），缺省
+/// 渲染与 1.20.0 一致。依赖这些能力的插件 `hostRange` 下限应写
+/// `>=1.21.0`。
+///
+/// 1.22.0（2026-12-28）新增通用 `calendar.markLabels`（可选布尔，缺省 `false`）
+/// 与 marks 项可选文本 `label`。`markLabels` 为 `true` 时启用对齐 v5.1.1 的
+/// 日格结构：26×26 圆底（今日 primary 底白字、带标签 mark 按 tone 色 13% 底与
+/// 粗体字、普通日透明底 textSecondary 字）+ 固定 10px 底部槽位；带非空 `label`
+/// 的 mark 在该槽位显示 8px w600 文字（如「休」），无标签但有 tone 的 mark
+/// 仍显示原 5px 圆点，既无标签也无 mark 的日格保留 10px 占位，保证所有日格
+/// 高度严格一致（网格 `mainAxisExtent` 为 40，与 v5.1.1 `_DayCell` 等高）。
+/// `markLabels` 缺省或 `false` 时保持原「13px 日期 + 5px 圆点」
+/// 渲染完全不变。依赖该参数的插件 `hostRange` 下限应写 `>=1.22.0`。
+/// 1.23.0（2026-12-28）新增 flow v2 `random_string`。受限通用随机串生成：
+/// 字符集固定为 62 个 ASCII 字母数字（`0-9`、`A-Z`、`a-z`），插件无法传入
+/// 自定义字符集；随机源固定 `Random.secure()`；可选 `length` 为 1..256 整数，
+/// 缺省 `64`（对齐 CAS 口令盐的 64 位字母数字前缀）；结果必须写入显式
+/// `saveAs` 变量。生成值不进入 trace 或任何日志，只能经插件显式 `emit`
+/// 离开流程。依赖该操作的插件 `hostRange` 下限应写 `>=1.23.0`。
+///
+/// 1.24.0（2026-12-28）把 `extract.optional` 从 `format: regex` 扩展到
+/// `format: json`。可选提取在 JSON 路径缺失、数组下标无效、路径中间节点不是
+/// 容器三种情况下不再抛 `FLOW_EXTRACT_NOT_FOUND`，而是写 `default`（缺省 `''`）；
+/// 路径存在但值为 `null` 时沿用既有 `default` 回退。`default` 仍必须与
+/// `optional: true` 同时声明且为标量，`format: html` 继续拒绝 `optional`。
+/// 未声明 `optional` 的插件行为与 1.23.0 完全一致。依赖该能力的插件
+/// `hostRange` 下限应写 `>=1.24.0`。
+///
+/// 1.25.0（2026-12-28）新增 flow v2 `semester_terms` 与 `calendar_terms`。
+/// `semester_terms` 只读本地输入，按学期 id → 课表页 `select#xnm/xqm` 或
+/// hidden input → 8 月分界的顺序解析当前学年学期，并按学号前缀入学年
+/// 倒序枚举；`calendar_terms` 按声明顺序尝试多个校历候选请求，读取
+/// `xqlbList/items/rows` 与可配置字段，按 `ceil(天数/7).clamp(min,max)`
+/// 计算周数（无结束日取 `defaultWeeks`），并生成学期 id 与名称。两项均
+/// 不内置学校域名、接口路径或校历常量；依赖它们的插件 `hostRange` 下限
+/// 应写 `>=1.25.0`。
+const String kHostProtocolVersion = '1.25.0';

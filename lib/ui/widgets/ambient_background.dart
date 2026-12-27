@@ -36,8 +36,12 @@ class AmbientBackground extends StatelessWidget {
     final base = Theme.of(context).scaffoldBackgroundColor;
     final dark = Theme.of(context).brightness == Brightness.dark;
 
-    // 晨雾玻璃风格：即使未开启毛玻璃，也保留非常轻的雾蓝/薰衣草光晕，
-    // 让白色圆角卡片浮在柔和背景上；开启玻璃后光晕更饱满。
+    // 与 v5.1.1 一致：未开启玻璃效果时使用纯 scaffoldBackgroundColor，
+    // 否则光斑会把雾蓝默认底色 #F2F3F5 染成偏蓝紫的雾面。
+    if (!state.glassEffect) {
+      return ColoredBox(color: base, child: child);
+    }
+
     return ColoredBox(
       color: base,
       child: Stack(

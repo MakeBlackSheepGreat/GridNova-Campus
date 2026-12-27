@@ -305,6 +305,177 @@ void main() {
     });
   });
 
+  group('group_rows 明细聚合', () {
+    const detailRows = [
+      {'code': 'A', 'name': '课程', 'detail': '5学分（80学时）'},
+      {'code': 'A', 'name': '课程', 'detail': '  '},
+      {'code': 'A', 'name': '课程', 'detail': '2学分（32学时）'},
+    ];
+
+    test('按输入顺序拼接、默认去空、默认分隔符顿号', () {
+      final merged = groupRows(
+        detailRows,
+        keyFields: const ['code', 'name'],
+        detailField: 'detail',
+        detailAs: 'detailText',
+      );
+      expect(merged.single['detailText'], '5学分（80学时）、2学分（32学时）');
+      expect(merged.single['count'], 3);
+    });
+
+    test('全组无有效明细时给空串而不是 null 或占位符', () {
+      final merged = groupRows(
+        [
+          {'code': 'A', 'detail': ''},
+          {'code': 'A'},
+        ],
+        keyFields: const ['code'],
+        detailField: 'detail',
+        detailAs: 'detailText',
+      );
+      expect(merged.single['detailText'], '');
+      expect(merged.single.containsKey('detailText'), isTrue);
+    });
+
+    test('skipEmpty:false 保留空值位置，分隔符可自定义', () {
+      final merged = groupRows(
+        [
+          {'code': 'A', 'detail': '5学分'},
+          {'code': 'A', 'detail': ''},
+          {'code': 'A', 'detail': '2学分'},
+        ],
+        keyFields: const ['code'],
+        detailField: 'detail',
+        detailAs: 'detailText',
+        detailSeparator: ' | ',
+        skipEmpty: false,
+      );
+      expect(merged.single['detailText'], '5学分 |  | 2学分');
+    });
+
+    test('未声明 detailField 时不写出任何明细键', () {
+      final merged = groupRows(detailRows, keyFields: const ['code', 'name']);
+      expect(merged.single.keys, isNot(contains('detail')));
+      expect(merged.single.keys, containsAll(['row', 'count', 'code', 'name']));
+    });
+
+    test('flow 内与 countAs/sumFields 同时生效且顺序不变', () async {
+      final out = await _run(
+        [
+          {
+            'id': 'g',
+            'op': 'group_rows',
+            'input': 'rows',
+            'keyFields': ['code'],
+            'countAs': 'rawCount',
+            'sumFields': {'credit': 'creditSum'},
+            'detailField': 'detail',
+            'detailAs': 'detailText',
+            'saveAs': 'merged',
+          },
+          {'id': 'e', 'op': 'emit', 'input': 'merged', 'saveAs': 'merged'},
+        ],
+        vars: {
+          'rows': [
+            {'code': 'A', 'credit': 2.5, 'detail': '2.5学分（40学时）'},
+            {'code': 'B', 'credit': 3.0, 'detail': '3学分（48学时）'},
+            {'code': 'A', 'credit': 2.5, 'detail': '2.5学分（40学时）'},
+          ],
+        },
+      );
+      final merged = (out['merged']! as List).cast<Map>();
+      expect(merged.length, 2);
+      expect(merged[0]['rawCount'], 2);
+      expect(merged[0]['creditSum'], 5.0);
+      expect(merged[0]['detailText'], '2.5学分（40学时）、2.5学分（40学时）');
+      expect(merged[1]['detailText'], '3学分（48学时）');
+      expect(merged[1]['creditSum'], 3.0);
+    });
+
+    test('解析期拒绝缺对、重名、超长分隔符与非布尔 skipEmpty', () {
+      PluginFailure parseFailure(List<Map<String, Object?>> steps) {
+        try {
+          _flow(steps);
+        } on PluginFailure catch (failure) {
+          return failure;
+        }
+        fail('预期解析期 PluginFailure');
+      }
+
+      Map<String, Object?> step(Map<String, Object?> extra) => {
+        'id': 'g',
+        'op': 'group_rows',
+        'input': 'rows',
+        'keyFields': ['code'],
+        'saveAs': 'merged',
+        ...extra,
+      };
+
+      expect(
+        parseFailure([
+          step({'detailField': 'detail'}),
+        ]).code,
+        'FLOW_INVALID',
+      );
+      expect(
+        parseFailure([
+          step({'detailAs': 'detailText'}),
+        ]).code,
+        'FLOW_INVALID',
+      );
+      expect(
+        parseFailure([
+          step({'detailField': 'detail', 'detailAs': 'count'}),
+        ]).code,
+        'FLOW_INVALID',
+      );
+      expect(
+        parseFailure([
+          step({'detailField': 'detail', 'detailAs': 'code'}),
+        ]).code,
+        'FLOW_INVALID',
+      );
+      expect(
+        parseFailure([
+          step({
+            'detailField': 'detail',
+            'detailAs': 'detailText',
+            'detailSeparator': '0123456789',
+          }),
+        ]).code,
+        'FLOW_INVALID',
+      );
+      expect(
+        parseFailure([
+          step({
+            'detailField': 'detail',
+            'detailAs': 'detailText',
+            'skipEmpty': 'true',
+          }),
+        ]).code,
+        'FLOW_INVALID',
+      );
+      expect(
+        parseFailure([
+          step({'detailSeparator': '、'}),
+        ]).code,
+        'FLOW_INVALID',
+      );
+      expect(
+        parseFailure([
+          step({'skipEmpty': false}),
+        ]).code,
+        'FLOW_INVALID',
+      );
+      expect(
+        parseFailure([
+          step({'detailField': 'detail', 'detailAs': 'row'}),
+        ]).code,
+        'FLOW_INVALID',
+      );
+    });
+  });
+
   group('format_number', () {
     test('最多 2 位小数、去尾零、null 显示缺省符', () {
       expect(formatNumberText(85), '85');

@@ -12,15 +12,19 @@ import 'dart:typed_data';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 
+import 'academic_terms.dart';
 import 'flow_crypto.dart';
 import 'calendar_metrics.dart';
 import 'credit_metrics.dart';
+import 'date_calc.dart';
 import 'degree_metrics.dart';
 import 'exam_metrics.dart';
 import 'grade_metrics.dart';
+import 'generic_tables.dart';
 import 'host_broker.dart';
 import 'pdf_text.dart';
 import 'plugin_manifest.dart';
+import 'random_string.dart';
 import 'row_metrics.dart';
 import 'table_grid.dart';
 
@@ -70,6 +74,7 @@ const Set<String> kFlowOperationsV2 = {
   'semester_overview',
   'holiday_overview',
   'date_math',
+  'date_calc',
   'sort_list',
   'fallback_value',
   'pdf_text',
@@ -79,6 +84,11 @@ const Set<String> kFlowOperationsV2 = {
   'limit_list',
   'group_rows',
   'format_number',
+  'table_classify',
+  'parse_timetable_table',
+  'random_string',
+  'semester_terms',
+  'calendar_terms',
 };
 
 class PromptFieldSpec {
@@ -945,6 +955,10 @@ class DeclarativeFlow {
           countAs: step.countAs,
           sumFields: step.sumFields,
           firstRowAs: step.firstRowAs,
+          detailField: step.detailField,
+          detailAs: step.detailAs,
+          detailSeparator: step.detailSeparator,
+          skipEmpty: step.skipEmpty,
         );
       } else if (step is _FormatNumberStep) {
         if (!vars.containsKey(step.input)) {
@@ -958,6 +972,7 @@ class DeclarativeFlow {
           decimals: step.decimals,
           trimZeros: step.trimZeros,
           nullText: step.nullText,
+          multiplier: step.multiplier,
         );
       } else if (step is _CalendarAddStep) {
         final args = <String, Object?>{
@@ -1172,6 +1187,15 @@ class DeclarativeFlow {
       } else if (step is _SetStep) {
         vars[step.saveAs] = _resolveV2(step.value, vars);
         broker.record('set', {'step': step.id, 'name': step.saveAs});
+      } else if (step is _RandomStringStep) {
+        // 结果可能直接用作口令盐或一次性口令，trace 只记录步骤与长度，
+        // 不记录生成值；`vars` 是解释器私有状态，结果只能经显式 `emit` 输出。
+        vars[step.saveAs] = generateRandomString(length: step.length);
+        broker.record('random_string', {
+          'step': step.id,
+          'name': step.saveAs,
+          'length': step.length,
+        });
       } else if (step is _PdfTextStep) {
         if (!vars.containsKey(step.input)) {
           throw PluginFailure(
@@ -1246,6 +1270,219 @@ class DeclarativeFlow {
                     '${value.month.toString().padLeft(2, '0')}-'
                     '${value.day.toString().padLeft(2, '0')}';
         }
+      } else if (step is _DateCalcStep) {
+        final raw = step.input == null ? DateTime.now() : vars[step.input];
+        final text = (raw ?? '').toString().trim();
+        if (text.isEmpty) {
+          for (final save in step.saves.values) {
+            vars[save] = '';
+          }
+        } else {
+          final parsed = raw is DateTime ? raw : DateTime.tryParse(text);
+          if (parsed == null) {
+            throw const PluginFailure(
+              'FLOW_INPUT_INVALID',
+              'date_calc 输入须为 ISO 日期或时间',
+            );
+          }
+          DateTime? start;
+          if (step.start != null) {
+            final rawStart = vars[step.start];
+            final startText = (rawStart ?? '').toString().trim();
+            start = rawStart is DateTime
+                ? rawStart
+                : DateTime.tryParse(startText);
+            if (start == null) {
+              throw const PluginFailure(
+                'FLOW_INPUT_INVALID',
+                'date_calc 起始日须为非空 ISO 日期或时间',
+              );
+            }
+          }
+          final fields = computeDateCalc(
+            value: parsed,
+            start: start,
+            offsetMinutes: step.offsetMinutes,
+          );
+          for (final entry in step.saves.entries) {
+            vars[entry.value] = fields[entry.key] ?? '';
+          }
+        }
+      } else if (step is _SemesterTermsStep) {
+        String? semesterId;
+        if (step.semester != null) {
+          if (!vars.containsKey(step.semester)) {
+            throw PluginFailure(
+              'FLOW_VARIABLE_MISSING',
+              'semester_terms 学期变量 ${step.semester} 不存在',
+            );
+          }
+          semesterId = vars[step.semester]?.toString();
+        }
+        String? pageHtml;
+        if (step.page != null) {
+          if (!vars.containsKey(step.page)) {
+            throw PluginFailure(
+              'FLOW_VARIABLE_MISSING',
+              'semester_terms 页面变量 ${step.page} 不存在',
+            );
+          }
+          final rawPage = vars[step.page];
+          if (rawPage != null && rawPage is! String) {
+            throw const PluginFailure(
+              'FLOW_INPUT_INVALID',
+              'semester_terms 页面变量须为 HTML 文本',
+            );
+          }
+          pageHtml = rawPage as String?;
+        }
+        DateTime? now;
+        if (step.now != null) {
+          if (!vars.containsKey(step.now)) {
+            throw PluginFailure(
+              'FLOW_VARIABLE_MISSING',
+              'semester_terms 时间变量 ${step.now} 不存在',
+            );
+          }
+          final rawNow = vars[step.now];
+          now = rawNow is DateTime ? rawNow : DateTime.tryParse('$rawNow');
+          if (now == null) {
+            throw const PluginFailure(
+              'FLOW_INPUT_INVALID',
+              'semester_terms 时间须为 ISO 日期或时间',
+            );
+          }
+        }
+        String? studentId;
+        if (step.studentId != null) {
+          if (!vars.containsKey(step.studentId)) {
+            throw PluginFailure(
+              'FLOW_VARIABLE_MISSING',
+              'semester_terms 学号变量 ${step.studentId} 不存在',
+            );
+          }
+          studentId = vars[step.studentId]?.toString();
+        }
+        final resolved = resolveSemesterTerm(
+          semesterId: semesterId,
+          pageHtml: pageHtml,
+          now: now,
+          indexCodes: step.indexCodes,
+        );
+        final terms = enumerateSemesterTerms(
+          xnm: resolved.xnm,
+          xqm: resolved.xqm,
+          now: now,
+          studentId: studentId,
+          studentIdYearDigits: step.studentIdYearDigits,
+          minEnrollmentYear: step.minEnrollmentYear,
+          historyYears: step.historyYears,
+          indexCodes: step.indexCodes,
+        );
+        if (step.saveXnmAs != null) vars[step.saveXnmAs!] = resolved.xnm;
+        if (step.saveXqmAs != null) vars[step.saveXqmAs!] = resolved.xqm;
+        if (step.saveSourceAs != null) {
+          vars[step.saveSourceAs!] = resolved.source;
+        }
+        if (step.saveTermsAs != null) vars[step.saveTermsAs!] = terms;
+        if (step.saveSemesterIdAs != null) {
+          vars[step.saveSemesterIdAs!] = semesterIdFromParts(
+            resolved.xnm,
+            resolved.xqm,
+            indexCodes: step.indexCodes,
+          );
+        }
+        broker.record('semester_terms', {
+          'step': step.id,
+          'source': resolved.source,
+          'terms': terms.length,
+        });
+      } else if (step is _CalendarTermsStep) {
+        var terms = <Map<String, Object?>>[];
+        var sourceIndex = -1;
+        var attempted = 0;
+        for (var i = 0; i < step.candidates.length; i++) {
+          final candidate = step.candidates[i];
+          attempted++;
+          try {
+            final rawUrl = _interpolate(candidate.url, vars, uriEncode: true);
+            if (rawUrl.isEmpty) {
+              throw const PluginFailure(
+                'FLOW_REQUEST_INVALID',
+                'calendar_terms 候选 URL 为空',
+              );
+            }
+            final uri = Uri.tryParse(rawUrl);
+            if (uri == null) {
+              throw const PluginFailure(
+                'FLOW_REQUEST_INVALID',
+                'calendar_terms 候选 URL 解析失败',
+              );
+            }
+            Map<String, Object?>? jsonBody;
+            if (candidate.jsonBody != null) {
+              final resolved = _resolveV2(candidate.jsonBody!, vars);
+              jsonBody = Map<String, Object?>.from(resolved as Map);
+            }
+            Map<String, String>? formBody;
+            if (candidate.formBody != null) {
+              formBody = {
+                for (final entry in candidate.formBody!.entries)
+                  entry.key: _interpolate(entry.value, vars, rejectCrlf: true),
+              };
+            }
+            final headers = <String, String>{
+              for (final entry in candidate.headers.entries)
+                entry.key: _interpolate(entry.value, vars, rejectCrlf: true),
+            };
+            final response = await sendRequest(
+              method: candidate.method,
+              url: uri,
+              jsonBody: jsonBody,
+              formBody: formBody,
+              headers: headers,
+              redirectMethodPolicy: candidate.redirectMethodPolicy,
+            );
+            if (response.status < 200 || response.status >= 300) {
+              continue;
+            }
+            Object? decoded;
+            try {
+              decoded = jsonDecode(response.body);
+            } on FormatException {
+              continue;
+            }
+            final parsed = parseCalendarTermPayload(decoded, rules: step.rules);
+            if (parsed == null || parsed.isEmpty) continue;
+            terms = parsed;
+            sourceIndex = i;
+            break;
+          } on PluginFailure catch (failure) {
+            if (failure.code == 'FLOW_BUDGET_EXCEEDED' ||
+                failure.code == 'PERMISSION_DENIED' ||
+                failure.code == 'PERMISSION_ORIGIN_DENIED' ||
+                failure.code == 'FLOW_VARIABLE_MISSING') {
+              rethrow;
+            }
+            continue;
+          } catch (_) {
+            continue;
+          }
+        }
+        if (terms.isEmpty && !step.allowEmpty) {
+          throw const PluginFailure(
+            'FLOW_RESPONSE_INVALID',
+            'calendar_terms 未从候选响应中识别出学期数据',
+          );
+        }
+        vars[step.saveTermsAs] = terms;
+        if (step.saveSourceAs != null) vars[step.saveSourceAs!] = sourceIndex;
+        broker.record('calendar_terms', {
+          'step': step.id,
+          'candidates': attempted,
+          'terms': terms.length,
+          'source': sourceIndex,
+        });
       } else if (step is _EmitStep) {
         if (!vars.containsKey(step.input) || vars[step.input] == null) {
           throw const PluginFailure('FLOW_VARIABLE_MISSING', 'emit 输入变量不存在');
@@ -1367,30 +1604,31 @@ class DeclarativeFlow {
           }
         } else if (step.format == 'json') {
           Object? current = source;
+          String? missingReason;
           for (final segment in step.path!.split('.')) {
             if (current is Map) {
               if (!current.containsKey(segment)) {
-                throw const PluginFailure(
-                  'FLOW_EXTRACT_NOT_FOUND',
-                  'JSON 路径不存在',
-                );
+                missingReason = 'JSON 路径不存在';
+                break;
               }
               current = current[segment];
             } else if (current is List) {
               final index = int.tryParse(segment);
               if (index == null || index < 0 || index >= current.length) {
-                throw const PluginFailure(
-                  'FLOW_EXTRACT_NOT_FOUND',
-                  'JSON 数组索引无效',
-                );
+                missingReason = 'JSON 数组索引无效';
+                break;
               }
               current = current[index];
             } else {
-              throw const PluginFailure(
-                'FLOW_EXTRACT_NOT_FOUND',
-                'JSON 路径中间节点不是容器',
-              );
+              missingReason = 'JSON 路径中间节点不是容器';
+              break;
             }
+          }
+          if (missingReason != null) {
+            if (!step.optional) {
+              throw PluginFailure('FLOW_EXTRACT_NOT_FOUND', missingReason);
+            }
+            current = step.defaultValue ?? '';
           }
           extracted = current;
         } else {
@@ -1598,6 +1836,88 @@ class DeclarativeFlow {
         broker.record('parse_table_index', {
           'step': step.id,
           'tables': summaries.length,
+        });
+      } else if (step is _TableClassifyStep) {
+        if (!vars.containsKey(step.input)) {
+          throw PluginFailure(
+            'FLOW_VARIABLE_MISSING',
+            'table_classify 输入变量 ${step.input} 不存在',
+          );
+        }
+        final rawClassifyInput = vars[step.input];
+        if (rawClassifyInput == null && !step.allowEmpty) {
+          throw PluginFailure(
+            'FLOW_VARIABLE_MISSING',
+            'table_classify 输入变量 ${step.input} 不存在',
+          );
+        }
+        if (outputs.containsKey(step.saveAs)) {
+          throw const PluginFailure('FLOW_INVALID', '输出名称重复');
+        }
+        final classifySources = rawClassifyInput == null
+            ? const <String>[]
+            : _tableHtmlSources(rawClassifyInput);
+        if (step.all) {
+          final results = classifyGenericTables(
+            classifySources,
+            tableSelector: step.tableSelector,
+            allowEmpty: step.allowEmpty,
+          );
+          vars[step.saveAs] = {
+            'count': results.length,
+            'tables': [for (final result in results) result.toJson()],
+          };
+          broker.record('table_classify', {
+            'step': step.id,
+            'tables': results.length,
+          });
+        } else {
+          final result = classifyGenericTableAt(
+            classifySources,
+            tableSelector: step.tableSelector,
+            tableIndex: step.tableIndex,
+            allowEmpty: step.allowEmpty,
+          );
+          vars[step.saveAs] = result.toJson();
+          broker.record('table_classify', {
+            'step': step.id,
+            'kind': result.kind.name,
+          });
+        }
+      } else if (step is _ParseTimetableTableStep) {
+        if (!vars.containsKey(step.input)) {
+          throw PluginFailure(
+            'FLOW_VARIABLE_MISSING',
+            'parse_timetable_table 输入变量 ${step.input} 不存在',
+          );
+        }
+        final rawTimetableInput = vars[step.input];
+        if (rawTimetableInput == null && !step.allowEmpty) {
+          throw PluginFailure(
+            'FLOW_VARIABLE_MISSING',
+            'parse_timetable_table 输入变量 ${step.input} 不存在',
+          );
+        }
+        if (outputs.containsKey(step.saveAs)) {
+          throw const PluginFailure('FLOW_INVALID', '输出名称重复');
+        }
+        final timetableSources = rawTimetableInput == null
+            ? const <String>[]
+            : _tableHtmlSources(rawTimetableInput);
+        final timetable = parseTimetableTable(
+          timetableSources,
+          tableSelector: step.tableSelector,
+          tableIndex: step.tableIndex,
+          semesterId: step.semesterId.isEmpty
+              ? ''
+              : _interpolate(step.semesterId, vars),
+          allowEmpty: step.allowEmpty,
+        );
+        vars[step.saveAs] = timetable.toJson();
+        broker.record('parse_timetable_table', {
+          'step': step.id,
+          'courses': timetable.courses.length,
+          'sessions': timetable.sessions.length,
         });
       } else if (step is _ParseHtmlRecordsStep) {
         if (!vars.containsKey(step.input)) {
