@@ -86,6 +86,7 @@ const Set<String> kFlowOperationsV2 = {
   'format_number',
   'table_classify',
   'parse_timetable_table',
+  'parse_timetable_tables',
   'random_string',
   'semester_terms',
   'calendar_terms',
@@ -1918,6 +1919,43 @@ class DeclarativeFlow {
           'step': step.id,
           'courses': timetable.courses.length,
           'sessions': timetable.sessions.length,
+        });
+      } else if (step is _ParseTimetableTablesStep) {
+        if (!vars.containsKey(step.input)) {
+          throw PluginFailure(
+            'FLOW_VARIABLE_MISSING',
+            'parse_timetable_tables 输入变量 ${step.input} 不存在',
+          );
+        }
+        final rawScanInput = vars[step.input];
+        if (rawScanInput == null && !step.allowEmpty) {
+          throw PluginFailure(
+            'FLOW_VARIABLE_MISSING',
+            'parse_timetable_tables 输入变量 ${step.input} 不存在',
+          );
+        }
+        if (outputs.containsKey(step.saveAs)) {
+          throw const PluginFailure('FLOW_INVALID', '输出名称重复');
+        }
+        final scanSources = rawScanInput == null
+            ? const <String>[]
+            : _tableHtmlSources(rawScanInput);
+        final scanned = parseTimetableTables(
+          scanSources,
+          tableSelector: step.tableSelector,
+          headerRows: step.headerRows,
+          semesterId: step.semesterId.isEmpty
+              ? ''
+              : _interpolate(step.semesterId, vars),
+          allowEmpty: step.allowEmpty,
+        );
+        vars[step.saveAs] = scanned.toJson();
+        broker.record('parse_timetable_tables', {
+          'step': step.id,
+          'tables': scanned.tableCount,
+          'timetables': scanned.sources.length,
+          'courses': scanned.courses.length,
+          'sessions': scanned.sessions.length,
         });
       } else if (step is _ParseHtmlRecordsStep) {
         if (!vars.containsKey(step.input)) {

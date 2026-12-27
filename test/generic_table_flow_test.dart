@@ -724,4 +724,379 @@ void main() {
       ['纯文本'],
     ]);
   });
+
+  test('parse_timetable_tables 扫描整页：混合成绩/考试/课表只解析课表', () {
+    final html =
+        '''
+<html><body>
+<table id="grades"><tr><th>课程名称</th><th>成绩</th><th>学分</th><th>绩点</th></tr>
+<tr><td>高等数学</td><td>92</td><td>4</td><td>4.2</td></tr></table>
+<table id="exams"><tr><th>课程</th><th>考试时间</th><th>考试地点</th><th>座位号</th></tr>
+<tr><td>大学英语</td><td>2026-01-05</td><td>西2-201</td><td>12</td></tr></table>
+$_timetableHtml
+</body></html>
+''';
+    final scanned = parseTimetableTables([html], semesterId: 'scan-1');
+    expect(scanned.tableCount, 3);
+    expect(scanned.sources, hasLength(1));
+    expect(scanned.sources.single.index, 2);
+    expect(scanned.sources.single.courseCount, 3);
+    expect(scanned.sources.single.sessionCount, 3);
+    expect(scanned.courses, hasLength(3));
+    expect(scanned.sessions, hasLength(3));
+
+    final single = parseTimetableTable([_timetableHtml], semesterId: 'scan-1');
+    expect(jsonEncode(scanned.courses), jsonEncode(single.courses));
+    expect(jsonEncode(scanned.sessions), jsonEncode(single.sessions));
+
+    final emitted = scanned.toJson();
+    expect(emitted['tableCount'], 3);
+    expect(emitted['timetableCount'], 1);
+    expect(emitted['courseCount'], 3);
+    expect(emitted['sessionCount'], 3);
+    expect(emitted['sources'], [
+      {'index': 2, 'courseCount': 3, 'sessionCount': 3},
+    ]);
+  });
+
+  test('parse_timetable_tables 无表与无课表：allowEmpty 两态', () {
+    expect(
+      () => parseTimetableTables(['<html><body><p>没有表格</p></body></html>']),
+      throwsA(
+        isA<PluginFailure>().having(
+          (failure) => failure.code,
+          'code',
+          'PARSER_TABLE_NOT_FOUND',
+        ),
+      ),
+    );
+    final noTable = parseTimetableTables([
+      '<html><body><p>没有表格</p></body></html>',
+    ], allowEmpty: true);
+    expect(noTable.tableCount, 0);
+    expect(noTable.sources, isEmpty);
+    expect(noTable.courses, isEmpty);
+    expect(noTable.sessions, isEmpty);
+
+    const gradesOnly =
+        '<table><tr><th>课程名称</th><th>成绩</th><th>学分</th><th>绩点</th></tr>'
+        '<tr><td>高等数学</td><td>92</td><td>4</td><td>4.2</td></tr></table>';
+    expect(
+      () => parseTimetableTables([gradesOnly]),
+      throwsA(
+        isA<PluginFailure>().having(
+          (failure) => failure.code,
+          'code',
+          'PARSER_TABLE_INVALID',
+        ),
+      ),
+    );
+    final skipped = parseTimetableTables([gradesOnly], allowEmpty: true);
+    expect(skipped.tableCount, 1);
+    expect(skipped.sources, isEmpty);
+    expect(skipped.toJson(), {
+      'tableCount': 1,
+      'timetableCount': 0,
+      'courseCount': 0,
+      'sessionCount': 0,
+      'sources': <Object?>[],
+      'courses': <Object?>[],
+      'sessions': <Object?>[],
+    });
+  });
+
+  test('parse_timetable_tables 重复星期列与跨行跨列：覆盖格不重复出时段', () {
+    const html = '''
+<table>
+  <tr><th>节次</th><th>星期一</th><th>星期一</th></tr>
+  <tr>
+    <td rowspan="2">1-2节</td>
+    <td rowspan="2">高等数学<br>张三<br>1-16周<br>东1-101</td>
+    <td>线性代数<br>赵六<br>3-8周<br>东2-202</td>
+  </tr>
+  <tr><td>概率论<br>钱七<br>1-8周<br>东3-303</td></tr>
+</table>
+''';
+    final scanned = parseTimetableTables([html], semesterId: 'span');
+    expect(scanned.courses, hasLength(3));
+    expect(scanned.sessions, hasLength(3));
+    expect(
+      [for (final session in scanned.sessions) session['weekday']],
+      [1, 1, 1],
+    );
+    expect(
+      scanned.sessions.where((session) => session['teacher'] == '张三'),
+      hasLength(1),
+    );
+    expect(
+      [for (final session in scanned.sessions) session['startSlot']],
+      [1, 1, 1],
+    );
+    expect(
+      [for (final session in scanned.sessions) session['endSlot']],
+      [2, 2, 1],
+    );
+  });
+
+  test('parse_timetable_tables 表数量与行数超限照既有上限报错', () {
+    final many = StringBuffer('<html><body>');
+    for (var index = 0; index < 65; index += 1) {
+      many.write(
+        '<table><tr><th>节次</th><th>星期一</th></tr>'
+        '<tr><td>1-2节</td><td>课程$index</td></tr></table>',
+      );
+    }
+    many.write('</body></html>');
+    expect(
+      () => parseTimetableTables([many.toString()], allowEmpty: true),
+      throwsA(
+        isA<PluginFailure>().having(
+          (failure) => failure.code,
+          'code',
+          'FLOW_INPUT_INVALID',
+        ),
+      ),
+    );
+
+    final tall = StringBuffer('<table><tr><th>节次</th><th>星期一</th></tr>');
+    for (var index = 0; index < 5001; index += 1) {
+      tall.write('<tr><td>1-2节</td><td>课程</td></tr>');
+    }
+    tall.write('</table>');
+    expect(
+      () => parseTimetableTables([tall.toString()], allowEmpty: true),
+      throwsA(
+        isA<PluginFailure>().having(
+          (failure) => failure.code,
+          'code',
+          'PARSER_TABLE_INVALID',
+        ),
+      ),
+    );
+  });
+
+  test('parse_timetable_tables 缺省值与 malformed HTML 不崩', () {
+    const malformed =
+        '<html><body><table><tr><th>节次<th>星期一'
+        '<tr><td>1-2节<td>课程A';
+    final scanned = parseTimetableTables([malformed]);
+    expect(scanned.courses, hasLength(1));
+    expect(scanned.courses.single['name'], '课程A');
+    expect(scanned.courses.single['semesterId'], '');
+    expect(scanned.sessions, hasLength(1));
+    expect(scanned.sessions.single['weekday'], 1);
+    expect(scanned.sessions.single['startSlot'], 1);
+    expect(scanned.sessions.single['endSlot'], 2);
+    expect(scanned.sessions.single['weeks'], [1]);
+    expect(scanned.sessions.single['location'], isNull);
+    expect(scanned.sessions.single['teacher'], isNull);
+    expect(scanned.sources.single.index, 0);
+  });
+
+  test('parse_timetable_tables headerRows 收窄星期表头扫描范围', () {
+    const html = '''
+<table>
+  <tr><td>2026-2027 学年第一学期课表</td><td>示例学院</td></tr>
+  <tr><td>班级：示例班</td><td>人数：40</td></tr>
+  <tr><th>节次</th><th>星期一</th></tr>
+  <tr><td>1-2节</td><td>高等数学<br>张三<br>1-16周<br>东1-101</td></tr>
+</table>
+''';
+    final wide = parseTimetableTables([html], semesterId: 'head');
+    expect(wide.courses.single['name'], '高等数学');
+
+    final narrow = parseTimetableTables(
+      [html],
+      headerRows: 2,
+      allowEmpty: true,
+    );
+    expect(narrow.sources, isEmpty);
+    expect(narrow.courses, isEmpty);
+
+    expect(
+      () => parseTimetableTables([html], headerRows: 2),
+      throwsA(
+        isA<PluginFailure>().having(
+          (failure) => failure.code,
+          'code',
+          'PARSER_TABLE_INVALID',
+        ),
+      ),
+    );
+  });
+
+  test('parse_timetable_tables 多文档合并与跨表去重', () {
+    const second = '''
+<table>
+  <tr><th>节次</th><th>星期一</th></tr>
+  <tr><td>1-2节</td><td>高等数学<br>张三<br>1-16周<br>东1-101</td></tr>
+  <tr><td>1-2节</td><td>概率论<br>钱七<br>1-8周<br>东3-303</td></tr>
+</table>
+''';
+    final scanned = parseTimetableTables([
+      _timetableHtml,
+      second,
+    ], semesterId: 'multi');
+    expect(scanned.tableCount, 2);
+    expect([for (final source in scanned.sources) source.index], [0, 1]);
+    expect([for (final source in scanned.sources) source.sessionCount], [3, 2]);
+    expect(scanned.courses, hasLength(4));
+    expect(scanned.sessions, hasLength(4));
+    expect([
+      for (final course in scanned.courses) course['name'],
+    ], containsAll(<String>['高等数学', '大学英语', '体育', '概率论']));
+    expect([
+      for (final course in scanned.courses)
+        if (course['name'] == '高等数学') course,
+    ], hasLength(1));
+  });
+
+  test('flow 层 parse_timetable_tables：semesterId 模板与 trace 不泄露课程名', () async {
+    final html =
+        '''
+<html><body>
+<table><tr><th>课程名称</th><th>成绩</th><th>学分</th><th>绩点</th></tr>
+<tr><td>高等数学</td><td>92</td><td>4</td><td>4.2</td></tr></table>
+$_timetableHtml
+</body></html>
+''';
+    final result = await _run(
+      [
+        {'id': 'seed', 'op': 'set', 'value': '2026-2027-1', 'saveAs': 'term'},
+        {
+          'id': 'scan',
+          'op': 'parse_timetable_tables',
+          'input': 'html',
+          'tableSelector': 'table',
+          'semesterId': '{{term}}',
+          'saveAs': 'timetable',
+        },
+        {
+          'id': 'emit',
+          'op': 'emit',
+          'input': 'timetable',
+          'saveAs': 'timetable',
+        },
+      ],
+      initialVars: {'html': html},
+    );
+    final timetable = result.data['timetable']! as Map<String, Object?>;
+    expect(timetable['tableCount'], 2);
+    expect(timetable['timetableCount'], 1);
+    expect(timetable['courseCount'], 3);
+    expect(timetable['sessionCount'], 3);
+    expect(timetable['sources'], [
+      {'index': 1, 'courseCount': 3, 'sessionCount': 3},
+    ]);
+    final courses = (timetable['courses']! as List)
+        .cast<Map<String, Object?>>();
+    expect(courses.first['semesterId'], '2026-2027-1');
+    final sessions = (timetable['sessions']! as List)
+        .cast<Map<String, Object?>>();
+    expect(sessions.first['semesterId'], '2026-2027-1');
+    expect(result.broker.trace.toString(), contains('parse_timetable_tables'));
+    expect(result.broker.trace.toString(), isNot(contains('高等数学')));
+  });
+
+  test('flow 层 parse_timetable_tables 参数校验与空输入', () async {
+    expect(
+      () => _plugin([
+        {
+          'id': 'scan',
+          'op': 'parse_timetable_tables',
+          'input': 'html',
+          'unknownKey': true,
+          'saveAs': 'timetable',
+        },
+      ]),
+      throwsA(
+        isA<PluginFailure>().having(
+          (failure) => failure.code,
+          'code',
+          'FLOW_INVALID',
+        ),
+      ),
+    );
+    for (final raw in <Object>[0, 6, '5', 2.5]) {
+      expect(
+        () => _plugin([
+          {
+            'id': 'scan',
+            'op': 'parse_timetable_tables',
+            'input': 'html',
+            'headerRows': raw,
+            'saveAs': 'timetable',
+          },
+        ]),
+        throwsA(
+          isA<PluginFailure>().having(
+            (failure) => failure.code,
+            'code',
+            'FLOW_INVALID',
+          ),
+        ),
+        reason: '$raw',
+      );
+    }
+    expect(
+      _plugin([
+        {
+          'id': 'scan',
+          'op': 'parse_timetable_tables',
+          'input': 'html',
+          'headerRows': 1,
+          'tableSelector': '#kb',
+          'allowEmpty': true,
+          'saveAs': 'timetable',
+        },
+      ]).manifest.version,
+      '0.1.0',
+    );
+
+    await expectLater(
+      _run([
+        {
+          'id': 'scan',
+          'op': 'parse_timetable_tables',
+          'input': 'html',
+          'saveAs': 'timetable',
+        },
+      ]),
+      throwsA(
+        isA<PluginFailure>().having(
+          (failure) => failure.code,
+          'code',
+          'FLOW_VARIABLE_MISSING',
+        ),
+      ),
+    );
+
+    final empty = await _run(
+      [
+        {
+          'id': 'scan',
+          'op': 'parse_timetable_tables',
+          'input': 'html',
+          'allowEmpty': true,
+          'saveAs': 'timetable',
+        },
+        {
+          'id': 'emit',
+          'op': 'emit',
+          'input': 'timetable',
+          'saveAs': 'timetable',
+        },
+      ],
+      initialVars: {'html': null},
+    );
+    expect(empty.data['timetable'], {
+      'tableCount': 0,
+      'timetableCount': 0,
+      'courseCount': 0,
+      'sessionCount': 0,
+      'sources': <Object?>[],
+      'courses': <Object?>[],
+      'sessions': <Object?>[],
+    });
+  });
 }

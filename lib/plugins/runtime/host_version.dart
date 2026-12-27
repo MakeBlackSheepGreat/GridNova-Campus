@@ -194,4 +194,13 @@
 /// 计算周数（无结束日取 `defaultWeeks`），并生成学期 id 与名称。两项均
 /// 不内置学校域名、接口路径或校历常量；依赖它们的插件 `hostRange` 下限
 /// 应写 `>=1.25.0`。
-const String kHostProtocolVersion = '1.25.0';
+///
+/// 1.26.0（2026-12-28）新增 flow v2 `parse_timetable_tables`：输入整页
+/// HTML，按 `table_classify` 同一阈值遍历候选表，只解析判定为课表的表，
+/// 输出汇总课程/时段与来源表下标、计数。分类与网格解析与
+/// `table_classify`/`parse_timetable_table` 共用同一实现，`rowspan`/`colspan`
+/// 覆盖格、`<br>` 换行、节次与周次缺省值均与 v5.1.1 `scanPage` 一致；可选
+/// `headerRows`（1..5，缺省 5）只收窄星期表头扫描行数，不超出 v5.1.1 的
+/// 前 5 行范围。宿主不内置学校域名、接口路径或固定表位；依赖该操作的插件
+/// `hostRange` 下限应写 `>=1.26.0`。
+const String kHostProtocolVersion = '1.26.0';

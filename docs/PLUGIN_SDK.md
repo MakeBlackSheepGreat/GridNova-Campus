@@ -510,7 +510,7 @@ dart run tool/plugin_sdk.dart help
 
 ### 宿主插件协议版本 1.1.0 与能力下限（2026-12-26）
 
-- 新增集中常量 `kHostProtocolVersion`（`lib/plugins/runtime/host_version.dart`），当前值 `1.25.0`。它表示宿主提供给外部声明式插件的协议与通用能力集合，不是应用发布版本；新增向后兼容能力提升次版本号，移除或改变既有语义才提升主版本号。
+- 新增集中常量 `kHostProtocolVersion`（`lib/plugins/runtime/host_version.dart`），当前值 `1.26.0`。它表示宿主提供给外部声明式插件的协议与通用能力集合，不是应用发布版本；新增向后兼容能力提升次版本号，移除或改变既有语义才提升主版本号。
 - 该常量已是以下入口的默认值，不再各自硬编码 `1.0.0`：`ExternalPlugin.fromJson`/`loadDirectory`、`PluginPackage.fromDirectory`/`fromSources`/`fromArtifactJson`/`toExternalPlugin`、`PluginMarketplace`、`PluginStoreService`（`AppState` 未显式传值时即采用）。因此商店安装、离线 zip 导入、SDK 制品解析与运行时加载使用同一判定基准。
 - `1.1.0` 覆盖本轮新增能力：`when.varNotEquals` 条件取反、`parse_table_grid` 表格网格解析、`pdf_text` PDF 文本抽取（另见对应小节）。
 - 兼容性：既有插件声明的 `>=1.0.0 <2.0.0` 在 `1.1.0` 下继续满足，安装与运行行为不变；依赖新能力的插件应把下限写成 `>=1.1.0`。把上限写死为 `<1.1.0` 的插件会被判 `MANIFEST_HOST_INCOMPATIBLE`，错误消息带实际宿主版本，便于定位。
@@ -571,7 +571,7 @@ dart run tool/plugin_sdk.dart help
 - 字符集固定：`0-9A-Za-z` 共 62 个 ASCII 字符（`kRandomStringCharset`）。插件不能传 `charset`/`alphabet`/`characters`/`regex` 等自定义字符集字段，传入即按未知字段以 `FLOW_INVALID` 拒绝；宿主也不接受大小写开关等变体。
 - 随机源固定 `Random.secure()`（`lib/plugins/runtime/random_string.dart`），使用 `nextInt(62)` 的均匀取值，不引入取模偏差；纯函数层允许测试注入 `Random` 复现，生产路径不注入。
 - 隐私：生成值只写入 `saveAs` 变量，`vars` 是解释器私有状态；broker trace 只记录 `{type:"random_string", step, name, length}`，不记录生成值，宿主不打印、不落盘。需要输出到流程结果时必须由插件显式声明 `emit`，宿主不做隐式透出。
-- 兼容性：`random_string` 只登记在 flow v2 能力集合（`kFlowOperationsV2`），schemaVersion 1 流程使用它仍报 `FLOW_UNKNOWN_OP`。依赖该操作的插件必须声明 `hostRange: ">=1.23.0 <2.0.0"`；`1.22.0` 宿主会按未知操作码拒绝，声明 `>=1.26.0` 的插件在当前 `1.25.0` 宿主被判 `MANIFEST_HOST_INCOMPATIBLE`。
+- 兼容性：`random_string` 只登记在 flow v2 能力集合（`kFlowOperationsV2`），schemaVersion 1 流程使用它仍报 `FLOW_UNKNOWN_OP`。依赖该操作的插件必须声明 `hostRange: ">=1.23.0 <2.0.0"`；`1.22.0` 宿主会按未知操作码拒绝，声明 `>=1.27.0` 的插件在当前 `1.26.0` 宿主被判 `MANIFEST_HOST_INCOMPATIBLE`。
 - 专测：`test/random_string_flow_test.dart` 21 条（字符集唯一性与 62 位长度、1/2/63/64/255/256 边界、缺省 64、连续生成不重复、越界 `ArgumentError`、注入随机源可复现、解析期长度与 `saveAs` 拒绝、未知字段拒绝、v1 未知操作码、v2 集合登记、`saveAs` 写入与 `emit`、两次运行独立、trace 不含生成值、零 `print` 输出、协议门禁两向）；`test/host_protocol_version_test.dart` 5 条同步断言当前协议值 `1.25.0`。
 
 ### 宿主插件协议版本 1.24.0：`extract.optional` 支持 `format: json`（2026-12-28，S-02）
@@ -600,6 +600,18 @@ dart run tool/plugin_sdk.dart help
 - `allowEmpty` 默认 `true`：所有候选都没有有效学期时写空数组、`source` 为 `-1`；设为 `false` 时抛 `FLOW_RESPONSE_INVALID`。候选数量、方法/请求体组合、模板占位符、字段列表与周数范围均在解析期拒绝非法值。两个 op 只登记在 flow v2 能力集合，schemaVersion 1 使用报 `FLOW_UNKNOWN_OP`。
 - 兼容性：依赖这两个 op 的插件必须声明 `hostRange: ">=1.25.0 <2.0.0"`；1.24.0 宿主会按未知操作码拒绝，不会运行到请求阶段。
 - 专测：`test/academic_terms_flow_test.dart` 20 条，覆盖日期解析、学期 id/页面/月份三级优先级、8 月边界、学号反推与倒序枚举、当前学期补齐、自定义代码、无网络断言、校历默认/自定义字段、候选 404/非 JSON/空列表/错误结构回退、`allowEmpty` 两态、名称模板与周数 clamp；`test/host_protocol_version_test.dart` 同步断言 `1.25.0`。
+
+### 宿主插件协议版本 1.26.0：flow v2 `parse_timetable_tables` 整页课表扫描（2026-12-28，S-31/S-32）
+
+- 新动作 `parse_timetable_tables`：输入一整页 HTML（HTML 文本、文本数组，或 `fetch_urls` 的 `[{body}]` 结果），按 `table_classify` 同一阈值遍历候选表，只解析判定为课表的表，输出汇总课程/时段与来源表下标、计数。声明形如
+  `{"id":"kb","op":"parse_timetable_tables","input":"matrixPages","tableSelector":"table","headerRows":5,"semesterId":"{{activeSemesterId}}","allowEmpty":false,"saveAs":"scanTimetable"}`。
+- 参数：`tableSelector` 1..128 字符，缺省 `table`；`headerRows` 为 1..5 整数，缺省 `5`，只收窄星期表头的向下扫描行数（不能超过 v5.1.1 `scanPage`/`parseTimetable` 的前 5 行范围）；`semesterId` 为不超过 128 字符的文本，支持 `{{var}}` 模板；`allowEmpty` 缺省 `false`。
+- 输出：`{"tableCount":N,"timetableCount":M,"courseCount":C,"sessionCount":S,"sources":[{"index","courseCount","sessionCount"}],"courses":[…],"sessions":[…]}`。`sources.index` 与 `table_classify`、`parse_table_grid.tableIndex`、`parse_table_index.index` 使用同一「跨文档、同选择器、文档顺序」匹配序列；`courses`/`sessions` 的字段、id 生成规则与 `parse_timetable_table` 完全一致，跨表重复的同一课程或同一时段按 id 去重，`sources` 仍逐表记录各自贡献的行数。
+- 行为：分类仍只读前 3 行；课表网格仍在前 `headerRows` 行内定位星期表头；`rowspan`/`colspan` 覆盖格不重复出时段；`<br>` 与块级包装保留为换行；节次缺省 `1..1`、周次缺省 `[1]`；课程名含「星期」/「节次」的单元格跳过。全部规则与 `parse_timetable_table` 共用同一实现，不新增第二套阈值。
+- 错误：没有候选表为 `PARSER_TABLE_NOT_FOUND`（`allowEmpty: true` 时返回 `tableCount: 0` 的空结果）；候选表全部不是课表、或课表表没有可解析行为 `PARSER_TABLE_INVALID`（`allowEmpty: true` 时返回空数组，`tableCount` 仍是候选表数）。64 表、32 文档、8 MiB HTML、5000 行、64 列、2000 课程、5000 时段上限照旧，超限为 `FLOW_INPUT_INVALID` 或 `PARSER_TABLE_INVALID`；参数非法为 `FLOW_INVALID`；输入变量缺失为 `FLOW_VARIABLE_MISSING`。上限与越界不属于空态，`allowEmpty` 不放宽它们。
+- 用途：把既有 flow 里已经是 HTML 的页面变量（例如矩阵门户与功能页）直接接上「扫描所有表再取课表」，不需要动态 `tableIndex`、不需要新增导入 UI，也不引入学校域名、接口路径或固定表位；宿主只做通用分类与网格还原。
+- 兼容性：只登记在 flow v2 能力集合（`kFlowOperationsV2`），schemaVersion 1 流程使用它报 `FLOW_UNKNOWN_OP`；依赖该操作的插件必须声明 `hostRange: ">=1.26.0 <2.0.0"`，1.25.0 宿主按未知操作码拒绝。
+- 专测：`test/generic_table_flow_test.dart` 新增 9 条（整页混合成绩/考试/课表、无表与无课表两态、重复星期列与跨行跨列、表数与行数超限、缺省值与 malformed HTML、`headerRows` 收窄、多文档合并去重、flow 端 `semesterId` 模板与 trace 不泄露课程名、解析期参数校验与空输入）；`test/host_protocol_version_test.dart` 与 `test/random_string_flow_test.dart` 同步断言 `1.26.0`。
 
 ### 宿主受控 HTTP 会话：默认头与重定向策略（2026-12-26，S-49）
 

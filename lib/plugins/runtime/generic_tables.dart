@@ -381,18 +381,17 @@ TimetableCellInfo? parseTimetableCell(String raw) {
 }
 
 /// 解析课表网格；缺少星期表头视为不是课表网格，抛 `PARSER_TABLE_INVALID`。
+///
+/// `headScanRows` 限定星期表头的向下扫描行数，缺省与 v5.1.1 一致为前 5 行。
 ParsedTimetable parseTimetableFromTable(
   dom.Element table, {
   required String semesterId,
   bool allowEmpty = false,
+  int headScanRows = kGenericTableHeadScanRows,
 }) {
   final grid = buildGenericTableGrid(table);
   var headRow = -1;
-  for (
-    var row = 0;
-    row < grid.length && row < kGenericTableHeadScanRows;
-    row++
-  ) {
+  for (var row = 0; row < grid.length && row < headScanRows; row++) {
     final joined = grid[row]
         .whereType<String>()
         .map(normalizeText)
@@ -504,5 +503,131 @@ ParsedTimetable parseTimetableTable(
     table,
     semesterId: semesterId,
     allowEmpty: allowEmpty,
+  );
+}
+
+/// 扫描结果里的一张来源表：在跨文档匹配序列中的下标与它贡献的行数。
+class TimetableTableSource {
+  const TimetableTableSource({
+    required this.index,
+    required this.courseCount,
+    required this.sessionCount,
+  });
+
+  final int index;
+  final int courseCount;
+  final int sessionCount;
+
+  Map<String, Object?> toJson() => {
+    'index': index,
+    'courseCount': courseCount,
+    'sessionCount': sessionCount,
+  };
+}
+
+/// 整页扫描结果：候选表总数、命中课表的来源下标与汇总后的课程/时段。
+class ScannedTimetable {
+  const ScannedTimetable({
+    required this.tableCount,
+    required this.sources,
+    required this.courses,
+    required this.sessions,
+  });
+
+  static const empty = ScannedTimetable(
+    tableCount: 0,
+    sources: [],
+    courses: [],
+    sessions: [],
+  );
+
+  final int tableCount;
+  final List<TimetableTableSource> sources;
+  final List<Map<String, Object?>> courses;
+  final List<Map<String, Object?>> sessions;
+
+  Map<String, Object?> toJson() => {
+    'tableCount': tableCount,
+    'timetableCount': sources.length,
+    'courseCount': courses.length,
+    'sessionCount': sessions.length,
+    'sources': [for (final source in sources) source.toJson()],
+    'courses': courses,
+    'sessions': sessions,
+  };
+}
+
+/// 扫描整页候选表：按同一分类阈值判定用途，只解析课表表。
+///
+/// 行为对齐 v5.1.1 `GenericTableParser.scanPage` 与 `parseTimetable`：
+/// 分类仍只读前 3 行；课表网格仍在前 `headerRows` 行内定位星期表头，
+/// `rowspan`/`colspan` 覆盖格不重复出时段，`<br>` 与块级包装保留为换行，
+/// 节次与周次缺省仍为 `1..1` 与 `[1]`。同一课程或同一时段在多个表重复出现
+/// 时按 id 去重，来源下标仍逐表记录。
+///
+/// 没有候选表时按 `allowEmpty` 返回空结果或抛 `PARSER_TABLE_NOT_FOUND`；
+/// 候选表全部不是课表（或课表表没有可解析行）时按 `allowEmpty` 返回空结果
+/// 或抛 `PARSER_TABLE_INVALID`。表数、HTML 体积、行数、列数、课程与时段
+/// 数量上限沿用既有常量，超限为 `FLOW_INPUT_INVALID` 或 `PARSER_TABLE_INVALID`。
+ScannedTimetable parseTimetableTables(
+  List<String> documents, {
+  String tableSelector = 'table',
+  int headerRows = kGenericTableHeadScanRows,
+  String semesterId = '',
+  bool allowEmpty = false,
+}) {
+  final tables = _tablesOf(
+    documents,
+    selector: tableSelector,
+    op: 'parse_timetable_tables',
+    allowEmpty: allowEmpty,
+  );
+  if (tables.isEmpty) return ScannedTimetable.empty;
+
+  final courses = <String, Map<String, Object?>>{};
+  final sessions = <String, Map<String, Object?>>{};
+  final sources = <TimetableTableSource>[];
+
+  for (var index = 0; index < tables.length; index++) {
+    final table = tables[index];
+    final kind = classifyGenericTable(table, index: index).kind;
+    if (kind != GenericTableKind.timetable) continue;
+    final parsed = parseTimetableFromTable(
+      table,
+      semesterId: semesterId,
+      allowEmpty: true,
+      headScanRows: headerRows,
+    );
+    if (parsed.courses.isEmpty) continue;
+    for (final course in parsed.courses) {
+      courses.putIfAbsent(course['id']! as String, () => course);
+    }
+    for (final session in parsed.sessions) {
+      sessions.putIfAbsent(session['id']! as String, () => session);
+    }
+    if (courses.length > kGenericTableMaxCourses) {
+      throw const PluginFailure('PARSER_TABLE_INVALID', '课程数量超过上限');
+    }
+    if (sessions.length > kGenericTableMaxSessions) {
+      throw const PluginFailure('PARSER_TABLE_INVALID', '上课时段数量超过上限');
+    }
+    sources.add(
+      TimetableTableSource(
+        index: index,
+        courseCount: parsed.courses.length,
+        sessionCount: parsed.sessions.length,
+      ),
+    );
+  }
+
+  if (sources.isEmpty && !allowEmpty) {
+    throw const PluginFailure('PARSER_TABLE_INVALID', '页面中未找到可识别的课表表格');
+  }
+
+  return ScannedTimetable(
+    tableCount: tables.length,
+    sources: sources,
+    courses: courses.values.toList(),
+    sessions: sessions.values.toList(),
   );
 }

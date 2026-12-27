@@ -903,6 +903,24 @@ class _ParseTimetableTableStep extends _FlowStep {
   final bool allowEmpty;
 }
 
+class _ParseTimetableTablesStep extends _FlowStep {
+  const _ParseTimetableTablesStep(
+    super.id,
+    this.input,
+    this.tableSelector,
+    this.saveAs, {
+    this.headerRows = kGenericTableHeadScanRows,
+    this.semesterId = '',
+    this.allowEmpty = false,
+  });
+  final String input;
+  final String tableSelector;
+  final String saveAs;
+  final int headerRows;
+  final String semesterId;
+  final bool allowEmpty;
+}
+
 class _AppendListStep extends _FlowStep {
   const _AppendListStep(super.id, this.inputs, this.saveAs, {this.uniqueBy});
   final List<String> inputs;

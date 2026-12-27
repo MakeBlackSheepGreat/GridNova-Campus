@@ -3213,6 +3213,62 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         semesterId: timetableSemester,
         allowEmpty: timetableAllowEmpty,
       );
+    case 'parse_timetable_tables':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'tableSelector',
+        'headerRows',
+        'semesterId',
+        'allowEmpty',
+        'saveAs',
+      }, 'parse_timetable_tables');
+      final scanSelector = json['tableSelector'] ?? 'table';
+      if (scanSelector is! String ||
+          scanSelector.isEmpty ||
+          scanSelector.length > 128) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'parse_timetable_tables.tableSelector 须为 1..128 字符',
+        );
+      }
+      final scanHeaderRows = json['headerRows'] ?? kGenericTableHeadScanRows;
+      if (scanHeaderRows is! int ||
+          scanHeaderRows < 1 ||
+          scanHeaderRows > kGenericTableHeadScanRows) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'parse_timetable_tables.headerRows 须为 1..5 的整数',
+        );
+      }
+      String scanSemester = '';
+      if (json['semesterId'] != null) {
+        final rawScanSemester = json['semesterId'];
+        if (rawScanSemester is! String || rawScanSemester.length > 128) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'parse_timetable_tables.semesterId 须为不超过 128 字符的文本',
+          );
+        }
+        scanSemester = rawScanSemester;
+      }
+      final scanAllowEmpty = json['allowEmpty'] ?? false;
+      if (scanAllowEmpty is! bool) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'parse_timetable_tables.allowEmpty 须为布尔值',
+        );
+      }
+      return _ParseTimetableTablesStep(
+        id,
+        _variableName(json, 'input', 'parse_timetable_tables'),
+        scanSelector,
+        _variableName(json, 'saveAs', 'parse_timetable_tables'),
+        headerRows: scanHeaderRows,
+        semesterId: scanSemester,
+        allowEmpty: scanAllowEmpty,
+      );
     case 'parse_html_records':
       _flowKeys(json, const {
         'id',
