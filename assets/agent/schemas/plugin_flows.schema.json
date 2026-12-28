@@ -52,7 +52,8 @@
                     "emit",
                     "captcha",
                     "map_records",
-                    "set"
+                    "set",
+                    "repeat"
                   ]
                 },
                 "fields": {

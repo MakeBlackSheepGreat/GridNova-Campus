@@ -917,6 +917,34 @@ dart run tool/plugin_sdk.dart help
 - **既有搜索能力保持不变**：`searchHint` 提供提示文案，前缀为搜索图标，输入非空时后缀显示「清空搜索」按钮；清空后同步重置本地查询与 `searchVar` 覆盖值，并按既有 `searchAction`/`debounceMs` 规则触发动作。搜索与 `filters`/`sorts` 控件相互独立，1.7.0 列表与排序参数不受影响。
 - **回归**：`test/declarative_collection_search_test.dart` 覆盖默认值兼容、34 高/9 圆角解析与渲染、hint/前缀图标/后缀清除交互及越界拒绝。
 
+### 2026-12-29 宿主 1.34.0（循环与请求容错）
+
+全部可选、默认行为不变；依赖它们的插件 `hostRange` 下限写 `>=1.34.0`。
+
+**循环算子 `repeat`**
+
+```json
+{ "id": "fetchPlans", "op": "repeat",
+  "over": "years",        // 列表变量名，与 count 二选一
+  "count": 4,              // 固定迭代次数 1..64
+  "as": "item",           // 当前项变量名（缺省 item）
+  "indexAs": "index",     // 0 基下标（缺省 index）
+  "maxIterations": 8,     // 1..64，缺省 8；over 更长时报 FLOW_BUDGET_EXCEEDED
+  "steps": [ /* 1..32 个既有步骤，可嵌套 repeat，最多 3 层 */ ] }
+```
+
+- 迭代变量在每轮结束后还原到循环开始前的快照：嵌套循环互不覆盖，循环体外同名变量不受污染。
+- `repeat` 不吞错：迭代体内任一步失败即中断整轮；要跳过个别迭代，用步骤级 `assert.onFail: continue` 或 `request.onHttpError: continue`。
+- `over` 的元素目前只能是标量（模板只有 `{{var}}` 插值，没有 `{{item.field}}`）；对象数组需先 `map_records` 摊平。
+- 请求预算按展开后的实际请求数计算，后台同步缺省 8 次，`repeat` 成倍消耗时应在 manifest 里显式放宽 `background.sync.maxRequests`。
+
+**请求容错与候选链**
+
+| 字段 | 说明 |
+| --- | --- |
+| `request.onHttpError: 'fail' \| 'continue'` | 缺省 `fail`（现状）；`continue` 时非 2xx 不中断，`saveBodyAs` 写响应体原文、`saveStatusAs` 写状态码 |
+| `request.saveBodyAs` | 始终写响应体原文（弹码页/登录页可直接断言） |
+| `request.candidates`（1..8） | 每项 `url`/`urlVar`（二选一）+ 可选 `method`/`headers`/`json`/`form`；按序尝试、命中即停；命中判定「2xx 且响应体非空」；命中下标写 `saveIndexAs`，全未命中且 `continue` 时写 `-1` |
 ### 2026-12-29 宿主 1.33.0 追加（流程输出可为 null、onLoad 失败可见）
 
 | 变更 | 说明 |

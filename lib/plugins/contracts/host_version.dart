@@ -252,4 +252,11 @@
 /// 跳过时该步的 `saveAs` 写空串）；`dialog.triggerIcon`（触发器前置图标）；
 /// `icon.size` 上限由 40 放宽到 48；图标名单新增 `checkCircleFilled`。
 /// 以上均可选、缺省行为不变；依赖它们的插件 `hostRange` 下限写 `>=1.33.0`。
-const String kHostProtocolVersion = '1.33.0';
+///
+/// 1.34.0（2026-12-29）流程能力：`repeat` 循环算子（`over`/`count` + `as`/`indexAs` +
+/// `maxIterations` + 嵌套迭代体，迭代变量按轮还原、与顶层共用 id 命名空间）；
+/// `request.onHttpError: 'continue'`（非 2xx 不中断，`saveBodyAs` 写响应体原文、
+/// `saveStatusAs` 写状态）、`request.candidates`（1..8 个变体按序尝试，命中即停、
+/// 命中下标写 `saveIndexAs`，命中判定为「2xx 且响应体非空」）。
+/// 依赖这些能力的插件 `hostRange` 下限写 `>=1.34.0`。
+const String kHostProtocolVersion = '1.34.0';

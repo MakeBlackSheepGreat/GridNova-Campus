@@ -37,6 +37,7 @@ part 'declarative_flow_parse_part.dart';
 const Set<String> kFlowOperationsV1 = {'prompt', 'request', 'parse_table'};
 const Set<String> kFlowOperationsV2 = {
   'prompt',
+  'repeat',
   'request',
   'extract',
   'crypto',
@@ -204,16 +205,14 @@ class DeclarativeFlow {
     final steps = <_FlowStep>[];
     for (final raw in rawSteps) {
       final parsed = _parseStep(raw, schemaVersion);
-      if (!ids.add(parsed.id)) {
-        throw const PluginFailure('FLOW_INVALID', '流程内步骤 id 重复');
-      }
+      _collectFlowStepIds(parsed, ids);
       steps.add(parsed);
     }
     return DeclarativeFlow._(flowId, schemaVersion, List.unmodifiable(steps));
   }
 
-  static _FlowStep _parseStep(Object? raw, int version) =>
-      _parseFlowStep(raw, version);
+  static _FlowStep _parseStep(Object? raw, int version, {int depth = 0}) =>
+      _parseFlowStep(raw, version, depth: depth);
 
   Future<FlowResult> run({
     required HostBroker broker,
@@ -267,10 +266,93 @@ class DeclarativeFlow {
       }
     }
 
-    for (var index = 0; index < _steps.length; index++) {
-      final step = _steps[index];
-      await observe(index, _steps.length, step.id);
-      if (step is _PromptStep) {
+    // 展开式执行：`repeat` 命中时把自己的迭代体插进 program，后面照常按普通
+    // 步骤执行。这样循环体可以用任意既有操作，既有分发链一行都不用改。
+    final program = List<_FlowStep>.of(_steps);
+    for (var index = 0; index < program.length; index++) {
+      final step = program[index];
+      await observe(index, program.length, step.id);
+      if (step is _BindIterationVarsStep) {
+        vars.addAll(step.values);
+      } else if (step is _RestoreIterationVarsStep) {
+        for (final entry in step.saved.entries) {
+          vars[entry.key] = entry.value;
+        }
+        for (final key in step.absent) {
+          vars.remove(key);
+        }
+      } else if (step is _RepeatStep) {
+        final iterations = <Object?>[];
+        if (step.over != null) {
+          if (!vars.containsKey(step.over!)) {
+            throw PluginFailure(
+              'FLOW_VARIABLE_MISSING',
+              'repeat 列表变量 ${step.over} 不存在',
+            );
+          }
+          final source = vars[step.over!];
+          if (source is! List) {
+            throw const PluginFailure(
+              'FLOW_INPUT_INVALID',
+              'repeat.over 须为数组变量',
+            );
+          }
+          // 超过声明上限直接报错，不静默截断：「读到 40 个学年就悄悄跑 8 个」
+          // 会让插件以为整轮同步是完整的。
+          if (source.length > step.maxIterations) {
+            throw PluginFailure(
+              'FLOW_BUDGET_EXCEEDED',
+              'repeat 迭代次数 ${source.length} 超过 maxIterations '
+                  '${step.maxIterations}',
+            );
+          }
+          iterations.addAll(source);
+        } else {
+          iterations.addAll(List<Object?>.filled(step.count!, null));
+        }
+        // 迭代变量在本次循环开始前的值：每轮结束都还原到这一份快照，因此
+        // 嵌套循环各自看到自己的下标，循环体外的同名变量也不会被污染。
+        final savedIterationVars = <String, Object?>{};
+        final absentIterationVars = <String>[];
+        for (final key in <String>[
+          step.indexAs,
+          if (step.over != null) step.itemAs,
+        ]) {
+          if (vars.containsKey(key)) {
+            savedIterationVars[key] = vars[key];
+          } else {
+            absentIterationVars.add(key);
+          }
+        }
+        final injected = <_FlowStep>[];
+        for (var i = 0; i < iterations.length; i++) {
+          injected.add(
+            _BindIterationVarsStep('${step.id}Bind$i', {
+              step.indexAs: i,
+              if (step.over != null) step.itemAs: iterations[i],
+            }),
+          );
+          injected.addAll(step.body);
+          injected.add(
+            _RestoreIterationVarsStep(
+              '${step.id}Restore$i',
+              Map.unmodifiable(savedIterationVars),
+              List.unmodifiable(absentIterationVars),
+            ),
+          );
+        }
+        if (program.length + injected.length > kFlowProgramMaxSteps) {
+          throw const PluginFailure(
+            'FLOW_BUDGET_EXCEEDED',
+            'repeat 展开后的步骤数超过上限 $kFlowProgramMaxSteps',
+          );
+        }
+        program.insertAll(index + 1, injected);
+        broker.record('repeat', {
+          'step': step.id,
+          'iterations': iterations.length,
+        });
+      } else if (step is _PromptStep) {
         final values = await prompts(step.fields);
         for (final field in step.fields) {
           final value = values[field.name]?.trim();
@@ -301,102 +383,69 @@ class DeclarativeFlow {
           ],
         });
       } else if (step is _RequestStep) {
-        Uri resolvedUrl;
-        Map<String, Object?>? resolvedBody;
-        Map<String, String>? resolvedForm;
-        Map<String, String> resolvedHeaders = const {};
-        if (version == 1) {
-          resolvedUrl = Uri.parse(step.url!);
-          if (step.body != null) {
-            final resolved = _resolve(step.body!, vars);
-            resolvedBody = Map<String, Object?>.from(resolved as Map);
+        // 候选链：按声明顺序逐个尝试，命中即停。单 URL 请求就是「只有一个候选」
+        // 的特例，但它的成功判定仍是原有 2xx 语义（候选链另有更严的命中判定）。
+        final attempts = _resolveRequestAttempts(step, vars, version);
+        var hit = false;
+        var hitIndex = -1;
+        var lastUri = attempts.first.url;
+        TransportResponse? lastResponse;
+        for (var attempt = 0; attempt < attempts.length; attempt++) {
+          final spec = attempts[attempt];
+          lastUri = spec.url;
+          final sent = await sendRequest(
+            method: spec.method,
+            url: spec.url,
+            jsonBody: spec.body,
+            formBody: spec.form,
+            headers: spec.headers,
+            redirectMethodPolicy: step.redirectMethodPolicy,
+            maxBytes: step.maxBytes,
+            followRedirects: step.followRedirects,
+          );
+          lastResponse = sent;
+          broker.record('request', {
+            'step': step.id,
+            'status': sent.status,
+            if (attempts.length > 1) 'candidate': attempt,
+          });
+          final ok2xx = sent.status >= 200 && sent.status < 300;
+          if (step.candidates.isEmpty) {
+            hit = ok2xx;
+            if (ok2xx) hitIndex = 0;
+            break;
           }
-        } else {
-          // urlVar 取完整 URL（发现型链接），不做插值编码；url 模板仍按参数值编码。
-          final rawUrl = step.urlVar != null
-              ? (vars[step.urlVar!] is String
-                    ? (vars[step.urlVar!]! as String).trim()
-                    : (throw PluginFailure(
-                        'FLOW_VARIABLE_MISSING',
-                        'request 变量 ${step.urlVar} 不存在或不是文本',
-                      )))
-              : _interpolate(step.url!, vars, uriEncode: true);
-          if (rawUrl.isEmpty) {
-            throw const PluginFailure('FLOW_REQUEST_INVALID', '请求 URL 为空');
-          }
-          resolvedUrl =
-              Uri.tryParse(rawUrl) ??
-              (throw const PluginFailure(
-                'FLOW_REQUEST_INVALID',
-                '请求 URL 模板解析失败',
-              ));
-          if (step.body != null) {
-            final resolved = _resolveV2(step.body!, vars);
-            resolvedBody = Map<String, Object?>.from(resolved as Map);
-          }
-          if (step.formBody != null) {
-            resolvedForm = {
-              for (final entry in step.formBody!.entries)
-                entry.key: _interpolate(entry.value, vars, rejectCrlf: true),
-            };
-          }
-          if (step.headers.isNotEmpty) {
-            final out = <String, String>{};
-            for (final entry in step.headers.entries) {
-              out[entry.key] = _interpolate(
-                entry.value,
-                vars,
-                rejectCrlf: true,
-              );
-            }
-            resolvedHeaders = out;
+          // 候选链的命中判定比「非 2xx 即失败」更严：4xx/5xx 即使带了正文
+          // （登录页、错误页）也不算命中，否则候选链会退化成「第一个有回包的
+          // 地址胜出」，严格候选链就失去意义。
+          if (ok2xx && sent.body.trim().isNotEmpty) {
+            hit = true;
+            hitIndex = attempt;
+            break;
           }
         }
-        final response = await sendRequest(
-          method: step.method,
-          url: resolvedUrl,
-          jsonBody: resolvedBody,
-          formBody: resolvedForm,
-          headers: resolvedHeaders,
-          redirectMethodPolicy: step.redirectMethodPolicy,
-          maxBytes: step.maxBytes,
-          followRedirects: step.followRedirects,
-        );
-        broker.record('request', {'step': step.id, 'status': response.status});
-        if (response.status < 200 || response.status >= 300) {
+        final response = lastResponse!;
+        if (!hit && step.onHttpError != 'continue') {
           throw PluginFailure(
             'FLOW_HTTP_STATUS',
-            '步骤 ${step.id} 返回状态 ${response.status}',
+            attempts.length > 1
+                ? '步骤 ${step.id} 的 ${attempts.length} 个候选全部未命中'
+                      '（末次状态 ${response.status}）'
+                : '步骤 ${step.id} 返回状态 ${response.status}',
           );
         }
-        if (step.responseType == 'json') {
-          if (version == 1) {
-            final decoded = decodeJsonObject(
-              response.body,
-              'response',
-              'FLOW_RESPONSE_INVALID',
-            );
-            if (decoded['ok'] != true) {
-              throw const PluginFailure('FLOW_RESPONSE_INVALID', '服务端未确认请求成功');
-            }
-            vars[step.saveAs] = decoded;
-          } else {
-            try {
-              vars[step.saveAs] = jsonDecode(response.body);
-            } on FormatException {
-              throw const PluginFailure('FLOW_RESPONSE_INVALID', '响应不是有效 JSON');
-            }
-          }
-        } else if (step.responseType == 'base64') {
-          final raw = response.bodyBytes ?? utf8.encode(response.body);
-          if (raw.length > kPluginBinaryPayloadLimitBytes) {
-            throw const PluginFailure('FLOW_RESPONSE_TOO_LARGE', '二进制响应超过上限');
-          }
-          vars[step.saveAs] = base64Encode(raw);
-        } else {
-          vars[step.saveAs] = response.body;
-        }
+        // `onHttpError: continue`：非 2xx 也把响应体与状态写下去，交给后续步骤
+        // （同步内弹码、登录页识别）自己判断要不要中断。
+        vars[step.saveAs] = _requestBodyValue(
+          step,
+          response,
+          version: version,
+          lenient: !hit,
+        );
         if (version == 2) {
+          if (step.saveBodyAs != null) {
+            vars[step.saveBodyAs!] = response.body;
+          }
           if (step.saveStatusAs != null) {
             vars[step.saveStatusAs!] = response.status;
           }
@@ -406,8 +455,10 @@ class DeclarativeFlow {
             );
           }
           if (step.saveUrlAs != null) {
-            vars[step.saveUrlAs!] = (response.finalUri ?? resolvedUrl)
-                .toString();
+            vars[step.saveUrlAs!] = (response.finalUri ?? lastUri).toString();
+          }
+          if (step.saveIndexAs != null) {
+            vars[step.saveIndexAs!] = hit ? hitIndex : -1;
           }
         }
       } else if (step is _MapRecordsStep) {
@@ -2575,7 +2626,7 @@ class DeclarativeFlow {
         broker.record('http_pages', {'step': step.id, 'pages': pages.length});
       }
     }
-    await observe(_steps.length, _steps.length, '');
+    await observe(program.length, program.length, '');
     return FlowResult(outputs: Map.unmodifiable(outputs));
   }
 }

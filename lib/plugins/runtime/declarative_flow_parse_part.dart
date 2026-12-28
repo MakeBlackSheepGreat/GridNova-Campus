@@ -8,7 +8,7 @@ int _textSectionsThreshold(Object? raw, String key, int fallback, int max) {
   return raw;
 }
 
-_FlowStep _parseFlowStep(Object? raw, int version) {
+_FlowStep _parseFlowStep(Object? raw, int version, {int depth = 0}) {
   final json = _requireObject(raw, 'flow.step');
   final id = _str(json, 'id');
   final op = _str(json, 'op');
@@ -19,7 +19,98 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
   if (!supported.contains(op)) {
     throw PluginFailure('FLOW_UNKNOWN_OP', '未知操作码：$op');
   }
+
   switch (op) {
+    case 'repeat':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'over',
+        'count',
+        'as',
+        'indexAs',
+        'maxIterations',
+        'steps',
+      }, 'repeat');
+      final rawOver = json['over'];
+      final rawCount = json['count'];
+      if ((rawOver == null) == (rawCount == null)) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'repeat 须且只能提供 over 或 count 之一',
+        );
+      }
+      final over = rawOver == null
+          ? null
+          : _variableName(json, 'over', 'repeat');
+      int? count;
+      if (rawCount != null) {
+        if (rawCount is! int ||
+            rawCount < 1 ||
+            rawCount > kFlowRepeatMaxIterationsLimit) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'repeat.count 须为 1..$kFlowRepeatMaxIterationsLimit 的整数',
+          );
+        }
+        count = rawCount;
+      }
+      final rawMaxIterations =
+          json['maxIterations'] ?? kFlowRepeatDefaultMaxIterations;
+      if (rawMaxIterations is! int ||
+          rawMaxIterations < 1 ||
+          rawMaxIterations > kFlowRepeatMaxIterationsLimit) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'repeat.maxIterations 须为 1..$kFlowRepeatMaxIterationsLimit 的整数',
+        );
+      }
+      if (count != null && count > rawMaxIterations) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'repeat.count 不能超过 maxIterations',
+        );
+      }
+      final itemAs = json['as'] == null
+          ? kFlowRepeatDefaultItemVar
+          : _variableName(json, 'as', 'repeat');
+      final indexAs = json['indexAs'] == null
+          ? kFlowRepeatDefaultIndexVar
+          : _variableName(json, 'indexAs', 'repeat');
+      if (itemAs == indexAs) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'repeat.as 与 repeat.indexAs 不能同名',
+        );
+      }
+      if (depth + 1 > kFlowRepeatMaxDepth) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'repeat 嵌套层数超过上限 $kFlowRepeatMaxDepth',
+        );
+      }
+      final rawBody = json['steps'];
+      if (rawBody is! List ||
+          rawBody.isEmpty ||
+          rawBody.length > kFlowRepeatMaxBodySteps) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'repeat.steps 须为 1..$kFlowRepeatMaxBodySteps 项数组',
+        );
+      }
+      final body = <_FlowStep>[];
+      for (final rawStep in rawBody) {
+        body.add(_parseFlowStep(rawStep, version, depth: depth + 1));
+      }
+      return _RepeatStep(
+        id,
+        over: over,
+        count: count,
+        itemAs: itemAs,
+        indexAs: indexAs,
+        maxIterations: rawMaxIterations,
+        body: List.unmodifiable(body),
+      );
     case 'prompt':
       _flowKeys(json, const {'id', 'op', 'fields'}, 'prompt');
       final rawFields = json['fields'];
@@ -127,6 +218,10 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'redirectMethodPolicy',
         'maxBytes',
         'followRedirects',
+        'onHttpError',
+        'saveBodyAs',
+        'saveIndexAs',
+        'candidates',
       }, 'request');
       final method = _str(json, 'method');
       if (!const {'GET', 'POST'}.contains(method)) {
@@ -137,7 +232,16 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
       }
       final hasUrl = json['url'] != null;
       final hasUrlVar = json['urlVar'] != null;
-      if (hasUrl == hasUrlVar) {
+      final rawCandidates = json['candidates'];
+      if (rawCandidates != null) {
+        // 候选链本身就是尝试顺序：父级再写 url/urlVar 只会制造「它排第几个」的歧义。
+        if (hasUrl || hasUrlVar) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'request 使用 candidates 时不能再提供 url 或 urlVar',
+          );
+        }
+      } else if (hasUrl == hasUrlVar) {
         throw const PluginFailure(
           'FLOW_INVALID',
           'request 须且只能提供 url 或 urlVar 之一',
@@ -212,7 +316,11 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
       if (method == 'GET' && (rawJson != null || rawForm != null)) {
         throw const PluginFailure('FLOW_INVALID', 'GET 请求不接受请求体');
       }
-      if (method == 'POST' && rawJson == null && rawForm == null) {
+      // 候选链场景下请求体可以只写在候选里，父级不强制自带 json/form。
+      if (rawCandidates == null &&
+          method == 'POST' &&
+          rawJson == null &&
+          rawForm == null) {
         throw const PluginFailure('FLOW_INVALID', 'POST 请求须提供 json 或 form');
       }
       final Map<String, Object?>? body = rawJson == null
@@ -259,6 +367,23 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
           headers[key] = entry.value as String;
         }
       }
+      final rawOnHttpError = json['onHttpError'] ?? 'fail';
+      if (rawOnHttpError is! String ||
+          !const {'fail', 'continue'}.contains(rawOnHttpError)) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'request.onHttpError 仅支持 fail/continue',
+        );
+      }
+      final saveBodyAs = optionalName('saveBodyAs');
+      final saveIndexAs = optionalName('saveIndexAs');
+      final candidates = _parseRequestCandidates(json, method);
+      if (saveIndexAs != null && candidates.isEmpty) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'request.saveIndexAs 须与 candidates 一起声明',
+        );
+      }
       return _RequestStep(
         id,
         method,
@@ -275,6 +400,10 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         saveHeadersAs: saveHeadersAs,
         saveUrlAs: saveUrlAs,
         urlVar: urlVar,
+        onHttpError: rawOnHttpError,
+        saveBodyAs: saveBodyAs,
+        saveIndexAs: saveIndexAs,
+        candidates: candidates,
       );
     case 'map_records':
       _flowKeys(json, const {
@@ -4130,4 +4259,127 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
       );
   }
   throw PluginFailure('FLOW_UNKNOWN_OP', '未知操作码：$op');
+}
+
+/// 解析 `request.candidates`：同一个请求的多个变体，按声明顺序尝试。
+///
+/// 每项必须自带目标（`url` 或 `urlVar`）；`method`/`headers`/`json`/`form` 缺省
+/// 沿用父级同名声明，`headers` 按同名键覆盖。上限 8 项：候选链是「几个已知
+/// 接口变体挨个试」，不是把请求重试做成无边界扫描。
+List<_RequestCandidate> _parseRequestCandidates(
+  Map<String, Object?> json,
+  String method,
+) {
+  final raw = json['candidates'];
+  if (raw == null) return const [];
+  if (raw is! List || raw.isEmpty || raw.length > kFlowRequestCandidatesLimit) {
+    throw const PluginFailure(
+      'FLOW_INVALID',
+      'request.candidates 须为 1..$kFlowRequestCandidatesLimit 项数组',
+    );
+  }
+  final parentHasBody = json['json'] != null || json['form'] != null;
+  final out = <_RequestCandidate>[];
+  for (final item in raw) {
+    final candidate = _requireObject(item, 'request.candidates');
+    _flowKeys(candidate, const {
+      'url',
+      'urlVar',
+      'method',
+      'headers',
+      'json',
+      'form',
+    }, 'request.candidates');
+    final hasUrl = candidate['url'] != null;
+    final hasUrlVar = candidate['urlVar'] != null;
+    if (hasUrl == hasUrlVar) {
+      throw const PluginFailure(
+        'FLOW_INVALID',
+        'request.candidates 单项须且只能提供 url 或 urlVar 之一',
+      );
+    }
+    final url = hasUrl ? _str(candidate, 'url') : null;
+    if (url != null) {
+      if (url.length > 2048) {
+        throw const PluginFailure('FLOW_INVALID', 'request.candidates.url 过长');
+      }
+      _validateTemplateString(url, 'request.candidates.url');
+    }
+    final urlVar = hasUrlVar
+        ? _variableName(candidate, 'urlVar', 'request.candidates')
+        : null;
+    final rawMethod = candidate['method'];
+    String? candidateMethod;
+    if (rawMethod != null) {
+      if (rawMethod is! String || !const {'GET', 'POST'}.contains(rawMethod)) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'request.candidates.method 仅支持 GET/POST',
+        );
+      }
+      candidateMethod = rawMethod;
+    }
+    final effectiveMethod = candidateMethod ?? method;
+    final rawJson = candidate['json'];
+    final rawForm = candidate['form'];
+    if (rawJson != null && rawForm != null) {
+      throw const PluginFailure('FLOW_INVALID', 'json 与 form 只能选择一个');
+    }
+    final body = rawJson == null
+        ? null
+        : _requireObject(rawJson, 'request.candidates.json');
+    if (body != null) {
+      _validateTemplateValue(body, 'request.candidates.json');
+    }
+    final form = <String, String>{};
+    if (rawForm != null) {
+      if (rawForm is! Map || rawForm.isEmpty || rawForm.length > 64) {
+        throw const PluginFailure('FLOW_INVALID', 'request.form 须为 1..64 项对象');
+      }
+      for (final entry in rawForm.entries) {
+        final key = entry.key.toString();
+        if (!RegExp(r'^[A-Za-z0-9_.-]{1,80}$').hasMatch(key) ||
+            entry.value is! String) {
+          throw const PluginFailure('FLOW_INVALID', 'request.form 字段无效');
+        }
+        _validateTemplateString(entry.value as String, 'request.form.$key');
+        form[key] = entry.value as String;
+      }
+    }
+    if (effectiveMethod == 'GET' && (rawJson != null || rawForm != null)) {
+      throw const PluginFailure('FLOW_INVALID', 'GET 请求不接受请求体');
+    }
+    if (effectiveMethod == 'POST' &&
+        rawJson == null &&
+        rawForm == null &&
+        !parentHasBody) {
+      throw const PluginFailure('FLOW_INVALID', 'POST 请求须提供 json 或 form');
+    }
+    out.add(
+      _RequestCandidate(
+        method: candidateMethod,
+        url: url,
+        urlVar: urlVar,
+        headers: _parseHeaders(candidate['headers'], 'request.headers'),
+        body: body,
+        formBody: form.isEmpty ? null : form,
+      ),
+    );
+  }
+  return List.unmodifiable(out);
+}
+
+/// 收集一个步骤及其 `repeat` 迭代体里的全部步骤 id，重复即视为流程写错。
+///
+/// 嵌套步骤的 id 与顶层步骤共用同一个命名空间：轨迹、错误信息与进度回调都
+/// 按 id 定位，允许重名会让「到底哪一步失败了」不可诊断。
+void _collectFlowStepIds(_FlowStep step, Set<String> into) {
+  if (!into.add(step.id)) {
+    throw const PluginFailure('FLOW_INVALID', '流程内步骤 id 重复');
+  }
+  if (step is _RepeatStep) {
+    for (final child in step.body) {
+      _collectFlowStepIds(child, into);
+    }
+  }
 }

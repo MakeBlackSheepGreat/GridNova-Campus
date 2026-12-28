@@ -27,6 +27,10 @@ class _RequestStep extends _FlowStep {
     this.redirectMethodPolicy = 'browser',
     this.maxBytes,
     this.followRedirects = true,
+    this.onHttpError = 'fail',
+    this.saveBodyAs,
+    this.saveIndexAs,
+    this.candidates = const [],
   });
   final String method;
   final String? url;
@@ -53,10 +57,278 @@ class _RequestStep extends _FlowStep {
   /// 是否跟随 3xx；声明 false 时传输层把 3xx 原样返回，登录跳转会在本步
   /// 直接以状态码失败，而不是把 SSO 登录页当正文读进来。
   final bool followRedirects;
+
+  /// 非 2xx 时的行为：`fail`（缺省）沿用「状态码即失败、中断本轮」；
+  /// `continue` 仍把响应体与状态写进 `saveAs`/`saveStatusAs` 并继续往下跑，
+  /// 供「同步内弹码」「登录页识别」这类步骤自己判断要不要中断。
+  final String onHttpError;
+
+  /// 原始响应文本（不按 `responseType` 解码）。`onHttpError: continue` 时
+  /// `saveAs` 可能是 JSON 解码结果或错误页原文，这里始终拿到响应体原文，
+  /// 便于后续步骤从弹码页 / 登录页里抠标记。
+  final String? saveBodyAs;
+
+  /// 候选链命中下标（0 基）；候选全部未命中且允许 continue 时写 -1。
+  final String? saveIndexAs;
+
+  /// 候选链：按声明顺序尝试，命中即停；为空表示单 URL 请求。
+  final List<_RequestCandidate> candidates;
 }
 
 /// [request] 的 maxBytes 协议上限：与传输层可接受的最大响应体一致（24 MiB）。
 const int kFlowRequestMaxBytesLimit = 24 * 1024 * 1024;
+
+/// [request] 的候选链上限：一次请求最多声明 8 个候选变体。
+const int kFlowRequestCandidatesLimit = 8;
+
+/// `request.candidates` 的单个候选：同一个请求的一种变体。
+///
+/// 未声明的字段（`method`/`headers`/`json`/`form`）沿用父级 `request` 的同名
+/// 声明，候选只写「和父级不一样的那部分」——换一个接口路径、换一组请求头，
+/// 或换成表单体。候选自己必须声明目标（`url` 或 `urlVar`）。
+class _RequestCandidate {
+  const _RequestCandidate({
+    this.method,
+    this.url,
+    this.urlVar,
+    this.headers = const {},
+    this.body,
+    this.formBody,
+  });
+
+  final String? method;
+  final String? url;
+  final String? urlVar;
+
+  /// 覆盖父级同名请求头（同名键以候选为准）。
+  final Map<String, String> headers;
+  final Map<String, Object?>? body;
+  final Map<String, String>? formBody;
+}
+
+/// 候选解析后的可执行形态：模板已插值、URL 已解析。
+class _ResolvedRequestAttempt {
+  const _ResolvedRequestAttempt({
+    required this.method,
+    required this.url,
+    this.body,
+    this.form,
+    this.headers = const {},
+  });
+
+  final String method;
+  final Uri url;
+  final Map<String, Object?>? body;
+  final Map<String, String>? form;
+  final Map<String, String> headers;
+}
+
+/// 循环算子 `repeat` 的缺省当前项变量名。
+const String kFlowRepeatDefaultItemVar = 'item';
+
+/// 循环算子 `repeat` 的缺省下标变量名。
+const String kFlowRepeatDefaultIndexVar = 'index';
+
+/// 循环算子 `repeat` 的缺省迭代上限。
+const int kFlowRepeatDefaultMaxIterations = 8;
+
+/// 循环算子 `repeat` 的迭代上限硬上限。
+const int kFlowRepeatMaxIterationsLimit = 64;
+
+/// 循环算子 `repeat` 迭代体内允许的步骤数上限。
+const int kFlowRepeatMaxBodySteps = 32;
+
+/// 循环算子 `repeat` 的嵌套层数上限（含最外层）。
+const int kFlowRepeatMaxDepth = 3;
+
+/// 展开后程序序列的长度上限：把 `repeat` 迭代体摊平进当前程序时用它兜住
+/// 「嵌套循环 × 大迭代数」的爆炸式增长。
+const int kFlowProgramMaxSteps = 4096;
+
+/// 循环算子：`repeat`。
+///
+/// 只描述「迭代什么」，迭代体是普通的既有步骤数组；执行时由解释器把迭代体
+/// 展开进当前程序序列，因此循环体内可以使用任意既有操作（含 `request`、
+/// `assert`、`captcha`、嵌套 `repeat`），不需要为循环另造一套子语言，
+/// 也不会改变任何既有步骤的分发语义。
+class _RepeatStep extends _FlowStep {
+  const _RepeatStep(
+    super.id, {
+    this.over,
+    this.count,
+    this.itemAs = kFlowRepeatDefaultItemVar,
+    this.indexAs = kFlowRepeatDefaultIndexVar,
+    this.maxIterations = kFlowRepeatDefaultMaxIterations,
+    required this.body,
+  });
+
+  /// 列表变量名；与 [count] 二选一。
+  final String? over;
+
+  /// 固定迭代次数；与 [over] 二选一。
+  final int? count;
+
+  /// 当前项变量名，迭代体内可用 `{{item}}` 插值。
+  final String itemAs;
+
+  /// 当前下标变量名，迭代体内可用 `{{index}}` 插值。
+  final String indexAs;
+
+  /// 迭代次数上限：`over` 的列表更长时运行期直接报错，不静默截断——
+  /// 「读到 40 个学年就悄悄跑 8 个」会让插件以为整轮同步是完整的。
+  final int maxIterations;
+
+  final List<_FlowStep> body;
+}
+
+/// 展开期注入的内部步骤：把迭代变量写进解释器私有变量表。
+///
+/// 用「前插一个赋值步 + 后插一个还原步」而不是把分发链改写成递归执行函数，
+/// 是为了让循环体内既有分支的语义（含 `assert(onFail: continue)` 的 `continue`、
+/// 各步骤之间的变量读写顺序）完全不变。
+class _BindIterationVarsStep extends _FlowStep {
+  const _BindIterationVarsStep(super.id, this.values);
+  final Map<String, Object?> values;
+}
+
+/// 迭代结束还原迭代变量：把迭代开始前的值放回去，原本不存在的键重新删掉。
+///
+/// 嵌套循环各自看到自己的下标；循环体外同名的变量也不会被循环污染。
+class _RestoreIterationVarsStep extends _FlowStep {
+  const _RestoreIterationVarsStep(super.id, this.saved, this.absent);
+  final Map<String, Object?> saved;
+  final List<String> absent;
+}
+
+/// 把 `request`（含候选链）解析成按顺序尝试的可执行请求列表。
+///
+/// 候选之间只换 URL / 请求头 / 请求体，`method` 与其余传输参数仍由父级
+/// 步骤统一声明；单个 `request` 就是「只有一个候选」的特例，但它的成功判定
+/// 仍沿用原有 2xx 语义（候选链另有更严的命中判定，见 `run`）。
+List<_ResolvedRequestAttempt> _resolveRequestAttempts(
+  _RequestStep step,
+  Map<String, Object?> vars,
+  int version,
+) {
+  if (version == 1) {
+    final raw = step.body == null ? null : _resolve(step.body!, vars);
+    return [
+      _ResolvedRequestAttempt(
+        method: step.method,
+        url: Uri.parse(step.url!),
+        body: raw == null ? null : Map<String, Object?>.from(raw as Map),
+      ),
+    ];
+  }
+
+  Uri urlOf(String? template, String? urlVar) {
+    final rawUrl = urlVar != null
+        ? (vars[urlVar] is String
+              ? (vars[urlVar]! as String).trim()
+              : (throw PluginFailure(
+                  'FLOW_VARIABLE_MISSING',
+                  'request 变量 $urlVar 不存在或不是文本',
+                )))
+        : _interpolate(template!, vars, uriEncode: true);
+    if (rawUrl.isEmpty) {
+      throw const PluginFailure('FLOW_REQUEST_INVALID', '请求 URL 为空');
+    }
+    return Uri.tryParse(rawUrl) ??
+        (throw const PluginFailure('FLOW_REQUEST_INVALID', '请求 URL 模板解析失败'));
+  }
+
+  Map<String, String> headersOf(Map<String, String> raw) {
+    if (raw.isEmpty) return const {};
+    final out = <String, String>{};
+    for (final entry in raw.entries) {
+      out[entry.key] = _interpolate(entry.value, vars, rejectCrlf: true);
+    }
+    return out;
+  }
+
+  Map<String, String>? formOf(Map<String, String>? raw) {
+    if (raw == null) return null;
+    return {
+      for (final entry in raw.entries)
+        entry.key: _interpolate(entry.value, vars, rejectCrlf: true),
+    };
+  }
+
+  Map<String, Object?>? bodyOf(Map<String, Object?>? raw) {
+    if (raw == null) return null;
+    return Map<String, Object?>.from(_resolveV2(raw, vars) as Map);
+  }
+
+  final parentHeaders = headersOf(step.headers);
+  if (step.candidates.isEmpty) {
+    return [
+      _ResolvedRequestAttempt(
+        method: step.method,
+        url: urlOf(step.url, step.urlVar),
+        body: bodyOf(step.body),
+        form: formOf(step.formBody),
+        headers: parentHeaders,
+      ),
+    ];
+  }
+  final attempts = <_ResolvedRequestAttempt>[];
+  for (final candidate in step.candidates) {
+    final candidateHeaders = candidate.headers.isEmpty
+        ? parentHeaders
+        : {...parentHeaders, ...headersOf(candidate.headers)};
+    attempts.add(
+      _ResolvedRequestAttempt(
+        method: candidate.method ?? step.method,
+        url: urlOf(candidate.url, candidate.urlVar),
+        body: bodyOf(candidate.body ?? step.body),
+        form: formOf(candidate.formBody ?? step.formBody),
+        headers: candidateHeaders,
+      ),
+    );
+  }
+  return attempts;
+}
+
+/// 按 `responseType` 把响应体落成变量值。
+///
+/// [lenient] 是 `request.onHttpError: continue` 的非 2xx 分支：此时响应体很可能是
+/// 登录页或错误页，JSON 解码失败与超限二进制都不该把整轮同步打成失败，
+/// 因此退化成保存原始文本 / 空串，让后续步骤自己判断要不要中断。
+Object? _requestBodyValue(
+  _RequestStep step,
+  TransportResponse response, {
+  required int version,
+  required bool lenient,
+}) {
+  if (step.responseType == 'json') {
+    if (version == 1) {
+      final decoded = decodeJsonObject(
+        response.body,
+        'response',
+        'FLOW_RESPONSE_INVALID',
+      );
+      if (decoded['ok'] != true) {
+        throw const PluginFailure('FLOW_RESPONSE_INVALID', '服务端未确认请求成功');
+      }
+      return decoded;
+    }
+    try {
+      return jsonDecode(response.body);
+    } on FormatException {
+      if (lenient) return response.body;
+      throw const PluginFailure('FLOW_RESPONSE_INVALID', '响应不是有效 JSON');
+    }
+  }
+  if (step.responseType == 'base64') {
+    final raw = response.bodyBytes ?? utf8.encode(response.body);
+    if (raw.length > kPluginBinaryPayloadLimitBytes) {
+      if (lenient) return '';
+      throw const PluginFailure('FLOW_RESPONSE_TOO_LARGE', '二进制响应超过上限');
+    }
+    return base64Encode(raw);
+  }
+  return response.body;
+}
 
 class _GpaProjectionStep extends _FlowStep {
   const _GpaProjectionStep(
