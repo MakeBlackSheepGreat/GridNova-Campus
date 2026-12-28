@@ -9,12 +9,12 @@ class _Tag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+      // 装饰小件：左右 10 / 上下 4，kDecorRadius(10)。
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
-        // 单行小角标走胶囊（例外项）：18px 高的块用 G20 会糊成圆点。
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(kDecorRadius),
       ),
       child: Text(
         text,
@@ -191,11 +191,11 @@ class _OtherSessionRow extends StatelessWidget {
           ),
           if (active)
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: color.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(999),
+                borderRadius: BorderRadius.circular(kDecorRadius),
               ),
               child: Text(
                 '本周',

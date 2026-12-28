@@ -5,7 +5,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'pdf_text.dart';
-import 'plugin_manifest.dart';
+import '../contracts/plugin_manifest.dart';
 import 'plugin_storage.dart';
 
 /// 传输层只看到宿主生成的不透明会话键，不向插件暴露 Cookie。

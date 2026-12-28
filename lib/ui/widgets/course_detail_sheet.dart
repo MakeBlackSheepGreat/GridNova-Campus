@@ -193,14 +193,14 @@ class CourseDetailSheet extends StatelessWidget {
                               course.courseType!.isNotEmpty)
                             _Tag(text: course.courseType!, color: base),
                           if (course.credit != null) ...[
-                            const SizedBox(width: 6),
+                            const SizedBox(width: 8),
                             _Tag(
                               text: '${_fmt(course.credit!)} 学分',
                               color: AppTheme.textSecondary,
                             ),
                           ],
                           if (!activeThisWeek) ...[
-                            const SizedBox(width: 6),
+                            const SizedBox(width: 8),
                             _Tag(text: '本周不上', color: AppTheme.textTertiary),
                           ],
                         ],

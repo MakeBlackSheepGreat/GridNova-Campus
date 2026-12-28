@@ -3,7 +3,7 @@
 > 状态（2026-12-24 核对）：`.gnplugin` 确定性打包、Ed25519 签名验签、CLI、GitHub/AtomGit 来源解析、离线 `.gnplugin.zip` 导入与 catalog@2 字段已在主仓与插件发布链路落地；最新已签名验签的插件制品为 `cn.swust.campus-v2` 0.1.35（见 [v2-0.1.35 验收](acceptance/v2-0.1.35.md)）。本文第 1–5 节为 SDK/来源规范与边界；其后按日期追加的「插件运行时 v2」记录是 runtime v2 的历史切片与协议补充，当前状态以 [PLUGIN_RUNTIME_V2.md](PLUGIN_RUNTIME_V2.md)、[SWUST_V2_RUNTIME_GAPS.md](plans/SWUST_V2_RUNTIME_GAPS.md) 与验收记录为准。
 - 历史检查点（P4 时点）：规范化打包、Ed25519 签名验签、CLI 与 GitHub/AtomGit 来源解析模型已实现并通过离线测试；当时真实远端仓库发布与拉取冒烟、模板仓库、信任策略接入尚未完成。
 - 范围：外部声明式插件制品。内置 `GridPlugin` 随主包编译，不使用此制品格式。
-- 实现：`lib/plugins/sdk/plugin_package.dart`、`plugin_signing.dart`、`plugin_source.dart`、`plugin_cli.dart`、`tool/plugin_sdk.dart`；测试 `test/plugin_sdk_test.dart`。
+- 实现：`lib/plugins/sdk/plugin_package.dart`、`plugin_signing.dart`、`plugin_source.dart`、`plugin_cli.dart`、`tool/plugin_sdk.dart`；宿主侧装载桥 `lib/plugins/runtime/plugin_package_bridge.dart`；测试 `test/plugin_sdk_test.dart`。
 
 ## 1. .gnplugin 制品 v1
 
@@ -23,9 +23,9 @@
 ```
 
 - 目录输入必须恰好包含 `manifest.json` 与其 `entry.flows`、`entry.views` 两个普通文件；符号链接、目录、缺文件、入口重叠与不合法 JSON 失败。多余源码文件不进入制品。
-- 先以 P1 的 `ExternalPlugin` 验证清单、流程、视图与宿主范围，再计算 digest。摘要计算对象只有 `format`、`formatVersion`、`files` 三个字段的 canonical JSON；`digest` 字段本身不参与。制品解析重新计算摘要并要求每个内嵌文件本身是 canonical JSON，任何空白再格式化都会被识别。
+- SDK 负责规范化与制品校验：文件集合、清单（`ExternalPluginManifest.parse`）与宿主兼容（`manifest.supportsHost`）在打包期判定，通过后才计算 digest；声明式组件与流程的深度校验不由 SDK 承担，而由宿主装载器在安装、启用与运行时判定（`runtime/plugin_package_bridge.dart`）。摘要计算对象只有 `format`、`formatVersion`、`files` 三个字段的 canonical JSON；`digest` 字段本身不参与。制品解析重新计算摘要并要求每个内嵌文件本身是 canonical JSON，任何空白再格式化都会被识别。
 - 单个内嵌 JSON 上限 2 MiB，制品上限 6 MiB；路径只允许单层安全 JSON 文件名，拦截 `../`、绝对路径、额外顶层字段与未知格式版本。
-- 同一语义、不同缩进或键顺序的目录输入产生完全相同的字节与摘要。`toExternalPlugin()` 可交给 P1 宿主运行时按目标 hostVersion 再校验。
+- 同一语义、不同缩进或键顺序的目录输入产生完全相同的字节与摘要。`toExternalPlugin()` 是宿主侧扩展（`extension PluginPackageBridge on PluginPackage`），交给 P1 宿主运行时按目标 hostVersion 现场校验 flows/views 并返回运行时对象；`lib/plugins/sdk/` 不再引用 `lib/plugins/runtime/`。
 
 ## 2. 发布者密钥与签名
 
@@ -514,8 +514,8 @@ dart run tool/plugin_sdk.dart help
 
 ### 宿主插件协议版本 1.1.0 与能力下限（2026-12-26）
 
-- 新增集中常量 `kHostProtocolVersion`（`lib/plugins/runtime/host_version.dart`），当前值 `1.31.0`。它表示宿主提供给外部声明式插件的协议与通用能力集合，不是应用发布版本；新增向后兼容能力提升次版本号，移除或改变既有语义才提升主版本号。
-- 该常量已是以下入口的默认值，不再各自硬编码 `1.0.0`：`ExternalPlugin.fromJson`/`loadDirectory`、`PluginPackage.fromDirectory`/`fromSources`/`fromArtifactJson`/`toExternalPlugin`、`PluginMarketplace`、`PluginStoreService`（`AppState` 未显式传值时即采用）。因此商店安装、离线 zip 导入、SDK 制品解析与运行时加载使用同一判定基准。
+- 新增集中常量 `kHostProtocolVersion`（`lib/plugins/contracts/host_version.dart`），当前值 `1.31.0`。它表示宿主提供给外部声明式插件的协议与通用能力集合，不是应用发布版本；新增向后兼容能力提升次版本号，移除或改变既有语义才提升主版本号。
+- 该常量已是以下入口的默认值，不再各自硬编码 `1.0.0`：`ExternalPlugin.fromJson`/`loadDirectory`、`PluginPackage.fromDirectory`/`fromSources`/`fromArtifactJson`、宿主桥 `PluginPackageBridge.toExternalPlugin`、`PluginMarketplace`、`PluginStoreService`（`AppState` 未显式传值时即采用）。因此商店安装、离线 zip 导入、SDK 制品解析与运行时加载使用同一判定基准。
 - `1.1.0` 覆盖本轮新增能力：`when.varNotEquals` 条件取反、`parse_table_grid` 表格网格解析、`pdf_text` PDF 文本抽取（另见对应小节）。
 - 兼容性：既有插件声明的 `>=1.0.0 <2.0.0` 在 `1.1.0` 下继续满足，安装与运行行为不变；依赖新能力的插件应把下限写成 `>=1.1.0`。把上限写死为 `<1.1.0` 的插件会被判 `MANIFEST_HOST_INCOMPATIBLE`，错误消息带实际宿主版本，便于定位。
 - 制品路径修正：`PluginPackage.fromArtifactJson` 之前固定按 `1.0.0` 校验，导致声明 `>=1.1.0` 的规范制品在解析阶段就被拒绝；现在与其余入口共用常量，`1.1.0` 制品可离线导入，声明更高下限（例如 `>=1.5.0`）的制品仍会被拒绝。
@@ -717,7 +717,7 @@ dart run tool/plugin_sdk.dart help
 - **`extract.optional`**：`{"op":"extract","format":"regex","pattern":"(20\\d{2})\\s*版","group":1,"optional":true,"default":"","saveAs":"planPdfVersion"}`。未命中或捕获组为空时写 `default`（缺省 `""`），不再抛 `FLOW_EXTRACT_NOT_FOUND`；`optional` 对 `format: regex`（1.2.0 起）与 `format: json`（1.24.0 起）开放，`format: html` 仍拒绝，`default` 必须与 `optional: true` 同时出现且为标量，否则解析期 `FLOW_INVALID`。未声明 `optional` 时行为与之前完全一致。
 - **典型接线**（培养方案 PDF → 课程记录）：`pdf_text`（分页文本）→ `match_records`（命名组出条 + `where.groupSum` 校验总学时 + `flags.isDegree` 做页级学位课门控 + `dedupeBy`）→ `filter_list`（`field:"hasChineseName", equals:true` 丢掉无中文名的行）→ `map_records`（转 `credit/hours/semester` 数值与 `isDegree` 布尔）→ `emit`。方案版本这类可选字段用 `extract.optional`。
 - **轨迹**：只记录 `records` 条数，不记录文本、正则匹配内容或 URL。
-- **宿主协议**：这两项能力随宿主协议 `1.2.0` 提供（见 `lib/plugins/runtime/host_version.dart`）。依赖它们的插件把 `hostRange` 写成 `>=1.2.0 <2.0.0`；不用它们的旧插件（含 `>=1.1.0`、`>=1.0.0 <2.0.0`）安装与运行行为不变。
+- **宿主协议**：这两项能力随宿主协议 `1.2.0` 提供（见 `lib/plugins/contracts/host_version.dart`）。依赖它们的插件把 `hostRange` 写成 `>=1.2.0 <2.0.0`；不用它们的旧插件（含 `>=1.1.0`、`>=1.0.0 <2.0.0`）安装与运行行为不变。
 - **回归**：`test/match_records_runtime_test.dart` 14 条，用合成 3 页培养方案文本覆盖「按页匹配 + 数值校验 + 去重 + 页级学位课门控」的完整向量、`filter_list` 拼接后的 4 条合同记录、`_item` 原始下标与 `itemPath`、`where.groupNotEmpty`/`groupSum`、`dedupeBy`、`multiLine` 两态、`max`/`allowEmpty`、不受信任正则超时、`extract.optional` 三种取值与非法组合、以及 20 组解析期非法参数。
 
 ### 列表范围与日期运算：`sort_list`、`fallback_value` 与 `filter_list` 扩展（2026-12-26，协议 1.3.0）
@@ -749,7 +749,7 @@ dart run tool/plugin_sdk.dart help
   - `E-36`：不需要新能力，`count_list.saveNonEmptyAs` 直接给布尔。
   - `E-37`：`date_math{input:"nowIso", offsetDays:21, format:"isoDateTime"}` → `filter_list{field:"startsAt", afterVar:"nowIso", beforeVar:"upperIso"}` → `append_list{inputs:["window","ongoing"], uniqueBy:"id"}`。
 - **轨迹与边界**：`sort_list`/`fallback_value`/`filter_list` 都不产生网络、存储或权限副作用；trace 仍只记步骤与条数（不记字段值）。
-- **宿主协议**：这三项随 `1.3.0` 提供（`lib/plugins/runtime/host_version.dart`）。依赖它们的插件把 `hostRange` 写成 `>=1.3.0 <2.0.0`；只用 1.2.0 及更早能力的插件不受影响。
+- **宿主协议**：这三项随 `1.3.0` 提供（`lib/plugins/contracts/host_version.dart`）。依赖它们的插件把 `hostRange` 写成 `>=1.3.0 <2.0.0`；只用 1.2.0 及更早能力的插件不受影响。
 - **回归**：`test/list_scope_runtime_test.dart` 16 条，覆盖 E-34 升序与 null 落位、G-58 倒序与缺失落位、数字/多键/稳定性与源变量不变、`sort_list` 运行期与解析期错误、`fallback_value` 四种回退路径、`inVar` 与 `inFieldVar` 成员过滤、E-37 的 21 天窗口（含边界、开区间、null 与窗外排除）与 `append_list.uniqueBy` 合并、成员/窗口互斥校验，以及 `count_list.saveNonEmptyAs` 空态布尔。
 
 ### 成绩分析补全与培养方案匹配：`grade_analysis` 新输出、`plan_lookup`、`degree_match`（2026-12-26，协议 1.4.0）
@@ -784,7 +784,7 @@ dart run tool/plugin_sdk.dart help
   - 边界：`courses` 最多 5000 行、`degreeCourses` 最多 2000 行，均为对象数组；`nameField`/`codeField` 必须是 1..64 位标识符。
 - **示例接线（可选）**：`plan_lookup`（`major` 取学籍专业名，`plans` 取候选方案数组）→ `matchedDegreeCourses` 直接作为 `degree_match.degreeCourses` → `courses` 取成绩行或培养方案行 → `degreeRows` 交给 `map_records`/`filter_list` 或直接绑定视图。`.47` 实际直接使用快照 `planDegreeCourses` 作为 `degree_match.degreeCourses`，不依赖 `plan_lookup`；本段仅作可选示例。两个算子都不发网络、不写存储、不读本地文件，trace 只记步骤与行数。
 - **错误码**：解析期 `FLOW_INVALID`（未知键、字段名非法、没有任何 `save*As`）；运行期 `FLOW_VARIABLE_MISSING`（输入变量不存在）、`FLOW_INPUT_INVALID`（输入不是数组、行不是对象、行数超限、专业名不是标量、方案课程字段不是数组）。
-- **宿主协议**：以上能力随 `1.4.0` 提供（`lib/plugins/runtime/host_version.dart`）。依赖它们的插件把 `hostRange` 写成 `>=1.4.0 <2.0.0`；只用 1.3.0 及更早能力的插件（含商店已安装版本）不受影响，声明 `>=1.5.0` 仍会被判 `MANIFEST_HOST_INCOMPATIBLE`。
+- **宿主协议**：以上能力随 `1.4.0` 提供（`lib/plugins/contracts/host_version.dart`）。依赖它们的插件把 `hostRange` 写成 `>=1.4.0 <2.0.0`；只用 1.3.0 及更早能力的插件（含商店已安装版本）不受影响，声明 `>=1.5.0` 仍会被判 `MANIFEST_HOST_INCOMPATIBLE`。
 - **回归**：`test/grade_metrics_test.dart` 新增 4 条（`recentComparison` 两学期与单学期空态、`explanations` 四类文案与前 5 条截断、`requiredCredit` 与「没有必修」区别、`grade_analysis` 新输出经 `runFlow` 直接 emit）；`test/degree_metrics_test.dart` 新增 13 条（归一化、代码优先与名称回退、空清单/空名称、批量标记不改源行、精确/包含/最长/同长/空专业、`plan_lookup` 与 `degree_match` 全链路、未命中空输出、3 组运行期错误、3 组解析期错误）；`test/host_protocol_version_test.dart` 5 条按 `1.4.0` 基准更新。
 
 - **`plan_lookup` 收紧（同 1.4.0，未发布）**：`major` 只接受文本或 `null`；数字、布尔、对象、数组一律 `FLOW_INPUT_INVALID`（此前非 Map/List 会被 `toString` 放过，把 `123` 当成专业名）。`null` 与空白仍按「未命中」处理（`index=-1`、`courses=[]`）。

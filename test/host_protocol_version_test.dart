@@ -5,9 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gridnova_campus/plugins/marketplace/plugin_marketplace.dart';
 import 'package:gridnova_campus/plugins/marketplace/plugin_store_service.dart';
 import 'package:gridnova_campus/plugins/runtime/external_plugin.dart';
-import 'package:gridnova_campus/plugins/runtime/host_version.dart';
-import 'package:gridnova_campus/plugins/runtime/plugin_manifest.dart';
+import 'package:gridnova_campus/plugins/contracts/host_version.dart';
+import 'package:gridnova_campus/plugins/contracts/plugin_manifest.dart';
 import 'package:gridnova_campus/plugins/runtime/declarative_views.dart';
+import 'package:gridnova_campus/plugins/runtime/plugin_package_bridge.dart';
 import 'package:gridnova_campus/plugins/sdk/plugin_package.dart';
 
 Map<String, Object?> _manifest(String hostRange) => {

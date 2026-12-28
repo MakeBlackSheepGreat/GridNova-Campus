@@ -231,14 +231,16 @@ class _EventBlock extends StatelessWidget {
                       children: [
                         if (!narrow) ...[
                           Container(
+                            // 装饰小件（徽标底板）用 kDecorRadius(10)；
+                            // 格子里只有几十像素宽，左右各 12 会吃掉标签本身。
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 3,
-                              vertical: 1,
+                              horizontal: 5,
+                              vertical: 2,
                             ),
+                            alignment: Alignment.center,
                             decoration: BoxDecoration(
                               color: accent.withValues(alpha: 0.28),
-                              // 小标签走胶囊（例外项），G20 在 12px 高的块里会糊成圆点。
-                              borderRadius: BorderRadius.circular(999),
+                              borderRadius: BorderRadius.circular(kDecorRadius),
                             ),
                             child: Text(
                               '日程',

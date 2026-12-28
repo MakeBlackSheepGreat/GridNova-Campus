@@ -8,9 +8,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../runtime/external_plugin.dart';
-import '../runtime/host_version.dart';
+import '../runtime/plugin_install_port.dart';
+import '../contracts/host_version.dart';
 import '../runtime/plugin_data_paths.dart';
-import '../runtime/plugin_manifest.dart';
+import '../runtime/plugin_package_bridge.dart';
+import '../contracts/plugin_manifest.dart';
 import '../sdk/plugin_package.dart';
 import '../sdk/plugin_signing.dart';
 import '../sdk/plugin_source.dart';

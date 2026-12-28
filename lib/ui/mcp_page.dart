@@ -262,7 +262,8 @@ class _Field extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
           decoration: BoxDecoration(
             color: cs.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(kCardRadius / 2),
+            // 值框属于装饰小件档（≤ 48 高），走 kDecorRadius。
+            borderRadius: BorderRadius.circular(kDecorRadius),
           ),
           child: SelectableText(
             value,
@@ -314,7 +315,7 @@ class _ConfigCard extends StatelessWidget {
           padding: const EdgeInsets.all(11),
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(kCardRadius / 2),
+            borderRadius: BorderRadius.circular(kDecorRadius),
           ),
           child: SelectableText(
             _json,
@@ -359,18 +360,29 @@ class _ToolCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              DecoratedBox(
                 decoration: BoxDecoration(
                   color: AppTheme.accent.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(kCardRadius / 2),
+                  borderRadius: BorderRadius.circular(kDecorRadius),
                 ),
-                child: Text(
-                  _tools[i].$1,
-                  style: AppTheme.caption.copyWith(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.accent,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  child: Center(
+                    child: MediaQuery.withNoTextScaling(
+                      child: Text(
+                        _tools[i].$1,
+                        maxLines: 1,
+                        style: AppTheme.caption.copyWith(
+                          fontSize: 12,
+                          height: 1.2,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.accent,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),

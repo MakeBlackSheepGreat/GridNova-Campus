@@ -1301,7 +1301,8 @@ class _AiChatPageState extends State<AiChatPage> {
                     label: '用户发送的图片：${image.name}',
                     image: true,
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(concentricRadius(14)),
+                      // 图片缩略图属装饰件，统一 kDecorRadius。
+                      borderRadius: BorderRadius.circular(kDecorRadius),
                       child: Image.memory(
                         image.bytes,
                         width: 210,
@@ -1490,27 +1491,40 @@ class _AiChatPageState extends State<AiChatPage> {
                             const SizedBox(height: 6),
                             Wrap(
                               spacing: 8,
-                              runSpacing: 6,
+                              runSpacing: 8,
                               children: [
                                 for (var i = 0; i < citations.length; i++)
-                                  ActionChip(
-                                    visualDensity: VisualDensity.compact,
-                                    avatar: Text(
-                                      '${i + 1}',
-                                      style: const TextStyle(fontSize: 11),
-                                    ),
-                                    label: ConstrainedBox(
-                                      constraints: const BoxConstraints(
-                                        maxWidth: 210,
+                                  SizedBox(
+                                    height: kChipHeight,
+                                    child: ActionChip(
+                                      visualDensity: VisualDensity.compact,
+                                      avatar: Text(
+                                        '${i + 1}',
+                                        style: const TextStyle(fontSize: 11),
                                       ),
-                                      child: Text(
-                                        citations[i].title,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontSize: 12),
+                                      label: ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          maxWidth: 210,
+                                        ),
+                                        child: Text(
+                                          citations[i].title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontSize: 12),
+                                        ),
+                                      ),
+                                      onPressed: () =>
+                                          _launch(citations[i].url),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 8,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(
+                                          kDecorRadius,
+                                        ),
                                       ),
                                     ),
-                                    onPressed: () => _launch(citations[i].url),
                                   ),
                               ],
                             ),
@@ -1644,7 +1658,7 @@ class _AiChatPageState extends State<AiChatPage> {
               child: Row(
                 children: [
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(concentricRadius(12)),
+                    borderRadius: BorderRadius.circular(kDecorRadius),
                     child: Image.memory(
                       _pendingImage!.bytes,
                       width: 64,
@@ -1700,7 +1714,7 @@ class _AiChatPageState extends State<AiChatPage> {
             alignment: Alignment.centerLeft,
             child: Wrap(
               spacing: 8,
-              runSpacing: 6,
+              runSpacing: 8,
               children: [
                 Tooltip(
                   message: '选择模型：${_model.label}',
@@ -1844,13 +1858,10 @@ class _WelcomeView extends StatelessWidget {
               runSpacing: 10,
               alignment: WrapAlignment.center,
               children: [
+                // 建议 chip 改成自绘：`ActionChip` 在 M3 下会被 ChipTheme 的
+                // Shape 兜底成胶囊（40 高时半径等于半高），与全站小件档圆角对不上。
                 for (final prompt in aiChatSuggestions)
-                  ActionChip(
-                    avatar: const Icon(Icons.auto_awesome_outlined, size: 16),
-                    label: Text(prompt),
-                    shape: const StadiumBorder(),
-                    onPressed: () => onPick(prompt),
-                  ),
+                  _SuggestionChip(label: prompt, onTap: () => onPick(prompt)),
               ],
             ),
           ],
@@ -1877,25 +1888,41 @@ class _ToneChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final foreground = selected ? scheme.onPrimaryContainer : scheme.onSurface;
+    // 统一 40 高、G20 圆角；文字与图标用 center 对齐，不靠 padding 硬推基线。
+    // chip 属小件：40 高 + kDecorRadius(10)，G20 在 40 高上会被压成药丸。
+    final radius = BorderRadius.circular(kDecorRadius);
     return Material(
       color: selected ? scheme.primaryContainer : scheme.surface,
-      shape: StadiumBorder(
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
         side: BorderSide(
           color: selected ? scheme.primary : scheme.outlineVariant,
         ),
       ),
       child: InkWell(
-        customBorder: const StadiumBorder(),
+        customBorder: RoundedRectangleBorder(borderRadius: radius),
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 16, color: foreground),
-              const SizedBox(width: 6),
-              Text(label, style: TextStyle(fontSize: 13, color: foreground)),
-            ],
+        child: SizedBox(
+          height: kChipHeight,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Icon(icon, size: 18, color: foreground),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.1,
+                    color: foreground,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -2149,6 +2176,64 @@ class _DeepSeekKeySheetState extends State<_DeepSeekKeySheet> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 欢迎页的建议 chip：高 [kChipHeight]、圆角 [kDecorRadius]、图标与文字双轴居中。
+///
+/// 不用 `ActionChip`：M3 的 Chip 会被 `ChipThemeData.shape` 兜底，40 高时半径等于
+/// 半高、渲染成胶囊，与图标座/选择器的小件档圆角不一致。
+class _SuggestionChip extends StatelessWidget {
+  const _SuggestionChip({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return GestureDetector(
+      onTap: onTap,
+      child: SizedBox(
+        height: kChipHeight,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(kDecorRadius),
+            border: Border.fromBorderSide(
+              BorderSide(
+                color: scheme.outlineVariant,
+                strokeAlign: BorderSide.strokeAlignInside,
+              ),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.auto_awesome_outlined,
+                  size: 18,
+                  color: scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.1,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

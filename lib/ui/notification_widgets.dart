@@ -52,6 +52,15 @@ Widget _sliderRow({
   );
 }
 
+/// 选择器 chip：转发共用实现 [ThemePageSelectChip]（高 kChipHeight、圆角 kDecorRadius、
+/// 文字双轴居中、左右 14 / 上下 8）。保留这个薄封装是为了不动调用点。
+Widget _selectChip(
+  BuildContext context, {
+  required String label,
+  required bool selected,
+  required VoidCallback onTap,
+}) => ThemePageSelectChip(label: label, selected: selected, onTap: onTap);
+
 /// 权限行的状态胶囊：已授权 / 去授权。
 class _PermissionBadge extends StatelessWidget {
   const _PermissionBadge({required this.granted});
@@ -61,18 +70,24 @@ class _PermissionBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = granted ? AppTheme.success : AppTheme.warning;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    // 状态小徽标属于装饰小件：底板走 kDecorRadius，文字用 Center + height 1.2 双轴居中。
+    return DecoratedBox(
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(kCardRadius),
+        borderRadius: BorderRadius.circular(kDecorRadius),
       ),
-      child: Text(
-        granted ? '已授权' : '去授权',
-        style: AppTheme.caption.copyWith(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: color,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: MediaQuery.withNoTextScaling(
+          child: Text(
+            granted ? '已授权' : '去授权',
+            style: AppTheme.caption.copyWith(
+              fontSize: 11,
+              height: 1.2,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
         ),
       ),
     );
@@ -152,10 +167,11 @@ class _PreviewSection extends StatelessWidget {
             runSpacing: 8,
             children: [
               for (final entry in _types)
-                ChoiceChip(
-                  label: Text(entry.$2, style: const TextStyle(fontSize: 12)),
+                _selectChip(
+                  context,
+                  label: entry.$2,
                   selected: previewType == entry.$1,
-                  onSelected: (_) => onTypeChanged(entry.$1),
+                  onTap: () => onTypeChanged(entry.$1),
                 ),
             ],
           ),
@@ -237,38 +253,70 @@ class _HourChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(kCardRadius / 2),
-        border: Border.all(
-          color: AppTheme.outline,
-          strokeAlign: BorderSide.strokeAlignInside,
+    return SizedBox(
+      height: kChipHeight,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          // 步进器属于装饰小件（尺寸 ≤ 48），走 kDecorRadius 一档。
+          borderRadius: BorderRadius.circular(kDecorRadius),
+          border: Border.all(
+            color: AppTheme.outline,
+            strokeAlign: BorderSide.strokeAlignInside,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _StepButton(
+              icon: Icons.remove_rounded,
+              onTap: () => onChanged((value - 1 + 24) % 24),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: Center(
+                child: MediaQuery.withNoTextScaling(
+                  child: Text(
+                    '${value.toString().padLeft(2, '0')}:00',
+                    style: AppTheme.body.copyWith(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      height: 1.2,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            _StepButton(
+              icon: Icons.add_rounded,
+              onTap: () => onChanged((value + 1) % 24),
+            ),
+          ],
         ),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconButton(
-            icon: const Icon(Icons.remove_rounded, size: 15),
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
-            onPressed: () => onChanged((value - 1 + 24) % 24),
-          ),
-          Text(
-            '${value.toString().padLeft(2, '0')}:00',
-            style: AppTheme.body.copyWith(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.add_rounded, size: 15),
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
-            onPressed: () => onChanged((value + 1) % 24),
-          ),
-        ],
+    );
+  }
+}
+
+/// 步进按钮：36×40 的点击区，图标固定居中，不靠 padding 硬推。
+class _StepButton extends StatelessWidget {
+  const _StepButton({required this.icon, required this.onTap});
+
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 36,
+      height: kChipHeight,
+      child: InkWell(
+        onTap: onTap,
+        child: Center(
+          child: Icon(icon, size: 18, color: AppTheme.textSecondary),
+        ),
       ),
     );
   }

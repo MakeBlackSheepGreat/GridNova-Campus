@@ -119,15 +119,17 @@ class _CourseRow extends StatelessWidget {
                         ),
                       ),
                       if (_isCustom) ...[
-                        const SizedBox(width: 6),
+                        // 装饰角标与课名之间至少 8 的空隙。
+                        const SizedBox(width: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 1,
+                            horizontal: 8,
+                            vertical: 3,
                           ),
+                          alignment: Alignment.center,
                           decoration: BoxDecoration(
                             color: AppTheme.accent.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(999),
+                            borderRadius: BorderRadius.circular(kDecorRadius),
                           ),
                           child: Text(
                             '自定义',

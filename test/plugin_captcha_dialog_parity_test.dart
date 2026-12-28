@@ -70,12 +70,8 @@ void main() {
     final container = tester.widget<Container>(imageArea);
     final decoration = container.decoration! as BoxDecoration;
     expect(decoration.color, Colors.white);
-    // 弹窗 G20、内容内距 24 → 内层按同心公式取 4，与描边一起贴内。
-    // 弹窗圆角 G20、内容内缩 24，按同心公式落到底限 6（见 theme_page_kit）。
-    expect(
-      decoration.borderRadius,
-      BorderRadius.circular(concentricRadius(24)),
-    );
+    // 验证码图片底板属装饰件，统一 kDecorRadius（10）。
+    expect(decoration.borderRadius, BorderRadius.circular(kDecorRadius));
     expect(decoration.border, isA<Border>());
     expect(container.clipBehavior, Clip.antiAlias);
 

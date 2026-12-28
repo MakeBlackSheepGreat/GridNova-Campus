@@ -23,7 +23,7 @@ import '../plugins/agent/deepseek_account_auth.dart';
 import '../plugins/agent/external_agent_tools.dart';
 import '../plugins/agent/local_rules_copilot.dart';
 import '../plugins/runtime/host_broker.dart';
-import '../plugins/runtime/plugin_manifest.dart';
+import '../plugins/contracts/plugin_manifest.dart';
 import '../plugins/runtime/plugin_storage.dart';
 import 'ai_command.dart';
 import 'state/app_state.dart';
@@ -820,6 +820,11 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
                       ),
                     ],
                     selected: {_mode},
+                    style: SegmentedButton.styleFrom(
+                      minimumSize: const Size(0, kChipHeight),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      visualDensity: VisualDensity.standard,
+                    ),
                     onSelectionChanged: _busy
                         ? null
                         : (value) => setState(() => _mode = value.first),
@@ -933,6 +938,11 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
                         ),
                       ],
                       selected: {_protocol},
+                      style: SegmentedButton.styleFrom(
+                        minimumSize: const Size(0, kChipHeight),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        visualDensity: VisualDensity.standard,
+                      ),
                       onSelectionChanged: _busy
                           ? null
                           : (value) {
@@ -1153,6 +1163,11 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
                         ),
                       ],
                       selected: {_taskPreset},
+                      style: SegmentedButton.styleFrom(
+                        minimumSize: const Size(0, kChipHeight),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        visualDensity: VisualDensity.standard,
+                      ),
                       onSelectionChanged: _busy
                           ? null
                           : (value) =>
@@ -1212,7 +1227,7 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
               padding: const EdgeInsets.only(top: 10),
               child: Wrap(
                 spacing: 8,
-                runSpacing: 6,
+                runSpacing: 8,
                 children: [
                   for (final phrase in const [
                     '今天有什么课',
@@ -1220,11 +1235,23 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
                     '近期有什么考试',
                     '考试复习怎么安排',
                   ])
-                    ActionChip(
-                      label: Text(phrase),
-                      onPressed: _busy
-                          ? null
-                          : () => setState(() => _prompt.text = phrase),
+                    // 建议 chip 统一 40 高 / G20，左右 14 的视觉留白。
+                    SizedBox(
+                      height: kChipHeight,
+                      child: ActionChip(
+                        label: Text(phrase),
+                        labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 8,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(kDecorRadius),
+                        ),
+                        onPressed: _busy
+                            ? null
+                            : () => setState(() => _prompt.text = phrase),
+                      ),
                     ),
                 ],
               ),

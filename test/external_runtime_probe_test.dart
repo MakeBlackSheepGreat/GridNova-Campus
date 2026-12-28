@@ -7,7 +7,7 @@ import 'package:gridnova_campus/plugins/runtime/declarative_page.dart';
 import 'package:gridnova_campus/plugins/runtime/declarative_views.dart';
 import 'package:gridnova_campus/plugins/runtime/external_plugin.dart';
 import 'package:gridnova_campus/plugins/runtime/host_broker.dart';
-import 'package:gridnova_campus/plugins/runtime/plugin_manifest.dart';
+import 'package:gridnova_campus/plugins/contracts/plugin_manifest.dart';
 
 const fixtureDir = 'prototypes/p1_runtime/fixtures/demo_school';
 const syntheticPhone = '13800000000';

@@ -11,7 +11,7 @@ import 'dart:typed_data';
 
 import 'package:pdfrx_engine/pdfrx_engine.dart';
 
-import 'plugin_manifest.dart';
+import '../contracts/plugin_manifest.dart';
 
 /// 插件可传给宿主解析的二进制上限（原始字节）。
 ///

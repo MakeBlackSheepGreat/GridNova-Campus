@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gridnova_campus/plugins/runtime/plugin_manifest.dart';
+import 'package:gridnova_campus/plugins/contracts/plugin_manifest.dart';
 import 'package:gridnova_campus/school/school_profile.dart';
 
 Map<String, Object?> _profileJson({String id = 'example'}) => {

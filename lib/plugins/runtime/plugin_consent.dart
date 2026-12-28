@@ -10,7 +10,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 
-import 'plugin_manifest.dart';
+import '../contracts/plugin_manifest.dart';
 
 const String kPluginConsentFormat = 'gridnova.plugin-consents';
 const int kPluginConsentFormatVersion = 1;

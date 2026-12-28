@@ -165,8 +165,12 @@ class SheetHint extends StatelessWidget {
 
 /// 弹窗内的选择器 chip（日/周/节次一类）。
 ///
-/// 统一 44×36、G20、选中态 accent + onPrimary；原来 _DayChip 44×?/r9、
+/// 统一 44×[kChipHeight]、G20、选中态 accent + onPrimary；原来 _DayChip 44×?/r9、
 /// _Chip 40×38/r9、_SlotRangePicker 38×36/r8、_WeekPicker 34×32/r7 四种。
+///
+/// 高度取 40 而不是 36，圆角取装饰档 `kDecorRadius`(10) 而不是 G20：
+/// 40 高配 20 圆角竖向半径正好等于半高，渲染出来是药丸；chip 属于小件，
+/// 与图标座/色卡同档 10 之后才是「圆角方块」，且与卡片同族。文字严格双轴居中。
 class SheetChip extends StatelessWidget {
   const SheetChip({
     super.key,
@@ -174,7 +178,7 @@ class SheetChip extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.width = 44,
-    this.height = 36,
+    this.height = kChipHeight,
   });
 
   final String label;
@@ -194,8 +198,8 @@ class SheetChip extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: selected ? AppTheme.accent : scheme.surfaceContainer,
-            // 统一 G20（36 高时自然收成胶囊）；描边压内侧避免半像素毛边。
-            borderRadius: BorderRadius.circular(kCardRadius),
+            // 小件档圆角（10）；描边压内侧避免半像素毛边。
+            borderRadius: BorderRadius.circular(kDecorRadius),
             border: Border.fromBorderSide(
               BorderSide(
                 color: selected ? AppTheme.accent : AppTheme.outline,

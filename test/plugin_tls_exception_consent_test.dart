@@ -6,7 +6,7 @@ import 'package:gridnova_campus/plugins/marketplace/plugin_store_service.dart';
 import 'package:gridnova_campus/plugins/runtime/external_plugin.dart';
 import 'package:gridnova_campus/plugins/runtime/host_broker.dart';
 import 'package:gridnova_campus/plugins/runtime/plugin_consent.dart';
-import 'package:gridnova_campus/plugins/runtime/plugin_manifest.dart';
+import 'package:gridnova_campus/plugins/contracts/plugin_manifest.dart';
 import 'package:gridnova_campus/plugins/sdk/plugin_package.dart';
 import 'package:gridnova_campus/plugins/sdk/plugin_signing.dart';
 import 'package:gridnova_campus/plugins/sdk/plugin_source.dart';

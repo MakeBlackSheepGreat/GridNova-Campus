@@ -9,7 +9,7 @@ import 'declarative_flow.dart';
 import 'declarative_import.dart';
 import 'external_plugin.dart';
 import 'host_broker.dart';
-import 'plugin_manifest.dart';
+import '../contracts/plugin_manifest.dart';
 import 'plugin_storage.dart';
 
 class DeclarativeRunPreview {

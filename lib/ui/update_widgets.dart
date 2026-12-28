@@ -229,13 +229,11 @@ class _SourcePicker extends StatelessWidget {
               runSpacing: 8,
               children: [
                 for (final item in UpdateSourcePreference.values)
-                  ChoiceChip(
-                    label: Text(
-                      item.label,
-                      style: const TextStyle(fontSize: 12),
-                    ),
+                  _selectChip(
+                    context,
+                    label: item.label,
                     selected: item == value,
-                    onSelected: (_) => onSelected(item),
+                    onTap: () => onSelected(item),
                   ),
               ],
             ),
@@ -360,6 +358,15 @@ class _NoticeCard extends StatelessWidget {
     );
   }
 }
+
+/// 选择器 chip：转发共用实现 [ThemePageSelectChip]（高 kChipHeight、圆角 kDecorRadius、
+/// 文字双轴居中、左右 14 / 上下 8）。保留这个薄封装是为了不动调用点。
+Widget _selectChip(
+  BuildContext context, {
+  required String label,
+  required bool selected,
+  required VoidCallback onTap,
+}) => ThemePageSelectChip(label: label, selected: selected, onTap: onTap);
 
 String _plainNotes(String raw) {
   return raw

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gridnova_campus/plugins/runtime/declarative_page.dart';
 import 'package:gridnova_campus/plugins/runtime/declarative_views.dart';
+import 'package:gridnova_campus/plugins/runtime/plugin_package_bridge.dart';
 import 'package:gridnova_campus/plugins/sdk/plugin_package.dart';
 
 /// 0.1.39 关键声明的最小内联复刻。

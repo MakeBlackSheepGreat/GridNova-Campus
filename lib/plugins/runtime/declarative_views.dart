@@ -1,7 +1,7 @@
 /// P1 声明式视图模型：仅允许宿主实现的有限节点与字段绑定。
 library;
 
-import 'plugin_manifest.dart';
+import '../contracts/plugin_manifest.dart';
 
 part 'declarative_views_v2.dart';
 

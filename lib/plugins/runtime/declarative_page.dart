@@ -8,7 +8,7 @@ import '../../ui/theme.dart';
 import '../../ui/widgets/theme_page_kit.dart';
 import '../browser/link_opener.dart';
 import 'declarative_views.dart';
-import 'plugin_manifest.dart';
+import '../contracts/plugin_manifest.dart';
 
 /// 动作的真实触发来源；由宿主调用点决定，不从插件页面数据或 seed 读取。
 enum DeclarativeActionSource { user, onLoad, onTick, followUp }
@@ -670,14 +670,19 @@ class _DeclarativePageState extends State<DeclarativePage> {
     final scheme = Theme.of(context).colorScheme;
     final menuChild = Container(
       padding: compactSort
-          ? const EdgeInsets.symmetric(horizontal: 9, vertical: 4)
+          ? const EdgeInsets.symmetric(horizontal: 12, vertical: 8)
           : const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      // chip 统一 40 高；装饰底板用 kDecorRadius，文字垂直居中。
+      constraints: compactSort
+          ? const BoxConstraints(minHeight: kChipHeight)
+          : null,
+      alignment: Alignment.center,
       decoration: compactSort
           ? BoxDecoration(
               color: sortActive
                   ? accentColor.withValues(alpha: 0.12)
                   : Colors.transparent,
-              borderRadius: BorderRadius.circular(kCardRadius),
+              borderRadius: BorderRadius.circular(kDecorRadius),
               border: Border.all(
                 color: sortActive ? accentColor : scheme.outline,
               ),
@@ -1193,12 +1198,14 @@ class _DeclarativePageState extends State<DeclarativePage> {
           child: GestureDetector(
             onTap: () => setState(() => _groupedFilters[key] = value),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              constraints: const BoxConstraints(minHeight: kChipHeight),
+              alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: selected
                     ? scheme.primary.withValues(alpha: 0.14)
                     : cardFill,
-                borderRadius: BorderRadius.circular(kCardRadius),
+                borderRadius: BorderRadius.circular(kDecorRadius),
                 border: Border.all(
                   color: selected ? scheme.primary : scheme.outline,
                 ),
@@ -2549,10 +2556,13 @@ class _DeclarativePageState extends State<DeclarativePage> {
         children: [
           for (final item in node.items)
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              constraints: const BoxConstraints(minHeight: kChipHeight),
+              alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: color.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(kCardRadius),
+                // chips 底板属装饰件，与 panel 的 G20 分开。
+                borderRadius: BorderRadius.circular(kDecorRadius),
                 border: Border.all(color: color.withValues(alpha: 0.28)),
               ),
               child: Text(

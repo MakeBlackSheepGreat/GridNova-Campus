@@ -317,7 +317,6 @@ Future<void> _pickTotalWeeks(
                     selected: w == sem.totalWeeks,
                     onTap: () => Navigator.of(sheetContext).pop(w),
                     width: 58,
-                    height: 46,
                   ),
               ],
             ),

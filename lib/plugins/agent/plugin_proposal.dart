@@ -3,7 +3,8 @@ library;
 
 import 'dart:convert';
 
-import '../runtime/plugin_manifest.dart';
+import '../contracts/plugin_manifest.dart';
+import '../runtime/plugin_package_bridge.dart';
 import '../sdk/plugin_package.dart';
 import 'agent_types.dart';
 

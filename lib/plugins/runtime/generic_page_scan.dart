@@ -11,7 +11,7 @@ import 'package:html/parser.dart' as html_parser;
 import '../../data/models.dart' show parseDouble, stableId;
 import '../../fetch/parsers.dart' show normalizeText;
 import 'generic_tables.dart';
-import 'plugin_manifest.dart';
+import '../contracts/plugin_manifest.dart';
 
 class GenericPageScan {
   const GenericPageScan({

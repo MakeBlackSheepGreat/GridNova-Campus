@@ -7,8 +7,8 @@ import 'dart:io';
 import 'declarative_flow.dart';
 import 'declarative_views.dart';
 import 'host_broker.dart';
-import 'host_version.dart';
-import 'plugin_manifest.dart';
+import '../contracts/host_version.dart';
+import '../contracts/plugin_manifest.dart';
 
 class PluginPageResult {
   const PluginPageResult({required this.definition, required this.data});

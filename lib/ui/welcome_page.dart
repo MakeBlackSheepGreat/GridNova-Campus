@@ -378,8 +378,8 @@ class _Point extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                // 34 方形 + G20 = 接近圆形的圆角板，与设置页圆形图标座同族。
-                borderRadius: BorderRadius.circular(kCardRadius),
+                // 34×34 说明图标座属装饰小件：10 圆角。
+                borderRadius: BorderRadius.circular(kDecorRadius),
                 border: Border.fromBorderSide(
                   BorderSide(
                     color: AppTheme.outline,

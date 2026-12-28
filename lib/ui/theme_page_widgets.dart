@@ -39,8 +39,9 @@ class _ModePreviewCard extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.all(3),
                   decoration: BoxDecoration(
-                    // 外框 G20，内屏半径为「外 − 内缩 3」= 17，两弧同心。
-                    borderRadius: BorderRadius.circular(kCardRadius),
+                    // 预览块属装饰小件：圆角走 kDecorRadius(10)；
+                    // 内屏按「外 − 3」= 7 保持同心，不再用 G20 同心公式。
+                    borderRadius: BorderRadius.circular(kDecorRadius),
                     border: Border.fromBorderSide(
                       BorderSide(
                         color: selected
@@ -52,7 +53,7 @@ class _ModePreviewCard extends StatelessWidget {
                     ),
                   ),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(concentricRadius(3)),
+                    borderRadius: BorderRadius.circular(kDecorRadius - 3),
                     child: surface(),
                   ),
                 ),
@@ -601,7 +602,8 @@ class _WallpaperOption extends StatelessWidget {
                             ? scheme.surfaceContainerHigh
                             : scheme.primaryContainer.withValues(alpha: 0.35))
                       : scheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(kCardRadius),
+                  // 壁纸预览块属装饰小件：10 圆角，描边仍压内侧。
+                  borderRadius: BorderRadius.circular(kDecorRadius),
                   border: Border.fromBorderSide(
                     BorderSide(
                       color: selected
@@ -696,8 +698,8 @@ class _CurrentThemeRow extends StatelessWidget {
             height: 42,
             decoration: BoxDecoration(
               color: s.primaryContainer,
-              // 卡内图标座：同心内圆角（内缩 14）。
-              borderRadius: BorderRadius.circular(concentricRadius(14)),
+              // 42 图标座属装饰小件：独立一档 10，不再吃同心公式。
+              borderRadius: BorderRadius.circular(kDecorRadius),
             ),
             alignment: Alignment.center,
             child: Icon(Icons.palette_outlined, size: 23, color: s.primary),
@@ -848,7 +850,8 @@ class _SavedThemeRow extends StatelessWidget {
               padding: const EdgeInsets.all(7),
               decoration: BoxDecoration(
                 color: s.primaryContainer.withValues(alpha: 0.75),
-                borderRadius: BorderRadius.circular(concentricRadius(13)),
+                // 42 图标座属装饰小件：10 圆角。
+                borderRadius: BorderRadius.circular(kDecorRadius),
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,

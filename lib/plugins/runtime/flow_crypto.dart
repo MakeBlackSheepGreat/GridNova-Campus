@@ -8,7 +8,7 @@ import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
 
-import 'plugin_manifest.dart';
+import '../contracts/plugin_manifest.dart';
 
 class RsaPublicKeySpec {
   RsaPublicKeySpec({required this.modulus, required this.exponent});

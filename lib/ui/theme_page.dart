@@ -284,15 +284,13 @@ class _ThemeBodyState extends State<_ThemeBody> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      // 卡内色块：同心内圆角（卡内缩 16），描边压内侧。
+                      // 30×30 种子色块属装饰小件：独立一档 10，描边压内侧。
                       Container(
                         width: 30,
                         height: 30,
                         decoration: BoxDecoration(
                           color: _seed,
-                          borderRadius: BorderRadius.circular(
-                            concentricRadius(16),
-                          ),
+                          borderRadius: BorderRadius.circular(kDecorRadius),
                           border: Border.fromBorderSide(
                             BorderSide(
                               color: AppTheme.outline,

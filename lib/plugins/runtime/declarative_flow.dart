@@ -24,7 +24,7 @@ import 'generic_page_scan.dart';
 import 'generic_tables.dart';
 import 'host_broker.dart';
 import 'pdf_text.dart';
-import 'plugin_manifest.dart';
+import '../contracts/plugin_manifest.dart';
 import 'random_string.dart';
 import 'row_metrics.dart';
 import 'table_grid.dart';

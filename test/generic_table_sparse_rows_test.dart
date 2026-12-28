@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gridnova_campus/data/models.dart' show parseDouble, stableId;
 import 'package:gridnova_campus/fetch/parsers.dart' as parsers;
 import 'package:gridnova_campus/plugins/runtime/generic_tables.dart';
-import 'package:gridnova_campus/plugins/runtime/plugin_manifest.dart';
+import 'package:gridnova_campus/plugins/contracts/plugin_manifest.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 

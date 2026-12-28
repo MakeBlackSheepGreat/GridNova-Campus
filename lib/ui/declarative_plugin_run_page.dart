@@ -14,7 +14,7 @@ import '../plugins/runtime/external_plugin.dart';
 import '../plugins/runtime/host_broker.dart';
 import '../plugins/runtime/io_session_network_transport.dart';
 import '../plugins/runtime/plugin_consent.dart';
-import '../plugins/runtime/plugin_manifest.dart';
+import '../plugins/contracts/plugin_manifest.dart';
 import '../plugins/runtime/plugin_storage.dart';
 import 'plugin_manager_page.dart';
 import 'state/app_state.dart';

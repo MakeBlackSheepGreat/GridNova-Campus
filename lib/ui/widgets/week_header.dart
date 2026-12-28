@@ -221,11 +221,13 @@ class _WeekHeaderState extends State<WeekHeader> {
                             },
                             child: Center(
                               child: Container(
-                                // 硬宽 chip：宽度按 docs/layout-rules.md 定为 34，
+                                // 硬宽 chip：38×40（两位数的周次在 12px 字号下
+                                // 左右各留 ≥12）。圆角走装饰档 kDecorRadius(10)——
+                                // 40 高配 G20 竖向半径等于半高，会渲染成药丸。
                                 // 文字用 withNoTextScaling（见下方），否则全局字号
                                 // 调到 130% 时数字会撑破这个写死的框。
-                                width: 34,
-                                height: 32,
+                                width: 38,
+                                height: kChipHeight,
                                 alignment: Alignment.center,
                                 decoration: BoxDecoration(
                                   color: selected
@@ -236,7 +238,7 @@ class _WeekHeaderState extends State<WeekHeader> {
                                               )
                                             : Colors.transparent),
                                   borderRadius: BorderRadius.circular(
-                                    kCardRadius,
+                                    kDecorRadius,
                                   ),
                                   border: current && !selected
                                       ? Border.all(
@@ -277,7 +279,7 @@ class _WeekHeaderState extends State<WeekHeader> {
                                       Container(
                                         width: 3,
                                         height: 3,
-                                        margin: const EdgeInsets.only(top: 1),
+                                        margin: const EdgeInsets.only(top: 2),
                                         decoration: BoxDecoration(
                                           color: selected
                                               ? scheme.onPrimary
@@ -304,13 +306,16 @@ class _WeekHeaderState extends State<WeekHeader> {
                     child: TextButton(
                       onPressed: widget.onToday,
                       style: TextButton.styleFrom(
-                        minimumSize: const Size(48, 32),
+                        // 与周次 chip 同高：同一行里两种高度会看着「上下不齐」。
+                        minimumSize: const Size(56, kChipHeight),
                         tapTargetSize: MaterialTapTargetSize.padded,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        // 左右 12 的视觉空隙（按钮自带最小内边距，不再叠加）。
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
                         backgroundColor: AppTheme.accent.withValues(alpha: 0.1),
                         foregroundColor: AppTheme.accent,
+                        // 与周次 chip 同档：小件一律 kDecorRadius(10)。
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(kCardRadius),
+                          borderRadius: BorderRadius.circular(kDecorRadius),
                         ),
                       ),
                       child: MediaQuery.withNoTextScaling(

@@ -1,7 +1,6 @@
 part of 'glass_page.dart';
 
-/// 玻璃效果预览，收进同款 G20 卡片内（内层用 concentricRadius(8) 与外角同心），
-/// 避免它单独在渐变底上「浮着」。
+/// 玻璃效果预览：外层是 G20 卡片，内层预览块属于装饰小件，走 kDecorRadius。
 ///
 /// 背景用**柔和光斑 + 网格**，不是硬边圆点：
 ///
@@ -17,7 +16,7 @@ class _GlassPreview extends StatelessWidget {
       padding: const EdgeInsets.all(8),
       children: [
         ClipRRect(
-          borderRadius: BorderRadius.circular(concentricRadius(8)),
+          borderRadius: BorderRadius.circular(kDecorRadius),
           child: SizedBox(
             height: 104,
             child: Stack(
@@ -29,16 +28,18 @@ class _GlassPreview extends StatelessWidget {
                   ),
                   child: CustomPaint(painter: _PreviewBgPainter()),
                 ),
+                // 内屏相对外框内缩 3，圆角取 kDecorRadius - 3 让内外弧线平行，
+                // 否则 3px 环宽下两条弧不平行，放大看就是一圈毛边。
                 Positioned(
-                  left: 16,
-                  right: 16,
-                  top: 16,
-                  bottom: 16,
+                  left: 3,
+                  right: 3,
+                  top: 3,
+                  bottom: 3,
                   child: GlassContainer(
                     enabled: true,
                     blur: state.glassBlur,
                     opacity: state.glassOpacity,
-                    borderRadius: BorderRadius.circular(concentricRadius(8)),
+                    borderRadius: BorderRadius.circular(kDecorRadius - 3),
                     child: Center(
                       child: Text(
                         '玻璃预览',

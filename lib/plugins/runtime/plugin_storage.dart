@@ -5,7 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'plugin_manifest.dart';
+import '../contracts/plugin_manifest.dart';
 
 const int kPluginStorageMaxBytes = 256 * 1024;
 const int kPluginStorageMaxKeys = 128;

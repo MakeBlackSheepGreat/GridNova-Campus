@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gridnova_campus/plugins/app_plugins.dart';
 import 'package:gridnova_campus/plugins/plugin_kernel.dart';
-import 'package:gridnova_campus/plugins/runtime/plugin_manifest.dart';
+import 'package:gridnova_campus/plugins/contracts/plugin_manifest.dart';
 
 void main() {
   test('生产内置插件树每个模块与子特性都明确声明功能类型和所属分类', () {

@@ -10,7 +10,7 @@ import 'package:html/parser.dart' as html_parser;
 
 import '../../data/models.dart' show WeekCodec, parseDouble, stableId;
 import '../../fetch/parsers.dart' show normalizeText, parseSlots, parseWeeks;
-import 'plugin_manifest.dart';
+import '../contracts/plugin_manifest.dart';
 
 const int kGenericTableMaxHtmlBytes = 8 * 1024 * 1024;
 const int kGenericTableMaxTables = 64;

@@ -1,7 +1,7 @@
 # ADR-002：外部插件清单与执行协议 v1
 
 - 状态：已接受（P1 冻结，2026-12-22）
-- 权威实现：`lib/plugins/runtime/plugin_manifest.dart`、`declarative_flow.dart`、`declarative_views.dart`、`external_plugin.dart`
+- 权威实现：`lib/plugins/contracts/plugin_manifest.dart`、`declarative_flow.dart`、`declarative_views.dart`、`external_plugin.dart`
 - 相关：[ADR-001](0001-external-plugin-runtime.md)、[威胁模型](../security/threat-model.md)
 
 本文冻结的是外部市场插件的 wire format v1。发布后 id、字段含义和已有操作码语义保持兼容；新增字段、枚举或操作码必须提升 schemaVersion 或引入宿主可协商的协议版本，并按迁移测试处理。v1 JSON 接受严格字段集，未知字段直接报错，防止笔误被静默忽略。

@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gridnova_campus/plugins/sdk/plugin_cli.dart';
+import 'package:gridnova_campus/plugins/runtime/plugin_package_bridge.dart';
 import 'package:gridnova_campus/plugins/sdk/plugin_package.dart';
 import 'package:gridnova_campus/plugins/sdk/plugin_signing.dart';
 import 'package:gridnova_campus/plugins/sdk/plugin_source.dart';

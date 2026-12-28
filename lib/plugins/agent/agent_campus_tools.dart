@@ -9,7 +9,7 @@ import 'dart:io';
 
 import '../../ui/state/app_state.dart';
 import '../runtime/host_broker.dart';
-import '../runtime/plugin_manifest.dart';
+import '../contracts/plugin_manifest.dart';
 import '../runtime/plugin_storage.dart';
 import 'agent_actions.dart';
 import 'agent_types.dart';

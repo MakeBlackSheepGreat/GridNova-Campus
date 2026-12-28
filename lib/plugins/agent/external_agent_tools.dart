@@ -3,7 +3,7 @@ library;
 
 import '../runtime/external_plugin.dart';
 import '../runtime/host_broker.dart';
-import '../runtime/plugin_manifest.dart';
+import '../contracts/plugin_manifest.dart';
 import 'agent_types.dart';
 
 typedef ExternalToolBrokerFactory = HostBroker Function();

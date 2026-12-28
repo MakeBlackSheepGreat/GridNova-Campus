@@ -351,6 +351,8 @@ class _SessionEditSheetState extends State<_SessionEditSheet> {
                   SheetChip(
                     label: _dayNames[d - 1],
                     selected: _weekday == d,
+                    // 两个汉字 → 50 宽，左右各留 12 以上。
+                    width: 50,
                     onTap: () => setState(() => _weekday = d),
                   ),
               ],

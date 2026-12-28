@@ -62,6 +62,8 @@
 | --- | --- |
 | 圆角唯一档 | `lib/ui/theme.dart` 的 `const double kRadius = 20`；`theme_page_kit.dart` 的 `kCardRadius = kRadius`。组件主题（card / input / filled / outlined / chip / dialog / bottomSheet / snackBar）全部引用它 |
 | 内外同心 | `concentricRadius(inset) = max(6, 20 − inset)`：嵌在 G20 容器内、距外沿 `inset` 的子块用它，保证两条弧线平行；下限 6 避免内缩很大时退化成方角 |
+| 小件档 | `kSmallRadius = 10`（`kDecorRadius` 为别名）：chip、图标座、色卡、预览块、缩略图这类 28～48 的装饰件用它。40 高配 G20 竖向半径正好等于半高、渲染成药丸，与卡片圆角对不上；小件档既不是药丸也不像方角。装饰件内部再内缩用 `decorConcentricRadius(inset) = max(3, 10 − inset)` |
+| chip 高度 | `kChipHeight = 40`：36 高在小字宽 chip 上显得局促，40 与常见触摸目标一致；chip 文字左右 ≥12、上下 ≥8，chip 之间水平/换行间距 ≥8。所有自建 chip 走 `ThemePageSelectChip` 或 `SheetChip`，不要再用 `ChoiceChip`/`ActionChip`（M3 会用 `ChipThemeData.shape` 兜底成胶囊） |
 | 无锯齿 | 禁止「`ClipRRect` + 同层 `BoxDecoration` 圆角不同值」的双层裁剪；1px 描边统一 `strokeAlign: BorderSide.strokeAlignInside`（避免半像素落在圆角弧上）；小尺寸图标座改单层 `DecoratedBox` 绘制，直径 ≤44 的正方形改为 `BoxShape.circle` |
 | 等距与居中 | 行内边距一律 `EdgeInsets.symmetric`；单行文字行 `Row(crossAxisAlignment: center)` + `mainAxisSize.min`；带图标行图标座固定 40×40 居中，文字列 `mainAxisAlignment: center` |
 

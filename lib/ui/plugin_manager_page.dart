@@ -8,7 +8,7 @@ import '../plugins/marketplace/plugin_marketplace.dart';
 import '../plugins/marketplace/plugin_store_service.dart';
 import '../plugins/plugin_kernel.dart';
 import '../plugins/runtime/external_plugin.dart';
-import '../plugins/runtime/plugin_manifest.dart';
+import '../plugins/contracts/plugin_manifest.dart';
 import 'declarative_plugin_run_page.dart';
 import 'external_plugin_page.dart';
 import 'state/app_state.dart';

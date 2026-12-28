@@ -253,8 +253,8 @@ class _PluginCaptchaDialogState extends State<PluginCaptchaDialog> {
               height: 78,
               decoration: BoxDecoration(
                 color: Colors.white,
-                // 弹窗内容内距 24：内层块按同心公式取 4，描边贴内避免半像素。
-                borderRadius: BorderRadius.circular(concentricRadius(24)),
+                // 图片底板属装饰件，统一 kDecorRadius；描边贴内避免半像素。
+                borderRadius: BorderRadius.circular(kDecorRadius),
                 border: Border.all(
                   color: AppTheme.outline,
                   strokeAlign: BorderSide.strokeAlignInside,

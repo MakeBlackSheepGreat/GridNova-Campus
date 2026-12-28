@@ -22,6 +22,12 @@ part 'theme_transitions.dart';
 /// `concentricRadius(inset)`（见 `widgets/theme_page_kit.dart`）保持同心。
 const double kRadius = 20;
 
+/// 小件档圆角：chip、图标座、色卡、缩略图这类 28～48 的装饰件。
+///
+/// 它们用 G20 在 40 高上会被压成药丸，用同心公式又只剩 6～7 显得硬，
+/// 所以单独一档 10。`widgets/theme_page_kit.dart` 里的 `kDecorRadius` 是它的别名。
+const double kSmallRadius = 10;
+
 /// Material Design 3 主题色板。
 ///
 /// 按 MD3 规范，从一颗种子色（seed）推导出一整套角色色：
@@ -424,7 +430,8 @@ class AppTheme {
         side: BorderSide(color: scheme.outline),
         labelStyle: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(kRadius),
+          // chip 属小件档：G20 在 40 高上会被压成药丸。
+          borderRadius: BorderRadius.circular(kSmallRadius),
         ),
       ),
       listTileTheme: ListTileThemeData(

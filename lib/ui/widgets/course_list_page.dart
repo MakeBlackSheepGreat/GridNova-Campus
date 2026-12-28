@@ -184,8 +184,8 @@ class _SkeletonRow extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: scheme.onSurfaceVariant.withValues(alpha: 0.14),
-            // 10px 高的占位条走胶囊，G20 在这个高度等于整条圆掉。
-            borderRadius: BorderRadius.circular(999),
+            // 装饰件档：10px 高 + 10 半径，正好是胶囊形，不刺眼也不方。
+            borderRadius: BorderRadius.circular(kDecorRadius),
           ),
         ),
       ),

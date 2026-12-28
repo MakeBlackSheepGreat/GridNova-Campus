@@ -6,7 +6,7 @@ import 'package:gridnova_campus/fetch/parsers.dart' as parsers;
 import 'package:gridnova_campus/plugins/runtime/external_plugin.dart';
 import 'package:gridnova_campus/plugins/runtime/generic_tables.dart';
 import 'package:gridnova_campus/plugins/runtime/host_broker.dart';
-import 'package:gridnova_campus/plugins/runtime/plugin_manifest.dart';
+import 'package:gridnova_campus/plugins/contracts/plugin_manifest.dart';
 import 'package:html/parser.dart' as html_parser;
 
 class _NoTransport implements NetworkTransport {

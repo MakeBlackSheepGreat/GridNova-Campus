@@ -35,6 +35,25 @@ double concentricRadius(double inset) {
   return value < 6 ? 6 : value;
 }
 
+/// 装饰性小件（图标座、色卡、预览块、缩略图、chip）的独立圆角。
+///
+/// 这些小件尺寸只有 28～48，用 G20 会被压成胶囊、用同心公式又算出 6～7
+/// 显得很硬，所以单独一档 10：既不是胶囊，也不至于像方角。
+/// 值定义在 `lib/ui/theme.dart` 的 `kSmallRadius`（主题层不能反向依赖本文件）。
+const double kDecorRadius = kSmallRadius;
+
+/// 选择器 chip 的标准高度。
+///
+/// 36 高配 G20 会被引擎压成胶囊（半径 ≥ 半高），看起来跟卡片圆角对不上；
+/// 40 高时半径正好等于半高，视觉上是「圆角方块」，与卡片同族。
+const double kChipHeight = 40;
+
+/// 装饰档内部的同心圆角：装饰件里再嵌一层、距外沿 [inset] 时用它。
+double decorConcentricRadius(double inset) {
+  final value = kDecorRadius - inset;
+  return value < 3 ? 3 : value;
+}
+
 /// 卡片内行项的统一内边距。
 const EdgeInsets kTilePadding = EdgeInsets.symmetric(
   horizontal: 16,
@@ -249,6 +268,70 @@ class ThemePageListView extends StatelessWidget {
       padding: padding,
       physics: physics,
       children: children,
+    );
+  }
+}
+
+/// 选择器 chip（分段项、更新源、时长等）：高 [kChipHeight]、圆角 [kDecorRadius]、
+/// 文字严格双轴居中，左右 14 / 上下 8 的视觉留白。
+///
+/// 之前动效/检查更新/通知三页各写了一份 `_selectChip`，参数一致而内距各有微差；
+/// 这里收成一份，后续新增选择器直接复用，不要再复制。
+class ThemePageSelectChip extends StatelessWidget {
+  const ThemePageSelectChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return GestureDetector(
+      onTap: onTap,
+      child: SizedBox(
+        height: kChipHeight,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: selected ? scheme.primary : scheme.surfaceContainer,
+            // chip 与图标座/色卡同属小件：G20 在 40 高上会被压成药丸，这里落 10。
+            borderRadius: BorderRadius.circular(kDecorRadius),
+            border: Border.fromBorderSide(
+              BorderSide(
+                color: selected ? scheme.primary : scheme.outline,
+                strokeAlign: BorderSide.strokeAlignInside,
+              ),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            // widthFactor/heightFactor 1 是关键：Wrap 给子项的约束是「0..最大宽度」，
+            // 普通 Center 会把自身撑满整行，4 个 chip 就会变成 4 条通栏按钮。
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: MediaQuery.withNoTextScaling(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.2,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    color: selected
+                        ? scheme.onPrimary
+                        : scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -9,7 +9,7 @@ import 'package:gridnova_campus/plugins/marketplace/plugin_marketplace.dart';
 import 'package:gridnova_campus/plugins/marketplace/plugin_store_service.dart';
 import 'package:gridnova_campus/plugins/runtime/external_plugin.dart';
 import 'package:gridnova_campus/plugins/runtime/host_broker.dart';
-import 'package:gridnova_campus/plugins/runtime/plugin_manifest.dart';
+import 'package:gridnova_campus/plugins/contracts/plugin_manifest.dart';
 import 'package:gridnova_campus/plugins/runtime/plugin_session_store.dart';
 import 'package:gridnova_campus/ui/state/app_state.dart';
 

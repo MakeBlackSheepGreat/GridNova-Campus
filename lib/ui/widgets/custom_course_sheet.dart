@@ -155,13 +155,15 @@ class _CustomCourseSheetState extends State<_CustomCourseSheet> {
             _Label('星期'),
             const SizedBox(height: 8),
             Wrap(
-              spacing: 7,
-              runSpacing: 7,
+              spacing: 8,
+              runSpacing: 8,
               children: [
                 for (var d = 1; d <= 7; d++)
                   SheetChip(
                     label: const ['一', '二', '三', '四', '五', '六', '日'][d - 1],
                     selected: _weekday == d,
+                    // 两个汉字 → 50 宽，左右各留 12 以上。
+                    width: 50,
                     onTap: () => setState(() => _weekday = d),
                   ),
               ],
@@ -302,11 +304,17 @@ class _SlotRangePicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Wrap(
-      spacing: 6,
-      runSpacing: 6,
+      // chip 与 chip 之间水平、换行都至少 8 的空隙。
+      spacing: 8,
+      runSpacing: 8,
       children: [
         for (var i = 1; i <= slotCount; i++)
-          GestureDetector(
+          // 统一走 SheetChip（44×40、G20、文字 Center）：点按逻辑直接挂在
+          // chip 上，不再套一层 GestureDetector——两层都在，内层会抢走手势。
+          SheetChip(
+            label: '$i',
+            selected: i >= start && i <= end,
+            width: 44,
             onTap: () {
               HapticFeedback.selectionClick();
               // 点在已选范围内：重设起点；点在范围外：扩展范围
@@ -322,35 +330,6 @@ class _SlotRangePicker extends StatelessWidget {
                 onChanged(i, i);
               }
             },
-            child: Container(
-              width: 38,
-              height: 36,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: i >= start && i <= end
-                    ? AppTheme.accent
-                    : AppTheme.surface,
-                borderRadius: BorderRadius.circular(kCardRadius),
-                border: Border.all(
-                  color: i >= start && i <= end
-                      ? AppTheme.accent
-                      : AppTheme.outline,
-                ),
-              ),
-              child: Text(
-                '$i',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: i >= start && i <= end
-                      ? FontWeight.w700
-                      : FontWeight.w400,
-                  color: i >= start && i <= end
-                      ? Theme.of(context).colorScheme.onPrimary
-                      : AppTheme.textSecondary,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ),
           ),
       ],
     );
@@ -372,44 +351,19 @@ class _WeekPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Wrap(
-      spacing: 5,
-      runSpacing: 5,
+      spacing: 8,
+      runSpacing: 8,
       children: [
         for (var w = 1; w <= totalWeeks; w++)
-          GestureDetector(
+          // 40×40：两位数的周次（如 24）在 12.5px 字号下两侧仍有 12 空隙。
+          SheetChip(
+            label: '$w',
+            selected: selected.contains(w),
+            width: 40,
             onTap: () {
               HapticFeedback.selectionClick();
               onToggle(w);
             },
-            child: Container(
-              width: 34,
-              height: 32,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: selected.contains(w)
-                    ? AppTheme.accent
-                    : AppTheme.surface,
-                borderRadius: BorderRadius.circular(kCardRadius),
-                border: Border.all(
-                  color: selected.contains(w)
-                      ? AppTheme.accent
-                      : AppTheme.outline,
-                ),
-              ),
-              child: Text(
-                '$w',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: selected.contains(w)
-                      ? FontWeight.w700
-                      : FontWeight.w400,
-                  color: selected.contains(w)
-                      ? Theme.of(context).colorScheme.onPrimary
-                      : AppTheme.textTertiary,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ),
           ),
       ],
     );

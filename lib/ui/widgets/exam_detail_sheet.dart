@@ -10,6 +10,7 @@ import '../../data/models.dart';
 import '../theme.dart';
 import 'glass.dart';
 import 'sheet_chrome.dart';
+import 'theme_page_kit.dart';
 
 /// 打开考试详情弹窗。
 Future<void> showExamDetail(
@@ -47,19 +48,20 @@ class ExamDetailSheet extends StatelessWidget {
             const SheetHandle(),
             const SizedBox(height: 18),
 
-            // 标题行：考试角标 + 课程名
+            // 标题行：考试角标 + 课程名（单行，按中线对齐）
             Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 2,
+                    horizontal: 10,
+                    vertical: 4,
                   ),
+                  alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: AppTheme.warning.withValues(alpha: 0.16),
-                    // 单行角标走胶囊（例外项）。
-                    borderRadius: BorderRadius.circular(999),
+                    // 装饰小件：kDecorRadius(10)。
+                    borderRadius: BorderRadius.circular(kDecorRadius),
                     border: Border.all(
                       color: AppTheme.warning.withValues(alpha: 0.45),
                     ),

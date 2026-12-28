@@ -2,7 +2,7 @@
 
 ## 范围
 
-- 清单校验：`lib/plugins/runtime/plugin_manifest.dart`。
+- 清单校验：`lib/plugins/contracts/plugin_manifest.dart`。
 - 任务状态与登记表：`lib/plugins/runtime/plugin_background_tasks.dart`。
 - 调度器档位路由与退避：`lib/plugins/runtime/plugin_background_scheduler.dart`。
 - 测试：`test/plugin_background_routing_test.dart`、`test/plugin_background_scheduler_test.dart`、`test/plugin_background_tasks_test.dart`。

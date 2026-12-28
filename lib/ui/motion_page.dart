@@ -117,13 +117,11 @@ class _MotionBody extends StatelessWidget {
                       runSpacing: 8,
                       children: [
                         for (final option in _transitionOptions)
-                          ChoiceChip(
-                            label: Text(
-                              option.label,
-                              style: const TextStyle(fontSize: 12),
-                            ),
+                          _selectChip(
+                            context,
+                            label: option.label,
                             selected: s.pageTransition == option.key,
-                            onSelected: (_) => upd(pageTransition: option.key),
+                            onTap: () => upd(pageTransition: option.key),
                           ),
                       ],
                     ),

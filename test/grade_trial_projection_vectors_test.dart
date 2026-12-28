@@ -8,7 +8,7 @@ import 'package:gridnova_campus/data/vault.dart';
 import 'package:gridnova_campus/plugins/runtime/external_plugin.dart';
 import 'package:gridnova_campus/plugins/runtime/host_broker.dart';
 import 'package:gridnova_campus/plugins/runtime/plugin_data_snapshot.dart';
-import 'package:gridnova_campus/plugins/runtime/plugin_manifest.dart';
+import 'package:gridnova_campus/plugins/contracts/plugin_manifest.dart';
 import 'package:gridnova_campus/ui/state/app_state.dart';
 
 /// 绩点试算的数据面：快照 `simGpa`/`simCredits` 必须能还原 v5.1.1

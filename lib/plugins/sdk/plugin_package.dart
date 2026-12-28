@@ -1,4 +1,7 @@
-/// 外部声明式插件 SDK：规范化、确定性打包、解析与验证。
+/// 外部声明式插件 SDK：规范化、确定性打包与制品解析/校验。
+///
+/// 本库只依赖 contracts，不引用运行时对象：声明式 flows/views 的深度校验
+/// 由宿主侧装载器扩展 `PluginPackageBridge` 在安装、启用与运行时路径上完成。
 library;
 
 import 'dart:convert';
@@ -7,9 +10,8 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' as crypto;
 
-import '../runtime/external_plugin.dart';
-import '../runtime/host_version.dart';
-import '../runtime/plugin_manifest.dart';
+import '../contracts/host_version.dart';
+import '../contracts/plugin_manifest.dart';
 
 const String kPluginArtifactFormat = 'gridnova.plugin';
 const int kPluginArtifactVersion = 1;
@@ -139,14 +141,16 @@ class PluginPackage {
     );
   }
 
+  /// 打包期只做规范化、文件集合、清单与宿主兼容校验；声明式 flows/views
+  /// 的深度校验不在这里，由宿主装载器（`PluginPackageBridge`）负责。
   static PluginPackage _buildPackage({
     required Map<String, String> sources,
     required String hostVersion,
   }) {
     final canonicalSources = Map<String, String>.unmodifiable(sources);
-    final ExternalPlugin plugin;
+    final ExternalPluginManifest manifest;
     try {
-      final manifest = ExternalPluginManifest.parse(
+      manifest = ExternalPluginManifest.parse(
         _decodeObject(canonicalSources['manifest.json']!, 'manifest.json'),
       );
       final expected = <String>{
@@ -161,12 +165,12 @@ class PluginPackage {
           '包内文件须恰好为 manifest 与两个入口',
         );
       }
-      plugin = ExternalPlugin.fromJson(
-        manifestSource: canonicalSources['manifest.json']!,
-        flowsSource: canonicalSources[manifest.flowsEntry]!,
-        viewsSource: canonicalSources[manifest.viewsEntry]!,
-        hostVersion: hostVersion,
-      );
+      if (!manifest.supportsHost(hostVersion)) {
+        throw PluginFailure(
+          'MANIFEST_HOST_INCOMPATIBLE',
+          '插件要求宿主 ${manifest.hostRange}，当前 $hostVersion',
+        );
+      }
     } on PluginFailure catch (failure) {
       throw PluginSdkException(failure.code, failure.message);
     }
@@ -184,9 +188,9 @@ class PluginPackage {
       ),
     );
     return PluginPackage._(
-      pluginId: plugin.manifest.id,
-      version: plugin.manifest.version,
-      hostRange: plugin.manifest.hostRange,
+      pluginId: manifest.id,
+      version: manifest.version,
+      hostRange: manifest.hostRange,
       files: canonicalSources,
       digest: digest,
     );
@@ -285,23 +289,6 @@ class PluginPackage {
       );
     }
     return package;
-  }
-
-  /// 解析为宿主运行时对象并按目标宿主版本重新校验。
-  ExternalPlugin toExternalPlugin({String hostVersion = kHostProtocolVersion}) {
-    try {
-      final manifest = ExternalPluginManifest.parse(
-        _decodeObject(files['manifest.json']!, 'manifest.json'),
-      );
-      return ExternalPlugin.fromJson(
-        manifestSource: files['manifest.json']!,
-        flowsSource: files[manifest.flowsEntry]!,
-        viewsSource: files[manifest.viewsEntry]!,
-        hostVersion: hostVersion,
-      );
-    } on PluginFailure catch (failure) {
-      throw PluginSdkException(failure.code, failure.message);
-    }
   }
 
   String toJson() => canonicalJson({

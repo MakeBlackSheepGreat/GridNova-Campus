@@ -420,12 +420,13 @@ class ExamBlock extends StatelessWidget {
                       Center(
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 3,
-                            vertical: 1,
+                            horizontal: 5,
+                            vertical: 2,
                           ),
+                          alignment: Alignment.center,
                           decoration: BoxDecoration(
                             color: colors.border,
-                            borderRadius: BorderRadius.circular(3),
+                            borderRadius: BorderRadius.circular(kDecorRadius),
                           ),
                           child: const Text(
                             '考试',

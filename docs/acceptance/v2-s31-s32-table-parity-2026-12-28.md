@@ -5,7 +5,7 @@
 ## 范围
 
 - 只读对照 `git show v5.1.1:lib/fetch/generic_parser.dart` 与宿主 `lib/plugins/runtime/generic_tables.dart`、flow 注册和解析代码。
-- 未修改矩阵、计划、TLS、S-10/S-20、`lib/plugins/runtime/host_version.dart`、Kimi `.90` 前端、`catalog`、`output` 或抓取资料。
+- 未修改矩阵、计划、TLS、S-10/S-20、`lib/plugins/contracts/host_version.dart`、Kimi `.90` 前端、`catalog`、`output` 或抓取资料。
 - 未联网、未使用真实账号、未读取个人数据；插件侧只检查了仓库内 `.90` 制品的 flow 声明。
 
 ## 结论

@@ -8,7 +8,7 @@ library;
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 
-import 'plugin_manifest.dart';
+import '../contracts/plugin_manifest.dart';
 
 const int kTableGridMaxHtmlBytes = 8 * 1024 * 1024;
 const int kTableGridMaxTables = 64;

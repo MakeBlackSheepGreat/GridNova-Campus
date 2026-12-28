@@ -5,6 +5,7 @@ import 'package:gridnova_campus/data/repository.dart';
 import 'package:gridnova_campus/data/vault.dart';
 import 'package:gridnova_campus/ui/settings_page.dart';
 import 'package:gridnova_campus/ui/widgets/glass.dart';
+import 'package:gridnova_campus/ui/widgets/theme_page_kit.dart';
 import 'package:gridnova_campus/ui/widgets/week_header.dart';
 import 'package:gridnova_campus/ui/session_edit_sheet.dart';
 import 'package:gridnova_campus/ui/state/app_state.dart';
@@ -189,9 +190,12 @@ void main() {
     final face = find
         .ancestor(of: find.text('16'), matching: find.byType(Container))
         .first;
-    // 周次数字 chip 宽度按 docs/layout-rules.md 写死 34（2026-12-28 全站 UI
-    // 对齐批次由 36 收到 34，配合 withNoTextScaling 保证不随全局字号撑破）。
-    expect(tester.getSize(face), const Size(34, 32));
+    // 周次数字 chip 高度统一走 kChipHeight（G20 在 40 高时半径正好等于半高，
+    // 圆角不会被引擎压成胶囊）；宽度保持紧凑，配合 withNoTextScaling 保证
+    // 不随全局字号撑破。
+    final faceSize = tester.getSize(face);
+    expect(faceSize.height, kChipHeight);
+    expect(faceSize.width, inInclusiveRange(34, 40));
     await tester.tap(find.text('15'));
     await tester.pumpAndSettle();
     final today = find.widgetWithText(TextButton, '本周');

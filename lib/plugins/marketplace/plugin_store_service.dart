@@ -14,8 +14,11 @@ import 'package:flutter/foundation.dart' show ValueNotifier;
 
 import '../../school/school_profile.dart';
 import '../runtime/external_plugin.dart';
-import '../runtime/host_version.dart';
+import '../contracts/host_version.dart';
+import '../contracts/plugin_manifest.dart';
 import '../runtime/plugin_consent.dart';
+import '../runtime/plugin_install_port.dart';
+import '../runtime/plugin_package_bridge.dart';
 import '../sdk/plugin_bundle.dart';
 import '../sdk/plugin_package.dart';
 import '../sdk/plugin_signing.dart';
@@ -246,7 +249,7 @@ class PluginCatalogEntry {
 }
 
 /// 生产可用的安装/管理入口；一个实例串行处理市场写入并持久化发布者信任。
-class PluginStoreService {
+class PluginStoreService implements InstalledPluginCatalog {
   PluginStoreService({
     required this.rootDirectory,
     this.pluginStateDirectory,
@@ -274,6 +277,7 @@ class PluginStoreService {
   final Set<String> _trusted = <String>{};
 
   /// 安装/更新/启停/回滚/卸载后递增，供宿主导航与设置入口即时刷新。
+  @override
   final ValueNotifier<int> revision = ValueNotifier<int>(0);
   PluginMarketplace? _marketplace;
   Future<void>? _ready;
@@ -352,6 +356,7 @@ class PluginStoreService {
   Future<bool> isTrustedPublisher(String keyId) =>
       _serial(() async => _trusted.contains(keyId));
 
+  @override
   Future<List<InstalledPlugin>> listInstalled() =>
       _serial(() async => _marketplace!.list());
 
@@ -410,10 +415,25 @@ class PluginStoreService {
     revision.value++;
   }
 
+  /// 调度器端口：页面/同步动作是否已有有效运行授权，转发给同意存储。
+  @override
+  Future<bool> hasRuntimeAuthorization({
+    required String pluginId,
+    String? publisherKeyId,
+    String? source,
+    required Iterable<PermissionRequest> permissions,
+  }) => consentStore.hasRuntimeAuthorization(
+    pluginId: pluginId,
+    publisherKeyId: publisherKeyId,
+    source: source,
+    permissions: permissions,
+  );
+
   Future<ExternalPlugin> loadActive(String pluginId) =>
       _serial(() async => _marketplace!.loadActive(pluginId));
 
   /// 读取已安装插件的清单元数据（包含停用插件），供管理页展示名称与子功能。
+  @override
   Future<ExternalPlugin> describeInstalled(String pluginId) =>
       _serial(() async => _marketplace!.describeActive(pluginId));
 

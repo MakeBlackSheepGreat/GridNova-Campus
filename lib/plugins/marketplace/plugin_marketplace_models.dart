@@ -8,7 +8,7 @@ class MarketException implements Exception {
   String toString() => 'MarketException($code): $message';
 }
 
-class InstalledPlugin {
+class InstalledPlugin implements InstalledPluginRef {
   const InstalledPlugin({
     required this.pluginId,
     required this.activeVersion,
@@ -17,8 +17,10 @@ class InstalledPlugin {
     required this.previousVersion,
     required this.source,
   });
+  @override
   final String pluginId;
   final String activeVersion;
+  @override
   final bool enabled;
   final List<String> versions;
   final String? previousVersion;

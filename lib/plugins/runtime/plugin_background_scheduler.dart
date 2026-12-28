@@ -6,12 +6,11 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
-import '../marketplace/plugin_store_service.dart';
-import '../marketplace/plugin_marketplace.dart';
 import 'external_plugin.dart';
 import 'host_broker.dart';
 import 'plugin_background_tasks.dart';
-import 'plugin_manifest.dart';
+import '../contracts/plugin_manifest.dart';
+import 'plugin_install_port.dart';
 import 'plugin_storage.dart';
 
 /// 后台同步档位：`light` 走轻量流程，`full` 走全量流程。
@@ -106,7 +105,7 @@ class PluginBackgroundScheduler {
            taskRegistry ??
            PluginBackgroundTaskRegistry(dataDirProvider: dataDirProvider);
 
-  final PluginStoreService? Function() storeProvider;
+  final InstalledPluginCatalog? Function() storeProvider;
   final NetworkTransport transport;
   final Directory? Function() dataDirProvider;
   final Duration tickInterval;
@@ -140,7 +139,7 @@ class PluginBackgroundScheduler {
   bool _ticking = false;
   int _lifecycle = 0;
   PluginStorage? _memoryFallback;
-  PluginStoreService? _watchedStore;
+  InstalledPluginCatalog? _watchedStore;
   void Function()? _revisionListener;
 
   bool get running => _timer != null;
@@ -211,10 +210,11 @@ class PluginBackgroundScheduler {
   }
 
   /// 只保留安装且启用的插件；停用插件的任务记录随下一轮调度清理。
-  static Set<String> enabledPluginIds(Iterable<InstalledPlugin> installed) => {
-    for (final item in installed)
-      if (item.enabled) item.pluginId,
-  };
+  static Set<String> enabledPluginIds(Iterable<InstalledPluginRef> installed) =>
+      {
+        for (final item in installed)
+          if (item.enabled) item.pluginId,
+      };
 
   static bool isRetryableError(String? code) =>
       code != null && retryableErrorCodes.contains(code);
@@ -365,7 +365,7 @@ class PluginBackgroundScheduler {
         if (permissions.isNotEmpty) {
           var authorized = false;
           try {
-            authorized = await store.consentStore.hasRuntimeAuthorization(
+            authorized = await store.hasRuntimeAuthorization(
               pluginId: item.pluginId,
               publisherKeyId: plugin.publisherKeyId,
               source: plugin.source,

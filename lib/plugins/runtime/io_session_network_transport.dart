@@ -9,7 +9,7 @@ import 'dart:typed_data';
 
 import 'host_broker.dart';
 import 'http_charset.dart';
-import 'plugin_manifest.dart';
+import '../contracts/plugin_manifest.dart';
 import 'plugin_session_store.dart';
 
 /// 宿主受控 HTTP 会话的默认重定向跳数上限（与 v5.1.1 `send(maxRedirects: 8)` 一致）。

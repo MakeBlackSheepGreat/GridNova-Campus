@@ -100,50 +100,57 @@ class _TextModeRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          // 三段式切换
-          Container(
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainer,
-              borderRadius: BorderRadius.circular(kCardRadius),
-              border: Border.all(
-                color: AppTheme.outline,
-                strokeAlign: BorderSide.strokeAlignInside,
+          // 三段式切换：整体高度 kChipHeight(40)，与星期/周次 chip 同高。
+          SizedBox(
+            height: kChipHeight,
+            child: Container(
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainer,
+                // 分段条属小件档：kDecorRadius(10)。
+                borderRadius: BorderRadius.circular(kDecorRadius),
+                border: Border.all(
+                  color: AppTheme.outline,
+                  strokeAlign: BorderSide.strokeAlignInside,
+                ),
               ),
-            ),
-            child: Row(
-              children: [
-                for (final m in _modes)
-                  GestureDetector(
-                    onTap: () => onSelect(m.key),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: current == m.key
-                            ? AppTheme.accent
-                            : Colors.transparent,
-                        // 内块与外框同心：外 20 − 1px 描边内缩。
-                        borderRadius: BorderRadius.circular(
-                          concentricRadius(1),
-                        ),
-                      ),
-                      child: Text(
-                        m.label,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: current == m.key
-                              ? FontWeight.w600
-                              : FontWeight.w400,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final m in _modes)
+                    GestureDetector(
+                      onTap: () => onSelect(m.key),
+                      child: Container(
+                        // 左右 12 / 上下撑满（交给 Center 做垂直居中，
+                        // 不用 padding 硬推，避免文字偏上偏下）。
+                        width: 52,
+                        height: kChipHeight - 2,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
                           color: current == m.key
-                              ? Theme.of(context).colorScheme.onPrimary
-                              : AppTheme.textSecondary,
+                              ? AppTheme.accent
+                              : Colors.transparent,
+                          // 内块与外框弧线平行：10 − 1px 描边内缩 = 9，
+                          // 退回去用 10 的话 1px 环宽下内外弧不平行，会显毛边。
+                          borderRadius: BorderRadius.circular(kDecorRadius - 1),
+                        ),
+                        child: Text(
+                          m.label,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 11,
+                            height: 1.1,
+                            fontWeight: current == m.key
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                            color: current == m.key
+                                ? Theme.of(context).colorScheme.onPrimary
+                                : AppTheme.textSecondary,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
@@ -551,12 +558,11 @@ class _PreviewCard extends StatelessWidget {
         if (isExam)
           Center(
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: colors.border,
-                // 6px 的小角标走胶囊（例外项），G20 在这里等于整颗圆掉。
-                borderRadius: BorderRadius.circular(999),
+                borderRadius: BorderRadius.circular(kDecorRadius),
               ),
               child: const Text(
                 '考试',
