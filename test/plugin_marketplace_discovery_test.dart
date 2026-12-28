@@ -17,7 +17,7 @@ void main() {
     expect(config.isDue(DateTime(2026, 12, 22)), isFalse);
   });
 
-  test('新增发现仓库仅接受 GitHub raw/AtomGit raw HTTPS，去重、启停、移除并持久编码往返', () {
+  test('新增发现仓库接受 raw 清单与 GitHub/AtomGit 仓库链接，去重、启停、移除并持久编码往返', () {
     var c = PluginMarketplaceConfig.defaults;
     c = c.add(
       '社区扩展源',
@@ -38,15 +38,16 @@ void main() {
       'https://user:pass@raw.githubusercontent.com/a/b/catalog.json',
       'https://raw.githubusercontent.com/a/b/catalog.json#x',
       'https://api.atomgit.com/a?x=1#frag',
+      'https://github.com/a/b/issues',
+      'https://atomgit.com/a/b/pulls',
     ]) {
       expect(() => c.add('非法', bad), throwsFormatException, reason: bad);
     }
+    final namedByLink = c.add('', 'https://github.com/example/new');
+    expect(namedByLink.repositories.last.name, 'example/new');
     expect(
-      () => c.add(
-        '',
-        'https://raw.githubusercontent.com/example/new/main/catalog.json',
-      ),
-      throwsFormatException,
+      namedByLink.repositories.last.catalogUrl,
+      'https://raw.githubusercontent.com/example/new/HEAD/catalog.json',
     );
     final custom = c.repositories.last.id;
     c = c.setEnabled(custom, false);
@@ -58,6 +59,44 @@ void main() {
     c = c.remove(custom);
     expect(c.repositories, isEmpty);
     expect(PluginMarketplaceConfig.decode(c.encode()).repositories, isEmpty);
+  });
+
+  test('仓库根、tree 分支与子目录链接都转换为对应 catalog.json 地址', () {
+    var c = PluginMarketplaceConfig.defaults;
+    c = c.add('GitHub 根', 'https://github.com/example/plugins.git');
+    expect(
+      c.repositories.last.catalogUrl,
+      'https://raw.githubusercontent.com/example/plugins/HEAD/catalog.json',
+    );
+    c = c.add('GitHub 分支', 'https://github.com/example/plugins/tree/dev/tools');
+    expect(
+      c.repositories.last.catalogUrl,
+      'https://raw.githubusercontent.com/example/plugins/dev/tools/catalog.json',
+    );
+    c = c.add('AtomGit 根', 'https://atomgit.com/example/plugins');
+    expect(
+      c.repositories.last.catalogUrl,
+      'https://api.atomgit.com/api/v5/repos/example/plugins/raw/catalog.json',
+    );
+    c = c.add('AtomGit 分支', 'https://atomgit.com/example/plugins/tree/main');
+    expect(
+      c.repositories.last.catalogUrl,
+      'https://api.atomgit.com/api/v5/repos/example/plugins/raw/catalog.json?ref=main',
+    );
+  });
+
+  test('仓库链接与等价的 raw 清单地址按规范化结果去重', () {
+    final c = PluginMarketplaceConfig.defaults.add(
+      'GitHub 仓库',
+      'https://github.com/example/plugins',
+    );
+    expect(
+      () => c.add(
+        '重复',
+        'https://raw.githubusercontent.com/example/plugins/HEAD/catalog.json',
+      ),
+      throwsFormatException,
+    );
   });
 
   test('旧版已保存的官方与自定义来源全部保留，不按 id 丢弃用户源', () {

@@ -1,6 +1,6 @@
 # 默认应用与第三方插件边界
 
-> 2026-12-24 现状核对：基线 `da896fd` 曾在默认包注册内置兼容模块 `swustLegacy` 并预置一个校本 AtomGit 发现源；本批已移除该默认模块与源码、清理首页/设置中的旧过渡特判，并将 `PluginMarketplaceConfig.defaults` 改为空发现列表。默认包按 [架构总览](ARCHITECTURE.md) 所述纯核心入口运行：不预置任何发现源，用户在插件商店「添加发现仓库」填写 GitHub/AtomGit raw `catalog.json` HTTPS 地址，或通过「导入压缩包」离线安装签名 `.gnplugin.zip`。下文临时例外仅作历史记录，不再代表现状。
+> 2026-12-24 现状核对：基线 `da896fd` 曾在默认包注册内置兼容模块 `swustLegacy` 并预置一个校本 AtomGit 发现源；本批已移除该默认模块与源码、清理首页/设置中的旧过渡特判，并将 `PluginMarketplaceConfig.defaults` 改为空发现列表。默认包按 [架构总览](ARCHITECTURE.md) 所述纯核心入口运行：不预置任何发现源，用户在插件商店「添加发现仓库」粘贴 GitHub/AtomGit 仓库链接（自动定位 `catalog.json`，兼容 raw 清单地址），或通过「导入压缩包」离线安装签名 `.gnplugin.zip`。下文临时例外仅作历史记录，不再代表现状。
 
 这是产品级硬约束，优先于“把现有业务迁进内置插件”的旧重构做法。
 

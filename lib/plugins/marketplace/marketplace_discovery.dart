@@ -1,10 +1,14 @@
 /// 插件市场发现仓库与自动检查策略。
 ///
-/// 默认不预置任何发现仓库，由用户显式添加 GitHub raw / AtomGit raw 清单地址。
+/// 默认不预置任何发现仓库，由用户显式添加 GitHub / AtomGit 仓库链接
+/// 或直接的 raw catalog.json 地址。
 /// 解码旧配置时保留用户已保存的来源，不在用户未配置或清空后重新回填。
 library;
 
 import 'dart:convert';
+
+import '../sdk/plugin_package.dart';
+import '../sdk/plugin_source.dart';
 
 class PluginDiscoveryRepository {
   const PluginDiscoveryRepository({
@@ -38,9 +42,12 @@ class PluginMarketplaceConfig {
   final DateTime? lastCheckedAt;
   static const defaults = PluginMarketplaceConfig(repositories: []);
   static const allowedIntervals = [360, 720, 1440, 4320, 10080];
+
+  /// 接受仓库链接（自动定位 catalog.json）或旧版 raw 清单地址。
   static String validateCatalogUrl(String raw) {
-    final uri = Uri.tryParse(raw.trim());
-    final ok =
+    final trimmed = raw.trim();
+    final uri = Uri.tryParse(trimmed);
+    final rawCatalog =
         uri != null &&
         uri.scheme == 'https' &&
         uri.userInfo.isEmpty &&
@@ -48,13 +55,40 @@ class PluginMarketplaceConfig {
         (uri.host == 'raw.githubusercontent.com' ||
             uri.host == 'api.atomgit.com') &&
         !uri.hasFragment;
-    if (!ok) {
-      throw const FormatException(
-        '仅支持无凭据、无片段的 GitHub raw 或 AtomGit raw HTTPS 清单地址',
+    if (rawCatalog) return uri.toString();
+    try {
+      return parsePluginSourceUrl(trimmed).catalogUri.toString();
+    } on PluginSdkException catch (error) {
+      throw FormatException(
+        '仅支持 GitHub / AtomGit 仓库链接或 raw catalog.json 地址：${error.message}',
       );
     }
-    return uri.toString();
   }
+
+  /// 仓库名称留空时，用 owner/repo 生成可读名称。
+  static String suggestName(String raw) {
+    final trimmed = raw.trim();
+    try {
+      final source = parsePluginSourceUrl(trimmed);
+      return _limitName('${source.owner}/${source.repo}');
+    } on PluginSdkException {
+      final uri = Uri.tryParse(trimmed);
+      final segments = uri?.pathSegments ?? const <String>[];
+      if (uri?.host == 'api.atomgit.com') {
+        final index = segments.indexOf('repos');
+        if (index >= 0 && index + 2 < segments.length) {
+          return _limitName('${segments[index + 1]}/${segments[index + 2]}');
+        }
+      }
+      if (segments.length >= 2) {
+        return _limitName('${segments.first}/${segments[1]}');
+      }
+      return '发现仓库';
+    }
+  }
+
+  static String _limitName(String value) =>
+      value.length <= 40 ? value : value.substring(0, 40);
 
   static String validateName(String raw) {
     final v = raw.trim();
@@ -66,7 +100,7 @@ class PluginMarketplaceConfig {
 
   PluginMarketplaceConfig add(String name, String url) {
     final catalog = validateCatalogUrl(url);
-    final title = validateName(name);
+    final title = name.trim().isEmpty ? suggestName(url) : validateName(name);
     if (repositories.any((r) => r.catalogUrl == catalog)) {
       throw const FormatException('该发现仓库已在列表中');
     }

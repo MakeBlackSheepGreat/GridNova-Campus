@@ -838,8 +838,8 @@ void main() {
     await tester.tap(find.text('添加发现仓库'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(AlertDialog, '添加发现仓库'), findsOneWidget);
-    expect(find.text('仓库名称'), findsOneWidget);
-    expect(find.text('catalog.json HTTPS 地址'), findsOneWidget);
+    expect(find.text('仓库名称（可选）'), findsOneWidget);
+    expect(find.text('GitHub / AtomGit 仓库链接'), findsOneWidget);
     await tester.tap(find.widgetWithText(TextButton, '取消'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(AlertDialog, '添加发现仓库'), findsNothing);

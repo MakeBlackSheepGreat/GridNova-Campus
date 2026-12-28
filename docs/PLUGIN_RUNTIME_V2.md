@@ -80,7 +80,7 @@
 
 - 新增 flow v2 set：将 JSON 模板/常量写入私有变量，支持 {{var}} 插值（保持类型）。
 - map_records 字段支持 path 或 value 二选一（value 可引用上下文变量，如 semesterId）；type 增加 weeks，可用整数数组或通用周次文本（如 1-16周(单)、1-3,5）生成去重升序周次。
-- 插件仓库新增实验源码包 plugins/cn.swust.jwglxt-sync/0.1.0：纯 JSON flow v2，CAS 密码登录 + JWGLXT N2151 当前学期课表 + 标准课程/时段映射；权限仅 cas.swust.edu.cn/jwxt.swust.edu.cn。
+- 旧实验源码包 `plugins/cn.swust.jwglxt-sync/0.1.0` 已随旧插件于 2026-12-28 下架删除；现行声明式同步能力见 `plugins-v2/cn.swust.campus-v2/0.1.95`。
 - 合成 CAS/JWGLXT 传输验证通过：3 次请求、2 门课程、2 个时段，周次单双/范围正确，trace 不含合成密码或课程值。
 - 该包仍是实验源码：未签名、未进入服务目录 catalog、未用真实账号验证；当前只覆盖密码流程（未含可选图形验证码分支）、仅课表（未含成绩/考试/学籍/培养方案）、未接入正式运行器/预览确认 UI。
 

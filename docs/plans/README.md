@@ -2,7 +2,7 @@
 
 > 制定日期：2026-12-22。计划基线：`main` 分支 `786d4f8`，以及工作区内已有的插件开关、鸿蒙适配改动。基线改动全部保留，清理和规划未改动业务源码。
 >
-> 当前状态（2026-12-24 核对）：本页第 1–8 节及进度表保留 2026-12-22 起的阶段目标、离线检查点与历史进度，不代表本轮清理后的现行实现；现行架构、清理结果与边界以[架构总览](../ARCHITECTURE.md)和本页第 0 节为准。基线 `da896fd`（779 项测试基线）上，本批已移除默认 `swustLegacy` 注册与源码、清理首页/设置旧过渡特判并将默认发现源改为空列表（旧用户已保存来源保留；用户在插件商店显式添加 GitHub/AtomGit raw `catalog.json` HTTPS 地址或离线导入签名包）；已落地授权生命周期收敛、来源数据隔离与 `purgeData` 清理等现行改动。2026-12-23 设定的目标见 [v5.1.1 校本功能与 UI 强制对齐计划](SWUST_V511_PARITY_PLAN.md)，其状态推进属于后续工作，当前不得将成绩、校历等能力视为已对齐；旧交接单已归档为 [HANDOFF-2026-12-22.md](../archive/pre-plugin-2026-12/HANDOFF-2026-12-22.md)。P1 证据见[先导探针验收记录](../acceptance/P1-probes.md)，P2 证据见[内核验收记录](../acceptance/P2-kernel.md)与 [ADR-004](../adr/0004-plugin-kernel-p2.md)；历史整改材料见[归档说明](../archive/campus-remediation-2026-12/README.md)，细化验收证据仍见 `docs/acceptance/`。
+> 当前状态（2026-12-28 核对）：本页第 1–8 节及进度表保留 2026-12-22 起的阶段目标、离线检查点与历史进度，不代表本轮清理后的现行实现；现行架构、清理结果与边界以[架构总览](../ARCHITECTURE.md)和本页第 0 节为准。基线 `da896fd`（779 项测试基线）上，本批已移除默认 `swustLegacy` 注册与源码、清理首页/设置旧过渡特判并将默认发现源改为空列表（旧用户已保存来源保留；用户在插件商店粘贴 GitHub/AtomGit 仓库链接自动定位 `catalog.json`，兼容 raw 清单地址或离线导入签名包）；已落地授权生命周期收敛、来源数据隔离与 `purgeData` 清理等现行改动。2026-12-23 设定的目标见 [v5.1.1 校本功能与 UI 强制对齐计划](SWUST_V511_PARITY_PLAN.md)，其状态推进属于后续工作，当前不得将成绩、校历等能力视为已对齐；旧交接单已归档为 [HANDOFF-2026-12-22.md](../archive/pre-plugin-2026-12/HANDOFF-2026-12-22.md)。P1 证据见[先导探针验收记录](../acceptance/P1-probes.md)，P2 证据见[内核验收记录](../acceptance/P2-kernel.md)与 [ADR-004](../adr/0004-plugin-kernel-p2.md)；历史整改材料见[归档说明](../archive/campus-remediation-2026-12/README.md)，细化验收证据仍见 `docs/acceptance/`。
 >
 > 执行协议：一次只推进一个主阶段，阶段内 WIP=1；单轮按连续工作批次组织，每轮至少连续推进 60 分钟，并在一轮内连续完成多个相关切片；达到 60 分钟且到可验收里程碑后再收尾，仅当上下文将耗尽、遇到外部阻塞或用户要求暂停时允许提前收尾，避免按单组件、单按钮或单文案切出短轮。提交、推送和单次测试全过都只是轮内检查点，提交后继续推进同阶段下一个切片。一轮可覆盖该主阶段内多个退出条件，不设 24 轮上限；每阶段结束更新本页进度并写一页交接记录（旧交接单归档见 [HANDOFF-2026-12-22.md](../archive/pre-plugin-2026-12/HANDOFF-2026-12-22.md)），再开启下一阶段。**每轮收尾推送**：验证后提交本轮改动并执行 `git push origin main`（GitHub 与 AtomGit 双推送）；推送前核对无凭据、个人数据或构建产物。质量门基线（`da896fd`，2026-12-24 记录）：`flutter analyze --no-pub` 无问题，`flutter test --no-pub` 779/779 通过；本批改动由主会话做最终全量复测（本机需把 `PUB_CACHE` 指到非 `AppData\Local` 路径并用短 `TEMP`）。`third_party/` 为已撤出主干的外置源码，由各自独立工程验证，不在主干分析范围。
 
@@ -19,7 +19,7 @@
 
 **本批已落地（2026-12-24）**：
 
-- **默认包与发现源**：已移除 `swustLegacy` 注册与源码、首页/设置旧过渡特判，并将默认发现源改为空列表；默认插件商店不预置发现源，用户在插件商店「添加发现仓库」填写 GitHub/AtomGit raw `catalog.json` HTTPS 地址或通过「导入压缩包」离线安装签名包（见 [PRODUCT_EDITION](../PRODUCT_EDITION.md) 与 [PLUGIN_MARKETPLACE](../PLUGIN_MARKETPLACE.md)）。
+- **默认包与发现源**：已移除 `swustLegacy` 注册与源码、首页/设置旧过渡特判，并将默认发现源改为空列表；默认插件商店不预置发现源，用户在插件商店「添加发现仓库」粘贴 GitHub/AtomGit 仓库链接（自动定位 `catalog.json`，兼容 raw 清单地址）或通过「导入压缩包」离线安装签名包（见 [PRODUCT_EDITION](../PRODUCT_EDITION.md) 与 [PLUGIN_MARKETPLACE](../PLUGIN_MARKETPLACE.md)）。
 - **生命周期与数据隔离**：授权生命周期收敛（安装/更新确认写授权，停用/回滚保留同范围授权并清理变化范围，卸载/显式撤回清除授权与会话，后台仅复用有效授权）；`sourceSync` 在有效授权与 dryRun 后自动写回；`purgeData:true` 清理市场侧与显式 `pluginStateDirectory` 的真实 `plugin_state` 目录并校验路径/符号链接；`planCourses`/`planRequirements`/`profilesBySource` 多来源隔离、回滚、备份与迁移清理已落地（见 [DATA_COMPATIBILITY](../DATA_COMPATIBILITY.md)）。
 - **验收边界**：`cn.swust.campus-v2` 0.1.35 仅完成签名与合成验证；真实登录后的三源同步、学籍/培养方案写回、待验证 Cookie 恢复与 0.1.35 设备/模拟器验收仍未完成，真实账号仅限用户本机手工冒烟。
 

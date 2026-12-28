@@ -1,6 +1,6 @@
 # P10 校本功能外置清单（2026-12-22）
 
-> 现行状态（2026-12-25）：默认包已移除内置校本模块，`PluginMarketplaceConfig.defaults` 的发现源为空列表，用户自行添加 GitHub/AtomGit raw `catalog.json` 或离线导入签名包。本页其余内容为 2026-12-22 盘点时的基线记录，其中的文件行数与残留清单不代表当前实现。
+> 现行状态（2026-12-28）：默认包已移除内置校本模块，`PluginMarketplaceConfig.defaults` 的发现源为空列表，用户粘贴 GitHub/AtomGit 仓库链接自动定位 `catalog.json`（兼容 raw 清单地址）或离线导入签名包。本页其余内容为 2026-12-22 盘点时的基线记录，其中的文件行数与残留清单不代表当前实现。
 >
 > 扫描基线：`main`（0bd50dc 与远端同步后）；统一插件仓库 `GridNova-Campus-SWUST-Plugins` 提交 `24597b1`。
 >

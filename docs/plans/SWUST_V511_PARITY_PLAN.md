@@ -65,8 +65,8 @@
 
 ## 2. 现状快照（2026-12-23）
 
-- 主干已有声明式运行时 v2：`panel/metric/progress/badge/segmented/collapsible/collection/when/button`、页面内 `routes`、页面动作动态 prompt、`gpa_projection`、`storage`、`data.read` 快照、`settings.entry`、`when` 条件；`cn.swust.campus-v2` 0.1.11 在 `plugins-v2/` 源码目录，未进 catalog。（2026-12-26 补注：插件源码在 `third_party/swust_plugins_repo/plugins-v2/cn.swust.campus-v2/`；最新上机版本 0.1.45（`574be79`，验签重装），0.1.32–0.1.35 曾签名，0.1.36 起未做正式发布签名；`catalog.json` 仍未收录 v2。）
-- 已入 catalog：`cn.swust.campus-index` 0.3.0（beta，静态入口索引）、`cn.swust.jwglxt-sync` 0.1.0（experimental，CAS 密码登录 + 课表抓取预览，未用真实账号验收）。
+- 主干已有声明式运行时 v2：`panel/metric/progress/badge/segmented/collapsible/collection/when/button`、页面内 `routes`、页面动作动态 prompt、`gpa_projection`、`storage`、`data.read` 快照、`settings.entry`、`when` 条件；`cn.swust.campus-v2` 0.1.95 已签名并登记进 catalog（beta，`hostRange >=1.31.0`）。
+- 已入 catalog：仅 `cn.swust.campus-v2` 0.1.95（三源同步与声明式校本页面）；旧 `cn.swust.campus-index` 0.3.0 与 `cn.swust.jwglxt-sync` 0.1.0 已于 2026-12-28 下架并从仓库删除。
 - 与 v5.1.1 的缺口见 [SWUST_V511_PARITY_MATRIX.md](SWUST_V511_PARITY_MATRIX.md)（2026-12-23 基于 0.1.11 的逐项基线，最新进度见第 7 节状态表）：成绩页样式与分析、试算弹窗、隐私遮蔽；校历月历；教务/大厅/创新班/班车子页真实查询；认证验证码/短信/aTrust；成绩/考试/培养方案抓取与写回；会话持久化；`background.sync`；正式 catalog 上架。
 - 前置已收尾（2026-12-24，见第 9 节）：0.1.11 的 `reachable` 文本、`test/gpa_projection_flow_test.dart` 可达/不可达双分支断言与模拟器实测（3.5 / 2 / 90 → 4.00 / 85.0 / 可达）已落地，记录在 `docs/acceptance/v2-draft-plugin-2026-12-23.md` 的「0.1.11 试算可达状态模拟器实测」小节；不可达分支文案由 `docs/acceptance/v2-0.1.13.md` 实测补齐。
 
@@ -82,7 +82,7 @@
 | 综合页 | 卡片骨架与 25 班徽标 | 常用链接（内网徽标）、校历/创新班入口、班车时刻（首末班 + 全部）、校园电话、校园服务/设施、aTrust 横幅、底部留白；综合页管理（拖动排序、固定、显示/隐藏、恢复默认、保存） | 拖拽管理列表、区块折叠展开、外链打开、设置持久化 |
 | 创新班 | 入口卡片 | 按依托单位分组的 25 个班列表、班名/内容搜索、招生简章外链、班级详情（段落与小标题加粗）、无匹配空态 | 分组列表、搜索、详情路由、插件资产数据迁移 |
 | 数据源与认证 | 设置入口 + 认证实验页（CAS 密码 + 指定学期课表抓取预览，未写回） | 账号与数据源完整 UI：校园网/aTrust 常驻提示、校园身份卡、三系统数据源卡与旧系统分组、全量/轻量同步按钮、上次同步成功、最近同步变更、登录 sheet（统一认证密码/短信验证码/图形验证码）、会话加密持久化与过期/登出 | 插件会话/凭据安全存储（跨重启）、带 Cookie 的 HTTP 会话、验证码图片与用户输入、短信发送 |
-| 教务抓取与同步 | jwglxt-sync 0.1.0 纯声明式 CAS 密码登录 + 课表抓取预览 | jwglxt 全量（课表/成绩/考试/培养方案/学籍）、aexp 实验课表、matrix 成绩与学籍、表格识别、全量/轻量同步与写回、同步变更 sheet、后台同步 | 同步任务运行器与 `background.sync`、多学期/多数据集写回、表格解析动作、插件数据持久化、旧保险库迁移映射 |
+| 教务抓取与同步 | campus-v2 0.1.95 声明式三源同步（jwglxt/aexp/matrix）与登录页 | jwglxt 全量（课表/成绩/考试/培养方案/学籍）、aexp 实验课表、matrix 成绩与学籍、表格识别、全量/轻量同步与写回、同步变更 sheet、后台同步 | 同步任务运行器与 `background.sync`、多学期/多数据集写回、表格解析动作、插件数据持久化、旧保险库迁移映射 |
 
 ## 4. 阶段计划
 

@@ -364,12 +364,17 @@ class _PluginStorePageState extends State<PluginStorePage> {
           children: [
             TextField(
               controller: name,
-              decoration: const InputDecoration(labelText: '仓库名称'),
+              decoration: const InputDecoration(
+                labelText: '仓库名称（可选）',
+                helperText: '留空时使用 owner/repo',
+              ),
             ),
             TextField(
               controller: url,
+              keyboardType: TextInputType.url,
               decoration: const InputDecoration(
-                labelText: 'catalog.json HTTPS 地址',
+                labelText: 'GitHub / AtomGit 仓库链接',
+                helperText: '例如 https://github.com/owner/repo',
               ),
             ),
           ],

@@ -72,6 +72,34 @@ class PluginSourceRef {
       queryParameters: ref == null ? null : {'ref': ref!},
     );
   }
+
+  /// 仓库根目录（或 tree 子目录）下的 catalog.json 原始地址。
+  ///
+  /// GitHub 根链接使用 HEAD；AtomGit 根链接不附带 ref，交给服务端使用
+  /// 默认分支。树链接的 ref 与子目录原样拼入清单路径。
+  Uri get catalogUri {
+    if (provider == PluginSourceProvider.local) {
+      throw const PluginSdkException(
+        'SOURCE_URL_INVALID',
+        '本地安装包没有远程 catalog.json',
+      );
+    }
+    final prefix = subdirectory.isEmpty ? '' : '$subdirectory/';
+    final pathParts = '${prefix}catalog.json'.split('/');
+    if (provider == PluginSourceProvider.github) {
+      return Uri(
+        scheme: 'https',
+        host: 'raw.githubusercontent.com',
+        pathSegments: [owner, repo, ref ?? 'HEAD', ...pathParts],
+      );
+    }
+    return Uri(
+      scheme: 'https',
+      host: 'api.atomgit.com',
+      pathSegments: ['api', 'v5', 'repos', owner, repo, 'raw', ...pathParts],
+      queryParameters: ref == null ? null : {'ref': ref!},
+    );
+  }
 }
 
 /// 仅识别代码托管站的仓库/树/标签链接，拒绝其他路由、查询参数、片段与用户信息。

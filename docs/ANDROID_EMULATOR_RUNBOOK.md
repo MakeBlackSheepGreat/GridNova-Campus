@@ -91,7 +91,7 @@ android input tap 'desc=插件商店'
 
 ```powershell
 & $adb -s emulator-5554 push 
-  'third_party\swust_plugins_repo\plugins\cn.swust.jwglxt-sync\0.1.0\plugin.gnplugin.zip' 
+  'third_party\swust_plugins_repo\plugins-v2\cn.swust.campus-v2\0.1.95\plugin.gnplugin.zip'
   '/sdcard/Download/plugin.gnplugin.zip'
 ```
 
