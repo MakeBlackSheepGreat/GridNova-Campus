@@ -38,6 +38,9 @@ void main() {
       'https://user:pass@raw.githubusercontent.com/a/b/catalog.json',
       'https://raw.githubusercontent.com/a/b/catalog.json#x',
       'https://api.atomgit.com/a?x=1#frag',
+      'https://raw.githubusercontent.com/a/b/main/other.json',
+      'https://api.atomgit.com/api/v5/repos/a/b/raw/other.json',
+      'https://api.atomgit.com/api/v5/repos/a/b/raw/catalog.json?ref=',
       'https://github.com/a/b/issues',
       'https://atomgit.com/a/b/pulls',
     ]) {

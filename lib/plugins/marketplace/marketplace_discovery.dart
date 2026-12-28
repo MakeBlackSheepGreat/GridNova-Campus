@@ -47,14 +47,7 @@ class PluginMarketplaceConfig {
   static String validateCatalogUrl(String raw) {
     final trimmed = raw.trim();
     final uri = Uri.tryParse(trimmed);
-    final rawCatalog =
-        uri != null &&
-        uri.scheme == 'https' &&
-        uri.userInfo.isEmpty &&
-        uri.hasAuthority &&
-        (uri.host == 'raw.githubusercontent.com' ||
-            uri.host == 'api.atomgit.com') &&
-        !uri.hasFragment;
+    final rawCatalog = uri != null && _isRawCatalog(uri);
     if (rawCatalog) return uri.toString();
     try {
       return parsePluginSourceUrl(trimmed).catalogUri.toString();
@@ -63,6 +56,32 @@ class PluginMarketplaceConfig {
         '仅支持 GitHub / AtomGit 仓库链接或 raw catalog.json 地址：${error.message}',
       );
     }
+  }
+
+  static bool _isRawCatalog(Uri uri) {
+    if (uri.scheme != 'https' ||
+        uri.userInfo.isNotEmpty ||
+        !uri.hasAuthority ||
+        uri.hasFragment) {
+      return false;
+    }
+    final segments = uri.pathSegments;
+    if (uri.host == 'raw.githubusercontent.com') {
+      return !uri.hasQuery &&
+          segments.length >= 4 &&
+          segments.last == 'catalog.json';
+    }
+    if (uri.host != 'api.atomgit.com') return false;
+    final repos = segments.indexOf('repos');
+    if (repos < 0 ||
+        repos + 4 >= segments.length ||
+        segments[repos + 3] != 'raw' ||
+        segments.last != 'catalog.json') {
+      return false;
+    }
+    if (!uri.hasQuery) return true;
+    final ref = uri.queryParameters['ref'];
+    return uri.queryParameters.length == 1 && ref != null && ref.isNotEmpty;
   }
 
   /// 仓库名称留空时，用 owner/repo 生成可读名称。
