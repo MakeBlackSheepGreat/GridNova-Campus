@@ -104,6 +104,7 @@ object LiveUpdates {
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setSilent(true)
+            .setTimeoutAfter((endsAtMillis - System.currentTimeMillis()).coerceAtLeast(1L))
             .build()
     }
 
@@ -132,32 +133,36 @@ object LiveUpdates {
                 .setContentIntent(contentIntent)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
+                .setTimeoutAfter((endsAtMillis - System.currentTimeMillis()).coerceAtLeast(1L))
 
             val progressStyleClass = Class.forName("android.app.Notification\$ProgressStyle")
             val progressStyle = progressStyleClass
                 .getConstructor()
                 .newInstance()
 
-            // setProgress(segments) —— segments 是 List<Point>
-            // 每个 Point 表示一个进度节点（时间点 + 标签）
-            val pointClass = Class.forName("android.app.Notification\$ProgressStyle\$Point")
-            val pointCtor = pointClass.getConstructor(Int::class.javaPrimitiveType, String::class.java)
-
-            val points = listOf(
-                pointCtor.newInstance(0, "开始"),
-                pointCtor.newInstance(100, "结束"),
-            )
-
+            val segmentClass = Class.forName("android.app.Notification\$ProgressStyle\$Segment")
+            val segment = segmentClass.getConstructor(Int::class.javaPrimitiveType)
+                .newInstance(100)
             progressStyleClass
                 .getMethod("setProgressSegments", List::class.java)
-                .invoke(progressStyle, points)
+                .invoke(progressStyle, listOf(segment))
 
-            // setProgressPoints —— 可选，标出关键节点
-            // setStyledByProgress(false) 让进度条自己跑
+            val pointClass = Class.forName("android.app.Notification\$ProgressStyle\$Point")
+            val pointCtor = pointClass.getConstructor(Int::class.javaPrimitiveType)
+            progressStyleClass
+                .getMethod("setProgressPoints", List::class.java)
+                .invoke(progressStyle, listOf(pointCtor.newInstance(100)))
+            val duration = (endsAtMillis - startedAtMillis).coerceAtLeast(1L)
+            val elapsed = (System.currentTimeMillis() - startedAtMillis).coerceIn(0L, duration)
+            progressStyleClass
+                .getMethod("setProgress", Int::class.javaPrimitiveType)
+                .invoke(progressStyle, ((elapsed * 100L) / duration).toInt())
+
+            // Mark the end of class and let Android advance the progress.
             try {
                 progressStyleClass
                     .getMethod("setStyledByProgress", Boolean::class.javaPrimitiveType)
-                    .invoke(progressStyle, false)
+                    .invoke(progressStyle, true)
             } catch (e: NoSuchMethodException) {
                 // 该方法在某些版本上是隐藏的，忽略
             }

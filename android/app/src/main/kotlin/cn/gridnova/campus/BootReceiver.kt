@@ -71,7 +71,8 @@ class BootReceiver : BroadcastReceiver() {
             NotifyChannels.ensure(context)
 
             val n = ReminderScheduler.restore(context)
-            Log.i(TAG, "收到 $action，恢复 $n 条提醒")
+            val liveUpdates = LiveUpdateScheduler.restore(context)
+            Log.i(TAG, "收到 $action，恢复 $n 条提醒和 $liveUpdates 个课程实时活动")
         } catch (e: Exception) {
             // 开机接收器里抛异常会被系统记一笔，但不会崩应用。
             // 还是吞掉更稳——提醒恢复失败不该影响开机。

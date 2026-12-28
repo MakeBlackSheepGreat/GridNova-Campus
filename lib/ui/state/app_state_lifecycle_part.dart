@@ -31,6 +31,7 @@ extension AppStateLifecyclePart on AppState {
     await restorePluginSessionsFor(this);
     _initialized = true;
     notifyStateChanged();
+    _startLiveUpdateMonitor();
 
     _scheduleUpdateCheck();
     _startupTimer = Timer(const Duration(seconds: 3), () {
@@ -50,6 +51,8 @@ extension AppStateLifecyclePart on AppState {
     if (repo == null) return 0;
     try {
       final n = await ReminderService.reschedule(repo: repo);
+      await refreshLiveUpdate();
+      await refreshScheduledLiveUpdates();
       reminderScheduleStatus = await PlatformBridge.reminderStatus();
       notifyStateChanged();
       debugPrint('[reminders] 已排 $n 条');
@@ -97,7 +100,61 @@ extension AppStateLifecyclePart on AppState {
   void onForeground() {
     if (!_initialized) return;
     unawaited(_recordOpen());
+    unawaited(refreshLiveUpdate());
+    unawaited(refreshScheduledLiveUpdates());
     notifyStateChanged();
+  }
+
+  void _startLiveUpdateMonitor() {
+    _liveUpdateTimer?.cancel();
+    unawaited(refreshLiveUpdate());
+    unawaited(refreshScheduledLiveUpdates());
+    _liveUpdateTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+      unawaited(refreshLiveUpdate());
+    });
+  }
+
+  Future<void> refreshScheduledLiveUpdates({DateTime? now}) async {
+    final repo = _repository;
+    final enabled = repo?.document.settings.liveUpdatesEnabled ?? false;
+    final updates = enabled && repo != null
+        ? LiveUpdateService.upcomingCourses(repo, now ?? DateTime.now())
+        : const <LiveCourseUpdate>[];
+    await PlatformBridge.scheduleLiveUpdates(
+      updates
+          .map(
+            (update) => LiveUpdateSpec(
+              key: update.key,
+              title: update.title,
+              subtitle: update.subtitle,
+              startedAt: update.startedAt,
+              endsAt: update.endsAt,
+            ),
+          )
+          .toList(),
+    );
+  }
+
+  Future<void> refreshLiveUpdate({DateTime? now}) async {
+    final repo = _repository;
+    final enabled = repo?.document.settings.liveUpdatesEnabled ?? false;
+    final update = enabled && repo != null
+        ? LiveUpdateService.activeCourse(repo, now ?? DateTime.now())
+        : null;
+    if (_liveUpdateInitialized && update?.key == _activeLiveUpdateKey) return;
+    _liveUpdateInitialized = true;
+    _activeLiveUpdateKey = update?.key;
+    if (update == null) {
+      await PlatformBridge.stopLiveUpdate();
+      return;
+    }
+    final started = await PlatformBridge.startLiveUpdate(
+      title: update.title,
+      subtitle: update.subtitle,
+      startedAt: update.startedAt,
+      endsAt: update.endsAt,
+    );
+    if (!started) _activeLiveUpdateKey = null;
   }
 
   Future<Directory> _resolveDir() async {
@@ -195,6 +252,8 @@ extension AppStateLifecyclePart on AppState {
 
   void lock() {
     if (_vaultState != VaultState.unlocked) return;
+    _activeLiveUpdateKey = null;
+    unawaited(PlatformBridge.stopLiveUpdate());
     _updateCheckTimer?.cancel();
     browsing.semesterId = semester?.id;
     _vault?.lock();

@@ -22,6 +22,7 @@ import '../../mcp/mcp_host.dart';
 import '../../data/vault.dart';
 import '../theme.dart';
 import '../../sync/reminder_service.dart';
+import '../../sync/live_update_service.dart';
 import '../../sync/calendar_sync.dart';
 import '../../data/schedule_resolver.dart';
 import '../../platform/platform_bridge.dart';
@@ -132,6 +133,9 @@ class AppState extends ChangeNotifier {
   int get openCount => _openCount;
   Future<void>? _counterWrite;
   Timer? _widgetUpdateTimer;
+  Timer? _liveUpdateTimer;
+  String? _activeLiveUpdateKey;
+  bool _liveUpdateInitialized = false;
 
   void refreshHomeWidgets() {
     _widgetUpdateTimer?.cancel();
@@ -801,6 +805,8 @@ class AppState extends ChangeNotifier {
     _startupTimer?.cancel();
     _updateCheckTimer?.cancel();
     _widgetUpdateTimer?.cancel();
+    _liveUpdateTimer?.cancel();
+    unawaited(PlatformBridge.stopLiveUpdate());
     _pluginBackgroundScheduler?.stop();
     _pluginBackgroundScheduler = null;
     _releasePluginStore();

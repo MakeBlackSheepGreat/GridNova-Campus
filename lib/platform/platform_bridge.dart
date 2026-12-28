@@ -167,6 +167,30 @@ class CalendarEventSpec {
   };
 }
 
+class LiveUpdateSpec {
+  const LiveUpdateSpec({
+    required this.key,
+    required this.title,
+    required this.subtitle,
+    required this.startedAt,
+    required this.endsAt,
+  });
+
+  final String key;
+  final String title;
+  final String subtitle;
+  final DateTime startedAt;
+  final DateTime endsAt;
+
+  Map<String, Object?> toMap() => {
+    'key': key,
+    'title': title,
+    'subtitle': subtitle,
+    'startedAt': startedAt.millisecondsSinceEpoch,
+    'endsAt': endsAt.millisecondsSinceEpoch,
+  };
+}
+
 class PlatformBridge {
   PlatformBridge._();
 
@@ -377,6 +401,19 @@ class PlatformBridge {
       await _channel.invokeMethod<bool>('liveUpdateStop');
     } catch (e) {
       debugPrint('[platform] liveUpdateStop 失败: $e');
+    }
+  }
+
+  static Future<bool> scheduleLiveUpdates(List<LiveUpdateSpec> updates) async {
+    if (!supported) return false;
+    try {
+      return await _channel.invokeMethod<bool>('scheduleLiveUpdates', {
+            'updates': updates.map((item) => item.toMap()).toList(),
+          }) ??
+          false;
+    } catch (e) {
+      debugPrint('[platform] scheduleLiveUpdates 失败: $e');
+      return false;
     }
   }
 

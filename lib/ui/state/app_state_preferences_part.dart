@@ -100,6 +100,10 @@ extension AppStatePreferencesPart on AppState {
     if (touchedNotification) {
       await rescheduleReminders();
     }
+    if (liveUpdatesEnabled != null) {
+      await refreshLiveUpdate();
+      await refreshScheduledLiveUpdates();
+    }
   }
 
   /// 强制重算主题并重建整棵树。

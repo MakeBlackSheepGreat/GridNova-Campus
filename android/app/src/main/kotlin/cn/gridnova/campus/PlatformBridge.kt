@@ -105,6 +105,11 @@ class PlatformBridge(private val activity: MainActivity) : MethodChannel.MethodC
 
                 // ── 实时活动 ──────────────────────────────
                 "liveUpdateStart" -> liveUpdateStart(call, result)
+                "scheduleLiveUpdates" -> {
+                    val updates = call.argument<List<Map<String, Any?>>>("updates") ?: emptyList()
+                    NotifyChannels.ensure(ctx)
+                    result.success(LiveUpdateScheduler.schedule(ctx, updates))
+                }
                 "liveUpdateStop" -> {
                     LiveUpdates.stop(ctx)
                     result.success(true)
