@@ -237,7 +237,7 @@ ParsedTimetable _legacyParseTimetable(
       final outputWeeks = cell.weeks.isEmpty ? <int>{1} : cell.weeks;
       sessions.add({
         'id':
-            'mxs-${stableId([courseId, '${entry.value}', '$startSlot', '$endSlot', WeekCodec.encode(cell.weeks)])}',
+            'mxs-${stableId([courseId, '${entry.value}', '$startSlot', '$endSlot', WeekCodec.encode(outputWeeks)])}',
         'courseId': courseId,
         'semesterId': semesterId,
         'weekday': entry.value,
@@ -951,6 +951,118 @@ $_timetableHtml
     ], hasLength(1));
   });
 
+  test('parse_timetable_tables 表头落在第 4/5 行时与 parse_timetable_table 一致', () {
+    const headerRow4 = '''
+<table>
+  <tr><td colspan="2">2026-2027 学年第一学期课表</td></tr>
+  <tr><td>班级：示例班</td><td>人数：40</td></tr>
+  <tr><td>制表：教务处</td><td>打印：2026-09-01</td></tr>
+  <tr><th>节次</th><th>星期一</th></tr>
+  <tr><td>1-2节</td><td>高等数学<br>张三<br>1-16周<br>东1-101</td></tr>
+</table>
+''';
+    const headerRow5 = '''
+<table>
+  <tr><td colspan="2">2026-2027 学年第一学期课表</td></tr>
+  <tr><td>班级：示例班</td><td>人数：40</td></tr>
+  <tr><td>制表：教务处</td><td>打印：2026-09-01</td></tr>
+  <tr><td>备注：第 4 行为说明行</td><td>校对：教务处</td></tr>
+  <tr><th>节次</th><th>星期一</th></tr>
+  <tr><td>1-2节</td><td>高等数学<br>张三<br>1-16周<br>东1-101</td></tr>
+</table>
+''';
+
+    expect(
+      classifyGenericTables([headerRow4]).single.kind,
+      GenericTableKind.unknown,
+    );
+    expect(
+      classifyGenericTables([headerRow5]).single.kind,
+      GenericTableKind.unknown,
+    );
+
+    for (final html in [headerRow4, headerRow5]) {
+      final scanned = parseTimetableTables([html], semesterId: 'head-scan');
+      final single = parseTimetableTable([html], semesterId: 'head-scan');
+      expect(scanned.tableCount, 1, reason: html);
+      expect(scanned.sources.single.index, 0, reason: html);
+      expect(scanned.courses, hasLength(1), reason: html);
+      expect(scanned.courses.single['name'], '高等数学', reason: html);
+      expect(
+        jsonEncode(scanned.courses),
+        jsonEncode(single.courses),
+        reason: html,
+      );
+      expect(
+        jsonEncode(scanned.sessions),
+        jsonEncode(single.sessions),
+        reason: html,
+      );
+    }
+
+    expect(
+      parseTimetableTables(
+        [headerRow4],
+        semesterId: 'head-4',
+        headerRows: 4,
+      ).courses,
+      hasLength(1),
+    );
+    expect(
+      parseTimetableTables(
+        [headerRow4],
+        headerRows: 3,
+        allowEmpty: true,
+      ).sources,
+      isEmpty,
+    );
+    expect(
+      () => parseTimetableTables([headerRow4], headerRows: 3),
+      throwsA(
+        isA<PluginFailure>().having(
+          (failure) => failure.code,
+          'code',
+          'PARSER_TABLE_INVALID',
+        ),
+      ),
+    );
+    expect(
+      () => parseTimetableTables([headerRow5], headerRows: 4),
+      throwsA(
+        isA<PluginFailure>().having(
+          (failure) => failure.code,
+          'code',
+          'PARSER_TABLE_INVALID',
+        ),
+      ),
+    );
+  });
+
+  test('parse_timetable_tables 默认周次与显式 1 周按同一键去重', () {
+    const bare =
+        '<table><tr><th>节次</th><th>星期一</th></tr>'
+        '<tr><td>1-2节</td><td>体育</td></tr></table>';
+    const withWeek =
+        '<table><tr><th>节次</th><th>星期一</th></tr>'
+        '<tr><td>1-2节</td><td>体育<br>1周</td></tr></table>';
+
+    final bareOnly = parseTimetableTable([bare], semesterId: 'dedupe');
+    final weekOnly = parseTimetableTable([withWeek], semesterId: 'dedupe');
+    expect(bareOnly.sessions.single['weeks'], [1]);
+    expect(weekOnly.sessions.single['weeks'], [1]);
+    expect(bareOnly.sessions.single['id'], weekOnly.sessions.single['id']);
+
+    final scanned = parseTimetableTables([
+      bare,
+      withWeek,
+    ], semesterId: 'dedupe');
+    expect(scanned.tableCount, 2);
+    expect(scanned.courses, hasLength(1));
+    expect(scanned.sessions, hasLength(1));
+    expect(scanned.sessions.single['weeks'], [1]);
+    expect([for (final source in scanned.sources) source.sessionCount], [1, 1]);
+  });
+
   test('flow 层 parse_timetable_tables：semesterId 模板与 trace 不泄露课程名', () async {
     final html =
         '''
@@ -1098,5 +1210,262 @@ $_timetableHtml
       'courses': <Object?>[],
       'sessions': <Object?>[],
     });
+  });
+
+  test('cellBlockSelector 拆分同一格的 .kbcontent 多课程', () {
+    const html = '''
+<table>
+  <tr><th>节次</th><th>星期一</th></tr>
+  <tr>
+    <td>1-2节</td>
+    <td>
+      <div class="kbcontent">课程A<br>教师A<br>1-16周<br>东1-101</div>
+      <div class="kbcontent">课程B<br>教师B<br>3-4周<br>西2-201</div>
+    </td>
+  </tr>
+</table>
+''';
+    final parsed = parseTimetableTable(
+      [html],
+      semesterId: 'blocks',
+      cellBlockSelector: '.kbcontent',
+    );
+    expect(parsed.courses, hasLength(2));
+    expect(parsed.sessions, hasLength(2));
+    expect(
+      [for (final course in parsed.courses) course['name']],
+      ['课程A', '课程B'],
+    );
+    expect(
+      [for (final session in parsed.sessions) session['teacher']],
+      ['教师A', '教师B'],
+    );
+    expect(
+      [for (final session in parsed.sessions) session['startSlot']],
+      [1, 1],
+    );
+    expect([for (final session in parsed.sessions) session['endSlot']], [2, 2]);
+    expect(parsed.sessions[0]['weeks'], [
+      for (var week = 1; week <= 16; week++) week,
+    ]);
+    expect(parsed.sessions[1]['weeks'], [3, 4]);
+
+    final scanned = parseTimetableTables(
+      [html],
+      semesterId: 'blocks',
+      cellBlockSelector: '.kbcontent',
+    );
+    expect(scanned.sources.single.sessionCount, 2);
+    expect(scanned.sessions, hasLength(2));
+  });
+
+  test('flow 层 parse_timetable_table 透传 cellBlockSelector', () async {
+    const html = '''
+<table>
+  <tr><th>节次</th><th>星期一</th></tr>
+  <tr>
+    <td>1-2节</td>
+    <td>
+      <div class="kbcontent">课程A<br>教师A<br>1-16周</div>
+      <div class="kbcontent">课程B<br>教师B<br>3-4周</div>
+    </td>
+  </tr>
+</table>
+''';
+    final result = await _run(
+      [
+        {
+          'id': 'table',
+          'op': 'parse_timetable_table',
+          'input': 'html',
+          'cellBlockSelector': '.kbcontent',
+          'saveAs': 'timetable',
+        },
+        {
+          'id': 'emit',
+          'op': 'emit',
+          'input': 'timetable',
+          'saveAs': 'timetable',
+        },
+      ],
+      initialVars: {'html': html},
+    );
+    final timetable = result.data['timetable']! as Map<String, Object?>;
+    expect(timetable['courseCount'], 2);
+    expect(timetable['sessionCount'], 2);
+    expect(result.broker.trace.toString(), isNot(contains('课程A')));
+    expect(result.broker.trace.toString(), contains('parse_timetable_table'));
+  });
+
+  test('parse_timetable_rows 归一化列表课表行', () {
+    final parsed = parseTimetableRows([
+      {
+        'name': '课程A',
+        'teacher': '教师A',
+        'location': '东1-101',
+        'slots': '1-2节',
+        'weekday': '星期一',
+        'weeks': '1-16周',
+      },
+      {
+        'courseName': '课程B',
+        'teacher': '教师B',
+        'location': '西2-201',
+        'slots': '3-4节',
+        'weekday': '3',
+        'weeks': [3, 4],
+      },
+      {'name': '课程C', 'slots': '5-6节', 'weekday': '周日'},
+    ], semesterId: 'list');
+    expect(parsed.courses, hasLength(3));
+    expect(parsed.sessions, hasLength(3));
+    expect(parsed.sessions[0]['weekday'], 1);
+    expect(parsed.sessions[0]['weeks'], [
+      for (var week = 1; week <= 16; week++) week,
+    ]);
+    expect(parsed.sessions[1]['weekday'], 3);
+    expect(parsed.sessions[1]['weeks'], [3, 4]);
+    expect(parsed.sessions[2]['weekday'], 7);
+    expect(parsed.sessions[2]['weeks'], [1]);
+    expect(parsed.courses.first['semesterId'], 'list');
+  });
+
+  test('flow 层 parse_timetable_rows 输出课程/时段且 trace 不泄露课程名', () async {
+    final result = await _run(
+      [
+        {
+          'id': 'rows',
+          'op': 'parse_timetable_rows',
+          'input': 'rows',
+          'semesterId': '2026-2027-1',
+          'saveAs': 'timetable',
+        },
+        {
+          'id': 'emit',
+          'op': 'emit',
+          'input': 'timetable',
+          'saveAs': 'timetable',
+        },
+      ],
+      initialVars: {
+        'rows': [
+          {
+            'name': '课程A',
+            'teacher': '教师A',
+            'slots': '1-2节',
+            'weekday': '周一',
+            'weeks': '1-16周',
+          },
+        ],
+      },
+    );
+    final timetable = result.data['timetable']! as Map<String, Object?>;
+    expect(timetable['courseCount'], 1);
+    expect(timetable['sessionCount'], 1);
+    expect(result.broker.trace.toString(), isNot(contains('课程A')));
+    expect(result.broker.trace.toString(), contains('parse_timetable_rows'));
+  });
+
+  test('#kblist 列表回退可由 parse_tables 接 parse_timetable_rows', () async {
+    const html = '''
+<table id="kblist">
+  <tr>
+    <th>课程名称</th><th>教师</th><th>地点</th>
+    <th>节次</th><th>周次</th><th>星期</th>
+  </tr>
+  <tr>
+    <td>课程A</td><td>教师A</td><td>东1-101</td>
+    <td>1-2节</td><td>1-16周</td><td>星期一</td>
+  </tr>
+  <tr>
+    <td>课程B</td><td>教师B</td><td>西2-201</td>
+    <td>3-4节</td><td>2-16周(双)</td><td>周三</td>
+  </tr>
+</table>
+''';
+    final result = await _run(
+      [
+        {
+          'id': 'rows',
+          'op': 'parse_tables',
+          'input': 'html',
+          'tableSelector': '#kblist',
+          'columns': {
+            'name': ['课程名称', '课程'],
+            'teacher': '教师',
+            'location': '地点',
+            'slots': '节次',
+            'weeks': '周次',
+            'weekday': '星期',
+          },
+          'saveAs': 'rows',
+        },
+        {
+          'id': 'timetable',
+          'op': 'parse_timetable_rows',
+          'input': 'rows',
+          'semesterId': 'list',
+          'saveAs': 'timetable',
+        },
+        {
+          'id': 'emit',
+          'op': 'emit',
+          'input': 'timetable',
+          'saveAs': 'timetable',
+        },
+      ],
+      initialVars: {'html': html},
+    );
+    final timetable = result.data['timetable']! as Map<String, Object?>;
+    expect(timetable['courseCount'], 2);
+    expect(timetable['sessionCount'], 2);
+    final sessions = (timetable['sessions']! as List)
+        .cast<Map<String, Object?>>();
+    expect(sessions[0]['weekday'], 1);
+    expect(sessions[0]['startSlot'], 1);
+    expect(sessions[0]['endSlot'], 2);
+    expect(sessions[1]['weekday'], 3);
+    expect(sessions[1]['weeks'], [2, 4, 6, 8, 10, 12, 14, 16]);
+  });
+
+  test('新参数与行输入的非法形态按既有错误码拒绝', () async {
+    await expectLater(
+      _run([
+        {
+          'id': 'table',
+          'op': 'parse_timetable_table',
+          'input': 'html',
+          'cellBlockSelector': '',
+          'saveAs': 'timetable',
+        },
+      ]),
+      throwsA(
+        isA<PluginFailure>().having(
+          (failure) => failure.code,
+          'code',
+          'FLOW_INVALID',
+        ),
+      ),
+    );
+    await expectLater(
+      _run(
+        [
+          {
+            'id': 'rows',
+            'op': 'parse_timetable_rows',
+            'input': 'rows',
+            'saveAs': 'timetable',
+          },
+        ],
+        initialVars: {'rows': 'not-a-list'},
+      ),
+      throwsA(
+        isA<PluginFailure>().having(
+          (failure) => failure.code,
+          'code',
+          'FLOW_INPUT_INVALID',
+        ),
+      ),
+    );
   });
 }

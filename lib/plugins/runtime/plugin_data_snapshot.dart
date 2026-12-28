@@ -34,6 +34,11 @@ Map<String, Object?> buildPluginDataSnapshot(AppState state) {
   final gradeStats = computeGradeStats(gradeRows);
   final distribution = gradeDistributionCounts(gradeRows);
   final requiredGpa = gradeStats['requiredGpa']! as double;
+  // 试算输入按 v5.1.1 `simulateGpa` 的有效成绩集合给：`simCredits` 是
+  // `credit > 0 且 score/gradePoint 至少一项` 的学分合计（含挂科），
+  // `simGpa` 是同集合上的 Σ(有效绩点×学分)/学分。`gpa` 排除了有效绩点 0
+  // 的记录、`totalCredit` 又包含全部记录，两者都取不到这组 C 与 P。
+  final simGpa = gradeStats['simGpa']! as double;
   final creditRate = state.planTotalCredit <= 0
       ? 0.0
       : (state.earnedCredit / state.planTotalCredit).clamp(0.0, 1.0).toDouble();
@@ -52,6 +57,9 @@ Map<String, Object?> buildPluginDataSnapshot(AppState state) {
     'failedCount': stats.failedCount,
     'requiredGpa': requiredGpa,
     'requiredGpaText': gradeStats['requiredGpaText'],
+    'simGpa': simGpa,
+    'simCredits': gradeStats['simCredits'],
+    'simCreditsText': gradeStats['simCreditsText'],
     'numericGradeCount': distribution.numericCount,
     'analysisSummary':
         '共 ${grades.length} 门课程 · ${distribution.numericCount} 门有数值成绩',

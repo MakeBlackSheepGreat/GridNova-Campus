@@ -143,6 +143,27 @@ void main() {
     ]);
   });
 
+  test('单元格内 <br> 与块级课程格保留换行边界', () {
+    final grid = parseHtmlTableGrids(
+      [
+        '''
+<table>
+  <tr><th>课程</th><th>时间</th></tr>
+  <tr>
+    <td><div class="kbcontent">课程A<br>教师A<br>1-16周<br>东1-101</div><div class="kbcontent">课程B<br>教师B<br>3-4周<br>西2-201</div></td>
+    <td>1-2节<br>1-16周</td>
+  </tr>
+</table>
+''',
+      ],
+      selector: 'table',
+      headerRows: 1,
+    );
+    expect(grid.rows, [
+      ['课程A\n教师A\n1-16周\n东1-101\n课程B\n教师B\n3-4周\n西2-201', '1-2节\n1-16周'],
+    ]);
+  });
+
   test('tableIndex 在多文档合并后的表列表上取值', () {
     final grid = parseHtmlTableGrids(
       [

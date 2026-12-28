@@ -1,5 +1,13 @@
 part of 'declarative_flow.dart';
 
+int _textSectionsThreshold(Object? raw, String key, int fallback, int max) {
+  if (raw == null) return fallback;
+  if (raw is! int || raw < 1 || raw > max) {
+    throw PluginFailure('FLOW_INVALID', 'text_sections.$key 须为 1..$max 整数');
+  }
+  return raw;
+}
+
 _FlowStep _parseFlowStep(Object? raw, int version) {
   final json = _requireObject(raw, 'flow.step');
   final id = _str(json, 'id');
@@ -1738,9 +1746,10 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
       for (var i = 0; i < rawRequirements.length; i++) {
         final path = 'match_requirements.requirements[$i]';
         final raw = _requireObject(rawRequirements[i], path);
-        _flowKeys(raw, const {'name', 'credit', 'matchers'}, path);
+        _flowKeys(raw, const {'name', 'credit', 'note', 'matchers'}, path);
         final name = raw['name'];
         final credit = raw['credit'];
+        final rawNote = raw['note'];
         final rawMatchers = raw['matchers'];
         if (name is! String ||
             name.isEmpty ||
@@ -1752,6 +1761,9 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
             rawMatchers.length > 12) {
           throw PluginFailure('FLOW_INVALID', '$path 无效');
         }
+        if (rawNote != null && (rawNote is! String || rawNote.length > 120)) {
+          throw PluginFailure('FLOW_INVALID', '$path.note 无效');
+        }
         final matchers = <String>[];
         for (final matcher in rawMatchers) {
           if (matcher is! String || matcher.isEmpty || matcher.length > 20) {
@@ -1762,6 +1774,7 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         requirements.add({
           'name': name,
           'credit': credit.toDouble(),
+          'note': (rawNote as String?) ?? '',
           'matchers': matchers,
         });
       }
@@ -3165,6 +3178,7 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'tableSelector',
         'tableIndex',
         'semesterId',
+        'cellBlockSelector',
         'allowEmpty',
         'saveAs',
       }, 'parse_timetable_table');
@@ -3204,6 +3218,16 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
           'parse_timetable_table.allowEmpty 须为布尔值',
         );
       }
+      final timetableBlockSelector = json['cellBlockSelector'];
+      if (timetableBlockSelector != null &&
+          (timetableBlockSelector is! String ||
+              timetableBlockSelector.isEmpty ||
+              timetableBlockSelector.length > 128)) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'parse_timetable_table.cellBlockSelector 须为 1..128 字符',
+        );
+      }
       return _ParseTimetableTableStep(
         id,
         _variableName(json, 'input', 'parse_timetable_table'),
@@ -3212,6 +3236,7 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         tableIndex: timetableTableIndex,
         semesterId: timetableSemester,
         allowEmpty: timetableAllowEmpty,
+        cellBlockSelector: timetableBlockSelector as String?,
       );
     case 'parse_timetable_tables':
       _flowKeys(json, const {
@@ -3221,6 +3246,7 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'tableSelector',
         'headerRows',
         'semesterId',
+        'cellBlockSelector',
         'allowEmpty',
         'saveAs',
       }, 'parse_timetable_tables');
@@ -3260,6 +3286,16 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
           'parse_timetable_tables.allowEmpty 须为布尔值',
         );
       }
+      final scanBlockSelector = json['cellBlockSelector'];
+      if (scanBlockSelector != null &&
+          (scanBlockSelector is! String ||
+              scanBlockSelector.isEmpty ||
+              scanBlockSelector.length > 128)) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'parse_timetable_tables.cellBlockSelector 须为 1..128 字符',
+        );
+      }
       return _ParseTimetableTablesStep(
         id,
         _variableName(json, 'input', 'parse_timetable_tables'),
@@ -3268,6 +3304,163 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         headerRows: scanHeaderRows,
         semesterId: scanSemester,
         allowEmpty: scanAllowEmpty,
+        cellBlockSelector: scanBlockSelector as String?,
+      );
+    case 'parse_timetable_rows':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'semesterId',
+        'allowEmpty',
+        'saveAs',
+      }, 'parse_timetable_rows');
+      String rowsSemester = '';
+      if (json['semesterId'] != null) {
+        final rawRowsSemester = json['semesterId'];
+        if (rawRowsSemester is! String || rawRowsSemester.length > 128) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'parse_timetable_rows.semesterId 须为不超过 128 字符的文本',
+          );
+        }
+        rowsSemester = rawRowsSemester;
+      }
+      final rowsAllowEmpty = json['allowEmpty'] ?? false;
+      if (rowsAllowEmpty is! bool) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'parse_timetable_rows.allowEmpty 须为布尔值',
+        );
+      }
+      return _ParseTimetableRowsStep(
+        id,
+        _variableName(json, 'input', 'parse_timetable_rows'),
+        _variableName(json, 'saveAs', 'parse_timetable_rows'),
+        semesterId: rowsSemester,
+        allowEmpty: rowsAllowEmpty,
+      );
+    case 'scan_generic_page':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'tableSelector',
+        'semesterId',
+        'cellBlockSelector',
+        'saveAs',
+      }, 'scan_generic_page');
+      final scanSelector = json['tableSelector'] ?? 'table';
+      if (scanSelector is! String ||
+          scanSelector.isEmpty ||
+          scanSelector.length > 128) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'scan_generic_page.tableSelector 须为 1..128 字符',
+        );
+      }
+      String scanSemester = '';
+      if (json['semesterId'] != null) {
+        final rawSemester = json['semesterId'];
+        if (rawSemester is! String || rawSemester.length > 128) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'scan_generic_page.semesterId 须为不超过 128 字符的文本',
+          );
+        }
+        scanSemester = rawSemester;
+      }
+      final blockSelector = json['cellBlockSelector'];
+      if (blockSelector != null &&
+          (blockSelector is! String ||
+              blockSelector.isEmpty ||
+              blockSelector.length > 128)) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'scan_generic_page.cellBlockSelector 须为 1..128 字符',
+        );
+      }
+      return _ScanGenericPageStep(
+        id,
+        _variableName(json, 'input', 'scan_generic_page'),
+        _variableName(json, 'saveAs', 'scan_generic_page'),
+        tableSelector: scanSelector,
+        semesterId: scanSemester,
+        cellBlockSelector: blockSelector as String?,
+      );
+    case 'text_sections':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'headingTitles',
+        'summaryAnchor',
+        'shortHeadingMaxChars',
+        'fallbackHeadingMaxChars',
+        'summaryMinChars',
+        'summaryMaxChars',
+        'saveAs',
+      }, 'text_sections');
+      final headingTitles = _stringList(
+        json['headingTitles'],
+        'text_sections.headingTitles',
+        maxItems: kTextSectionsMaxHeadingTitles,
+        maxLength: kTextSectionsMaxHeadingTitleChars,
+      );
+      String summaryAnchor = '';
+      if (json['summaryAnchor'] != null) {
+        final rawAnchor = json['summaryAnchor'];
+        if (rawAnchor is! String ||
+            rawAnchor.isEmpty ||
+            rawAnchor.length > kTextSectionsMaxAnchorChars) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'text_sections.summaryAnchor 须为 1..$kTextSectionsMaxAnchorChars '
+                '字符文本',
+          );
+        }
+        summaryAnchor = rawAnchor;
+      }
+      final shortHeadingMaxChars = _textSectionsThreshold(
+        json['shortHeadingMaxChars'],
+        'shortHeadingMaxChars',
+        kTextSectionsDefaultShortHeadingChars,
+        kTextSectionsMaxShortHeadingChars,
+      );
+      final fallbackHeadingMaxChars = _textSectionsThreshold(
+        json['fallbackHeadingMaxChars'],
+        'fallbackHeadingMaxChars',
+        kTextSectionsDefaultFallbackHeadingChars,
+        kTextSectionsMaxFallbackHeadingChars,
+      );
+      final summaryMinChars = _textSectionsThreshold(
+        json['summaryMinChars'],
+        'summaryMinChars',
+        kTextSectionsDefaultSummaryMinChars,
+        kTextSectionsMaxSummaryChars,
+      );
+      final summaryMaxChars = _textSectionsThreshold(
+        json['summaryMaxChars'],
+        'summaryMaxChars',
+        kTextSectionsDefaultSummaryMaxChars,
+        kTextSectionsMaxSummaryChars,
+      );
+      if (summaryMaxChars < summaryMinChars) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'text_sections.summaryMaxChars 须不小于 summaryMinChars',
+        );
+      }
+      return _TextSectionsStep(
+        id,
+        _variableName(json, 'input', 'text_sections'),
+        _variableName(json, 'saveAs', 'text_sections'),
+        headingTitles: headingTitles,
+        summaryAnchor: summaryAnchor,
+        shortHeadingMaxChars: shortHeadingMaxChars,
+        fallbackHeadingMaxChars: fallbackHeadingMaxChars,
+        summaryMinChars: summaryMinChars,
+        summaryMaxChars: summaryMaxChars,
       );
     case 'parse_html_records':
       _flowKeys(json, const {

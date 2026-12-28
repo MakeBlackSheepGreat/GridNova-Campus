@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gridnova_campus/plugins/runtime/credit_metrics.dart';
+import 'package:gridnova_campus/plugins/runtime/declarative_flow.dart';
 import 'package:gridnova_campus/plugins/runtime/external_plugin.dart';
 import 'package:gridnova_campus/plugins/runtime/host_broker.dart';
 import 'package:gridnova_campus/plugins/runtime/plugin_manifest.dart';
@@ -36,6 +37,14 @@ List<Map<String, Object?>> _courses() => [
   _course('形势与政策', 2, '通识选修', '3'),
   _course('数据结构', 4, '专业课', '4'),
 ];
+
+DeclarativeFlow _flow(List<Map<String, Object?>> steps) =>
+    DeclarativeFlow.fromDocument({
+      'schemaVersion': 2,
+      'flows': {
+        'f': {'id': 'f', 'steps': steps},
+      },
+    }, 'f');
 
 const _requirements = [
   {
@@ -177,5 +186,105 @@ void main() {
     expect(out['generalEarned'], '3');
     expect(out['generalRequired'], '5');
     expect(out['generalRemaining'], '2');
+  });
+
+  test('computeRequirementMatches 透传 note：缺省为空串，不参与匹配', () {
+    final result = computeRequirementMatches(_courses(), const [
+      {
+        'name': '国家安全教育',
+        'credit': 1,
+        'note': '必修通识，课程名含「国家安全」',
+        'matchers': ['国家安全'],
+      },
+      {
+        'name': '美育通识课',
+        'credit': 2,
+        'note': '艺术鉴赏、音乐、美术类',
+        'matchers': ['美育'],
+      },
+      {
+        'name': '其他任选通识课',
+        'credit': 2,
+        'matchers': ['通识'],
+      },
+    ]);
+    final items = (result['items']! as List).cast<Map>();
+    expect(items[0]['note'], '必修通识，课程名含「国家安全」');
+    expect(items[0]['earnedText'], '1');
+    expect(items[1]['note'], '艺术鉴赏、音乐、美术类');
+    expect(items[1]['earnedText'], '0');
+    expect(items[1]['matchedCount'], 0);
+    expect(items[2]['note'], '');
+    expect(items[2]['matchedCount'], 4);
+  });
+
+  test('flow v2 match_requirements 接受可选 note 并透传到列表项', () async {
+    const steps = [
+      {
+        'id': 'gr',
+        'op': 'match_requirements',
+        'input': 'planCourses',
+        'requirements': [
+          {
+            'name': '国家安全教育',
+            'credit': 1,
+            'note': '必修通识，课程名含「国家安全」',
+            'matchers': ['国家安全'],
+          },
+          {'name': '美育通识课', 'credit': 2, 'matchers': <String>[]},
+        ],
+        'saveItemsAs': 'generalReqs',
+      },
+      {
+        'id': 'e',
+        'op': 'emit',
+        'input': 'generalReqs',
+        'saveAs': 'generalReqs',
+      },
+    ];
+    final out = await _flow(steps.cast<Map<String, Object?>>()).run(
+      broker: HostBroker(
+        transport: _NoTransport(),
+        grants: const <String, PluginGrant>{},
+      ),
+      pluginId: 'org.demo.req',
+      prompts: (_) async => const <String, String>{},
+      initialVars: {'planCourses': _courses()},
+    );
+    final items = (out.outputs['generalReqs']! as List).cast<Map>();
+    expect(items, hasLength(2));
+    expect(items[0]['note'], '必修通识，课程名含「国家安全」');
+    expect(items[0]['earnedText'], '1');
+    expect(items[1]['note'], '');
+    expect(items[1]['matchedCount'], 0);
+  });
+
+  test('flow v2 match_requirements 拒绝非法 note', () {
+    PluginFailure parseFailure(Object? note) {
+      try {
+        _flow([
+          {
+            'id': 'gr',
+            'op': 'match_requirements',
+            'input': 'planCourses',
+            'requirements': [
+              {
+                'name': '国家安全教育',
+                'credit': 1,
+                'note': note,
+                'matchers': ['国家安全'],
+              },
+            ],
+            'saveItemsAs': 'generalReqs',
+          },
+        ]);
+      } on PluginFailure catch (failure) {
+        return failure;
+      }
+      fail('预期解析期 PluginFailure');
+    }
+
+    expect(parseFailure(120).code, 'FLOW_INVALID');
+    expect(parseFailure('长' * 121).code, 'FLOW_INVALID');
   });
 }

@@ -33,6 +33,9 @@ class ExternalPlugin {
   final String? source;
   final Map<String, DeclarativeFlow> _flows;
 
+  /// 是否登记了指定流程 id；`sourceSync` 数据源动作允许直接引用流程 id。
+  bool hasFlow(String flowId) => _flows.containsKey(flowId);
+
   ExternalPlugin withInstallIdentity({
     String? publisherKeyId,
     String? source,
@@ -67,10 +70,20 @@ class ExternalPlugin {
     final views = DeclarativeViews.parse(
       decodeJsonObject(viewsSource, 'views', 'VIEW_INVALID'),
     );
+    final declaredFlowIds = switch (flowsDoc['flows']) {
+      final Map<dynamic, dynamic> raw => {for (final key in raw.keys) '$key'},
+      _ => const <String>{},
+    };
     final flowIds = <String>{
       for (final contribution in manifest.contributes)
         if (contribution.flow != null) contribution.flow!,
       for (final id in views.pageIds) ...views.page(id)!.actions.values,
+      for (final id in views.pageIds)
+        for (final entries in views.page(id)!.sourceSync.values)
+          for (final entry in entries)
+            if (!views.page(id)!.actions.containsKey(entry.action) &&
+                declaredFlowIds.contains(entry.action))
+              entry.action,
     };
     final flows = <String, DeclarativeFlow>{
       for (final id in flowIds) id: DeclarativeFlow.fromDocument(flowsDoc, id),

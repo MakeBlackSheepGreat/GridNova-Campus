@@ -324,10 +324,10 @@ class DeclarativeViews {
           final rawEntries = group.value;
           if (rawEntries is! List ||
               rawEntries.isEmpty ||
-              rawEntries.length > 3) {
+              rawEntries.length > 16) {
             throw PluginFailure(
               'VIEW_INVALID',
-              'pages.$id.sourceSync.$groupAction 须为 1..3 项数组',
+              'pages.$id.sourceSync.$groupAction 须为 1..16 项数组',
             );
           }
           final entries = <SourceSyncEntry>[];

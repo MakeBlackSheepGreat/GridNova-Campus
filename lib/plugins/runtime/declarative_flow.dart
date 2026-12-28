@@ -20,6 +20,7 @@ import 'date_calc.dart';
 import 'degree_metrics.dart';
 import 'exam_metrics.dart';
 import 'grade_metrics.dart';
+import 'generic_page_scan.dart';
 import 'generic_tables.dart';
 import 'host_broker.dart';
 import 'pdf_text.dart';
@@ -27,6 +28,7 @@ import 'plugin_manifest.dart';
 import 'random_string.dart';
 import 'row_metrics.dart';
 import 'table_grid.dart';
+import 'text_sections.dart';
 
 part 'declarative_flow_steps.dart';
 part 'declarative_flow_helpers.dart';
@@ -87,9 +89,12 @@ const Set<String> kFlowOperationsV2 = {
   'table_classify',
   'parse_timetable_table',
   'parse_timetable_tables',
+  'parse_timetable_rows',
+  'scan_generic_page',
   'random_string',
   'semester_terms',
   'calendar_terms',
+  'text_sections',
 };
 
 class PromptFieldSpec {
@@ -106,6 +111,46 @@ class PromptFieldSpec {
   final String kind;
 
   Map<String, Object?> toJson() => {'name': name, 'label': label, 'kind': kind};
+}
+
+class _ScanGenericPageStep extends _FlowStep {
+  const _ScanGenericPageStep(
+    super.id,
+    this.input,
+    this.saveAs, {
+    this.tableSelector = 'table',
+    this.semesterId = '',
+    this.cellBlockSelector,
+  });
+
+  final String input;
+  final String saveAs;
+  final String tableSelector;
+  final String semesterId;
+  final String? cellBlockSelector;
+}
+
+class _TextSectionsStep extends _FlowStep {
+  const _TextSectionsStep(
+    super.id,
+    this.input,
+    this.saveAs, {
+    this.headingTitles = const [],
+    this.summaryAnchor = '',
+    this.shortHeadingMaxChars = kTextSectionsDefaultShortHeadingChars,
+    this.fallbackHeadingMaxChars = kTextSectionsDefaultFallbackHeadingChars,
+    this.summaryMinChars = kTextSectionsDefaultSummaryMinChars,
+    this.summaryMaxChars = kTextSectionsDefaultSummaryMaxChars,
+  });
+
+  final String input;
+  final String saveAs;
+  final List<String> headingTitles;
+  final String summaryAnchor;
+  final int shortHeadingMaxChars;
+  final int fallbackHeadingMaxChars;
+  final int summaryMinChars;
+  final int summaryMaxChars;
 }
 
 class FlowResult {
@@ -1913,6 +1958,7 @@ class DeclarativeFlow {
               ? ''
               : _interpolate(step.semesterId, vars),
           allowEmpty: step.allowEmpty,
+          cellBlockSelector: step.cellBlockSelector,
         );
         vars[step.saveAs] = timetable.toJson();
         broker.record('parse_timetable_table', {
@@ -1948,6 +1994,7 @@ class DeclarativeFlow {
               ? ''
               : _interpolate(step.semesterId, vars),
           allowEmpty: step.allowEmpty,
+          cellBlockSelector: step.cellBlockSelector,
         );
         vars[step.saveAs] = scanned.toJson();
         broker.record('parse_timetable_tables', {
@@ -1956,6 +2003,110 @@ class DeclarativeFlow {
           'timetables': scanned.sources.length,
           'courses': scanned.courses.length,
           'sessions': scanned.sessions.length,
+        });
+      } else if (step is _ParseTimetableRowsStep) {
+        if (!vars.containsKey(step.input)) {
+          throw PluginFailure(
+            'FLOW_VARIABLE_MISSING',
+            'parse_timetable_rows 输入变量 ${step.input} 不存在',
+          );
+        }
+        final rawRows = vars[step.input];
+        if (rawRows != null && rawRows is! List) {
+          throw const PluginFailure(
+            'FLOW_INPUT_INVALID',
+            'parse_timetable_rows 输入须为行数组',
+          );
+        }
+        if (rawRows == null && !step.allowEmpty) {
+          throw PluginFailure(
+            'FLOW_VARIABLE_MISSING',
+            'parse_timetable_rows 输入变量 ${step.input} 不存在',
+          );
+        }
+        if (outputs.containsKey(step.saveAs)) {
+          throw const PluginFailure('FLOW_INVALID', '输出名称重复');
+        }
+        final timetable = parseTimetableRows(
+          rawRows == null ? const [] : (rawRows as List).cast<Object?>(),
+          semesterId: step.semesterId.isEmpty
+              ? ''
+              : _interpolate(step.semesterId, vars),
+          allowEmpty: step.allowEmpty,
+        );
+        vars[step.saveAs] = timetable.toJson();
+        broker.record('parse_timetable_rows', {
+          'step': step.id,
+          'courses': timetable.courses.length,
+          'sessions': timetable.sessions.length,
+        });
+      } else if (step is _ScanGenericPageStep) {
+        if (!vars.containsKey(step.input)) {
+          throw PluginFailure(
+            'FLOW_VARIABLE_MISSING',
+            'scan_generic_page 输入变量 ${step.input} 不存在',
+          );
+        }
+        if (outputs.containsKey(step.saveAs)) {
+          throw const PluginFailure('FLOW_INVALID', '输出名称重复');
+        }
+        final scanSources = _tableHtmlSources(vars[step.input]);
+        final scan = GenericPageScanner.scanPages(
+          scanSources,
+          semesterId: step.semesterId.isEmpty
+              ? ''
+              : _interpolate(step.semesterId, vars),
+          tableSelector: step.tableSelector,
+          cellBlockSelector: step.cellBlockSelector,
+        );
+        vars[step.saveAs] = scan.toJson();
+        broker.record('scan_generic_page', {
+          'step': step.id,
+          'tables': scan.tableCount,
+          'courses': scan.courses.length,
+          'sessions': scan.sessions.length,
+          'grades': scan.grades.length,
+          'exams': scan.exams.length,
+        });
+      } else if (step is _TextSectionsStep) {
+        if (!vars.containsKey(step.input)) {
+          throw PluginFailure(
+            'FLOW_VARIABLE_MISSING',
+            'text_sections 输入变量 ${step.input} 不存在',
+          );
+        }
+        if (outputs.containsKey(step.saveAs)) {
+          throw const PluginFailure('FLOW_INVALID', '输出名称重复');
+        }
+        final rawSectionsText = vars[step.input];
+        if (rawSectionsText is! String) {
+          throw const PluginFailure(
+            'FLOW_INPUT_INVALID',
+            'text_sections 输入须为文本',
+          );
+        }
+        if (rawSectionsText.length > kTextSectionsMaxInputChars) {
+          throw const PluginFailure(
+            'FLOW_INPUT_TOO_LARGE',
+            'text_sections 输入超过 $kTextSectionsMaxInputChars 字符上限',
+          );
+        }
+        final sections = splitTextSections(
+          rawSectionsText,
+          headingTitles: step.headingTitles,
+          summaryAnchor: step.summaryAnchor,
+          shortHeadingMaxChars: step.shortHeadingMaxChars,
+          fallbackHeadingMaxChars: step.fallbackHeadingMaxChars,
+          summaryMinChars: step.summaryMinChars,
+          summaryMaxChars: step.summaryMaxChars,
+        );
+        vars[step.saveAs] = sections.toJson();
+        // 只记录结构与长度，正文与摘要不进轨迹。
+        broker.record('text_sections', {
+          'step': step.id,
+          'paragraphs': sections.paragraphs.length,
+          'headings': sections.headingCount,
+          'summaryLength': sections.summary.length,
         });
       } else if (step is _ParseHtmlRecordsStep) {
         if (!vars.containsKey(step.input)) {

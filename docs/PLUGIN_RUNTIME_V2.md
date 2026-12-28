@@ -105,3 +105,12 @@
 - plugin_manager_page.dart：已启用且清单贡献 source.adapter 的第三方插件卡片显示「运行同步」，进入该运行页面。
 - Widget 测试 test/declarative_plugin_run_page_test.dart：权限确认→Prompt 表单输入→只读预览（未提交）→确认写回，页面与调用状态验证通过。
 - 说明：该 Widget 测试用内存状态替身验证界面编排；真实 AppState/Vault 写回与故障回滚由 declarative_plugin_runner_test.dart 和 declarative_import_test.dart 覆盖。
+
+## 自签证书 TLS 例外一次性确认 UI（S-48，2026-12-28）
+
+- 默认严格：`AppState.pluginSessionTransport` 默认 `HostTlsExceptionPolicy.strict`，普通网络请求不弹证书弹窗；清单声明 `network.request` 或持有安装/运行授权都不会自动放行自签证书。
+- 触发条件：`ExternalPluginPage` 页面动作（含下拉刷新等用户动作）抛出 `SESSION_TRANSPORT_TLS` 时，宿主核对本次 flow 尝试中实际发出的 HTTPS 请求 origin 集合。仅当该集合恰好只有 1 个精确 origin、属于当前已批准的 `network.request` 源、且动作来源为用户操作时，才展示确认对话框。普通网络失败（`SESSION_TRANSPORT_NETWORK`/`TIMEOUT`/`HTTP`）、`PERMISSION_*`、多个候选 origin 或来源同步分组/自动后台动作只显示原错误，不弹窗、不授权。
+- 确认与重试：对话框展示插件名、精确 HTTPS origin、错误类型（`SESSION_TRANSPORT_TLS` / 自签证书）以及自签证书可能导致该源会话 Cookie、登录凭据与浏览内容被窃取或篡改的说明（当前返回结果不含证书指纹，UI 不展示伪造指纹）。用户点击「仅信任此站点并重试」后调用 `AppState.authorizePluginTlsException` 持久化精确源授权并自动重试一次；同一次 flow 尝试最多重试一次，重试再次遇到 TLS 失败只显示错误、不再弹窗。点击「取消」或关闭对话框保持严格策略，不重试也不写记录。
+- scope 复用：授权指纹绑定插件 id、发布者 keyId、安装来源、完整权限快照、用途 `tls-self-signed` 与精确 origin。同一 scope 已有记录时，后续 `SESSION_TRANSPORT_TLS` 直接自动重试一次，不再询问；权限/发布者/来源变化自动失效。
+- 撤回入口：`PluginManagerPage` 的第三方插件卡片在存在有效 TLS 例外时列出「自签证书例外（仅限以下精确源）」，每个 origin 提供「撤回证书例外」，调用 `AppState.revokePluginTlsException`（回退 `PluginConsentStore.revokeTlsExceptionConsent` + `refreshPluginTransportPolicy`）立即删除记录并把策略重建为 strict。UI 不提供全局「信任所有自签证书」开关。
+- 验证：`test/plugin_tls_exception_ui_test.dart` 覆盖默认取消、确认后单次重试且二次失败不再弹、同 scope 复用不再询问、网络错误与多候选 origin 不误弹、插件管理页撤回后恢复 strict。

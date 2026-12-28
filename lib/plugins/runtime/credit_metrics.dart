@@ -104,6 +104,7 @@ Map<String, Object> computeRequirementMatches(
   for (final requirement in requirements) {
     final name = (requirement['name'] ?? '').toString();
     final credit = _number(requirement['credit']);
+    final note = (requirement['note'] ?? '').toString();
     final rawMatchers = requirement['matchers'];
     final matchers = <String>[
       if (rawMatchers is List)
@@ -127,6 +128,7 @@ Map<String, Object> computeRequirementMatches(
       'name': name,
       'credit': credit,
       'creditText': formatCreditText(credit),
+      'note': note,
       'earned': earned,
       'earnedText': formatCreditText(earned),
       'satisfied': credit > 0 && earned >= credit,

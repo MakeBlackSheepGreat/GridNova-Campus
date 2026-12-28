@@ -369,7 +369,11 @@ dart run tool/plugin_sdk.dart help
 ### closeOnConfirm、match_requirements 与校务 0.1.17（2026-12-24，A4 学分页首切片）
 
 - v2 `dialog` 新增 `closeOnConfirm`（布尔，默认 false）：为 true 时动作完成后自动关闭弹窗（安排复习保存后关闭）；false 时保持打开以便展示结果（试算弹窗）。
-- flow v2 新增 `match_requirements`：输入 `input`（课程数组变量）与 `requirements`（1..12 项 `{name, credit, matchers:[…]}`）；只统计已完成课程（`completed` 或 `status == '4'`），在「课程名 + 类别」中做关键词包含匹配；输出 `saveItemsAs`（每项 `name/credit/creditText/earned/earnedText/satisfied/matchedText/matchedCount`）与可选合计 `saveEarnedTotalAs/TextAs`、`saveRequiredTotalAs/TextAs`、`saveRemainingTextAs`（逐项满足按 `min(earned, credit)` 求和，即 v5.1.1 的 3 / 5）。
+- flow v2 新增 `match_requirements`：输入 `input`（课程数组变量）与 `requirements`（1..12 项 `{name, credit, note?, matchers:[…]}`）；只统计已完成课程（`completed` 或 `status == '4'`），在「课程名 + 类别」中做关键词包含匹配；输出 `saveItemsAs`（每项 `name/credit/creditText/note/earned/earnedText/satisfied/matchedText/matchedCount`）与可选合计 `saveEarnedTotalAs/TextAs`、`saveRequiredTotalAs/TextAs`、`saveRemainingTextAs`（逐项满足按 `min(earned, credit)` 求和，即 v5.1.1 的 3 / 5）。
+- `match_requirements` 字段白名单：步骤只接受 `id`/`op`/`input`/`requirements`/`saveItemsAs`/`saveEarnedTotalAs`/`saveEarnedTotalTextAs`/`saveRequiredTotalAs`/`saveRequiredTotalTextAs`/`saveRemainingTextAs`，且必须提供 `saveItemsAs`；每个要求项只接受 `name`/`credit`/`note`/`matchers`，出现其它键解析期以 `FLOW_INVALID`（「含未知字段」）拒绝。
+- `match_requirements` 校验（解析期，失败均为 `FLOW_INVALID`）：`requirements` 须为 1..12 项数组；`name` 为非空字符串且 ≤40 字符；`credit` 为 0..100 的数值（转 double）；`matchers` 为 ≤12 项的字符串数组，每项非空且 ≤20 字符；`note` 可选，`null`/缺省按空串处理，声明时须为字符串且 ≤120 字符，非字符串或超长报 `requirements[i].note 无效`。
+- `note` 语义：只透传到输出列表项的 `note` 字段，缺省为 `''`；不参与关键词匹配（只比较 `matchers`），也不影响学分统计与满足判定。
+- **回归**：`test/requirement_match_op_test.dart` 5 条（v5.1.1 通识选修 3/5 与命中课程、flow 输出列表与合计、`note` 缺省空串且不参与匹配、flow 接受可选 `note` 并透传、flow 拒绝非字符串/超 120 字符 `note`），本轮实跑 5/5。
 - `credit_summary` 新增输出 `saveMandatoryTotalAs`、`saveMandatoryTotalTextAs`（必修要求总学分，54 − 10.5 = 43.5）。
 - 数据快照新增 `planRequirementCount`、`planRequirements`（id/name/requiredCredit/earnedCredit/passed）。
 - 校务 0.1.17（插件仓库 `9aba098`）：学分页 `onLoad=refreshCredit`（credit_summary + match_requirements）重建总览（37.0/54.0、68.5%、必修 30.5/43.5、选修 6.5/10.5、在修 7.0、还差 17.0）、通识选修区（3/5、逐项与命中课程、说明）与教务培养方案要求区；安排复习对话框启用 `closeOnConfirm` 并修正标题空格。
@@ -461,11 +465,11 @@ dart run tool/plugin_sdk.dart help
 
 ### 页面多源同步编排 `sourceSync`（2026-12-24）
 
-- v2 页面新增可选字段 `sourceSync`：对象键为全局按钮动作 id，值为 1..3 项数组；每项必须声明非空字符串 `action`、`sourceId`、`enabledField`，可选 `label` 为用户可读数据源名称（缺省以「数据源 N」兜底，详情与状态优先显示 label）。v1 页面仍严格拒绝该字段，解析期不写任何学校规则，完全由插件 JSON 声明。
-- 用户点击命中 `sourceSync` 的全局动作时优先按声明顺序读取当前页面数据 `enabledField == true` 的源，逐源串行执行各自 `page.actions` 绑定的 flow；页面 `actions` 中保留同名临时映射也不会绕过编排。授权已由安装确认或管理页启用覆盖后，用户主动同步直接逐源 dryRun 预览→事务自动保存，不再出现逐源或批次「确认写回」弹窗；仍校验 data.write、来源隔离、空结果失败、事务与过期/账号戳。
-- 单源 flow 失败或校验失败只记录该源失败并继续后续启用源；全部禁用时提示「没有启用的数据源」且不执行任何流程。整组执行期间 `syncBusy=true`，结束或异常后恢复 `syncBusy=false` 与页面非 busy 状态。
-- 单源成功不提前更新全局 `lastSuccessfulSyncAt`，仅整批全部源实际提交成功才由宿主更新；未提交/取消/失败绝不标为成功。每源短状态写入 `<sourceId>StatusLabel/Tone`（仅「同步成功/需要重新登录/同步失败/未同步」），查询预览文案不进入徽章；实际写回摘要写入 `sourceSyncResults:[{sourceId,action,ok,summary,needsLogin,offline}]`，`syncResultSummary/Changes` 汇总短摘要与可读标签详情，SnackBar 仅一次反馈并提供「详情」底部 sheet。
-- 递归动作（数据源 action 指向自身或任意 `sourceSync` 组）会被拒绝并记为失败，重复的 action/sourceId 只执行一次；登录后 `afterLoginAction` 等自动动作命中 `sourceSync` 键时也进入同一编排入口。
+- v2 页面新增可选字段 `sourceSync`：对象键为全局按钮动作 id，值为 1..16 项数组；每项必须声明非空字符串 `action`、`sourceId`、`enabledField`，可选 `label` 为用户可读数据源名称（缺省以「数据源 N」兜底，详情与状态优先显示 label）。同一 `sourceId` 可以重复出现，用于把一个来源拆成多个数据集动作；解析期不按 `sourceId` 去重，运行时只折叠完全相同的 `action + sourceId` 组合。v1 页面仍严格拒绝该字段，解析期不写任何学校规则，完全由插件 JSON 声明。
+- 用户点击命中 `sourceSync` 的全局动作时优先按声明顺序读取当前页面数据 `enabledField == true` 的项，逐项串行执行 `entry.action` 对应的 flow（页面 `actions` 或插件已注册流程）；页面 `actions` 中保留同名临时映射也不会绕过编排。授权已由安装确认或管理页启用覆盖后，用户主动同步直接逐项 dryRun 预览→事务自动保存，不再出现逐项或批次「确认写回」弹窗；仍校验 data.write、来源隔离、空结果失败、事务与过期/账号戳。
+- 单项 flow 失败或校验失败只记录该项失败并继续后续启用项；某项返回登录失效或网络不可用时，同一 `sourceId` 的剩余项记为「已跳过」，其他源继续。全部禁用时提示「没有启用的数据源」且不执行任何流程。整组执行期间 `syncBusy=true`，结束或异常后恢复 `syncBusy=false` 与页面非 busy 状态。
+- 单项成功不提前更新全局 `lastSuccessfulSyncAt`，仅整批全部启用项实际提交成功才由宿主更新；未提交/取消/失败/部分成功绝不标为整批成功。每源短状态写入 `<sourceId>StatusLabel/Tone`，可取「同步成功/部分成功/需要重新登录/网络不可用/同步失败/未同步」，逐数据集状态可另含「已跳过」。实际写回摘要写入源级 `sourceSyncResults:[{sourceId,label,ok,partial,summary,needsLogin,offline}]`，同页逐数据集结果写入 `sourceSyncDatasetResults:[{sourceId,action,label,statusLabel,statusTone,skipped,ok,summary,needsLogin,offline}]`；`syncResultSummary/Changes` 汇总失败项标签与可读详情，SnackBar 仅一次反馈并提供「详情」底部 sheet。
+- 递归动作（数据源 action 指向自身或任意 `sourceSync` 组）会被拒绝并记为失败；仅完全相同的 `action + sourceId` 去重，同一 `sourceId` 配不同 `action` 保留。登录后 `afterLoginAction` 等自动动作命中 `sourceSync` 键时也进入同一编排入口。
 - 验证（当时检查点）：`test/source_sync_flow_test.dart` 覆盖解析边界、自动保存与单次反馈/详情标签、临时同名映射优先编排、全禁用提示、递归与去重、登录自动动作、缺少 data.write/空结果不成功、全局时间仅全批成功更新；其中「非 sourceSync 仍需确认」已由后续切片替换为按真实触发来源处理，见下一节。
 
 ### 普通动作授权复用与真实触发来源（2026-12-24 后续切片）
@@ -510,7 +514,7 @@ dart run tool/plugin_sdk.dart help
 
 ### 宿主插件协议版本 1.1.0 与能力下限（2026-12-26）
 
-- 新增集中常量 `kHostProtocolVersion`（`lib/plugins/runtime/host_version.dart`），当前值 `1.26.0`。它表示宿主提供给外部声明式插件的协议与通用能力集合，不是应用发布版本；新增向后兼容能力提升次版本号，移除或改变既有语义才提升主版本号。
+- 新增集中常量 `kHostProtocolVersion`（`lib/plugins/runtime/host_version.dart`），当前值 `1.31.0`。它表示宿主提供给外部声明式插件的协议与通用能力集合，不是应用发布版本；新增向后兼容能力提升次版本号，移除或改变既有语义才提升主版本号。
 - 该常量已是以下入口的默认值，不再各自硬编码 `1.0.0`：`ExternalPlugin.fromJson`/`loadDirectory`、`PluginPackage.fromDirectory`/`fromSources`/`fromArtifactJson`/`toExternalPlugin`、`PluginMarketplace`、`PluginStoreService`（`AppState` 未显式传值时即采用）。因此商店安装、离线 zip 导入、SDK 制品解析与运行时加载使用同一判定基准。
 - `1.1.0` 覆盖本轮新增能力：`when.varNotEquals` 条件取反、`parse_table_grid` 表格网格解析、`pdf_text` PDF 文本抽取（另见对应小节）。
 - 兼容性：既有插件声明的 `>=1.0.0 <2.0.0` 在 `1.1.0` 下继续满足，安装与运行行为不变；依赖新能力的插件应把下限写成 `>=1.1.0`。把上限写死为 `<1.1.0` 的插件会被判 `MANIFEST_HOST_INCOMPATIBLE`，错误消息带实际宿主版本，便于定位。
@@ -523,10 +527,10 @@ dart run tool/plugin_sdk.dart help
   `{"op":"parse_table_grid","input":"pageHtml","tableSelector":"#kbtable","tableIndex":0,"headerRows":1,"skipEmptyRows":true,"allowEmpty":false,"saveAs":"grid"}`。
 - 参数：`input` 为变量名，接受 HTML 文本、文本数组或 `fetch_urls` 的 `{body}` 结果（跳过 `ok:false`，最多 32 个文档、合计 8 MiB，与 `parse_tables` 一致）；`tableSelector` 必填 1..128 字符；`tableIndex` 0..20，在跨文档合并后的表列表上取值；`headerRows` 0..3，默认 0；`skipEmptyRows` 默认 true；`allowEmpty` 默认 false。
 - 输出对象：`rowCount`（数据行数）、`colCount`、`header`（每列由表头行非空文本去重后用空格拼接）、`rows`（字符串二维数组，按最大列数补齐空串）、`spans`（与 `rows` 对齐的 `[colspan, rowspan]`，来源格为实际跨度，覆盖格为 `[0, 0]`）。
-- 语义：`rowspan`/`colspan` 覆盖格填入来源格文本，纵向覆盖跨行递减、横向覆盖同排重复，因此下游可以按坐标直接读取；单元格内原始换行保留（逐行归一空白、丢弃空行、用 `\n` 连接），便于插件按行拆分多课程；全空行与只含「暂无数据/暂无记录/没有记录」的行按 `skipEmptyRows` 跳过。
+- 语义：`rowspan`/`colspan` 覆盖格填入来源格文本，纵向覆盖跨行递减、横向覆盖同排重复，因此下游可以按坐标直接读取；单元格内字面换行、`<br>` 与 `div`/`p`/`li` 等块级边界保留（逐行归一空白、丢弃空行、用 `\n` 连接），便于插件按行拆分多课程；全空行与只含「暂无数据/暂无记录/没有记录」的行按 `skipEmptyRows` 跳过。
 - 错误：选择器无效或参数非法为 `FLOW_INVALID`；表数量或 HTML 体积超限为 `FLOW_INPUT_INVALID`；未命中表为 `PARSER_TABLE_NOT_FOUND`；无数据行且 `allowEmpty` 为 false、列数超过 64 或行数超过 5000 为 `PARSER_TABLE_INVALID`；输入变量缺失为 `FLOW_VARIABLE_MISSING`。
 - 边界：宿主只做版式还原，不内置任何中文/校本词表。表头归类（课表/成绩/考试）、列语义识别、单元格多课程拆分仍由插件用 `header`/`rows` 配合 `map_records`、`filter_list`、`extract` 自行声明。
-- 测试：`test/declarative_table_grid_test.dart` 10 条，覆盖跨行跨列展开与 span、合并表头去重、单元格换行保留、多文档 `tableIndex`、占位/空行跳过与保留、`allowEmpty` 两态、越界与非法参数、flow 端到端 `extract` 按坐标取值、解析期参数校验。
+- 测试：`test/declarative_table_grid_test.dart` 11 条，覆盖跨行跨列展开与 span、合并表头去重、单元格字面换行与 `<br>`/块级边界保留、多文档 `tableIndex`、占位/空行跳过与保留、`allowEmpty` 两态、越界与非法参数、flow 端到端 `extract` 按坐标取值、解析期参数校验。
 
 ### flow v2 `parse_table_index` 表格枚举（2026-12-26，D-38/S-31）
 
@@ -548,6 +552,7 @@ dart run tool/plugin_sdk.dart help
   单表输出 `{"index":0,"kind":"timetable","scores":{"timetable":9,"grades":0,"exams":0}}`，`all: true` 输出 `{"count":N,"tables":[…]}`（`index` 与 `parse_table_grid.tableIndex` 同一匹配序列）。
 - `parse_timetable_table`：在表头前 5 行内定位含 `星期`/`周一` 的行，按 `星期一`…`周日`/`周天` 建立星期列；数据行首格用 v5.1.1 `parseSlots` 解析节次（缺省 1..1），每个星期列单元格按换行或 2+ 空白拆分：首行课程名，含「周」且带数字的行解析周次（缺省 `[1]`），含楼/室/馆/场/中心或 `字母?数字-数字` 的行作地点，其余首条作教师；课程名含「星期」/「节次」的单元格跳过。
   输出 `{"courseCount":N,"sessionCount":M,"courses":[{"id":"mx-…","semesterId","name","teacher"}],"sessions":[{"id":"mxs-…","courseId","semesterId","weekday","startSlot","endSlot","weeks":[1,…],"location","teacher"}]}`；id 由 `stableId` 生成，同输入稳定复现。`rowspan`/`colspan` 覆盖格不重复生成时段。
+- `cellBlockSelector`（协议 1.28.0 追加，可选）：`parse_timetable_table` 与 `parse_timetable_tables` 可按插件声明的相对单元格 CSS 选择器把一个星期列单元格拆成多个课程块；未声明时行为与本小节描述一致，参数与错误语义见「宿主插件协议版本 1.28.0」小节。
 - `select.maxWidth`：视图 `select` 新增可选宽度上限（24..1200，整数或小数）。紧凑形态覆盖内建上限（无图标 118、有图标 188），普通形态在声明时收窄并左对齐；缺省渲染与 1.20.0 一致。
 - 边界与错误：宿主不内置学校域名、校名、校历或任何中文业务词表，`tableSelector`/`tableIndex`/`semesterId` 全部由插件声明；无匹配表为 `PARSER_TABLE_NOT_FOUND`，缺少星期表头/星期列、行数/列数/课程/时段超限为 `PARSER_TABLE_INVALID`（`allowEmpty: true` 时前者返回空结果），非法参数与选择器为 `FLOW_INVALID`。
 - 测试：`test/generic_table_flow_test.dart` 11 条（打分与阈值、同分优先级、只读前 3 行、枚举下标、单元格拆分与默认值、前 5 行表头、rowspan 去重、周天别名、id 稳定性、flow 端两个算子、错误码与 `allowEmpty`）；`test/declarative_select_max_width_test.dart` 3 条（解析边界、紧凑宽度覆盖、普通形态收窄）；`test/host_protocol_version_test.dart` 同步断言 `1.21.0`。
@@ -571,8 +576,8 @@ dart run tool/plugin_sdk.dart help
 - 字符集固定：`0-9A-Za-z` 共 62 个 ASCII 字符（`kRandomStringCharset`）。插件不能传 `charset`/`alphabet`/`characters`/`regex` 等自定义字符集字段，传入即按未知字段以 `FLOW_INVALID` 拒绝；宿主也不接受大小写开关等变体。
 - 随机源固定 `Random.secure()`（`lib/plugins/runtime/random_string.dart`），使用 `nextInt(62)` 的均匀取值，不引入取模偏差；纯函数层允许测试注入 `Random` 复现，生产路径不注入。
 - 隐私：生成值只写入 `saveAs` 变量，`vars` 是解释器私有状态；broker trace 只记录 `{type:"random_string", step, name, length}`，不记录生成值，宿主不打印、不落盘。需要输出到流程结果时必须由插件显式声明 `emit`，宿主不做隐式透出。
-- 兼容性：`random_string` 只登记在 flow v2 能力集合（`kFlowOperationsV2`），schemaVersion 1 流程使用它仍报 `FLOW_UNKNOWN_OP`。依赖该操作的插件必须声明 `hostRange: ">=1.23.0 <2.0.0"`；`1.22.0` 宿主会按未知操作码拒绝，声明 `>=1.27.0` 的插件在当前 `1.26.0` 宿主被判 `MANIFEST_HOST_INCOMPATIBLE`。
-- 专测：`test/random_string_flow_test.dart` 21 条（字符集唯一性与 62 位长度、1/2/63/64/255/256 边界、缺省 64、连续生成不重复、越界 `ArgumentError`、注入随机源可复现、解析期长度与 `saveAs` 拒绝、未知字段拒绝、v1 未知操作码、v2 集合登记、`saveAs` 写入与 `emit`、两次运行独立、trace 不含生成值、零 `print` 输出、协议门禁两向）；`test/host_protocol_version_test.dart` 5 条同步断言当前协议值 `1.25.0`。
+- 兼容性：`random_string` 只登记在 flow v2 能力集合（`kFlowOperationsV2`），schemaVersion 1 流程使用它仍报 `FLOW_UNKNOWN_OP`。依赖该操作的插件必须声明 `hostRange: ">=1.23.0 <2.0.0"`；`1.22.0` 宿主会按未知操作码拒绝，声明更高下限（如 `>=1.32.0`）的插件在当前 `1.31.0` 宿主被判 `MANIFEST_HOST_INCOMPATIBLE`。
+- 专测：`test/random_string_flow_test.dart` 21 条（字符集唯一性与 62 位长度、1/2/63/64/255/256 边界、缺省 64、连续生成不重复、越界 `ArgumentError`、注入随机源可复现、解析期长度与 `saveAs` 拒绝、未知字段拒绝、v1 未知操作码、v2 集合登记、`saveAs` 写入与 `emit`、两次运行独立、trace 不含生成值、零 `print` 输出、协议门禁两向）；`test/host_protocol_version_test.dart` 同步断言当前协议值 `1.31.0`。
 
 ### 宿主插件协议版本 1.24.0：`extract.optional` 支持 `format: json`（2026-12-28，S-02）
 
@@ -583,7 +588,7 @@ dart run tool/plugin_sdk.dart help
 - 边界：`default` 必须与 `optional: true` 同时出现且为标量，`format: html` 仍拒绝 `optional`（HTML 选择器缺失不属于可降级路径，宿主不把「选择器没命中」变成空串）；`path` 语法与 1.23.0 相同，仍是 ≤512 字符的点号段序列。
 - 兼容性：依赖该组合的插件必须声明 `hostRange: ">=1.24.0 <2.0.0"`；`1.23.0` 宿主在解析期以 `FLOW_INVALID`（消息含「extract.optional 仅支持 format: regex/json」）拒绝，不会运行到取值阶段。只用 `format: regex` 的既有插件不受影响。
 - 典型用法（S-02 站点探测）：探测结果每一行由宿主 `fetch_urls` 写入，`status`/`ok`/`finalUrl`/`body` 在「拿不到页面」的分支上不保证有值；把这四处声明为可选后，缺字段的探测结果会落到「离线/未命中」结论，而不是整段流程以提取失败中断。
-- 专测：`test/match_records_runtime_test.dart` 的 `extract.optional` 组扩到 6 条（regex 三态、json 缺失键/越界/中间节点非容器回退、值为 `null` 回退、未声明 optional 时三种原因仍失败、解析期非法组合含 `format: html` 拒绝）；`test/host_protocol_version_test.dart` 同步断言当前协议值 `1.25.0`。
+- 专测：`test/match_records_runtime_test.dart` 的 `extract.optional` 组扩到 6 条（regex 三态、json 缺失键/越界/中间节点非容器回退、值为 `null` 回退、未声明 optional 时三种原因仍失败、解析期非法组合含 `format: html` 拒绝）；`test/host_protocol_version_test.dart` 同步断言当前协议值 `1.31.0`。
 
 ### 宿主插件协议版本 1.25.0：flow v2 `semester_terms` 与 `calendar_terms`（2026-12-28，S-10/S-20）
 
@@ -603,15 +608,49 @@ dart run tool/plugin_sdk.dart help
 
 ### 宿主插件协议版本 1.26.0：flow v2 `parse_timetable_tables` 整页课表扫描（2026-12-28，S-31/S-32）
 
-- 新动作 `parse_timetable_tables`：输入一整页 HTML（HTML 文本、文本数组，或 `fetch_urls` 的 `[{body}]` 结果），按 `table_classify` 同一阈值遍历候选表，只解析判定为课表的表，输出汇总课程/时段与来源表下标、计数。声明形如
+- 新动作 `parse_timetable_tables`：输入一整页 HTML（HTML 文本、文本数组，或 `fetch_urls` 的 `[{body}]` 结果），按 `table_classify` 同一阈值遍历候选表，只解析判定为课表、或未判定用途但含星期表头的表，输出汇总课程/时段与来源表下标、计数。声明形如
   `{"id":"kb","op":"parse_timetable_tables","input":"matrixPages","tableSelector":"table","headerRows":5,"semesterId":"{{activeSemesterId}}","allowEmpty":false,"saveAs":"scanTimetable"}`。
-- 参数：`tableSelector` 1..128 字符，缺省 `table`；`headerRows` 为 1..5 整数，缺省 `5`，只收窄星期表头的向下扫描行数（不能超过 v5.1.1 `scanPage`/`parseTimetable` 的前 5 行范围）；`semesterId` 为不超过 128 字符的文本，支持 `{{var}}` 模板；`allowEmpty` 缺省 `false`。
+- 参数：`tableSelector` 1..128 字符，缺省 `table`；`headerRows` 为 1..5 整数，缺省 `5`，决定星期表头在前几行内定位（上限仍是 v5.1.1 `scanPage`/`parseTimetable` 的前 5 行范围）；`semesterId` 为不超过 128 字符的文本，支持 `{{var}}` 模板；`allowEmpty` 缺省 `false`。
 - 输出：`{"tableCount":N,"timetableCount":M,"courseCount":C,"sessionCount":S,"sources":[{"index","courseCount","sessionCount"}],"courses":[…],"sessions":[…]}`。`sources.index` 与 `table_classify`、`parse_table_grid.tableIndex`、`parse_table_index.index` 使用同一「跨文档、同选择器、文档顺序」匹配序列；`courses`/`sessions` 的字段、id 生成规则与 `parse_timetable_table` 完全一致，跨表重复的同一课程或同一时段按 id 去重，`sources` 仍逐表记录各自贡献的行数。
-- 行为：分类仍只读前 3 行；课表网格仍在前 `headerRows` 行内定位星期表头；`rowspan`/`colspan` 覆盖格不重复出时段；`<br>` 与块级包装保留为换行；节次缺省 `1..1`、周次缺省 `[1]`；课程名含「星期」/「节次」的单元格跳过。全部规则与 `parse_timetable_table` 共用同一实现，不新增第二套阈值。
+- 行为：分类打分仍只读前 3 行；成绩表与考试表按分类结果跳过，分类为 `unknown` 的表再按前 `headerRows` 行复核星期表头，命中才按课表解析，因此表头落在第 4、5 行的课表也能被扫描，结果与 `parse_timetable_table`（默认同样扫 5 行）一致；`rowspan`/`colspan` 覆盖格不重复出时段；`<br>` 与块级包装保留为换行；节次缺省 `1..1`、周次缺省 `[1]`；课程名含「星期」/「节次」的单元格跳过。全部规则与 `parse_timetable_table` 共用同一实现，不新增第二套阈值。
 - 错误：没有候选表为 `PARSER_TABLE_NOT_FOUND`（`allowEmpty: true` 时返回 `tableCount: 0` 的空结果）；候选表全部不是课表、或课表表没有可解析行为 `PARSER_TABLE_INVALID`（`allowEmpty: true` 时返回空数组，`tableCount` 仍是候选表数）。64 表、32 文档、8 MiB HTML、5000 行、64 列、2000 课程、5000 时段上限照旧，超限为 `FLOW_INPUT_INVALID` 或 `PARSER_TABLE_INVALID`；参数非法为 `FLOW_INVALID`；输入变量缺失为 `FLOW_VARIABLE_MISSING`。上限与越界不属于空态，`allowEmpty` 不放宽它们。
 - 用途：把既有 flow 里已经是 HTML 的页面变量（例如矩阵门户与功能页）直接接上「扫描所有表再取课表」，不需要动态 `tableIndex`、不需要新增导入 UI，也不引入学校域名、接口路径或固定表位；宿主只做通用分类与网格还原。
 - 兼容性：只登记在 flow v2 能力集合（`kFlowOperationsV2`），schemaVersion 1 流程使用它报 `FLOW_UNKNOWN_OP`；依赖该操作的插件必须声明 `hostRange: ">=1.26.0 <2.0.0"`，1.25.0 宿主按未知操作码拒绝。
-- 专测：`test/generic_table_flow_test.dart` 新增 9 条（整页混合成绩/考试/课表、无表与无课表两态、重复星期列与跨行跨列、表数与行数超限、缺省值与 malformed HTML、`headerRows` 收窄、多文档合并去重、flow 端 `semesterId` 模板与 trace 不泄露课程名、解析期参数校验与空输入）；`test/host_protocol_version_test.dart` 与 `test/random_string_flow_test.dart` 同步断言 `1.26.0`。
+- 专测：`test/generic_table_flow_test.dart` 新增 11 条（整页混合成绩/考试/课表、无表与无课表两态、重复星期列与跨行跨列、表数与行数超限、缺省值与 malformed HTML、`headerRows` 收窄、多文档合并去重、表头落在第 4/5 行、默认周次与显式 `1周` 同键去重、flow 端 `semesterId` 模板与 trace 不泄露课程名、解析期参数校验与空输入）；`test/host_protocol_version_test.dart` 与 `test/random_string_flow_test.dart` 同步断言 `1.26.0`。
+
+### 宿主插件协议版本 1.27.0：`row.mainAxisAlignment` 行主轴对齐（2026-12-28）
+
+- `row` 视图节点新增可选字符串 `mainAxisAlignment`（`start`/`center`/`end`，缺省 `start`），用于控制水平主轴对齐；缺省或未声明时保持 1.26.0 的渲染行为完全不变。字段规则与示例见下文「row 主轴对齐 mainAxisAlignment」章节。
+- 兼容性：依赖该参数的插件必须把 `hostRange` 下限声明为 `">=1.27.0 <2.0.0"`。`1.26.0` 及更早宿主不识别该字段，会按未知字段在视图解析期以 `VIEW_INVALID` 拒绝；声明 `>=1.27.0` 下限的插件在 `1.26.0` 宿主加载时直接被判 `MANIFEST_HOST_INCOMPATIBLE`。
+- 专测：`test/host_protocol_version_test.dart` 断言常量、商店/市场/`PluginPackage` 默认版本均为 `1.31.0`，覆盖 `>=1.27.0` 在 `1.26.0` 宿主被拒与在当前宿主通过，以及含 `row.mainAxisAlignment` 的视图解析通过；`test/random_string_flow_test.dart` 当前协议断言同步到 `1.31.0`（更高下限拒绝用例改到 `1.32.0`）。
+
+### 宿主插件协议版本 1.28.0：课表单元格块与列表行解析（2026-12-28，S-14）
+
+- `parse_timetable_table` 与 `parse_timetable_tables` 新增可选 `cellBlockSelector`（字符串，1..128 字符）。声明后，宿主对每个命中的星期列单元格先按该 CSS 选择器取相对单元格的子块，逐块读取保留 `<br>`/块级换行的文本并解析课程；没有子块命中时回退整格解析，未声明时行为与 1.27.0 完全一致。声明形如
+  `{"id":"kb","op":"parse_timetable_table","input":"pageHtml","tableSelector":"#kbtable","tableIndex":0,"headerRows":1,"cellBlockSelector":".kbcontent","semesterId":"{{term}}","allowEmpty":false,"saveAs":"timetable"}`；`parse_timetable_tables` 的同名参数语义相同。
+- **选择器由插件提供**：`cellBlockSelector` 是插件声明的 CSS 选择器，宿主对单元格元素做相对查询（`querySelectorAll`），只负责按块切分与逐块解析；宿主不内置 `.kbcontent`、`.kbcontent1`、`div` 或任何校本文档结构。未声明或选择器不匹配任何子块时回退整格解析，既有行为不变。
+- **块解析语义**：命中子块后逐块套用与整格相同的 `parseTimetableCell` 规则（首行课程名、含「周」且带数字的行解析周次、地点/教师判定同整格）；文本为空的块跳过，解析不出课程的块跳过；只要命中至少一个子块，就不再回退整格解析。同一格内的多个块各自生成课程/时段，`mx-`/`mxs-` id 仍由 `stableId` 生成，缺省节次 `1..1`、缺省周次 `[1]`。
+- 新增 `parse_timetable_rows`：把列表型课表的行数组归一化为课程/时段。行字段为通用名称 `name`/`courseName`、`weekday`、`slots`，可选 `teacher`、`location`、`weeks`；`weekday` 接受 1..7、`星期一`/`周一` 或单个星期字（`一`…`日`/`天`），`slots` 接受正整数、`{startSlot,endSlot}`（均为正整数且 `endSlot >= startSlot`）或 `1-2节` 等文本，`weeks` 接受周次文本（如 `1-16周`）或 1..60 的整数数组。输出与 `parse_timetable_table` 相同的 `courseCount/sessionCount/courses/sessions`，id 仍由 `stableId` 生成，缺省周次为 `[1]`。声明形如
+  `{"id":"list","op":"parse_timetable_rows","input":"kbListRows","semesterId":"{{term}}","allowEmpty":false,"saveAs":"timetable"}`。
+- 行过滤：输入数组中的非对象项跳过；缺少课程名（`name`/`courseName` 归一后为空）、缺少合法 `weekday` 或 `slots` 的行按 v5.1.1 列表解析语义跳过，不报错。
+- 列表回退的推荐接线：插件先用 `parse_tables` 以 `tableSelector`（例如校本列表容器）和列别名把行映射成上述通用字段，再调用 `parse_timetable_rows`；`#kblist`、列表表头别名与列位置全部留在插件 JSON，宿主不读取任何页面固定选择器。
+- 允许键：`parse_timetable_table`/`parse_timetable_tables` 的 `cellBlockSelector` 与 `parse_timetable_rows` 的 `id`/`op`/`input`/`semesterId`/`allowEmpty`/`saveAs` 之外出现未知键，解析期以 `FLOW_INVALID`（「含未知字段」）拒绝。
+- 错误（解析期）：`cellBlockSelector` 非字符串、空串或超过 128 字符为 `FLOW_INVALID`（消息分别为 `parse_timetable_table.cellBlockSelector 须为 1..128 字符` / `parse_timetable_tables.cellBlockSelector 须为 1..128 字符`）；`parse_timetable_rows.semesterId` 非文本或超过 128 字符、`allowEmpty` 非布尔为 `FLOW_INVALID`。
+- 错误（运行期）：`cellBlockSelector` 语法非法（宿主查询抛错）为 `FLOW_INVALID`「cellBlockSelector 无效」；`parse_timetable_rows` 输入变量缺失为 `FLOW_VARIABLE_MISSING`，输入既非 `null` 也非数组为 `FLOW_INPUT_INVALID`「parse_timetable_rows 输入须为行数组」，`saveAs` 与已输出名重复为 `FLOW_INVALID`「输出名称重复」；行数超过 10000、课程/时段数量超限、没有可解析行且 `allowEmpty:false` 为 `PARSER_TABLE_INVALID`（空结果文案「课表列表为空」，`allowEmpty:true` 返回空数组）。
+- 兼容性：两项能力随协议 `1.28.0` 提供，依赖它们的插件 `hostRange` 下限应写 `">=1.28.0 <2.0.0"`；未声明 `cellBlockSelector` 或未调用 `parse_timetable_rows` 的既有插件不受影响。
+- 专测：`test/generic_table_flow_test.dart` 新增 `cellBlockSelector` 多课程拆分、flow 透传、列表行归一化、flow 输出与 `parse_tables → parse_timetable_rows` 的 `#kblist` 合成链路（该文件当前 32 条，本轮实跑 32/32）；该切片当时由 `test/host_protocol_version_test.dart` 与 `test/random_string_flow_test.dart` 同步断言 `1.28.0`，当前协议断言已随 `1.31.0` 更新。
+
+### 宿主插件协议版本 1.29.0：flow v2 `scan_generic_page` 通用页面扫描（2026-12-28，S-34）
+
+- 新动作 `scan_generic_page`：输入一整页 HTML 或页面数组，按 `table_classify` 同一表头打分规则分类并聚合课表、成绩与考试。输入可以是 HTML 文本、文本数组，或 `fetch_urls` 的 `[{body, ok}]` 结果；`ok: false` 的结果跳过，文档数上限 32，合计 HTML 上限 8 MiB，候选表上限 64。
+- 参数：`tableSelector` 为 1..128 字符，缺省 `table`；`semesterId` 为不超过 128 字符的文本，支持 `{{var}}` 模板；`cellBlockSelector` 为可选相对单元格 CSS 选择器（1..128 字符），只传给课表单元格拆分，语义与 1.28.0 的 `parse_timetable_table` 相同；`saveAs` 必填。声明形如
+  `{"id":"scan","op":"scan_generic_page","input":"matrixPages","tableSelector":"table","semesterId":"{{activeSemesterId}}","saveAs":"scan"}`。
+- 输出：`tableCount`、`detectedKinds`、`courseCount`、`sessionCount`、`gradeCount`、`examCount`、`courses`、`sessions`、`grades`、`exams`。`detectedKinds` 只列识别出的 `timetable`/`grades`/`exams`，按页面和表顺序排列，不包含 `unknown`；`courses`/`sessions` 字段与 `parse_timetable_table` 完全一致，成绩 id 为 `mxg-…`，考试 id 为 `mxe-…`，考试日期输出 `yyyy-MM-dd`。
+- 行为：分类只读前 3 行；成绩表在前 8 行内定位同时含「课程」「成绩」的表头，考试表在前 8 行内定位含「课程」的表头；列别名、跳过规则、日期时间拆分和稳定 id 对齐 v5.1.1 `GenericTableParser.parseGrades`/`parseExams`/`scanPage`。课表解析复用既有 `parse_timetable_table` 实现，表头扫描仍为前 5 行，`rowspan`/`colspan` 覆盖格不重复生成时段。未知表跳过；同一页面或跨页的重复记录按 v5.1.1 `_absorbScan` 的拼接语义保留，不擅自去重。
+- 错误：输入变量缺失为 `FLOW_VARIABLE_MISSING`；输入不是 HTML 文本、文本数组或含 `body` 的对象、文档数超过 32、HTML 合计超过 8 MiB、候选表超过 64 为 `FLOW_INPUT_INVALID`；选择器或参数非法为 `FLOW_INVALID`；`saveAs` 与已输出名重复为 `FLOW_INVALID`「输出名称重复」；表格行数/列数、课程/时段数量超限沿用 `PARSER_TABLE_INVALID`。
+- 用途：把矩阵门户与功能页这类已经存在 HTML 变量的页面直接接入通用扫描，不需要插件逐个猜表类型或固定表位，也不需要新增网络请求。宿主不内置学校域名、表头、表数量或接口路径。
+- 兼容性：只登记在 flow v2 能力集合（`kFlowOperationsV2`），schemaVersion 1 流程使用它报 `FLOW_UNKNOWN_OP`；依赖该操作的插件必须声明 `hostRange: ">=1.29.0 <2.0.0"`，`1.28.0` 宿主按未知操作码拒绝。
+- 专测：`test/generic_page_scan_test.dart` 的纯函数用例覆盖混合课表/成绩/考试页面、未知表跳过、多页拼接、`tableSelector`/`cellBlockSelector` 与超限拒绝；flow 合成用例覆盖变量输入、`fetch_urls` 结果、学期模板、trace 不含课程名、解析期参数拒绝与 v1 能力门禁。
 
 ### 宿主受控 HTTP 会话：默认头与重定向策略（2026-12-26，S-49）
 
@@ -894,7 +933,7 @@ dart run tool/plugin_sdk.dart help
 - **取值约束**：`pullRefreshAction` 仅 `schemaVersion: 2` 页面可用，值必须是已绑定的动作 id——`actions` 的键或 `sourceSync` 的组名；同时页面根节点必须为 `column`。违反任一条解析期直接给 `VIEW_INVALID`，避免声明了却永远不触发。
 - **执行范围**：下拉只解析并执行这一个 id。指向普通动作时运行其对应 flow 一次；指向 `sourceSync` 组时按组内声明串行执行，每个数据源各运行一次，去重与递归拒绝规则与按钮触发完全一致。宿主不会自行扩展到其它动作。
 - **授权与写回**：下拉与用户点按走同一条动作链路，插件级运行授权每次动作只解析一次，数据源组在组内复用同一份 grant，不产生逐源确认；因此写回分支可用（`source == user`），失败码与既有提示一致（如 `PERMISSION_DENIED`、`WRITEBACK_AUTOMATIC_DENIED`）。
-- **后续动作**：`actionFollowUps` 与 `actionReloadOnLoad` 对下拉同样生效，语义等同按钮点按；`onLoad` 与该动作同 id 时不会自我重入。
+- **后续动作**：`actionFollowUps` 与 `actionReloadOnLoad` 对下拉同样生效，语义等同按钮点按；`onLoad` 与该动作同 id 时不会自我重入。`sourceSync` 组成功后只执行组自身的 `actionFollowUps` 链一次，组内单源不再各自派生 `followUp`，也不追加 `onLoad`，一批同步只产生一次预览与一次提交。
 - **加载与错误反馈**：下拉期间 `RefreshIndicator` 保持转圈，宿主同时在页面顶部显示 `_busy` 进度条，页面数据里 `syncBusy` 置真；失败走既有 snackbar（`_friendly` 文案）或数据源同步结果面板，不额外新增弹窗。
 - **空内容可下拉**：启用下拉后根滚动视图使用 `AlwaysScrollableScrollPhysics`，内容不足一屏（空列表、空成绩、空考试）也能下拉触发，不需要额外占位元素。
 - **建议用法**：成绩页绑 `refresh`（成绩同步流程），考试页绑考试同步流程或包含两者的数据源组，与 v5.1.1 的「下拉刷新触发同步」行为对齐；验证码交互仍由流程内的 captcha 步骤负责。
@@ -1061,6 +1100,23 @@ dart run tool/plugin_sdk.dart help
 - 与既有 `creditRate`（0..1，clamp 后给视图画进度条）分工不同：`creditRate` 供进度条比例，`creditRatioPercent` 供百分比文案，插件不需要再自算取整。
 - 同为向后兼容追加，未提升协议版本号；旧宿主缺该字段时取到 `null`，依赖它的视图应容忍缺省。
 - **回归**：`test/plugin_data_snapshot_test.dart` 的「`creditRatioPercent` 按 已修/需修 四舍五入，需修为 0 时给 0」覆盖 37/54 → `69`、40/40 → `100`、已修 20 / 计划 10（原始 200%）→ `100`、计划外已修但计划内总学分为 0 → `0`，并断言取值是 `int`。
+### data.read 试算输入字段 simGpa / simCredits / simCreditsText（2026-12-28）
+
+`data.read` 快照顶层新增三个只读字段，供绩点试算直接作为 `gpa_projection` 的输入，口径与既有 `grade_stats` 算子的 `saveSimGpaAs`/`saveSimCreditsAs`/`saveSimCreditsTextAs` 输出逐项一致（同源 `computeGradeStats`，`lib/plugins/runtime/grade_metrics.dart`）：
+
+- `simGpa`（double）：有效成绩集合上的 Σ(有效绩点 × 学分) / 学分。
+- `simCredits`（double）：有效成绩集合的学分合计。
+- `simCreditsText`（string）：`simCredits` 保留 1 位小数的文本（`toStringAsFixed(1)`，如 `5.0`）。
+
+语义：
+
+- **有效成绩集合**：`credit > 0` 且 `score` 或 `gradePoint` 至少一项非空的记录，与 v5.1.1 `simulateGpa` 的 `included` 同口径；挂科学分也计入分母（有效绩点按 `effectiveGradePointOf` 取原始 `gradePoint`，无原始绩点时分数低于 60 计 0，否则 `(score / 10 - 5).clamp(0, 5)`）。
+- **空集合**：`simCredits == 0` 时 `simGpa = 0.0`、`simCreditsText = '0.0'`。
+- **与既有字段的分工**：`gpa` 的分母只含有效绩点 > 0 的记录，`totalCredit` 包含全部记录（含无分数/无绩点），两者都取不到试算所需的 P 与 C；需要复现 v5.1.1 试算时把 `simGpa`/`simCredits` 分别作为 `gpa_projection` 的 `currentGpa`/`currentCredits`。
+- **与 `grade_stats` 一致**：`grade_stats` 已输出同名 `simGpa`/`simCredits`/`simCreditsText`；快照字段与其同源同口径，插件不需要再自行累加。`grade_stats` 的输入是插件传入的成绩数组，快照字段直接基于快照内 `grades` 计算。
+- **兼容性**：向后兼容的顶层追加字段，未提升协议版本号（当前协议 `1.31.0`）；旧宿主缺字段时取到 `null`，依赖该字段的流程/视图应容忍缺省。
+- **回归**：`test/grade_trial_projection_vectors_test.dart` 3 条——快照字段断言（`simCredits=5`、`simGpa=12/5`、`simCreditsText='5.0'`）、3.3 反例（只有 `simGpa`/`simCredits` 能还原 v5.1.1 试算结果）、3-1~3-10 十组向量经 `gpa_projection` 复现 v5.1.1；本轮实跑 3/3。
+
 ### 紧凑单行控件与主题跟随 warm 色调（2026-12-27，协议 1.16.0）
 
 - **`row.flex` 的 `0`**：`flex` 数组仍须与 `children` 等长，取值放宽为 0..8；`0` 表示该槽位按内容取自然宽度（`IntrinsicWidth`），不参与剩余空间等分。`icon` 与竖向 `divider` 继续按固定尺寸渲染，不受 `flex` 影响；缺省数组时所有可拉伸子节点仍等分为 1。
@@ -1143,3 +1199,64 @@ flow v2 新增只读动作 `date_calc`，补齐学期起始日、自然日差、
   非法 URL/日期与注册冲突；`test/school_profile_plugin_lifecycle_test.dart`
   覆盖安装、停用、重新启用、无档案更新与卸载。依赖该贡献的插件把
   `hostRange` 下限写为 `>=1.20.0`。
+
+### row 主轴对齐 mainAxisAlignment（2026-12-28）
+
+`row` 新增可选字符串字段 `mainAxisAlignment`，用于控制行内子槽在水平主轴上的排列位置：
+
+- **取值与默认**：仅支持 `start`、`center`、`end`，缺省 `start`，与既有 `Row` 默认行为一致。未声明该字段的既有视图逐项渲染不变。
+- **与 `alignment`、`flex` 的分工**：`alignment` 继续对应竖向交叉轴对齐（`CrossAxisAlignment`），`mainAxisAlignment` 对应横向主轴对齐（`MainAxisAlignment`）。`flex: 0` 槽位仍以 `IntrinsicWidth` 按内容取自然宽，`icon` 与竖向 `divider` 仍按固定尺寸渲染。
+- **自然宽槽位组贴右**：当一行形如 `flex: [0, 1]`（左紧凑信息组 + 右 `Expanded` 槽）且右槽内部又是一个 `flex: [0, 0, 0]` 的自然宽子行（例如「`37.0 / 54.0` + `查看` + `chevronRight`」）时，内部子行虽然宽度被 `Expanded` 拉满，但子项默认从左端起排，视觉上落在胶囊中段偏右。此时把内部子行设为 `"mainAxisAlignment": "end"`，即可让这组自然宽内容整体贴到该行右端，同时保留左组紧凑排列，无需给内部文本硬塞多余弹性槽。
+- **示例**：
+  ```json
+  {
+    "type": "row",
+    "alignment": "center",
+    "mainAxisAlignment": "end",
+    "gap": 4,
+    "flex": [0, 0, 0],
+    "children": [
+      {"type": "styledText", "value": "{{creditPlanEarnedText}} / {{creditRequiredTotalText}}", "fontSize": 11.5, "style": "headline", "color": "hero", "maxLines": 1, "disableTextScaling": true},
+      {"type": "styledText", "value": "查看", "fontSize": 10.5, "style": "cardTitle", "color": "heroSecondary", "maxLines": 1, "disableTextScaling": true},
+      {"type": "icon", "name": "chevronRight", "size": 15, "tone": "heroSecondary"}
+    ]
+  }
+  ```
+- **拒绝条件**：取值不在 `start`/`center`/`end` 内（包括 `spaceBetween`、`between`、非字符串类型）时，解析期以 `VIEW_INVALID`（`$path.mainAxisAlignment 无效`）拒绝；未知字段仍按既有 `_keys` 规则拒绝。
+- **协议与兼容性**：`schemaVersion` 仍为 `2`，字段可选；该能力随协议 `1.27.0` 提供（`kHostProtocolVersion` 当前为 `1.31.0`）。`1.26.0` 及更早宿主遇到未识别的 `mainAxisAlignment` 会按未知字段拒绝，依赖该字段的插件必须把 `hostRange` 下限设为 `>=1.27.0`。
+- **回归**：`test/declarative_row_main_axis_alignment_test.dart` 11 条覆盖缺省 `start` 与三值解析、8 类非法值拒绝、未声明时左起紧凑堆叠不变、`end` 下学分进度 trailing 贴右且左组紧凑、`center` 居中，以及 320/360/411dp × light/dark × 1.3 倍全局字号下高字重（w700/w600）文案贴右、单行固定字号且无溢出。
+
+### 正文结构化 text_sections（2026-12-28，协议 1.30.0）
+
+- **用途**：把插件提供的长正文（班级/专业介绍、招生简章正文等）按换行合并成段落、把「序号小标题 + 粘连正文」切开，并生成一句话摘要。规则形状对齐 v5.1.1 的正文渲染实现（`lib/data/innovation_classes.dart:32-100` 的 `paragraphs`/`summary`，`lib/ui/innovation_classes_page.dart:392-457` 的 `_isHeading`/`_headingText`/`_restText`），但词表与阈值全部由插件声明。
+- **字段**：
+
+  | 字段 | 必填 | 取值 |
+  | --- | --- | --- |
+  | `input` | 是 | 正文变量名，运行时须为字符串 |
+  | `saveAs` | 是 | 结果变量名，输出 `Map` |
+  | `headingTitles` | 否 | 1..64 项数组，每项 1..16 字符；小标题词表 |
+  | `summaryAnchor` | 否 | 1..32 字符；摘要锚点，缺省不启用 |
+  | `shortHeadingMaxChars` | 否 | 1..40，缺省 20；「（」开头短行判定为小标题的长度阈值 |
+  | `fallbackHeadingMaxChars` | 否 | 1..40，缺省 8；词表未命中时兜底标题的截取字数 |
+  | `summaryMinChars` | 否 | 1..1000，缺省 60；摘要累计长度阈值 |
+  | `summaryMaxChars` | 否 | 1..1000，缺省 62；摘要输出上限，不得小于 `summaryMinChars` |
+
+- **分段规则**：按 `\n` 拆分并逐行 `trim`，空行丢弃；整行只由 `：:，。；、（）()` 组成时并入上一段；命中中文序号（`^[一二三四五六七八九十]+、`）或阿拉伯数字序号（`^\d+[.、]`）的行另起一段，首行无论内容都另起一段，其余行并入上一段。
+- **小标题判定**：整段命中中文序号开头、以「（」开头且长度不超过 `shortHeadingMaxChars`、或命中阿拉伯数字序号开头三类之一即视为小标题。
+- **小标题拆分**：只对中文序号前缀段做拆分。标题取「序号 + 词表最长前缀」；词表全不命中时退回「序号 + 遇到 `，。；：、（` 前至多 `fallbackHeadingMaxChars` 字」。标题后粘连的正文截出为 `body`，并去掉开头的 `：:，。；、` 与空白。阿拉伯数字序号段与「（」短行整段作为标题，不再切分粘连正文（与基准一致）。
+- **摘要规则**：定位第一个包含 `summaryAnchor` 的段落，取其锚点后内容（去掉开头分隔标点）并续接后续段，直至长度达到 `summaryMinChars`；续接过程中遇到中文序号标题立即停止（阿拉伯数字序号段仍会续接，与基准一致）。锚点缺失或未命中时退回「首个非中文序号段」。结果 `trim` 后超过 `summaryMaxChars` 时截断并追加「…」，没有任何可摘要段落时输出空串。
+- **输出**：`paragraphCount`、`headingCount`、`summaryAnchorFound`、`summary`、`paragraphs[]`（每项 `text` 为合并后整段、`isHeading`、`title`、`body`，非小标题段 `title`/`body` 为空串）。
+- **失败码**：输入变量不存在 → `FLOW_VARIABLE_MISSING`；输入不是字符串 → `FLOW_INPUT_INVALID`；输入超过 20000 字符 → `FLOW_INPUT_TOO_LARGE`；输出变量与既有输出重名 → `FLOW_INVALID`。
+- **校本边界**：宿主不内置任何中文标题词表、摘要锚点、课程或学校词语；缺省阈值只是通用排版常量。轨迹只记录 `paragraphs`/`headings`/`summaryLength` 三个计数，正文与摘要原文不进 trace。
+- **协议与兼容性**：`schemaVersion` 仍为 `2`，算子随协议 `1.30.0` 提供（`kHostProtocolVersion` 当前为 `1.31.0`）。`1.29.0` 及更早宿主按 `FLOW_UNKNOWN_OP` 拒绝，依赖该算子的插件必须把 `hostRange` 下限设为 `>=1.30.0`。
+- **回归**：`test/text_sections_flow_test.dart` 32 条，覆盖纯函数的段落合并（空行、纯标点行、粘连行）、三类小标题判定与阈值边界、最长前缀与兜底标题拆分、摘要四条分支与截断、参数范围校验，以及 flow 层的未知字段/词表/锚点/阈值拒绝、输出结构、trace 不含正文、变量缺失与类型错误、输出重名。
+
+### sourceSync 同源多数据集与 16 项上限（2026-12-28，协议 1.31.0）
+
+- `pages.<id>.sourceSync.<group>` 每个组接受 1..16 项，整个 `sourceSync` 最多 64 个组；每项结构不变：`{action, sourceId, enabledField, label?}`。同一 `sourceId` 可以重复出现，用于课表、考试、成绩、培养方案、学籍等数据集拆分；仅完全相同的 `action + sourceId` 去重，递归 action 仍拒绝。
+- 每个条目独立解析流程、独立 `dryRun` 预览/事务写回。某数据集失败、为空或校验不通过时保留该项旧数据，其他数据集已提交结果不回滚；同源某项返回登录失效或网络不可用时，该源剩余项记为「已跳过」并继续其他源。
+- 源卡按 `sourceId` 聚合全部条目：全部成功显示「同步成功」，有成功有失败显示「部分成功」，全失败且登录失效显示「需要重新登录」，全失败且网络不可用显示「网络不可用」，其余显示「同步失败」。逐数据集标签、状态、摘要与「已跳过」保留在批次详情。
+- 宿主写入源级 `sourceSyncResults:[{sourceId,label,ok,partial,summary,needsLogin,offline}]`，同页逐数据集结果写入 `sourceSyncDatasetResults:[{sourceId,action,label,statusLabel,statusTone,skipped,ok,summary,needsLogin,offline}]`；`syncResultSummary/Changes` 汇总失败项标签与可读详情，SnackBar 仅一次反馈并提供「详情」sheet。
+- `lastSuccessfulSyncAt` 仅在整批全部启用项实际提交成功时更新；部分成功不会把全局时间戳改为成功。依赖该编排语义的插件 `hostRange` 下限必须写 `>=1.31.0`；`1.30.0` 及更早宿主按旧「每源一项」去重，无法运行同源多数据集模型。
+- **回归**：宿主 `test/source_sync_flow_test.dart`、`test/external_plugin_source_sync_flow_test.dart` 覆盖重复源条目、独立提交、部分成功、登录/离线跳过、源级聚合与持久化；插件 `.95` 合成验证器覆盖五项独立写回、空结果保留、会话失效单项失败与 partial 映射。

@@ -1549,6 +1549,11 @@ class _DeclarativePageState extends State<DeclarativePage> {
       return _withFixedTextScaling(
         node.disableTextScaling,
         Row(
+          mainAxisAlignment: switch (node.mainAxisAlignment) {
+            'center' => MainAxisAlignment.center,
+            'end' => MainAxisAlignment.end,
+            _ => MainAxisAlignment.start,
+          },
           crossAxisAlignment: switch (node.alignment) {
             'center' => CrossAxisAlignment.center,
             'end' => CrossAxisAlignment.end,

@@ -35,6 +35,7 @@ class ExternalPluginPage extends StatefulWidget {
     this.grantOverride,
     this.consentStoreOverride,
     this.storageOverride,
+    @visibleForTesting this.transportOverride,
   });
   final String pluginId;
   final String? viewId;
@@ -43,6 +44,7 @@ class ExternalPluginPage extends StatefulWidget {
   final PluginGrant? grantOverride;
   final PluginConsentStore? consentStoreOverride;
   final PluginStorage? storageOverride;
+  final NetworkTransport? transportOverride;
 
   @override
   State<ExternalPluginPage> createState() => _ExternalPluginPageState();
@@ -58,7 +60,11 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     'syncResultOffline',
     'syncSummary',
     'sourceSyncResults',
+    'sourceSyncDatasetResults',
   };
+
+  /// 宿主写入插件存储命名空间的最近一批数据源结果，用于跨页面重进恢复。
+  static const String _persistedSourceResultsKey = 'host.sourceSync.last';
 
   bool _started = false;
   bool _loading = true;
@@ -70,7 +76,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
   ExternalPlugin? _plugin;
   Map<String, Object?> _data = const {};
   bool _authorized = true;
-  IoSessionNetworkTransport? _transport;
+  NetworkTransport? _transport;
   bool _ownsTransport = false;
   PluginStorage? _storage;
 
@@ -85,7 +91,10 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
 
   @override
   void dispose() {
-    if (_ownsTransport) _transport?.close();
+    final transport = _transport;
+    if (_ownsTransport && transport is IoSessionNetworkTransport) {
+      transport.close();
+    }
     super.dispose();
   }
 
@@ -157,6 +166,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         _authorized = authorized;
         _loading = false;
       });
+      unawaited(_restorePersistedSourceResults(plugin, appState.dataDir));
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -176,6 +186,49 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       return '${error.code}：${error.message}';
     }
     return '页面动作未能完成，请稍后重试';
+  }
+
+  /// 插件存储：注入优先，其次按数据目录落在 `plugin_state` 下。
+  PluginStorage _resolveStorage(Directory? dataDir) => _storage ??=
+      widget.storageOverride ??
+      (dataDir == null
+          ? MemoryPluginStorage()
+          : FilePluginStorage(
+              Directory('${dataDir.path}${Platform.pathSeparator}plugin_state'),
+            ));
+
+  /// 跨页面重进恢复最近一批数据源结果：宿主只保存按源聚合后的失败优先状态，
+  /// 避免卡片回落到最后一次单数据集写回留下的成功状态。
+  Future<void> _restorePersistedSourceResults(
+    ExternalPlugin plugin,
+    Directory? dataDir,
+  ) async {
+    final List<Map<String, Object?>> rows;
+    try {
+      final raw = await _resolveStorage(
+        dataDir,
+      ).read(plugin.manifest.id, _persistedSourceResultsKey);
+      if (raw is! Map) return;
+      final stored = raw['sources'];
+      if (stored is! List || stored.isEmpty) return;
+      rows = [
+        for (final row in stored)
+          if (row is Map)
+            {
+              for (final entry in row.entries)
+                entry.key.toString(): entry.value,
+            },
+      ];
+    } catch (_) {
+      return;
+    }
+    if (rows.isEmpty || !mounted) return;
+    setState(() {
+      _data = {
+        ..._data,
+        'sourceSyncResults': List<Map<String, Object?>>.unmodifiable(rows),
+      };
+    });
   }
 
   Future<PluginGrant?> _ensureGrant(ExternalPlugin plugin) async {
@@ -334,6 +387,67 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     );
   }
 
+  /// 单次流程成功后的后续链：优先登录指定动作，其次声明的 followUp 链，最后回落到 onLoad 刷新。
+  /// `sourceSync` 组内的单源运行不进入这里：组的 followUp 由
+  /// `_scheduleSourceSyncGroupFollowUps` 在整批成功后统一排一次。
+  void _scheduleFollowUpsAfterSuccess({
+    required AppState appState,
+    required PageDefinition page,
+    required String action,
+    required DeclarativeActionSource source,
+    Map<String, Object>? outputs,
+  }) {
+    final nextAction = outputs == null
+        ? null
+        : _selectFollowUpAction(outputs, appState, page);
+    final configuredChain = page.actionFollowUps[action] ?? const <String>[];
+    if (nextAction != null) {
+      if (nextAction != action) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _runExplicitLoginFollowUp(nextAction);
+        });
+      }
+    } else if (configuredChain.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final merged = <String>[
+          ...configuredChain,
+          if (source == DeclarativeActionSource.user &&
+              page.actionReloadOnLoad.contains(action) &&
+              page.onLoad != null &&
+              page.onLoad!.isNotEmpty &&
+              !configuredChain.contains(page.onLoad))
+            page.onLoad!,
+        ];
+        unawaited(_runActionFollowUpChain(merged));
+      });
+    } else if (source == DeclarativeActionSource.user &&
+        (page.actionReloadOnLoad.isEmpty ||
+            page.actionReloadOnLoad.contains(action))) {
+      final onLoad = page.onLoad;
+      if (onLoad != null && onLoad.isNotEmpty && onLoad != action) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _runAutomaticOnLoadRefresh(onLoad);
+        });
+      }
+    }
+  }
+
+  /// 数据源组成功后只执行组声明的 followUp 链，且只执行一次。
+  /// 组没有单一 `outputs`，也不并入 onLoad 刷新：组内每个源已经各自完成读取与写回，
+  /// 追加 onLoad 会让同一批同步多跑一轮流程。
+  void _scheduleSourceSyncGroupFollowUps({
+    required PageDefinition page,
+    required String action,
+  }) {
+    final configuredChain = page.actionFollowUps[action] ?? const <String>[];
+    if (configuredChain.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(_runActionFollowUpChain(configuredChain));
+    });
+  }
+
   /// 下拉刷新只执行页面声明的那一个动作 id；授权仍由 `_runActionWithSeedChecked`
   /// 内部按插件单次解析，数据源组在组内复用自己的 grant，不额外弹授权确认。
   Future<void> _runPullRefresh(String action) async {
@@ -371,6 +485,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     DeclarativeActionSource source = DeclarativeActionSource.user,
     bool onLoadRefresh = false,
     bool updateGlobalSyncTime = true,
+    String? flowIdOverride,
   }) async {
     final plugin = _plugin;
     final page = _page;
@@ -411,10 +526,13 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         }
         final result = await _runSourceSyncGroup(page, action, seed);
         outcome?.copyFrom(result);
+        if (result.ok || result.anySaved) {
+          _scheduleSourceSyncGroupFollowUps(page: page, action: action);
+        }
         return result.ok;
       }
     }
-    final flowId = page.actions[action];
+    final flowId = flowIdOverride ?? page.actions[action];
     if (flowId == null) {
       _showMessage('该按钮尚未绑定插件动作');
       outcome?.summary = '该按钮尚未绑定插件动作';
@@ -446,40 +564,93 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         'syncBusy': true,
       };
       final transport = _transport ??= widget.pluginOverride != null
-          ? (() {
-              _ownsTransport = true;
-              return IoSessionNetworkTransport();
-            })()
-          : appState.pluginSessionTransport;
-      final storage = _storage ??=
-          widget.storageOverride ??
-          (dataDir == null
-              ? MemoryPluginStorage()
-              : FilePluginStorage(
-                  Directory(
-                    '${dataDir.path}${Platform.pathSeparator}plugin_state',
-                  ),
-                ));
-      final outputs = await plugin.runFlow(
-        flowId,
-        broker: HostBroker(
-          transport: transport,
-          grants: {plugin.manifest.id: grant},
-          storage: storage,
-          calendar: _AppStateCalendarBridge(appState),
-          session: _AppStateSessionBridge(appState, plugin),
-        ),
-        prompts: (fields) async {
-          final values = await showPluginPromptDialog(context, fields);
-          if (values == null) {
-            throw const PluginFailure('FLOW_PROMPT_CANCELLED', '用户取消了输入');
+          ? (widget.transportOverride ??
+                (() {
+                  _ownsTransport = true;
+                  return IoSessionNetworkTransport();
+                })())
+          : (widget.transportOverride ?? appState.pluginSessionTransport);
+      final storage = _resolveStorage(dataDir);
+      Future<Map<String, Object>> runOnce(Set<String> attemptedOrigins) {
+        final trackedTransport = _TlsOriginTrackingTransport(
+          transport,
+          attemptedOrigins,
+        );
+        return plugin.runFlow(
+          flowId,
+          broker: HostBroker(
+            transport: trackedTransport,
+            grants: {plugin.manifest.id: grant},
+            storage: storage,
+            calendar: _AppStateCalendarBridge(appState),
+            session: _AppStateSessionBridge(appState, plugin),
+          ),
+          prompts: (fields) async {
+            final values = await showPluginPromptDialog(context, fields);
+            if (values == null) {
+              throw const PluginFailure('FLOW_PROMPT_CANCELLED', '用户取消了输入');
+            }
+            return values;
+          },
+          captcha: (challenge) => showPluginCaptchaDialog(context, challenge),
+          maxRequests: 16,
+          initialVars: initialVars,
+        );
+      }
+
+      Map<String, Object> outputs;
+      final firstAttemptOrigins = <String>{};
+      try {
+        outputs = await runOnce(firstAttemptOrigins);
+      } on PluginFailure catch (failure) {
+        final origin = _uniqueTlsFailureOrigin(failure, firstAttemptOrigins);
+        if (origin == null) rethrow;
+        if (await _hasRecordedTlsException(appState, origin)) {
+          final retryOrigins = <String>{};
+          try {
+            outputs = await runOnce(retryOrigins);
+          } on PluginFailure catch (retryFailure) {
+            if (_uniqueTlsFailureOrigin(retryFailure, retryOrigins) != null) {
+              throw PluginFailure(
+                retryFailure.code,
+                '${retryFailure.message}（已重试一次仍失败）',
+              );
+            }
+            rethrow;
           }
-          return values;
-        },
-        captcha: (challenge) => showPluginCaptchaDialog(context, challenge),
-        maxRequests: 16,
-        initialVars: initialVars,
-      );
+        } else {
+          if (!mounted || fromSourceSync || onLoadRefresh) rethrow;
+          if (source != DeclarativeActionSource.user) rethrow;
+          if (mounted) setState(() => _busy = false);
+          final confirmed = await showPluginTlsExceptionDialog(
+            context,
+            origin: origin,
+            pluginName: plugin.manifest.name,
+          );
+          if (!mounted) return false;
+          if (confirmed != true) rethrow;
+          final granted = await _grantTlsException(appState, origin, transport);
+          if (!granted) {
+            throw const PluginFailure(
+              'TLS_EXCEPTION_NOT_ACTIVE',
+              '该站点的自签证书例外未生效，已保持严格校验',
+            );
+          }
+          if (mounted) setState(() => _busy = true);
+          final retryOrigins = <String>{};
+          try {
+            outputs = await runOnce(retryOrigins);
+          } on PluginFailure catch (retryFailure) {
+            if (_uniqueTlsFailureOrigin(retryFailure, retryOrigins) != null) {
+              throw PluginFailure(
+                retryFailure.code,
+                '${retryFailure.message}（已重试一次仍失败）',
+              );
+            }
+            rethrow;
+          }
+        }
+      }
       if (!mounted) return false;
       final hasDataRead = plugin.manifest.permissions.any(
         (p) => p.capability == PluginCapability.dataRead,
@@ -640,44 +811,20 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
                 outputs['offline'] == true;
         }
       }
+      // 组内单源（`fromSourceSync`）只负责自己那一次运行：followUp 归组级统一编排，
+      // 这里再排会让同一批同步多派生一轮流程，产生额外的预览/提交事务。
       if (succeeded &&
           !fromSourceSync &&
           (source == DeclarativeActionSource.user ||
               source == DeclarativeActionSource.onLoad ||
               source == DeclarativeActionSource.followUp)) {
-        final nextAction = _selectFollowUpAction(outputs, appState, page);
-        final configuredChain =
-            page.actionFollowUps[action] ?? const <String>[];
-        if (nextAction != null) {
-          if (nextAction != action) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) _runExplicitLoginFollowUp(nextAction);
-            });
-          }
-        } else if (configuredChain.isNotEmpty) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (!mounted) return;
-            final merged = <String>[
-              ...configuredChain,
-              if (source == DeclarativeActionSource.user &&
-                  page.actionReloadOnLoad.contains(action) &&
-                  page.onLoad != null &&
-                  page.onLoad!.isNotEmpty &&
-                  !configuredChain.contains(page.onLoad))
-                page.onLoad!,
-            ];
-            unawaited(_runActionFollowUpChain(merged));
-          });
-        } else if (source == DeclarativeActionSource.user &&
-            (page.actionReloadOnLoad.isEmpty ||
-                page.actionReloadOnLoad.contains(action))) {
-          final onLoad = page.onLoad;
-          if (onLoad != null && onLoad.isNotEmpty && onLoad != action) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) _runAutomaticOnLoadRefresh(onLoad);
-            });
-          }
-        }
+        _scheduleFollowUpsAfterSuccess(
+          appState: appState,
+          page: page,
+          action: action,
+          source: source,
+          outputs: outputs,
+        );
       }
     } catch (error) {
       if (mounted && !fromSourceSync && !onLoadRefresh) {
@@ -728,12 +875,12 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     final appState = context.read<AppState>();
     final entries = page.sourceSync[groupAction] ?? const <SourceSyncEntry>[];
     final enabled = <SourceSyncEntry>[];
-    final seenActions = <String>{};
-    final seenSources = <String>{};
+    // 同一数据源可以拆成多个独立数据集动作（课表/成绩/培养方案/学籍），
+    // 每个动作各自读、各自写回；只折叠完全相同的「数据源 + 动作」声明。
+    final seenEntries = <String>{};
     for (final entry in entries) {
       if (_data[entry.enabledField] != true) continue;
-      if (!seenActions.add(entry.action)) continue;
-      if (!seenSources.add(entry.sourceId)) continue;
+      if (!seenEntries.add('${entry.sourceId}\u0000${entry.action}')) continue;
       enabled.add(entry);
     }
     if (enabled.isEmpty) {
@@ -755,7 +902,14 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     });
     final results = <Map<String, Object?>>[];
     final detailLines = <String>[];
-    final detailItems = <({String label, String status, String summary})>[];
+    final failedLabels = <String>[];
+    // 同一数据源在登录失效 / 断网后，后续数据集动作直接跳过，避免重复弹验证码；
+    // 其他数据源继续执行。
+    final blockedSources = <String, _ActionOutcome>{};
+    final detailItems =
+        <({String label, String status, String summary, String tone})>[];
+    final tallies = <String, _SourceSyncTally>{};
+    final sourceOrder = <String>[];
     try {
       final grant = await _ensureGrant(plugin);
       if (grant == null) return _ActionOutcome(summary: '未授权运行');
@@ -767,10 +921,24 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
             entry.action == groupAction ||
             page.sourceSync.containsKey(entry.action) ||
             page.routes.containsKey(entry.action);
+        final entryFlowId =
+            page.actions[entry.action] ??
+            (plugin.hasFlow(entry.action) ? entry.action : null);
+        final blockedBy = blockedSources[entry.sourceId];
         final _ActionOutcome outcome;
-        if (recursive) {
+        var skipped = false;
+        if (blockedBy != null) {
+          skipped = true;
+          outcome = _ActionOutcome(
+            summary: blockedBy.needsLogin
+                ? '同一数据源登录状态已失效，已跳过'
+                : '同一数据源网络不可用，已跳过',
+            needsLogin: blockedBy.needsLogin,
+            offline: blockedBy.offline,
+          );
+        } else if (recursive) {
           outcome = _ActionOutcome(summary: '不支持递归的数据源动作');
-        } else if (!page.actions.containsKey(entry.action)) {
+        } else if (entryFlowId == null) {
           outcome = _ActionOutcome(summary: '该数据源动作未绑定流程');
         } else {
           final runOutcome = _ActionOutcome();
@@ -783,61 +951,129 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
             groupGrant: grant,
             outcome: runOutcome,
             updateGlobalSyncTime: priorAllOk && isLast,
+            flowIdOverride: entryFlowId,
           );
           outcome = runOutcome;
+          if (!outcome.ok && (outcome.needsLogin || outcome.offline)) {
+            blockedSources[entry.sourceId] = outcome;
+          }
         }
         final summary = outcome.summary.trim();
+        final label = _sourceSyncLabel(page, entry);
+        final status = skipped
+            ? (label: '已跳过', tone: 'warning')
+            : _sourceSyncShortStatus(outcome);
+        final tally = tallies.putIfAbsent(entry.sourceId, () {
+          sourceOrder.add(entry.sourceId);
+          return _SourceSyncTally();
+        })..record(outcome);
         results.add({
           'sourceId': entry.sourceId,
           'action': entry.action,
+          'label': label,
+          'statusLabel': status.label,
+          'statusTone': status.tone,
+          'skipped': skipped,
           'ok': outcome.ok,
           'summary': summary,
           'needsLogin': outcome.needsLogin,
           'offline': outcome.offline,
         });
-        final status = _sourceSyncShortStatus(outcome);
-        final label = _sourceSyncLabel(page, entry);
-        detailItems.add((label: label, status: status.label, summary: summary));
+        detailItems.add((
+          label: label,
+          status: status.label,
+          summary: summary,
+          tone: status.tone,
+        ));
+        if (!outcome.ok) failedLabels.add(label);
         detailLines.add(
           '$label：${status.label}'
           '${summary.isEmpty ? '' : '（$summary）'}',
         );
         if (mounted) {
+          final aggregate = _sourceSyncAggregateStatus(tally);
+          final sourceRows = _sourceSyncAggregateRows(
+            sourceOrder,
+            tallies,
+            results,
+          );
           setState(() {
             _data = {
               ..._data,
-              'sourceSyncResults': List<Map<String, Object?>>.unmodifiable([
-                ...results,
-              ]),
-              '${entry.sourceId}StatusLabel': status.label,
-              '${entry.sourceId}StatusTone': status.tone,
+              'sourceSyncResults': List<Map<String, Object?>>.unmodifiable(
+                sourceRows,
+              ),
+              'sourceSyncDatasetResults':
+                  List<Map<String, Object?>>.unmodifiable([...results]),
+              '${entry.sourceId}StatusLabel': aggregate.label,
+              '${entry.sourceId}StatusTone': aggregate.tone,
               'syncBusy': true,
             };
           });
         }
       }
-      final okCount = results.where((item) => item['ok'] == true).length;
-      final allOk = results.isNotEmpty && okCount == results.length;
-      final anyOk = okCount > 0;
+      var fullOkSources = 0;
+      var partialSources = 0;
+      var failedSources = 0;
+      for (final sourceId in sourceOrder) {
+        final tally = tallies[sourceId]!;
+        if (tally.allOk) {
+          fullOkSources++;
+        } else if (tally.anyOk) {
+          partialSources++;
+        } else {
+          failedSources++;
+        }
+        final aggregate = _sourceSyncAggregateStatus(tally);
+        if (mounted) {
+          setState(() {
+            _data = {
+              ..._data,
+              '${sourceId}StatusLabel': aggregate.label,
+              '${sourceId}StatusTone': aggregate.tone,
+            };
+          });
+        }
+      }
+      final sourceCount = sourceOrder.length;
+      final allOk = sourceCount > 0 && fullOkSources == sourceCount;
+      final anyOk = results.any((item) => item['ok'] == true);
       final needsLogin = results.any((item) => item['needsLogin'] == true);
       final offline =
           results.isNotEmpty &&
-          okCount == 0 &&
+          !anyOk &&
           results.every((item) => item['offline'] == true);
       final String summary;
-      if (results.isEmpty) {
+      if (sourceCount == 0) {
         summary = '同步未完成';
       } else if (allOk) {
-        summary = '同步完成：$okCount 个数据源已保存';
+        summary = '同步完成：$sourceCount 个数据源已保存';
+      } else if (partialSources > 0) {
+        final parts = <String>[
+          if (fullOkSources > 0) '$fullOkSources 个数据源已保存',
+          '$partialSources 个数据源部分保存',
+          if (failedSources > 0) '$failedSources 个数据源未保存',
+        ];
+        final failedHint = failedLabels.isEmpty
+            ? ''
+            : '（未保存：${failedLabels.take(3).join('、')}'
+                  '${failedLabels.length > 3 ? ' 等 ${failedLabels.length} 项' : ''}）';
+        summary = '同步部分完成：${parts.join('，')}$failedHint';
       } else if (anyOk) {
-        summary = '$okCount/${results.length} 个数据源同步成功，其余未保存';
+        summary = '$fullOkSources/$sourceCount 个数据源同步成功，其余未保存';
       } else if (needsLogin) {
-        summary = '需要重新登录：${results.length} 个数据源未保存';
+        summary = '需要重新登录：$sourceCount 个数据源未保存';
       } else if (offline) {
-        summary = '网络不可用：${results.length} 个数据源未保存';
+        summary = '网络不可用：$sourceCount 个数据源未保存';
       } else {
-        summary = '同步失败：${results.length} 个数据源未保存';
+        summary = '同步失败：$sourceCount 个数据源未保存';
       }
+      final sourceRows = _sourceSyncAggregateRows(
+        sourceOrder,
+        tallies,
+        results,
+      );
+      final resultStatus = allOk ? 'success' : (anyOk ? 'partial' : 'failed');
       final hostAfter = appState.pluginHostContext(plugin.manifest.id);
       if (mounted) {
         setState(() {
@@ -846,22 +1082,35 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
             ..._data,
             ...hostAfter,
             'hasSyncResult': true,
-            'syncResultStatus': allOk ? 'success' : 'failed',
+            'syncResultStatus': resultStatus,
             'syncResultSummary': summary,
             'syncResultChanges': detailLines.join('\n'),
             'syncSummary': summary,
             'syncResultNeedsLogin': needsLogin,
             'syncResultOffline': offline,
-            'sourceSyncResults': List<Map<String, Object?>>.unmodifiable([
-              ...results,
-            ]),
+            'sourceSyncResults': List<Map<String, Object?>>.unmodifiable(
+              sourceRows,
+            ),
+            'sourceSyncDatasetResults': List<Map<String, Object?>>.unmodifiable(
+              [...results],
+            ),
             'syncBusy': false,
           };
         });
       }
+      // 存储写入不阻塞本批结果：文件 I/O 失败或变慢都不影响已经完成的同步反馈。
+      unawaited(
+        _persistSourceSyncResults(
+          plugin: plugin,
+          dataDir: appState.dataDir,
+          rows: sourceRows,
+        ),
+      );
       _showSyncFeedback(summary, detailItems);
+      await _refreshAfterSourceSyncGroup(page, groupAction);
       return _ActionOutcome(
         ok: allOk,
+        anySaved: anyOk,
         summary: summary,
         needsLogin: needsLogin,
         offline: offline,
@@ -913,6 +1162,78 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     if (outcome.ok) return (label: '同步成功', tone: 'success');
     if (outcome.needsLogin) return (label: '需要重新登录', tone: 'warning');
     return (label: '同步失败', tone: 'danger');
+  }
+
+  /// 一个数据源下所有数据集动作的合并状态：全部成功才显示成功，
+  /// 有成功有失败显示部分成功，全失败按失败原因区分登录失效与普通失败。
+  ({String label, String tone}) _sourceSyncAggregateStatus(
+    _SourceSyncTally tally,
+  ) {
+    if (tally.allOk) return (label: '同步成功', tone: 'success');
+    if (tally.anyOk) return (label: '部分成功', tone: 'warning');
+    if (tally.needsLogin) return (label: '需要重新登录', tone: 'warning');
+    if (tally.offline) return (label: '网络不可用', tone: 'warning');
+    return (label: '同步失败', tone: 'danger');
+  }
+
+  /// 数据源卡片用的聚合行：一个数据源一行，`ok` 只有该源全部数据集成功才为真。
+  /// 失败优先，避免「任意一项成功即成功」把部分失败显示成整体成功。
+  List<Map<String, Object?>> _sourceSyncAggregateRows(
+    List<String> sourceOrder,
+    Map<String, _SourceSyncTally> tallies,
+    List<Map<String, Object?>> datasetRows,
+  ) {
+    final rows = <Map<String, Object?>>[];
+    for (final sourceId in sourceOrder) {
+      final tally = tallies[sourceId];
+      if (tally == null) continue;
+      final aggregate = _sourceSyncAggregateStatus(tally);
+      final dataset = datasetRows.where((row) => row['sourceId'] == sourceId);
+      String summaryOf(bool ok) => dataset
+          .where((row) => (row['ok'] == true) == ok)
+          .map((row) => (row['summary'] as String?) ?? '')
+          .where((summary) => summary.isNotEmpty)
+          .join('；');
+      rows.add({
+        'sourceId': sourceId,
+        'label': aggregate.label,
+        'ok': tally.allOk,
+        'partial': tally.anyOk && !tally.allOk,
+        'summary': tally.allOk ? summaryOf(true) : summaryOf(false),
+        'needsLogin': tally.needsLogin,
+        'offline': tally.offline,
+      });
+    }
+    return rows;
+  }
+
+  Future<void> _persistSourceSyncResults({
+    required ExternalPlugin plugin,
+    required Directory? dataDir,
+    required List<Map<String, Object?>> rows,
+  }) async {
+    try {
+      await _resolveStorage(dataDir).write(
+        plugin.manifest.id,
+        _persistedSourceResultsKey,
+        {'at': DateTime.now().toUtc().toIso8601String(), 'sources': rows},
+      );
+    } catch (_) {
+      // 结果已写入页面与保险库；聚合状态持久化失败不影响本次同步结果。
+    }
+  }
+
+  /// 整批同步结束后重跑一次页面 onLoad，让快照派生字段（成绩、绩点、统计）
+  /// 立即反映刚写回的数据；onLoad 自身是数据源组时跳过，避免重复同步。
+  Future<void> _refreshAfterSourceSyncGroup(
+    PageDefinition page,
+    String groupAction,
+  ) async {
+    if (!mounted) return;
+    final onLoad = page.onLoad;
+    if (onLoad == null || onLoad.isEmpty) return;
+    if (onLoad == groupAction || page.sourceSync.containsKey(onLoad)) return;
+    await _runAutomaticOnLoadRefresh(onLoad);
   }
 
   Future<DeclarativeWritebackResult> _commitAutoSave(
@@ -1022,6 +1343,66 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     }.contains(error.code);
   }
 
+  Future<bool> _hasRecordedTlsException(
+    AppState appState,
+    String origin,
+  ) async {
+    try {
+      if (await appState.hasPluginTlsException(_plugin!.manifest.id, origin)) {
+        return true;
+      }
+    } catch (_) {}
+    try {
+      final plugin = _plugin!;
+      final store = widget.store ?? appState.pluginStore;
+      final consentStore = widget.consentStoreOverride ?? store?.consentStore;
+      if (consentStore == null) return false;
+      return await consentStore.hasTlsExceptionConsent(
+        pluginId: plugin.manifest.id,
+        publisherKeyId: plugin.publisherKeyId,
+        source: plugin.source,
+        permissions: plugin.manifest.permissions,
+        origin: origin,
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> _grantTlsException(
+    AppState appState,
+    String origin,
+    NetworkTransport transport,
+  ) async {
+    final granted = await appState.authorizePluginTlsException(
+      _plugin!.manifest.id,
+      origin,
+    );
+    if (granted &&
+        transport is IoSessionNetworkTransport &&
+        !identical(transport, appState.pluginSessionTransport)) {
+      transport.updateTlsExceptionPolicy(
+        appState.pluginSessionTransport.tlsExceptionPolicy,
+      );
+    }
+    if (granted) return true;
+    try {
+      final store = widget.store ?? appState.pluginStore;
+      final plugin = _plugin!;
+      await store?.consentStore.rememberTlsExceptionConsent(
+        pluginId: plugin.manifest.id,
+        publisherKeyId: plugin.publisherKeyId,
+        source: plugin.source,
+        permissions: plugin.manifest.permissions,
+        origin: origin,
+      );
+      await appState.refreshPluginTransportPolicy();
+      return await appState.hasPluginTlsException(plugin.manifest.id, origin);
+    } catch (_) {
+      return false;
+    }
+  }
+
   Map<String, Object?> _seedForPage(Map<String, Object?> seed) {
     final out = <String, Object?>{};
     for (final entry in seed.entries) {
@@ -1096,7 +1477,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
 
   void _showSyncFeedback(
     String summary,
-    List<({String label, String status, String summary})> items,
+    List<({String label, String status, String summary, String tone})> items,
   ) {
     if (!mounted) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
@@ -1118,7 +1499,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
   }
 
   Future<void> _showSyncDetailsSheet(
-    List<({String label, String status, String summary})> items,
+    List<({String label, String status, String summary, String tone})> items,
   ) {
     return showModalBottomSheet<void>(
       context: context,
@@ -1145,7 +1526,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Text('本次各数据源的实际结果', style: theme.textTheme.bodySmall),
+                  Text('本次各数据集的实际结果', style: theme.textTheme.bodySmall),
                   const SizedBox(height: 14),
                   for (final item in items) ...[
                     Padding(
@@ -1166,9 +1547,11 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
                               Text(
                                 item.status,
                                 style: theme.textTheme.bodySmall?.copyWith(
-                                  color: item.status == '同步成功'
-                                      ? theme.colorScheme.primary
-                                      : theme.colorScheme.error,
+                                  color: switch (item.tone) {
+                                    'success' => theme.colorScheme.primary,
+                                    'warning' => theme.colorScheme.tertiary,
+                                    _ => theme.colorScheme.error,
+                                  },
                                 ),
                               ),
                             ],
@@ -1315,12 +1698,34 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
   }
 }
 
+/// 单个数据源下多个数据集动作的汇总计数。
+class _SourceSyncTally {
+  int total = 0;
+  int ok = 0;
+  bool needsLogin = false;
+  bool offline = false;
+
+  bool get allOk => total > 0 && ok == total;
+  bool get anyOk => ok > 0;
+
+  void record(_ActionOutcome outcome) {
+    total++;
+    if (outcome.ok) {
+      ok++;
+      return;
+    }
+    needsLogin = needsLogin || outcome.needsLogin;
+    offline = offline || outcome.offline;
+  }
+}
+
 class _ActionOutcome {
   _ActionOutcome({
     this.ok = false,
     this.summary = '',
     this.needsLogin = false,
     this.offline = false,
+    this.anySaved = false,
   });
 
   bool ok;
@@ -1328,11 +1733,15 @@ class _ActionOutcome {
   bool needsLogin;
   bool offline;
 
+  /// 组批次里至少有一个数据集成功写回（部分成功时为真）。
+  bool anySaved;
+
   void copyFrom(_ActionOutcome other) {
     ok = other.ok;
     summary = other.summary;
     needsLogin = other.needsLogin;
     offline = other.offline;
+    anySaved = other.anySaved;
   }
 }
 
@@ -1454,5 +1863,30 @@ class _AppStateCalendarBridge implements HostCalendarBridge {
     if (trimmed.isEmpty) return false;
     await state.removeCalendarEvent(trimmed);
     return true;
+  }
+}
+
+String? _uniqueTlsFailureOrigin(
+  PluginFailure failure,
+  Set<String> attemptedOrigins,
+) {
+  if (failure.code != 'SESSION_TRANSPORT_TLS') return null;
+  return attemptedOrigins.length == 1 ? attemptedOrigins.single : null;
+}
+
+class _TlsOriginTrackingTransport implements NetworkTransport {
+  _TlsOriginTrackingTransport(this.inner, this.attemptedOrigins);
+
+  final NetworkTransport inner;
+  final Set<String> attemptedOrigins;
+
+  @override
+  Future<TransportResponse> send(TransportRequest request) {
+    final uri = request.url;
+    if (uri.scheme == 'https' && uri.host.isNotEmpty && uri.userInfo.isEmpty) {
+      final port = uri.port == 443 ? '' : ':${uri.port}';
+      attemptedOrigins.add('https://${uri.host.toLowerCase()}$port');
+    }
+    return inner.send(request);
   }
 }

@@ -203,4 +203,41 @@
 /// `headerRows`（1..5，缺省 5）只收窄星期表头扫描行数，不超出 v5.1.1 的
 /// 前 5 行范围。宿主不内置学校域名、接口路径或固定表位；依赖该操作的插件
 /// `hostRange` 下限应写 `>=1.26.0`。
-const String kHostProtocolVersion = '1.26.0';
+///
+/// 1.27.0（2026-12-28）视图 v2 `row` 新增可选字符串字段
+/// `mainAxisAlignment`（`start`/`center`/`end`，缺省 `start`），用于控制
+/// 行内子槽在水平主轴上的排列，支持自然宽 trailing 组贴右且左组保持紧凑。
+/// 未声明时渲染行为与 1.26.0 完全一致；`<1.27.0` 宿主会按未知字段以
+/// `VIEW_INVALID` 拒绝。依赖该参数的插件 `hostRange` 下限应写 `>=1.27.0`。
+///
+/// 1.28.0（2026-12-28）新增课表列表解析：`parse_timetable_table`/
+/// `parse_timetable_tables` 接受可选 `cellBlockSelector`，按插件声明的
+/// 相对单元格选择器把一个表格格拆成多个课程块；新增
+/// `parse_timetable_rows`，把插件用 `parse_tables` 从列表型课表读出的行
+/// 归一化为课程/时段。宿主不内置 `.kbcontent`、`#kblist` 或任何学校表头，
+/// 选择器与列别名仍由插件声明；依赖这些能力的插件 `hostRange` 下限应写
+/// `>=1.28.0`。
+///
+/// 1.29.0（2026-12-28）flow v2 新增 `scan_generic_page`：一次扫描 HTML 页面
+/// 或页面数组中的全部候选表，按通用表头特征分类并聚合课表、成绩与考试；
+/// 输出 `tableCount/detectedKinds/courseCount/sessionCount/gradeCount/examCount`
+/// 与四类记录。选择器、学期与单元格块选择器均由插件声明，宿主不内置学校
+/// 域名、表头或固定表位。依赖该操作的插件 `hostRange` 下限应写
+/// `>=1.29.0`。
+///
+/// 1.30.0（2026-12-28）flow v2 新增 `text_sections`：把插件提供的正文按换行
+/// 合并为段落，按中文序号/「（」短行/阿拉伯数字序号判定小标题，把标题与
+/// 粘连正文切开（先取 `headingTitles` 词表的最长前缀，未命中退回「序号 +
+/// 遇标点前至多 `fallbackHeadingMaxChars` 字」），并按 `summaryAnchor` 生成
+/// 一句话摘要。小标题词表、摘要锚点与四项阈值全部由插件声明，宿主不内置
+/// 任何中文词表、学校词语或课程结构。输出 `paragraphCount/headingCount/
+/// summaryAnchorFound/summary/paragraphs`，输入上限 20000 字符，轨迹只记录
+/// 段落数、标题数与摘要长度，不含正文。依赖该操作的插件 `hostRange` 下限
+/// 应写 `>=1.30.0`。
+///
+/// 1.31.0（2026-12-28）`sourceSync` 组从「每源一项」放宽为「按数据集拆项」：
+/// 单个组最多 16 项，允许同一 `sourceId` 出现多次，宿主按项独立执行与写回、
+/// 逐项记录短状态与详情，并把同一数据源的所有项合并为该源的成功/部分成功/
+/// 失败状态；全局同步时间仍要求整批全部成功。依赖该编排语义的插件
+/// `hostRange` 下限应写 `>=1.31.0`。
+const String kHostProtocolVersion = '1.31.0';

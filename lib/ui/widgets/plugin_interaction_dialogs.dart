@@ -29,6 +29,90 @@ Future<String?> showPluginCaptchaDialog(
   );
 }
 
+Future<bool?> showPluginTlsExceptionDialog(
+  BuildContext context, {
+  required String origin,
+  String? pluginName,
+}) {
+  return showDialog<bool>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) =>
+        PluginTlsExceptionDialog(origin: origin, pluginName: pluginName),
+  );
+}
+
+class PluginTlsExceptionDialog extends StatelessWidget {
+  const PluginTlsExceptionDialog({
+    super.key,
+    required this.origin,
+    this.pluginName,
+  });
+
+  final String origin;
+  final String? pluginName;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AlertDialog(
+      title: const Text('信任此自签证书站点？'),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (pluginName != null && pluginName!.trim().isNotEmpty) ...[
+                Text('插件：$pluginName', style: theme.textTheme.bodySmall),
+                const SizedBox(height: 6),
+              ],
+              Text('HTTPS 源', style: theme.textTheme.labelLarge),
+              const SizedBox(height: 2),
+              SelectableText(
+                origin,
+                key: const Key('tls-exception-origin'),
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '类型：自签证书或系统不受信任的证书（SESSION_TRANSPORT_TLS）',
+                style: theme.textTheme.bodySmall,
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                '该站点的证书未通过系统信任校验。信任后插件会接受此精确源的自签证书；'
+                '若证书被他人伪造，该源上的会话 Cookie、登录凭据与浏览或提交的内容可能被窃取或篡改。',
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '仅对当前插件的此精确源生效，其他站点与其他插件仍严格校验。'
+                '同一授权再次失败时不再询问，直接重试一次；可在插件管理中随时撤回。',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          key: const Key('tls-exception-cancel'),
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          key: const Key('tls-exception-trust'),
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('仅信任此站点并重试'),
+        ),
+      ],
+    );
+  }
+}
+
 class PluginPromptDialog extends StatefulWidget {
   const PluginPromptDialog({super.key, required this.fields});
   final List<PromptFieldSpec> fields;

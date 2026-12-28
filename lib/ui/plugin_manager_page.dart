@@ -30,6 +30,7 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
   List<InstalledPlugin> _thirdParty = const [];
   final Map<String, ExternalPluginManifest> _thirdManifests = {};
   final Map<String, ExternalPlugin> _thirdPlugins = {};
+  final Map<String, Set<String>> _tlsExceptionOrigins = {};
   final Set<String> _authorizedIds = {};
   bool _thirdLoaded = false;
   String? _thirdError;
@@ -58,6 +59,7 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
       final items = await store.listInstalled();
       final manifests = <String, ExternalPluginManifest>{};
       final plugins = <String, ExternalPlugin>{};
+      final tlsOrigins = <String, Set<String>>{};
       final authorized = <String>{};
       for (final item in items) {
         try {
@@ -65,6 +67,15 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
           manifests[item.pluginId] = plugin.manifest;
           plugins[item.pluginId] = plugin;
           final permissions = plugin.manifest.permissions;
+          try {
+            final origins = await store.consentStore.tlsExceptionOriginsFor(
+              pluginId: item.pluginId,
+              publisherKeyId: plugin.publisherKeyId,
+              source: plugin.source,
+              permissions: permissions,
+            );
+            if (origins.isNotEmpty) tlsOrigins[item.pluginId] = origins;
+          } catch (_) {}
           if (permissions.isEmpty) {
             authorized.add(item.pluginId);
           } else {
@@ -92,6 +103,9 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
         _thirdPlugins
           ..clear()
           ..addAll(plugins);
+        _tlsExceptionOrigins
+          ..clear()
+          ..addAll(tlsOrigins);
         _authorizedIds
           ..clear()
           ..addAll(authorized);
@@ -188,6 +202,41 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('已启用运行授权')));
+    });
+  }
+
+  Future<void> _revokeTlsException(
+    InstalledPlugin plugin,
+    String origin,
+  ) async {
+    final store = _store;
+    if (store == null) return;
+    await _runThird(plugin.pluginId, () async {
+      final external = _thirdPlugins[plugin.pluginId];
+      final permissions =
+          external?.manifest.permissions ??
+          _thirdManifests[plugin.pluginId]?.permissions ??
+          const <PermissionRequest>[];
+      AppState? appState;
+      try {
+        appState = context.read<AppState>();
+      } catch (_) {}
+      if (appState != null && identical(appState.pluginStore, store)) {
+        await appState.revokePluginTlsException(plugin.pluginId, origin);
+      } else {
+        await store.consentStore.revokeTlsExceptionConsent(
+          pluginId: plugin.pluginId,
+          publisherKeyId: external?.publisherKeyId,
+          source: external?.source ?? plugin.source,
+          permissions: permissions,
+          origin: origin,
+        );
+        await appState?.refreshPluginTransportPolicy();
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('已撤回自签证书例外，立即恢复严格校验')));
     });
   }
 
@@ -383,6 +432,40 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
                 ),
                 title: Text(feature),
               ),
+          ],
+          if (_tlsExceptionOrigins[plugin.pluginId]?.isNotEmpty == true) ...[
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(28, 8, 16, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('自签证书例外（仅限以下精确源）', style: AppTheme.caption),
+                  const SizedBox(height: 4),
+                  for (final origin
+                      in _tlsExceptionOrigins[plugin.pluginId]!.toList()
+                        ..sort())
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            origin,
+                            key: Key('tls-origin-$origin'),
+                            style: AppTheme.caption,
+                          ),
+                        ),
+                        TextButton(
+                          key: Key('revoke-tls-$origin'),
+                          onPressed: busy
+                              ? null
+                              : () => _revokeTlsException(plugin, origin),
+                          child: const Text('撤回证书例外'),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
           ],
           Wrap(
             alignment: WrapAlignment.end,

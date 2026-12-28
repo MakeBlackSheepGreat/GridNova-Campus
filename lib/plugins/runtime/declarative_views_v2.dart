@@ -17,12 +17,14 @@ class V2RowSpec extends ViewNode {
     required this.children,
     this.gap = 8,
     this.alignment = 'start',
+    this.mainAxisAlignment = 'start',
     this.flex = const [],
     this.disableTextScaling = false,
   });
   final List<ViewNode> children;
   final double gap;
   final String alignment;
+  final String mainAxisAlignment;
   final List<int> flex;
   final bool disableTextScaling;
 }
@@ -928,12 +930,21 @@ ViewNode _parseV2Node(
         'children',
         'gap',
         'alignment',
+        'mainAxisAlignment',
         'flex',
         'disableTextScaling',
       }, path);
       final alignment = _textOr(node['alignment'], 'start', '$path.alignment');
       if (!_v2Alignments.contains(alignment)) {
         throw PluginFailure('VIEW_INVALID', '$path.alignment 无效');
+      }
+      final mainAxisAlignment = _textOr(
+        node['mainAxisAlignment'],
+        'start',
+        '$path.mainAxisAlignment',
+      );
+      if (!_v2Alignments.contains(mainAxisAlignment)) {
+        throw PluginFailure('VIEW_INVALID', '$path.mainAxisAlignment 无效');
       }
       final disableTextScaling = node['disableTextScaling'] ?? false;
       if (disableTextScaling is! bool) {
@@ -962,6 +973,7 @@ ViewNode _parseV2Node(
             ? 8
             : _number(node['gap'], '$path.gap', min: 0, max: 40),
         alignment: alignment,
+        mainAxisAlignment: mainAxisAlignment,
         flex: List.unmodifiable(flex),
         disableTextScaling: disableTextScaling,
       );

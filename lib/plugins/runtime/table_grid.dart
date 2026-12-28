@@ -36,6 +36,38 @@ String normalizeGridCellText(String raw) {
   return lines.join('\n');
 }
 
+/// 读取单元格原始文本：`<br>` 与块级包装保留为换行，交给
+/// [normalizeGridCellText] 逐行归一。`cell.text` 会直接拼接 `<br>` 两侧的
+/// 文本，导致一个单元格里的多门课程、教师和周次边界全部丢失。
+String _gridCellRawText(dom.Element cell) {
+  final buffer = StringBuffer();
+  const blockTags = {'div', 'p', 'li', 'tr', 'section', 'article', 'ul', 'ol'};
+
+  void walk(dom.Node node) {
+    if (node.nodeType == dom.Node.TEXT_NODE) {
+      buffer.write(node.text);
+      return;
+    }
+    if (node is! dom.Element) return;
+    final name = node.localName;
+    if (name == 'br') {
+      buffer.write('\n');
+      return;
+    }
+    final block = blockTags.contains(name);
+    if (block) buffer.write('\n');
+    for (final child in node.nodes) {
+      walk(child);
+    }
+    if (block) buffer.write('\n');
+  }
+
+  for (final node in cell.nodes) {
+    walk(node);
+  }
+  return buffer.toString();
+}
+
 class _GridCell {
   const _GridCell(this.text, this.colspan, this.rowspan);
   final String text;
@@ -141,7 +173,7 @@ List<List<_GridCell>> _buildGrid(dom.Element table) {
       while (row.length < column) {
         row.add(const _GridCell('', 0, 0));
       }
-      final text = normalizeGridCellText(cell.text);
+      final text = normalizeGridCellText(_gridCellRawText(cell));
       final colspan = _clampSpan(cell.attributes['colspan']);
       final rowspan = _clampSpan(cell.attributes['rowspan']);
       for (var i = 0; i < colspan; i++) {

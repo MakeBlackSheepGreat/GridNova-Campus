@@ -894,6 +894,7 @@ class _ParseTimetableTableStep extends _FlowStep {
     this.tableIndex = 0,
     this.semesterId = '',
     this.allowEmpty = false,
+    this.cellBlockSelector,
   });
   final String input;
   final String tableSelector;
@@ -901,6 +902,7 @@ class _ParseTimetableTableStep extends _FlowStep {
   final int tableIndex;
   final String semesterId;
   final bool allowEmpty;
+  final String? cellBlockSelector;
 }
 
 class _ParseTimetableTablesStep extends _FlowStep {
@@ -912,11 +914,27 @@ class _ParseTimetableTablesStep extends _FlowStep {
     this.headerRows = kGenericTableHeadScanRows,
     this.semesterId = '',
     this.allowEmpty = false,
+    this.cellBlockSelector,
   });
   final String input;
   final String tableSelector;
   final String saveAs;
   final int headerRows;
+  final String semesterId;
+  final bool allowEmpty;
+  final String? cellBlockSelector;
+}
+
+class _ParseTimetableRowsStep extends _FlowStep {
+  const _ParseTimetableRowsStep(
+    super.id,
+    this.input,
+    this.saveAs, {
+    this.semesterId = '',
+    this.allowEmpty = false,
+  });
+  final String input;
+  final String saveAs;
   final String semesterId;
   final bool allowEmpty;
 }
