@@ -120,6 +120,7 @@ class PageDefinition {
     this.pullRefreshAction,
     this.listPadding,
     this.needsLoginAction,
+    this.pullRefreshSkipField,
   });
   final String id;
   final String title;
@@ -152,6 +153,13 @@ class PageDefinition {
 
   /// v2 可选：下拉刷新触发的单个动作 id，须在 [actions] 或 [sourceSync] 中已绑定。
   final String? pullRefreshAction;
+
+  /// v2 可选：页面级下拉刷新的静默跳过条件。
+  ///
+  /// 声明的页面变量为 false 时下拉什么都不做：不执行动作、不弹错误、也不装
+  /// RefreshIndicator。基准里「下拉刷新开关关闭时下拉无反应」此前只能靠流程
+  /// 断言失败中止，会顺带弹出错误提示。变量缺省或非布尔时按「不跳过」处理。
+  final String? pullRefreshSkipField;
   final V2ListPadding? listPadding;
 
   /// 登录态失效时「重新登录」按钮派发的动作 id，须在 [actions] 或
@@ -450,12 +458,32 @@ class DeclarativeViews {
         }
       }
       String? pullRefreshAction;
+      String? pullRefreshSkipField;
       final rawPullRefresh = obj['pullRefreshAction'];
       if (schemaVersion == 2 && rawPullRefresh != null) {
-        final action = _identifier(
-          rawPullRefresh,
-          'pages.$id.pullRefreshAction',
-        );
+        String? skipField;
+        // 兼容两种写法：动作 id 字符串（历史形态），或 {action, skipField}
+        // 对象（需要静默跳过条件时用）。
+        final rawPullAction = rawPullRefresh is Map
+            ? _obj(rawPullRefresh, 'pages.$id.pullRefreshAction')
+            : null;
+        final Object? actionSource;
+        if (rawPullAction != null) {
+          _keys(rawPullAction, const {
+            'action',
+            'skipField',
+          }, 'pages.$id.pullRefreshAction');
+          actionSource = rawPullAction['action'];
+          if (rawPullAction['skipField'] != null) {
+            skipField = _identifier(
+              rawPullAction['skipField'],
+              'pages.$id.pullRefreshAction.skipField',
+            );
+          }
+        } else {
+          actionSource = rawPullRefresh;
+        }
+        final action = _identifier(actionSource, 'pages.$id.pullRefreshAction');
         if (!actions.containsKey(action) && !sourceSync.containsKey(action)) {
           throw PluginFailure(
             'VIEW_INVALID',
@@ -469,6 +497,29 @@ class DeclarativeViews {
           );
         }
         pullRefreshAction = action;
+        pullRefreshSkipField = skipField;
+      }
+      // 分段级下拉动作的白名单：键在分段节点里已校验为分段文案，这里补「引用
+      // 必须已绑定」这一条——节点解析拿不到页面 actions，跨节点校验只能放在这。
+      for (final node in viewNodesOf(root)) {
+        if (node is! V2SegmentedSpec) continue;
+        if (node.pullRefreshActions.isEmpty) continue;
+        if (root is! V2ColumnSpec) {
+          throw PluginFailure(
+            'VIEW_INVALID',
+            'pages.$id 分段下拉刷新仅在页面根为 column 时可用',
+          );
+        }
+        for (final entry in node.pullRefreshActions.entries) {
+          final segmentAction = entry.value.action;
+          if (!actions.containsKey(segmentAction) &&
+              !sourceSync.containsKey(segmentAction)) {
+            throw PluginFailure(
+              'VIEW_INVALID',
+              'pages.$id.root 分段 ${entry.key} 的下拉动作须引用已绑定的动作或数据源组：$segmentAction',
+            );
+          }
+        }
       }
       String? needsLoginAction;
       final rawNeedsLogin = obj['needsLoginAction'];
@@ -505,6 +556,7 @@ class DeclarativeViews {
           'pages.$id.listPadding',
         ),
         needsLoginAction: needsLoginAction,
+        pullRefreshSkipField: pullRefreshSkipField,
       );
     }
     return DeclarativeViews._(Map.unmodifiable(pages));
@@ -739,4 +791,15 @@ V2ListPadding? _parseListPadding(Object? raw, String path) {
     bottom: valueOf('bottom', 0),
     bottomNav: bottomNav,
   );
+}
+
+/// 深度优先展开页面根下的所有节点（含容器子节点）。解析期做跨节点校验、
+/// 渲染期按当前分段解析下拉动作都走这条路径，两边口径一致。
+Iterable<ViewNode> viewNodesOf(ViewNode root) sync* {
+  final pending = <ViewNode>[root];
+  while (pending.isNotEmpty) {
+    final node = pending.removeLast();
+    yield node;
+    pending.addAll(v2ContainedNodes(node));
+  }
 }

@@ -91,6 +91,12 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
   bool _ownsTransport = false;
   PluginStorage? _storage;
 
+  /// 面板动作执行期间的实时进度总线：流程的 onStep 把「已完成/总数」写进这里，
+  /// 声明了 progressField/progressTextField 的 formSheet 边跑边渲染进度条 +
+  /// 文案；只更新 ValueNotifier，不重建整页。
+  final DeclarativePageProgressController _progress =
+      DeclarativePageProgressController();
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -106,6 +112,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     if (_ownsTransport && transport is IoSessionNetworkTransport) {
       transport.close();
     }
+    _progress.dispose();
     super.dispose();
   }
 
@@ -646,6 +653,9 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     if (!fromSourceSync) setState(() => _busy = true);
     var succeeded = false;
     final resultSyncBusy = fromSourceSync;
+    // 面板声明了进度变量时，本次动作每一步都实时写回，结束后清空。
+    final progressSpec = _sheetProgressFor(action);
+    if (progressSpec != null) _progress.begin(action);
     try {
       final grant = groupGrant ?? await _ensureGrant(plugin);
       if (grant == null) {
@@ -698,6 +708,16 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
           captcha: (challenge) => showPluginCaptchaDialog(context, challenge),
           maxRequests: 16,
           initialVars: initialVars,
+          onStep: progressSpec == null
+              ? null
+              : (completed, total, stepId) {
+                  _publishFlowProgress(
+                    action: action,
+                    spec: progressSpec,
+                    completed: completed,
+                    total: total,
+                  );
+                },
         );
       }
 
@@ -1024,6 +1044,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         });
       }
     } finally {
+      if (progressSpec != null) _progress.end(action);
       if (mounted) {
         if (fromSourceSync) {
           if (_data['syncBusy'] != true) {
@@ -1580,6 +1601,59 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     return null;
   }
 
+  /// 声明了实时进度的表单面板：动作执行期间由流程 onStep 写回这些变量。
+  ///
+  /// 面板只声明 progressField/progressTextField 就有进度条 + 文案；动作结束
+  /// 后宿主清空实时值，面板回到流程输出与页面数据的原值。
+  ({
+    String? progressField,
+    String? progressTextField,
+    String progressTextTemplate,
+  })?
+  _sheetProgressFor(String action) {
+    final page = _page;
+    if (page == null) return null;
+    for (final sheet in _formSheetsFor(page.root, action)) {
+      if (sheet.progressField == null && sheet.progressTextField == null) {
+        continue;
+      }
+      return (
+        progressField: sheet.progressField,
+        progressTextField: sheet.progressTextField,
+        progressTextTemplate: sheet.progressTextTemplate,
+      );
+    }
+    return null;
+  }
+
+  /// 把一步流程进度换算成面板变量并发布：进度条取 0..1，文案按模板替换
+  /// （`{{completed}}`/`{{total}}`/`{{percent}}`）。
+  void _publishFlowProgress({
+    required String action,
+    required ({
+      String? progressField,
+      String? progressTextField,
+      String progressTextTemplate,
+    })
+    spec,
+    required int completed,
+    required int total,
+  }) {
+    final ratio = total <= 0 ? 0.0 : (completed / total).clamp(0.0, 1.0);
+    final fields = <String, Object?>{};
+    final progressField = spec.progressField;
+    if (progressField != null) fields[progressField] = ratio;
+    final textField = spec.progressTextField;
+    if (textField != null) {
+      final percent = (ratio * 100).round();
+      fields[textField] = spec.progressTextTemplate
+          .replaceAll('{{completed}}', '$completed')
+          .replaceAll('{{total}}', '$total')
+          .replaceAll('{{percent}}', '$percent');
+    }
+    _progress.publish(action, fields);
+  }
+
   /// 深度优先找出声明了该动作的表单面板，取第一份命中的声明。
   Iterable<V2FormSheetSpec> _formSheetsFor(ViewNode root, String action) sync* {
     final pending = <ViewNode>[root];
@@ -1593,30 +1667,9 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     }
   }
 
-  /// `ViewNode` 是 sealed 类型，容器节点各自持有子节点；新增容器节点类型时需要
-  /// 在这里补一条，否则嵌在该容器里的面板会被漏掉。
-  List<ViewNode> _containedNodes(ViewNode node) => switch (node) {
-    V2ColumnSpec(:final children) => children,
-    V2RowSpec(:final children) => children,
-    V2PanelSpec(:final children) => children,
-    V2PaddingSpec(:final children) => children,
-    V2DialogSpec(:final children) => children,
-    V2SheetSpec(:final children) => children,
-    V2TapSpec(:final children) => children,
-    V2WrapSpec(:final children) => children,
-    V2WhenSpec(:final children) => children,
-    V2CollapsibleSpec(:final children, :final trailing) => [
-      ...children,
-      ...trailing,
-    ],
-    V2CollectionSpec(:final header, :final searchTrailing, :final item) => [
-      ...header,
-      ...searchTrailing,
-      item,
-    ],
-    V2GroupedCollectionSpec(:final item) => [item],
-    _ => const <ViewNode>[],
-  };
+  /// 子节点表统一走 `v2ContainedNodes`（与解析期遍历同一份定义）；新增容器
+  /// 节点类型时只需在那里补一条，这里不必再跟一遍。
+  List<ViewNode> _containedNodes(ViewNode node) => v2ContainedNodes(node);
 
   /// 成功提示文案：优先用制品声明的信息变量（流程已 emit 进页面数据），其次流程
   /// 输出里的摘要字段，最后退回通用文案，避免把业务中文硬编码在宿主里。
@@ -1973,6 +2026,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
                 onSeededActionChecked: _runActionWithSeedChecked,
                 onBeforeAction: _preflightAction,
                 onPullRefresh: _runPullRefresh,
+                progressController: _progress,
               ),
             ),
           ),

@@ -278,6 +278,10 @@ extension AppStatePluginSessionPart on AppState {
       'activeSemesterTotalWeeks': current?.totalWeeks ?? 20,
       'recommendedFull': _recommendedFull,
       'hasSuccessfulSync': last != null,
+      // G-04：基准要求「设置里关掉下拉刷新时，页面下拉什么都不做」。插件页拿不到
+      // 设置值就写不出这个开关；把它放进宿主上下文，插件用 `pullRefreshSkipField`
+      // 指向本字段即可静默跳过。
+      'pullToRefresh': pullToRefresh,
       'lastSuccessfulSyncText': last == null
           ? '暂无成功同步记录'
           : '上次同步成功 ${_formatLocalMinute(last)}',

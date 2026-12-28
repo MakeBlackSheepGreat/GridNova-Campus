@@ -1718,6 +1718,38 @@ _FlowStep _parseFlowStep(Object? raw, int version, {int depth = 0}) {
         skipEmpty: skipEmpty,
         saveAs: _variableName(json, 'saveAs', 'group_rows'),
       );
+    case 'group_courses':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'courses',
+        'field',
+        'unassignedLabel',
+        'saveAs',
+      }, 'group_courses');
+      final field = json['field'] ?? 'semesterName';
+      if (field is! String || field.isEmpty || field.length > 40) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'group_courses.field 须为 1..40 字符文本',
+        );
+      }
+      final unassigned = json['unassignedLabel'] ?? '未安排学期';
+      if (unassigned is! String ||
+          unassigned.isEmpty ||
+          unassigned.length > 20) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'group_courses.unassignedLabel 须为 1..20 字符文本',
+        );
+      }
+      return _GroupCoursesStep(
+        id,
+        _variableName(json, 'courses', 'group_courses'),
+        _variableName(json, 'saveAs', 'group_courses'),
+        field: field,
+        unassignedLabel: unassigned,
+      );
     case 'format_number':
       _flowKeys(json, const {
         'id',

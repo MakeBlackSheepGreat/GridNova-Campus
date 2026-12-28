@@ -917,6 +917,15 @@ dart run tool/plugin_sdk.dart help
 - **既有搜索能力保持不变**：`searchHint` 提供提示文案，前缀为搜索图标，输入非空时后缀显示「清空搜索」按钮；清空后同步重置本地查询与 `searchVar` 覆盖值，并按既有 `searchAction`/`debounceMs` 规则触发动作。搜索与 `filters`/`sorts` 控件相互独立，1.7.0 列表与排序参数不受影响。
 - **回归**：`test/declarative_collection_search_test.dart` 覆盖默认值兼容、34 高/9 圆角解析与渲染、hint/前缀图标/后缀清除交互及越界拒绝。
 
+### 2026-12-29 宿主 1.37.0（表单内联动作、实时进度、分段下拉）
+
+| 能力 | 字段/op | 说明 |
+| --- | --- | --- |
+| 字段内联动作 | `formSheet.fields[].action` + `actions[].width`(56..240)/`height`(32..88)/`loadingText`(1..24) | 该字段渲染成「输入框 + 右侧描边按钮」；执行中按钮内是 spinner（可带 `loadingText`）或倒计时；动作只能内联到一个字段 |
+| 实时进度 | `formSheet.progressField` / `progressTextField` / `progressTextTemplate`（默认 `{{completed}}/{{total}}`，支持 `{{percent}}`） | 动作执行期间面板能读到步骤级进度（0 表示不确定态），只更新对应 `ValueNotifier`，不整页重建；结束即清理 |
+| 分段级下拉 | `segmented.pullRefreshActions`（分段文案 → `{action, skipField}` 或动作名）；页面级 `pullRefreshAction` 也接受 `{action, skipField}` | 下拉按当前分段取动作；`skipField` 为 false/0 时**静默跳过**（不装 `RefreshIndicator`、不报错） |
+| 按学期分组 | op `group_courses`（`courses`/`field`/`unassignedLabel`/`saveAs`） | 复用基准口径：未安排学期置尾、其余按学期名倒序、带 `completedCredit`/`allCompleted` |
+| 插件上下文 | `pullToRefresh` | 插件可据此声明 `pullRefreshSkipField: "pullToRefresh"`，实现「设置里关掉下拉刷新时页面下拉无反应」 |
 ### 2026-12-29 宿主 1.36.0（会话续期通道与管理失败文案）
 
 | 能力 | 字段/op | 说明 |

@@ -564,6 +564,24 @@ class _LimitListStep extends _FlowStep {
   final String saveAs;
 }
 
+/// `group_courses`：按学期分组并带上学期汇总字段（`completedCredit`/`allCompleted`），
+/// 「未安排学期」永久置尾、其余按学期名倒序。与通用 `group_rows` 的区别是它复用了
+/// `credit_metrics.groupCoursesBySemester` 的基准口径（v5.1.1 `credit_model.dart:114-154`）。
+class _GroupCoursesStep extends _FlowStep {
+  const _GroupCoursesStep(
+    super.id,
+    this.input,
+    this.saveAs, {
+    this.field = 'semesterName',
+    this.unassignedLabel = '未安排学期',
+  });
+
+  final String input;
+  final String saveAs;
+  final String field;
+  final String unassignedLabel;
+}
+
 class _GroupRowsStep extends _FlowStep {
   const _GroupRowsStep(
     super.id,

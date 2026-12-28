@@ -88,6 +88,7 @@ const Set<String> kFlowOperationsV2 = {
   'degree_progress',
   'limit_list',
   'group_rows',
+  'group_courses',
   'format_number',
   'table_classify',
   'parse_timetable_table',
@@ -1106,6 +1107,18 @@ class DeclarativeFlow {
           detailAs: step.detailAs,
           detailSeparator: step.detailSeparator,
           skipEmpty: step.skipEmpty,
+        );
+      } else if (step is _GroupCoursesStep) {
+        final rows = _objectRowsFrom(
+          vars[step.input],
+          step.input,
+          'group_courses',
+          '课程行',
+        );
+        vars[step.saveAs] = groupCoursesBySemester(
+          rows,
+          field: step.field,
+          unassignedLabel: step.unassignedLabel,
         );
       } else if (step is _FormatNumberStep) {
         if (!vars.containsKey(step.input)) {

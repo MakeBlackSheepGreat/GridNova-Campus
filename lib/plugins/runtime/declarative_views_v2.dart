@@ -444,11 +444,33 @@ class V2SegmentedSpec extends ViewNode {
     this.selected = 0,
     this.id = '',
     this.topInset = 0,
+    this.pullRefreshActions = const {},
   });
   final List<String> options;
   final int selected;
   final String id;
   final double topInset;
+
+  /// 分段级下拉刷新：分段文案 -> 该分段下拉要执行的动作。
+  ///
+  /// 成绩/考试这种同一页两个分段各绑不同同步范围的页面用它；未声明的分段
+  /// 回落到页面级 [PageDefinition.pullRefreshAction]。键必须是 [options] 里的
+  /// 文案；引用是否已绑定在解析期由 `DeclarativeViews.parse` 统一校验。
+  final Map<String, V2SegmentPullSpec> pullRefreshActions;
+}
+
+/// 单个分段的下拉刷新声明：动作 id + 可选静默跳过条件。
+class V2SegmentPullSpec {
+  const V2SegmentPullSpec({required this.action, this.skipField});
+
+  /// 下拉时执行的动作 id，须已在该页面 `actions` 或 `sourceSync` 中绑定。
+  final String action;
+
+  /// 静默跳过条件：该页面变量为 false 时下拉什么都不做，也不弹错误。
+  ///
+  /// 基准里下拉开关关闭时分段下拉不应触发流程（此前只能靠断言失败中止，
+  /// 会弹错误提示）。变量缺省或非布尔时按「不跳过」处理。
+  final String? skipField;
 }
 
 class V2SelectSpec extends ViewNode {
@@ -705,6 +727,7 @@ class V2FormSheetSpec extends ViewNode {
     this.errorTone = 'danger',
     this.progressField,
     this.progressTextField,
+    this.progressTextTemplate = '{{completed}}/{{total}}',
     this.footerText,
   });
   final ValueRef label;
@@ -721,6 +744,11 @@ class V2FormSheetSpec extends ViewNode {
   final String errorTone;
   final String? progressField;
   final String? progressTextField;
+
+  /// 进度文案模板：流程每走完一步，宿主把 `{{completed}}`/`{{total}}`/`{{step}}`
+  /// 换成实时值写进 [progressTextField]。缺省只写「已完成/总数」，业务中文由
+  /// 制品自己写在模板里（如 `提交中 {{completed}}/{{total}}`）。
+  final String progressTextTemplate;
   final ValueRef? footerText;
 }
 
@@ -734,6 +762,7 @@ class V2FormFieldSpec {
     this.secret = false,
     this.prefixIcon,
     this.hint = '',
+    this.action = '',
   });
   final String name;
   final String label;
@@ -743,6 +772,14 @@ class V2FormFieldSpec {
   final bool secret;
   final String? prefixIcon;
   final String hint;
+
+  /// 与输入框同排的内联动作 id（如「获取动态码」）。
+  ///
+  /// 空串表示该字段独占整行。非空时解析期已校验它引用了本面板 `actions`
+  /// 里声明的动作，且同一个动作只内联到一个字段；渲染期该字段变成
+  /// `Expanded(输入框) + 右侧固定尺寸描边按钮`，该动作不再重复出现在整行
+  /// 动作区。
+  final String action;
 }
 
 class V2FormActionSpec {
@@ -759,6 +796,9 @@ class V2FormActionSpec {
     this.closeOnSuccessField,
     this.countdownSeconds,
     this.countdownLabel,
+    this.width,
+    this.height,
+    this.loadingText,
   });
   final ValueRef? label;
   final String action;
@@ -772,6 +812,14 @@ class V2FormActionSpec {
   final String? closeOnSuccessField;
   final int? countdownSeconds;
   final String? countdownLabel;
+
+  /// 内联到字段右侧时的按钮宽高；null 表示未声明，内联默认 116×52，
+  /// 整行动作始终忽略这两个值（整行按钮恒为 48 高、撑满宽度）。
+  final double? width;
+  final double? height;
+
+  /// 内联按钮执行期间 spinner 旁的文案；null 表示执行期间只显示 spinner。
+  final String? loadingText;
 }
 
 class V2ChipsSpec extends ViewNode {
@@ -1879,6 +1927,7 @@ ViewNode _parseV2Node(
         'errorTone',
         'progressField',
         'progressTextField',
+        'progressTextTemplate',
         'footerText',
       }, path);
       String? triggerIcon;
@@ -1906,6 +1955,7 @@ ViewNode _parseV2Node(
           'secret',
           'prefixIcon',
           'hint',
+          'action',
         }, fieldPath);
         final name = _identifier(field['name'], '$fieldPath.name');
         if (!fieldNames.add(name)) {
@@ -1960,6 +2010,11 @@ ViewNode _parseV2Node(
         if (hint.length > 80) {
           throw PluginFailure('VIEW_INVALID', '$fieldPath.hint 过长');
         }
+        // 内联动作：字段渲染成「输入框 + 右侧按钮」，动作本身仍须在本面板
+        // `actions` 里完整声明（文案、启用/加载条件、倒计时都在那边）。
+        final inlineAction = field['action'] == null
+            ? ''
+            : _identifier(field['action'], '$fieldPath.action');
         fields.add(
           V2FormFieldSpec(
             name: name,
@@ -1970,6 +2025,7 @@ ViewNode _parseV2Node(
             secret: secret,
             prefixIcon: prefixIcon,
             hint: hint,
+            action: inlineAction,
           ),
         );
       }
@@ -1994,6 +2050,9 @@ ViewNode _parseV2Node(
           'closeOnSuccessField',
           'countdownSeconds',
           'countdownLabel',
+          'width',
+          'height',
+          'loadingText',
         }, actionPath);
         final actionId = _identifier(action['action'], '$actionPath.action');
         final actionLabel = _valueRef(
@@ -2063,6 +2122,22 @@ ViewNode _parseV2Node(
         if (countdownLabel.length > 80) {
           throw PluginFailure('VIEW_INVALID', '$actionPath.countdownLabel 过长');
         }
+        final actionWidth = action['width'] == null
+            ? null
+            : _number(action['width'], '$actionPath.width', min: 56, max: 240);
+        final actionHeight = action['height'] == null
+            ? null
+            : _number(action['height'], '$actionPath.height', min: 32, max: 88);
+        final loadingText = action['loadingText'] == null
+            ? null
+            : _textOr(action['loadingText'], '', '$actionPath.loadingText');
+        if (loadingText != null &&
+            (loadingText.isEmpty || loadingText.length > 24)) {
+          throw PluginFailure(
+            'VIEW_INVALID',
+            '$actionPath.loadingText 须为 1..24 字',
+          );
+        }
         actions.add(
           V2FormActionSpec(
             label: actionLabel,
@@ -2092,8 +2167,33 @@ ViewNode _parseV2Node(
                   ),
             countdownSeconds: rawCountdown as int?,
             countdownLabel: countdownLabel,
+            width: actionWidth,
+            height: actionHeight,
+            loadingText: loadingText,
           ),
         );
+      }
+      // 内联动作白名单：字段只能引用本面板已声明的动作，同一个动作只能内联到
+      // 一个字段。少了这条校验，制品写错 id 会得到「输入框旁边永远是空槽」，
+      // 而动作区里那条按钮又因为被内联而不再渲染。
+      final inlineOwners = <String, String>{};
+      for (var i = 0; i < fields.length; i++) {
+        final inline = fields[i].action;
+        if (inline.isEmpty) continue;
+        if (!actions.any((entry) => entry.action == inline)) {
+          throw PluginFailure(
+            'VIEW_INVALID',
+            '$path.fields[$i].action 须引用本面板已声明的动作：$inline',
+          );
+        }
+        final owner = inlineOwners[inline];
+        if (owner != null) {
+          throw PluginFailure(
+            'VIEW_INVALID',
+            '$path.fields[$i].action 与字段 $owner 内联了同一个动作：$inline',
+          );
+        }
+        inlineOwners[inline] = fields[i].name;
       }
       String? optionalField(String key) {
         final raw = node[key];
@@ -2119,6 +2219,11 @@ ViewNode _parseV2Node(
         errorTone: _tone(node['errorTone'] ?? 'danger', '$path.errorTone'),
         progressField: optionalField('progressField'),
         progressTextField: optionalField('progressTextField'),
+        progressTextTemplate: _textOr(
+          node['progressTextTemplate'],
+          '{{completed}}/{{total}}',
+          '$path.progressTextTemplate',
+        ),
         footerText: _valueRef(
           node['footerText'],
           '$path.footerText',
@@ -2671,6 +2776,7 @@ ViewNode _parseV2Node(
         'selected',
         'id',
         'topInset',
+        'pullRefreshActions',
       }, path);
       final rawOptions = node['options'];
       if (rawOptions is! List ||
@@ -2692,6 +2798,58 @@ ViewNode _parseV2Node(
       }
       final rawId = node['id'];
       final id = rawId == null ? '' : _identifier(rawId, '$path.id');
+      // 分段级下拉刷新：键是分段文案，值是动作 id 或 {action, skipField}。
+      // 引用是否已绑定由页面级解析统一校验（这里拿不到页面 actions）。
+      final rawSegmentPulls = node['pullRefreshActions'];
+      final segmentPulls = <String, V2SegmentPullSpec>{};
+      if (rawSegmentPulls != null) {
+        if (rawSegmentPulls is! Map ||
+            rawSegmentPulls.isEmpty ||
+            rawSegmentPulls.length > 8) {
+          throw PluginFailure(
+            'VIEW_INVALID',
+            '$path.pullRefreshActions 须为 1..8 项对象',
+          );
+        }
+        for (final entry in rawSegmentPulls.entries) {
+          final label = entry.key.toString();
+          if (!options.contains(label)) {
+            throw PluginFailure(
+              'VIEW_INVALID',
+              '$path.pullRefreshActions 的键须为已声明的分段文案：$label',
+            );
+          }
+          final entryPath = '$path.pullRefreshActions.$label';
+          final rawPull = entry.value;
+          String pullAction;
+          String? skipField;
+          if (rawPull is String) {
+            pullAction = _identifier(rawPull, entryPath);
+          } else if (rawPull is Map) {
+            final pull = _obj(rawPull, entryPath);
+            _keys(pull, const {'action', 'skipField'}, entryPath);
+            pullAction = _identifier(pull['action'], '$entryPath.action');
+            skipField = pull['skipField'] == null
+                ? null
+                : _identifier(pull['skipField'], '$entryPath.skipField');
+          } else {
+            throw PluginFailure(
+              'VIEW_INVALID',
+              '$entryPath 须为动作 id 或 {action, skipField}',
+            );
+          }
+          if (segmentPulls.containsKey(label)) {
+            throw PluginFailure(
+              'VIEW_INVALID',
+              '$path.pullRefreshActions 含重复分段：$label',
+            );
+          }
+          segmentPulls[label] = V2SegmentPullSpec(
+            action: pullAction,
+            skipField: skipField,
+          );
+        }
+      }
       return V2SegmentedSpec(
         options: List.unmodifiable(options),
         selected: selected,
@@ -2699,6 +2857,7 @@ ViewNode _parseV2Node(
         topInset: node['topInset'] == null
             ? 0
             : _number(node['topInset'], '$path.topInset', min: 0, max: 64),
+        pullRefreshActions: Map.unmodifiable(segmentPulls),
       );
     case 'select':
       _keys(node, const {
@@ -3665,3 +3824,29 @@ class V2WhenSpec extends ViewNode {
   final bool toggleEquals;
   final List<ViewNode> children;
 }
+
+/// `ViewNode` 是 sealed 类型：容器节点各自持有子节点。解析期与渲染期的树遍历
+/// （表单面板扫描、分段下拉动作解析）都走这里；新增容器节点时必须补一条，
+/// 否则嵌在该容器里的节点会被漏掉。
+List<ViewNode> v2ContainedNodes(ViewNode node) => switch (node) {
+  V2ColumnSpec(:final children) => children,
+  V2RowSpec(:final children) => children,
+  V2PanelSpec(:final children) => children,
+  V2PaddingSpec(:final children) => children,
+  V2DialogSpec(:final children) => children,
+  V2SheetSpec(:final children) => children,
+  V2TapSpec(:final children) => children,
+  V2WrapSpec(:final children) => children,
+  V2WhenSpec(:final children) => children,
+  V2CollapsibleSpec(:final children, :final trailing) => [
+    ...children,
+    ...trailing,
+  ],
+  V2CollectionSpec(:final header, :final searchTrailing, :final item) => [
+    ...header,
+    ...searchTrailing,
+    item,
+  ],
+  V2GroupedCollectionSpec(:final item) => [item],
+  _ => const <ViewNode>[],
+};

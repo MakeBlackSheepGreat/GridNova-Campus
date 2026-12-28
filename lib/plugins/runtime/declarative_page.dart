@@ -13,6 +13,45 @@ import '../contracts/plugin_manifest.dart';
 /// 动作的真实触发来源；由宿主调用点决定，不从插件页面数据或 seed 读取。
 enum DeclarativeActionSource { user, onLoad, onTick, followUp }
 
+/// 面板动作执行期间的实时进度总线。
+///
+/// 流程在宿主页（`external_plugin_page.dart`）侧执行，面板在这里渲染，两边
+/// 共享同一个控制器实例：流程每走完一步就往这里发布一次进度变量，页面把它
+/// 合并进 `_pageData`（只改 ValueNotifier，不 setState 整页），动作结束后清空。
+/// 面板只要声明了 `progressField`/`progressTextField` 就能读到实时值。
+class DeclarativePageProgressController {
+  /// 当前动作要写入的实时变量；空表表示没有动作在跑。
+  final ValueNotifier<Map<String, Object?>> overlay = ValueNotifier(
+    const <String, Object?>{},
+  );
+
+  String? _activeAction;
+
+  /// 正在发布进度的动作 id；没有时为 null。
+  String? get activeAction => _activeAction;
+
+  /// 开始一轮动作：清掉上一轮残留，并锁定这一轮发布者的身份。
+  void begin(String action) {
+    _activeAction = action;
+    if (overlay.value.isNotEmpty) overlay.value = const <String, Object?>{};
+  }
+
+  /// 发布一次实时变量。只认 [begin] 声明过的动作，迟到的步骤不会写进下一轮。
+  void publish(String action, Map<String, Object?> fields) {
+    if (_activeAction != action) return;
+    overlay.value = Map<String, Object?>.unmodifiable(fields);
+  }
+
+  /// 结束一轮动作并清空实时变量，面板回到流程输出/页面数据的原值。
+  void end(String action) {
+    if (_activeAction != action) return;
+    _activeAction = null;
+    if (overlay.value.isNotEmpty) overlay.value = const <String, Object?>{};
+  }
+
+  void dispose() => overlay.dispose();
+}
+
 /// P1/P9 宿主声明式视图渲染器。v1 保持原有节点，v2 增加布局、总览指标、
 /// 进度、徽标、分段栏、折叠区与动作按钮；不执行任何插件脚本。
 class DeclarativePage extends StatefulWidget {
@@ -26,6 +65,7 @@ class DeclarativePage extends StatefulWidget {
     this.onSeededActionChecked,
     this.onBeforeAction,
     this.onPullRefresh,
+    this.progressController,
   });
 
   final PageDefinition definition;
@@ -51,6 +91,10 @@ class DeclarativePage extends StatefulWidget {
 
   /// 下拉刷新回调：入参为页面 `pullRefreshAction` 声明的动作 id。
   final Future<void> Function(String action)? onPullRefresh;
+
+  /// 面板动作执行期间的实时进度总线；提供时页面把它的实时变量合并进面板
+  /// 数据。未提供时面板只显示流程输出，行为与此前一致。
+  final DeclarativePageProgressController? progressController;
 
   @override
   State<DeclarativePage> createState() => _DeclarativePageState();
@@ -78,6 +122,39 @@ class _DeclarativePageState extends State<DeclarativePage> {
   );
   Timer? _tickTimer;
   bool _tickerEnabled = false;
+
+  /// 面板动作执行期间的实时变量（来自 [DeclarativePage.progressController]）；
+  /// 只并入 `_pageData`，不参与 `setState` 与 `_renderData`。
+  final Map<String, Object?> _progressOverlay = {};
+
+  Map<String, Object?> _pageDataSnapshot() => <String, Object?>{
+    ...widget.data,
+    ..._localVarOverrides,
+    ..._progressOverlay,
+  };
+
+  /// 只刷新面板数据总线（ValueNotifier），不重建整页。
+  void _publishPageData() {
+    _pageData.value = _pageDataSnapshot();
+  }
+
+  void _syncProgressOverlay() {
+    final controller = widget.progressController;
+    final next = controller?.overlay.value ?? const <String, Object?>{};
+    _progressOverlay
+      ..clear()
+      ..addAll(next);
+    if (!mounted) return;
+    _publishPageData();
+  }
+
+  void _attachProgressController() {
+    widget.progressController?.overlay.addListener(_syncProgressOverlay);
+  }
+
+  void _detachProgressController() {
+    widget.progressController?.overlay.removeListener(_syncProgressOverlay);
+  }
 
   bool get _hasActionHandler =>
       widget.onAction != null || widget.onActionWithSource != null;
@@ -135,6 +212,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
   @override
   void dispose() {
     _tickTimer?.cancel();
+    _detachProgressController();
     for (final timer in _controlDebounceTimers.values) {
       timer.cancel();
     }
@@ -150,7 +228,8 @@ class _DeclarativePageState extends State<DeclarativePage> {
   @override
   void initState() {
     super.initState();
-    _pageData.value = widget.data;
+    _attachProgressController();
+    _syncProgressOverlay();
     _routeStack.add(widget.definition.id);
   }
 
@@ -194,13 +273,15 @@ class _DeclarativePageState extends State<DeclarativePage> {
       _localVarOverrides.clear();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        final nextData = <String, Object?>{
-          ...widget.data,
-          ..._localVarOverrides,
-        };
-        if (identical(_pageData.value, nextData)) return;
-        _pageData.value = nextData;
+        _publishPageData();
       });
+    }
+    if (oldWidget.progressController != widget.progressController) {
+      oldWidget.progressController?.overlay.removeListener(
+        _syncProgressOverlay,
+      );
+      _attachProgressController();
+      _syncProgressOverlay();
     }
     if (oldWidget.definition != widget.definition) {
       if (_tickerEnabled) _scheduleOnLoad();
@@ -232,6 +313,48 @@ class _DeclarativePageState extends State<DeclarativePage> {
       if (!mounted) return;
       _dispatchAction(action, DeclarativeActionSource.onLoad);
     });
+  }
+
+  /// 分段选择键：声明了 `id` 时跨重建稳定，否则按节点实例区分。
+  String _segmentKey(V2SegmentedSpec node) =>
+      node.id.isEmpty ? 'node:${identityHashCode(node)}' : 'id:${node.id}';
+
+  String _segmentLabel(V2SegmentedSpec node) {
+    final selected = (_segments[_segmentKey(node)] ?? node.selected).clamp(
+      0,
+      node.options.length - 1,
+    );
+    return node.options[selected];
+  }
+
+  /// 静默跳过：变量为 false/0/'false' 时下拉不做任何事——不执行动作、不弹错误、
+  /// 也不装 RefreshIndicator。变量未出现在页面数据里时按「不跳过」处理。
+  bool _pullRefreshSkipped(String? field) {
+    if (field == null) return false;
+    final value = _renderData[field];
+    if (value == null) return false;
+    if (value is bool) return !value;
+    final text = value.toString().trim().toLowerCase();
+    return text == 'false' || text == '0';
+  }
+
+  /// 当前生效的下拉刷新声明：分段声明了 `pullRefreshActions` 时按当前分段取，
+  /// 否则回落到页面级 `pullRefreshAction`；跳过条件成立时整体停用（返回 null）。
+  ({String action, String? skipField})? _resolvePullRefresh() {
+    for (final node in viewNodesOf(widget.definition.root)) {
+      if (node is! V2SegmentedSpec || node.pullRefreshActions.isEmpty) {
+        continue;
+      }
+      final spec = node.pullRefreshActions[_segmentLabel(node)];
+      if (spec == null) continue;
+      if (_pullRefreshSkipped(spec.skipField)) return null;
+      return (action: spec.action, skipField: spec.skipField);
+    }
+    final pageAction = widget.definition.pullRefreshAction;
+    if (pageAction == null || pageAction.isEmpty) return null;
+    final skipField = widget.definition.pullRefreshSkipField;
+    if (_pullRefreshSkipped(skipField)) return null;
+    return (action: pageAction, skipField: skipField);
   }
 
   /// 登录态失效时「重新登录」按钮要派发的动作 id。
@@ -308,13 +431,13 @@ class _DeclarativePageState extends State<DeclarativePage> {
     final extracted = root is V2ColumnSpec
         ? _extractLeadingManage(root)
         : (manage: null, bodyRoot: root);
-    final pullAction = widget.definition.pullRefreshAction;
     final pullHandler = widget.onPullRefresh;
     final pullEnabled =
-        pullAction != null &&
-        pullAction.isNotEmpty &&
-        pullHandler != null &&
-        extracted.bodyRoot is V2ColumnSpec;
+        pullHandler != null && extracted.bodyRoot is V2ColumnSpec;
+    // 下拉动作按「当前分段 -> 页面级」的顺序解析；跳过条件成立时 pullReady 为
+    // false，手势不装 RefreshIndicator：不执行动作、不弹错误、界面无反应。
+    final pullSpec = pullEnabled ? _resolvePullRefresh() : null;
+    final pullReady = pullEnabled && pullSpec != null;
     final Widget body;
     if (extracted.bodyRoot is V2ColumnSpec) {
       final listPadding = widget.definition.listPadding;
@@ -327,7 +450,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
                 : extraBottom);
       final Widget scroll = SingleChildScrollView(
         controller: _scrollController,
-        physics: pullEnabled ? const AlwaysScrollableScrollPhysics() : null,
+        physics: pullReady ? const AlwaysScrollableScrollPhysics() : null,
         padding: EdgeInsets.fromLTRB(
           listPadding?.left ?? kPagePadding,
           listPadding?.top ?? kPageListPadding.top,
@@ -343,9 +466,9 @@ class _DeclarativePageState extends State<DeclarativePage> {
           child: _build(extracted.bodyRoot, null),
         ),
       );
-      body = pullEnabled
+      body = pullReady
           ? RefreshIndicator(
-              onRefresh: () => pullHandler(pullAction),
+              onRefresh: () => pullHandler(pullSpec.action),
               child: scroll,
             )
           : scroll;
@@ -3331,9 +3454,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
       );
     }
     if (node is V2SegmentedSpec) {
-      final key = node.id.isEmpty
-          ? 'node:${identityHashCode(node)}'
-          : 'id:${node.id}';
+      final key = _segmentKey(node);
       final selected = (_segments[key] ?? node.selected).clamp(
         0,
         node.options.length - 1,
@@ -4555,13 +4676,40 @@ class _V2FormSheetHostState extends State<_V2FormSheetHost> {
     }
   }
 
-  Widget _buildField(V2FormFieldSpec field, Color muted) {
+  Widget _buildField(
+    V2FormFieldSpec field,
+    Map<String, Object?> pageData,
+    ColorScheme scheme,
+    Color muted,
+  ) {
     final controller = _controllers[field.name]!;
     final letterSpacing = switch (field.keyboard) {
       'phone' => 1.5,
       'otp' => 3.0,
       _ => 0.0,
     };
+    final textField = TextField(
+      controller: controller,
+      enabled: _runningAction == null,
+      obscureText: field.secret,
+      keyboardType: switch (field.keyboard) {
+        'phone' => TextInputType.phone,
+        'number' || 'otp' => TextInputType.number,
+        _ => TextInputType.text,
+      },
+      maxLength: field.maxLength,
+      style: TextStyle(fontSize: 16, letterSpacing: letterSpacing),
+      decoration: InputDecoration(
+        hintText: field.hint.isEmpty ? null : field.hint,
+        counterText: '',
+        prefixIcon: field.prefixIcon == null
+            ? null
+            : Icon(_v2IconData(field.prefixIcon!), size: 18, color: muted),
+      ),
+    );
+    // 内联动作：该字段变成「Expanded(输入框) + 右侧固定尺寸描边按钮」，其余
+    // 字段仍独占整行。按钮与整行动作共用同一套启用/加载/倒计时判定。
+    final inline = _inlineActionFor(field.action);
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Column(
@@ -4576,30 +4724,141 @@ class _V2FormSheetHostState extends State<_V2FormSheetHost> {
             ),
           ),
           const SizedBox(height: 7),
-          TextField(
-            controller: controller,
-            enabled: _runningAction == null,
-            obscureText: field.secret,
-            keyboardType: switch (field.keyboard) {
-              'phone' => TextInputType.phone,
-              'number' || 'otp' => TextInputType.number,
-              _ => TextInputType.text,
-            },
-            maxLength: field.maxLength,
-            style: TextStyle(fontSize: 16, letterSpacing: letterSpacing),
-            decoration: InputDecoration(
-              hintText: field.hint.isEmpty ? null : field.hint,
-              counterText: '',
-              prefixIcon: field.prefixIcon == null
-                  ? null
-                  : Icon(
-                      _v2IconData(field.prefixIcon!),
-                      size: 18,
-                      color: muted,
-                    ),
+          if (inline == null)
+            textField
+          else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(child: textField),
+                const SizedBox(width: 10),
+                _buildInlineAction(inline, pageData, scheme),
+              ],
             ),
-          ),
         ],
+      ),
+    );
+  }
+
+  /// 面板里被某个字段内联的动作；未声明内联时返回 null。
+  ///
+  /// 内联动作仍完整声明在 `actions` 里（文案、启用/加载条件、倒计时都在那边），
+  /// 只是不再渲染成整行按钮，避免同一个动作出现两次。
+  V2FormActionSpec? _inlineActionFor(String actionId) {
+    if (actionId.isEmpty) return null;
+    for (final action in widget.spec.actions) {
+      if (action.action == actionId) return action;
+    }
+    return null;
+  }
+
+  bool get _hasActionHandler =>
+      widget.onAction != null ||
+      widget.onSeededAction != null ||
+      widget.onSeededActionChecked != null;
+
+  /// 动作的实时呈现状态：整行按钮与内联按钮共用同一套判定，口径只此一处。
+  ({bool enabled, bool loading, bool counting, String label}) _actionState(
+    V2FormActionSpec action,
+    Map<String, Object?> pageData,
+  ) {
+    final countdown = _countdownRemaining[action.action];
+    final counting = countdown != null && countdown > 0;
+    final loading =
+        _runningAction == action.action ||
+        _boolFor(action.loadingField, pageData);
+    final enabled =
+        _hasActionHandler &&
+        _runningAction == null &&
+        _boolFor(action.enabledField, pageData, fallback: true) &&
+        !loading &&
+        !counting;
+    var label = '';
+    if (counting) {
+      label = (action.countdownLabel ?? '重新发送({{seconds}}s)').replaceAll(
+        '{{seconds}}',
+        countdown.toString(),
+      );
+    } else {
+      final rawLabelField = _rawFor(action.labelField, pageData);
+      label = rawLabelField == null ? '' : rawLabelField.toString().trim();
+      if (label.isEmpty && action.label != null) {
+        label = _resolveText(action.label!, pageData);
+      }
+    }
+    return (
+      enabled: enabled,
+      loading: loading,
+      counting: counting,
+      label: label,
+    );
+  }
+
+  /// 与输入框同排的描边按钮：宽高取动作声明的 `width`/`height`（默认 116×52），
+  /// 执行期间按 `loadingText` 显示 spinner + 文案，倒计时期间显示倒计时文案。
+  Widget _buildInlineAction(
+    V2FormActionSpec action,
+    Map<String, Object?> pageData,
+    ColorScheme scheme,
+  ) {
+    final state = _actionState(action, pageData);
+    final color = _v2ToneColor(context, action.tone, text: true);
+    final width = action.width ?? 116;
+    final height = action.height ?? 52;
+    final loadingText = action.loadingText?.trim() ?? '';
+    final Widget child;
+    if (state.loading) {
+      final spinner = SizedBox(
+        width: 16,
+        height: 16,
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          color: state.enabled ? color : color.withValues(alpha: 0.5),
+        ),
+      );
+      child = loadingText.isEmpty
+          ? spinner
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                spinner,
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    loadingText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12.5),
+                  ),
+                ),
+              ],
+            );
+    } else {
+      child = Text(
+        state.label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+      );
+    }
+    return SizedBox(
+      width: width,
+      height: height,
+      child: OutlinedButton(
+        onPressed: state.enabled ? () => _run(action, pageData) : null,
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          foregroundColor: color,
+          minimumSize: Size(0, height),
+          side: BorderSide(
+            color: color.withValues(alpha: state.enabled ? 0.62 : 0.26),
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(kCardRadius),
+          ),
+        ),
+        child: child,
       ),
     );
   }
@@ -4610,39 +4869,10 @@ class _V2FormSheetHostState extends State<_V2FormSheetHost> {
     ColorScheme scheme,
     Color muted,
   ) {
-    final available =
-        widget.onAction != null ||
-        widget.onSeededAction != null ||
-        widget.onSeededActionChecked != null;
-    final enabledField = _boolFor(
-      action.enabledField,
-      pageData,
-      fallback: true,
-    );
-    final countdown = _countdownRemaining[action.action];
-    final counting = countdown != null && countdown > 0;
-    final loading =
-        _runningAction == action.action ||
-        _boolFor(action.loadingField, pageData);
-    final enabled =
-        available &&
-        _runningAction == null &&
-        enabledField &&
-        !loading &&
-        !counting;
-    final rawLabelField = _rawFor(action.labelField, pageData);
-    var label = '';
-    if (counting) {
-      label = (action.countdownLabel ?? '重新发送({{seconds}}s)').replaceAll(
-        '{{seconds}}',
-        countdown.toString(),
-      );
-    } else {
-      label = rawLabelField == null ? '' : rawLabelField.toString().trim();
-      if (label.isEmpty && action.label != null) {
-        label = _resolveText(action.label!, pageData);
-      }
-    }
+    final state = _actionState(action, pageData);
+    final loading = state.loading;
+    final enabled = state.enabled;
+    final label = state.label;
     final outlined = action.tone == 'surface' || action.tone == 'neutral';
     final color = _v2ToneColor(context, action.tone, text: true);
     final foreground = action.tone == 'accent' || action.tone == 'primary'
@@ -4731,6 +4961,15 @@ class _V2FormSheetHostState extends State<_V2FormSheetHost> {
         final footer = spec.footerText == null
             ? ''
             : _resolveText(spec.footerText!, pageData).trim();
+        // 内联到字段里的动作不再进整行动作区，否则同一个动作会出现两次。
+        final inlined = {
+          for (final field in spec.fields)
+            if (field.action.isNotEmpty) field.action,
+        };
+        final rowActions = [
+          for (final action in spec.actions)
+            if (!inlined.contains(action.action)) action,
+        ];
         final media = MediaQuery.of(context);
         final maxHeight =
             (media.size.height -
@@ -4791,7 +5030,7 @@ class _V2FormSheetHostState extends State<_V2FormSheetHost> {
                         ],
                         const SizedBox(height: 22),
                         for (final field in spec.fields)
-                          _buildField(field, muted),
+                          _buildField(field, pageData, scheme, muted),
                         if (info.isNotEmpty)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 12),
@@ -4889,14 +5128,9 @@ class _V2FormSheetHostState extends State<_V2FormSheetHost> {
                               ],
                             ),
                           ),
-                        for (var i = 0; i < spec.actions.length; i++) ...[
+                        for (var i = 0; i < rowActions.length; i++) ...[
                           if (i > 0) const SizedBox(height: 10),
-                          _buildAction(
-                            spec.actions[i],
-                            pageData,
-                            scheme,
-                            muted,
-                          ),
+                          _buildAction(rowActions[i], pageData, scheme, muted),
                         ],
                         if (footer.isNotEmpty) ...[
                           const SizedBox(height: 10),

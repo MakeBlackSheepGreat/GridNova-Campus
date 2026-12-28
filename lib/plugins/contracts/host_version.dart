@@ -269,4 +269,11 @@
 /// 通道；当前宿主没有可重放凭据，调用返回 `SESSION_RENEW_UNSUPPORTED`，待 P7 安全存储
 /// 接入后才可能成功）；`manage.failureText`（管理弹窗保存失败的逐字文案）。
 /// 依赖这些能力的插件 `hostRange` 下限写 `>=1.36.0`。
-const String kHostProtocolVersion = '1.36.0';
+///
+/// 1.37.0（2026-12-29）三项交互能力 + 两个小补：`formSheet.fields[].action` 字段内联动作
+/// （`actions[].width/height/loadingText`，解析校验 56..240 / 32..88 / 1..24）；
+/// `runFlow` 的实时进度接进面板（`progressField`/`progressTextField`/`progressTextTemplate`）；
+/// `segmented.pullRefreshActions` 分段级下拉与 `pullRefreshSkipField` 静默跳过；
+/// 新 op `group_courses`（按学期分组的基准口径）；插件上下文新增 `pullToRefresh`。
+/// 依赖这些能力的插件 `hostRange` 下限写 `>=1.37.0`。
+const String kHostProtocolVersion = '1.37.0';
