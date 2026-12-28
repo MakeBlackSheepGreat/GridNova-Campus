@@ -406,6 +406,7 @@ class V2CollapsibleSpec extends ViewNode {
     this.collectionSortFor = '',
     this.flat = false,
     this.subtitleInline = false,
+    this.radius,
   });
   final ValueRef title;
   final ValueRef? subtitle;
@@ -414,10 +415,27 @@ class V2CollapsibleSpec extends ViewNode {
   final List<ViewNode> trailing;
   final String collectionSortFor;
   final bool flat;
+
+  /// 副标题是否与标题同一行。
+  ///
+  /// **解析期接受、渲染期暂不分支**（1.19.0 起就登记在协议里，但两个渲染
+  /// 分支都没读它：`flat` 形态无论如何都同行，非 `flat` 形态无论如何都分行）。
+  /// 刻意先不接，原因是它有两条互斥语义都讲得通——「非 flat 卡片里副标题
+  /// 并到标题同一行」与「作为 flat 形态的开关」——需要先与 v5.1.1 基准对拍
+  /// 定稿；猜一个语义接上去会让插件声明的意图被错误解释。定稿后再在渲染期
+  /// 分支，不要在这里给隐式默认行为。
   final bool subtitleInline;
 
   /// 标题/副标题里的 `{{count}}` 取哪个集合的过滤后行数；空则取第一个后代集合。
   final String countFrom;
+
+  /// 折叠卡片的圆角；null 表示未声明，渲染期回落宿主 G20。
+  ///
+  /// 与 `panel.radius` 同一口径：解析期只校验 0..32（越界拒绝），
+  /// 真正的「上限 G20、下限 0」钳制放在渲染期 `_v2DeclaredRadius` 里做。
+  /// 未声明时折叠卡片仍是 kCardRadius，与 1.34.0 之前的硬编码一致；
+  /// `flat: true` 的无卡片形态不画底板，声明该字段也不产生视觉效果。
+  final double? radius;
 }
 
 class V2SegmentedSpec extends ViewNode {
@@ -531,6 +549,12 @@ class V2TapSpec extends ViewNode {
   final String action;
   final List<ViewNode> children;
   final Map<String, String> seed;
+
+  /// 点击热区圆角；缺省 0（直角热区，与声明前的 InkWell 行为一致）。
+  ///
+  /// 解析期校验 0..32，渲染期交给 `_v2DeclaredRadius`：下限 0、上限 G20。
+  /// 该值只影响 InkWell 的水波纹裁剪轮廓，不画底板；要底板圆角请用
+  /// 子节点里的 `panel.radius`。
   final double radius;
 }
 
@@ -763,6 +787,12 @@ class V2TagSpec extends ViewNode {
   final ValueRef label;
   final String tone;
   final String? toneField;
+
+  /// 徽标底板圆角；缺省 3（小字号徽标的小圆角，非 G20）。
+  ///
+  /// 解析期校验 0..32，渲染期按 `_v2DeclaredRadius` 落地（下限 0、
+  /// 上限 G20），与 `panel.radius`/`tap.radius`/`collapsible.radius` 同口径。
+  /// 宿主曾长期忽略该字段、一律画 kCardRadius，导致插件声明的 4/5 圆角失效。
   final double radius;
   final double fontSize;
   final String fontWeight;
@@ -2087,6 +2117,10 @@ ViewNode _parseV2Node(
           required: false,
         ),
       );
+    // 刻意不提供 `radius`：chips 是 40 高的装饰件，底板恒为 kDecorRadius(10)，
+    // 套 G20 会被压成药丸。需要自定义圆角的场景用 `tag.radius`/`tap.radius`
+    // 或 `panel.radius`（解析期 0..32，渲染期钳到 G20）；这里接受多余键会让插件
+    // 声明一个永远不生效的参数。
     case 'chips':
       _keys(node, const {'type', 'items', 'tone'}, path);
       final rawItems = node['items'];
@@ -2140,9 +2174,13 @@ ViewNode _parseV2Node(
         label: _valueRef(node['label'], '$path.label', required: true)!,
         tone: tone,
         toneField: toneField,
+        // 与 panel/tap/collapsible/searchRadius 同一口径：解析期 0..32，
+        // 渲染期再由 _v2DeclaredRadius 钳到「下限 0、上限 G20」。
+        // 旧实现只到 16，是为了让一个从不生效的字段不至于整页解析失败；
+        // 该字段已经真正接上渲染，这里放宽到与其它圆角字段一致。
         radius: node['radius'] == null
             ? 3
-            : _number(node['radius'], '$path.radius', min: 0, max: 16),
+            : _number(node['radius'], '$path.radius', min: 0, max: 32),
         fontSize: node['fontSize'] == null
             ? 8.5
             : _number(node['fontSize'], '$path.fontSize', min: 6, max: 24),
@@ -2563,6 +2601,7 @@ ViewNode _parseV2Node(
         'collectionSortFor',
         'flat',
         'subtitleInline',
+        'radius',
       }, path);
       final expanded = node['initiallyExpanded'];
       if (expanded != null && expanded is! bool) {
@@ -2612,6 +2651,10 @@ ViewNode _parseV2Node(
         collectionSortFor: collectionSortFor,
         flat: flat,
         subtitleInline: subtitleInline,
+        // 与 panel.radius 同一口径：解析期只校验 0..32，上限 G20 在渲染期钳。
+        radius: node['radius'] == null
+            ? null
+            : _number(node['radius'], '$path.radius', min: 0, max: 32),
       );
     case 'segmented':
       _keys(node, const {

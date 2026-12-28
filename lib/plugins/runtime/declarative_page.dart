@@ -1940,7 +1940,9 @@ class _DeclarativePageState extends State<DeclarativePage> {
           ),
           decoration: BoxDecoration(
             color: fillTone.withValues(alpha: node.backgroundAlpha),
-            borderRadius: BorderRadius.circular(kCardRadius),
+            // 插件声明的 tag.radius 按原值生效（缺省 3），下限 0、上限 G20；
+            // 曾一律画 kCardRadius，导致声明 4/5 的徽标全部被顶到 20。
+            borderRadius: BorderRadius.circular(_v2DeclaredRadius(node.radius)),
           ),
           child: Text(
             label,
@@ -2678,7 +2680,12 @@ class _DeclarativePageState extends State<DeclarativePage> {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: color.withValues(alpha: 0.10),
-                // chips 底板属装饰件，与 panel 的 G20 分开。
+                // 刻意不接声明圆角：chips 节点在协议里没有 radius 字段
+                // （解析期 `_keys` 只接受 type/items/tone，多写即 VIEW_INVALID），
+                // 底板统一恒为 kDecorRadius(10)。它是 40 高的装饰件，套 G20
+                // 会被压成药丸。要自定义圆角请用 `tag.radius`/`tap.radius`/
+                // `panel.radius`（解析期 0..32，渲染期钳到 G20），
+                // 不要在这里加隐式兜底。
                 borderRadius: BorderRadius.circular(kDecorRadius),
                 border: Border.all(color: color.withValues(alpha: 0.28)),
               ),
@@ -3237,18 +3244,21 @@ class _DeclarativePageState extends State<DeclarativePage> {
           ),
         );
       }
+      // 折叠卡片与标题热区共用同一圆角：声明值按原值生效，
+      // 缺省回落 kCardRadius（与声明该字段之前的硬编码一致）。
+      final collapsedRadius = _v2DeclaredRadius(node.radius);
       return Container(
         decoration: BoxDecoration(
           color: scheme.surfaceContainerLowest.withValues(
             alpha: dark ? 0.82 : 0.92,
           ),
-          borderRadius: BorderRadius.circular(kCardRadius),
+          borderRadius: BorderRadius.circular(collapsedRadius),
           border: Border.all(color: scheme.outline.withValues(alpha: 0.24)),
         ),
         child: Column(
           children: [
             InkWell(
-              borderRadius: BorderRadius.circular(kCardRadius),
+              borderRadius: BorderRadius.circular(collapsedRadius),
               onTap: () => setState(() => _expanded[node] = !expanded),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(18, 15, 14, 15),
@@ -3780,7 +3790,8 @@ class _DeclarativePageState extends State<DeclarativePage> {
           ? null
           : () => _dispatchAction(node.action);
       return InkWell(
-        borderRadius: BorderRadius.circular(kCardRadius),
+        // tap.radius 缺省 0（直角热区）；声明值走统一口径：下限 0、上限 G20。
+        borderRadius: BorderRadius.circular(_v2DeclaredRadius(node.radius)),
         onTap: onTap,
         child: _gapColumn([
           for (final child in node.children) _build(child, row, dataMap),
@@ -3985,9 +3996,12 @@ const double kDeclarativeContentMaxWidth = 760;
 
 /// 插件声明的圆角值在渲染期的落地规则：**上限 G20、下限 0**。
 ///
-/// 声明值（`panel.radius`、`collection.searchRadius`）按原值生效，
-/// 但用 `min(声明值, kCardRadius)` 钳住上限，不突破全站 G20；
-/// 未声明（null）时回落 `kCardRadius`，旧插件不写该字段仍是 G20。
+/// 所有声明式圆角都走这里，不允许各自写死常量：
+/// `panel.radius`、`collection.searchRadius`、`select.triggerRadius`/
+/// `menuRadius`、`tag.radius`、`tap.radius`、`collapsible.radius`。
+/// 声明值按原值生效，但用 `min(声明值, kCardRadius)` 钳住上限，不突破
+/// 全站 G20；未声明（null）时回落 `kCardRadius`，旧插件不写该字段仍是 G20
+/// （`tag`/`tap` 的缺省由各自的 spec 给 3/0，因此永远不是 null）。
 /// 声明 0 是合法的直角请求，负值按解析期已拒绝，这里再兜一次底。
 double _v2DeclaredRadius(double? declared) {
   if (declared == null) return kCardRadius;

@@ -259,4 +259,9 @@
 /// `saveStatusAs` 写状态）、`request.candidates`（1..8 个变体按序尝试，命中即停、
 /// 命中下标写 `saveIndexAs`，命中判定为「2xx 且响应体非空」）。
 /// 依赖这些能力的插件 `hostRange` 下限写 `>=1.34.0`。
-const String kHostProtocolVersion = '1.34.0';
+///
+/// 1.35.0（2026-12-29）声明即渲染：`tag.radius`（缺省 3）、`tap.radius`（缺省 0）、
+/// 新增 `collapsible.radius`（缺省 G20）统一按声明值渲染，解析上限统一放宽到 32、
+/// 渲染期一律钳到 `kCardRadius`(20)；此前这三处写死 G20，插件声明了也不生效。
+/// 依赖这些能力的插件 `hostRange` 下限写 `>=1.35.0`。
+const String kHostProtocolVersion = '1.35.0';

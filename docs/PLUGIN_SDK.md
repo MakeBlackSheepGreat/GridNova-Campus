@@ -917,6 +917,18 @@ dart run tool/plugin_sdk.dart help
 - **既有搜索能力保持不变**：`searchHint` 提供提示文案，前缀为搜索图标，输入非空时后缀显示「清空搜索」按钮；清空后同步重置本地查询与 `searchVar` 覆盖值，并按既有 `searchAction`/`debounceMs` 规则触发动作。搜索与 `filters`/`sorts` 控件相互独立，1.7.0 列表与排序参数不受影响。
 - **回归**：`test/declarative_collection_search_test.dart` 覆盖默认值兼容、34 高/9 圆角解析与渲染、hint/前缀图标/后缀清除交互及越界拒绝。
 
+### 2026-12-29 宿主 1.35.0（声明即渲染：圆角参数收口）
+
+此前 `tag.radius`、`tap.radius` 在解析期接受、渲染期写死 `kCardRadius`，插件声明了也不生效；本批统一收口。
+
+| 字段 | 缺省 | 说明 |
+| --- | --- | --- |
+| `tag.radius` | 3 | 小标签底板圆角；基准「行内小标签」声明 4 |
+| `tap.radius` | 0 | 点击热区圆角（`BorderRadius.zero`） |
+| `collapsible.radius`（新增） | 未声明回落 G20 | 折叠卡与标题热区同值 |
+| `panel.radius` / `collection.searchRadius` / `select.triggerRadius` / `menuRadius` | 20 / null / — | 早前已接上 |
+
+统一口径：**解析范围 0..32，渲染期一律钳到 `kCardRadius`(20)**；声明值优先、未声明用各自缺省。`chips` 底板恒为 `kDecorRadius`(10)（协议没有 `chips.radius`，需要自定义请用 `tag`/`tap`/`panel`）。
 ### 2026-12-29 宿主 1.34.0（循环与请求容错）
 
 全部可选、默认行为不变；依赖它们的插件 `hostRange` 下限写 `>=1.34.0`。

@@ -107,7 +107,8 @@ void main() {
       _viewInvalid(),
     );
     expect(
-      () => _parsePage({'type': 'tag', 'label': 'x', 'radius': 20}),
+      // 半径上限统一为解析期 0..32 + 渲染期钳到 G20；33 才是越界。
+      () => _parsePage({'type': 'tag', 'label': 'x', 'radius': 33}),
       _viewInvalid(),
     );
     expect(
@@ -197,8 +198,10 @@ void main() {
       const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
     );
     final tagDecoration = tagContainer.decoration! as BoxDecoration;
-    // 全站圆角统一 G20（含 tag/徽标等小元素）。
-    expect(tagDecoration.borderRadius, BorderRadius.circular(kCardRadius));
+    // 徽标未声明 radius 时用 tag 缺省圆角 3（不再是全站 G20）：
+    // 小字号徽标套 20 会被压成药丸，声明值生效后缺省也要跟协议一致。
+    expect(tagDecoration.borderRadius, BorderRadius.circular(3));
+    expect(BorderRadius.circular(3), isNot(BorderRadius.circular(kCardRadius)));
 
     expect(find.text('排序：默认顺序'), findsOneWidget);
     final popupButton = tester.widget<PopupMenuButton<int>>(
@@ -364,7 +367,8 @@ void main() {
           .first,
     );
     final tagBox = tagContainer.decoration! as BoxDecoration;
-    expect(tagBox.borderRadius, BorderRadius.circular(kCardRadius));
+    // 声明 radius: 4 的徽标按声明值渲染（曾一律被顶到 kCardRadius）。
+    expect(tagBox.borderRadius, BorderRadius.circular(4));
     expect(tagBox.color?.a, closeTo(0.12, 0.001));
     expect(
       tagContainer.padding,
