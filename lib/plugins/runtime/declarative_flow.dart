@@ -63,6 +63,7 @@ const Set<String> kFlowOperationsV2 = {
   'map_value',
   'session_activate',
   'session_logout',
+  'session_renew_captcha',
   'gpa_projection',
   'grade_stats',
   'grade_analysis',
@@ -1282,6 +1283,59 @@ class DeclarativeFlow {
         _applySessionVars(vars, fields);
       } else if (step is _SessionLogoutStep) {
         final fields = await broker.logoutSession(pluginId);
+        _applySessionVars(vars, fields);
+      } else if (step is _SessionRenewCaptchaStep) {
+        // 仅验证码续期：图可以由插件先取好（image 变量），也可以交给宿主自己取。
+        // 账号口令不经这里，续期本身只发生在宿主侧。
+        Uint8List? imageBytes;
+        final imageVar = step.image;
+        if (imageVar != null) {
+          final raw = vars[imageVar];
+          if (raw is! String) {
+            throw const PluginFailure(
+              'FLOW_VARIABLE_MISSING',
+              'session_renew_captcha 验证码图片变量不存在',
+            );
+          }
+          final Uint8List decoded;
+          try {
+            decoded = base64Decode(raw);
+          } on FormatException {
+            throw const PluginFailure(
+              'FLOW_CAPTCHA_INVALID',
+              '验证码图片不是有效 base64',
+            );
+          }
+          if (decoded.isEmpty || decoded.length > 1024 * 1024) {
+            throw const PluginFailure('FLOW_CAPTCHA_INVALID', '验证码图片大小无效');
+          }
+          imageBytes = decoded;
+        }
+        final handler = captcha;
+        if (handler == null) {
+          throw const PluginFailure(
+            'FLOW_CAPTCHA_UNAVAILABLE',
+            '该流程需要验证码，但宿主没有提供验证码处理器',
+          );
+        }
+        final fields = await broker.renewSessionWithCaptcha(
+          pluginId,
+          imageBytes: imageBytes,
+          hint: step.hint,
+          prompt: (bytes, hint) async {
+            final answer = (await handler(
+              FlowCaptchaChallenge(imageBytes: bytes, hint: hint),
+            ))?.trim();
+            if (answer == null || answer.isEmpty) {
+              throw const PluginFailure('FLOW_CAPTCHA_CANCELLED', '用户取消了验证码输入');
+            }
+            if (!RegExp(r'^[A-Za-z0-9]{1,16}$').hasMatch(answer)) {
+              throw const PluginFailure('FLOW_CAPTCHA_INVALID', '验证码格式无效');
+            }
+            return answer;
+          },
+        );
+        vars[step.saveAs] = fields['authPhoneMasked'] ?? '';
         _applySessionVars(vars, fields);
       } else if (step is _StorageReadStep) {
         final stored = await broker.storageRead(pluginId, step.key);

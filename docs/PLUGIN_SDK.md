@@ -917,6 +917,12 @@ dart run tool/plugin_sdk.dart help
 - **既有搜索能力保持不变**：`searchHint` 提供提示文案，前缀为搜索图标，输入非空时后缀显示「清空搜索」按钮；清空后同步重置本地查询与 `searchVar` 覆盖值，并按既有 `searchAction`/`debounceMs` 规则触发动作。搜索与 `filters`/`sorts` 控件相互独立，1.7.0 列表与排序参数不受影响。
 - **回归**：`test/declarative_collection_search_test.dart` 覆盖默认值兼容、34 高/9 圆角解析与渲染、hint/前缀图标/后缀清除交互及越界拒绝。
 
+### 2026-12-29 宿主 1.36.0（会话续期通道与管理失败文案）
+
+| 能力 | 字段/op | 说明 |
+| --- | --- | --- |
+| 仅验证码续期 | op `session_renew_captcha`（`image?`/`hint?`/`saveAs?`，缺省 `authPhoneMasked`） | 宿主侧通道已就绪，但**当前没有可重放的登录凭据**（凭据不落盘是既有边界），调用会稳定返回 `SESSION_RENEW_UNSUPPORTED`；待 P7 安全存储接入后才可能成功。成功时回写会话变量，轨迹只记状态不记答案 |
+| 管理保存失败文案 | `manage.failureText`（1..80 字） | 保存动作返回 false 时展示该文案；未声明时沿用宿主现有文案链路 |
 ### 2026-12-29 宿主 1.35.0（声明即渲染：圆角参数收口）
 
 此前 `tag.radius`、`tap.radius` 在解析期接受、渲染期写死 `kCardRadius`，插件声明了也不生效；本批统一收口。

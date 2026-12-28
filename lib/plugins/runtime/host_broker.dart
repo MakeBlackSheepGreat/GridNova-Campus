@@ -93,6 +93,34 @@ abstract interface class HostSessionBridge {
   Future<Map<String, Object?>> logout(String pluginId);
 }
 
+/// 宿主取验证码答案的回调：宿主自己决定怎么弹窗，插件只拿到最终答案。
+typedef HostCaptchaPrompt =
+    Future<String?> Function(Uint8List imageBytes, String hint);
+
+/// 宿主侧可选的「仅验证码即续期会话」能力（A-13）。
+///
+/// 会话过期后教务只要求补一次图形验证码、不要求重新输账号口令，这一能力把
+/// 「取验证码图 → 弹码 → 带宿主已存凭据重放登录 → 回写会话状态」收在一次调用里，
+/// 让插件的主流程能同步完成续期，而不用「探测到验证码页就写标志、等用户走恢复流程」。
+///
+/// 凭据边界：账号/口令只能来自宿主会话或宿主凭据存储，本接口刻意不接受插件传入
+/// 的账号、口令或登录报文——插件唯一能提供的是它已经取到的验证码图字节和答案。
+/// 宿主未实现本接口时，[HostBroker.renewSessionWithCaptcha] 直接报
+/// `SESSION_RENEW_UNSUPPORTED`，不伪造成功。
+abstract interface class HostSessionCaptchaRenewal {
+  /// 完成一次验证码续期，返回与 [HostSessionBridge.activate] 同形的会话字段。
+  ///
+  /// [imageBytes] 为插件已经取到的验证码图字节；为 null 时由宿主自己取图。
+  /// [prompt] 拿到图片字节与提示语后返回用户填写的答案。续期失败必须抛错或返回
+  /// `authState != 'signedIn'` 的字段，由代理层统一转成 `SESSION_RENEW_CAPTCHA_FAILED`。
+  Future<Map<String, Object?>> renewWithCaptcha(
+    String pluginId, {
+    Uint8List? imageBytes,
+    required String hint,
+    required HostCaptchaPrompt prompt,
+  });
+}
+
 class HostBroker {
   HostBroker({
     required NetworkTransport transport,
@@ -100,12 +128,14 @@ class HostBroker {
     PluginStorage? storage,
     HostCalendarBridge? calendar,
     HostSessionBridge? session,
+    HostSessionCaptchaRenewal? sessionRenewal,
     PdfTextExtractor? pdfText,
   }) : _transport = transport,
        _grants = Map.unmodifiable(grants),
        _storage = storage,
        _calendar = calendar,
        _session = session,
+       _sessionRenewal = sessionRenewal,
        _pdfText = pdfText ?? const PdfiumPdfTextExtractor();
 
   final NetworkTransport _transport;
@@ -113,6 +143,7 @@ class HostBroker {
   final PluginStorage? _storage;
   final HostCalendarBridge? _calendar;
   final HostSessionBridge? _session;
+  final HostSessionCaptchaRenewal? _sessionRenewal;
   final PdfTextExtractor _pdfText;
   final List<Map<String, Object?>> _trace = [];
 
@@ -288,6 +319,62 @@ class HostBroker {
     _checkSession(pluginId);
     final fields = await _session!.logout(pluginId);
     record('session_logout', {'authState': fields['authState']});
+    return fields;
+  }
+
+  /// 仅验证码续期：取图、弹码、带宿主已存凭据重放登录并回写会话状态。
+  ///
+  /// 宿主没有提供 [HostSessionCaptchaRenewal]（例如本机还没有可重放登录的凭据存储）
+  /// 时稳定报 `SESSION_RENEW_UNSUPPORTED`；续期抛错或没有回到 `signedIn` 时报
+  /// `SESSION_RENEW_CAPTCHA_FAILED`。轨迹只记录状态，不记录验证码答案与凭据。
+  Future<Map<String, Object?>> renewSessionWithCaptcha(
+    String pluginId, {
+    Uint8List? imageBytes,
+    required String hint,
+    required HostCaptchaPrompt prompt,
+  }) async {
+    _checkSession(pluginId);
+    final renewal = _sessionRenewal;
+    if (renewal == null) {
+      record('session_renew_unsupported', {'plugin': pluginId});
+      throw const PluginFailure(
+        'SESSION_RENEW_UNSUPPORTED',
+        '宿主未提供仅验证码续期能力，请重新登录',
+      );
+    }
+    final Map<String, Object?> fields;
+    try {
+      fields = await renewal.renewWithCaptcha(
+        pluginId,
+        imageBytes: imageBytes,
+        hint: hint,
+        prompt: prompt,
+      );
+    } on PluginFailure catch (failure) {
+      record('session_renew_captcha', {'ok': false, 'code': failure.code});
+      rethrow;
+    } catch (_) {
+      record('session_renew_captcha', {'ok': false});
+      throw const PluginFailure(
+        'SESSION_RENEW_CAPTCHA_FAILED',
+        '验证码续期未完成，请重新登录',
+      );
+    }
+    if (fields['authState'] != 'signedIn') {
+      record('session_renew_captcha', {
+        'ok': false,
+        'authState': fields['authState'],
+      });
+      throw const PluginFailure(
+        'SESSION_RENEW_CAPTCHA_FAILED',
+        '验证码续期未完成，请重新登录',
+      );
+    }
+    record('session_renew_captcha', {
+      'ok': true,
+      'authState': fields['authState'],
+      'authPhoneMasked': fields['authPhoneMasked'],
+    });
     return fields;
   }
 

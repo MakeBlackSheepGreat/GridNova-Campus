@@ -574,6 +574,7 @@ class V2ManageSpec extends ViewNode {
     required this.pinnedField,
     required this.hiddenField,
     required this.items,
+    this.failureText,
   });
   final String label;
   final String title;
@@ -583,6 +584,13 @@ class V2ManageSpec extends ViewNode {
   final String pinnedField;
   final String hiddenField;
   final List<V2ManageItemSpec> items;
+
+  /// 保存失败时展示的逐字文案（H-26）；未声明时沿用宿主现状。
+  ///
+  /// 保存本身由 [action] 指向的动作完成：动作返回失败后宿主优先展示本条声明，
+  /// 因而基准里的「综合页设置保存失败，请重试」不再只能靠制品断言兜底。
+  /// 解析期校验 1..80 字，渲染期只做展示，不参与动作编排。
+  final String? failureText;
 }
 
 class V2ManagedSectionSpec {
@@ -2942,6 +2950,7 @@ ViewNode _parseV2Node(
         'pinnedField',
         'hiddenField',
         'items',
+        'failureText',
       }, path);
       String textField(String key, int max) {
         final value = node[key];
@@ -2979,6 +2988,9 @@ ViewNode _parseV2Node(
         pinnedField: _identifier(node['pinnedField'], '$path.pinnedField'),
         hiddenField: _identifier(node['hiddenField'], '$path.hiddenField'),
         items: List.unmodifiable(items),
+        failureText: node['failureText'] == null
+            ? null
+            : textField('failureText', 80),
       );
     case 'managedSections':
       _keys(node, const {

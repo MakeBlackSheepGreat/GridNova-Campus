@@ -734,6 +734,23 @@ class _SessionLogoutStep extends _FlowStep {
   const _SessionLogoutStep(super.id);
 }
 
+/// 仅验证码续期会话（A-13）：一次调用完成「取验证码图 → 宿主弹码 → 带宿主已存凭据
+/// 重放登录 → 回写会话状态」，让同步主流程里弹出的验证码也有提交点。
+///
+/// [image] 为插件已取到的验证码图变量（base64 文本）；为 null 时由宿主自己取图。
+/// 账号与口令不经过本步骤：它们只能来自宿主会话或宿主凭据存储。
+class _SessionRenewCaptchaStep extends _FlowStep {
+  const _SessionRenewCaptchaStep(
+    super.id,
+    this.saveAs,
+    this.hint, {
+    this.image,
+  });
+  final String saveAs;
+  final String hint;
+  final String? image;
+}
+
 class _StorageReadStep extends _FlowStep {
   const _StorageReadStep(super.id, this.key, this.saveAs, this.defaultValue);
   final String key;

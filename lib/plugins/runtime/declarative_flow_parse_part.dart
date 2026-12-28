@@ -2184,6 +2184,30 @@ _FlowStep _parseFlowStep(Object? raw, int version, {int depth = 0}) {
     case 'session_logout':
       _flowKeys(json, const {'id', 'op'}, 'session_logout');
       return _SessionLogoutStep(id);
+    case 'session_renew_captcha':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'image',
+        'hint',
+        'saveAs',
+      }, 'session_renew_captcha');
+      // image 可选：插件已经取到验证码图时把字节交回宿主，让宿主用同一张图重放登录；
+      // 不传则宿主自己取图。两者都不涉及账号口令。
+      final imageVar = json['image'] == null
+          ? null
+          : _variableName(json, 'image', 'session_renew_captcha');
+      final saveName = json['saveAs'] == null
+          ? 'authPhoneMasked'
+          : _variableName(json, 'saveAs', 'session_renew_captcha');
+      final rawHint = json['hint'] ?? '请输入图中验证码';
+      if (rawHint is! String || rawHint.isEmpty || rawHint.length > 64) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'session_renew_captcha.hint 无效',
+        );
+      }
+      return _SessionRenewCaptchaStep(id, saveName, rawHint, image: imageVar);
     case 'storage_read':
       _flowKeys(json, const {
         'id',

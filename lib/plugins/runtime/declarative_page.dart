@@ -1043,12 +1043,29 @@ class _DeclarativePageState extends State<DeclarativePage> {
       ),
     );
     if (seed == null || !mounted) return;
+    var saved = true;
+    final checked = widget.onSeededActionChecked;
     final seeded = widget.onSeededAction;
-    if (seeded != null) {
+    if (checked != null) {
+      saved = await checked(spec.action, seed);
+    } else if (seeded != null) {
       await seeded(spec.action, seed);
     } else {
       _dispatchAction(spec.action);
     }
+    // H-26：动作报告保存失败时，制品声明的逐字文案优先于宿主通用文案。
+    if (!saved && mounted) _showManageSaveFailure(spec.failureText);
+  }
+
+  /// 管理弹窗保存失败的兜底展示：只认制品声明的 [failureText]，未声明时保持静默，
+  /// 由宿主现有文案链路（错误码 → 可读说明）负责，避免两句话叠在一起。
+  void _showManageSaveFailure(String? failureText) {
+    if (failureText == null || failureText.isEmpty) return;
+    // 与宿主 `_showMessage` 同一口径：立刻换掉当前提示，不只排队，保证用户先看到的
+    // 是制品声明的那句逐字文案，而不是被上一句通用文案挡在前面。
+    ScaffoldMessenger.maybeOf(context)
+      ?..removeCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(failureText)));
   }
 
   Future<void> _openV2Sheet(V2SheetSpec spec) async {

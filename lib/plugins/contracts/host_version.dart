@@ -264,4 +264,9 @@
 /// 新增 `collapsible.radius`（缺省 G20）统一按声明值渲染，解析上限统一放宽到 32、
 /// 渲染期一律钳到 `kCardRadius`(20)；此前这三处写死 G20，插件声明了也不生效。
 /// 依赖这些能力的插件 `hostRange` 下限写 `>=1.35.0`。
-const String kHostProtocolVersion = '1.35.0';
+///
+/// 1.36.0（2026-12-29）两处收口：`session_renew_captcha` op（宿主侧「仅验证码续期会话」
+/// 通道；当前宿主没有可重放凭据，调用返回 `SESSION_RENEW_UNSUPPORTED`，待 P7 安全存储
+/// 接入后才可能成功）；`manage.failureText`（管理弹窗保存失败的逐字文案）。
+/// 依赖这些能力的插件 `hostRange` 下限写 `>=1.36.0`。
+const String kHostProtocolVersion = '1.36.0';
