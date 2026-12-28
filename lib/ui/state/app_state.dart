@@ -718,6 +718,20 @@ class AppState extends ChangeNotifier {
   List<CourseSession> sessionsAtWeek(int week, int weekday) =>
       _courseQueries.sessionsAtWeek(week, weekday);
 
+  /// 按学期读取课表时段（内部查询入口）。
+  ///
+  /// 课表写回按 `semesterId` 分档后，历史学期可查但不进入当前学期视图；
+  /// 当前学期的渲染路径仍然走 [sessionsAtWeek]。
+  List<CourseSession> sessionsForSemester(String semesterId) =>
+      _courseQueries.sessionsForSemester(semesterId);
+
+  /// 按学期读某周某天的课表时段，口径与 [sessionsAtWeek] 一致（含调课）。
+  List<CourseSession> sessionsAtWeekForSemester(
+    String semesterId,
+    int week,
+    int weekday,
+  ) => _courseQueries.sessionsAtWeekForSemester(semesterId, week, weekday);
+
   List<CourseSession> sessionsAt(int weekday) =>
       _courseQueries.sessionsAt(weekday);
 

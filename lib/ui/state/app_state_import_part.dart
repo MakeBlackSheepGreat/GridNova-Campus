@@ -12,7 +12,8 @@ extension AppStateImportPart on AppState {
     bool dryRun = true,
   }) async {
     final repo = _repository;
-    if (repo == null || semester == null) {
+    final activeSemester = semester;
+    if (repo == null || activeSemester == null) {
       throw const DeclarativeImportException(
         'IMPORT_NOT_READY',
         '保险库尚未解锁或学期数据未加载',
@@ -21,6 +22,9 @@ extension AppStateImportPart on AppState {
     final bundle = DeclarativeImportMapper.fromOutputs(
       outputs,
       sourceId: sourceId,
+      // 行内不带 `semesterId` 的负载按旧行为落到当前学期；
+      // 显式带了历史学期的行按该学期分档，不会被当前学期顶掉。
+      defaultSemesterId: activeSemester.id,
     );
     if (dryRun) {
       final snapshot = VaultDocument.fromJson(

@@ -64,6 +64,26 @@ class CourseQueries {
     return repo.sessionsAt(sem.id, week, weekday);
   }
 
+  /// 指定学期的全部时段（按学期读取的内部入口）。
+  ///
+  /// 课表写回按学期分档后，历史学期要能被查出来看，但不影响当前学期视图。
+  List<CourseSession> sessionsForSemester(String semesterId) {
+    final repo = _repository();
+    if (repo == null || semesterId.isEmpty) return const [];
+    return repo.sessionsOf(semesterId);
+  }
+
+  /// 指定学期、指定周次某天的时段（含调课结果，与当前学期视图同口径）。
+  List<CourseSession> sessionsAtWeekForSemester(
+    String semesterId,
+    int week,
+    int weekday,
+  ) {
+    final repo = _repository();
+    if (repo == null || semesterId.isEmpty) return const [];
+    return repo.sessionsAt(semesterId, week, weekday);
+  }
+
   /// 当前查看周某天的课程。
   List<CourseSession> sessionsAt(int weekday) {
     final sem = _activeSemester();
@@ -74,7 +94,7 @@ class CourseQueries {
 
   /// 某条时段对应的课程。
   Course? courseOf(CourseSession session) =>
-      _repository()?.courseById(session.courseId);
+      _repository()?.courseOfSession(session);
 
   /// 当前查看学期的课表冲突。
   List<SessionConflict> get conflicts {

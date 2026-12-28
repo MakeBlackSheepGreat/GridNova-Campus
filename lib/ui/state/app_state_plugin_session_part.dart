@@ -238,7 +238,9 @@ extension AppStatePluginSessionPart on AppState {
       return const {
         'authState': 'signedOut',
         'authPhoneMasked': '',
-        'authLastAtText': '',
+        // A-05：基准 _ago(null) 返回「尚未」；未登录时账号行只显示「尚未登录」，
+        // 这里给同一口径，避免制品拿空串拼出「校园统一身份 · 认证」。
+        'authLastAtText': '尚未',
         'authLastAtIso': '',
         'needsReauth': false,
         'sessionRestorePending': false,
@@ -282,6 +284,15 @@ extension AppStatePluginSessionPart on AppState {
       'lastSuccessfulSyncAt': last?.toIso8601String() ?? '',
     };
   }
+
+  /// A-05 口径核对入口：脱敏公式（与源卡渲染同一个函数）。
+  @visibleForTesting
+  String pluginSessionMaskForTest(String raw) => _maskSessionIdentifier(raw);
+
+  /// A-05 口径核对入口：相对时间文案（null→尚未，超过 24 小时给「N 天前」）。
+  @visibleForTesting
+  String pluginSessionRelativeTimeForTest(DateTime? at, DateTime now) =>
+      _formatRelativeSessionTime(at, now);
 
   bool get _recommendedFull {
     if (_repository == null) return true;
@@ -843,6 +854,9 @@ String? _pluginIdFromSessionKey(String sessionKey) {
 
 String _maskSessionIdentifier(String raw) {
   final text = raw.trim();
+  // A-05：基准 _maskPhone 对空值给「校园账号」——比 *** 可读，也不会把
+  // 「没有标识」画成「有标识但被遮住」。
+  if (text.isEmpty) return '校园账号';
   final digits = text.replaceAll(RegExp(r'[^0-9]'), '');
   if (RegExp(r'^\+?[0-9]{7,20}$').hasMatch(text) && digits.length >= 7) {
     return '${digits.substring(0, 3)}****${digits.substring(digits.length - 4)}';
@@ -851,12 +865,15 @@ String _maskSessionIdentifier(String raw) {
   return '${text.substring(0, 1)}***${text.substring(text.length - 1)}';
 }
 
-String _formatRelativeSessionTime(DateTime at, DateTime now) {
+/// A-05 相对时间：刚刚 / N 分钟前 / N 小时前 / N 天前。超过 24 小时不再落绝对
+/// 时间，缺失时间回「尚未」（对齐基准 `_ago`）。
+String _formatRelativeSessionTime(DateTime? at, DateTime now) {
+  if (at == null) return '尚未';
   final diff = now.difference(at);
   if (diff.isNegative || diff.inSeconds < 60) return '刚刚';
   if (diff.inMinutes < 60) return '${diff.inMinutes} 分钟前';
   if (diff.inHours < 24) return '${diff.inHours} 小时前';
-  return _formatLocalMinute(at);
+  return '${diff.inDays} 天前';
 }
 
 String _formatLocalMinute(DateTime value) {

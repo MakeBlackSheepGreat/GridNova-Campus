@@ -264,6 +264,11 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
           error.code == 'FLOW_ASSERTION_NEEDS_LOGIN') {
         return error.message;
       }
+      // H-26：插件本地状态写入/读取失败原本直接抛「STORAGE_LIMIT：…」这种
+      // 错误码文案，用户看不懂。业务文案仍由制品自己声明（宿主不写业务中文），
+      // 这里只把存储层错误码换成一句能读懂的通用说明。
+      final storageText = _storageFailureText(error.code);
+      if (storageText != null) return storageText;
       return '${error.code}：${error.message}';
     }
     if (error is DeclarativeImportException) {
@@ -271,6 +276,15 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     }
     return '页面动作未能完成，请稍后重试';
   }
+
+  /// 存储层错误码 → 可读文案；非存储类错误返回 null 交给调用方沿用原始写法。
+  static String? _storageFailureText(String code) => switch (code) {
+    'STORAGE_LIMIT' => '本地存储空间不足，保存失败，请清理后再试',
+    'STORAGE_CORRUPT' => '本地插件数据已损坏，保存失败，请在插件管理里重置后重试',
+    'STORAGE_UNAVAILABLE' => '本机未启用插件存储，保存失败',
+    'STORAGE_KEY_INVALID' => '存储键无效，保存失败',
+    _ => null,
+  };
 
   /// 插件存储：注入优先，其次按数据目录落在 `plugin_state` 下。
   PluginStorage _resolveStorage(Directory? dataDir) => _storage ??=

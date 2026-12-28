@@ -59,7 +59,7 @@ class Repository {
   Map<String, List<Course>> get _courseIndex => _coursesBySem ??= () {
     final m = <String, List<Course>>{};
     for (final c in _doc.courses) {
-      (m[c.semesterId] ??= []).add(c);
+      (m[semesterKeyOf(c.semesterId)] ??= []).add(c);
     }
     return m;
   }();
@@ -67,7 +67,7 @@ class Repository {
   Map<String, List<CourseSession>> get _sessionIndex => _sessionsBySem ??= () {
     final m = <String, List<CourseSession>>{};
     for (final s in _doc.sessions) {
-      (m[s.semesterId] ??= []).add(s);
+      (m[semesterKeyOf(s.semesterId)] ??= []).add(s);
     }
     // 组内按 (星期, 起始节) 预排序，sessionsAt 就不用每次再排
     for (final list in m.values) {
@@ -82,7 +82,7 @@ class Repository {
   Map<String, List<GradeRecord>> get _gradeIndex => _gradesBySem ??= () {
     final m = <String, List<GradeRecord>>{};
     for (final g in _doc.grades) {
-      (m[g.semesterId] ??= []).add(g);
+      (m[semesterKeyOf(g.semesterId)] ??= []).add(g);
     }
     return m;
   }();
@@ -90,7 +90,7 @@ class Repository {
   Map<String, List<ExamRecord>> get _examIndex => _examsBySem ??= () {
     final m = <String, List<ExamRecord>>{};
     for (final e in _doc.exams) {
-      (m[e.semesterId] ??= []).add(e);
+      (m[semesterKeyOf(e.semesterId)] ??= []).add(e);
     }
     return m;
   }();
@@ -102,6 +102,16 @@ class Repository {
       [..._doc.semesters]..sort((a, b) => b.startDate.compareTo(a.startDate));
 
   Semester? get activeSemester => _doc.activeSemester;
+
+  /// 记录实际归属的学期键。
+  ///
+  /// 旧保险库没有学期标识（空串）的记录按当前学期处理：只在读取与去重时
+  /// 归一，不改写底层 `semesterId`，保证旧库原样保存、不丢记录
+  /// （见 `docs/DATA_COMPATIBILITY.md`）。
+  String semesterKeyOf(String semesterId) {
+    if (semesterId.isNotEmpty) return semesterId;
+    return _doc.activeSemester?.id ?? '';
+  }
 
   /// 指定学期的全部课程。
   List<Course> coursesOf(String semesterId) =>
@@ -128,6 +138,19 @@ class Repository {
 
   /// 按 id 取课程。O(1)。
   Course? courseById(String id) => _courseMap[id];
+
+  /// 某条时段对应的课程：优先同一学期的那条记录。
+  ///
+  /// 教务课程号跨学期重复（同一门课两个学期同一个 `kch`），按 id 直接取可能
+  /// 拿到别的学期那条（教师/名称改过就会显示错）。先在本学期里找，找不到再
+  /// 退回 id 索引兼容缺学期标识的旧记录。
+  Course? courseOfSession(CourseSession session) {
+    final semesterId = semesterKeyOf(session.semesterId);
+    for (final course in coursesOf(semesterId)) {
+      if (course.id == session.courseId) return course;
+    }
+    return courseById(session.courseId);
+  }
 
   /// 某学期某周某天的时段（已按节次排序）。
   ///

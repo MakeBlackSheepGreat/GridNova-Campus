@@ -87,12 +87,14 @@ extension RepositoryMergePart on Repository {
     // 课程
     final courseIndex = <String, int>{};
     for (var i = 0; i < _doc.courses.length; i++) {
-      courseIndex[_doc.courses[i].id] = i;
+      courseIndex[_courseKey(_doc.courses[i].semesterId, _doc.courses[i].id)] =
+          i;
     }
     for (final c in bundle.courses) {
-      final idx = courseIndex[c.id];
+      final key = _courseKey(c.semesterId, c.id);
+      final idx = courseIndex[key];
       if (idx == null) {
-        courseIndex[c.id] = _doc.courses.length;
+        courseIndex[key] = _doc.courses.length;
         _doc.courses.add(c);
         addedCourses++;
       } else {
@@ -120,11 +122,11 @@ extension RepositoryMergePart on Repository {
     final sessionIndex = <String, int>{};
     for (var i = 0; i < _doc.sessions.length; i++) {
       if (_doc.sessions[i].adjustedFrom == null) {
-        sessionIndex[_doc.sessions[i].signature] = i;
+        sessionIndex[_sessionKey(_doc.sessions[i])] = i;
       }
     }
     for (final s in bundle.sessions) {
-      final key = s.signature;
+      final key = _sessionKey(s);
       final idx = sessionIndex[key];
       if (idx == null) {
         sessionIndex[key] = _doc.sessions.length;
@@ -226,6 +228,20 @@ extension RepositoryMergePart on Repository {
     if (b == null) return a;
     return a.fetchedAt.isAfter(b.fetchedAt) ? a : b;
   }
+
+  /// 课程去重键：(学期, 业务 id)。
+  ///
+  /// 教务的课程号跨学期重复，只按 id 去重会把历史学期的课程并进当前学期
+  /// 那条记录（`copyWith` 不改学期），历史学期就一条课程都读不到。
+  String _courseKey(String semesterId, String id) =>
+      '${semesterKeyOf(semesterId)}\u0000$id';
+
+  /// 时段去重键：(学期, 时段签名)。
+  ///
+  /// 签名本身不含学期，同一门课同星期同节次同周次在两个学期是完全一样
+  /// 的签名；不分档就会互相覆盖，历史学期写回直接改掉当前学期的格子。
+  String _sessionKey(CourseSession session) =>
+      '${semesterKeyOf(session.semesterId)}\u0000${session.signature}';
 
   void _replacePlanCourses(List<PlanCourse> incoming, String? sourceId) {
     final scopes = _planScopes(

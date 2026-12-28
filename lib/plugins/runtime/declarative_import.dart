@@ -203,6 +203,12 @@ class DeclarativeImportMapper {
     Map<String, Object?> outputs, {
     required String sourceId,
     DateTime? fetchedAt,
+
+    /// 行内没有 `semesterId` 时使用的学期（宿主传当前学期）。
+    ///
+    /// 缺省值只为兼容旧负载：不带学期标识的记录仍按旧行为落到当前学期；
+    /// 显式给出 `semesterId` 的行按该学期分档写回，不会被当前学期顶掉。
+    String? defaultSemesterId,
   }) {
     if (!_sourceIdPattern.hasMatch(sourceId)) {
       throw const DeclarativeImportException(
@@ -245,7 +251,7 @@ class DeclarativeImportMapper {
     }
     final courses = <Course>[];
     for (final row in _rows(outputs, 'courses')) {
-      final semesterId = _required(row, 'semesterId');
+      final semesterId = _semesterIdOf(row, defaultSemesterId);
       final name = _required(row, 'name');
       final id =
           _optional(row, 'id') ??
@@ -269,7 +275,7 @@ class DeclarativeImportMapper {
     final sessions = <CourseSession>[];
     for (final row in _rows(outputs, 'sessions')) {
       final courseId = _required(row, 'courseId');
-      final semesterId = _required(row, 'semesterId');
+      final semesterId = _semesterIdOf(row, defaultSemesterId);
       final weekday = _requiredInt(row, 'weekday');
       final startSlot = _requiredInt(row, 'startSlot');
       final endSlot = _requiredInt(row, 'endSlot');
@@ -286,7 +292,9 @@ class DeclarativeImportMapper {
       final weeks = _weeks(row['weeks']);
       final id =
           _optional(row, 'id') ??
-          'plugin-session-${stableId([sourceId, courseId, '$weekday', '$startSlot', '$endSlot', weeks.join(',')])}';
+          // 学期必须进派生 id：教务课程号跨学期重复，同样的星期/节次/周次
+          // 在两个学期是两条不同的时段记录。
+          'plugin-session-${stableId([sourceId, semesterId, courseId, '$weekday', '$startSlot', '$endSlot', weeks.join(',')])}';
       sessions.add(
         CourseSession(
           id: id,
@@ -305,7 +313,7 @@ class DeclarativeImportMapper {
     }
     final grades = <GradeRecord>[];
     for (final row in _rows(outputs, 'grades')) {
-      final semesterId = _required(row, 'semesterId');
+      final semesterId = _semesterIdOf(row, defaultSemesterId);
       final courseName = _required(row, 'courseName');
       final id =
           _optional(row, 'id') ??
@@ -330,7 +338,7 @@ class DeclarativeImportMapper {
     }
     final exams = <ExamRecord>[];
     for (final row in _rows(outputs, 'exams')) {
-      final semesterId = _required(row, 'semesterId');
+      final semesterId = _semesterIdOf(row, defaultSemesterId);
       final courseName = _required(row, 'courseName');
       final rawDate = _optional(row, 'examDate');
       final date = rawDate == null ? null : DateTime.tryParse(rawDate);
@@ -451,6 +459,21 @@ class DeclarativeImportMapper {
       }
     }
     return bundle;
+  }
+
+  /// 行所属学期：显式 `semesterId` 优先，其次用宿主下发的缺省学期。
+  ///
+  /// 两者都没有时仍然报错，而不是静默写进某个学期——静默兜底会让
+  /// 插件里漏了学期参数的课表数据落错档，事后无法判断归属。
+  static String _semesterIdOf(Map<String, Object?> row, String? fallback) {
+    final explicit = _optional(row, 'semesterId');
+    if (explicit != null) return explicit;
+    final trimmed = fallback?.trim() ?? '';
+    if (trimmed.isNotEmpty) return trimmed;
+    throw const DeclarativeImportException(
+      'IMPORT_INVALID',
+      '缺少必填字段 semesterId',
+    );
   }
 
   static List<Map<String, Object?>> _rows(
