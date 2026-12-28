@@ -231,6 +231,8 @@ class V2DialogSpec extends ViewNode {
   const V2DialogSpec({
     required this.label,
     this.title,
+    this.icon,
+    this.iconTone = 'accent',
     this.fields = const [],
     this.children = const [],
     this.action = '',
@@ -245,6 +247,13 @@ class V2DialogSpec extends ViewNode {
   });
   final ValueRef label;
   final ValueRef? title;
+
+  /// 对话框头部图标名（走 [kV2IconData] 白名单）；缺省不渲染图标，
+  /// 标题与内容布局保持既有形态。
+  final String? icon;
+
+  /// 头部图标语义色；默认 accent，与对话框确认按钮的主色一致。
+  final String iconTone;
   final List<V2DialogFieldSpec> fields;
   final List<ViewNode> children;
   final String action;
@@ -485,6 +494,7 @@ class V2ButtonSpec extends ViewNode {
     this.loading = false,
     this.loadingField,
     this.height,
+    this.tooltip,
   });
   final ValueRef label;
   final String action;
@@ -497,6 +507,10 @@ class V2ButtonSpec extends ViewNode {
   final bool loading;
   final String? loadingField;
   final double? height;
+
+  /// 长按/hover 提示（桌面端 hover、移动端长按）；缺省不包 Tooltip，
+  /// 按钮渲染与声明前完全一致。
+  final String? tooltip;
 }
 
 class V2TapSpec extends ViewNode {
@@ -579,6 +593,7 @@ class V2ActionRowSpec extends ViewNode {
     this.url,
     this.action = '',
     this.target = 'external',
+    this.tooltip,
   });
   final ValueRef label;
   final ValueRef? subtitle;
@@ -592,6 +607,9 @@ class V2ActionRowSpec extends ViewNode {
   final ValueRef? url;
   final String action;
   final String target;
+
+  /// 长按/hover 提示；缺省不包 Tooltip，行渲染与声明前完全一致。
+  final String? tooltip;
 }
 
 class V2SwitchRowSpec extends ViewNode {
@@ -924,6 +942,15 @@ String _tone(Object? raw, String path) {
     throw PluginFailure('VIEW_INVALID', '$path 色调无效');
   }
   return value;
+}
+
+/// 可选的按钮/行提示文案：缺省返回 null（不包 Tooltip），声明时要求 1..80 字。
+String? _optionalTooltip(Object? raw, String path) {
+  if (raw == null) return null;
+  if (raw is! String || raw.trim().isEmpty || raw.length > 80) {
+    throw PluginFailure('VIEW_INVALID', '$path 须为 1..80 字字符串');
+  }
+  return raw;
 }
 
 String _dividerOrientation(Map<String, Object?> node, String path) {
@@ -1390,6 +1417,8 @@ ViewNode _parseV2Node(
         'successMessage',
         'altLabel',
         'altWhen',
+        'icon',
+        'iconTone',
       }, path);
       final rawClose = node['closeOnConfirm'];
       if (rawClose != null && rawClose is! bool) {
@@ -1530,9 +1559,18 @@ ViewNode _parseV2Node(
       final altLabel = node['altLabel'] == null
           ? null
           : _valueRef(node['altLabel'], '$path.altLabel', required: true);
+      String? icon;
+      if (node['icon'] != null) {
+        icon = _textOr(node['icon'], 'accent', '$path.icon');
+        if (!_v2IconNames.contains(icon)) {
+          throw PluginFailure('VIEW_INVALID', '$path.icon 无效');
+        }
+      }
       return V2DialogSpec(
         label: _valueRef(node['label'], '$path.label', required: true)!,
         title: _valueRef(node['title'], '$path.title', required: false),
+        icon: icon,
+        iconTone: _tone(node['iconTone'] ?? 'accent', '$path.iconTone'),
         fields: List.unmodifiable(fields),
         children: children,
         action: action,
@@ -1618,6 +1656,7 @@ ViewNode _parseV2Node(
         'url',
         'action',
         'target',
+        'tooltip',
       }, path);
       final icon = _textOr(node['icon'], 'chevronRight', '$path.icon');
       if (!_v2IconNames.contains(icon)) {
@@ -1676,6 +1715,7 @@ ViewNode _parseV2Node(
         url: url,
         action: action,
         target: target,
+        tooltip: _optionalTooltip(node['tooltip'], '$path.tooltip'),
       );
     case 'switchRow':
       _keys(node, const {
@@ -2735,6 +2775,7 @@ ViewNode _parseV2Node(
         'loading',
         'loadingField',
         'height',
+        'tooltip',
       }, path);
       final enabled = node['enabled'];
       if (enabled != null && enabled is! bool) {
@@ -2790,6 +2831,7 @@ ViewNode _parseV2Node(
         height: node['height'] == null
             ? null
             : _number(node['height'], '$path.height', min: 32, max: 64),
+        tooltip: _optionalTooltip(node['tooltip'], '$path.tooltip'),
       );
     case 'tap':
       _keys(node, const {'type', 'action', 'seed', 'children', 'radius'}, path);

@@ -240,4 +240,10 @@
 /// 逐项记录短状态与详情，并把同一数据源的所有项合并为该源的成功/部分成功/
 /// 失败状态；全局同步时间仍要求整批全部成功。依赖该编排语义的插件
 /// `hostRange` 下限应写 `>=1.31.0`。
-const String kHostProtocolVersion = '1.31.0';
+///
+/// 1.32.0（2026-12-29）对齐批次新增的可选能力：`button`/`actionRow` 的 `tooltip`、
+/// `dialog.icon`/`iconTone`、`request.maxBytes`/`followRedirects`、
+/// 页面级与源级的 `needsLoginAction`，以及插件数据快照里的 `schoolCalendar`/
+/// `schoolHolidays`。这批全部可选、默认行为不变；依赖它们的插件 `hostRange`
+/// 下限应写 `>=1.32.0`。
+const String kHostProtocolVersion = '1.32.0';

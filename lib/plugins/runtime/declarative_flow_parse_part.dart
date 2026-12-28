@@ -125,6 +125,8 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'saveHeadersAs',
         'saveUrlAs',
         'redirectMethodPolicy',
+        'maxBytes',
+        'followRedirects',
       }, 'request');
       final method = _str(json, 'method');
       if (!const {'GET', 'POST'}.contains(method)) {
@@ -180,6 +182,26 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         throw const PluginFailure(
           'FLOW_INVALID',
           'request.redirectMethodPolicy 仅支持 browser/strict',
+        );
+      }
+      final rawMaxBytes = json['maxBytes'];
+      int? maxBytes;
+      if (rawMaxBytes != null) {
+        if (rawMaxBytes is! int ||
+            rawMaxBytes <= 0 ||
+            rawMaxBytes > kFlowRequestMaxBytesLimit) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'request.maxBytes 须为 1..24 MiB 的整数',
+          );
+        }
+        maxBytes = rawMaxBytes;
+      }
+      final rawFollowRedirects = json['followRedirects'] ?? true;
+      if (rawFollowRedirects is! bool) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'request.followRedirects 须为布尔值',
         );
       }
       final rawJson = json['json'];
@@ -246,6 +268,8 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         saveAs,
         headers: headers,
         redirectMethodPolicy: rawRedirectPolicy,
+        maxBytes: maxBytes,
+        followRedirects: rawFollowRedirects,
         formBody: form.isEmpty ? null : form,
         saveStatusAs: saveStatusAs,
         saveHeadersAs: saveHeadersAs,

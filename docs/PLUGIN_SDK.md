@@ -917,7 +917,19 @@ dart run tool/plugin_sdk.dart help
 - **既有搜索能力保持不变**：`searchHint` 提供提示文案，前缀为搜索图标，输入非空时后缀显示「清空搜索」按钮；清空后同步重置本地查询与 `searchVar` 覆盖值，并按既有 `searchAction`/`debounceMs` 规则触发动作。搜索与 `filters`/`sorts` 控件相互独立，1.7.0 列表与排序参数不受影响。
 - **回归**：`test/declarative_collection_search_test.dart` 覆盖默认值兼容、34 高/9 圆角解析与渲染、hint/前缀图标/后缀清除交互及越界拒绝。
 
-### 2026-12-29 宿主能力批次（协议未升版，均为可选参数 / 新增 op）
+### 2026-12-29 宿主 1.32.0（对齐批次二）
+
+全部可选、默认行为不变；依赖它们的插件 `hostRange` 下限写 `>=1.32.0`。
+
+| 能力 | 字段 | 说明 |
+| --- | --- | --- |
+| 按钮/行提示 | `button.tooltip`、`actionRow.tooltip`（1..80 字） | 声明后包 `Tooltip`；未声明时渲染树与之前完全一致 |
+| 对话框图标 | `dialog.icon`（图标白名单）、`dialog.iconTone`（默认 `accent`） | 图标渲染在对话框标题区；触发器仍是纯文字按钮 |
+| 请求字节上限 | `request.maxBytes`（0 < x ≤ 24 MiB） | 按请求覆盖传输层默认值；越限 `SESSION_RESPONSE_TOO_LARGE`，非法值 `SESSION_RESPONSE_LIMIT_INVALID` |
+| 重定向 | `request.followRedirects`（默认 `true`） | 设为 `false` 时 3xx 原样返回，flow 侧按 `FLOW_HTTP_STATUS` 失败（PDF 全链路要「登录跳转必须暴露成失败」） |
+| 登录态入口 | `pages.<id>.needsLoginAction` 或 `sourceSync.<group>[i].needsLoginAction` | 页面数据 `syncResultNeedsLogin`/`needsLogin` 为真时渲染「重新登录」并派发该 action |
+| 学校档案快照 | `schoolCalendar`、`schoolHolidays` | `schoolCalendar[]`：`id`/`name`（留给 `semester_overview` 补全）/`startDate`/`endDate`/`totalWeeks`/`startMonth`；`schoolHolidays[]`：`name`/`start`/`end`/`tone`（固定 `danger`）/`days`。多学校安装按 `pluginId` 绑定档案，未声明且多档案时不猜测 |
+### 2026-12-29 宿主能力批次（协议 1.31.0 → 1.32.0 前的同一批可选能力）
 
 以下能力全部**可选、默认行为不变**；未声明的制品渲染结果与 1.31.0 一致。
 

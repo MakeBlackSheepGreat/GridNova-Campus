@@ -3,11 +3,17 @@ library;
 
 import '../../data/legacy_vault_view.dart';
 import '../../data/models.dart';
+import '../../school/school_profile.dart';
 import '../../ui/state/app_state.dart';
 import 'grade_metrics.dart';
 import 'row_metrics.dart';
 
-Map<String, Object?> buildPluginDataSnapshot(AppState state) {
+/// [pluginId] 用于把快照绑定到该插件自己贡献的学校档案；缺省时只在安装里
+/// 恰好只有一份档案的情况下回落到它（多档案不猜测）。
+Map<String, Object?> buildPluginDataSnapshot(
+  AppState state, {
+  String? pluginId,
+}) {
   final legacy = LegacyVaultView.fromDocument(state.repository?.document);
   final grades = state.gradesFor(null);
   final exams = state.examsFor(null);
@@ -28,6 +34,7 @@ Map<String, Object?> buildPluginDataSnapshot(AppState state) {
   final planCourseRows = planCourseRowsFrom(legacy);
   final plan = legacy.plan;
   final gradeRows = [for (final g in grades) _grade(g)];
+  final schoolProfile = _resolveSchoolProfile(pluginId);
   // 必修绩点与分布都复用算子层同一套公式：必修绩点走 grade_stats 口径
   // （courseType + nature 含「必修」、学分 > 0、有效绩点 > 0），分布越界
   // 分数归入非数值，避免快照里出现第二份易漂移的实现。
@@ -115,6 +122,12 @@ Map<String, Object?> buildPluginDataSnapshot(AppState state) {
     'planFetchedAtText': _planFetchedAtText(plan?.fetchedAt),
     'planTotalCredits': plan?.totalCredits,
     'planTotalCreditsText': formatNumberText(plan?.totalCredits, nullText: '—'),
+    // 学校档案的校历/假期投影：此前插件只能用硬编码常量（builtinTerms 与
+    // holidayMarks86）表达这两类数据，档案里已经有结构化声明却读不到。
+    // 两个字段都是列表，可直接作为 semester_overview.builtin 与
+    // holiday_overview.holidays 的变量名使用（与插件原来的 set 步骤同形）。
+    'schoolCalendar': schoolCalendarRows(schoolProfile),
+    'schoolHolidays': schoolHolidayRows(schoolProfile),
     // 旧版保险库字段的只读兼容投影：只含脱敏元数据与中性课程字段，
     // 不含 Cookie、原始手机号、学号与姓名；插件可据此展示或自行采用。
     if (!legacy.isEmpty) 'legacy': legacy.toJson(),
@@ -348,3 +361,74 @@ Map<String, Object?> _planCourse(PlanCourse c) {
     'planMetaLine': meta,
   };
 }
+
+/// 校历行：与 `semester_overview` 的 `builtin` 入参同形（id/startDate/
+/// totalWeeks），并以 `endDate` 预置学期末日期（`startDate + totalWeeks*7-1`，
+/// 与算子同一公式），供插件直接渲染「第 1–20 周」这类文案。`name` 留空：
+/// 学期名统一由算子按 id 补全，宿主不引入第二份命名规则。
+List<Map<String, Object?>> schoolCalendarRows(SchoolProfile? profile) {
+  final calendar = profile?.calendar;
+  if (calendar == null || calendar.isEmpty) {
+    return const <Map<String, Object?>>[];
+  }
+  final entries = calendar.entries.toList()
+    ..sort((a, b) {
+      final left = DateTime(a.value.year, a.value.month, a.value.day);
+      final right = DateTime(b.value.year, b.value.month, b.value.day);
+      return left.compareTo(right);
+    });
+  final rows = <Map<String, Object?>>[];
+  for (final entry in entries) {
+    final term = entry.value;
+    final start = DateTime(term.year, term.month, term.day);
+    final startDate = _snapshotIsoDate(start);
+    rows.add({
+      'id': entry.key,
+      'name': '',
+      'startDate': startDate,
+      'endDate': _snapshotIsoDate(
+        start.add(Duration(days: term.weeks * 7 - 1)),
+      ),
+      'totalWeeks': term.weeks,
+      'startMonth': startDate.substring(0, 7),
+    });
+  }
+  return rows;
+}
+
+/// 假期行：`name` + 起止日期 + 语义 `tone`，可直接作为
+/// `holiday_overview.holidays` 的变量。tone 与算子 `marks` 口径一致（放假日
+/// 一律 danger），插件不必再自己判色；`days` 是天数（含首尾）。
+List<Map<String, Object?>> schoolHolidayRows(SchoolProfile? profile) {
+  final holidays = profile?.holidays;
+  if (holidays == null || holidays.isEmpty) {
+    return const <Map<String, Object?>>[];
+  }
+  final rows = [
+    for (final holiday in holidays)
+      <String, Object?>{
+        'name': holiday.name,
+        'start': _snapshotIsoDate(holiday.start),
+        'end': _snapshotIsoDate(holiday.end),
+        'tone': 'danger',
+        'days': holiday.end.difference(holiday.start).inDays + 1,
+      },
+  ]..sort((a, b) => (a['start']! as String).compareTo(b['start']! as String));
+  return rows;
+}
+
+SchoolProfile? _resolveSchoolProfile(String? pluginId) {
+  final registry = SchoolProfileRegistry.instance;
+  if (pluginId != null) {
+    final scoped = registry.forPlugin(pluginId);
+    if (scoped != null) return scoped;
+  }
+  // 单档案安装是最常见形态；多档案时不做猜测，宁可给空列表也不给错学校的校历。
+  final all = registry.all;
+  return all.length == 1 ? all.first : null;
+}
+
+String _snapshotIsoDate(DateTime date) =>
+    '${date.year.toString().padLeft(4, '0')}-'
+    '${date.month.toString().padLeft(2, '0')}-'
+    '${date.day.toString().padLeft(2, '0')}';

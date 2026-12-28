@@ -65,21 +65,21 @@ PluginPackage _package(String hostRange, {String? hostVersion}) =>
     );
 
 void main() {
-  test('宿主协议版本集中为 1.31.0 并被商店与市场默认采用', () {
-    expect(kHostProtocolVersion, '1.31.0');
+  test('宿主协议版本集中为 1.32.0 并被商店与市场默认采用', () {
+    expect(kHostProtocolVersion, '1.32.0');
     final root = Directory.systemTemp.createTempSync('host_protocol');
     addTearDown(() => root.deleteSync(recursive: true));
-    expect(PluginStoreService(rootDirectory: root).hostVersion, '1.31.0');
+    expect(PluginStoreService(rootDirectory: root).hostVersion, '1.32.0');
     expect(
       PluginMarketplace(
         rootDirectory: root,
         trustedPublishers: const {},
       ).hostVersion,
-      '1.31.0',
+      '1.32.0',
     );
   });
 
-  test('默认宿主版本兼容原始包并接受声明 1.1.0~1.31.0 下限的插件', () {
+  test('默认宿主版本兼容原始包并接受声明 1.1.0~1.32.0 下限的插件', () {
     expect(_plugin('>=1.0.0 <2.0.0').manifest.hostRange, '>=1.0.0 <2.0.0');
     expect(_plugin('>=1.1.0 <2.0.0').manifest.version, '0.1.0');
     expect(_plugin('>=1.2.0 <2.0.0').manifest.version, '0.1.0');
@@ -145,7 +145,7 @@ void main() {
     );
   });
 
-  test('制品解析默认按 1.31.0 校验，不等同于无上限放行', () {
+  test('制品解析默认按 1.32.0 校验，不等同于无上限放行', () {
     final package = _package('>=1.1.0 <2.0.0');
     expect(package.hostRange, '>=1.1.0 <2.0.0');
     final restored = PluginPackage.fromArtifactJson(package.toJson());
@@ -156,7 +156,8 @@ void main() {
       PluginPackage.fromArtifactJson(current.toJson()).hostRange,
       '>=1.31.0 <2.0.0',
     );
-    final future = _package('>=1.32.0 <2.0.0', hostVersion: '1.32.0');
+    // 「未来版本」用例必须高于当前宿主协议（1.32.0），否则它本来就兼容。
+    final future = _package('>=1.33.0 <2.0.0', hostVersion: '1.33.0');
     expect(
       () => PluginPackage.fromArtifactJson(future.toJson()),
       throwsA(
@@ -171,8 +172,8 @@ void main() {
 
   test('插件包解析为运行时对象时沿用默认协议版本', () {
     final plugin = _package('>=1.1.0 <2.0.0').toExternalPlugin();
-    expect(plugin.hostVersion, '1.31.0');
-    final future = _package('>=1.32.0 <2.0.0', hostVersion: '1.32.0');
+    expect(plugin.hostVersion, '1.32.0');
+    final future = _package('>=1.33.0 <2.0.0', hostVersion: '1.33.0');
     expect(() => future.toExternalPlugin(), throwsA(isA<PluginSdkException>()));
   });
 
@@ -187,8 +188,8 @@ void main() {
         ),
       ),
     );
-    expect(_plugin('>=1.27.0 <2.0.0').hostVersion, '1.31.0');
-    expect(_plugin('>=1.26.0 <2.0.0').hostVersion, '1.31.0');
+    expect(_plugin('>=1.27.0 <2.0.0').hostVersion, '1.32.0');
+    expect(_plugin('>=1.26.0 <2.0.0').hostVersion, '1.32.0');
 
     final views = DeclarativeViews.parse({
       'schemaVersion': 2,
@@ -220,7 +221,7 @@ void main() {
         ),
       ),
     );
-    expect(_plugin('>=1.28.0 <2.0.0').hostVersion, '1.31.0');
+    expect(_plugin('>=1.28.0 <2.0.0').hostVersion, '1.32.0');
   });
 
   test('scan_generic_page 协议门禁：>=1.29.0 插件在 1.28.0 宿主被拒', () {
@@ -234,7 +235,7 @@ void main() {
         ),
       ),
     );
-    expect(_plugin('>=1.29.0 <2.0.0').hostVersion, '1.31.0');
+    expect(_plugin('>=1.29.0 <2.0.0').hostVersion, '1.32.0');
   });
 
   test('text_sections 协议门禁：>=1.30.0 插件在 1.29.0 宿主被拒', () {
@@ -248,6 +249,6 @@ void main() {
         ),
       ),
     );
-    expect(_plugin('>=1.30.0 <2.0.0').hostVersion, '1.31.0');
+    expect(_plugin('>=1.30.0 <2.0.0').hostVersion, '1.32.0');
   });
 }

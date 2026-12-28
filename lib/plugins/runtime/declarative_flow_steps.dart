@@ -25,6 +25,8 @@ class _RequestStep extends _FlowStep {
     this.saveUrlAs,
     this.urlVar,
     this.redirectMethodPolicy = 'browser',
+    this.maxBytes,
+    this.followRedirects = true,
   });
   final String method;
   final String? url;
@@ -41,7 +43,20 @@ class _RequestStep extends _FlowStep {
   final String? saveHeadersAs;
   final String? saveUrlAs;
   final String redirectMethodPolicy;
+
+  /// 本步响应的字节上限；null 表示沿用传输层实例上限（默认 2 MiB）。
+  ///
+  /// PDF 全链路用它给「确定很大的那一步」单独放宽，同时让其它步骤继续守在
+  /// 小上限里，不必把整个会话的上限一起抬高。
+  final int? maxBytes;
+
+  /// 是否跟随 3xx；声明 false 时传输层把 3xx 原样返回，登录跳转会在本步
+  /// 直接以状态码失败，而不是把 SSO 登录页当正文读进来。
+  final bool followRedirects;
 }
+
+/// [request] 的 maxBytes 协议上限：与传输层可接受的最大响应体一致（24 MiB）。
+const int kFlowRequestMaxBytesLimit = 24 * 1024 * 1024;
 
 class _GpaProjectionStep extends _FlowStep {
   const _GpaProjectionStep(

@@ -87,12 +87,18 @@ class SourceSyncEntry {
     required this.sourceId,
     required this.enabledField,
     this.label,
+    this.needsLoginAction,
   });
 
   final String action;
   final String sourceId;
   final String enabledField;
   final String? label;
+
+  /// 该数据源登录失效时直接派发的动作 id（源级声明）。页面级
+  /// [PageDefinition.needsLoginAction] 优先，此项用于「不同数据源登录入口不同」
+  /// 的制品；两者都未声明时保持既有行为（只显示状态文案，不给按钮）。
+  final String? needsLoginAction;
 }
 
 class PageDefinition {
@@ -113,6 +119,7 @@ class PageDefinition {
     this.actionReloadOnLoad = const [],
     this.pullRefreshAction,
     this.listPadding,
+    this.needsLoginAction,
   });
   final String id;
   final String title;
@@ -146,6 +153,10 @@ class PageDefinition {
   /// v2 可选：下拉刷新触发的单个动作 id，须在 [actions] 或 [sourceSync] 中已绑定。
   final String? pullRefreshAction;
   final V2ListPadding? listPadding;
+
+  /// 登录态失效时「重新登录」按钮派发的动作 id，须在 [actions] 或
+  /// [sourceSync] 中已绑定；缺省时页面只显示同步状态文案，不渲染该按钮。
+  final String? needsLoginAction;
 }
 
 class V2ListPadding {
@@ -206,6 +217,7 @@ class DeclarativeViews {
                 'actionReloadOnLoad',
                 'pullRefreshAction',
                 'listPadding',
+                'needsLoginAction',
               }
             : const {'title', 'root'},
         'pages.$id',
@@ -341,6 +353,7 @@ class DeclarativeViews {
               'sourceId',
               'enabledField',
               'label',
+              'needsLoginAction',
             }, path);
             String requiredText(Object? value, String field) {
               if (value is String) {
@@ -363,6 +376,12 @@ class DeclarativeViews {
                 label: item['label'] == null
                     ? null
                     : requiredText(item['label'], 'label'),
+                needsLoginAction: item['needsLoginAction'] == null
+                    ? null
+                    : requiredText(
+                        item['needsLoginAction'],
+                        'needsLoginAction',
+                      ),
               ),
             );
           }
@@ -451,6 +470,18 @@ class DeclarativeViews {
         }
         pullRefreshAction = action;
       }
+      String? needsLoginAction;
+      final rawNeedsLogin = obj['needsLoginAction'];
+      if (schemaVersion == 2 && rawNeedsLogin != null) {
+        final action = _identifier(rawNeedsLogin, 'pages.$id.needsLoginAction');
+        if (!actions.containsKey(action) && !sourceSync.containsKey(action)) {
+          throw PluginFailure(
+            'VIEW_INVALID',
+            'pages.$id.needsLoginAction 须引用已绑定的动作或数据源组：$action',
+          );
+        }
+        needsLoginAction = action;
+      }
       pages[id] = PageDefinition(
         id: id,
         title: title,
@@ -473,6 +504,7 @@ class DeclarativeViews {
           obj['listPadding'],
           'pages.$id.listPadding',
         ),
+        needsLoginAction: needsLoginAction,
       );
     }
     return DeclarativeViews._(Map.unmodifiable(pages));

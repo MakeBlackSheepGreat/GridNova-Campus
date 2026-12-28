@@ -348,12 +348,12 @@ void main() {
           hostVersion: hostVersion ?? kHostProtocolVersion,
         );
 
-    test('宿主协议版本为 1.31.0', () {
-      expect(kHostProtocolVersion, '1.31.0');
+    test('宿主协议版本为 1.32.0', () {
+      expect(kHostProtocolVersion, '1.32.0');
     });
 
-    test('声明 1.23.0 下限的插件在 1.31.0 宿主可用，在 1.22.0 宿主被拒绝', () {
-      expect(plugin('>=1.23.0 <2.0.0').hostVersion, '1.31.0');
+    test('声明 1.23.0 下限的插件在 1.32.0 宿主可用，在 1.22.0 宿主被拒绝', () {
+      expect(plugin('>=1.23.0 <2.0.0').hostVersion, '1.32.0');
       expect(
         () => plugin('>=1.23.0 <2.0.0', hostVersion: '1.22.0'),
         throwsA(_flowFailure('MANIFEST_HOST_INCOMPATIBLE')),
@@ -362,7 +362,7 @@ void main() {
 
     test('声明更高下限的插件在当前宿主被拒绝', () {
       expect(
-        () => plugin('>=1.32.0 <2.0.0'),
+        () => plugin('>=1.33.0 <2.0.0'),
         throwsA(_flowFailure('MANIFEST_HOST_INCOMPATIBLE')),
       );
     });

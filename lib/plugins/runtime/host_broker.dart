@@ -19,6 +19,8 @@ class TransportRequest {
     this.headers = const {},
     this.redirectMethodPolicy = 'browser',
     this.approvedOrigins,
+    this.maxBytes,
+    this.followRedirects = true,
   });
 
   final String method;
@@ -42,6 +44,12 @@ class TransportRequest {
   /// `null` 只用于宿主内部直接构造的合成传输请求；经 [HostBroker] 发出的请求
   /// 总会带上当前能力的批准源，空集合表示没有可用源。
   final Set<String>? approvedOrigins;
+
+  /// 本次请求的响应体字节上限；null 表示沿用传输层实例上限。
+  final int? maxBytes;
+
+  /// 是否跟随 3xx；false 表示把 3xx 原样回给调用方（例如登录跳转要先被识别）。
+  final bool followRedirects;
 }
 
 class TransportResponse {
@@ -305,6 +313,8 @@ class HostBroker {
     Map<String, String>? formBody,
     Map<String, String> headers = const {},
     String redirectMethodPolicy = 'browser',
+    int? maxBytes,
+    bool followRedirects = true,
   }) async {
     final String origin;
     try {
@@ -331,6 +341,9 @@ class HostBroker {
         !const {'browser', 'strict'}.contains(redirectMethodPolicy)) {
       throw const PluginFailure('BROKER_REQUEST_INVALID', '代理请求方法或请求体无效');
     }
+    if (maxBytes != null && maxBytes <= 0) {
+      throw const PluginFailure('BROKER_REQUEST_INVALID', '响应体上限须为正整数');
+    }
     for (final entry in headers.entries) {
       final name = entry.key.toLowerCase();
       if (name.isEmpty ||
@@ -353,6 +366,8 @@ class HostBroker {
         headers: Map.unmodifiable(headers),
         sessionKey: '$pluginId#session',
         redirectMethodPolicy: redirectMethodPolicy,
+        maxBytes: maxBytes,
+        followRedirects: followRedirects,
         approvedOrigins: Set.unmodifiable(
           grant.origins[capability] ?? const <String>{},
         ),

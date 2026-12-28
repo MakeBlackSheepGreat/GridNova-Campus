@@ -233,6 +233,8 @@ class DeclarativeFlow {
       Map<String, String>? formBody,
       Map<String, String> headers = const {},
       String redirectMethodPolicy = 'browser',
+      int? maxBytes,
+      bool followRedirects = true,
     }) {
       requests++;
       if (requests > maxRequests) {
@@ -247,6 +249,8 @@ class DeclarativeFlow {
         formBody: formBody,
         headers: headers,
         redirectMethodPolicy: redirectMethodPolicy,
+        maxBytes: maxBytes,
+        followRedirects: followRedirects,
       );
     }
 
@@ -352,6 +356,8 @@ class DeclarativeFlow {
           formBody: resolvedForm,
           headers: resolvedHeaders,
           redirectMethodPolicy: step.redirectMethodPolicy,
+          maxBytes: step.maxBytes,
+          followRedirects: step.followRedirects,
         );
         broker.record('request', {'step': step.id, 'status': response.status});
         if (response.status < 200 || response.status >= 300) {

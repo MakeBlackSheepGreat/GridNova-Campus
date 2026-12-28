@@ -552,6 +552,21 @@ class IoSessionNetworkTransport implements NetworkTransport {
         uri.host == '::1';
   }
 
+  /// 本次请求可用的响应体上限：请求自带 [TransportRequest.maxBytes] 时以它
+  /// 为准，缺省沿用实例上限。声明值不在协议范围内直接拒绝，不静默改小——
+  /// 写错的上限若被悄悄换掉，PDF 全链路会退化成「读一半就算成功」。
+  int _requestByteLimit(TransportRequest request) {
+    final declared = request.maxBytes;
+    if (declared == null) return maxResponseBytes;
+    if (declared <= 0 || declared > kHostHttpMaxResponseBytesLimit) {
+      throw const PluginFailure(
+        'SESSION_RESPONSE_LIMIT_INVALID',
+        '本次请求的响应体上限超出协议范围',
+      );
+    }
+    return declared;
+  }
+
   @override
   Future<TransportResponse> send(TransportRequest request) async {
     if (!_safeUrl(request.url)) {
@@ -562,6 +577,7 @@ class IoSessionNetworkTransport implements NetworkTransport {
     }
     _checkOriginGrant(request, request.url);
     final stopwatch = onResponse == null ? null : (Stopwatch()..start());
+    final byteLimit = _requestByteLimit(request);
     final jar = _jars.putIfAbsent(request.sessionKey, _HostCookieJar.new);
     final client = _clientFor(request.sessionKey);
     var current = request.url;
@@ -630,11 +646,15 @@ class IoSessionNetworkTransport implements NetworkTransport {
         }
         final status = res.statusCode;
         final location = res.headers.value(HttpHeaders.locationHeader);
-        if (status == 301 ||
-            status == 302 ||
-            status == 303 ||
-            status == 307 ||
-            status == 308) {
+        // 声明 followRedirects=false 时把 3xx 原样返回给调用方：PDF 全链路
+        // 据此把「跳去 SSO 登录页」判成失败，而不是把登录页的 HTML 当文件
+        // 读进来；缺省（true）行为与既有一致。
+        if (request.followRedirects &&
+            (status == 301 ||
+                status == 302 ||
+                status == 303 ||
+                status == 307 ||
+                status == 308)) {
           if (location == null ||
               location.isEmpty ||
               redirects >= maxRedirects) {
@@ -682,18 +702,18 @@ class IoSessionNetworkTransport implements NetworkTransport {
         // 24 MiB 量级的 PDF 也不会先占满一次缓冲区。缺失或分块传输时仍由下面的
         // 流式累加兜底。
         final declaredLength = res.contentLength;
-        if (declaredLength > maxResponseBytes) {
+        if (declaredLength > byteLimit) {
           throw PluginFailure(
             'SESSION_RESPONSE_TOO_LARGE',
-            '响应体声明 $declaredLength 字节，超过上限 $maxResponseBytes',
+            '响应体声明 $declaredLength 字节，超过上限 $byteLimit',
           );
         }
         await for (final chunk in res.timeout(timeout)) {
           builder.add(chunk);
-          if (builder.length > maxResponseBytes) {
+          if (builder.length > byteLimit) {
             throw PluginFailure(
               'SESSION_RESPONSE_TOO_LARGE',
-              '响应体超过上限 $maxResponseBytes 字节',
+              '响应体超过上限 $byteLimit 字节',
             );
           }
         }

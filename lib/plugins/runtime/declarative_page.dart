@@ -234,6 +234,70 @@ class _DeclarativePageState extends State<DeclarativePage> {
     });
   }
 
+  /// 登录态失效时「重新登录」按钮要派发的动作 id。
+  ///
+  /// 页面级 `needsLoginAction` 优先；未声明时取 `sourceSyncDatasetResults` 里
+  /// 标记了 needsLogin 且带源级 `needsLoginAction` 的那一项（多数据源各自有
+  /// 登录入口时用源级声明）。两者都未声明、或宿主没有动作处理器时返回 null，
+  /// 页面渲染与声明前完全一致。
+  String? _needsLoginAction() {
+    if (!_hasActionHandler) return null;
+    final data = _renderData;
+    if (data['syncResultNeedsLogin'] != true && data['needsLogin'] != true) {
+      return null;
+    }
+    final pageAction = widget.definition.needsLoginAction;
+    if (pageAction != null && pageAction.isNotEmpty) return pageAction;
+    final rows = data['sourceSyncDatasetResults'];
+    if (rows is! List) return null;
+    for (final row in rows) {
+      if (row is! Map || row['needsLogin'] != true) continue;
+      final sourceId = row['sourceId']?.toString() ?? '';
+      if (sourceId.isEmpty) continue;
+      for (final entries in widget.definition.sourceSync.values) {
+        for (final entry in entries) {
+          if (entry.sourceId == sourceId && entry.needsLoginAction != null) {
+            return entry.needsLoginAction;
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  /// 登录态失效条：左侧说明、右侧「重新登录」直接派发声明的动作。
+  Widget _needsLoginBanner(String action) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Row(
+        children: [
+          Icon(Icons.lock_outline_rounded, size: 18, color: scheme.error),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              '登录状态已失效，需要重新登录',
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.3,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(
+            onPressed: () => _dispatchAction(action),
+            style: FilledButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              minimumSize: const Size(0, 32),
+            ),
+            child: const Text('重新登录'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     _renderData = <String, Object?>{...widget.data, ..._localVarOverrides};
@@ -291,6 +355,21 @@ class _DeclarativePageState extends State<DeclarativePage> {
     return Scaffold(
       backgroundColor: themePageBackdropColors(context).first,
       extendBodyBehindAppBar: true,
+      // 页面声明 needsLoginAction 且当前数据是「登录态失效」时，在正文上方
+      // 插一条带「重新登录」按钮的提示带；否则 body 子树与既有一致。
+      body: ThemePageBackdrop(
+        child: SafeArea(
+          child: switch (_needsLoginAction()) {
+            final String action => Column(
+              children: [
+                _needsLoginBanner(action),
+                Expanded(child: body),
+              ],
+            ),
+            _ => body,
+          },
+        ),
+      ),
       appBar: AppBar(
         title: Text(
           widget.definition.titleRef == null
@@ -324,7 +403,6 @@ class _DeclarativePageState extends State<DeclarativePage> {
         elevation: 0,
         surfaceTintColor: Colors.transparent,
       ),
-      body: ThemePageBackdrop(child: SafeArea(child: body)),
     );
   }
 
@@ -2390,73 +2468,79 @@ class _DeclarativePageState extends State<DeclarativePage> {
         if (node.action.isNotEmpty) _dispatchAction(node.action);
       }
 
-      return InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 13, 14, 13),
-          child: Row(
-            children: [
-              Icon(_v2IconData(node.icon), size: 19, color: iconColor),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 14, height: 1.35),
-                          ),
-                        ),
-                        if (badge.isNotEmpty) ...[
-                          const SizedBox(width: 6),
-                          _V2InlineBadge(
-                            label: badge,
-                            color: _toneColor(
-                              context,
-                              node.badgeTone,
-                              text: true,
+      return _withTooltip(
+        node.tooltip,
+        InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 13, 14, 13),
+            child: Row(
+              children: [
+                Icon(_v2IconData(node.icon), size: 19, color: iconColor),
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                height: 1.35,
+                              ),
                             ),
                           ),
+                          if (badge.isNotEmpty) ...[
+                            const SizedBox(width: 6),
+                            _V2InlineBadge(
+                              label: badge,
+                              color: _toneColor(
+                                context,
+                                node.badgeTone,
+                                text: true,
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
-                    ),
-                    if (subtitle.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        style: TextStyle(fontSize: 10.5, color: muted),
                       ),
+                      if (subtitle.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle,
+                          style: TextStyle(fontSize: 10.5, color: muted),
+                        ),
+                      ],
                     ],
-                  ],
-                ),
-              ),
-              if (trailingText.isNotEmpty) ...[
-                const SizedBox(width: 8),
-                Text(
-                  trailingText,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: trailingColor,
                   ),
                 ),
-              ],
-              if (node.trailingIcon != null) ...[
-                const SizedBox(width: 6),
-                Icon(
-                  _v2IconData(node.trailingIcon!),
-                  size: node.trailingIcon == 'openInNew' ? 15 : 18,
-                  color: muted.withValues(
-                    alpha: node.trailingIcon == 'openInNew' ? 0.6 : 0.72,
+                if (trailingText.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  Text(
+                    trailingText,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: trailingColor,
+                    ),
                   ),
-                ),
+                ],
+                if (node.trailingIcon != null) ...[
+                  const SizedBox(width: 6),
+                  Icon(
+                    _v2IconData(node.trailingIcon!),
+                    size: node.trailingIcon == 'openInNew' ? 15 : 18,
+                    color: muted.withValues(
+                      alpha: node.trailingIcon == 'openInNew' ? 0.6 : 0.72,
+                    ),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       );
@@ -3748,17 +3832,19 @@ class _DeclarativePageState extends State<DeclarativePage> {
       if (outlined) {
         final style = OutlinedButton.styleFrom(minimumSize: minimumSize);
         if (leading == null) {
-          return OutlinedButton(
-            onPressed: onTap,
-            style: style,
-            child: Text(label),
+          return _withTooltip(
+            node.tooltip,
+            OutlinedButton(onPressed: onTap, style: style, child: Text(label)),
           );
         }
-        return OutlinedButton.icon(
-          onPressed: onTap,
-          style: style,
-          icon: leading,
-          label: Text(label),
+        return _withTooltip(
+          node.tooltip,
+          OutlinedButton.icon(
+            onPressed: onTap,
+            style: style,
+            icon: leading,
+            label: Text(label),
+          ),
         );
       }
       final style = FilledButton.styleFrom(
@@ -3767,13 +3853,19 @@ class _DeclarativePageState extends State<DeclarativePage> {
         minimumSize: minimumSize,
       );
       if (leading == null) {
-        return FilledButton(onPressed: onTap, style: style, child: Text(label));
+        return _withTooltip(
+          node.tooltip,
+          FilledButton(onPressed: onTap, style: style, child: Text(label)),
+        );
       }
-      return FilledButton.icon(
-        onPressed: onTap,
-        style: style,
-        icon: leading,
-        label: Text(label),
+      return _withTooltip(
+        node.tooltip,
+        FilledButton.icon(
+          onPressed: onTap,
+          style: style,
+          icon: leading,
+          label: Text(label),
+        ),
       );
     }
     throw StateError('Unsupported view node');
@@ -3782,6 +3874,11 @@ class _DeclarativePageState extends State<DeclarativePage> {
   Color _toneColor(BuildContext context, String tone, {bool text = false}) {
     return _v2ToneColor(context, tone, text: text);
   }
+
+  /// 可选的按钮/行提示：未声明时原样返回子树，渲染树与声明前一致；
+  /// 声明后由 Flutter 在移动端按长按、桌面端按 hover 显示。
+  Widget _withTooltip(String? message, Widget child) =>
+      message == null ? child : Tooltip(message: message, child: child);
 
   Color _dividerColor(
     BuildContext context,
@@ -5070,7 +5167,25 @@ class _V2DialogHostState extends State<_V2DialogHost> {
     };
     return AlertDialog(
       backgroundColor: _v2DialogBackground(context),
-      title: spec.title == null ? null : Text(widget.resolveText(spec.title!)),
+      // 声明 icon 时头部渲染「图标 + 标题」；未声明时仍是纯标题文本，
+      // 布局与既有对话框完全一致。
+      title: spec.title == null && spec.icon == null
+          ? null
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (spec.icon != null) ...[
+                  Icon(
+                    _v2IconData(spec.icon!),
+                    size: 20,
+                    color: _v2ToneColor(context, spec.iconTone, text: true),
+                  ),
+                  if (spec.title != null) const SizedBox(width: 8),
+                ],
+                if (spec.title != null)
+                  Flexible(child: Text(widget.resolveText(spec.title!))),
+              ],
+            ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,

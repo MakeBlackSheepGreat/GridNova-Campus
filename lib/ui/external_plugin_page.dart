@@ -153,7 +153,9 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         if (plugin.manifest.permissions.any(
           (p) => p.capability == PluginCapability.dataRead,
         ))
-          ...buildPluginDataSnapshot(appState),
+          ...buildPluginDataSnapshot(appState, pluginId: plugin.manifest.id),
+        // 多学校安装时按 pluginId 绑定档案；缺省才回落到唯一档案。
+        ...<String, Object?>{},
         'syncBusy': false,
         'hasSyncResult': false,
         'syncResultSummary': '',
@@ -812,7 +814,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       }
       if (!mounted) return false;
       final refreshed = hasDataRead
-          ? buildPluginDataSnapshot(appState)
+          ? buildPluginDataSnapshot(appState, pluginId: plugin.manifest.id)
           : const <String, Object?>{};
       final hostAfter = appState.pluginHostContext(plugin.manifest.id);
       final safeOutputs = onLoadRefresh
