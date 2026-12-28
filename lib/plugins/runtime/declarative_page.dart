@@ -1877,11 +1877,12 @@ class _DeclarativePageState extends State<DeclarativePage> {
               borderTone == 'surface' ||
               borderTone == 'neutral'
           ? border
-          : _v2ToneColor(
-              context,
-              borderTone,
-              text: true,
-            ).withValues(alpha: dark ? 0.45 : 0.26);
+          : _v2ToneColor(context, borderTone, text: true).withValues(
+              // 声明了 borderAlpha 就深浅色一律按声明值走；未声明时沿用
+              // 宿主按主题写死的两级（深色 0.45 / 浅色 0.26）。基准「成绩行卡」
+              // 的 0.4 是深浅色同一个值，只能靠插件声明拿到。
+              alpha: node.borderAlpha ?? (dark ? 0.45 : 0.26),
+            );
       return Container(
         padding: EdgeInsets.fromLTRB(
           node.paddingLeft ?? node.padding,

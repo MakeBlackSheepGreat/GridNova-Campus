@@ -20,6 +20,36 @@ _FlowStep _parseFlowStep(Object? raw, int version, {int depth = 0}) {
     throw PluginFailure('FLOW_UNKNOWN_OP', '未知操作码：$op');
   }
 
+  /// 解析「可预期失败」算子共用的 `onFail` / `saveErrorAs` 组合。
+  ///
+  /// 语义与 `assert.onFail` 对齐：`fail`（缺省）保持历史行为，出错即中断；
+  /// `continue` 时把失败原因写进 [saveErrorAs] 指定的变量，主输出置空，
+  /// 插件据此展示 issue 并继续用上一次成功的结果。`saveErrorAs` 单独声明
+  /// 没有意义（不会生效），因此要求同时给出 `onFail: continue`。
+  ({bool onFailContinue, String? errorVar}) parseOnFail({
+    required String saveAs,
+  }) {
+    final rawOnFail = json['onFail'] ?? 'fail';
+    if (rawOnFail != 'fail' && rawOnFail != 'continue') {
+      throw PluginFailure('FLOW_INVALID', '$op.onFail 仅支持 fail/continue');
+    }
+    final onFailContinue = rawOnFail == 'continue';
+    final explicit = json['saveErrorAs'] == null
+        ? null
+        : _variableName(json, 'saveErrorAs', op);
+    if (explicit != null && !onFailContinue) {
+      throw PluginFailure(
+        'FLOW_INVALID',
+        '$op.saveErrorAs 须与 onFail: continue 一起声明',
+      );
+    }
+    final errorVar = explicit ?? (onFailContinue ? '${id}Error' : null);
+    if (errorVar != null && errorVar == saveAs) {
+      throw PluginFailure('FLOW_INVALID', '$op.saveErrorAs 不能与 saveAs 同名');
+    }
+    return (onFailContinue: onFailContinue, errorVar: errorVar);
+  }
+
   switch (op) {
     case 'repeat':
       _flowKeys(json, const {
@@ -2318,6 +2348,8 @@ _FlowStep _parseFlowStep(Object? raw, int version, {int depth = 0}) {
         'maxPages',
         'maxChars',
         'saveAs',
+        'onFail',
+        'saveErrorAs',
       }, 'pdf_text');
       final rawMaxPages = json['maxPages'] ?? kPdfDefaultMaxPages;
       if (rawMaxPages is! int ||
@@ -2337,12 +2369,56 @@ _FlowStep _parseFlowStep(Object? raw, int version, {int depth = 0}) {
           'pdf_text.maxChars 须为 1..1000000 整数',
         );
       }
+      final parsed = parseOnFail(
+        saveAs: _variableName(json, 'saveAs', 'pdf_text'),
+      );
       return _PdfTextStep(
         id,
         _variableName(json, 'input', 'pdf_text'),
         rawMaxPages,
         rawMaxChars,
         _variableName(json, 'saveAs', 'pdf_text'),
+        onFailContinue: parsed.onFailContinue,
+        saveErrorAs: parsed.errorVar,
+      );
+    case 'normalize_text':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'input',
+        'saveAs',
+        'stripWhitespace',
+        'fullWidthToHalf',
+        'lowercase',
+      }, 'normalize_text');
+      final rawStrip = json['stripWhitespace'] ?? true;
+      if (rawStrip is! bool) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'normalize_text.stripWhitespace 须为布尔值',
+        );
+      }
+      final rawFullWidth = json['fullWidthToHalf'] ?? true;
+      if (rawFullWidth is! bool) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'normalize_text.fullWidthToHalf 须为布尔值',
+        );
+      }
+      final rawLowercase = json['lowercase'] ?? false;
+      if (rawLowercase is! bool) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'normalize_text.lowercase 须为布尔值',
+        );
+      }
+      return _NormalizeTextStep(
+        id,
+        _variableName(json, 'input', 'normalize_text'),
+        _variableName(json, 'saveAs', 'normalize_text'),
+        stripWhitespace: rawStrip,
+        fullWidthToHalf: rawFullWidth,
+        lowercase: rawLowercase,
       );
     case 'set':
       _flowKeys(json, const {'id', 'op', 'value', 'saveAs'}, 'set');
@@ -3197,6 +3273,8 @@ _FlowStep _parseFlowStep(Object? raw, int version, {int depth = 0}) {
         'tableIndex',
         'columns',
         'saveAs',
+        'onFail',
+        'saveErrorAs',
       }, 'parse_table');
       final selector = _str(json, 'tableSelector');
       if (selector.length > 128) {
@@ -3225,13 +3303,17 @@ _FlowStep _parseFlowStep(Object? raw, int version, {int depth = 0}) {
           'parse_table.tableIndex 须为 0..20 的整数',
         );
       }
+      final tableSaveAs = _str(json, 'saveAs');
+      final tableFail = parseOnFail(saveAs: tableSaveAs);
       return _ParseTableStep(
         id,
         _str(json, 'input'),
         selector,
         Map.unmodifiable(columns),
-        _str(json, 'saveAs'),
+        tableSaveAs,
         tableIndex: tableIndex,
+        onFailContinue: tableFail.onFailContinue,
+        saveErrorAs: tableFail.errorVar,
       );
     case 'parse_tables':
       _flowKeys(json, const {

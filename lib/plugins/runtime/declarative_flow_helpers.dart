@@ -101,6 +101,47 @@ List<Map<String, Object?>> _parseTable(
 String _normalizeTableText(String value) =>
     value.replaceAll(RegExp(r'[\s\u00a0\u3000]+'), ' ').trim();
 
+/// 流程侧文本归一化：`normalize_text` 算子的唯一实现。
+///
+/// 与 [_normalizeTableText] 的区别是「删」而不是「压成一个空格」：表格取单元格
+/// 时要保留词间可读性，而专业名比对要的是「除字符外全等」，所以这里默认把空白
+/// 全部丢掉。触发场景是 PDF 明文侧——PDF 抽取常把「计算机科学与技术」排成
+/// 「计算机 科学 与 技术」，甚至断成两页两段，`assert containsVar` 只做字面
+/// 包含，插件改不动正则也补不了跨段；把归一化做成显式算子后，插件对「PDF 里
+/// 的文本」和「自己从页面拿到的专业名」各跑一遍同一算子再比较即可。
+///
+/// - [fullWidthToHalf]：U+FF01..U+FF5E 折回 ASCII，U+3000 折成空格；
+/// - [stripWhitespace]：删掉全部空白（含制表、换行、NBSP、全角空格、零宽空格、BOM）；
+/// - [lowercase]：按 Unicode 简单小写折叠（英文专业名大小写不敏感匹配）。
+String normalizeFlowText(
+  String value, {
+  bool stripWhitespace = true,
+  bool fullWidthToHalf = true,
+  bool lowercase = false,
+}) {
+  var text = value;
+  if (fullWidthToHalf) {
+    final buffer = StringBuffer();
+    for (final rune in text.runes) {
+      if (rune >= 0xFF01 && rune <= 0xFF5E) {
+        buffer.writeCharCode(rune - 0xFEE0);
+      } else if (rune == 0x3000) {
+        buffer.writeCharCode(0x20);
+      } else {
+        buffer.writeCharCode(rune);
+      }
+    }
+    text = buffer.toString();
+  }
+  if (stripWhitespace) {
+    // 显式列出 NBSP / 全角空格 / 零宽空格 / BOM：只依赖 \s 会让「全角空格算
+    // 不算空白」取决于正则实现细节，PDF 抽取恰恰最爱吐这几种字符。
+    text = text.replaceAll(RegExp(r'[\s\u00a0\u3000\u200b\ufeff]+'), '');
+  }
+  if (lowercase) text = text.toLowerCase();
+  return text;
+}
+
 List<String> _tableRowCells(dom.Element row) => row.children
     .where((element) => element.localName == 'th' || element.localName == 'td')
     .map((element) => _normalizeTableText(element.text))

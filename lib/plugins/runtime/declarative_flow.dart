@@ -99,6 +99,35 @@ const Set<String> kFlowOperationsV2 = {
   'semester_terms',
   'calendar_terms',
   'text_sections',
+  'normalize_text',
+};
+
+/// `pdf_text(onFail: continue)` 允许降级的失败码。
+///
+/// 只收「这份附件的内容不可用」三类：没有文本层（扫描版）、PDF 解析失败
+/// （加密或损坏）、拿到的字节不是有效 PDF（常见于下回来了 HTML 错误页）。
+/// 引擎不可用、体积/次数预算与流程写错仍然中断本轮——那些是部署或制品自身
+/// 的问题，降级只会把故障藏起来。
+const Set<String> kPdfTextContinuableCodes = {
+  'PDF_TEXT_EMPTY',
+  'PDF_PARSE_FAILED',
+  'PDF_INPUT_INVALID',
+};
+
+/// `parse_table(onFail: continue)` 允许降级的失败码。
+///
+/// 口径与 `parse_tables` / `parse_table_grid` 的 `allowEmpty` 一致：没找到目标表、
+/// 表头列对不上、空表或列数不足都属于「这页不是我们要的表格」。
+const Set<String> kParseTableContinuableCodes = {
+  'PARSER_TABLE_NOT_FOUND',
+  'PARSER_COLUMNS_MISSING',
+  'PARSER_TABLE_INVALID',
+};
+
+/// 降级失败写进插件变量的形状：只给错误码与可展示文案，不含宿主内部细节。
+Map<String, Object?> _flowFailureJson(PluginFailure failure) => {
+  'code': failure.code,
+  'message': failure.message,
 };
 
 class PromptFieldSpec {
@@ -1400,6 +1429,33 @@ class DeclarativeFlow {
       } else if (step is _SetStep) {
         vars[step.saveAs] = _resolveV2(step.value, vars);
         broker.record('set', {'step': step.id, 'name': step.saveAs});
+      } else if (step is _NormalizeTextStep) {
+        if (!vars.containsKey(step.input)) {
+          throw PluginFailure(
+            'FLOW_VARIABLE_MISSING',
+            'normalize_text 输入变量 ${step.input} 不存在',
+          );
+        }
+        final raw = vars[step.input];
+        if (raw != null && raw is! String) {
+          throw const PluginFailure(
+            'FLOW_INPUT_INVALID',
+            'normalize_text 输入须为文本或 null',
+          );
+        }
+        final normalized = normalizeFlowText(
+          raw as String? ?? '',
+          stripWhitespace: step.stripWhitespace,
+          fullWidthToHalf: step.fullWidthToHalf,
+          lowercase: step.lowercase,
+        );
+        vars[step.saveAs] = normalized;
+        // 只记录结果长度与开关，不记录原文：归一化后的文本可能就是专业名等
+        // 业务内容，trace 不承载它。
+        broker.record('normalize_text', {
+          'step': step.id,
+          'length': normalized.length,
+        });
       } else if (step is _RandomStringStep) {
         // 结果可能直接用作口令盐或一次性口令，trace 只记录步骤与长度，
         // 不记录生成值；`vars` 是解释器私有状态，结果只能经显式 `emit` 输出。
@@ -1441,13 +1497,37 @@ class DeclarativeFlow {
         if (pdfTexts > maxPdfTexts) {
           throw const PluginFailure('FLOW_BUDGET_EXCEEDED', 'PDF 解析次数超过本轮上限');
         }
-        final result = await broker.extractPdfText(
-          pluginId: pluginId,
-          bytes: bytes,
-          maxPages: step.maxPages,
-          maxChars: step.maxChars,
-        );
-        vars[step.saveAs] = result.toJson();
+        Map<String, Object?>? plan;
+        PluginFailure? expected;
+        try {
+          final result = await broker.extractPdfText(
+            pluginId: pluginId,
+            bytes: bytes,
+            maxPages: step.maxPages,
+            maxChars: step.maxChars,
+          );
+          plan = result.toJson();
+        } on PluginFailure catch (failure) {
+          if (!step.onFailContinue ||
+              !kPdfTextContinuableCodes.contains(failure.code)) {
+            rethrow;
+          }
+          expected = failure;
+        }
+        if (expected != null) {
+          // onFail: continue —— 扫描版没有文本层、附件损坏这类「内容不可用」
+          // 只降级成 issue 变量：主输出置 null（`default_var` 会认它是「没有」），
+          // 插件可以据此继续展示上一次成功解析的方案，而不是整轮同步失败。
+          vars[step.saveAs] = null;
+          vars[step.saveErrorAs!] = _flowFailureJson(expected);
+          broker.record('pdf_text', {
+            'step': step.id,
+            'continued': true,
+            'code': expected.code,
+          });
+        } else {
+          vars[step.saveAs] = plan;
+        }
       } else if (step is _DateMathStep) {
         final raw = step.input == null ? DateTime.now() : vars[step.input];
         final text = (raw ?? '').toString().trim();
@@ -1921,14 +2001,40 @@ class DeclarativeFlow {
         if (outputs.containsKey(step.saveAs)) {
           throw const PluginFailure('FLOW_INVALID', '输出名称重复');
         }
-        final rows = _parseTable(
-          source,
-          step.tableSelector,
-          step.columns,
-          tableIndex: step.tableIndex,
-        );
-        outputs[step.saveAs] = rows;
-        broker.record('parse_table', {'step': step.id, 'rows': rows.length});
+        List<Map<String, Object?>>? rows;
+        PluginFailure? expected;
+        try {
+          rows = _parseTable(
+            source,
+            step.tableSelector,
+            step.columns,
+            tableIndex: step.tableIndex,
+          );
+        } on PluginFailure catch (failure) {
+          if (!step.onFailContinue ||
+              !kParseTableContinuableCodes.contains(failure.code)) {
+            rethrow;
+          }
+          expected = failure;
+        }
+        if (expected != null) {
+          // onFail: continue —— 「这页不是我们要的表格」（没找到/表头不符/空表）
+          // 降级成空结果 + issue 变量，插件据 issue 展示提示并保留上次的数据。
+          outputs[step.saveAs] = const <Map<String, Object?>>[];
+          vars[step.saveErrorAs!] = _flowFailureJson(expected);
+          broker.record('parse_table', {
+            'step': step.id,
+            'continued': true,
+            'code': expected.code,
+          });
+        } else {
+          final parsedRows = rows!;
+          outputs[step.saveAs] = parsedRows;
+          broker.record('parse_table', {
+            'step': step.id,
+            'rows': parsedRows.length,
+          });
+        }
       } else if (step is _ParseTablesStep) {
         if (!vars.containsKey(step.input)) {
           throw PluginFailure(

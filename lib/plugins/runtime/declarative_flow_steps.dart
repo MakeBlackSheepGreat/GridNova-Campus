@@ -1171,12 +1171,20 @@ class _ParseTableStep extends _FlowStep {
     this.columns,
     this.saveAs, {
     this.tableIndex = 0,
+    this.onFailContinue = false,
+    this.saveErrorAs,
   });
   final String input;
   final String tableSelector;
   final Map<String, String> columns;
   final String saveAs;
   final int tableIndex;
+
+  /// `onFail: continue`：把可预期失败降级成错误变量，流程不中断。
+  final bool onFailContinue;
+
+  /// 失败原因写入的变量名；[onFailContinue] 为 true 时必有值。
+  final String? saveErrorAs;
 }
 
 class _TableColumnSpec {
@@ -1480,12 +1488,52 @@ class _PdfTextStep extends _FlowStep {
     this.input,
     this.maxPages,
     this.maxChars,
-    this.saveAs,
-  );
+    this.saveAs, {
+    this.onFailContinue = false,
+    this.saveErrorAs,
+  });
   final String input;
   final int maxPages;
   final int maxChars;
   final String saveAs;
+
+  /// `onFail: continue`：PDF 侧「内容不可用」类失败不再中断整轮。
+  ///
+  /// 基准插件把 PDF 当成可选来源：扫描版（无文本层）或损坏附件只应降级成
+  /// 一条 issue，继续展示上次成功解析的方案，而不是整条同步流程失败。
+  final bool onFailContinue;
+
+  /// 失败原因写入的变量名；[onFailContinue] 为 true 时由解析期兜底成
+  /// 步骤 id 加 Error 后缀，不会是 null。
+  final String? saveErrorAs;
+}
+
+/// `normalize_text`：按声明把文本收敛成可比较形态（去空白 / 全角转半角 / 小写）。
+///
+/// 存在的理由只有一个：PDF 明文侧没有「去空白」能力。专业名在 PDF 里常被抽成
+/// 「计算机 科学 与 技术」或断成两段，`assert containsVar` 只做字面包含，插件
+/// 只能去改正则，改不动跨段的情况。把归一化做成一个显式算子后，「两侧都过一遍
+/// 同一套规则再比较」就是普通流程写法，宿主不替插件猜哪一侧该归一。
+class _NormalizeTextStep extends _FlowStep {
+  const _NormalizeTextStep(
+    super.id,
+    this.input,
+    this.saveAs, {
+    this.stripWhitespace = true,
+    this.fullWidthToHalf = true,
+    this.lowercase = false,
+  });
+  final String input;
+  final String saveAs;
+
+  /// 是否删除全部空白（含全角空格、制表、换行、NBSP、零宽空格），不只是首尾。
+  final bool stripWhitespace;
+
+  /// 是否把全角 ASCII（U+FF01..U+FF5E）与全角空格（U+3000）折成半角。
+  final bool fullWidthToHalf;
+
+  /// 是否按 Unicode 简单小写折叠。
+  final bool lowercase;
 }
 
 final RegExp _placeholder = RegExp(r'\{\{([a-z][a-zA-Z0-9]*)(\?)?\}\}');

@@ -917,6 +917,13 @@ dart run tool/plugin_sdk.dart help
 - **既有搜索能力保持不变**：`searchHint` 提供提示文案，前缀为搜索图标，输入非空时后缀显示「清空搜索」按钮；清空后同步重置本地查询与 `searchVar` 覆盖值，并按既有 `searchAction`/`debounceMs` 规则触发动作。搜索与 `filters`/`sorts` 控件相互独立，1.7.0 列表与排序参数不受影响。
 - **回归**：`test/declarative_collection_search_test.dart` 覆盖默认值兼容、34 高/9 圆角解析与渲染、hint/前缀图标/后缀清除交互及越界拒绝。
 
+### 2026-12-29 宿主 1.38.0（边框透明度、解析算子降级、文本归一）
+
+| 能力 | 字段/op | 说明 |
+| --- | --- | --- |
+| 面板边框透明度 | `panel.borderAlpha`（0..1） | 非基础色调边框可按声明值渲染；缺省沿用深浅色 0.26 / 0.45 |
+| 解析算子降级 | `pdf_text` / `parse_table` 的 `onFail: 'fail' \| 'continue'` + `saveErrorAs`（缺省 `<id>Error`） | `continue` 只吞内容级错误（`PDF_TEXT_EMPTY`/`PDF_PARSE_FAILED`/`PDF_INPUT_INVALID`、`PARSER_TABLE_NOT_FOUND`/`PARSER_COLUMNS_MISSING`/`PARSER_TABLE_INVALID`）；降级时主输出置 null（`pdf_text`）或空列表（`parse_table`），错误变量写 `{code,message}`；预算/引擎/变量缺失仍中断 |
+| 文本归一 | op `normalize_text`（`input`/`saveAs` + `fullWidthToHalf`(默认 true)/`stripWhitespace`(默认 true)/`lowercase`(默认 false)） | 去全部空白（含全角空格/换行/制表符/NBSP/零宽/BOM）、全角 ASCII 折半角；`null` 视为空串 |
 ### 2026-12-29 宿主 1.37.0（表单内联动作、实时进度、分段下拉）
 
 | 能力 | 字段/op | 说明 |

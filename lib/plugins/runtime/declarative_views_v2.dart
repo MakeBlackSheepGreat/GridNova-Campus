@@ -41,6 +41,7 @@ class V2PanelSpec extends ViewNode {
     this.paddingRight,
     this.radius,
     this.gap = 12,
+    this.borderAlpha,
   });
   final List<ViewNode> children;
   final String tone;
@@ -63,6 +64,14 @@ class V2PanelSpec extends ViewNode {
   /// 让插件整页解析失败。
   final double? radius;
   final double gap;
+
+  /// 边框透明度（0..1）；null 表示未声明，渲染期沿用宿主按明暗主题写死的
+  /// 0.45（深色）/ 0.26（浅色）。
+  ///
+  /// 基准里「成绩行卡」这类边框是深浅色一致的固定 0.4（exams_page.dart 的
+  /// withValues(alpha: 0.4)），宿主只按 tone 推导永远拿不到这个值。声明后
+  /// 深浅色都按声明值走，不再按主题插值。
+  final double? borderAlpha;
 }
 
 class V2TextSpec extends ViewNode {
@@ -1194,6 +1203,7 @@ ViewNode _parseV2Node(
         'paddingRight',
         'radius',
         'gap',
+        'borderAlpha',
       }, path);
       final rawGradient = node['gradient'] ?? false;
       if (rawGradient is! bool) {
@@ -1242,6 +1252,9 @@ ViewNode _parseV2Node(
         gap: node['gap'] == null
             ? 12
             : _number(node['gap'], '$path.gap', min: 0, max: 32),
+        borderAlpha: node['borderAlpha'] == null
+            ? null
+            : _number(node['borderAlpha'], '$path.borderAlpha', min: 0, max: 1),
       );
     case 'styledText':
       _keys(node, const {
