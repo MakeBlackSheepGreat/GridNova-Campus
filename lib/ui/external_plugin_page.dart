@@ -68,6 +68,8 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     'sourceSyncResults',
     'sourceSyncDatasetResults',
     'syncResultWarnings',
+    'syncOverall',
+    'syncCurrentSource',
   };
 
   /// 宿主写入插件存储命名空间的最近一批数据源结果，用于跨页面重进恢复。
@@ -97,6 +99,12 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
   final DeclarativePageProgressController _progress =
       DeclarativePageProgressController();
 
+  /// 数据源组同步的整体进度总线：组内每完成一个源推进一次，
+  /// 页面数据只从这些 ValueNotifier 取 `syncOverall`/`syncCurrentSource`，
+  /// 不再为进度多触发一次整页 setState。
+  final SourceSyncProgressController _sourceSyncProgress =
+      SourceSyncProgressController();
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -113,6 +121,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       transport.close();
     }
     _progress.dispose();
+    _sourceSyncProgress.dispose();
     super.dispose();
   }
 
@@ -1098,6 +1107,8 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       _busy = true;
       _data = {..._data, 'syncBusy': true};
     });
+    // 组级进度从 0 起算：源总数一开始就定下来，组内每完成一个源推进一格。
+    _sourceSyncProgress.begin(enabled.length);
     final results = <Map<String, Object?>>[];
     final detailLines = <String>[];
     final failedLabels = <String>[];
@@ -1116,6 +1127,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       for (var index = 0; index < enabled.length; index++) {
         if (!mounted) break;
         final entry = enabled[index];
+        _sourceSyncProgress.enter(index, entry.sourceId);
         final recursive =
             entry.action == groupAction ||
             page.sourceSync.containsKey(entry.action) ||
@@ -1196,6 +1208,8 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
           '$label：${status.label}'
           '${summary.isEmpty ? '' : '（$summary）'}',
         );
+        // 这个源已经出结果：进度推进一格，当前源停在它上面。
+        _sourceSyncProgress.advance(index + 1);
         if (mounted) {
           final aggregate = _sourceSyncAggregateStatus(tally);
           final sourceRows = _sourceSyncAggregateRows(
@@ -1213,6 +1227,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
                   List<Map<String, Object?>>.unmodifiable([...results]),
               '${entry.sourceId}StatusLabel': aggregate.label,
               '${entry.sourceId}StatusTone': aggregate.tone,
+              ..._sourceSyncProgress.pageFields.value,
               'syncBusy': true,
             };
           });
@@ -1275,11 +1290,14 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
                   '${failedLabels.length > 3 ? ' 等 ${failedLabels.length} 项' : ''}）';
         summary = '同步部分完成：${parts.join('，')}$failedHint';
       } else if (anyOk) {
-        summary = '$fullOkSources/$sourceCount 个数据源同步成功，其余未保存';
+        // 基准原句：「N/M 个数据源同步成功，共 K 条记录」，K 取本批写回的记录数。
+        summary =
+            '$fullOkSources/$sourceCount 个数据源同步成功，共 $collectedRecords 条记录';
       } else if (needsLogin) {
         summary = '需要重新登录：$sourceCount 个数据源未保存';
       } else if (offline) {
-        summary = '网络不可用：$sourceCount 个数据源未保存';
+        // 基准原句：全部连不上时不要引导重新登录（重登也没用），直接指向校园网 / atrust。
+        summary = '连不上学校服务器，请确认已连校园网或开启 atrust';
       } else {
         summary = '同步失败：$sourceCount 个数据源未保存';
       }
@@ -1293,6 +1311,8 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
           ? 'success'
           : (anyOk ? 'partial' : 'failed');
       final hostAfter = appState.pluginHostContext(plugin.manifest.id);
+      // 整批收尾：进度固定为 1，当前源清空；值从同一次重建里落进页面数据。
+      _sourceSyncProgress.finish();
       if (mounted) {
         setState(() {
           _busy = false;
@@ -1316,6 +1336,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
             'sourceSyncDatasetResults': List<Map<String, Object?>>.unmodifiable(
               [...results],
             ),
+            ..._sourceSyncProgress.pageFields.value,
             'syncBusy': false,
           };
         });
@@ -1344,6 +1365,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       );
     } catch (error) {
       final message = _friendly(error);
+      _sourceSyncProgress.finish();
       if (mounted) {
         setState(() {
           _data = {
@@ -1358,6 +1380,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
             'sourceSyncResults': List<Map<String, Object?>>.unmodifiable([
               ...results,
             ]),
+            ..._sourceSyncProgress.pageFields.value,
             'syncBusy': false,
           };
         });
@@ -1374,12 +1397,16 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         offline: _isOfflineError(error),
       );
     } finally {
+      // 任何退出路径（含提前 return / 抛异常）都不把整体进度留在半途：整批结束即 1。
+      _sourceSyncProgress.finish();
       if (mounted) {
         setState(() {
           _busy = false;
-          if (_data['syncBusy'] == true) {
-            _data = {..._data, 'syncBusy': false};
-          }
+          _data = {
+            ..._data,
+            ..._sourceSyncProgress.pageFields.value,
+            if (_data['syncBusy'] == true) 'syncBusy': false,
+          };
         });
       }
     }
@@ -2070,6 +2097,78 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         ],
       ),
     );
+  }
+}
+
+/// 数据源组同步的整体进度总线（对齐 5.1.1 `SyncProgress` 的 index/total/overall）。
+///
+/// 组同步按声明顺序串行跑多个数据源，整体进度按「已完成源数 / 源总数」折算：
+/// 进组前归零，每进入一个源换一次当前源，每完成一个源推进一格，整批结束固定为 1。
+/// 进度只推进 [ValueNotifier]，页面数据从 [pageFields] 取
+/// `syncOverall`/`syncCurrentSource`，不为进度额外触发整页 setState。
+class SourceSyncProgressController {
+  /// 0..1 的整批进度，单调不减；整批结束为 1。
+  final ValueNotifier<double> overall = ValueNotifier<double>(0);
+
+  /// 正在同步（或刚同步完）的数据源 id；整批结束后清空。
+  final ValueNotifier<String?> currentSource = ValueNotifier<String?>(null);
+
+  /// 页面数据字段视图，供声明式面板直接合并。
+  final ValueNotifier<Map<String, Object?>> pageFields =
+      ValueNotifier<Map<String, Object?>>(const <String, Object?>{
+        'syncOverall': 0.0,
+        'syncCurrentSource': null,
+      });
+
+  int _total = 0;
+
+  /// 本批数据源总数；没有在跑的批次时为 0。
+  int get total => _total;
+
+  /// 开始一批组同步：进度归零，当前源清空。
+  void begin(int total) {
+    _total = total < 0 ? 0 : total;
+    overall.value = 0;
+    currentSource.value = null;
+    _publish();
+  }
+
+  /// 进入第 [index] 个源（0 基）：进度停在已完成的源数上。
+  void enter(int index, String sourceId) {
+    currentSource.value = sourceId;
+    overall.value = _ratio(index);
+    _publish();
+  }
+
+  /// 第 [completed] 个源完成：进度推进到 completed / total。
+  void advance(int completed) {
+    overall.value = _ratio(completed);
+    _publish();
+  }
+
+  /// 整批结束：进度固定为 1，当前源清空。
+  void finish() {
+    overall.value = 1;
+    currentSource.value = null;
+    _publish();
+  }
+
+  double _ratio(int done) {
+    if (_total <= 0) return 0;
+    return (done / _total).clamp(0.0, 1.0);
+  }
+
+  void _publish() {
+    pageFields.value = Map<String, Object?>.unmodifiable(<String, Object?>{
+      'syncOverall': overall.value,
+      'syncCurrentSource': currentSource.value,
+    });
+  }
+
+  void dispose() {
+    overall.dispose();
+    currentSource.dispose();
+    pageFields.dispose();
   }
 }
 

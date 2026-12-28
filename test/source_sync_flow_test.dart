@@ -649,15 +649,15 @@ void main() {
     expect(data['matrixStatusLabel'], '同步成功');
     expect(data['matrixStatusTone'], 'success');
     expect(data['syncResultStatus'], 'partial');
-    expect(data['syncResultSummary'], '2/3 个数据源同步成功，其余未保存');
-    expect(data['syncSummary'], '2/3 个数据源同步成功，其余未保存');
+    expect(data['syncResultSummary'], '2/3 个数据源同步成功，共 4 条记录');
+    expect(data['syncSummary'], '2/3 个数据源同步成功，共 4 条记录');
     expect(data['syncResultChanges'], contains('新教务：同步成功'));
     expect(data['syncResultChanges'], contains('实验教务：同步失败'));
     expect(data['syncResultChanges'], contains('老教务：同步成功'));
     expect(data['syncResultChanges'], isNot(contains('jwglxt')));
     expect(jsonEncode(data), isNot(contains('等待确认写回')));
     expect(jsonEncode(data), isNot(contains('确认写回')));
-    expect(find.text('2/3 个数据源同步成功，其余未保存'), findsOneWidget);
+    expect(find.text('2/3 个数据源同步成功，共 4 条记录'), findsOneWidget);
     expect(find.text('详情'), findsOneWidget);
     await tester.tap(find.text('详情'));
     await tester.pumpAndSettle();
@@ -1662,7 +1662,7 @@ void main() {
     expect(data['jwglxtStatusTone'], 'warning');
     expect(data['aexpStatusLabel'], '同步成功');
     expect(data['syncResultStatus'], 'partial');
-    expect(data['syncResultSummary'], '1/2 个数据源同步成功，其余未保存');
+    expect(data['syncResultSummary'], '1/2 个数据源同步成功，共 2 条记录');
     await tester.pumpWidget(const SizedBox());
   });
 
