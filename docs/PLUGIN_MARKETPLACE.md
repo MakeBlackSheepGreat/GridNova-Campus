@@ -53,7 +53,12 @@
 - `GridNova-Campus-SWUST-Plugins/spec/README.md` 给出可复制到任意学校/社区仓库的标准：catalog 条目字段、不可变版本目录、manifest/flows/views 白名单、精确 HTTPS 权限、无私有代码/私钥、SemVer 升级与回滚。
 - `spec/schemas/` 提供 manifest/flows/views/proposal/action JSON Schema，`spec/templates/school_plugin.template.json` 使用 `[SCHOOL_*]` 占位符。
 - `tools/validate_repo.py` 仅用 Python 标准库校验：目录/清单/权限/features 与 catalog 一致、附件存在且 sizeBytes/SHA-256 匹配、拒绝提交 signing-key.json；本仓库运行结果为 `OK catalog plugins=1 validated`。
-- `plugins-v2/` 源码版本链不在 `validate_repo.py` 覆盖范围内，用插件仓 `tools/validate_v2_chain.py` 校验：manifest 与 `spec/schemas/plugin_manifest.schema.json` 契约、flow op/视图节点是否在宿主支持集合内、生成脚本 `--check` 可复现、补丁二次应用守卫、验证器入口形态、分支派生造成的切片回退，以及已提交历史目录是否被改动。`tools/compose_v2_cumulative.py` 用于在内存中按序叠加多条分支补丁，核对能否合成包含全部分支切片的 cumulative 版本。
+- `tools/validate_repo.py` 现在同时校验 `plugins/` 与 `plugins-v2/` 下进入 `catalog.json` 的版本目录（manifest schemaVersion 1/2、摘要与大小、离线签名包四项字节、manifest 字段一致）；`plugins-v2/` 的整条版本链结构与分支派生关系另用 `tools/validate_v2_chain.py` 校验：manifest 与 `spec/schemas/plugin_manifest.schema.json` 契约、flow op/视图节点是否在宿主支持集合内、生成脚本 `--check` 可复现、补丁二次应用守卫、验证器入口形态、分支派生造成的切片回退，以及已提交历史目录是否被改动。`tools/compose_v2_cumulative.py` 用于在内存中按序叠加多条分支补丁，核对能否合成包含全部分支切片的 cumulative 版本。
+
+## 已上架的声明式 v2 插件（2026-12-28）
+
+- `cn.swust.campus-v2` **0.1.95** 已用受控离线私钥签名并登记进 `catalog.json`：`channel: beta`、`hostRange >=1.31.0 <2.0.0`、发布者 `ed25519:c152c23e418c28d8`、制品摘要 `be130d7651cc9ac334e9bce31966da060027fd21024dac4a01351c2541d70f8d`、制品大小 793,355 字节；目录内含 `plugin.gnplugin`、`plugin.sig.json`、`publisher.json`、`plugin.gnplugin.zip` 与版本说明。
+- 该版本只进入 GitHub 远端；AtomGit 镜像因仓库凭据失效尚未同步，恢复凭据后需要补推目录与制品。
 - 版本链边界：历史版本目录与旧生成脚本的 `hostRange` 按提交时声明冻结，不改写（改写会改变 digest 并使已签包失效）；当前宿主协议只作为链头版本的安装门禁。审计结论见插件仓 `AUDIT_V2_CHAIN_2026-12-28.md`。
 
 ## catalog@2 标准化元数据（2026-12-23）

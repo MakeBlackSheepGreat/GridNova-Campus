@@ -483,7 +483,11 @@ void main() {
     addTearDown(() async {
       state.dispose();
       await appPlugins.detachStore();
-      if (await dir.exists()) await dir.delete(recursive: true);
+      try {
+        if (await dir.exists()) await dir.delete(recursive: true);
+      } on FileSystemException {
+        // 并行测试下临时目录可能被并发删除；清理失败不影响断言结果。
+      }
     });
     await state.init();
     final store = state.pluginStore!;

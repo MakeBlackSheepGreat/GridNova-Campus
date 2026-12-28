@@ -16,6 +16,11 @@ const String _targetDir =
     'third_party/swust_plugins_repo/plugins-v2/cn.swust.campus-v2/0.1.90';
 const String _fontFamily = 'MsyhGpaParity';
 
+/// 版本夹具来自本地嵌入式插件仓；CI 检出没有该目录时跳过依赖夹具的用例。
+final bool _pluginRepoReady = Directory(
+  'third_party/swust_plugins_repo/plugins-v2',
+).existsSync();
+
 Map<String, dynamic> _readJson(String path) =>
     (jsonDecode(File(path).readAsStringSync()) as Map).cast<String, dynamic>();
 
@@ -182,6 +187,15 @@ void main() {
       findsNothing,
     );
   });
+
+  if (!_pluginRepoReady) {
+    test(
+      '插件仓夹具缺失时跳过成绩卡对齐用例',
+      () {},
+      skip: '需要本地 third_party/swust_plugins_repo 插件仓',
+    );
+    return;
+  }
 
   test('0.1.90 只改成绩卡视图结构，学期绑定与动作契约不变', () {
     final views = _readJson('$_targetDir/views.json');

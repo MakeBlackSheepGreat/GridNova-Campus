@@ -11,6 +11,11 @@ import 'package:gridnova_campus/ui/theme.dart';
 const String _viewsPath =
     'third_party/swust_plugins_repo/plugins-v2/cn.swust.campus-v2/0.1.77/views.json';
 
+/// 版本夹具来自本地嵌入式插件仓；CI 检出没有该目录时整组跳过。
+final bool _pluginRepoReady = Directory(
+  'third_party/swust_plugins_repo/plugins-v2',
+).existsSync();
+
 Map<String, Object?> _loadViews() {
   return jsonDecode(File(_viewsPath).readAsStringSync())
       as Map<String, Object?>;
@@ -139,6 +144,15 @@ Map<String, Object?> _authData(String state) {
 }
 
 void main() {
+  if (!_pluginRepoReady) {
+    test(
+      '插件仓夹具缺失时跳过校本页面对齐用例',
+      () {},
+      skip: '需要本地 third_party/swust_plugins_repo 插件仓',
+    );
+    return;
+  }
+
   late Map<String, Object?> views;
 
   setUpAll(() {
