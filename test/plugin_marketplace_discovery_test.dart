@@ -102,6 +102,19 @@ void main() {
     );
   });
 
+  test('发现仓库名称可用市场声明名回写', () {
+    final c = PluginMarketplaceConfig.defaults.add(
+      '',
+      'https://github.com/example/plugins',
+    );
+    final renamed = c.rename(c.repositories.single.id, '示例插件市场');
+    expect(renamed.repositories.single.name, '示例插件市场');
+    expect(
+      renamed.repositories.single.catalogUrl,
+      c.repositories.single.catalogUrl,
+    );
+  });
+
   test('旧版已保存的官方与自定义来源全部保留，不按 id 丢弃用户源', () {
     final legacy = jsonEncode({
       'repositories': [

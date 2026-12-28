@@ -142,6 +142,19 @@ class PluginMarketplaceConfig {
         if (r.id != id) r,
     ],
   );
+  PluginMarketplaceConfig rename(String id, String name) => copyWith(
+    repositories: [
+      for (final r in repositories)
+        r.id == id
+            ? PluginDiscoveryRepository(
+                id: r.id,
+                name: validateName(name),
+                catalogUrl: r.catalogUrl,
+                enabled: r.enabled,
+              )
+            : r,
+    ],
+  );
   PluginMarketplaceConfig setEnabled(String id, bool enabled) => copyWith(
     repositories: [
       for (final r in repositories)

@@ -62,6 +62,7 @@ class _PluginStorePageState extends State<PluginStorePage> {
     }
     final found = <String, Map<String, Object?>>{};
     var any = false;
+    var nextConfig = _config;
     final hasEnabledRepository = _config.repositories.any((r) => r.enabled);
     if (widget.loader != null) {
       try {
@@ -75,12 +76,17 @@ class _PluginStorePageState extends State<PluginStorePage> {
       try {
         for (final repo in _config.repositories.where((r) => r.enabled)) {
           try {
+            final text = await _fetch(transport, repo.catalogUrl);
+            final catalogName = _catalogName(text);
             _merge(
               found,
-              await _fetch(transport, repo.catalogUrl),
-              repo.name,
+              text,
+              catalogName ?? repo.name,
               Uri.parse(repo.catalogUrl),
             );
+            if (catalogName != null && catalogName != repo.name) {
+              nextConfig = nextConfig.rename(repo.id, catalogName);
+            }
             any = true;
           } on PluginSdkException {
             continue;
@@ -105,7 +111,7 @@ class _PluginStorePageState extends State<PluginStorePage> {
                 : null);
     });
     if (any && widget.loader == null) {
-      await _save(_config.copyWith(lastCheckedAt: DateTime.now()));
+      await _save(nextConfig.copyWith(lastCheckedAt: DateTime.now()));
     }
     await _refreshInstalled();
   }
@@ -145,6 +151,20 @@ class _PluginStorePageState extends State<PluginStorePage> {
       if (plugin['id'] is String && !out.containsKey(key)) {
         out[key] = {...plugin, '_sourceName': sourceName, '_origins': origins};
       }
+    }
+  }
+
+  String? _catalogName(String text) {
+    try {
+      final root = jsonDecode(text);
+      if (root is! Map) return null;
+      final value = root['name'];
+      if (value is! String) return null;
+      final name = value.trim();
+      if (name.isEmpty || name.length > 40) return null;
+      return name;
+    } catch (_) {
+      return null;
     }
   }
 
@@ -353,7 +373,6 @@ class _PluginStorePageState extends State<PluginStorePage> {
   }
 
   Future<void> _addRepository() async {
-    final name = TextEditingController();
     final url = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
@@ -362,13 +381,6 @@ class _PluginStorePageState extends State<PluginStorePage> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(
-              controller: name,
-              decoration: const InputDecoration(
-                labelText: '仓库名称（可选）',
-                helperText: '留空时使用 owner/repo',
-              ),
-            ),
             TextField(
               controller: url,
               keyboardType: TextInputType.url,
@@ -393,7 +405,7 @@ class _PluginStorePageState extends State<PluginStorePage> {
     );
     if (ok != true) return;
     try {
-      await _save(_config.add(name.text, url.text));
+      await _save(_config.add('', url.text));
       await _load();
     } catch (e) {
       if (mounted) {

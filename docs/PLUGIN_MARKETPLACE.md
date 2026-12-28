@@ -8,6 +8,7 @@
 ## 发现仓库输入与市场标准（2026-12-28 现行）
 
 - 用户可直接添加 `https://github.com/owner/repo`、`https://atomgit.com/owner/repo`，也可带 `/tree/<ref>[/subdir]`；应用会归一化为仓库根或子目录的 `catalog.json` raw 地址。旧版保存的 raw 清单地址继续兼容。
+- 发现仓库的显示名称由 `catalog.json` 根部的 `name` 自动读取并回写；目录未声明名称时才回退到 `owner/repo`，不需要用户手写。
 - 仓库根必须有 `catalog.json`；`cn.swust.campus-v2@0.1.95` 是当前唯一登记的西南科技大学校本插件，旧 `cn.swust.campus-index` 与 `cn.swust.jwglxt-sync` 已下架删除。
 - 插件仓的发布规范见 `third_party/swust_plugins_repo/SPEC.md`：`plugins/` 与 `plugins-v2/` 均可登记，登记版本必须有签名制品、签名、发布者公钥、README 与离线 zip；校验命令为 `python tools/validate_repo.py` 与 `python tools/validate_v2_chain.py`。
 
