@@ -19,7 +19,9 @@ const String deepSeekAccountMessagesEndpoint =
     'https://api.deepseek.com/anthropic/v1/messages';
 const String deepSeekAccountModelsEndpoint = 'https://api.deepseek.com/models';
 const String deepSeekAccountTokenHeader = 'x-dsh-auth-token';
-const String deepSeekHarnessVersion = '0.3.0-rc.5';
+
+/// 客户端版本号，跟随 DSH `@deepseek-ai/dsh-deepseek-account` 包版本。
+const String deepSeekHarnessVersion = '0.4.0-rc.1';
 
 const AgentException _accountProtocolError = AgentException(
   'DEEPSEEK_ACCOUNT_PROTOCOL',
@@ -33,6 +35,14 @@ const AgentException _accountExpiredError = AgentException(
   'DEEPSEEK_ACCOUNT_EXPIRED',
   'DeepSeek 账号登录已过期，请重试',
 );
+const AgentException _accountNoResponseError = AgentException(
+  'DEEPSEEK_ACCOUNT_NO_RESPONSE',
+  '无法连接 DeepSeek 平台，请检查网络',
+);
+const AgentException _accountRateLimitedError = AgentException(
+  'DEEPSEEK_ACCOUNT_RATE_LIMITED',
+  '请求过于频繁，请稍后重试',
+);
 
 final RegExp _tokenPattern = RegExp(r'^[\x21-\x7e]+$');
 final RegExp _uuidPattern = RegExp(
@@ -42,8 +52,7 @@ final RegExp _uuidPattern = RegExp(
 
 /// 是否属于账号 token 被平台拒绝（HTTP 401 或业务码 40003）的失效错误。
 bool isDeepSeekAccountAuthError(AgentException error) =>
-    error.code == 'DEEPSEEK_ACCOUNT_HTTP_401' ||
-    error.code == 'DEEPSEEK_ACCOUNT_BIZ_40003';
+    error.code == 'DEEPSEEK_ACCOUNT_EXPIRED';
 
 class DeepSeekAccountSession {
   const DeepSeekAccountSession({
@@ -103,6 +112,24 @@ class DeepSeekAccountProfile {
   final String? name;
   final String? contact;
   final String? avatarUrl;
+}
+
+/// 账号余额概览；平台没有返回的字段保持 null。
+class DeepSeekAccountBalance {
+  const DeepSeekAccountBalance({
+    this.currency,
+    this.total,
+    this.granted,
+    this.toppedUp,
+  });
+
+  final String? currency;
+  final String? total;
+  final String? granted;
+  final String? toppedUp;
+
+  bool get isEmpty =>
+      currency == null && total == null && granted == null && toppedUp == null;
 }
 
 abstract interface class DeepSeekAccountStore {
@@ -229,11 +256,17 @@ class DeepSeekAccountSignInAttempt {
   DeepSeekAccountSignInAttempt({
     required this.authorizeUrl,
     required this.future,
+    this.expiresAt,
     required Future<void> Function() cancel,
   }) : _cancel = cancel;
 
   final Uri authorizeUrl;
   final Future<DeepSeekAccountSession> future;
+
+  /// 授权页失效时刻：取 `auth_init` 返回的 `expires_in` 与 `attemptTimeout` 的较小者。
+  /// UI 用它算「剩余 mm:ss」，比按 `attemptTimeout` 猜更准。
+  /// 测试替身可以不提供，此时 UI 回退到 `attemptTimeout`。
+  final DateTime? expiresAt;
   final Future<void> Function() _cancel;
 
   Future<void> cancel() => _cancel();
@@ -249,13 +282,10 @@ class DeepSeekAccountClient {
     this.allowLoopbackHttp = false,
     this.requestTimeout = const Duration(seconds: 30),
     this.attemptTimeout = const Duration(minutes: 10),
+    this.rateLimitRetryDelay = const Duration(seconds: 1),
   }) : platformOrigin = platformOrigin ?? Uri.parse(deepSeekPlatformOrigin),
        inferenceOrigin = inferenceOrigin ?? Uri.parse(deepSeekInferenceOrigin),
-       _clientPlatform = clientPlatform,
-       _browserHeaders = {
-         'user-agent':
-             'DeepSeekGridNova/$clientVersion (+https://api.deepseek.com)',
-       };
+       _clientPlatform = clientPlatform;
 
   final DeepSeekAccountStore store;
   final Uri platformOrigin;
@@ -265,7 +295,9 @@ class DeepSeekAccountClient {
   final bool allowLoopbackHttp;
   final Duration requestTimeout;
   final Duration attemptTimeout;
-  final Map<String, String> _browserHeaders;
+
+  /// auth_init 被限流后的一次性退避时长（不做无限重试）。
+  final Duration rateLimitRetryDelay;
 
   String get clientPlatform => _clientPlatform ?? defaultClientPlatform();
 
@@ -322,7 +354,6 @@ class DeepSeekAccountClient {
     final resultCompleter = Completer<DeepSeekAccountSession>();
     resultCompleter.future.ignore();
     HttpResponse? pendingResponse;
-    var authorizeId = '';
     var cancelled = false;
     var cleanedUp = false;
     StreamSubscription<HttpRequest>? subscription;
@@ -352,17 +383,7 @@ class DeepSeekAccountClient {
       } catch (_) {}
     }
 
-    void cancelRemote() {
-      if (authorizeId.isEmpty) return;
-      unawaited(
-        _postPlatformJson(
-          'auth_cancel',
-          {'authorize_id': authorizeId, 'code_verifier': verifier},
-          timeout: const Duration(seconds: 10),
-        ).catchError((_) => <String, Object?>{}),
-      );
-    }
-
+    // 平台没有 auth_cancel 端点：取消完全是本地行为，只关服务器并丢弃本次尝试。
     Future<void> cancel() async {
       if (cancelled || resultCompleter.isCompleted) return;
       cancelled = true;
@@ -380,7 +401,6 @@ class DeepSeekAccountClient {
           await response.close();
         } catch (_) {}
       }
-      cancelRemote();
       await cleanup();
     }
 
@@ -418,14 +438,14 @@ class DeepSeekAccountClient {
     Uri authorizeUrl;
     int expiresIn;
     try {
-      final initRaw = await _postPlatformJson('auth_init', {
+      final initRaw = await _postAuthInitWithRetry({
         'code_challenge': challenge,
         'code_challenge_method': 'S256',
         'state': state,
         'redirect_uri': redirectUri,
         'locale': _wireLocale,
         'login_source': _loginSource,
-      }, extraHeaders: _browserHeaders);
+      });
       final init = _unwrapEnvelope(initRaw);
       if (init is! Map) throw _accountProtocolError;
       final map = init.cast<String, Object?>();
@@ -439,7 +459,6 @@ class DeepSeekAccountClient {
           rawExpiresIn <= 0) {
         throw _accountProtocolError;
       }
-      authorizeId = rawAuthorizeId;
       authorizeUrl = _validatePlatformUrl(rawAuthorizeUrl, '/dsh/authorize');
       expiresIn = rawExpiresIn.toInt();
     } catch (_) {
@@ -449,6 +468,7 @@ class DeepSeekAccountClient {
 
     final waitSeconds = min(expiresIn, attemptTimeout.inSeconds);
     final maxWait = Duration(seconds: waitSeconds < 1 ? 1 : waitSeconds);
+    final expiresAt = DateTime.now().add(maxWait);
 
     unawaited(() async {
       try {
@@ -461,7 +481,7 @@ class DeepSeekAccountClient {
           'device_id': await store.deviceId(),
           'device_model': _deviceModel(),
           'os_version': _osVersion(),
-        }, extraHeaders: _browserHeaders);
+        });
         final exchange = _unwrapEnvelope(exchangeRaw);
         if (exchange is! Map) throw _accountProtocolError;
         final map = exchange.cast<String, Object?>();
@@ -528,7 +548,6 @@ class DeepSeekAccountClient {
         }
         if (!resultCompleter.isCompleted) resultCompleter.complete(session);
       } on TimeoutException {
-        cancelRemote();
         if (!cancelled && !resultCompleter.isCompleted) {
           resultCompleter.completeError(_accountExpiredError);
         }
@@ -575,6 +594,7 @@ class DeepSeekAccountClient {
     return DeepSeekAccountSignInAttempt(
       authorizeUrl: authorizeUrl,
       future: resultCompleter.future,
+      expiresAt: expiresAt,
       cancel: cancel,
     );
   }
@@ -590,6 +610,26 @@ class DeepSeekAccountClient {
         },
       );
       return _parseProfile(_unwrapEnvelope(raw));
+    } on AgentException catch (error) {
+      if (isDeepSeekAccountAuthError(error)) rethrow;
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 查询账号余额；平台不返回可识别字段时返回 null，不向 UI 抛异常。
+  Future<DeepSeekAccountBalance?> fetchBalance(String token) async {
+    try {
+      final raw = await _requestJson(
+        Uri.parse('${platformOrigin.origin}/api/v0/users/get_user_summary'),
+        method: 'GET',
+        headers: {
+          ..._platformClientHeaders(),
+          deepSeekAccountTokenHeader: token,
+        },
+      );
+      return _parseBalance(_balancePayload(raw));
     } on AgentException catch (error) {
       if (isDeepSeekAccountAuthError(error)) rethrow;
       return null;
@@ -656,15 +696,25 @@ class DeepSeekAccountClient {
     String method,
     Object? body, {
     Duration? timeout,
-    Map<String, String> extraHeaders = const {},
   }) {
     return _requestJson(
       Uri.parse('${platformOrigin.origin}/auth-api/v0/dsh/$method'),
       method: 'POST',
-      headers: {..._platformClientHeaders(), ...extraHeaders},
+      headers: _platformClientHeaders(),
       body: body,
       timeout: timeout,
     );
+  }
+
+  /// auth_init 被平台限流（HTTP 429）时退避后重试一次，不做无限重试。
+  Future<Map<String, Object?>> _postAuthInitWithRetry(Object? body) async {
+    try {
+      return await _postPlatformJson('auth_init', body);
+    } on AgentException catch (error) {
+      if (error.code != 'DEEPSEEK_ACCOUNT_RATE_LIMITED') rethrow;
+      await Future<void>.delayed(rateLimitRetryDelay);
+      return _postPlatformJson('auth_init', body);
+    }
   }
 
   Future<Map<String, Object?>> _requestJson(
@@ -688,19 +738,20 @@ class DeepSeekAccountClient {
         final bytes = utf8.encode(jsonEncode(body));
         if (bytes.length > 64 * 1024) throw _accountProtocolError;
         request.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
+        request.contentLength = bytes.length;
         request.add(bytes);
       }
       final response = await request.close().timeout(effectiveTimeout);
+      final statusCode = response.statusCode;
       final bytes = <int>[];
       await for (final chunk in response.timeout(effectiveTimeout)) {
         bytes.addAll(chunk);
         if (bytes.length > 64 * 1024) throw _accountProtocolError;
       }
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw AgentException(
-          'DEEPSEEK_ACCOUNT_HTTP_${response.statusCode}',
-          'DeepSeek 平台请求失败（HTTP ${response.statusCode}）',
-        );
+      if (statusCode == HttpStatus.unauthorized) throw _accountExpiredError;
+      if (statusCode == 429) throw _accountRateLimitedError;
+      if (statusCode < 200 || statusCode >= 300) {
+        throw _accountNetworkError(statusCode);
       }
       final Object? decoded;
       try {
@@ -710,27 +761,17 @@ class DeepSeekAccountClient {
       }
       if (decoded is! Map) throw _accountProtocolError;
       final map = decoded.cast<String, Object?>();
-      if (map['code'] == 40003) {
-        throw const AgentException(
-          'DEEPSEEK_ACCOUNT_BIZ_40003',
-          'DeepSeek 账号登录已失效，请重新登录',
-        );
-      }
+      final code = map['code'];
+      if (code is num && code == 40003) throw _accountExpiredError;
       return map;
     } on AgentException {
       rethrow;
     } on TimeoutException {
-      throw const AgentException('DEEPSEEK_ACCOUNT_TIMEOUT', 'DeepSeek 平台请求超时');
+      throw _accountNoResponseError;
     } on HandshakeException {
-      throw const AgentException(
-        'DEEPSEEK_ACCOUNT_TLS',
-        'DeepSeek 平台 TLS 握手失败',
-      );
+      throw _accountNoResponseError;
     } catch (_) {
-      throw const AgentException(
-        'DEEPSEEK_ACCOUNT_NETWORK',
-        '无法连接 DeepSeek 平台，请检查网络',
-      );
+      throw _accountNoResponseError;
     } finally {
       client.close(force: true);
     }
@@ -797,9 +838,77 @@ Object? _unwrapEnvelope(Map<String, Object?> raw) {
   final map = data.cast<String, Object?>();
   final bizCode = map['biz_code'];
   if (bizCode != 0) {
-    throw AgentException('DEEPSEEK_ACCOUNT_BIZ_$bizCode', 'DeepSeek 平台拒绝了本次请求');
+    // biz_msg 可能带上后端内部信息：只保留业务码，不向用户展示平台文案。
+    if (bizCode is num && bizCode == 40003) throw _accountExpiredError;
+    throw AgentException(
+      'DEEPSEEK_ACCOUNT_PROTOCOL',
+      'DeepSeek 平台拒绝了本次请求（biz_code $bizCode）',
+    );
   }
   return map['biz_data'];
+}
+
+AgentException _accountNetworkError(int statusCode) => AgentException(
+  'DEEPSEEK_ACCOUNT_NETWORK',
+  'DeepSeek 平台请求失败（HTTP $statusCode）',
+);
+
+/// 余额接口既可能包在统一信封里，也可能直接返回业务 JSON。
+Object? _balancePayload(Map<String, Object?> raw) {
+  if (raw.containsKey('code') || raw.containsKey('data')) {
+    return _unwrapEnvelope(raw);
+  }
+  return raw;
+}
+
+DeepSeekAccountBalance? _parseBalance(Object? raw) {
+  Object? payload = raw;
+  if (payload is List) {
+    payload = payload.isEmpty ? null : payload.first;
+  }
+  if (payload is! Map) return null;
+  final map = payload.cast<String, Object?>();
+  Map<String, Object?>? source;
+  final infos = map['balance_infos'];
+  if (infos is List) {
+    for (final item in infos) {
+      if (item is Map) {
+        source = item.cast<String, Object?>();
+        break;
+      }
+    }
+  }
+  source ??= map;
+  final balance = DeepSeekAccountBalance(
+    currency: _stringField(source, const ['currency']),
+    total: _stringField(source, const [
+      'total_balance',
+      'totalBalance',
+      'total_available_amount',
+      'total',
+    ]),
+    granted: _stringField(source, const [
+      'granted_balance',
+      'grantedBalance',
+      'granted',
+    ]),
+    toppedUp: _stringField(source, const [
+      'topped_up_balance',
+      'toppedUpBalance',
+      'topped_up',
+      'toppedUp',
+    ]),
+  );
+  return balance.isEmpty ? null : balance;
+}
+
+String? _stringField(Map<String, Object?> map, List<String> keys) {
+  for (final key in keys) {
+    final value = map[key];
+    if (value is String && value.trim().isNotEmpty) return value.trim();
+    if (value is num) return value.toString();
+  }
+  return null;
 }
 
 DeepSeekAccountProfile? _parseProfile(Object? raw) {

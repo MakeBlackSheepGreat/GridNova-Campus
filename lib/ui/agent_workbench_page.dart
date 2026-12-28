@@ -1,6 +1,7 @@
 /// 原生内置 AI Agent 工作台：BYOK、宿主安全管线、插件创作/安装流程与校园动作工具。
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -33,6 +34,9 @@ import 'widgets/plugin_surface_card.dart';
 import 'widgets/theme_page_kit.dart';
 
 enum _AssistantMode { byok, rules }
+
+/// 账号模式的默认模型：DeepSeek 官方 Anthropic 兼容端点的对话模型。
+const String deepSeekAccountDefaultModel = 'deepseek-chat';
 
 class AgentWorkbenchPage extends StatefulWidget {
   const AgentWorkbenchPage({
@@ -71,7 +75,9 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
   late AgentKeyVault _vault;
   late DeepSeekAccountClient _accountClient;
   late AgentProviderSettingsStore _providerSettingsStore;
-  final GlobalKey _accountSectionKey = GlobalKey();
+
+  /// 密钥区定位锚点：「改用 API Key」滚到这里。
+  final GlobalKey _apiKeyRowKey = GlobalKey();
   final _model = TextEditingController(text: 'gpt-4o-mini');
   final _baseUrl = TextEditingController(
     text: AgentProviderSettings.defaults()
@@ -92,6 +98,10 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
   bool _accountBusy = false;
   DeepSeekAccountSession? _accountSession;
   DeepSeekAccountSignInAttempt? _accountAttempt;
+  String? _accountBalance;
+  String? _accountError;
+  Timer? _accountCountdown;
+  DateTime? _accountDeadline;
   String? _result;
   String? _error;
   int _toolCalls = 0;
@@ -126,23 +136,7 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
     if (!mounted) return;
     setState(() => _accountSession = session);
     if (session == null) return;
-    try {
-      final profile = await _accountClient.fetchProfile(session.token);
-      if (!mounted || profile == null) return;
-      final updated = DeepSeekAccountSession(
-        token: session.token,
-        issuer: session.issuer,
-        userId: profile.id ?? session.userId,
-        name: profile.name ?? session.name,
-        contact: profile.contact ?? session.contact,
-      );
-      await _accountClient.store.write(updated);
-      if (mounted) setState(() => _accountSession = updated);
-    } on AgentException catch (error) {
-      if (!isDeepSeekAccountAuthError(error)) return;
-      await _accountClient.store.delete();
-      if (mounted) setState(() => _accountSession = null);
-    } catch (_) {}
+    await _refreshAccountProfile(silent: true);
   }
 
   Future<void> _loadProviderSettings() async {
@@ -293,6 +287,7 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
   @override
   void dispose() {
     _accountAttempt?.cancel();
+    _accountCountdown?.cancel();
     _model.dispose();
     _baseUrl.dispose();
     _key.dispose();
@@ -336,6 +331,7 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
     if (_busy || _accountBusy) return;
     setState(() {
       _accountBusy = true;
+      _accountError = null;
       _error = null;
     });
     DeepSeekAccountSignInAttempt attempt;
@@ -345,7 +341,7 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
       if (mounted) {
         setState(() {
           _accountBusy = false;
-          _error = _friendlyAccountError(error);
+          _accountError = _friendlyAccountError(error);
         });
       }
       return;
@@ -353,12 +349,13 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
       if (mounted) {
         setState(() {
           _accountBusy = false;
-          _error = '无法启动 DeepSeek 账号登录，请检查网络后重试';
+          _accountError = '无法发起 DeepSeek 账号登录，请检查网络后重试';
         });
       }
       return;
     }
     _accountAttempt = attempt;
+    _beginAccountCountdown();
     var opened = false;
     try {
       opened = await _launchBrowser(attempt.authorizeUrl);
@@ -366,62 +363,41 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
       opened = false;
     }
     if (!mounted || !opened) {
-      await attempt.cancel();
       _accountAttempt = null;
+      _stopAccountCountdown();
+      await attempt.cancel();
       if (mounted) {
         setState(() {
           _accountBusy = false;
-          _error = opened ? null : '无法打开浏览器，未发起 DeepSeek 账号登录';
+          _accountError = opened
+              ? null
+              : '无法打开浏览器，未发起 DeepSeek 账号登录；可改用 API Key';
         });
       }
       return;
     }
-    if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('请在浏览器中完成 DeepSeek 官方账号授权')));
-    }
+    if (mounted) setState(() {});
     try {
       final session = await attempt.future;
       if (!mounted) return;
       _accountAttempt = null;
-      setState(() {
-        _accountSession = session;
-        _accountBusy = false;
-      });
-      var label = session.name ?? session.contact ?? 'DeepSeek 官方账号';
-      try {
-        final profile = await _accountClient.fetchProfile(session.token);
-        if (profile != null) {
-          label = profile.name ?? profile.contact ?? label;
-          final updated = DeepSeekAccountSession(
-            token: session.token,
-            issuer: session.issuer,
-            userId: profile.id ?? session.userId,
-            name: profile.name ?? session.name,
-            contact: profile.contact ?? session.contact,
-          );
-          await _accountClient.store.write(updated);
-          if (mounted) setState(() => _accountSession = updated);
-        }
-      } catch (_) {}
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('已登录 DeepSeek 官方账号：$label')));
+      _stopAccountCountdown();
+      await _applyAccountSession(session);
     } on AgentException catch (error) {
       if (!mounted) return;
       _accountAttempt = null;
+      _stopAccountCountdown();
       setState(() {
         _accountBusy = false;
-        _error = _friendlyAccountError(error);
+        _accountError = _friendlyAccountError(error);
       });
     } catch (_) {
       if (!mounted) return;
       _accountAttempt = null;
+      _stopAccountCountdown();
       setState(() {
         _accountBusy = false;
-        _error = 'DeepSeek 账号登录未完成，请重试';
+        _accountError = 'DeepSeek 账号登录未完成，请检查网络后重试';
       });
     }
   }
@@ -434,7 +410,9 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
       if (!mounted) return;
       setState(() {
         _accountSession = null;
+        _accountBalance = null;
         _accountBusy = false;
+        _accountError = null;
       });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('已退出 DeepSeek 官方账号，账号凭据已从本机删除')),
@@ -448,11 +426,258 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
     }
   }
 
+  /// 登录成功后：落地会话、刷新资料与余额，并把工作台切到账号模式。
+  Future<void> _applyAccountSession(DeepSeekAccountSession session) async {
+    setState(() {
+      _accountSession = session;
+      _accountBalance = null;
+    });
+    await _refreshAccountProfile(silent: true);
+    if (!mounted) return;
+    await _activateDeepSeekAccountMode();
+    if (!mounted) return;
+    final current = _accountSession;
+    final label = current?.name ?? current?.contact ?? 'DeepSeek 官方账号';
+    setState(() => _accountBusy = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('已登录 $label，并切换到 DeepSeek 账号模式（无需填写 API Key）')),
+    );
+  }
+
+  /// 刷新资料与余额；[silent] 为 true 时不提示，也不进入 loading 态。
+  Future<void> _refreshAccountProfile({bool silent = false}) async {
+    final current = _accountSession;
+    if (current == null) return;
+    if (!silent) setState(() => _accountBusy = true);
+    var next = current;
+    var expired = false;
+    try {
+      final profile = await _accountClient.fetchProfile(current.token);
+      if (profile != null) {
+        next = DeepSeekAccountSession(
+          token: current.token,
+          issuer: current.issuer,
+          userId: profile.id ?? current.userId,
+          name: profile.name ?? current.name,
+          contact: profile.contact ?? current.contact,
+        );
+        await _accountClient.store.write(next);
+      }
+    } on AgentException catch (error) {
+      expired = isDeepSeekAccountAuthError(error);
+    } catch (_) {}
+    final balance = await _readAccountBalance(current.token);
+    if (!mounted) return;
+    if (expired) {
+      try {
+        await _accountClient.store.delete();
+      } catch (_) {}
+      if (!mounted) return;
+      setState(() {
+        _accountSession = null;
+        _accountBalance = null;
+        _accountBusy = false;
+        _accountError = 'DeepSeek 账号登录已失效，请重新登录';
+      });
+      return;
+    }
+    setState(() {
+      _accountSession = next;
+      _accountBalance = balance;
+      _accountBusy = false;
+      _accountError = null;
+    });
+    if (silent) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('已刷新 DeepSeek 账号资料')));
+  }
+
+  /// 账号模式：提供商切到 DeepSeek 官方推理端点，用账号 token 代替 API Key。
+  Future<void> _activateDeepSeekAccountMode() async {
+    final profile = AgentProviderProfile(
+      provider: AgentProvider.deepseek,
+      protocol: AgentProviderProtocol.anthropicMessages,
+      model: _deepSeekAccountModel(),
+      baseUrl: deepSeekAccountMessagesEndpoint,
+      deepThinking: _deepThinking,
+    );
+    final next = _providerSettings.withProfile(profile);
+    try {
+      await _providerSettingsStore.save(next);
+    } catch (_) {
+      // 落盘失败不影响本次会话内已生效的账号模式。
+    }
+    if (!mounted) return;
+    setState(() {
+      _provider = AgentProvider.deepseek;
+      _providerSettings = next;
+      _protocol = profile.protocol;
+      _model.text = profile.model;
+      _baseUrl.text = profile.baseUrl;
+    });
+  }
+
+  String _deepSeekAccountModel() {
+    if (_provider == AgentProvider.deepseek && _model.text.trim().isNotEmpty) {
+      return _model.text.trim();
+    }
+    final saved = _providerSettings
+        .profileFor(AgentProvider.deepseek)
+        .model
+        .trim();
+    return saved.isEmpty ? deepSeekAccountDefaultModel : saved;
+  }
+
+  /// 余额展示文案；平台没给可识别字段时返回 null，界面显示「—」。
+  Future<String?> _readAccountBalance(String token) async {
+    DeepSeekAccountBalance? balance;
+    try {
+      balance = await _accountClient.fetchBalance(token);
+    } catch (_) {
+      // token 失效由资料刷新统一处理，这里只负责不显示余额。
+      return null;
+    }
+    if (balance == null || balance.isEmpty) return null;
+    final total = balance.total?.trim() ?? '';
+    final currency = balance.currency?.trim() ?? '';
+    if (total.isNotEmpty) return currency.isEmpty ? total : '$currency $total';
+    final parts = <String>[
+      if ((balance.granted ?? '').trim().isNotEmpty)
+        '赠送 ${balance.granted!.trim()}',
+      if ((balance.toppedUp ?? '').trim().isNotEmpty)
+        '充值 ${balance.toppedUp!.trim()}',
+    ];
+    if (parts.isEmpty) return null;
+    return parts.join(' · ');
+  }
+
+  void _beginAccountCountdown() {
+    _accountCountdown?.cancel();
+    // 优先用 auth_init 返回的 expires_in（attempt.expiresAt）；测试替身没有该值时
+    // 才回退到客户端超时上限。
+    _accountDeadline =
+        _accountAttempt?.expiresAt ??
+        DateTime.now().add(_accountClient.attemptTimeout);
+    _accountCountdown = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted || _accountDeadline == null) {
+        timer.cancel();
+        return;
+      }
+      setState(() {});
+    });
+  }
+
+  void _stopAccountCountdown() {
+    _accountCountdown?.cancel();
+    _accountCountdown = null;
+    _accountDeadline = null;
+  }
+
+  /// 剩余授权时间（mm:ss）；deadline 之后停在 00:00，由 attempt 自身收尾。
+  String get _accountRemainingLabel {
+    final deadline = _accountDeadline;
+    if (deadline == null) return '00:00';
+    var left = deadline.difference(DateTime.now());
+    if (left.isNegative) left = Duration.zero;
+    final minutes = left.inMinutes.toString().padLeft(2, '0');
+    final seconds = (left.inSeconds % 60).toString().padLeft(2, '0');
+    return '$minutes:$seconds';
+  }
+
+  /// 取消是纯本地行为：关掉回环回调服务器、丢弃本次 attempt，没有远端取消接口。
+  Future<void> _cancelAccountAttempt() async {
+    final attempt = _accountAttempt;
+    if (attempt == null) return;
+    setState(() {
+      _accountAttempt = null;
+      _accountBusy = false;
+      _accountError = null;
+    });
+    _stopAccountCountdown();
+    try {
+      await attempt.cancel();
+    } catch (_) {}
+  }
+
+  Future<void> _reopenAccountAuthorizePage() async {
+    final attempt = _accountAttempt;
+    if (attempt == null) return;
+    var opened = false;
+    try {
+      opened = await _launchBrowser(attempt.authorizeUrl);
+    } catch (_) {
+      opened = false;
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(opened ? '已在浏览器重新打开授权页' : '无法打开浏览器，请取消后重试或改用 API Key'),
+      ),
+    );
+  }
+
+  /// 把视口滚到密钥区，供「改用 API Key」使用。
+  Future<void> _scrollToApiKey() async {
+    final target = _apiKeyRowKey.currentContext;
+    if (target == null) return;
+    await Scrollable.ensureVisible(
+      target,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+      alignment: 0.2,
+    );
+  }
+
+  Future<void> _confirmSignOutDeepSeekAccount() async {
+    if (_busy || _accountBusy) return;
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('退出 DeepSeek 官方账号？'),
+        content: const Text('退出后会删除本机保存的账号凭据，后续请求回到 API Key 模式。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('退出登录'),
+          ),
+        ],
+      ),
+    );
+    if (approved != true) return;
+    await _signOutDeepSeekAccount();
+  }
+
+  /// 账号登录错误的用户可读文案：不把错误码直接抛给用户。
   String _friendlyAccountError(AgentException error) {
-    if (error.code == 'DEEPSEEK_ACCOUNT_CANCELLED') return '已取消 DeepSeek 账号登录';
-    if (error.code == 'DEEPSEEK_ACCOUNT_EXPIRED') return 'DeepSeek 账号登录已过期，请重试';
-    if (isDeepSeekAccountAuthError(error)) return 'DeepSeek 账号登录已失效，请重新登录';
-    return '${error.code}：${error.message}';
+    switch (error.code) {
+      case 'DEEPSEEK_ACCOUNT_CANCELLED':
+        return '已取消 DeepSeek 账号登录，可随时重新发起';
+      case 'DEEPSEEK_ACCOUNT_EXPIRED':
+        return '授权页已过期，请重新点击登录并在浏览器中完成授权';
+      case 'DEEPSEEK_ACCOUNT_TIMEOUT':
+        return '与 DeepSeek 平台通信超时，请检查网络后重试';
+      case 'DEEPSEEK_ACCOUNT_NETWORK':
+        return '无法连接 DeepSeek 平台，请检查网络或代理设置';
+      case 'DEEPSEEK_ACCOUNT_TLS':
+        return '与 DeepSeek 平台的加密连接失败，请检查系统时间与代理设置';
+      case 'DEEPSEEK_ACCOUNT_PROTOCOL':
+        return 'DeepSeek 平台返回了无法识别的响应，请稍后重试或改用 API Key';
+    }
+    if (isDeepSeekAccountAuthError(error)) {
+      return 'DeepSeek 账号登录已失效，请重新登录';
+    }
+    if (error.code.startsWith('DEEPSEEK_ACCOUNT_BIZ_')) {
+      return 'DeepSeek 平台拒绝了本次授权，请稍后重试或改用 API Key';
+    }
+    if (error.code.startsWith('DEEPSEEK_ACCOUNT_HTTP_')) {
+      return 'DeepSeek 平台暂时不可用，请稍后重试';
+    }
+    return 'DeepSeek 账号登录未完成，请检查网络后重试';
   }
 
   Future<void> _switchProvider(AgentProvider? value) async {
@@ -772,6 +997,246 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
     }
   }
 
+  /// 「DeepSeek 官方账号」卡片：未登录 / 等待浏览器授权 / 已登录 三态。
+  Widget _buildDeepSeekAccountCard(BuildContext context) {
+    final session = _accountSession;
+    final List<Widget> rows;
+    if (_accountAttempt != null) {
+      rows = _withAccountDividers(_waitingAccountRows());
+    } else if (session == null) {
+      rows = _withAccountDividers(_signedOutAccountRows());
+    } else {
+      rows = _withAccountDividers(_signedInAccountRows(context, session));
+    }
+    final error = _accountError;
+    if (error != null) {
+      rows.addAll([const SettingsDivider(), _accountNoticeRow(error)]);
+    }
+    return PluginSurfaceCard(children: rows);
+  }
+
+  /// 行项之间统一插主题页分隔线，保持卡片内只有一种行距与一种间隔。
+  List<Widget> _withAccountDividers(List<Widget> rows) {
+    final out = <Widget>[];
+    for (final row in rows) {
+      if (out.isNotEmpty) out.add(const SettingsDivider());
+      out.add(row);
+    }
+    return out;
+  }
+
+  List<Widget> _signedOutAccountRows() => [
+    const SettingsTile(
+      icon: Icons.account_circle_outlined,
+      title: '用官方账号直接调用模型',
+      subtitle:
+          '用 DeepSeek 官方账号授权后可直接调用模型，不必填 API Key；凭据只保存在本机安全存储，随模型请求以 x-dsh-auth-token 发送。',
+    ),
+    _accountActionBlock(
+      primary: FilledButton.icon(
+        onPressed: (_busy || _accountBusy) ? null : _startDeepSeekAccountSignIn,
+        icon: const Icon(Icons.login_rounded),
+        label: Text(
+          _accountBusy ? '正在发起登录…' : '登录 DeepSeek 官方账号',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+      secondary: TextButton(
+        onPressed: _busy ? null : _scrollToApiKey,
+        child: const Text('改用 API Key'),
+      ),
+    ),
+  ];
+
+  List<Widget> _waitingAccountRows() => [
+    const SettingsTile(
+      icon: Icons.public_rounded,
+      title: '已在浏览器打开授权页',
+      subtitle: '完成登录后回到应用即可，不需要复制任何授权码。',
+    ),
+    SettingsTile(
+      icon: Icons.timer_outlined,
+      title: '剩余 $_accountRemainingLabel 有效',
+      subtitle: '超时后本次授权作废，可取消后重新发起登录。',
+    ),
+    _accountActionBlock(
+      primary: FilledButton.icon(
+        onPressed: _reopenAccountAuthorizePage,
+        icon: const Icon(Icons.open_in_browser_rounded),
+        label: const Text('重新打开浏览器'),
+      ),
+      secondary: TextButton(
+        onPressed: _cancelAccountAttempt,
+        child: const Text('取消'),
+      ),
+    ),
+  ];
+
+  List<Widget> _signedInAccountRows(
+    BuildContext context,
+    DeepSeekAccountSession session,
+  ) {
+    final name = (session.name ?? session.contact ?? 'DeepSeek 账号').trim();
+    final contact = session.contact?.trim();
+    return [
+      _accountIdentityRow(context, name: name, contact: contact),
+      SettingsTile(
+        icon: Icons.verified_user_outlined,
+        title: _issuerHost(session.issuer),
+        subtitle: '授权来源',
+      ),
+      SettingsTile(
+        icon: Icons.account_balance_wallet_outlined,
+        title: _accountBalance ?? '—',
+        subtitle: '账户余额',
+        trailing: _accountBusy
+            ? const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : null,
+      ),
+      SettingsTile(
+        icon: Icons.shield_outlined,
+        title: _usesDeepSeekAccount ? '模型请求使用账号凭据' : '模型请求仍使用 API Key',
+        subtitle: _usesDeepSeekAccount
+            ? '当前接口地址属于 api.deepseek.com，请求会带上账号 token，不需要 API Key。'
+            : '当前接口地址不是 api.deepseek.com，仍使用下方 API Key；可先点「使用 DeepSeek Anthropic 兼容端点」回到官方主机。',
+      ),
+      _accountActionBlock(
+        primary: OutlinedButton.icon(
+          onPressed: (_busy || _accountBusy) ? null : _refreshAccountProfile,
+          icon: const Icon(Icons.refresh_rounded),
+          label: const Text('刷新资料'),
+        ),
+        secondary: TextButton(
+          onPressed: (_busy || _accountBusy)
+              ? null
+              : _confirmSignOutDeepSeekAccount,
+          style: TextButton.styleFrom(foregroundColor: AppTheme.danger),
+          child: const Text('退出登录'),
+        ),
+      ),
+    ];
+  }
+
+  /// 头像圆标 + 名字/联系方式：上下内距与 [kTilePadding] 一致，图标与文字垂直居中。
+  Widget _accountIdentityRow(
+    BuildContext context, {
+    required String name,
+    String? contact,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final initial = name.isEmpty ? 'D' : String.fromCharCode(name.runes.first);
+    return Padding(
+      padding: kTilePadding,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          SizedBox(
+            width: kIconBadgeSize,
+            height: kIconBadgeSize,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer,
+                shape: BoxShape.circle,
+              ),
+              child: Center(
+                child: Text(
+                  initial,
+                  style: TextStyle(
+                    fontSize: 16,
+                    height: 1.1,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onPrimaryContainer,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.body.copyWith(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                    height: 1.35,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  (contact == null || contact.isEmpty) ? '未返回联系方式' : contact,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.caption.copyWith(
+                    fontSize: 12.5,
+                    height: 1.45,
+                    color: AppTheme.textSecondary.withValues(alpha: 0.78),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 卡片内的按钮区：上下内距与行项一致，主按钮通栏、副按钮居中。
+  Widget _accountActionBlock({required Widget primary, Widget? secondary}) {
+    return Padding(
+      padding: kTilePadding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          primary,
+          if (secondary != null) ...[
+            const SizedBox(height: 8),
+            Center(child: secondary),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _accountNoticeRow(String message) {
+    return Padding(
+      padding: kTilePadding,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Icon(Icons.error_outline_rounded, size: 20, color: AppTheme.danger),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Text(
+              message,
+              style: AppTheme.caption.copyWith(
+                fontSize: 12.5,
+                height: 1.45,
+                color: AppTheme.danger,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _issuerHost(String issuer) {
+    final host = Uri.tryParse(issuer)?.host ?? '';
+    return host.isEmpty ? issuer : host;
+  }
+
   @override
   Widget build(BuildContext context) {
     final modeTitle = switch (_mode) {
@@ -978,99 +1443,6 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
                     },
                   ),
                   if (_provider == AgentProvider.deepseek) ...[
-                    const SizedBox(height: 6),
-                    Container(
-                      key: _accountSectionKey,
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .surfaceContainerHighest
-                            .withValues(alpha: 0.5),
-                        borderRadius: BorderRadius.circular(
-                          concentricRadius(14),
-                        ),
-                        border: Border.all(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.outlineVariant.withValues(alpha: 0.7),
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.account_circle_outlined,
-                                size: 20,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  'DeepSeek 官方账号',
-                                  style: Theme.of(context).textTheme.titleSmall,
-                                ),
-                              ),
-                              if (_accountBusy)
-                                const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          if (_accountSession == null)
-                            const Text(
-                              '使用 DeepSeek 官方账号授权登录，token 只保存在本机安全存储，并随模型请求以 x-dsh-auth-token 发送；不会写入对话历史或日志。',
-                            )
-                          else
-                            Text(
-                              '已登录：${_accountSession!.name ?? _accountSession!.contact ?? 'DeepSeek 官方账号'}',
-                            ),
-                          const SizedBox(height: 8),
-                          Text(
-                            _usesDeepSeekAccount
-                                ? '当前端点属于 api.deepseek.com：本次请求将使用 DeepSeek 账号凭据。'
-                                : '账号登录仅在端点属于 api.deepseek.com 时发送；当前端点不是官方主机，仍使用下方 API Key。',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                          const SizedBox(height: 8),
-                          // 窄屏 + 大字号：按钮占满可用宽度、文案单行省略，避免撑破卡片。
-                          SizedBox(
-                            width: double.infinity,
-                            child: _accountSession == null
-                                ? FilledButton.icon(
-                                    onPressed: (_busy || _accountBusy)
-                                        ? null
-                                        : _startDeepSeekAccountSignIn,
-                                    icon: const Icon(Icons.login_rounded),
-                                    label: Text(
-                                      _accountBusy
-                                          ? '正在等待浏览器授权…'
-                                          : '使用 DeepSeek 账号登录',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  )
-                                : OutlinedButton.icon(
-                                    onPressed: _busy || _accountBusy
-                                        ? null
-                                        : _signOutDeepSeekAccount,
-                                    icon: const Icon(Icons.logout_rounded),
-                                    label: const Text(
-                                      '退出 DeepSeek 账号',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                          ),
-                        ],
-                      ),
-                    ),
                     const SizedBox(height: 4),
                     Align(
                       alignment: Alignment.centerLeft,
@@ -1117,6 +1489,7 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
                   ),
                   const SizedBox(height: 10),
                   Row(
+                    key: _apiKeyRowKey,
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Expanded(
@@ -1124,9 +1497,12 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
                           controller: _key,
                           enabled: !_busy,
                           obscureText: true,
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             labelText: 'API Key（仅保存在本机）',
                             hintText: 'sk-... 或你的兼容服务密钥',
+                            helperText: _usesDeepSeekAccount
+                                ? '当前使用 DeepSeek 官方账号，这一栏可以留空。'
+                                : null,
                           ),
                         ),
                       ),
@@ -1141,6 +1517,10 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
                 ],
               ),
             ),
+            if (_provider == AgentProvider.deepseek) ...[
+              const ThemePageSectionLabel('DeepSeek 官方账号'),
+              _buildDeepSeekAccountCard(context),
+            ],
             const ThemePageSectionLabel('任务与权限'),
             PluginSurfaceCard(
               padding: const EdgeInsets.all(14),
