@@ -994,7 +994,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
                       height: 4,
                       decoration: BoxDecoration(
                         color: scheme.outline,
-                        borderRadius: BorderRadius.circular(2),
+                        borderRadius: BorderRadius.circular(kCardRadius),
                       ),
                     ),
                   ),
@@ -1659,7 +1659,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
         decoration: BoxDecoration(
           color: gradient == null ? fill : null,
           gradient: gradient,
-          borderRadius: BorderRadius.circular(node.radius),
+          borderRadius: BorderRadius.circular(kCardRadius),
           border: Border.all(color: borderColor),
         ),
         child: _gapColumn([
@@ -1838,7 +1838,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
           ),
           decoration: BoxDecoration(
             color: fillTone.withValues(alpha: node.backgroundAlpha),
-            borderRadius: BorderRadius.circular(node.radius),
+            borderRadius: BorderRadius.circular(kCardRadius),
           ),
           child: Text(
             label,
@@ -1942,15 +1942,15 @@ class _DeclarativePageState extends State<DeclarativePage> {
               vertical: 6,
             ),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(node.searchRadius),
+              borderRadius: BorderRadius.circular(kCardRadius),
               borderSide: BorderSide(color: scheme.outline),
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(node.searchRadius),
+              borderRadius: BorderRadius.circular(kCardRadius),
               borderSide: BorderSide(color: scheme.outline),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(node.searchRadius),
+              borderRadius: BorderRadius.circular(kCardRadius),
               borderSide: BorderSide(color: scheme.primary),
             ),
           ),
@@ -2684,7 +2684,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
                           height: 13,
                           decoration: BoxDecoration(
                             color: scheme.primary,
-                            borderRadius: BorderRadius.circular(2),
+                            borderRadius: BorderRadius.circular(kCardRadius),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -2785,7 +2785,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
                           height: 8,
                           decoration: BoxDecoration(
                             color: scheme.onSurface.withValues(alpha: 0.08),
-                            borderRadius: BorderRadius.circular(4),
+                            borderRadius: BorderRadius.circular(kCardRadius),
                           ),
                         ),
                         FractionallySizedBox(
@@ -2802,7 +2802,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
                             height: 8,
                             decoration: BoxDecoration(
                               color: scheme.primary,
-                              borderRadius: BorderRadius.circular(4),
+                              borderRadius: BorderRadius.circular(kCardRadius),
                             ),
                           ),
                         ),
@@ -3490,7 +3490,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
           ? null
           : () => _dispatchAction(node.action);
       return InkWell(
-        borderRadius: BorderRadius.circular(node.radius),
+        borderRadius: BorderRadius.circular(kCardRadius),
         onTap: onTap,
         child: _gapColumn([
           for (final child in node.children) _build(child, row, dataMap),
@@ -4413,7 +4413,7 @@ class _V2FormSheetHostState extends State<_V2FormSheetHost> {
                             height: 4,
                             decoration: BoxDecoration(
                               color: scheme.outline,
-                              borderRadius: BorderRadius.circular(2),
+                              borderRadius: BorderRadius.circular(kCardRadius),
                             ),
                           ),
                         ),
@@ -4509,7 +4509,9 @@ class _V2FormSheetHostState extends State<_V2FormSheetHost> {
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 ClipRRect(
-                                  borderRadius: BorderRadius.circular(3),
+                                  borderRadius: BorderRadius.circular(
+                                    kCardRadius,
+                                  ),
                                   child: LinearProgressIndicator(
                                     value: progressValue,
                                     minHeight: 3,
@@ -5088,7 +5090,7 @@ class _V2InlineBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(kCardRadius),
         border: Border.all(color: color.withValues(alpha: 0.4)),
       ),
       child: Text(
@@ -5317,7 +5319,7 @@ class _V2CollectionGroupHeader extends StatelessWidget {
             height: 12,
             decoration: BoxDecoration(
               color: scheme.primary,
-              borderRadius: BorderRadius.circular(2),
+              borderRadius: BorderRadius.circular(kCardRadius),
             ),
           ),
           const SizedBox(width: 8),

@@ -81,7 +81,7 @@ void main() {
         .decoration!;
     expect(
       (decoration.enabledBorder as OutlineInputBorder).borderRadius,
-      BorderRadius.circular(10),
+      BorderRadius.circular(20),
     );
   });
 
@@ -127,7 +127,7 @@ void main() {
     ]) {
       expect(
         (border as OutlineInputBorder).borderRadius,
-        BorderRadius.circular(9),
+        BorderRadius.circular(20),
       );
     }
 

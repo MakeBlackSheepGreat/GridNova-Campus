@@ -114,6 +114,6 @@
 - `ai_chat_page.dart` 的 DeepSeek 密钥面板在本轮改造中被整文件回写截断，已按未跟踪的 `deepseek_account_auth.dart` 与既有测试契约重建（登录/退出/等待浏览器授权），功能与测试均绿，但视觉细节建议归属方对照复核。
 - `SettingsSliderRow` 仍未抽公共：动效/玻璃/手势/通知四页各有一份零样式薄封装，全部委托 `SettingsTile`。
 - `PluginSurfaceCard` 与 `ThemePageCard` 仍是两个类（前者用于插件内容卡，含无 `AppState` 降级分支），圆角与裁剪已一致但未合并。
-- 声明式引擎中插件声明的 `node.radius` / `searchRadius` 未收敛到 G20（属插件视觉契约）。
+- 声明式引擎中插件声明的 `node.radius` / `searchRadius` / `tag.radius` 已统一抹平为宿主 G20：协议仍照原样解析与校验，渲染不再按声明值绘制。该行为已在 `docs/PLUGIN_SDK.md`「圆角统一为宿主 G20」一节登记，属有意变更（第三方插件若依赖特定非 20 圆角做视觉区分，该差异会被抹平）。
 - 课程色块上的固定明暗色对（`timetable_widgets.dart`）刻意保留，用于保证压在课程色上的日程块对比度。
 

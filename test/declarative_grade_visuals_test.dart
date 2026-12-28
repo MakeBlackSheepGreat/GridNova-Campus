@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gridnova_campus/plugins/runtime/declarative_page.dart';
 import 'package:gridnova_campus/plugins/runtime/declarative_views.dart';
 import 'package:gridnova_campus/plugins/runtime/plugin_manifest.dart';
+import 'package:gridnova_campus/ui/widgets/theme_page_kit.dart';
 
 Map<String, Object?> _pageDoc(
   Map<String, Object?> root, {
@@ -196,7 +197,8 @@ void main() {
       const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
     );
     final tagDecoration = tagContainer.decoration! as BoxDecoration;
-    expect(tagDecoration.borderRadius, BorderRadius.circular(3));
+    // 全站圆角统一 G20（含 tag/徽标等小元素）。
+    expect(tagDecoration.borderRadius, BorderRadius.circular(kCardRadius));
 
     expect(find.text('排序：默认顺序'), findsOneWidget);
     final popupButton = tester.widget<PopupMenuButton<int>>(
@@ -362,7 +364,7 @@ void main() {
           .first,
     );
     final tagBox = tagContainer.decoration! as BoxDecoration;
-    expect(tagBox.borderRadius, BorderRadius.circular(4));
+    expect(tagBox.borderRadius, BorderRadius.circular(kCardRadius));
     expect(tagBox.color?.a, closeTo(0.12, 0.001));
     expect(
       tagContainer.padding,

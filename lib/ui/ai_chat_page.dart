@@ -1115,23 +1115,7 @@ class _AiChatPageState extends State<AiChatPage> {
           elevation: 0,
           scrolledUnderElevation: 0,
           actions: [
-            Tooltip(
-              message: '选择模型：${_model.label}',
-              child: TextButton.icon(
-                onPressed: _busy ? null : _openModelSheet,
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  minimumSize: const Size(0, 40),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                icon: const Icon(Icons.auto_awesome_rounded, size: 15),
-                label: Text(
-                  _shortModelLabel,
-                  style: const TextStyle(fontSize: 12),
-                ),
-              ),
-            ),
+            // 模型选择移到输入框上方的控件行，顶栏右侧只留「新对话 / 设置」。
             IconButton(
               tooltip: '新对话',
               visualDensity: VisualDensity.compact,
@@ -1718,6 +1702,15 @@ class _AiChatPageState extends State<AiChatPage> {
               spacing: 8,
               runSpacing: 6,
               children: [
+                Tooltip(
+                  message: '选择模型：${_model.label}',
+                  child: _ToneChip(
+                    label: _shortModelLabel,
+                    icon: Icons.auto_awesome_rounded,
+                    selected: false,
+                    onTap: _busy ? null : _openModelSheet,
+                  ),
+                ),
                 _ToneChip(
                   label: '深度思考',
                   icon: Icons.lightbulb_outline_rounded,
