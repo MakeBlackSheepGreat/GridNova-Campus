@@ -21,6 +21,7 @@ import '../plugins/runtime/plugin_consent.dart';
 import '../plugins/runtime/plugin_data_snapshot.dart';
 import '../plugins/contracts/plugin_manifest.dart';
 import '../plugins/runtime/plugin_storage.dart';
+import '../school/school_profile.dart';
 import '../sync/sync_changes.dart';
 import 'state/app_state.dart';
 import 'plugin_manager_page.dart';
@@ -76,6 +77,10 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
   bool _loading = true;
   bool _busy = false;
   String? _error;
+
+  /// 页面 onLoad 流程失败的可读原因。首屏没有别的东西可看，失败只沉到
+  /// snackbar 等于静默：集合停在空态、用户只会以为「数据没了」。
+  String? _onLoadError;
   PageDefinition? _page;
   PageDefinition? _rootPage;
   final List<PageDefinition> _history = <PageDefinition>[];
@@ -153,7 +158,11 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         if (plugin.manifest.permissions.any(
           (p) => p.capability == PluginCapability.dataRead,
         ))
-          ...buildPluginDataSnapshot(appState, pluginId: plugin.manifest.id),
+          ...buildPluginDataSnapshot(
+            appState,
+            pluginId: plugin.manifest.id,
+            schoolProfileOverride: _manifestSchoolProfile(plugin),
+          ),
         // 多学校安装时按 pluginId 绑定档案；缺省才回落到唯一档案。
         ...<String, Object?>{},
         'syncBusy': false,
@@ -173,6 +182,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         _data = baseData;
         _authorized = authorized;
         _loading = false;
+        _onLoadError = null;
       });
       unawaited(_restorePersistedSourceResults(plugin, appState.dataDir));
     } catch (_) {
@@ -185,11 +195,65 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     }
   }
 
+  /// 当前安装清单自带的学校档案（`school.profile` 贡献）。
+  ///
+  /// 注册表由插件商店异步重建，装完/启用后到刷新落地之间有窗口；这里把清单
+  /// 档案直接交给快照构建，避免那个窗口里渲染出空校历（「装完必须重启」）。
+  SchoolProfile? _manifestSchoolProfile(ExternalPlugin plugin) {
+    for (final contribution in plugin.manifest.contributes) {
+      final profile = contribution.schoolProfile;
+      if (contribution.slot == 'school.profile' && profile != null) {
+        return profile;
+      }
+    }
+    return null;
+  }
+
+  /// onLoad 流程失败上报：常驻横幅 + 重试入口，直到下一次 onLoad 成功。
+  void _reportOnLoadFailure(String reason) {
+    if (!mounted) return;
+    final message = '页面数据加载失败：$reason';
+    setState(() => _onLoadError = message);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    messenger
+      ..removeCurrentSnackBar()
+      ..showMaterialBanner(
+        MaterialBanner(
+          content: Text(message),
+          leading: const Icon(Icons.error_outline_rounded, size: 20),
+          actions: <Widget>[
+            TextButton(onPressed: _retryOnLoad, child: const Text('重试')),
+          ],
+        ),
+      );
+  }
+
+  /// 重试当前页声明的 onLoad；页面本身没有 onLoad 时回落到重新加载插件页面。
+  void _retryOnLoad() {
+    final page = _page;
+    ScaffoldMessenger.maybeOf(context)?.hideCurrentMaterialBanner();
+    final action = page?.onLoad;
+    if (action == null || action.isEmpty) {
+      _retryLoad();
+      return;
+    }
+    unawaited(_runAction(action, DeclarativeActionSource.onLoad));
+  }
+
+  void _clearOnLoadFailure() {
+    if (_onLoadError == null) return;
+    ScaffoldMessenger.maybeOf(context)?.hideCurrentMaterialBanner();
+    if (mounted) setState(() => _onLoadError = null);
+  }
+
   /// 加载失败后的可重试入口：回到加载态重新解析插件页面。
   void _retryLoad() {
+    ScaffoldMessenger.maybeOf(context)?.hideCurrentMaterialBanner();
     setState(() {
       _loading = true;
       _error = null;
+      _onLoadError = null;
     });
     _load();
   }
@@ -415,7 +479,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     required PageDefinition page,
     required String action,
     required DeclarativeActionSource source,
-    Map<String, Object>? outputs,
+    Map<String, Object?>? outputs,
   }) {
     final nextAction = outputs == null
         ? null
@@ -554,8 +618,13 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     }
     final flowId = flowIdOverride ?? page.actions[action];
     if (flowId == null) {
-      _showMessage('该按钮尚未绑定插件动作');
-      outcome?.summary = '该按钮尚未绑定插件动作';
+      const message = '该按钮尚未绑定插件动作';
+      if (source == DeclarativeActionSource.onLoad) {
+        _reportOnLoadFailure(message);
+      } else {
+        _showMessage(message);
+      }
+      outcome?.summary = message;
       return false;
     }
     final appState = context.read<AppState>();
@@ -591,7 +660,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
                 })())
           : (widget.transportOverride ?? appState.pluginSessionTransport);
       final storage = _resolveStorage(dataDir);
-      Future<Map<String, Object>> runOnce(Set<String> attemptedOrigins) {
+      Future<Map<String, Object?>> runOnce(Set<String> attemptedOrigins) {
         final trackedTransport = _TlsOriginTrackingTransport(
           transport,
           attemptedOrigins,
@@ -618,7 +687,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         );
       }
 
-      Map<String, Object> outputs;
+      Map<String, Object?> outputs;
       final firstAttemptOrigins = <String>{};
       try {
         outputs = await runOnce(firstAttemptOrigins);
@@ -814,7 +883,11 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       }
       if (!mounted) return false;
       final refreshed = hasDataRead
-          ? buildPluginDataSnapshot(appState, pluginId: plugin.manifest.id)
+          ? buildPluginDataSnapshot(
+              appState,
+              pluginId: plugin.manifest.id,
+              schoolProfileOverride: _manifestSchoolProfile(plugin),
+            )
           : const <String, Object?>{};
       final hostAfter = appState.pluginHostContext(plugin.manifest.id);
       final safeOutputs = onLoadRefresh
@@ -845,6 +918,9 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
               };
       });
       succeeded = isWriteback ? writebackCommitted : true;
+      if (succeeded && source == DeclarativeActionSource.onLoad) {
+        _clearOnLoadFailure();
+      }
       if (outcome != null) {
         final outputSummaryRaw = outputs['syncSummary'];
         final outputSummary = outputSummaryRaw is String
@@ -901,7 +977,11 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         _showMessage(_successMessage(action, outputs));
       }
     } catch (error) {
-      if (mounted && !fromSourceSync && !onLoadRefresh) {
+      if (source == DeclarativeActionSource.onLoad) {
+        // onLoad 失败必须留在页面上：首屏只有空集合，snackbar 一闪就没了，
+        // 用户看到的是「数据凭空消失」。
+        _reportOnLoadFailure(_friendly(error));
+      } else if (mounted && !fromSourceSync && !onLoadRefresh) {
         final message = _friendly(error);
         // 流程异常时没有任何输出可合并，面板上的错误变量只能由宿主写回；
         // 不写回的话 errorTextField 永远渲染不出失败原因。

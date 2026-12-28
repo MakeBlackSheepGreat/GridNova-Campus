@@ -134,7 +134,7 @@ void main() {
     expect(out['trialRequired'], '85.0');
     expect(out['trialReachable'], '可达');
 
-    Future<Map<String, Object>> run(
+    Future<Map<String, Object?>> run(
       Map<String, String> input, {
       double gpa = 0,
       double credits = 0,

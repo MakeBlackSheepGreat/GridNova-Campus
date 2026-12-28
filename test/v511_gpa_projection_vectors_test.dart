@@ -116,7 +116,7 @@ ExternalPlugin _buildPlugin() {
   );
 }
 
-Future<Map<String, Object>> _runTrial(
+Future<Map<String, Object?>> _runTrial(
   ExternalPlugin plugin, {
   required double currentGpa,
   required double currentCredits,

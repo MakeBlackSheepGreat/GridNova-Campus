@@ -191,7 +191,7 @@ final Uint8List _syntheticPlanPdf = buildSyntheticPdf([
   ['Course C02 Physics 3.5'],
 ]);
 
-Future<Map<String, Object>> _run(
+Future<Map<String, Object?>> _run(
   _PlanTransport transport, {
   String flowId = 'loadPlanPdf',
 }) async {

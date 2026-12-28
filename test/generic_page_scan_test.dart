@@ -24,7 +24,7 @@ DeclarativeFlow _flow(
   },
 }, 'main');
 
-Future<({Map<String, Object> outputs, HostBroker broker})> _run(
+Future<({Map<String, Object?> outputs, HostBroker broker})> _run(
   List<Map<String, Object?>> steps, {
   Map<String, Object?> vars = const {},
 }) async {

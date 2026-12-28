@@ -36,7 +36,7 @@ DeclarativeFlow _flow(
 
 HostBroker _broker() => HostBroker(transport: _NoTransport(), grants: const {});
 
-Future<({Map<String, Object> outputs, HostBroker broker})> _run(
+Future<({Map<String, Object?> outputs, HostBroker broker})> _run(
   List<Map<String, Object?>> steps,
 ) async {
   final broker = _broker();

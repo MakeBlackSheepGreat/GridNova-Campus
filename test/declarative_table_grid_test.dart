@@ -14,7 +14,7 @@ class _FnTransport implements NetworkTransport {
   Future<TransportResponse> send(TransportRequest request) => handler(request);
 }
 
-Future<Map<String, Object>> _run(
+Future<Map<String, Object?>> _run(
   List<Map<String, Object?>> steps, {
   Map<String, Object?> initialVars = const {},
 }) async {

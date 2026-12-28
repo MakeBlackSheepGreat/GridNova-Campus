@@ -156,7 +156,10 @@ class _TextSectionsStep extends _FlowStep {
 
 class FlowResult {
   const FlowResult({required this.outputs});
-  final Map<String, Object> outputs;
+
+  /// 值允许为 null：`credit_summary` 在无培养方案要求时故意输出 null（ratio /
+  /// missingCredits），语义是「没有这个值」而不是「流程写错」。
+  final Map<String, Object?> outputs;
 }
 
 /// 宿主观察流程步骤进度；只暴露步骤位置与插件声明的步骤 id。
@@ -223,7 +226,7 @@ class DeclarativeFlow {
     FlowStepObserver? onStep,
   }) async {
     final vars = <String, Object?>{...?initialVars};
-    final outputs = <String, Object>{};
+    final outputs = <String, Object?>{};
     var requests = 0;
     var pdfTexts = 0;
     Future<TransportResponse> sendRequest({
@@ -1576,13 +1579,16 @@ class DeclarativeFlow {
           'source': sourceIndex,
         });
       } else if (step is _EmitStep) {
-        if (!vars.containsKey(step.input) || vars[step.input] == null) {
+        // 变量**存在但值为 null** 是合法输出（例如无培养方案要求时 `creditRatio`
+        // 就是 null）；只有变量根本不存在才算流程写错。此前把 null 也当缺失，
+        // 会让 `credit_summary` 产出的 null 在随后的 `emit` 处炸掉整条 flow。
+        if (!vars.containsKey(step.input)) {
           throw const PluginFailure('FLOW_VARIABLE_MISSING', 'emit 输入变量不存在');
         }
         if (outputs.containsKey(step.saveAs)) {
           throw const PluginFailure('FLOW_INVALID', '输出名称重复');
         }
-        outputs[step.saveAs] = vars[step.input]!;
+        outputs[step.saveAs] = vars[step.input];
         broker.record('emit', {'step': step.id, 'name': step.saveAs});
       } else if (step is _AssertStep) {
         if (!vars.containsKey(step.input)) {

@@ -917,6 +917,13 @@ dart run tool/plugin_sdk.dart help
 - **既有搜索能力保持不变**：`searchHint` 提供提示文案，前缀为搜索图标，输入非空时后缀显示「清空搜索」按钮；清空后同步重置本地查询与 `searchVar` 覆盖值，并按既有 `searchAction`/`debounceMs` 规则触发动作。搜索与 `filters`/`sorts` 控件相互独立，1.7.0 列表与排序参数不受影响。
 - **回归**：`test/declarative_collection_search_test.dart` 覆盖默认值兼容、34 高/9 圆角解析与渲染、hint/前缀图标/后缀清除交互及越界拒绝。
 
+### 2026-12-29 宿主 1.33.0 追加（流程输出可为 null、onLoad 失败可见）
+
+| 变更 | 说明 |
+| --- | --- |
+| `emit` 允许输出 `null` | 变量**存在但值为 null** 不再报 `FLOW_VARIABLE_MISSING`（只有变量不存在才算写错）。`credit_summary` 在无培养方案要求时输出的 `ratio`/`missingCredits` 就是 null，此前会炸掉整条 flow |
+| onLoad 失败可见 | 声明式页面 onLoad 流程失败时，宿主显示常驻横幅「页面数据加载失败：<错误码>」+ 重试，不再是空列表 + 一闪而过的提示 |
+| 快照档案兜底 | `schoolCalendar`/`schoolHolidays` 解析顺序：注册表按 pluginId → 已安装清单里的 profile → 唯一档案；多学校安装时仍不猜 |
 ### 2026-12-29 宿主 1.33.0（条件执行与图标补齐）
 
 全部可选、默认行为不变；依赖它们的插件 `hostRange` 下限写 `>=1.33.0`。

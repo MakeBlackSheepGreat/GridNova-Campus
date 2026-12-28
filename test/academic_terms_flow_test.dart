@@ -43,7 +43,7 @@ DeclarativeFlow _flow(
   },
 }, 'main');
 
-Future<Map<String, Object>> _run(
+Future<Map<String, Object?>> _run(
   List<Map<String, Object?>> steps, {
   Map<String, Object?> vars = const {},
   NetworkTransport? transport,

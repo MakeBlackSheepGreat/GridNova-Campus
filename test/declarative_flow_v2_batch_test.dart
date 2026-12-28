@@ -17,7 +17,7 @@ class _FnTransport implements NetworkTransport {
   }
 }
 
-Future<({Map<String, Object> data, HostBroker broker})> _run(
+Future<({Map<String, Object?> data, HostBroker broker})> _run(
   List<Map<String, Object?>> steps, {
   Map<String, Object?> initialVars = const {},
   _FnTransport? transport,

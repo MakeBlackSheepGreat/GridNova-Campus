@@ -72,7 +72,7 @@ ExternalPlugin _plugin(Map<String, Object?> extra) => ExternalPlugin.fromJson(
   }),
 );
 
-Future<({Map<String, Object> out, _RecordingTransport transport})> _run(
+Future<({Map<String, Object?> out, _RecordingTransport transport})> _run(
   Map<String, Object?> extra,
 ) async {
   final plugin = _plugin(extra);

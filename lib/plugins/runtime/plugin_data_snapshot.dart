@@ -10,9 +10,16 @@ import 'row_metrics.dart';
 
 /// [pluginId] 用于把快照绑定到该插件自己贡献的学校档案；缺省时只在安装里
 /// 恰好只有一份档案的情况下回落到它（多档案不猜测）。
+///
+/// [schoolProfileOverride] 是调用方交进来的「该插件自己的档案」，通常直接取自
+/// 已安装清单的 `school.profile` 贡献。注册表是异步重建的：装完或启用后到
+/// `refreshSchoolProfiles` 落地之间存在窗口，插件页在这段时间里渲染只能拿到
+/// 空校历，表现成「装完必须重启才生效」。清单档案本身只属于这个插件，用它兜底
+/// 不是猜测别学校，所以优先级排在「注册表单档案」回落之前。
 Map<String, Object?> buildPluginDataSnapshot(
   AppState state, {
   String? pluginId,
+  SchoolProfile? schoolProfileOverride,
 }) {
   final legacy = LegacyVaultView.fromDocument(state.repository?.document);
   final grades = state.gradesFor(null);
@@ -34,7 +41,12 @@ Map<String, Object?> buildPluginDataSnapshot(
   final planCourseRows = planCourseRowsFrom(legacy);
   final plan = legacy.plan;
   final gradeRows = [for (final g in grades) _grade(g)];
-  final schoolProfile = _resolveSchoolProfile(pluginId);
+  final schoolProfile = _resolveSchoolProfile(
+    pluginId,
+    override: schoolProfileOverride,
+  );
+  final schoolCalendar = schoolCalendarRows(schoolProfile);
+  final schoolHolidays = schoolHolidayRows(schoolProfile);
   // 必修绩点与分布都复用算子层同一套公式：必修绩点走 grade_stats 口径
   // （courseType + nature 含「必修」、学分 > 0、有效绩点 > 0），分布越界
   // 分数归入非数值，避免快照里出现第二份易漂移的实现。
@@ -126,8 +138,14 @@ Map<String, Object?> buildPluginDataSnapshot(
     // holidayMarks86）表达这两类数据，档案里已经有结构化声明却读不到。
     // 两个字段都是列表，可直接作为 semester_overview.builtin 与
     // holiday_overview.holidays 的变量名使用（与插件原来的 set 步骤同形）。
-    'schoolCalendar': schoolCalendarRows(schoolProfile),
-    'schoolHolidays': schoolHolidayRows(schoolProfile),
+    'schoolCalendar': schoolCalendar,
+    'schoolHolidays': schoolHolidays,
+    // 0.1.98 的 refreshCalendar 仍保留一条 `emit holidays`：这条 emit 的输入在
+    // 0.1.97 由 `hset` 步骤预置，换成快照变量后没有人再产出它，整条流程在 emit
+    // 处抛 FLOW_VARIABLE_MISSING，页面只剩空集合（学期日期、月历「休」角标全空）。
+    // 行结构与 0.1.97 的 hset 值同形（name/start/end 之上多出 tone/days），该变量
+    // 只随 emit 写回页面数据、不参与任何渲染。
+    'holidays': schoolHolidays,
     // 旧版保险库字段的只读兼容投影：只含脱敏元数据与中性课程字段，
     // 不含 Cookie、原始手机号、学号与姓名；插件可据此展示或自行采用。
     if (!legacy.isEmpty) 'legacy': legacy.toJson(),
@@ -417,12 +435,18 @@ List<Map<String, Object?>> schoolHolidayRows(SchoolProfile? profile) {
   return rows;
 }
 
-SchoolProfile? _resolveSchoolProfile(String? pluginId) {
+SchoolProfile? _resolveSchoolProfile(
+  String? pluginId, {
+  SchoolProfile? override,
+}) {
   final registry = SchoolProfileRegistry.instance;
   if (pluginId != null) {
     final scoped = registry.forPlugin(pluginId);
     if (scoped != null) return scoped;
   }
+  // 注册表还没刷新到这一版安装（刚装完、刚启用、回滚后）时，用调用方交进来的
+  // 清单档案兜底：它只属于正在渲染的这个插件，比「唯一档案」回落更准确。
+  if (override != null) return override;
   // 单档案安装是最常见形态；多档案时不做猜测，宁可给空列表也不给错学校的校历。
   final all = registry.all;
   return all.length == 1 ? all.first : null;

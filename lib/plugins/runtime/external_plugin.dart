@@ -128,7 +128,7 @@ class ExternalPlugin {
   }
 
   /// v2 页面动作：执行指定只读 flow 并返回输出，由宿主合并到当前页面数据，不直接写保险库。
-  Future<Map<String, Object>> runFlow(
+  Future<Map<String, Object?>> runFlow(
     String flowId, {
     required HostBroker broker,
     required PromptHandler prompts,

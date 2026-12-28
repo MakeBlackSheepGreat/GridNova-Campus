@@ -106,7 +106,7 @@ Future<AppState> _stateWithGrades(List<GradeRecord> grades) async {
 
 final _pluginUnderTest = _plugin();
 
-Future<Map<String, Object>> _runTrial({
+Future<Map<String, Object?>> _runTrial({
   required Object? currentGpa,
   required Object? currentCredits,
   required String targetGpa,

@@ -57,7 +57,7 @@ class _VerifySessionBridge implements HostSessionBridge {
   }
 }
 
-Future<Map<String, Object>> _run(
+Future<Map<String, Object?>> _run(
   List<Map<String, Object?>> steps, {
   Map<String, Object?> initialVars = const {},
   List<Map<String, Object?>> permissions = const [],

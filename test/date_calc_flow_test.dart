@@ -18,7 +18,7 @@ DeclarativeFlow _flow(List<Map<String, Object?>> steps) =>
       },
     }, 'main');
 
-Future<Map<String, Object>> _run(
+Future<Map<String, Object?>> _run(
   List<Map<String, Object?>> steps, {
   Map<String, Object?> vars = const {},
 }) => _flow(steps)
