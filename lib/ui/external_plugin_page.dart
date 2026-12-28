@@ -839,9 +839,26 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
           outputs: outputs,
         );
       }
+      if (succeeded &&
+          !fromSourceSync &&
+          !onLoadRefresh &&
+          source == DeclarativeActionSource.user) {
+        // 成功侧此前完全静默：面板动作常带 closeOnSuccess，面板一关就再没有任何
+        // 结果可见。文案优先取制品声明的信息变量，宿主不写业务中文。
+        _showMessage(_successMessage(action, outputs));
+      }
     } catch (error) {
       if (mounted && !fromSourceSync && !onLoadRefresh) {
-        _showMessage(_friendly(error));
+        final message = _friendly(error);
+        // 流程异常时没有任何输出可合并，面板上的错误变量只能由宿主写回；
+        // 不写回的话 errorTextField 永远渲染不出失败原因。
+        final errorField = _sheetFeedbackFor(action)?.errorField;
+        if (errorField != null) {
+          setState(() {
+            _data = {..._data, errorField: message};
+          });
+        }
+        _showMessage(message);
       }
       outcome
         ?..ok = false
@@ -1337,6 +1354,73 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     'syncResultNeedsLogin': _isLoginError(error),
     'syncResultOffline': _isOfflineError(error),
   };
+
+  /// 页面内表单面板（formSheet）声明的反馈变量。
+  ///
+  /// 制品把用户可见的成功/失败文案声明成页面变量（如 `infoTextField: smsInfo`、
+  /// `errorTextField: smsError`），面板自己只负责渲染；流程异常时没有任何输出可
+  /// 合并，必须由宿主把文案写回这些变量，否则面板上的错误行永远是空的。
+  ({String? infoField, String? errorField})? _sheetFeedbackFor(String action) {
+    final page = _page;
+    if (page == null) return null;
+    for (final sheet in _formSheetsFor(page.root, action)) {
+      return (infoField: sheet.infoTextField, errorField: sheet.errorTextField);
+    }
+    return null;
+  }
+
+  /// 深度优先找出声明了该动作的表单面板，取第一份命中的声明。
+  Iterable<V2FormSheetSpec> _formSheetsFor(ViewNode root, String action) sync* {
+    final pending = <ViewNode>[root];
+    while (pending.isNotEmpty) {
+      final node = pending.removeLast();
+      if (node is V2FormSheetSpec &&
+          node.actions.any((entry) => entry.action == action)) {
+        yield node;
+      }
+      pending.addAll(_containedNodes(node));
+    }
+  }
+
+  /// `ViewNode` 是 sealed 类型，容器节点各自持有子节点；新增容器节点类型时需要
+  /// 在这里补一条，否则嵌在该容器里的面板会被漏掉。
+  List<ViewNode> _containedNodes(ViewNode node) => switch (node) {
+    V2ColumnSpec(:final children) => children,
+    V2RowSpec(:final children) => children,
+    V2PanelSpec(:final children) => children,
+    V2PaddingSpec(:final children) => children,
+    V2DialogSpec(:final children) => children,
+    V2SheetSpec(:final children) => children,
+    V2TapSpec(:final children) => children,
+    V2WrapSpec(:final children) => children,
+    V2WhenSpec(:final children) => children,
+    V2CollapsibleSpec(:final children, :final trailing) => [
+      ...children,
+      ...trailing,
+    ],
+    V2CollectionSpec(:final header, :final searchTrailing, :final item) => [
+      ...header,
+      ...searchTrailing,
+      item,
+    ],
+    V2GroupedCollectionSpec(:final item) => [item],
+    _ => const <ViewNode>[],
+  };
+
+  /// 成功提示文案：优先用制品声明的信息变量（流程已 emit 进页面数据），其次流程
+  /// 输出里的摘要字段，最后退回通用文案，避免把业务中文硬编码在宿主里。
+  String _successMessage(String action, Map<String, Object?> outputs) {
+    final infoField = _sheetFeedbackFor(action)?.infoField;
+    if (infoField != null) {
+      final value = _data[infoField];
+      if (value is String && value.trim().isNotEmpty) return value.trim();
+    }
+    for (final key in const ['syncSummary', 'message', 'summary']) {
+      final value = outputs[key];
+      if (value is String && value.trim().isNotEmpty) return value.trim();
+    }
+    return '操作已完成';
+  }
 
   bool _isLoginError(Object error) {
     if (error is! PluginFailure || error.code != 'FLOW_HTTP_STATUS') {

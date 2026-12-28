@@ -208,7 +208,9 @@ class _PluginCaptchaDialogState extends State<PluginCaptchaDialog> {
   }
 
   void _submit() {
-    final text = _controller.text.trim();
+    // 键盘上的 TextCapitalization.characters 只是输入法提示，不会改写实际值；
+    // 图形验证码本身不区分大小写，统一在提交前归一化成大写，避免小写输入被判错。
+    final text = _controller.text.trim().toUpperCase();
     if (text.isEmpty) return;
     Navigator.of(context).pop(text);
   }

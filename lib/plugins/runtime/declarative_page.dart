@@ -270,7 +270,14 @@ class _DeclarativePageState extends State<DeclarativePage> {
           listPadding?.right ?? kPagePadding,
           bottomPadding,
         ),
-        child: _build(extracted.bodyRoot, null),
+        // 限宽放在滚动体内部而不是外层：外层加 padding 会在手机上多挤一道，
+        // 内层只在大屏才起作用——可用宽度小于 760 时 ConstrainedBox 不生效，
+        // 窄屏布局与底栏避让（bottomPadding）完全不变。
+        child: ContentClamp(
+          maxWidth: kDeclarativeContentMaxWidth,
+          padding: EdgeInsets.zero,
+          child: _build(extracted.bodyRoot, null),
+        ),
       );
       body = pullEnabled
           ? RefreshIndicator(
@@ -1632,10 +1639,11 @@ class _DeclarativePageState extends State<DeclarativePage> {
           scheme.surfaceContainerHighest.withValues(alpha: dark ? 0.75 : 0.65),
           scheme.outline.withValues(alpha: 0.25),
         ),
-        _ => (
-          scheme.surfaceContainerLowest.withValues(alpha: dark ? 0.82 : 0.92),
-          scheme.outline.withValues(alpha: 0.22),
-        ),
+        // 基准口径：`surface`（默认 tone）用不透明的 `surfaceContainer`，
+        // 与基准版本一致；旧实现落成 surfaceContainerLowest + 0.92 alpha，
+        // 半透明底叠在渐变背景上会发灰、和基准差一档。
+        // `card` 仍走上面的 onSurface 8% 混合，不改，避免影响其它插件。
+        _ => (scheme.surfaceContainer, scheme.outline.withValues(alpha: 0.22)),
       };
       final gradient = node.gradient
           ? LinearGradient(
@@ -1666,7 +1674,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
         decoration: BoxDecoration(
           color: gradient == null ? fill : null,
           gradient: gradient,
-          borderRadius: BorderRadius.circular(kCardRadius),
+          borderRadius: BorderRadius.circular(_v2DeclaredRadius(node.radius)),
           border: Border.all(color: borderColor),
         ),
         child: _gapColumn([
@@ -1949,15 +1957,21 @@ class _DeclarativePageState extends State<DeclarativePage> {
               vertical: 6,
             ),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(kCardRadius),
+              borderRadius: BorderRadius.circular(
+                _v2DeclaredRadius(node.searchRadius),
+              ),
               borderSide: BorderSide(color: scheme.outline),
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(kCardRadius),
+              borderRadius: BorderRadius.circular(
+                _v2DeclaredRadius(node.searchRadius),
+              ),
               borderSide: BorderSide(color: scheme.outline),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(kCardRadius),
+              borderRadius: BorderRadius.circular(
+                _v2DeclaredRadius(node.searchRadius),
+              ),
               borderSide: BorderSide(color: scheme.primary),
             ),
           ),
@@ -3683,6 +3697,25 @@ const Set<String> _v2ValidTones = {
   'muted',
 };
 
+/// 声明式页滚动内容的最大行宽。
+///
+/// 手机竖屏可用宽度都小于它，限宽不生效；平板/桌面下把行宽收在
+/// 760 以内，避免一行文字横跨整屏。与 `ContentClamp` 的自动断点值
+/// 分开写死，是为了让插件页在任意断点下都有同一行宽，不随断点跳变。
+const double kDeclarativeContentMaxWidth = 760;
+
+/// 插件声明的圆角值在渲染期的落地规则：**上限 G20、下限 0**。
+///
+/// 声明值（`panel.radius`、`collection.searchRadius`）按原值生效，
+/// 但用 `min(声明值, kCardRadius)` 钳住上限，不突破全站 G20；
+/// 未声明（null）时回落 `kCardRadius`，旧插件不写该字段仍是 G20。
+/// 声明 0 是合法的直角请求，负值按解析期已拒绝，这里再兜一次底。
+double _v2DeclaredRadius(double? declared) {
+  if (declared == null) return kCardRadius;
+  if (declared <= 0) return 0;
+  return declared > kCardRadius ? kCardRadius : declared;
+}
+
 Color _v2HeroOn(ColorScheme scheme, double alpha) {
   return Color.alphaBlend(
     scheme.onPrimaryContainer.withValues(alpha: alpha),
@@ -5100,7 +5133,7 @@ class _V2InlineBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(kCardRadius),
+        borderRadius: BorderRadius.circular(kBadgeRadius),
         border: Border.all(color: color.withValues(alpha: 0.4)),
       ),
       child: Text(

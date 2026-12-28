@@ -38,7 +38,7 @@ class V2PanelSpec extends ViewNode {
     this.gradient = false,
     this.padding = 16,
     this.paddingLeft,
-    this.radius = 20,
+    this.radius,
     this.gap = 12,
   });
   final List<ViewNode> children;
@@ -48,7 +48,13 @@ class V2PanelSpec extends ViewNode {
   final bool gradient;
   final double padding;
   final double? paddingLeft;
-  final double radius;
+
+  /// 插件声明的圆角；null 表示未声明，渲染期回落宿主 G20。
+  ///
+  /// 解析期只校验 0..32 的范围（越界拒绝），真正的「上限 G20」钳制
+  /// 放在渲染期做，这样 22/30 这类声明能被接受并收敛到 20，而不是
+  /// 让插件整页解析失败。
+  final double? radius;
   final double gap;
 }
 
@@ -1024,7 +1030,7 @@ ViewNode _parseV2Node(
                 max: 32,
               ),
         radius: node['radius'] == null
-            ? 20
+            ? null
             : _number(node['radius'], '$path.radius', min: 0, max: 32),
         gap: node['gap'] == null
             ? 12
@@ -3117,12 +3123,12 @@ ViewNode _parseV2Node(
                 max: 80,
               ),
         searchRadius: node['searchRadius'] == null
-            ? 10
+            ? null
             : _number(
                 node['searchRadius'],
                 '$path.searchRadius',
                 min: 0,
-                max: 24,
+                max: 32,
               ),
         searchTrailing: node['searchTrailing'] == null
             ? const <ViewNode>[]
@@ -3275,7 +3281,7 @@ class V2CollectionSpec extends ViewNode {
     this.sortMenuIcon = 'sort',
     this.sortItemHeight,
     this.searchHeight = 38,
-    this.searchRadius = 10,
+    this.searchRadius,
     this.searchTrailing = const [],
     this.hideSortMenu = false,
     this.emptyVariants = const [],
@@ -3316,7 +3322,12 @@ class V2CollectionSpec extends ViewNode {
   final String sortMenuIcon;
   final double? sortItemHeight;
   final double searchHeight;
-  final double searchRadius;
+
+  /// 搜索框圆角；null 表示未声明，渲染期回落宿主 G20。
+  ///
+  /// 与 `panel.radius` 同一口径：解析期校验 0..32，渲染期再按
+  /// 「上限 G20、下限 0」钳制，声明 22/30 收敛到 20 而不是解析失败。
+  final double? searchRadius;
   final List<ViewNode> searchTrailing;
   final bool hideSortMenu;
   final List<V2EmptyVariant> emptyVariants;

@@ -109,7 +109,7 @@ void main() {
     await _cancel(tester, result);
   });
 
-  testWidgets('输入仅保留字母数字、最多 8 位，回车提交 trim 后文本', (tester) async {
+  testWidgets('输入仅保留字母数字、最多 8 位，回车提交 trim 并转大写后的文本', (tester) async {
     final result = await _openDialog(tester, _challenge());
     final field = find.byType(TextField);
     final textField = tester.widget<TextField>(field);
@@ -132,11 +132,11 @@ void main() {
 
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    expect(await result, 'a1b2c3d4');
+    expect(await result, 'A1B2C3D4');
     expect(find.text('需要验证码'), findsNothing);
   });
 
-  testWidgets('空白输入不提交，确定返回 trim 后文本，按钮文案为确定', (tester) async {
+  testWidgets('空白输入不提交，确定返回 trim 并转大写后的文本，按钮文案为确定', (tester) async {
     final result = await _openDialog(tester, _challenge());
     var completed = false;
     result.then((_) => completed = true);
@@ -159,7 +159,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Ab12');
     await tester.tap(find.text('确定'));
     await tester.pumpAndSettle();
-    expect(await result, 'Ab12');
+    expect(await result, 'AB12');
   });
 
   testWidgets('取消不提交，已有输入也返回 null', (tester) async {

@@ -42,6 +42,13 @@ double concentricRadius(double inset) {
 /// 值定义在 `lib/ui/theme.dart` 的 `kSmallRadius`（主题层不能反向依赖本文件）。
 const double kDecorRadius = kSmallRadius;
 
+/// 微型徽标的专用圆角。
+///
+/// ≤16px 高的徽标（8.5px 文字 + 1px 上下内边距）用 G20 会被引擎压成
+/// 胶囊，跟基准的方角小标完全不是一回事；4 是能看出圆角、又不至于
+/// 变成药丸的最小档。只用于这类微型徽标，不要拿去当卡片圆角。
+const double kBadgeRadius = 4;
+
 /// 选择器 chip 的标准高度。
 ///
 /// 36 高配 G20 会被引擎压成胶囊（半径 ≥ 半高），看起来跟卡片圆角对不上；

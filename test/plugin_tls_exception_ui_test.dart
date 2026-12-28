@@ -245,8 +245,15 @@ void main() {
   testWidgets('确认后持久化精确 origin，retry 只一次且二次失败不再弹窗', (tester) async {
     final f = (await tester.runAsync(() => _fixture(origins: [_origin])))!;
     addTearDown(f.dispose);
+    // 每次点击消耗「首轮 + 自动重试」两次请求，排队四次才能让第二次点击也
+    // 真的两次都失败；否则第二次点击会失败一次后成功，断言就落到成功反馈上。
     final transport = _ScriptedTransport()
-      ..failuresByOrigin[_origin] = [tlsFailure, tlsFailure, tlsFailure];
+      ..failuresByOrigin[_origin] = [
+        tlsFailure,
+        tlsFailure,
+        tlsFailure,
+        tlsFailure,
+      ];
     await tester.pumpWidget(
       ChangeNotifierProvider<AppState>.value(
         value: f.state,
@@ -320,6 +327,8 @@ void main() {
     await _settle(tester, 6);
     expect(reuseTransport.requests, hasLength(2));
     expect(find.text('信任此自签证书站点？'), findsNothing);
+    // 自动重试成功后要有可见反馈；该流程没有声明 info 变量，走通用文案。
+    expect(find.text('操作已完成'), findsOneWidget);
 
     final networkTransport = _ScriptedTransport()
       ..failuresByOrigin[_origin] = [networkFailure];

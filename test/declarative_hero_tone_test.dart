@@ -274,10 +274,10 @@ void main() {
                 )
                 .decoration!
             as BoxDecoration;
-    expect(
-      defaultBox.color,
-      seedA.surfaceContainerLowest.withValues(alpha: 0.92),
-    );
+    // 基准口径：默认 tone(surface) 是不透明的 surfaceContainer，不再叠 alpha。
+    // 此处主题已切到 seedB，取当前主题的容器色。
+    expect(defaultBox.color, seedB.surfaceContainer);
+    expect(defaultBox.color!.a, 1.0);
     expect(tester.widget<Text>(find.text('普通卡片')).style?.color, isNull);
   });
 

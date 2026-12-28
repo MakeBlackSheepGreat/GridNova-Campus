@@ -29,10 +29,11 @@ PageDefinition _parsePage(Map<String, Object?> node) {
 }
 
 void main() {
-  test('searchHeight/searchRadius 可选解析且默认保持 38/10', () {
+  test('searchHeight/searchRadius 可选解析，未声明时圆角交给宿主 G20', () {
     final defaults = _parsePage(_collectionNode()).root as V2CollectionSpec;
     expect(defaults.searchHeight, 38);
-    expect(defaults.searchRadius, 10);
+    // 未声明 = null，渲染期回落 kCardRadius(20)，与修复前硬编码值一致。
+    expect(defaults.searchRadius, isNull);
     expect(defaults.sortDefaultLabel, '默认顺序');
     expect(defaults.itemBottomPadding, 10);
 
@@ -48,7 +49,7 @@ void main() {
       {'searchHeight': -1},
       {'searchHeight': 81},
       {'searchRadius': -1},
-      {'searchRadius': 30},
+      {'searchRadius': 33},
     ]) {
       expect(
         () => _parsePage(_collectionNode(extra: extra)),
@@ -125,9 +126,10 @@ void main() {
       decoration.enabledBorder,
       decoration.focusedBorder,
     ]) {
+      // 声明 9 就画 9：三个边框跟着声明值走，不再一律 G20。
       expect(
         (border as OutlineInputBorder).borderRadius,
-        BorderRadius.circular(20),
+        BorderRadius.circular(9),
       );
     }
 
