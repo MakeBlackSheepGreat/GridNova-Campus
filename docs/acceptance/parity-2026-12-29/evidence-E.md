@@ -60,8 +60,10 @@
 - 修复点（host-gap）：`_v2IconData` 增 `eventBusy`；`V2ButtonSpec` 增 `tooltip`（或复用 `altLabel` 语义）—— 期望删除按钮 hover/长按有「删除复习任务」；建议断言：按钮外层的 `Tooltip.message == '删除复习任务'`。
 - 修复点（plugin-gap）：`views.json:1147` 改 `eventBusy`，删除按钮补 tooltip 参数。需 `.96`。
 
-## E-12 [plugin-gap]
-- 判定：图钉图标与「最近一场考试」+右侧倒计时都在，但卡片底色丢了 `primaryContainer`——该面板没有声明 `tone`。
+## E-12 [upgrade]（2026-12-29 更正：原判 plugin-gap 属误读）
+- 判定：**已具备**。面板声明了 `tone: primary`，渲染即 `primaryContainer@0.72`，与基准一致。
+- 更正依据：`0.1.96` 构建校核时实测 `0.1.95/views.json:1406` 有 `"tone": "primary"`（`tone`/`radius:16`/`padding:14`/`gap:4` 写在 `children` **之后**，全文 `"tone": "primary"` 仅此一处且正是该面板）；原先只读了 `:1186-1187` 的对象头两行。
+- 真渲染断言：`tools/verify_v2_0_1_96_parity.dart` V96/9 取该面板祖先 `Container` 的 `BoxDecoration.color`，等于 `primaryContainer.withValues(alpha: 0.72)` 且不等于 `surfaceContainer`（2026-12-29 实测通过）。
 - 证据：`0.1.95/views.json:1186-1187`（`{"type": "panel", "children": [...]}`，无 `tone` → 渲染默认 `surface`，见 `declarative_page.dart:1635-1638`）、`:1192-1211`（`pushPinOutlined` + 文案 + `{{nextExamCountdown}}`）。基准 `exams_page.dart:372-393`（`Card(color: primaryContainer)`）。
 - 修复点（plugin-gap）：`views.json:1186` 增 `"tone": "primary"`（宿主 `primary` 分支即 `primaryContainer`：`declarative_page.dart:1615-1618`）—— 期望卡片主色底；建议断言：该面板 `decoration.color` 等于 `colorScheme.primaryContainer.withValues(alpha: 0.72)`。需 `.96`。说明：本条原评级为「已具备」，按现役制品应回退为部分。
 

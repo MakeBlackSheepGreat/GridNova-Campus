@@ -1300,6 +1300,81 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         saveRowsAs: degreeSaves['rows'],
         saveDegreeCountAs: degreeSaves['degreeCount'],
       );
+    case 'degree_progress':
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'planCourses',
+        'grades',
+        'totalCredits',
+        'nameField',
+        'codeField',
+        'saveCompletedAs',
+        'saveCompletedCountAs',
+        'saveRemainingAs',
+        'saveRemainingCountAs',
+        'saveUnknownAs',
+        'saveUnknownCountAs',
+        'saveEarnedCreditsAs',
+        'saveEarnedCreditsTextAs',
+        'saveRequiredCreditsAs',
+        'saveRequiredCreditsTextAs',
+        'saveRatioAs',
+        'saveRatioTextAs',
+        'saveMissingCreditsAs',
+        'saveMissingCreditsTextAs',
+        'saveHasPlanAs',
+        'savePlanCountAs',
+      }, 'degree_progress');
+      final progressSaves = <String, String>{
+        for (final entry in const {
+          'completed': 'saveCompletedAs',
+          'completedCount': 'saveCompletedCountAs',
+          'remaining': 'saveRemainingAs',
+          'remainingCount': 'saveRemainingCountAs',
+          'unknown': 'saveUnknownAs',
+          'unknownCount': 'saveUnknownCountAs',
+          'earnedCredits': 'saveEarnedCreditsAs',
+          'earnedCreditsText': 'saveEarnedCreditsTextAs',
+          'requiredCredits': 'saveRequiredCreditsAs',
+          'requiredCreditsText': 'saveRequiredCreditsTextAs',
+          'ratio': 'saveRatioAs',
+          'ratioText': 'saveRatioTextAs',
+          'missingCredits': 'saveMissingCreditsAs',
+          'missingCreditsText': 'saveMissingCreditsTextAs',
+          'hasPlan': 'saveHasPlanAs',
+          'planCount': 'savePlanCountAs',
+        }.entries)
+          if (json[entry.value] != null)
+            entry.key: _variableName(json, entry.value, 'degree_progress'),
+      };
+      if (progressSaves.isEmpty) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'degree_progress 须至少提供一个 save*As 输出',
+        );
+      }
+      return _DegreeProgressStep(
+        id,
+        _variableName(json, 'planCourses', 'degree_progress'),
+        _variableName(json, 'grades', 'degree_progress'),
+        totalCreditsInput: json['totalCredits'] == null
+            ? null
+            : _variableName(json, 'totalCredits', 'degree_progress'),
+        nameField: _fieldName(
+          json,
+          'nameField',
+          'degree_progress',
+          'courseName',
+        ),
+        codeField: _fieldName(
+          json,
+          'codeField',
+          'degree_progress',
+          'courseCode',
+        ),
+        saves: Map.unmodifiable(progressSaves),
+      );
     case 'limit_list':
       _flowKeys(json, const {
         'id',
@@ -2622,6 +2697,7 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'ltVar',
         'lteVar',
         'message',
+        'errorKind',
       }, 'assert');
       final inputName = _variableName(json, 'input', 'assert');
       final empty = json['empty'];
@@ -2666,6 +2742,15 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
           throw const PluginFailure('FLOW_INVALID', 'assert.matches 正则无效');
         }
       }
+      final errorKind = json['errorKind'] == null
+          ? null
+          : stringRule('errorKind');
+      if (errorKind != null && errorKind != 'needsLogin') {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'assert.errorKind 仅支持 needsLogin',
+        );
+      }
       return _AssertStep(
         id,
         inputName,
@@ -2684,6 +2769,7 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         ltVar: ltVar,
         lteVar: lteVar,
         message: stringRule('message'),
+        errorKind: errorKind,
       );
     case 'extract':
       _flowKeys(json, const {
@@ -3841,6 +3927,7 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'pageStart',
         'maxPages',
         'totalPattern',
+        'totalFallbackPattern',
         'stopIfContainsAny',
         'headers',
         'responseType',
@@ -3906,6 +3993,28 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         }
         totalPattern = rawTotalPattern;
       }
+      // 末页兜底正则：缺省用内置的 `page.pageNum=(\d+)`；显式传空字符串关闭兜底。
+      String? totalFallbackPattern = kHttpPagesDefaultTotalFallbackPattern;
+      final rawFallbackPattern = json['totalFallbackPattern'];
+      if (rawFallbackPattern is String && rawFallbackPattern.isEmpty) {
+        totalFallbackPattern = null;
+      } else if (rawFallbackPattern != null) {
+        if (rawFallbackPattern is! String || rawFallbackPattern.length > 256) {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'http_pages.totalFallbackPattern 无效',
+          );
+        }
+        try {
+          RegExp(rawFallbackPattern);
+        } on FormatException {
+          throw const PluginFailure(
+            'FLOW_INVALID',
+            'http_pages.totalFallbackPattern 正则无效',
+          );
+        }
+        totalFallbackPattern = rawFallbackPattern;
+      }
       final stopIfContainsAny = _stringList(
         json['stopIfContainsAny'],
         'http_pages.stopIfContainsAny',
@@ -3944,6 +4053,7 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         pageStart,
         maxPages,
         totalPattern,
+        totalFallbackPattern,
         stopIfContainsAny,
         _parseHeaders(json['headers'], 'http_pages.headers'),
         responseType,

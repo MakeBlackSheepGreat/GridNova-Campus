@@ -83,6 +83,7 @@ const Set<String> kFlowOperationsV2 = {
   'match_records',
   'plan_lookup',
   'degree_match',
+  'degree_progress',
   'limit_list',
   'group_rows',
   'format_number',
@@ -652,7 +653,9 @@ class DeclarativeFlow {
         final summary = computeCreditSummary(courses);
         for (final entry in step.saves.entries) {
           final value = summary[entry.key];
-          if (value != null) vars[entry.value] = value;
+          // null 也要写入：无培养方案要求时 ratio/missingCredits 就是 null，
+          // 沿用上一次的值会让「这学期没有要求」显示成「上学期 65%」。
+          vars[entry.value] = value;
         }
       } else if (step is _ExamOverviewStep) {
         final exams = _gradeRowsFrom(
@@ -972,6 +975,34 @@ class DeclarativeFlow {
           vars[step.saveDegreeCountAs!] = rows
               .where((row) => row['isDegree'] == true)
               .length;
+        }
+      } else if (step is _DegreeProgressStep) {
+        final planCourses = _objectRowsFrom(
+          vars[step.planInput],
+          step.planInput,
+          'degree_progress',
+          '培养方案课程',
+          maxRows: 500,
+        );
+        final progressGrades = _objectRowsFrom(
+          vars[step.gradesInput],
+          step.gradesInput,
+          'degree_progress',
+          '成绩记录',
+        );
+        final progress = computeDegreeProgress(
+          planCourses,
+          progressGrades,
+          totalCredits: step.totalCreditsInput == null
+              ? null
+              : vars[step.totalCreditsInput!],
+          nameField: step.nameField,
+          codeField: step.codeField,
+        );
+        for (final entry in step.saves.entries) {
+          // null（无要求时的 ratio / missingCredits）也要写入，避免沿用上一次
+          // 运行留下的旧值。
+          vars[entry.value] = progress[entry.key];
         }
       } else if (step is _LimitListStep) {
         final raw = vars[step.input];
@@ -1616,8 +1647,13 @@ class DeclarativeFlow {
         final lte = compareToVar(step.lteVar);
         if (step.lteVar != null) ok = ok && lte != null && lte <= 0;
         if (!ok) {
+          // `errorKind: needsLogin` 让插件把「这条断言就是登录态校验」讲清楚：
+          // 换成专门的错误码，宿主才能只对这类失败提示重新登录，而不是把所有
+          // 断言失败都当成登录失效。
           throw PluginFailure(
-            'FLOW_ASSERTION_FAILED',
+            step.errorKind == 'needsLogin'
+                ? 'FLOW_ASSERTION_NEEDS_LOGIN'
+                : 'FLOW_ASSERTION_FAILED',
             step.message ?? '步骤 ${step.id} 断言未通过',
           );
         }
@@ -2422,6 +2458,9 @@ class DeclarativeFlow {
         final totalRegex = step.totalPattern == null
             ? null
             : RegExp(step.totalPattern!);
+        final fallbackRegex = step.totalFallbackPattern == null
+            ? null
+            : RegExp(step.totalFallbackPattern!);
         int? readTotal(String body) {
           if (totalRegex == null) return null;
           final match = totalRegex.firstMatch(body);
@@ -2433,6 +2472,25 @@ class DeclarativeFlow {
           }
           return value;
         }
+
+        /// 末页兜底：页体里只给「末页」链接 `page.pageNum=N` 时按 N+1 计总页数。
+        ///
+        /// 只在声明了 `nextUrlTemplate`（确实要翻页）、且 `totalPattern` 未命中时
+        /// 生效；值非法或缺失一律返回 null，交给「没有更多页」处理，绝不放大页数。
+        int? readFallbackTotal(String body) {
+          if (fallbackRegex == null || step.nextUrlTemplate == null) {
+            return null;
+          }
+          final match = fallbackRegex.firstMatch(body);
+          if (match == null) return null;
+          final raw = match.groupCount >= 1 ? match.group(1) : null;
+          final value = raw == null ? null : int.tryParse(raw);
+          if (value == null || value < 1) return null;
+          return value + 1;
+        }
+
+        int? readAnyTotal(String body) =>
+            readTotal(body) ?? readFallbackTotal(body);
 
         Future<String> fetchPage(int page, Uri uri) async {
           final response = await sendRequest(
@@ -2454,7 +2512,7 @@ class DeclarativeFlow {
           _parseRequestUri(_interpolate(step.firstUrl, vars, uriEncode: true)),
         );
         pages.add(body);
-        var total = readTotal(body);
+        var total = readAnyTotal(body);
         var stop =
             _containsAnyMarker(body, step.stopIfContainsAny) ||
             (total != null && total <= 1);
@@ -2466,7 +2524,7 @@ class DeclarativeFlow {
           );
           body = await fetchPage(page, nextUri);
           pages.add(body);
-          total ??= readTotal(body);
+          total ??= readAnyTotal(body);
           stop =
               _containsAnyMarker(body, step.stopIfContainsAny) ||
               (total != null && page >= total);

@@ -33,6 +33,19 @@ const String kHostHttpDefaultUserAgent =
     '(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 '
     'GridNova-Campus/1.0';
 
+/// 宿主受控 HTTP 会话的默认响应体上限：文本页面/JSON 够用的 2 MiB。
+const int kHostHttpDefaultMaxResponseBytes = 2 * 1024 * 1024;
+
+/// 响应体上限的允许下限：低于它连一张正常教务页面都装不下。
+const int kHostHttpMinResponseBytes = 64 * 1024;
+
+/// 响应体上限的允许上限（24 MiB）：基准里培养方案 PDF 单份最大 24 MB，
+/// 再大就会把手机内存和流量预算打穿，因此作为硬顶而不是可任意放宽的开关。
+const int kHostHttpMaxResponseBytesLimit = 24 * 1024 * 1024;
+
+/// 培养方案 PDF 场景需要的一次性上限（基准 5..24 MB 区间的上界）。
+const int kHostHttpPdfResponseBytes = 24 * 1024 * 1024;
+
 /// 一次已完成的宿主会话响应摘要。
 ///
 /// 只含请求方法、最终地址、状态码、重定向次数、响应字节数与耗时；不含请求头、
@@ -381,7 +394,7 @@ class _HostCookieJar {
 class IoSessionNetworkTransport implements NetworkTransport {
   IoSessionNetworkTransport({
     this.timeout = kHostHttpRequestTimeout,
-    this.maxResponseBytes = 2 * 1024 * 1024,
+    int maxResponseBytes = kHostHttpDefaultMaxResponseBytes,
     this.maxRedirects = kHostHttpMaxRedirects,
     this.allowInsecureLoopback = false,
     this.idleTimeout = kHostHttpIdleTimeout,
@@ -395,7 +408,8 @@ class IoSessionNetworkTransport implements NetworkTransport {
     HttpClient Function()? clientFactory,
     this.onSessionChanged,
     DateTime Function()? clock,
-  }) : _clientFactory = clientFactory ?? HttpClient.new,
+  }) : maxResponseBytes = _checkedMaxResponseBytes(maxResponseBytes),
+       _clientFactory = clientFactory ?? HttpClient.new,
        _client = client ?? (clientFactory ?? HttpClient.new)(),
        _ownsClient = client == null,
        _tlsGuard = HostTlsHandshakeGuard(
@@ -405,6 +419,22 @@ class IoSessionNetworkTransport implements NetworkTransport {
        _clock = clock ?? DateTime.now {
     _configureClient(_client);
     _applyTlsExceptionPolicy();
+  }
+
+  /// 把调用方给的上限收敛到 [kHostHttpMinResponseBytes]..[kHostHttpMaxResponseBytesLimit]。
+  ///
+  /// 越界值直接拒绝而不是静默改小：PDF 场景依赖「能调大」，文本场景依赖
+  /// 「默认就是 2 MiB」，两边都不能被一个写错的常量悄悄改掉。
+  static int _checkedMaxResponseBytes(int value) {
+    if (value < kHostHttpMinResponseBytes ||
+        value > kHostHttpMaxResponseBytesLimit) {
+      throw ArgumentError.value(
+        value,
+        'maxResponseBytes',
+        '响应体上限须在 $kHostHttpMinResponseBytes..$kHostHttpMaxResponseBytesLimit 之间',
+      );
+    }
+    return value;
   }
 
   final Duration timeout;
@@ -648,10 +678,23 @@ class IoSessionNetworkTransport implements NetworkTransport {
           continue;
         }
         final builder = BytesBuilder(copy: false);
+        // 先按 `Content-Length` 预检：声明体积已经超限时不必把正文读进内存再抛错，
+        // 24 MiB 量级的 PDF 也不会先占满一次缓冲区。缺失或分块传输时仍由下面的
+        // 流式累加兜底。
+        final declaredLength = res.contentLength;
+        if (declaredLength > maxResponseBytes) {
+          throw PluginFailure(
+            'SESSION_RESPONSE_TOO_LARGE',
+            '响应体声明 $declaredLength 字节，超过上限 $maxResponseBytes',
+          );
+        }
         await for (final chunk in res.timeout(timeout)) {
           builder.add(chunk);
           if (builder.length > maxResponseBytes) {
-            throw const PluginFailure('SESSION_RESPONSE_TOO_LARGE', '响应体超过上限');
+            throw PluginFailure(
+              'SESSION_RESPONSE_TOO_LARGE',
+              '响应体超过上限 $maxResponseBytes 字节',
+            );
           }
         }
         final safe = <String, String>{};

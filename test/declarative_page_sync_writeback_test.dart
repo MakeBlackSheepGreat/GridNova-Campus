@@ -610,10 +610,11 @@ void main() {
       tester,
       () => _pageWidget(
         tester,
-      ).data['syncResultSummary'].toString().startsWith('写回失败：IMPORT_EMPTY'),
+      ).data['syncResultSummary'].toString().startsWith('本次未取到新数据'),
     );
     expect(find.text('确认写回同步结果？'), findsNothing);
-    expect(_pageWidget(tester).data['syncResultStatus'], 'failed');
+    // 空结果（声明了记录键但一条都没有）不再判失败：保留上次数据并标记部分完成。
+    expect(_pageWidget(tester).data['syncResultStatus'], 'partial');
     expect(_pageWidget(tester).data['syncResultNeedsLogin'], isFalse);
     expect(_pageWidget(tester).data['syncResultOffline'], isFalse);
     expect(state.repository!.document.courses.length, beforeCount);

@@ -252,6 +252,24 @@ class _DegreeMatchStep extends _FlowStep {
   final String? saveDegreeCountAs;
 }
 
+class _DegreeProgressStep extends _FlowStep {
+  const _DegreeProgressStep(
+    super.id,
+    this.planInput,
+    this.gradesInput, {
+    this.totalCreditsInput,
+    this.nameField = 'courseName',
+    this.codeField = 'courseCode',
+    required this.saves,
+  });
+  final String planInput;
+  final String gradesInput;
+  final String? totalCreditsInput;
+  final String nameField;
+  final String codeField;
+  final Map<String, String> saves;
+}
+
 class _LimitListStep extends _FlowStep {
   const _LimitListStep(super.id, this.input, this.max, this.saveAs);
   final String input;
@@ -654,6 +672,7 @@ class _AssertStep extends _FlowStep {
     required this.ltVar,
     required this.lteVar,
     required this.message,
+    required this.errorKind,
   });
   final String input;
   final bool hasEquals;
@@ -671,6 +690,12 @@ class _AssertStep extends _FlowStep {
   final String? ltVar;
   final String? lteVar;
   final String? message;
+
+  /// 断言失败时向外报告的错误类型。
+  ///
+  /// `needsLogin` 让插件显式声明「这条断言就是登录态校验」，宿主据此把失败映射
+  /// 成「需要重新登录」而不是普通同步失败；缺省 `null` 仍按普通断言失败处理。
+  final String? errorKind;
 }
 
 class _ExtractStep extends _FlowStep {
@@ -1030,6 +1055,7 @@ class _HttpPagesStep extends _FlowStep {
     this.pageStart,
     this.maxPages,
     this.totalPattern,
+    this.totalFallbackPattern,
     this.stopIfContainsAny,
     this.headers,
     this.responseType, {
@@ -1042,6 +1068,10 @@ class _HttpPagesStep extends _FlowStep {
   final int pageStart;
   final int maxPages;
   final String? totalPattern;
+
+  /// 总页数兜底正则：`totalPattern` 未命中时用它（默认见
+  /// [kHttpPagesDefaultTotalFallbackPattern]）。`null` 表示不兜底。
+  final String? totalFallbackPattern;
   final List<String> stopIfContainsAny;
   final Map<String, String> headers;
   final String responseType;
@@ -1049,6 +1079,12 @@ class _HttpPagesStep extends _FlowStep {
   final String? saveHtmlAs;
   final String? saveCountAs;
 }
+
+/// `http_pages` 的总页数兜底正则（默认值）。
+///
+/// 很多教务分页页只给「末页」链接 `...page.pageNum=N`，页面里没有「共 N 页」文字；
+/// 命中时按 N+1 作为总页数（该链接指向最后一页），否则末页会少抓一页。
+const String kHttpPagesDefaultTotalFallbackPattern = r'page\.pageNum=(\d+)';
 
 class _HtmlRecordFieldSpec {
   const _HtmlRecordFieldSpec({

@@ -917,6 +917,30 @@ dart run tool/plugin_sdk.dart help
 - **既有搜索能力保持不变**：`searchHint` 提供提示文案，前缀为搜索图标，输入非空时后缀显示「清空搜索」按钮；清空后同步重置本地查询与 `searchVar` 覆盖值，并按既有 `searchAction`/`debounceMs` 规则触发动作。搜索与 `filters`/`sorts` 控件相互独立，1.7.0 列表与排序参数不受影响。
 - **回归**：`test/declarative_collection_search_test.dart` 覆盖默认值兼容、34 高/9 圆角解析与渲染、hint/前缀图标/后缀清除交互及越界拒绝。
 
+### 2026-12-29 宿主能力批次（协议未升版，均为可选参数 / 新增 op）
+
+以下能力全部**可选、默认行为不变**；未声明的制品渲染结果与 1.31.0 一致。
+
+**视图 v2**
+
+| 能力 | 字段 | 说明 |
+| --- | --- | --- |
+| 面板右侧内边距 | `panel.paddingRight` | 默认回落 `padding`；渲染 `fromLTRB(paddingLeft ?? padding, padding, paddingRight ?? padding, padding)` |
+| 下拉形态 | `select.tooltip` / `triggerRadius` / `menuRadius` / `menuOffsetX` / `menuOffsetY` / `checkBold` | 声明了 `menuOffsetX/Y` 的节点改走 `PopupMenuButton`（支持偏移与菜单圆角），未声明仍走 `DropdownButton`；`labelText` 只作字段标签，不再兼作浮动 label |
+| 排版 | `styledText.letterSpacing` / `lineHeight` / `tabularFigures` | 36px 主绩点需要 `lineHeight: 1`、`letterSpacing: -1.2`、等宽数字时用 |
+| 分段栏透明度 | `segmentBar.items[].alpha`（0..1） | 与 `tone` 组合出「同色 20% 透明」变体 |
+| 图标名 | 解析期白名单与渲染期字形**共用同一张表**（`declarative_views_v2.dart` 的 `kV2IconData`） | 本批补 `insightsOutlined`/`eventBusy`/`addTask`/`calculate`/`pictureAsPdf`/`ruleFolder`/`notifications`/`eventAvailable`，共 59 个名字 |
+
+**流程 v2**
+
+| 能力 | 字段/op | 说明 |
+| --- | --- | --- |
+| 带警告的成功 | 输出 `warnings`（`String` 或 `String[]`，上限 16 条 × 240 字）、`confirmedEmpty`（`bool`/`'true'`/`'1'`） | 四类记录全空时：带 `confirmedEmpty` 或 `warnings` 不再抛 `IMPORT_EMPTY`，写回状态降为 `partial` 并保留上次数据 |
+| 登录失效 | `assert.errorKind: 'needsLogin'` | 200 + 登录页场景由断言显式声明；未声明时仍按文案关键字兜底 |
+| 末页兜底 | `http_pages.totalFallbackPattern` | 默认 `page\.pageNum=(\d+)`；显式传 `''` 关闭；仅在 `nextUrlTemplate` 且 `totalPattern` 未命中时生效 |
+| 响应体量级 | `maxResponseBytes` 构造参数 | 允许 64 KiB–24 MiB，默认 2 MiB；PDF 档位 24 MiB；超限报 `SESSION_RESPONSE_TOO_LARGE` |
+| 培养方案进度 | 新 op `degree_progress` | 输入 `planCourses`/`grades`（+ 可选 `totalCredits`），输出 `hasPlan/planCount/requiredCredits/earnedCredits/completed/remaining/unknown/ratio/missingCredits`；`ratio` 无要求时为 `null` 且**会写入**（避免沿用上次值） |
+| 学分口径 | `credit_summary` 输出 | `matchedCount` 改指「证据行项数」，新增 `hitCount`（命中课程记录数，含重复/同名）；`ongoingText` 在 0 学分时输出「0」；`satisfied` 去掉 `credit > 0` 守卫 |
 ### 圆角：声明值生效、上限 G20（2026-12-28 起，2026-12-29 修订）
 
 宿主把全站圆角收敛为单一 token `kCardRadius = 20`（G20），并对嵌套块使用

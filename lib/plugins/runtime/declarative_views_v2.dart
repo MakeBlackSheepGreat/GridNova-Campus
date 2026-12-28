@@ -38,6 +38,7 @@ class V2PanelSpec extends ViewNode {
     this.gradient = false,
     this.padding = 16,
     this.paddingLeft,
+    this.paddingRight,
     this.radius,
     this.gap = 12,
   });
@@ -48,6 +49,12 @@ class V2PanelSpec extends ViewNode {
   final bool gradient;
   final double padding;
   final double? paddingLeft;
+
+  /// 右内边距；null 表示未声明，渲染期回落 [padding]。
+  ///
+  /// 基准里「成绩行卡 14/14」「日期块 14/12」都是左右不同值，只给
+  /// [paddingLeft] 时右侧会被 [padding] 顶掉，所以补这个对称项。
+  final double? paddingRight;
 
   /// 插件声明的圆角；null 表示未声明，渲染期回落宿主 G20。
   ///
@@ -67,6 +74,9 @@ class V2TextSpec extends ViewNode {
     this.align = 'start',
     this.maxLines,
     this.fontSize,
+    this.letterSpacing,
+    this.lineHeight,
+    this.tabularFigures = false,
     this.disableTextScaling = false,
   });
   final ValueRef value;
@@ -77,6 +87,19 @@ class V2TextSpec extends ViewNode {
   final int? maxLines;
   final double? fontSize;
   final bool disableTextScaling;
+
+  /// 字距（px）；null 表示未声明，沿用样式默认值。
+  ///
+  /// 大号数字在基准里用负字距（-1.2）收紧，避免 36px 主指标左右发虚。
+  final double? letterSpacing;
+
+  /// 行高倍数；null 表示未声明，沿用各样式原有的固定行高。
+  final double? lineHeight;
+
+  /// 是否启用等宽数字（FontFeature.tabularFigures）。
+  ///
+  /// 基准的分数/绩点/日期都用等宽数字，否则数字变化时整行会随字形宽度抖动。
+  final bool tabularFigures;
 }
 
 class V2MetricSpec extends ViewNode {
@@ -191,9 +214,17 @@ class V2SegmentBarSpec extends ViewNode {
 }
 
 class V2SegmentBarItemSpec {
-  const V2SegmentBarItemSpec({required this.value, this.tone = 'accent'});
+  const V2SegmentBarItemSpec({
+    required this.value,
+    this.tone = 'accent',
+    this.alpha,
+  });
   final ValueRef value;
   final String tone;
+
+  /// 段色不透明度覆盖；null 表示用 tone 原色（基准的四段进度条用 0.2
+  /// 表示「未得」段，见 v5.1.1 `credit_page.dart:582-590`）。
+  final double? alpha;
 }
 
 class V2DialogSpec extends ViewNode {
@@ -399,6 +430,12 @@ class V2SelectSpec extends ViewNode {
     this.compact = false,
     this.icon,
     this.maxWidth,
+    this.tooltip,
+    this.triggerRadius,
+    this.menuRadius,
+    this.menuOffsetX,
+    this.menuOffsetY,
+    this.checkBold = false,
   });
   final String? label;
   final String bind;
@@ -412,6 +449,27 @@ class V2SelectSpec extends ViewNode {
   final bool compact;
   final String? icon;
   final double? maxWidth;
+
+  /// 触发器长按/hover 提示；声明后 [label] 只作为提示文案，不再渲染浮动标签。
+  ///
+  /// 基准的学期选择器是「触发胶囊 + tooltip 切换学期」，没有输入框形态，
+  /// 所以一旦声明 tooltip，InputDecoration.labelText 这条旧语义就停用。
+  final String? tooltip;
+
+  /// 触发器圆角；null 表示未声明，保持既有形态（紧凑回落同心角、非紧凑回落描边框默认值）。
+  final double? triggerRadius;
+
+  /// 展开菜单圆角；null 回落 kCardRadius（与历史硬编码等价）。
+  final double? menuRadius;
+
+  /// 菜单相对触发器的水平偏移；null 视为 0。
+  final double? menuOffsetX;
+
+  /// 菜单相对触发器的垂直偏移；null 视为 0。
+  final double? menuOffsetY;
+
+  /// 菜单项是否给当前选中项加勾选图标与加粗；默认 false 保持既有渲染。
+  final bool checkBold;
 }
 
 class V2ButtonSpec extends ViewNode {
@@ -778,59 +836,76 @@ const Set<String> _v2TextStyles = {
   'micro',
 };
 const Set<String> _v2Alignments = {'start', 'center', 'end'};
-const Set<String> _v2IconNames = {
-  'apps',
-  'autoAwesome',
-  'call',
-  'callOutlined',
-  'checkCircle',
-  'chevronRight',
-  'close',
-  'cloudDownload',
-  'compareArrows',
-  'description',
-  'descriptionOutlined',
-  'directionsBus',
-  'directionsBusOutlined',
-  'dragHandle',
-  'edit',
-  'errorOutline',
-  'event',
-  'eventNote',
-  'expandMore',
-  'groups',
-  'historyEdu',
-  'info',
-  'link',
-  'login',
-  'locationOn',
-  'locationOnOutlined',
-  'localHospital',
-  'localPhone',
-  'logout',
-  'menuBook',
-  'openInNew',
-  'password',
-  'personOff',
-  'phone',
-  'phoneAndroid',
-  'place',
-  'pushPin',
-  'pushPinOutlined',
-  'refresh',
-  'schedule',
-  'school',
-  'science',
-  'search',
-  'sms',
-  'tune',
-  'verifiedUser',
-  'visibility',
-  'visibilityOff',
-  'warningAmber',
-  'wifiOff',
-  'wifiTethering',
+
+/// v2 图标名的唯一真源：解析期白名单与渲染期字形映射共用本表。
+///
+/// 历史问题是白名单（本文件）与字形映射（`declarative_page.dart` 的
+/// `_v2IconData`）各维护一份名单，新增图标必须同时改两处；漏改的后果是
+/// 「解析期接受但渲染成兜底圆点」或「字形有映射但解析期拒绝」。现在解析只查
+/// [kV2IconData] 的键、渲染只查同一张表的取值，结构上不会再不同步。
+const Map<String, IconData> kV2IconData = {
+  'addTask': Icons.add_task_rounded,
+  'apps': Icons.apps_outlined,
+  'autoAwesome': Icons.auto_awesome_outlined,
+  'calculate': Icons.calculate_outlined,
+  'call': Icons.call_outlined,
+  'callOutlined': Icons.call_outlined,
+  'checkCircle': Icons.check_circle_outline_rounded,
+  'chevronRight': Icons.chevron_right_rounded,
+  'close': Icons.close_rounded,
+  'cloudDownload': Icons.cloud_download_outlined,
+  'compareArrows': Icons.compare_arrows_rounded,
+  'description': Icons.description_outlined,
+  'descriptionOutlined': Icons.description_outlined,
+  'directionsBus': Icons.directions_bus_outlined,
+  'directionsBusOutlined': Icons.directions_bus_outlined,
+  'dragHandle': Icons.drag_handle_rounded,
+  'edit': Icons.edit_outlined,
+  'errorOutline': Icons.error_outline_rounded,
+  'event': Icons.event_outlined,
+  'eventAvailable': Icons.event_available_rounded,
+  'eventBusy': Icons.event_busy_outlined,
+  'eventNote': Icons.event_note_outlined,
+  'expandMore': Icons.expand_more_rounded,
+  'groups': Icons.groups_2_outlined,
+  'historyEdu': Icons.history_edu_outlined,
+  'info': Icons.info_outline_rounded,
+  'insightsOutlined': Icons.insights_outlined,
+  'link': Icons.link_rounded,
+  'login': Icons.login_rounded,
+  'locationOn': Icons.location_on_outlined,
+  'locationOnOutlined': Icons.location_on_outlined,
+  'localHospital': Icons.local_hospital_outlined,
+  'localPhone': Icons.local_phone_outlined,
+  'logout': Icons.logout_rounded,
+  'menuBook': Icons.menu_book_outlined,
+  'notifications': Icons.notifications_outlined,
+  'openInNew': Icons.open_in_new_rounded,
+  'password': Icons.password_rounded,
+  'personOff': Icons.person_off_outlined,
+  'phone': Icons.phone_outlined,
+  'phoneAndroid': Icons.phone_android_rounded,
+  'pictureAsPdf': Icons.picture_as_pdf_outlined,
+  'place': Icons.place_outlined,
+  'pushPin': Icons.push_pin,
+  'pushPinOutlined': Icons.push_pin_outlined,
+  'refresh': Icons.refresh_rounded,
+  'ruleFolder': Icons.rule_folder_outlined,
+  'schedule': Icons.schedule_outlined,
+  'school': Icons.school_outlined,
+  'science': Icons.science_outlined,
+  'search': Icons.search_rounded,
+  'sms': Icons.sms_outlined,
+  'tune': Icons.tune_rounded,
+  'verifiedUser': Icons.verified_user_rounded,
+  'visibility': Icons.visibility_outlined,
+  'visibilityOff': Icons.visibility_off_outlined,
+  'warningAmber': Icons.warning_amber_rounded,
+  'wifiOff': Icons.wifi_off_outlined,
+  'wifiTethering': Icons.wifi_tethering_rounded,
 };
+
+final Set<String> _v2IconNames = kV2IconData.keys.toSet();
 
 double _number(Object? raw, String path, {double? min, double? max}) {
   if (raw is! num || !raw.isFinite) {
@@ -993,6 +1068,7 @@ ViewNode _parseV2Node(
         'gradient',
         'padding',
         'paddingLeft',
+        'paddingRight',
         'radius',
         'gap',
       }, path);
@@ -1029,6 +1105,14 @@ ViewNode _parseV2Node(
                 min: 0,
                 max: 32,
               ),
+        paddingRight: node['paddingRight'] == null
+            ? null
+            : _number(
+                node['paddingRight'],
+                '$path.paddingRight',
+                min: 0,
+                max: 32,
+              ),
         radius: node['radius'] == null
             ? null
             : _number(node['radius'], '$path.radius', min: 0, max: 32),
@@ -1045,6 +1129,9 @@ ViewNode _parseV2Node(
         'align',
         'maxLines',
         'fontSize',
+        'letterSpacing',
+        'lineHeight',
+        'tabularFigures',
         'disableTextScaling',
       }, path);
       final style = _textOr(node['style'], 'body', '$path.style');
@@ -1079,6 +1166,10 @@ ViewNode _parseV2Node(
       if (disableTextScaling is! bool) {
         throw PluginFailure('VIEW_INVALID', '$path.disableTextScaling 须为布尔值');
       }
+      final tabularFigures = node['tabularFigures'] ?? false;
+      if (tabularFigures is! bool) {
+        throw PluginFailure('VIEW_INVALID', '$path.tabularFigures 须为布尔值');
+      }
       return V2TextSpec(
         _valueRef(node['value'], '$path.value', required: true)!,
         style: style,
@@ -1089,6 +1180,20 @@ ViewNode _parseV2Node(
         fontSize: node['fontSize'] == null
             ? null
             : _number(node['fontSize'], '$path.fontSize', min: 6, max: 48),
+        // 负字距是基准收字的要求（36px 主绩点 -1.2），下限放宽到 -4；
+        // 行高只接受 0.8..2 的倍数，低于 0.8 会裁字、高于 2 已经不是排版微调。
+        letterSpacing: node['letterSpacing'] == null
+            ? null
+            : _number(
+                node['letterSpacing'],
+                '$path.letterSpacing',
+                min: -4,
+                max: 8,
+              ),
+        lineHeight: node['lineHeight'] == null
+            ? null
+            : _number(node['lineHeight'], '$path.lineHeight', min: 0.8, max: 2),
+        tabularFigures: tabularFigures,
         disableTextScaling: disableTextScaling,
       );
     case 'metric':
@@ -1234,7 +1339,7 @@ ViewNode _parseV2Node(
       for (var i = 0; i < rawSegments.length; i++) {
         final itemPath = '$path.items[$i]';
         final item = _obj(rawSegments[i], itemPath);
-        _keys(item, const {'value', 'tone'}, itemPath);
+        _keys(item, const {'value', 'tone', 'alpha'}, itemPath);
         final rawValue = item['value'];
         segments.add(
           V2SegmentBarItemSpec(
@@ -1251,6 +1356,9 @@ ViewNode _parseV2Node(
             tone: item['tone'] == null
                 ? 'accent'
                 : _tone(item['tone'], '$itemPath.tone'),
+            alpha: item['alpha'] == null
+                ? null
+                : _number(item['alpha'], '$itemPath.alpha', min: 0, max: 1),
           ),
         );
       }
@@ -2494,6 +2602,12 @@ ViewNode _parseV2Node(
         'compact',
         'icon',
         'maxWidth',
+        'tooltip',
+        'triggerRadius',
+        'menuRadius',
+        'menuOffsetX',
+        'menuOffsetY',
+        'checkBold',
       }, path);
       final compact = node['compact'] ?? false;
       if (compact is! bool) {
@@ -2510,6 +2624,15 @@ ViewNode _parseV2Node(
       if (label != null &&
           (label is! String || label.isEmpty || label.length > 40)) {
         throw PluginFailure('VIEW_INVALID', '$path.label 无效');
+      }
+      final tooltip = node['tooltip'];
+      if (tooltip != null &&
+          (tooltip is! String || tooltip.isEmpty || tooltip.length > 40)) {
+        throw PluginFailure('VIEW_INVALID', '$path.tooltip 无效');
+      }
+      final checkBold = node['checkBold'] ?? false;
+      if (checkBold is! bool) {
+        throw PluginFailure('VIEW_INVALID', '$path.checkBold 须为布尔值');
       }
       String identifier(String key) {
         final value = node[key];
@@ -2567,6 +2690,36 @@ ViewNode _parseV2Node(
         compact: compact,
         icon: selectIcon,
         maxWidth: maxWidth,
+        tooltip: tooltip as String?,
+        // 两个圆角与 panel.radius 同一口径：解析期只校验 0..32，上限 G20 在渲染期钳。
+        triggerRadius: node['triggerRadius'] == null
+            ? null
+            : _number(
+                node['triggerRadius'],
+                '$path.triggerRadius',
+                min: 0,
+                max: 32,
+              ),
+        menuRadius: node['menuRadius'] == null
+            ? null
+            : _number(node['menuRadius'], '$path.menuRadius', min: 0, max: 32),
+        menuOffsetX: node['menuOffsetX'] == null
+            ? null
+            : _number(
+                node['menuOffsetX'],
+                '$path.menuOffsetX',
+                min: -80,
+                max: 80,
+              ),
+        menuOffsetY: node['menuOffsetY'] == null
+            ? null
+            : _number(
+                node['menuOffsetY'],
+                '$path.menuOffsetY',
+                min: -80,
+                max: 80,
+              ),
+        checkBold: checkBold,
       );
     case 'button':
       _keys(node, const {

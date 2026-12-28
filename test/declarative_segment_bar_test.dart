@@ -341,4 +341,61 @@ void main() {
     expect(_segmentFlex(tester, 0), 5);
     expect(_segmentFlex(tester, 1), 5);
   });
+
+  test('segmentBar 段 alpha 超出 0..1 或非数字被拒绝', () {
+    for (final alpha in <Object>[1.5, -0.1, 'x', true]) {
+      expect(
+        () => _parseRoot({
+          'type': 'segmentBar',
+          'items': [
+            {'value': 0.5, 'alpha': alpha},
+          ],
+        }),
+        throwsA(
+          isA<PluginFailure>().having((e) => e.code, 'code', 'VIEW_INVALID'),
+        ),
+        reason: 'alpha=$alpha 应被拒绝',
+      );
+    }
+    // 合法声明可被解析。
+    final page = _parseRoot({
+      'type': 'segmentBar',
+      'items': [
+        {'value': 0.5, 'tone': 'accent', 'alpha': 0.2},
+      ],
+    });
+    expect(page.root, isNotNull);
+  });
+
+  testWidgets('segmentBar 四段按基准顺序取 accent/accent@20%/success/success@20%', (
+    tester,
+  ) async {
+    // 期望配色来自 v5.1.1 `git show v5.1.1:lib/ui/credit_page.dart:574-594, 644-647`：
+    // 必修已得 accent → 必修未得 accent@20% → 选修已得 success → 选修未得 success@20%。
+    final scheme = ColorScheme.fromSeed(seedColor: const Color(0xFF2F5DA8));
+    await _pumpPage(tester, {
+      'type': 'segmentBar',
+      'items': [
+        {'value': 0.3, 'tone': 'accent'},
+        {'value': 0.2, 'tone': 'accent', 'alpha': 0.2},
+        {'value': 0.3, 'tone': 'success'},
+        {'value': 0.2, 'tone': 'success', 'alpha': 0.2},
+      ],
+    }, scheme: scheme);
+
+    Color colorAt(int index) => tester
+        .widget<Container>(find.byKey(ValueKey('segmentBar-$index')))
+        .color!;
+
+    expect([for (var i = 0; i < 4; i++) _segmentFlex(tester, i)], [3, 2, 3, 2]);
+    expect(colorAt(0), scheme.primary);
+    expect(colorAt(1), scheme.primary.withValues(alpha: 0.2));
+    expect(colorAt(1).a, closeTo(0.2, 1e-6));
+    expect(colorAt(2), const Color(0xFF237A52));
+    expect(colorAt(3), const Color(0xFF237A52).withValues(alpha: 0.2));
+    expect(colorAt(3).a, closeTo(0.2, 1e-6));
+    // 未声明 alpha 的段仍是完全不透明，避免把默认路径也乘上 1.0。
+    expect(colorAt(0).a, 1.0);
+    expect(colorAt(2).a, 1.0);
+  });
 }

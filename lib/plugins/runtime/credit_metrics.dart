@@ -1,7 +1,10 @@
 /// 通用学分模型：按 v5.1.1 `CreditSummary` / `StudyStatus` 口径从培养方案课程计算。
 ///
-/// 纯函数、无 IO，供 flow v2 的 `credit_summary` 调用，也便于测试向量对拍。
+/// 纯函数、无 IO，供 flow v2 的 `credit_summary` / `match_requirements` /
+/// `degree_progress` 调用，也便于测试向量对拍。
 library;
+
+import 'degree_metrics.dart';
 
 double _number(Object? raw) {
   if (raw is num) return raw.toDouble();
@@ -25,8 +28,13 @@ double _credit(Map<String, Object?> course) {
 /// 输出字段（数值 + 文本两种形式）：
 /// earned / ongoing / pending / requiredTotal / requiredEarned /
 /// electiveEarned / electiveTotal / planEarned / remaining / ratio /
-/// courseCount，以及对应 *Text（学分 1 位小数、ratioText 为百分比）。
-Map<String, Object> computeCreditSummary(List<Map<String, Object?>> courses) {
+/// missingCredits / courseCount，以及对应 *Text（学分 1 位小数、
+/// ratioText 为百分比）。
+///
+/// 无培养方案要求（requiredTotal <= 0）时 [ratio] 与 [missingCredits] 均为
+/// `null`，对应 text 为空串，由视图侧决定「—」占位（基准
+/// `degree_courses.dart:217-229`）。
+Map<String, Object?> computeCreditSummary(List<Map<String, Object?>> courses) {
   final planOnly = courses.where((c) => c['inPlan'] != false).toList();
   double sum(Iterable<Map<String, Object?>> list) =>
       list.fold(0.0, (total, course) => total + _credit(course));
@@ -53,15 +61,21 @@ Map<String, Object> computeCreditSummary(List<Map<String, Object?>> courses) {
   final remaining = (requiredTotal - planEarned)
       .clamp(0.0, double.infinity)
       .toDouble();
+  // 基准 `degree_courses.dart:217-229`：无要求时 ratio 为 null 而不是 0，
+  // 缺学分同理；有要求时两者各自 clamp。missingCredits 与 remaining 同值，
+  // 作为「方案缺口」独立暴露。
   final ratio = requiredTotal > 0
       ? (planEarned / requiredTotal).clamp(0.0, 1.0).toDouble()
-      : 0.0;
+      : null;
+  final missingCredits = requiredTotal > 0 ? remaining : null;
   String text(double value) => value.toStringAsFixed(1);
   return {
     'earned': earned,
     'earnedText': text(earned),
     'ongoing': ongoingCredit,
-    'ongoingText': text(ongoingCredit),
+    // 基准 `credit_page.dart:620-626`：在修为 0 时显式输出「0」，
+    // 其余情况 1 位小数。
+    'ongoingText': ongoingCredit > 0 ? text(ongoingCredit) : '0',
     'pending': pendingCredit,
     'pendingText': text(pendingCredit),
     'requiredTotal': requiredTotal,
@@ -79,7 +93,9 @@ Map<String, Object> computeCreditSummary(List<Map<String, Object?>> courses) {
     'remaining': remaining,
     'remainingText': text(remaining),
     'ratio': ratio,
-    'ratioText': '${(ratio * 100).toStringAsFixed(1)}%',
+    'ratioText': ratio == null ? '' : '${(ratio * 100).toStringAsFixed(1)}%',
+    'missingCredits': missingCredits,
+    'missingCreditsText': missingCredits == null ? '' : text(missingCredits),
     'courseCount': courses.length,
   };
 }
@@ -111,15 +127,21 @@ Map<String, Object> computeRequirementMatches(
         for (final matcher in rawMatchers)
           if (matcher.toString().isNotEmpty) matcher.toString(),
     ];
+    // 证据行按 v5.1.1 `_evidence`（`credit_page.dart:496-501`）口径：
+    // 同名课程只列一次，且与本项要求同名的课程不重复显示。
     final matched = <String>[];
+    final seenNames = <String>{};
+    var hitCount = 0;
     var earned = 0.0;
     for (final course in completed) {
-      final haystack =
-          '${course['courseName'] ?? ''} ${course['category'] ?? ''}';
-      if (matchers.any(haystack.contains)) {
-        matched.add((course['courseName'] ?? '').toString());
-        earned += _credit(course);
-      }
+      final courseName = (course['courseName'] ?? '').toString();
+      final haystack = '$courseName ${course['category'] ?? ''}';
+      if (!matchers.any(haystack.contains)) continue;
+      hitCount += 1;
+      earned += _credit(course);
+      if (courseName == name) continue;
+      if (!seenNames.add(courseName)) continue;
+      matched.add(courseName);
     }
     final capped = earned > credit ? credit : earned;
     requiredTotal += credit;
@@ -131,9 +153,12 @@ Map<String, Object> computeRequirementMatches(
       'note': note,
       'earned': earned,
       'earnedText': formatCreditText(earned),
-      'satisfied': credit > 0 && earned >= credit,
+      // 基准 `credit_model.dart:80`：`satisfied => earned >= required`，
+      // required 为 0 时视为已满足。
+      'satisfied': earned >= credit,
       'matchedText': matched.join('、'),
       'matchedCount': matched.length,
+      'hitCount': hitCount,
     });
   }
   final remaining = requiredTotal - earnedCapped;
@@ -145,4 +170,156 @@ Map<String, Object> computeRequirementMatches(
     'requiredTotalText': formatCreditText(requiredTotal),
     'remainingText': formatCreditText(remaining > 0 ? remaining : 0.0),
   };
+}
+
+String _field(Map<String, Object?> row, String field) =>
+    (row[field] ?? '').toString().trim();
+
+/// 培养方案 × 成绩单的三态对照（v5.1.1 `computeProgress`，
+/// `git show v5.1.1:lib/school/degree_courses.dart:236-291`）。
+///
+/// 匹配口径：
+///   * 方案侧按课程号建索引，再按归一化课程名（去半角/全角空格，见
+///     [normalizeDegreeKey]）建索引；
+///   * 成绩侧有课程号时**优先**按课程号命中，命中不到再按课程名命中；
+///   * 两边都对不上的成绩记入 `unknown`（重修、跨专业选修、方案版本不符），
+///     绝不静默丢弃——这是基准 `CreditProgress.unknown` 的语义。
+///
+/// 学分口径与基准逐字对齐：只累加方案行上显式的 `credit`（不回退
+/// `planCredit`），`requiredCredits` 取 [totalCredits]。无要求（<= 0）时
+/// `ratio` 与 `missingCredits` 均为 `null`（基准
+/// `degree_courses.dart:217-229`）。
+Map<String, Object?> computeDegreeProgress(
+  List<Map<String, Object?>> planCourses,
+  List<Map<String, Object?>> grades, {
+  Object? totalCredits,
+  String nameField = 'courseName',
+  String codeField = 'courseCode',
+}) {
+  final byCode = <String, Map<String, Object?>>{};
+  final byName = <String, Map<String, Object?>>{};
+  for (final course in planCourses) {
+    final code = _field(course, codeField);
+    final name = normalizeDegreeKey(_field(course, nameField));
+    if (code.isNotEmpty) byCode[code] = course;
+    if (name.isNotEmpty) byName[name] = course;
+  }
+
+  final doneCodes = <String>{};
+  final doneNames = <String>{};
+  final unknown = <String>[];
+  for (final grade in grades) {
+    final rawName = _field(grade, nameField);
+    final code = _field(grade, codeField);
+    final name = normalizeDegreeKey(rawName);
+    final hit = code.isNotEmpty && byCode.containsKey(code)
+        ? byCode[code]
+        : (name.isEmpty ? null : byName[name]);
+    if (hit == null) {
+      if (rawName.isNotEmpty) unknown.add(rawName);
+      continue;
+    }
+    final hitCode = _field(hit, codeField);
+    if (hitCode.isNotEmpty) doneCodes.add(hitCode);
+    final hitName = normalizeDegreeKey(_field(hit, nameField));
+    if (hitName.isNotEmpty) doneNames.add(hitName);
+  }
+
+  final completed = <Map<String, Object?>>[];
+  final remainingCourses = <Map<String, Object?>>[];
+  var earned = 0.0;
+  for (final course in planCourses) {
+    final code = _field(course, codeField);
+    final name = normalizeDegreeKey(_field(course, nameField));
+    final done =
+        (code.isNotEmpty && doneCodes.contains(code)) ||
+        (name.isNotEmpty && doneNames.contains(name));
+    if (done) {
+      completed.add(course);
+      earned += _number(course['credit']);
+    } else {
+      remainingCourses.add(course);
+    }
+  }
+
+  final requiredCredits = totalCredits == null
+      ? planCourses.fold(
+          0.0,
+          (total, course) => total + _number(course['credit']),
+        )
+      : _number(totalCredits);
+  final ratio = requiredCredits > 0
+      ? (earned / requiredCredits).clamp(0.0, 1.0).toDouble()
+      : null;
+  final gap = requiredCredits > 0 ? requiredCredits - earned : null;
+  final missingCredits = gap == null ? null : (gap > 0 ? gap : 0.0);
+  return {
+    'hasPlan': planCourses.isNotEmpty,
+    'planCount': planCourses.length,
+    'requiredCredits': requiredCredits,
+    'requiredCreditsText': formatCreditText(requiredCredits),
+    'earnedCredits': earned,
+    'earnedCreditsText': formatCreditText(earned),
+    'completed': completed,
+    'completedCount': completed.length,
+    'remaining': remainingCourses,
+    'remainingCount': remainingCourses.length,
+    'unknown': unknown,
+    'unknownCount': unknown.length,
+    'ratio': ratio,
+    'ratioText': ratio == null ? '' : '${(ratio * 100).toStringAsFixed(1)}%',
+    'missingCredits': missingCredits,
+    'missingCreditsText': missingCredits == null
+        ? ''
+        : formatCreditText(missingCredits),
+  };
+}
+
+/// 按学期聚合（v5.1.1 `SemesterGroup` / `groupBySemester`，
+/// `git show v5.1.1:lib/ui/credit_model.dart:114-154`）。
+///
+/// 分组键取 [field]（默认 `semesterName`），空值归 [unassignedLabel]
+/// （默认「未安排学期」）并永远排在最后，其余按学期名倒序。
+///
+/// 学分口径照抄基准：`credit` 回退 `credit ?? planCredit ?? 0`，
+/// 而 `completedCredit` **只累加显式 `credit`**（基准
+/// `credit_model.dart:127-129` 没有 planCredit 回退）。
+List<Map<String, Object?>> groupCoursesBySemester(
+  List<Map<String, Object?>> courses, {
+  String field = 'semesterName',
+  String unassignedLabel = '未安排学期',
+}) {
+  final buckets = <String, List<Map<String, Object?>>>{};
+  for (final course in courses) {
+    final key = _field(course, field);
+    buckets
+        .putIfAbsent(key.isEmpty ? unassignedLabel : key, () => [])
+        .add(course);
+  }
+  final groups = <Map<String, Object?>>[];
+  for (final entry in buckets.entries) {
+    final list = entry.value;
+    final credit = list.fold(0.0, (total, course) => total + _credit(course));
+    final completedCredit = list
+        .where(_completed)
+        .fold(0.0, (total, course) => total + _number(course['credit']));
+    groups.add({
+      'semester': entry.key,
+      'credit': credit,
+      'creditText': formatCreditText(credit),
+      'count': list.length,
+      'completedCredit': completedCredit,
+      'completedCreditText': formatCreditText(completedCredit),
+      'allCompleted': list.every(_completed),
+      'courses': list,
+    });
+  }
+  groups.sort((a, b) {
+    final aUnassigned = a['semester'] == unassignedLabel;
+    final bUnassigned = b['semester'] == unassignedLabel;
+    if (aUnassigned != bUnassigned) return aUnassigned ? 1 : -1;
+    if (aUnassigned) return 0;
+    return (b['semester']! as String).compareTo(a['semester']! as String);
+  });
+  return groups;
 }

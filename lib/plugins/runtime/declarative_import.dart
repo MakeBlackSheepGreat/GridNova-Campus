@@ -64,6 +64,14 @@ class DeclarativeWritebackResult {
 class DeclarativeImportMapper {
   const DeclarativeImportMapper._();
   static const int maxRows = 5000;
+
+  /// 插件可声明的 warning 条数与单条长度上限。
+  ///
+  /// warning 是「部分失败仍可继续」的通道，不能反过来变成新的失败原因，因此
+  /// 超限条目按条数截断、按长度截断，而不是抛错。
+  static const int maxWarnings = 16;
+  static const int maxWarningLength = 240;
+
   static final RegExp _sourceIdPattern = RegExp(
     r'^[a-z][a-zA-Z0-9_.:-]{1,95}$',
   );
@@ -101,6 +109,96 @@ class DeclarativeImportMapper {
     return scoped;
   }
 
+  /// 读取插件声明的 `warnings`（字符串或字符串数组）。
+  ///
+  /// 逐条 trim、去空、去重并保持声明顺序；非字符串条目忽略。返回不可变列表。
+  static List<String> warningsFrom(Map<String, Object?> outputs) {
+    final raw = outputs['warnings'];
+    final items = <Object?>[
+      if (raw is List) ...raw,
+      if (raw != null && raw is! List) raw,
+    ];
+    final out = <String>[];
+    for (final item in items) {
+      if (item is! String) continue;
+      final text = item.trim();
+      if (text.isEmpty || out.contains(text)) continue;
+      out.add(
+        text.length > maxWarningLength
+            ? '${text.substring(0, maxWarningLength)}…'
+            : text,
+      );
+      if (out.length >= maxWarnings) break;
+    }
+    return List.unmodifiable(out);
+  }
+
+  /// 插件显式确认「本次抓取结果就是空的」。
+  ///
+  /// 缺省 false：没有该标记的空结果按「未确认空」处理，页面跳过写回并保留
+  /// 上次数据，避免合法空结果把全部课表/成绩清空。
+  static bool confirmedEmptyFrom(Map<String, Object?> outputs) {
+    final raw = outputs['confirmedEmpty'];
+    if (raw is bool) return raw;
+    if (raw is String) {
+      final text = raw.trim().toLowerCase();
+      return text == 'true' || text == '1';
+    }
+    return false;
+  }
+
+  /// 非致命的解析问题文案（培养方案 PDF 读取失败等）。
+  static String? planIssueFrom(Map<String, Object?> outputs) {
+    final raw = outputs['planIssue'];
+    if (raw is! String) return null;
+    final text = raw.trim();
+    if (text.isEmpty) return null;
+    return text.length > 512 ? text.substring(0, 512) : text;
+  }
+
+  /// 输出里是否声明了至少一条可写回的标准化记录。
+  ///
+  /// 页面在写回前用它区分「合法空」与「未取到数据」：四个核心列表、培养方案
+  /// 两类记录与学籍都为空，且没有 `confirmedEmpty` 时不该进入写回事务。
+  static bool declaresRecords(Map<String, Object?> outputs) {
+    for (final key in const [
+      'semesters',
+      'courses',
+      'sessions',
+      'grades',
+      'exams',
+      'planCourses',
+      'planRequirements',
+    ]) {
+      final raw = outputs[key];
+      if (raw is List && raw.isNotEmpty) return true;
+    }
+    final profile = outputs['profile'];
+    if (profile is Map && profile.isNotEmpty) return true;
+    return false;
+  }
+
+  /// 输出里是否出现了任一类记录键（即使数组为空）。
+  ///
+  /// 用来区分两种「没有记录」：键存在但列表为空说明「抓到了、本次确实没有数据」
+  /// （走保留上次结果的通道）；一个记录键都没有的流程根本不产出记录（例如只写
+  /// 会话或日历的动作），不能当成空结果拦下来。
+  static bool declaresRecordIntent(Map<String, Object?> outputs) {
+    for (final key in const [
+      'semesters',
+      'courses',
+      'sessions',
+      'grades',
+      'exams',
+      'planCourses',
+      'planRequirements',
+      'profile',
+    ]) {
+      if (outputs.containsKey(key)) return true;
+    }
+    return false;
+  }
+
   static FetchBundle fromOutputs(
     Map<String, Object?> outputs, {
     required String sourceId,
@@ -114,6 +212,15 @@ class DeclarativeImportMapper {
     }
     final at = fetchedAt ?? DateTime.now();
     final provenance = Provenance(sourceId: sourceId, fetchedAt: at);
+    final warnings = warningsFrom(outputs);
+    final confirmedEmpty = confirmedEmptyFrom(outputs);
+    final planIssue = planIssueFrom(outputs);
+    // `planIssue` 是「某个子流程失败但整体还能用」的通知，和 warning 一样必须
+    // 让用户看见；单独加进列表，避免只落在 pdfPlanIssue 里无处展示。
+    final notices = <String>[
+      ...warnings,
+      if (planIssue != null && !warnings.contains(planIssue)) planIssue,
+    ];
     final semesters = <Semester>[];
     for (final row in _rows(outputs, 'semesters')) {
       final id = _required(row, 'id');
@@ -322,6 +429,9 @@ class DeclarativeImportMapper {
       planCourses: planCourses,
       planRequirements: planRequirements,
       profile: profile,
+      pdfPlanIssue: planIssue,
+      confirmedEmpty: confirmedEmpty,
+      warnings: notices,
     );
     if (semesters.isEmpty &&
         courses.isEmpty &&
@@ -331,7 +441,14 @@ class DeclarativeImportMapper {
         planCourses.isEmpty &&
         planRequirements.isEmpty &&
         profile == null) {
-      throw const DeclarativeImportException('IMPORT_EMPTY', '抓取结果没有可写回的标准化记录');
+      // 合法空（confirmedEmpty）与部分失败（warnings/planIssue）都不是整源失败：
+      // 只有「什么都没抓到、也没给出任何说明」才按 IMPORT_EMPTY 拒绝。
+      if (!confirmedEmpty && notices.isEmpty) {
+        throw const DeclarativeImportException(
+          'IMPORT_EMPTY',
+          '抓取结果没有可写回的标准化记录',
+        );
+      }
     }
     return bundle;
   }

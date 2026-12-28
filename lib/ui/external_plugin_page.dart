@@ -21,6 +21,7 @@ import '../plugins/runtime/plugin_consent.dart';
 import '../plugins/runtime/plugin_data_snapshot.dart';
 import '../plugins/contracts/plugin_manifest.dart';
 import '../plugins/runtime/plugin_storage.dart';
+import '../sync/sync_changes.dart';
 import 'state/app_state.dart';
 import 'plugin_manager_page.dart';
 import 'theme.dart';
@@ -65,6 +66,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     'syncSummary',
     'sourceSyncResults',
     'sourceSyncDatasetResults',
+    'syncResultWarnings',
   };
 
   /// 宿主写入插件存储命名空间的最近一批数据源结果，用于跨页面重进恢复。
@@ -192,7 +194,10 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
 
   String _friendly(Object error) {
     if (error is PluginFailure) {
-      if (error.code == 'FLOW_ASSERTION_FAILED') return error.message;
+      if (error.code == 'FLOW_ASSERTION_FAILED' ||
+          error.code == 'FLOW_ASSERTION_NEEDS_LOGIN') {
+        return error.message;
+      }
       return '${error.code}：${error.message}';
     }
     if (error is DeclarativeImportException) {
@@ -674,6 +679,19 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       }
       var writebackCommitted = false;
       Map<String, Object?> resultFields = const {};
+      // 插件声明的 warning / confirmedEmpty：warning 让「部分失败」也能算成功，
+      // confirmedEmpty 让「合法空」不触发 IMPORT_EMPTY；两者都不写回时也不能
+      // 把上一次的数据清空。
+      final warnings = DeclarativeImportMapper.warningsFrom(outputs);
+      final confirmedEmpty = DeclarativeImportMapper.confirmedEmptyFrom(
+        outputs,
+      );
+      final holdsRecords = DeclarativeImportMapper.declaresRecords(outputs);
+      // 只有「输出里确实声明了记录键、但一条都没有」才算本次没取到数据；
+      // 一个记录键都不输出的流程（会话/日历类写回）不走这条通道。
+      final declaresRecordIntent = DeclarativeImportMapper.declaresRecordIntent(
+        outputs,
+      );
       if (isWriteback) {
         if (!grant.capabilities.contains(PluginCapability.dataWrite)) {
           const denied = PluginFailure(
@@ -706,6 +724,16 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
           );
           resultFields = _writebackFailureFields(denied);
           if (mounted && !fromSourceSync) _showMessage(_friendly(denied));
+        } else if (!holdsRecords && !confirmedEmpty && declaresRecordIntent) {
+          // 声明了记录键却一条都没有、也没显式确认「本次确实为空」：跳过写回、
+          // 保留上次结果，按部分成功呈现，而不是把旧数据清空或整源判失败。
+          // 一个记录键都不输出的流程（会话/日历类写回）不在此列，仍走写回事务。
+          resultFields = _retainedEmptyFields(warnings);
+          if (outcome != null) {
+            outcome.retainedEmpty = true;
+            outcome.warnings = warnings;
+          }
+          if (!fromSourceSync) _showMessage('本次未取到新数据，已保留上次结果');
         } else {
           final transaction = DeclarativeWritebackTransaction(state: appState);
           final DeclarativeWritebackPreview preview;
@@ -739,11 +767,18 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
           }
           if (!mounted) return false;
           try {
+            // 变更明细要在提交前抓「现在」，提交后再抓一次做 diff；两边都用
+            // 预览算出的 sourceId，才能只比对本次这个数据源。
+            final beforeDocument = appState.repository?.document;
+            final beforeSnapshot = beforeDocument == null
+                ? null
+                : SyncSnapshot.capture(beforeDocument, preview.sourceId);
             final saved = await _commitAutoSave(
               appState,
               transaction,
               preview,
-              updateGlobalSyncTime: updateGlobalSyncTime,
+              // 带 warning 的一批不算「干净成功」：不推进全局同步时间。
+              updateGlobalSyncTime: updateGlobalSyncTime && warnings.isEmpty,
             );
             if (!saved.saved) {
               throw const DeclarativeImportException(
@@ -752,6 +787,22 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
               );
             }
             resultFields = _writebackSuccessFields(saved);
+            if (warnings.isNotEmpty) {
+              resultFields = {
+                ...resultFields,
+                ..._warningResultFields(warnings, saved),
+              };
+            }
+            if (outcome != null) {
+              outcome.warnings = warnings;
+              outcome.records = saved.totalAdded + saved.updated;
+              final afterDocument = appState.repository?.document;
+              if (beforeSnapshot != null && afterDocument != null) {
+                outcome.changes = beforeSnapshot.changesTo(
+                  SyncSnapshot.capture(afterDocument, preview.sourceId),
+                );
+              }
+            }
             writebackCommitted = true;
           } catch (error) {
             resultFields = _writebackFailureFields(error);
@@ -936,8 +987,9 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     // 同一数据源在登录失效 / 断网后，后续数据集动作直接跳过，避免重复弹验证码；
     // 其他数据源继续执行。
     final blockedSources = <String, _ActionOutcome>{};
-    final detailItems =
-        <({String label, String status, String summary, String tone})>[];
+    final detailItems = <PluginSyncDetailItem>[];
+    final collectedChanges = <SyncChange>[];
+    var collectedRecords = 0;
     final tallies = <String, _SourceSyncTally>{};
     final sourceOrder = <String>[];
     try {
@@ -992,7 +1044,11 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         final label = _sourceSyncLabel(page, entry);
         final status = skipped
             ? (label: '已跳过', tone: 'warning')
+            : outcome.retainedEmpty
+            ? (label: '部分成功', tone: 'warning')
             : _sourceSyncShortStatus(outcome);
+        collectedChanges.addAll(outcome.changes);
+        collectedRecords += outcome.records;
         final tally = tallies.putIfAbsent(entry.sourceId, () {
           sourceOrder.add(entry.sourceId);
           return _SourceSyncTally();
@@ -1004,16 +1060,19 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
           'statusLabel': status.label,
           'statusTone': status.tone,
           'skipped': skipped,
-          'ok': outcome.ok,
+          'ok': outcome.ok || outcome.retainedEmpty,
           'summary': summary,
           'needsLogin': outcome.needsLogin,
           'offline': outcome.offline,
+          'warnings': List<String>.unmodifiable(outcome.warnings),
+          'retainedEmpty': outcome.retainedEmpty,
         });
         detailItems.add((
           label: label,
           status: status.label,
           summary: summary,
           tone: status.tone,
+          warnings: outcome.warnings,
         ));
         if (!outcome.ok) failedLabels.add(label);
         detailLines.add(
@@ -1068,6 +1127,13 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       final sourceCount = sourceOrder.length;
       final allOk = sourceCount > 0 && fullOkSources == sourceCount;
       final anyOk = results.any((item) => item['ok'] == true);
+      // 有 warning 或有数据集保留上次结果的一批不算「干净成功」：整体按部分完成
+      // 呈现，全局同步时间也不推进。
+      final warned = results.any(
+        (item) => (item['warnings'] as List?)?.isNotEmpty == true,
+      );
+      final retainedAny = results.any((item) => item['retainedEmpty'] == true);
+      final allClean = allOk && !warned && !retainedAny;
       final needsLogin = results.any((item) => item['needsLogin'] == true);
       final offline =
           results.isNotEmpty &&
@@ -1077,7 +1143,9 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       if (sourceCount == 0) {
         summary = '同步未完成';
       } else if (allOk) {
-        summary = '同步完成：$sourceCount 个数据源已保存';
+        summary = warned || retainedAny
+            ? '同步部分完成：$sourceCount 个数据源已保存，部分数据未取到'
+            : '同步完成：$sourceCount 个数据源已保存';
       } else if (partialSources > 0) {
         final parts = <String>[
           if (fullOkSources > 0) '$fullOkSources 个数据源已保存',
@@ -1103,7 +1171,10 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         tallies,
         results,
       );
-      final resultStatus = allOk ? 'success' : (anyOk ? 'partial' : 'failed');
+      // 带 warning / 保留上次结果的一批即使全部写回成功也只算部分完成。
+      final resultStatus = allClean
+          ? 'success'
+          : (anyOk ? 'partial' : 'failed');
       final hostAfter = appState.pluginHostContext(plugin.manifest.id);
       if (mounted) {
         setState(() {
@@ -1113,6 +1184,10 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
             ...hostAfter,
             'hasSyncResult': true,
             'syncResultStatus': resultStatus,
+            'syncResultWarnings': List<String>.unmodifiable([
+              for (final item in results)
+                ...?(item['warnings'] as List?)?.cast<String>(),
+            ]),
             'syncResultSummary': summary,
             'syncResultChanges': detailLines.join('\n'),
             'syncSummary': summary,
@@ -1136,10 +1211,15 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
           rows: sourceRows,
         ),
       );
-      _showSyncFeedback(summary, detailItems);
+      _showSyncFeedback(
+        summary,
+        detailItems,
+        changes: collectedChanges,
+        records: collectedRecords,
+      );
       await _refreshAfterSourceSyncGroup(page, groupAction);
       return _ActionOutcome(
-        ok: allOk,
+        ok: allClean,
         anySaved: anyOk,
         summary: summary,
         needsLogin: needsLogin,
@@ -1189,7 +1269,12 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
   }
 
   ({String label, String tone}) _sourceSyncShortStatus(_ActionOutcome outcome) {
-    if (outcome.ok) return (label: '同步成功', tone: 'success');
+    if (outcome.ok) {
+      // 写回成功但有 warning：数据是新的，但有一部分没取到。
+      return outcome.warnings.isEmpty
+          ? (label: '同步成功', tone: 'success')
+          : (label: '部分成功', tone: 'warning');
+    }
     if (outcome.needsLogin) return (label: '需要重新登录', tone: 'warning');
     return (label: '同步失败', tone: 'danger');
   }
@@ -1199,7 +1284,11 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
   ({String label, String tone}) _sourceSyncAggregateStatus(
     _SourceSyncTally tally,
   ) {
-    if (tally.allOk) return (label: '同步成功', tone: 'success');
+    if (tally.allOk) {
+      return tally.hasWarnings || tally.hasRetained
+          ? (label: '部分成功', tone: 'warning')
+          : (label: '同步成功', tone: 'success');
+    }
     if (tally.anyOk) return (label: '部分成功', tone: 'warning');
     if (tally.needsLogin) return (label: '需要重新登录', tone: 'warning');
     if (tally.offline) return (label: '网络不可用', tone: 'warning');
@@ -1355,6 +1444,32 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     'syncResultOffline': _isOfflineError(error),
   };
 
+  /// 写回成功但带 warning：状态降为 `partial`，摘要指向同步详情。
+  Map<String, Object?> _warningResultFields(
+    List<String> warnings,
+    DeclarativeWritebackResult saved,
+  ) => {
+    'syncResultStatus': 'partial',
+    'syncResultSummary': '部分数据未取到，请查看同步详情',
+    'syncResultWarnings': List<String>.unmodifiable(warnings),
+    'syncResultChanges':
+        '已写回：课程 +${saved.addedCourses} · 时段 +${saved.addedSessions}'
+        ' · 成绩 +${saved.addedGrades} · 考试 +${saved.addedExams} · 更新 ${saved.updated}，'
+        '另有 ${warnings.length} 项未取到',
+  };
+
+  /// 一条记录都没取到且未确认空：跳过写回、保留上次数据，按部分成功呈现。
+  Map<String, Object?> _retainedEmptyFields(List<String> warnings) => {
+    'syncBusy': false,
+    'hasSyncResult': true,
+    'syncResultStatus': 'partial',
+    'syncResultSummary': '本次未取到新数据，已保留上次结果',
+    'syncResultChanges': '',
+    'syncResultWarnings': List<String>.unmodifiable(warnings),
+    'syncResultNeedsLogin': false,
+    'syncResultOffline': false,
+  };
+
   /// 页面内表单面板（formSheet）声明的反馈变量。
   ///
   /// 制品把用户可见的成功/失败文案声明成页面变量（如 `infoTextField: smsInfo`、
@@ -1423,12 +1538,30 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
   }
 
   bool _isLoginError(Object error) {
-    if (error is! PluginFailure || error.code != 'FLOW_HTTP_STATUS') {
-      return false;
+    if (error is! PluginFailure) return false;
+    // 插件用 `errorKind: needsLogin` 显式标记的登录态断言：这是唯一「断言失败
+    // 即登录失效」的可靠来源，真实教务失效常常是 200 + 登录页。
+    if (error.code == 'FLOW_ASSERTION_NEEDS_LOGIN') return true;
+    if (error.code == 'FLOW_HTTP_STATUS') {
+      return RegExp(r'返回状态\s+(401|403)').hasMatch(error.message);
     }
-    final match = RegExp(r'返回状态\s+(401|403)').firstMatch(error.message);
-    return match != null;
+    // 未标记来源的普通断言只按登录态文案兜底判定，避免把所有断言失败都当成
+    // 登录失效（那会让「页面结构变了」也跳到重新登录）。
+    if (error.code == 'FLOW_ASSERTION_FAILED') {
+      return _loginStateHints.any(error.message.contains);
+    }
+    return false;
   }
+
+  /// 未显式标记来源时，只有这些文案才被认作登录态失效。
+  static const List<String> _loginStateHints = [
+    '登录状态已失效',
+    '会话已失效',
+    '请重新验证手机号',
+    '需要重新登录',
+    '请先登录',
+    'login_slogin',
+  ];
 
   bool _isOfflineError(Object error) {
     if (error is! PluginFailure) return false;
@@ -1574,8 +1707,10 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
 
   void _showSyncFeedback(
     String summary,
-    List<({String label, String status, String summary, String tone})> items,
-  ) {
+    List<PluginSyncDetailItem> items, {
+    List<SyncChange> changes = const [],
+    int records = 0,
+  }) {
     if (!mounted) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null) return;
@@ -1588,89 +1723,57 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
             : SnackBarAction(
                 label: '详情',
                 onPressed: () {
-                  if (mounted) _showSyncDetailsSheet(items);
+                  if (mounted) {
+                    _showSyncDetailsSheet(
+                      items,
+                      changes: changes,
+                      records: records,
+                    );
+                  }
                 },
               ),
       ),
     );
   }
 
+  /// 同步变更 sheet：标题与副标题优先用制品声明的文案，缺省走宿主兜底文案。
   Future<void> _showSyncDetailsSheet(
-    List<({String label, String status, String summary, String tone})> items,
-  ) {
+    List<PluginSyncDetailItem> items, {
+    List<SyncChange> changes = const [],
+    int records = 0,
+  }) {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
       builder: (sheetContext) {
-        final maxHeight = MediaQuery.sizeOf(sheetContext).height * 0.72;
-        final theme = Theme.of(sheetContext);
-        return ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: maxHeight),
-          child: SafeArea(
-            top: false,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '同步详情',
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text('本次各数据集的实际结果', style: theme.textTheme.bodySmall),
-                  const SizedBox(height: 14),
-                  for (final item in items) ...[
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  item.label,
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                              Text(
-                                item.status,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: switch (item.tone) {
-                                    'success' => theme.colorScheme.primary,
-                                    'warning' => theme.colorScheme.tertiary,
-                                    _ => theme.colorScheme.error,
-                                  },
-                                ),
-                              ),
-                            ],
-                          ),
-                          if (item.summary.isNotEmpty) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              item.summary,
-                              style: theme.textTheme.bodySmall,
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
+        return PluginSyncDetailsSheet(
+          items: items,
+          changes: changes,
+          records: records,
+          title:
+              _declaredSyncText(const [
+                'syncDetailTitle',
+                'syncSheetTitle',
+              ], fallback: '同步详情') ??
+              '同步详情',
+          subtitle: _declaredSyncText(const [
+            'syncDetailSubtitle',
+            'syncSheetSubtitle',
+          ]),
         );
       },
     );
+  }
+
+  /// 制品可声明的 sheet 文案变量：取第一条非空值，缺省返回 [fallback]。
+  String? _declaredSyncText(List<String> keys, {String? fallback}) {
+    for (final key in keys) {
+      final value = _data[key];
+      if (value is String && value.trim().isNotEmpty) return value.trim();
+    }
+    return fallback;
   }
 
   void _showMessage(String text) {
@@ -1824,15 +1927,30 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
 class _SourceSyncTally {
   int total = 0;
   int ok = 0;
+  int warned = 0;
   bool needsLogin = false;
   bool offline = false;
+  int retained = 0;
 
   bool get allOk => total > 0 && ok == total;
   bool get anyOk => ok > 0;
 
+  /// 有数据集成功但带 warning：整体按「部分成功」呈现，且不算干净的成功。
+  bool get hasWarnings => warned > 0;
+
+  /// 有数据集没取到新数据、保留了上次结果。
+  bool get hasRetained => retained > 0;
+
   void record(_ActionOutcome outcome) {
     total++;
+    if (outcome.warnings.isNotEmpty) warned++;
     if (outcome.ok) {
+      ok++;
+      return;
+    }
+    // 保留上次结果不是失败：数据没被破坏，只是本次没更新。
+    if (outcome.retainedEmpty) {
+      retained++;
       ok++;
       return;
     }
@@ -1858,12 +1976,28 @@ class _ActionOutcome {
   /// 组批次里至少有一个数据集成功写回（部分成功时为真）。
   bool anySaved;
 
+  /// 本次动作声明的 warning（部分数据未取到，但已写入的部分有效）。
+  List<String> warnings = const [];
+
+  /// 本次写回读到的记录条数，供同步变更 sheet 的副标题使用。
+  int records = 0;
+
+  /// 本次写回前后按 [SyncSnapshot] 比对出的变更明细。
+  List<SyncChange> changes = const [];
+
+  /// 没有拿到任何新记录：写回被跳过，上一次的数据保持不动。
+  bool retainedEmpty = false;
+
   void copyFrom(_ActionOutcome other) {
     ok = other.ok;
     summary = other.summary;
     needsLogin = other.needsLogin;
     offline = other.offline;
     anySaved = other.anySaved;
+    warnings = other.warnings;
+    records = other.records;
+    changes = other.changes;
+    retainedEmpty = other.retainedEmpty;
   }
 }
 
@@ -2010,5 +2144,265 @@ class _TlsOriginTrackingTransport implements NetworkTransport {
       attemptedOrigins.add('https://${uri.host.toLowerCase()}$port');
     }
     return inner.send(request);
+  }
+}
+
+/// 同步详情 sheet 的一行：数据集 label、状态文案、摘要与色调，外加该行的 warning。
+typedef PluginSyncDetailItem = ({
+  String label,
+  String status,
+  String summary,
+  String tone,
+  List<String> warnings,
+});
+
+/// 同步变更 sheet 的内容：标题/副标题、无变更文案、warning 分区、变更明细与
+/// 各数据集结果。
+///
+/// 标题与副标题由制品声明（缺省用宿主兜底文案）；变更明细来自 [SyncSnapshot]
+/// 的前后比对，每条显示「新增/移除/更新」标记与旧值→新值。
+class PluginSyncDetailsSheet extends StatelessWidget {
+  const PluginSyncDetailsSheet({
+    super.key,
+    required this.items,
+    this.changes = const [],
+    this.records = 0,
+    this.title = '同步详情',
+    this.subtitle,
+  });
+
+  final List<PluginSyncDetailItem> items;
+  final List<SyncChange> changes;
+  final int records;
+  final String title;
+  final String? subtitle;
+
+  /// 无变更且无 warning 时的首行文案。
+  static const String noChangesText = '课表、成绩和考试无变化';
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final maxHeight = MediaQuery.sizeOf(context).height * 0.72;
+    final warnings = <String>[for (final item in items) ...item.warnings];
+    final subtitleText =
+        subtitle ?? '本次同步读取 $records 条记录，发现 ${changes.length} 项变化。';
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(subtitleText, style: theme.textTheme.bodySmall),
+              if (changes.isEmpty) ...[
+                const SizedBox(height: 12),
+                Text(noChangesText, style: theme.textTheme.bodyMedium),
+              ],
+              if (warnings.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                _sectionTitle(theme, '未取到的数据'),
+                const SizedBox(height: 8),
+                for (final warning in warnings) _warningRow(theme, warning),
+              ],
+              if (changes.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                _sectionTitle(theme, '变更明细'),
+                const SizedBox(height: 8),
+                for (final change in changes) _changeRow(theme, change),
+              ],
+              if (items.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                _sectionTitle(theme, '各数据集结果'),
+                const SizedBox(height: 8),
+                for (final item in items) _itemRow(theme, item),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionTitle(ThemeData theme, String text) => Text(
+    text,
+    style: theme.textTheme.titleSmall?.copyWith(
+      fontWeight: FontWeight.w700,
+      color: theme.colorScheme.onSurfaceVariant,
+    ),
+  );
+
+  /// warning 行：取「：」前的文本作标题（没有冒号时整条都是标题），正文次级色。
+  Widget _warningRow(ThemeData theme, String warning) {
+    final title = _warningTitle(warning);
+    final detail = _warningDetail(warning);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.tertiary.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(kDecorRadius),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            Icons.warning_amber_rounded,
+            size: 18,
+            color: theme.colorScheme.tertiary,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.tertiary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (detail.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(detail, style: theme.textTheme.bodySmall),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _warningTitle(String warning) {
+    final index = _warningSeparator(warning);
+    return index < 0 ? warning : warning.substring(0, index);
+  }
+
+  static String _warningDetail(String warning) {
+    final index = _warningSeparator(warning);
+    if (index < 0) return '';
+    return warning.substring(index + 1).trim();
+  }
+
+  static int _warningSeparator(String warning) {
+    final full = warning.indexOf('：');
+    if (full >= 0) return full;
+    return warning.indexOf(':');
+  }
+
+  /// 一条变更：新增/移除/更新标记 + 旧值「原来」→ 新值「现在」。
+  Widget _changeRow(ThemeData theme, SyncChange change) {
+    final marker = change.before == null
+        ? '新增'
+        : (change.after == null ? '移除' : '更新');
+    final before = change.before;
+    final after = change.after;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(
+          alpha: 0.45,
+        ),
+        borderRadius: BorderRadius.circular(kDecorRadius),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                margin: const EdgeInsets.only(top: 1, right: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: switch (marker) {
+                    '新增' => theme.colorScheme.primary.withValues(alpha: 0.16),
+                    '移除' => theme.colorScheme.error.withValues(alpha: 0.16),
+                    _ => theme.colorScheme.tertiary.withValues(alpha: 0.16),
+                  },
+                  borderRadius: BorderRadius.circular(kBadgeRadius),
+                ),
+                child: Text(
+                  marker,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  '${change.category} · ${change.title}',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (before != null && before.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              '原来 $before',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+          if (after != null && after.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(
+              '现在 $after',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.primary,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// 一个数据集的执行结果：失败用错误图标 + `message ?? '同步失败'`。
+  Widget _itemRow(ThemeData theme, PluginSyncDetailItem item) {
+    final color = switch (item.tone) {
+      'success' => theme.colorScheme.primary,
+      'warning' => theme.colorScheme.tertiary,
+      _ => theme.colorScheme.error,
+    };
+    final icon = switch (item.tone) {
+      'success' => Icons.check_circle_outline,
+      'warning' => Icons.warning_amber_rounded,
+      _ => Icons.error_outline,
+    };
+    final detail = item.summary.trim().isEmpty ? '同步失败' : item.summary;
+    return ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(icon, size: 20, color: color),
+      title: Text(
+        item.label,
+        style: theme.textTheme.titleSmall?.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      subtitle: Text(detail, style: theme.textTheme.bodySmall),
+      trailing: Text(
+        item.status,
+        style: theme.textTheme.bodySmall?.copyWith(color: color),
+      ),
+    );
   }
 }

@@ -1668,7 +1668,8 @@ class _DeclarativePageState extends State<DeclarativePage> {
         padding: EdgeInsets.fromLTRB(
           node.paddingLeft ?? node.padding,
           node.padding,
-          node.padding,
+          // 右侧同理：基准有「左 14 / 右 12」这类不对称内距，未声明时回落 padding。
+          node.paddingRight ?? node.padding,
           node.padding,
         ),
         decoration: BoxDecoration(
@@ -1728,15 +1729,23 @@ class _DeclarativePageState extends State<DeclarativePage> {
           style: TextStyle(
             fontSize: node.fontSize ?? size,
             fontWeight: weight,
-            height: switch (node.style) {
-              'cardTitle' => 1.35,
-              'tiny' => 1.5,
-              'small' => 1.65,
-              'bannerTitle' => 1.35,
-              'tileTitle' => 1.35,
-              'micro' => 1.35,
-              _ => 1.35,
-            },
+            // 声明了 lineHeight 就用声明值（基准 36px 主绩点要 height:1），
+            // 未声明仍走各样式原有的固定行高，旧插件渲染不变。
+            height:
+                node.lineHeight ??
+                switch (node.style) {
+                  'cardTitle' => 1.35,
+                  'tiny' => 1.5,
+                  'small' => 1.65,
+                  'bannerTitle' => 1.35,
+                  'tileTitle' => 1.35,
+                  'micro' => 1.35,
+                  _ => 1.35,
+                },
+            letterSpacing: node.letterSpacing,
+            fontFeatures: node.tabularFigures
+                ? const [FontFeature.tabularFigures()]
+                : null,
             color: color == scheme.onSurface ? null : color,
           ),
           maxLines: node.maxLines,
@@ -2915,6 +2924,14 @@ class _DeclarativePageState extends State<DeclarativePage> {
         totalFlex += flex;
       }
       final radius = BorderRadius.circular(node.height / 2);
+      // 段色：声明 alpha 时取 tone 的透明变体（基准四段进度条用 0.2 表示
+      // 「未得」段，v5.1.1 `credit_page.dart:582-590`）；未声明时保持原色不变。
+      Color segmentColor(int index) {
+        final base = _toneColor(context, node.items[index].tone, text: false);
+        final alpha = node.items[index].alpha;
+        return alpha == null ? base : base.withValues(alpha: alpha);
+      }
+
       final Widget track;
       if (totalFlex <= 0) {
         track = Container(
@@ -2937,11 +2954,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
                     child: Container(
                       key: ValueKey('segmentBar-$index'),
                       height: node.height,
-                      color: _toneColor(
-                        context,
-                        node.items[index].tone,
-                        text: false,
-                      ),
+                      color: segmentColor(index),
                     ),
                   ),
             ],
@@ -3338,15 +3351,64 @@ class _DeclarativePageState extends State<DeclarativePage> {
         }
       }
 
+      // select 的形态参数（tooltip / 圆角 / 菜单偏移 / 勾选加粗）在紧凑与
+      // 输入框两种形态下共用，这里统一算一次再各自套用。
+      final scheme = Theme.of(context).colorScheme;
+      final menuRadius = _v2DeclaredRadius(node.menuRadius);
+      final menuOffset = Offset(node.menuOffsetX ?? 0, node.menuOffsetY ?? 0);
+
+      // 本 SDK fork 的 DropdownButton 没有 offset 参数（菜单只能贴着触发器），
+      // 而基准要「菜单落在触发器下方 44」（Offset(0,44)）。所以只在声明了
+      // menuOffsetX/Y 时改走带 offset/shape 的 PopupMenuButton；未声明仍走
+      // 原 DropdownButton，既有插件与既有断言的渲染路径完全不变。
+      final hasMenuOffset =
+          node.menuOffsetX != null || node.menuOffsetY != null;
+      final selectedLabel = options.isEmpty
+          ? ''
+          : options
+                .firstWhere(
+                  (option) => option.value == selected,
+                  orElse: () => options.first,
+                )
+                .label;
+
+      Widget menuItem(String value, String label) {
+        if (!node.checkBold) {
+          return Text(label, maxLines: 1, overflow: TextOverflow.ellipsis);
+        }
+        final picked = value == selected;
+        return Row(
+          children: [
+            Icon(
+              Icons.check_rounded,
+              size: 16,
+              // 未选中项留同宽透明位，避免勾选出现时整列文案左右跳。
+              color: picked ? scheme.primary : Colors.transparent,
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontWeight: picked ? FontWeight.w600 : FontWeight.w400,
+                  color: picked ? scheme.primary : null,
+                ),
+              ),
+            ),
+          ],
+        );
+      }
+
       if (node.compact) {
-        final scheme = Theme.of(context).colorScheme;
         final active =
             node.label != null &&
             node.label!.isNotEmpty &&
             rawSelected.isNotEmpty &&
             rawSelected != '全部' &&
             rawSelected != '全部修读记录';
-        return Align(
+        final trigger = Align(
           alignment: Alignment.centerLeft,
           child: ConstrainedBox(
             constraints: BoxConstraints(
@@ -3367,7 +3429,10 @@ class _DeclarativePageState extends State<DeclarativePage> {
                           : scheme.surfaceContainerLowest),
                 borderRadius: BorderRadius.circular(
                   // 外层分段容器圆角 G20、内距 3 → 内块取同心角。
-                  concentricRadius(3),
+                  // 声明 triggerRadius 时按上限 G20 钳制后生效（基准 11）。
+                  node.triggerRadius == null
+                      ? concentricRadius(3)
+                      : _v2DeclaredRadius(node.triggerRadius),
                 ),
                 border: Border.all(
                   color: active
@@ -3387,33 +3452,170 @@ class _DeclarativePageState extends State<DeclarativePage> {
                     const SizedBox(width: 6),
                   ],
                   Flexible(
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<String>(
-                        value: options.isEmpty ? null : selected,
-                        isDense: true,
-                        isExpanded: true,
-                        // 菜单宽度默认等于按钮宽，学期胶囊在紧凑行里会把菜单项也挤成省略。
-                        menuWidth: 272,
-                        borderRadius: BorderRadius.circular(kCardRadius),
-                        icon: Icon(
-                          Icons.arrow_drop_down_rounded,
-                          size: 18,
-                          color: active
-                              ? scheme.primary
-                              : scheme.onSurfaceVariant,
-                        ),
-                        items: [
-                          for (final option in options)
-                            DropdownMenuItem<String>(
-                              value: option.value,
-                              child: Text(
-                                option.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                    child: hasMenuOffset
+                        ? PopupMenuButton<String>(
+                            offset: menuOffset,
+                            padding: EdgeInsets.zero,
+                            // tooltip 由外层统一包，避免与胶囊级提示叠成两层。
+                            tooltip: '',
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(menuRadius),
                             ),
-                        ],
-                        selectedItemBuilder: (context) => [
+                            itemBuilder: (menuContext) => [
+                              for (final option in options)
+                                PopupMenuItem<String>(
+                                  key: ValueKey<String>(
+                                    'v2-select-menu-item-${option.value}',
+                                  ),
+                                  value: option.value,
+                                  child: menuItem(option.value, option.label),
+                                ),
+                            ],
+                            onSelected: onSelected,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    selectedLabel,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: node.icon != null ? 13 : 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: node.icon != null
+                                          ? scheme.onSurface
+                                          : (active
+                                                ? scheme.primary
+                                                : scheme.onSurfaceVariant),
+                                    ),
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.arrow_drop_down_rounded,
+                                  size: 18,
+                                  color: active
+                                      ? scheme.primary
+                                      : scheme.onSurfaceVariant,
+                                ),
+                              ],
+                            ),
+                          )
+                        : DropdownButtonHideUnderline(
+                            child: DropdownButton<String>(
+                              value: options.isEmpty ? null : selected,
+                              isDense: true,
+                              isExpanded: true,
+                              // 菜单宽度默认等于按钮宽，学期胶囊在紧凑行里会把菜单项也挤成省略。
+                              menuWidth: 272,
+                              borderRadius: BorderRadius.circular(menuRadius),
+                              icon: Icon(
+                                Icons.arrow_drop_down_rounded,
+                                size: 18,
+                                color: active
+                                    ? scheme.primary
+                                    : scheme.onSurfaceVariant,
+                              ),
+                              items: [
+                                for (final option in options)
+                                  DropdownMenuItem<String>(
+                                    value: option.value,
+                                    child: menuItem(option.value, option.label),
+                                  ),
+                              ],
+                              selectedItemBuilder: (context) => [
+                                for (final option in options)
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      option.label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: node.icon != null ? 13 : 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: node.icon != null
+                                            ? scheme.onSurface
+                                            : (active
+                                                  ? scheme.primary
+                                                  : scheme.onSurfaceVariant),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                              onChanged: onSelected,
+                            ),
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        // tooltip 包住整个触发胶囊：长按/hover 提示「切换学期」这类语义。
+        return node.tooltip == null
+            ? trigger
+            : Tooltip(message: node.tooltip!, child: trigger);
+      }
+      final field = InputDecorator(
+        decoration: InputDecoration(
+          // 声明 tooltip 后 label 只作提示文案，不再渲染成输入框浮动标签。
+          labelText: node.tooltip == null ? node.label : null,
+          border: OutlineInputBorder(
+            borderRadius: node.triggerRadius == null
+                ? const BorderRadius.all(Radius.circular(4))
+                : BorderRadius.circular(_v2DeclaredRadius(node.triggerRadius)),
+          ),
+          isDense: true,
+          contentPadding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
+        ),
+        child: hasMenuOffset
+            ? PopupMenuButton<String>(
+                offset: menuOffset,
+                padding: EdgeInsets.zero,
+                tooltip: '',
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(menuRadius),
+                ),
+                itemBuilder: (menuContext) => [
+                  for (final option in options)
+                    PopupMenuItem<String>(
+                      key: ValueKey<String>(
+                        'v2-select-menu-item-${option.value}',
+                      ),
+                      value: option.value,
+                      child: menuItem(option.value, option.label),
+                    ),
+                ],
+                onSelected: onSelected,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        selectedLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const Icon(Icons.arrow_drop_down_rounded, size: 20),
+                  ],
+                ),
+              )
+            : DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: options.isEmpty ? null : selected,
+                  isExpanded: true,
+                  borderRadius: BorderRadius.circular(menuRadius),
+                  items: [
+                    for (final option in options)
+                      DropdownMenuItem(
+                        value: option.value,
+                        child: menuItem(option.value, option.label),
+                      ),
+                  ],
+                  // 勾选加粗只作用于展开菜单；闭合态保持原样纯文案，不把勾带进按钮。
+                  selectedItemBuilder: node.checkBold
+                      ? (context) => [
                           for (final option in options)
                             Align(
                               alignment: Alignment.centerLeft,
@@ -3421,80 +3623,50 @@ class _DeclarativePageState extends State<DeclarativePage> {
                                 option.label,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: node.icon != null ? 13 : 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: node.icon != null
-                                      ? scheme.onSurface
-                                      : (active
-                                            ? scheme.primary
-                                            : scheme.onSurfaceVariant),
-                                ),
                               ),
                             ),
-                        ],
-                        onChanged: onSelected,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      }
-      final field = InputDecorator(
-        decoration: InputDecoration(
-          labelText: node.label,
-          border: const OutlineInputBorder(),
-          isDense: true,
-          contentPadding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
-        ),
-        child: DropdownButtonHideUnderline(
-          child: DropdownButton<String>(
-            value: options.isEmpty ? null : selected,
-            isExpanded: true,
-            items: [
-              for (final option in options)
-                DropdownMenuItem(
-                  value: option.value,
-                  child: Text(option.label),
-                ),
-            ],
-            onChanged: options.isEmpty
-                ? null
-                : (value) {
-                    if (value == null) return;
-                    setState(() => _localVarOverrides[node.seedField] = value);
-                    if (node.action.isNotEmpty && seeded != null) {
-                      void invoke() {
-                        if (!mounted) return;
-                        seeded(node.action, {node.seedField: value});
-                      }
+                        ]
+                      : null,
+                  onChanged: options.isEmpty
+                      ? null
+                      : (value) {
+                          if (value == null) return;
+                          setState(
+                            () => _localVarOverrides[node.seedField] = value,
+                          );
+                          if (node.action.isNotEmpty && seeded != null) {
+                            void invoke() {
+                              if (!mounted) return;
+                              seeded(node.action, {node.seedField: value});
+                            }
 
-                      if (node.debounceMs > 0) {
-                        final timerKey = 'select:${node.seedField}';
-                        _controlDebounceTimers.remove(timerKey)?.cancel();
-                        _controlDebounceTimers[timerKey] = Timer(
-                          Duration(milliseconds: node.debounceMs),
-                          invoke,
-                        );
-                      } else {
-                        invoke();
-                      }
-                    } else if (node.action.isNotEmpty && _hasActionHandler) {
-                      _dispatchAction(node.action);
-                    }
-                  },
-          ),
-        ),
+                            if (node.debounceMs > 0) {
+                              final timerKey = 'select:${node.seedField}';
+                              _controlDebounceTimers.remove(timerKey)?.cancel();
+                              _controlDebounceTimers[timerKey] = Timer(
+                                Duration(milliseconds: node.debounceMs),
+                                invoke,
+                              );
+                            } else {
+                              invoke();
+                            }
+                          } else if (node.action.isNotEmpty &&
+                              _hasActionHandler) {
+                            _dispatchAction(node.action);
+                          }
+                        },
+                ),
+              ),
       );
-      if (node.maxWidth == null) return field;
+      final triggerField = node.tooltip == null
+          ? field
+          : Tooltip(message: node.tooltip!, child: field);
+      if (node.maxWidth == null) return triggerField;
       return Align(
         alignment: Alignment.centerLeft,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: node.maxWidth!),
-          child: field,
+          child: triggerField,
         ),
       );
     }
@@ -4987,58 +5159,7 @@ class _V2DialogHostState extends State<_V2DialogHost> {
   }
 }
 
-IconData _v2IconData(String name) => switch (name) {
-  'apps' => Icons.apps_outlined,
-  'autoAwesome' => Icons.auto_awesome_outlined,
-  'call' || 'callOutlined' => Icons.call_outlined,
-  'checkCircle' => Icons.check_circle_outline_rounded,
-  'chevronRight' => Icons.chevron_right_rounded,
-  'close' => Icons.close_rounded,
-  'cloudDownload' => Icons.cloud_download_outlined,
-  'compareArrows' => Icons.compare_arrows_rounded,
-  'description' => Icons.description_outlined,
-  'descriptionOutlined' => Icons.description_outlined,
-  'directionsBus' || 'directionsBusOutlined' => Icons.directions_bus_outlined,
-  'dragHandle' => Icons.drag_handle_rounded,
-  'edit' => Icons.edit_outlined,
-  'errorOutline' => Icons.error_outline_rounded,
-  'event' => Icons.event_outlined,
-  'eventNote' => Icons.event_note_outlined,
-  'expandMore' => Icons.expand_more_rounded,
-  'groups' => Icons.groups_2_outlined,
-  'historyEdu' => Icons.history_edu_outlined,
-  'info' => Icons.info_outline_rounded,
-  'link' => Icons.link_rounded,
-  'login' => Icons.login_rounded,
-  'locationOn' || 'locationOnOutlined' => Icons.location_on_outlined,
-  'localHospital' => Icons.local_hospital_outlined,
-  'localPhone' => Icons.local_phone_outlined,
-  'logout' => Icons.logout_rounded,
-  'menuBook' => Icons.menu_book_outlined,
-  'openInNew' => Icons.open_in_new_rounded,
-  'password' => Icons.password_rounded,
-  'personOff' => Icons.person_off_outlined,
-  'phone' => Icons.phone_outlined,
-  'phoneAndroid' => Icons.phone_android_rounded,
-  'place' => Icons.place_outlined,
-  'pushPin' => Icons.push_pin,
-  'pushPinOutlined' => Icons.push_pin_outlined,
-  'refresh' => Icons.refresh_rounded,
-  'schedule' => Icons.schedule_outlined,
-  'school' => Icons.school_outlined,
-  'science' => Icons.science_outlined,
-  'search' => Icons.search_rounded,
-  'sms' => Icons.sms_outlined,
-  'tune' => Icons.tune_rounded,
-  'verifiedUser' => Icons.verified_user_rounded,
-  'visibility' => Icons.visibility_outlined,
-  'visibilityOff' => Icons.visibility_off_outlined,
-  'warningAmber' => Icons.warning_amber_rounded,
-  'wifiOff' => Icons.wifi_off_rounded,
-  'wifiTethering' => Icons.wifi_tethering_rounded,
-  _ => Icons.circle_outlined,
-};
-
+IconData _v2IconData(String name) => kV2IconData[name] ?? Icons.circle_outlined;
 Color _v2DialogBackground(BuildContext context) {
   final theme = Theme.of(context);
   if (theme.brightness == Brightness.dark) {
