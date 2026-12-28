@@ -2335,12 +2335,22 @@ class _DeclarativePageState extends State<DeclarativePage> {
                   ? row![node.altWhen!]
                   : dataMap[node.altWhen!]) ==
               true;
+      final label = _resolve(useAlt ? node.altLabel! : node.label, row);
+      final triggerIcon = node.triggerIcon;
       return Align(
         alignment: Alignment.centerLeft,
-        child: OutlinedButton(
-          onPressed: () => _openV2Dialog(node, row),
-          child: Text(_resolve(useAlt ? node.altLabel! : node.label, row)),
-        ),
+        // 声明 triggerIcon 时用 OutlinedButton.icon（基准的触发器形态：前置图标
+        // + 文案）；未声明时仍是纯文字按钮，布局与既有页面完全一致。
+        child: triggerIcon == null
+            ? OutlinedButton(
+                onPressed: () => _openV2Dialog(node, row),
+                child: Text(label),
+              )
+            : OutlinedButton.icon(
+                onPressed: () => _openV2Dialog(node, row),
+                icon: Icon(_v2IconData(triggerIcon), size: 17),
+                label: Text(label),
+              ),
       );
     }
     if (node is V2FormSheetSpec) {

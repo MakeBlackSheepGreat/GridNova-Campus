@@ -550,6 +550,15 @@ class DeclarativeFlow {
           'records': records.length,
         });
       } else if (step is _CaptchaStep) {
+        // 条件触发：whenVar 为假时不读图、不弹窗，整步跳过并写空串占位，
+        // 让后续请求模板仍能解析到该变量（空值即「本轮不需要验证码」）。
+        final whenVar = step.whenVar;
+        if (whenVar != null &&
+            !_flowTruthyVar(vars, whenVar, 'captcha.whenVar')) {
+          vars[step.saveAs] = '';
+          broker.record('captcha', {'step': step.id, 'skipped': true});
+          continue;
+        }
         final raw = vars[step.image];
         if (raw is! String) {
           throw const PluginFailure('FLOW_VARIABLE_MISSING', '验证码图片变量不存在');
@@ -1653,6 +1662,17 @@ class DeclarativeFlow {
         final lte = compareToVar(step.lteVar);
         if (step.lteVar != null) ok = ok && lte != null && lte <= 0;
         if (!ok) {
+          if (step.saveOkAs != null) vars[step.saveOkAs!] = false;
+          if (step.onFailContinue) {
+            // onFail: continue —— 断言失败不中断本轮，只留下可读的失败标记，
+            // 后续步骤（如 captcha.whenVar）据此决定要不要走验证码分支。
+            broker.record('assert', {
+              'step': step.id,
+              'ok': false,
+              'continued': true,
+            });
+            continue;
+          }
           // `errorKind: needsLogin` 让插件把「这条断言就是登录态校验」讲清楚：
           // 换成专门的错误码，宿主才能只对这类失败提示重新登录，而不是把所有
           // 断言失败都当成登录失效。
@@ -1663,6 +1683,7 @@ class DeclarativeFlow {
             step.message ?? '步骤 ${step.id} 断言未通过',
           );
         }
+        if (step.saveOkAs != null) vars[step.saveOkAs!] = true;
         broker.record('assert', {'step': step.id, 'ok': true});
       } else if (step is _ExtractStep) {
         if (!vars.containsKey(step.input)) {
@@ -2564,6 +2585,24 @@ void _applySessionVars(Map<String, Object?> vars, Map<String, Object?> fields) {
   ]) {
     if (fields.containsKey(key)) vars[key] = fields[key];
   }
+}
+
+/// 条件步骤的真值判定（captcha.whenVar 一类）。
+///
+/// 变量缺失视为流程写错（抛 FLOW_VARIABLE_MISSING，与其它步骤引用变量的口径一致）；
+/// 布尔 true、非零数字、文本 true/1（忽略大小写与首尾空白）为真，其余一律为假。
+bool _flowTruthyVar(Map<String, Object?> vars, String name, String path) {
+  if (!vars.containsKey(name)) {
+    throw PluginFailure('FLOW_VARIABLE_MISSING', '$path 变量不存在：$name');
+  }
+  final value = vars[name];
+  if (value is bool) return value;
+  if (value is num) return value != 0;
+  if (value is String) {
+    final text = value.trim().toLowerCase();
+    return text == 'true' || text == '1';
+  }
+  return false;
 }
 
 List<Map<String, Object?>> _gradeRowsFrom(

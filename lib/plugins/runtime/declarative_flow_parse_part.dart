@@ -714,14 +714,31 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         saveAs: saveName,
       );
     case 'captcha':
-      _flowKeys(json, const {'id', 'op', 'image', 'hint', 'saveAs'}, 'captcha');
+      _flowKeys(json, const {
+        'id',
+        'op',
+        'image',
+        'hint',
+        'saveAs',
+        'whenVar',
+      }, 'captcha');
       final imageVar = _variableName(json, 'image', 'captcha');
       final saveName = _variableName(json, 'saveAs', 'captcha');
+      // 条件触发：只有 whenVar 指向的布尔变量为真时才弹窗。
+      final whenVar = json['whenVar'] == null
+          ? null
+          : _variableName(json, 'whenVar', 'captcha');
+      if (whenVar == saveName) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'captcha.whenVar 不能与 saveAs 同名',
+        );
+      }
       final rawHint = json['hint'] ?? '请输入图中验证码';
       if (rawHint is! String || rawHint.isEmpty || rawHint.length > 64) {
         throw const PluginFailure('FLOW_INVALID', 'captcha.hint 无效');
       }
-      return _CaptchaStep(id, imageVar, saveName, rawHint);
+      return _CaptchaStep(id, imageVar, saveName, rawHint, whenVar: whenVar);
     case 'gpa_projection':
       _flowKeys(json, const {
         'id',
@@ -2722,6 +2739,8 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         'lteVar',
         'message',
         'errorKind',
+        'onFail',
+        'saveOkAs',
       }, 'assert');
       final inputName = _variableName(json, 'input', 'assert');
       final empty = json['empty'];
@@ -2775,6 +2794,28 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
           'assert.errorKind 仅支持 needsLogin',
         );
       }
+      // 条件触发的一半：断言失败不中断，改为把结果写成布尔变量供后续步骤判断。
+      final onFail = json['onFail'] ?? 'fail';
+      if (onFail != 'fail' && onFail != 'continue') {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'assert.onFail 仅支持 fail/continue',
+        );
+      }
+      final onFailContinue = onFail == 'continue';
+      if (onFailContinue && errorKind != null) {
+        throw const PluginFailure(
+          'FLOW_INVALID',
+          'assert.onFail 为 continue 时不能再声明 errorKind',
+        );
+      }
+      final explicitOkAs = json['saveOkAs'] == null
+          ? null
+          : _variableName(json, 'saveOkAs', 'assert');
+      final saveOkAs = explicitOkAs ?? (onFailContinue ? '${id}Ok' : null);
+      if (saveOkAs == inputName) {
+        throw const PluginFailure('FLOW_INVALID', 'assert.saveOkAs 不能与被断言变量同名');
+      }
       return _AssertStep(
         id,
         inputName,
@@ -2794,6 +2835,8 @@ _FlowStep _parseFlowStep(Object? raw, int version) {
         lteVar: lteVar,
         message: stringRule('message'),
         errorKind: errorKind,
+        onFailContinue: onFailContinue,
+        saveOkAs: saveOkAs,
       );
     case 'extract':
       _flowKeys(json, const {

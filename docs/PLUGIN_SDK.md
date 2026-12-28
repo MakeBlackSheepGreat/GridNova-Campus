@@ -917,6 +917,28 @@ dart run tool/plugin_sdk.dart help
 - **既有搜索能力保持不变**：`searchHint` 提供提示文案，前缀为搜索图标，输入非空时后缀显示「清空搜索」按钮；清空后同步重置本地查询与 `searchVar` 覆盖值，并按既有 `searchAction`/`debounceMs` 规则触发动作。搜索与 `filters`/`sorts` 控件相互独立，1.7.0 列表与排序参数不受影响。
 - **回归**：`test/declarative_collection_search_test.dart` 覆盖默认值兼容、34 高/9 圆角解析与渲染、hint/前缀图标/后缀清除交互及越界拒绝。
 
+### 2026-12-29 宿主 1.33.0（条件执行与图标补齐）
+
+全部可选、默认行为不变；依赖它们的插件 `hostRange` 下限写 `>=1.33.0`。
+
+| 能力 | 字段 | 说明 |
+| --- | --- | --- |
+| 断言不中断 | `assert.onFail: 'fail' | 'continue'`（缺省 `fail`） | `continue` 时断言失败**不抛错**、后续步骤继续执行 |
+| 断言结果变量 | `assert.saveOkAs`（缺省 `<步骤id>Ok`） | 写成 Dart `bool`：通过 `true`、失败 `false`，供后续 `captcha.whenVar` 消费 |
+| 互斥约束 | `onFail: 'continue'` 与 `assert.errorKind` 不能同时声明 | `needsLogin` 只能靠抛错上报 |
+| 验证码条件触发 | `captcha.whenVar` | 变量为假时整步跳过（不读图、不弹窗），该步 `saveAs` 写空串，轨迹记 `{skipped: true}`；变量缺失报 `FLOW_VARIABLE_MISSING` |
+| 条件真值口径 | — | `bool` / 非零数 / 文本 `true`\|`1`（忽略大小写与首尾空白）为真；其余为假 |
+| 图标尺寸 | `icon.size` 12..48 | 上限由 40 放到 48 |
+| 完成态图标 | 图标名 `checkCircleFilled` → `Icons.check_circle` | 描边版仍是 `checkCircle` |
+| 对话框触发器图标 | `dialog.triggerIcon`（图标白名单） | 声明后触发器渲染 `OutlinedButton.icon`（图标 17）；未声明仍是纯文字按钮 |
+
+推荐写法（三源同步的「先探测、需要时再弹」）：
+
+```json
+{"id":"probe","op":"request","url":"…","saveBodyAs":"html"},
+{"id":"needCaptcha","op":"assert","input":"html","matches":"登录","onFail":"continue","saveOkAs":"loggedIn"},
+{"id":"code","op":"captcha","image":"…","saveAs":"captchaCode","whenVar":"loggedIn","hint":"请输入验证码"}
+```
 ### 2026-12-29 宿主 1.32.0（对齐批次二）
 
 全部可选、默认行为不变；依赖它们的插件 `hostRange` 下限写 `>=1.32.0`。

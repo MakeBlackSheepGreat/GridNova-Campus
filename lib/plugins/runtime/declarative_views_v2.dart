@@ -233,6 +233,7 @@ class V2DialogSpec extends ViewNode {
     this.title,
     this.icon,
     this.iconTone = 'accent',
+    this.triggerIcon,
     this.fields = const [],
     this.children = const [],
     this.action = '',
@@ -254,6 +255,13 @@ class V2DialogSpec extends ViewNode {
 
   /// 头部图标语义色；默认 accent，与对话框确认按钮的主色一致。
   final String iconTone;
+
+  /// 触发器（打开对话框的那个按钮）的前置图标名；缺省保持纯文字按钮。
+  ///
+  /// 基准 `sources_page.dart` 的对话框触发器是 `OutlinedButton.icon`（前置图标 +
+  /// 文案）。与头部 [icon] 分开：头部图标说「这个对话框是关于什么的」，触发器图标
+  /// 说「这个按钮会做什么」，多数场景只需要其中一个。
+  final String? triggerIcon;
   final List<V2DialogFieldSpec> fields;
   final List<ViewNode> children;
   final String action;
@@ -869,6 +877,8 @@ const Map<String, IconData> kV2IconData = {
   'call': Icons.call_outlined,
   'callOutlined': Icons.call_outlined,
   'checkCircle': Icons.check_circle_outline_rounded,
+  // 完成态实心勾（基准培养方案空态与完成标记用 48px 实心勾，与描边版并存）。
+  'checkCircleFilled': Icons.check_circle,
   'chevronRight': Icons.chevron_right_rounded,
   'close': Icons.close_rounded,
   'cloudDownload': Icons.cloud_download_outlined,
@@ -1419,6 +1429,7 @@ ViewNode _parseV2Node(
         'altWhen',
         'icon',
         'iconTone',
+        'triggerIcon',
       }, path);
       final rawClose = node['closeOnConfirm'];
       if (rawClose != null && rawClose is! bool) {
@@ -1566,11 +1577,20 @@ ViewNode _parseV2Node(
           throw PluginFailure('VIEW_INVALID', '$path.icon 无效');
         }
       }
+      String? triggerIcon;
+      if (node['triggerIcon'] != null) {
+        final value = node['triggerIcon'];
+        if (value is! String || !_v2IconNames.contains(value)) {
+          throw PluginFailure('VIEW_INVALID', '$path.triggerIcon 无效');
+        }
+        triggerIcon = value;
+      }
       return V2DialogSpec(
         label: _valueRef(node['label'], '$path.label', required: true)!,
         title: _valueRef(node['title'], '$path.title', required: false),
         icon: icon,
         iconTone: _tone(node['iconTone'] ?? 'accent', '$path.iconTone'),
+        triggerIcon: triggerIcon,
         fields: List.unmodifiable(fields),
         children: children,
         action: action,
@@ -2409,9 +2429,11 @@ ViewNode _parseV2Node(
       }
       return V2IconSpec(
         name: name,
+        // 上限 48：基准培养方案空态的完成态实心勾就是 48px；再大只是装饰，
+        // 放开没有收益，仍守住「不鼓励拿 icon 当插图」这条线。
         size: node['size'] == null
             ? 18
-            : _number(node['size'], '$path.size', min: 12, max: 40),
+            : _number(node['size'], '$path.size', min: 12, max: 48),
         tone: _tone(node['tone'] ?? 'neutral', '$path.tone'),
         boxed: boxed,
       );

@@ -246,4 +246,10 @@
 /// 页面级与源级的 `needsLoginAction`，以及插件数据快照里的 `schoolCalendar`/
 /// `schoolHolidays`。这批全部可选、默认行为不变；依赖它们的插件 `hostRange`
 /// 下限应写 `>=1.32.0`。
-const String kHostProtocolVersion = '1.32.0';
+///
+/// 1.33.0（2026-12-29）条件执行与图标补齐：`assert.onFail: 'continue'`（失败不中断，
+/// 结果写进 `saveOkAs`，缺省名为 `<id>Ok`）与 `captcha.whenVar`（条件为真才弹验证码，
+/// 跳过时该步的 `saveAs` 写空串）；`dialog.triggerIcon`（触发器前置图标）；
+/// `icon.size` 上限由 40 放宽到 48；图标名单新增 `checkCircleFilled`。
+/// 以上均可选、缺省行为不变；依赖它们的插件 `hostRange` 下限写 `>=1.33.0`。
+const String kHostProtocolVersion = '1.33.0';

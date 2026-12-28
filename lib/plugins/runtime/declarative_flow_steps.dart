@@ -656,10 +656,23 @@ typedef CaptchaHandler =
     Future<String?> Function(FlowCaptchaChallenge challenge);
 
 class _CaptchaStep extends _FlowStep {
-  const _CaptchaStep(super.id, this.image, this.saveAs, this.hint);
+  const _CaptchaStep(
+    super.id,
+    this.image,
+    this.saveAs,
+    this.hint, {
+    this.whenVar,
+  });
   final String image;
   final String saveAs;
   final String hint;
+
+  /// 条件触发：只有该布尔变量为真时才向用户弹窗。
+  ///
+  /// 真实教务是「先请求，被重定向到登录页或返回验证码页时才需要输码」，无条件
+  /// 弹窗会在每次正常同步时打断用户。为 null 时保持历史行为（无条件弹窗）；
+  /// 条件为假时本步骤整体跳过，[saveAs] 写入空串占位，让后续请求模板仍能解析。
+  final String? whenVar;
 }
 
 class _EmitStep extends _FlowStep {
@@ -688,6 +701,8 @@ class _AssertStep extends _FlowStep {
     required this.lteVar,
     required this.message,
     required this.errorKind,
+    required this.onFailContinue,
+    required this.saveOkAs,
   });
   final String input;
   final bool hasEquals;
@@ -711,6 +726,20 @@ class _AssertStep extends _FlowStep {
   /// `needsLogin` 让插件显式声明「这条断言就是登录态校验」，宿主据此把失败映射
   /// 成「需要重新登录」而不是普通同步失败；缺省 `null` 仍按普通断言失败处理。
   final String? errorKind;
+
+  /// 断言失败时的处理方式：false = 抛错中断本轮（历史行为），
+  /// true = 记录失败标记后继续执行后续步骤。
+  ///
+  /// 允许「先探测、需要时再处理」：插件可以用一条 onFail 为 continue 的断言判断
+  /// 响应里有没有验证码页标记，再用 [saveOkAs] 的结果做后续条件触发。
+  final bool onFailContinue;
+
+  /// 断言结果写入的布尔变量名：通过写 true、未通过写 false。
+  ///
+  /// onFail 为 continue 时缺省为步骤 id 加 Ok 后缀（probe 对应 probeOk），也可以用
+  /// saveOkAs 显式命名；未声明 onFail 且未声明 saveOkAs 时为 null，即不写入任何
+  /// 变量（保持历史行为）。
+  final String? saveOkAs;
 }
 
 class _ExtractStep extends _FlowStep {
