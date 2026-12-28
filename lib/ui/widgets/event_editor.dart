@@ -13,6 +13,9 @@ import 'package:provider/provider.dart';
 import '../../data/models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import 'glass.dart';
+import 'sheet_chrome.dart';
+import 'theme_page_kit.dart';
 
 /// 打开日程编辑器。
 ///
@@ -153,32 +156,22 @@ class _EventEditorSheetState extends State<_EventEditorSheet> {
       backgroundColor: Colors.transparent,
       // 八个选项在窄屏上会顶出底部（实测溢出 3.6px），
       // 所以给高度上限并让内容可滚。
-      builder: (sheetContext) => Container(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.62,
-        ),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-        ),
+      builder: (sheetContext) => GlassSheet(
+        maxHeight: MediaQuery.of(context).size.height * 0.62,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(
-                padding: const EdgeInsets.only(left: 4, bottom: 8),
-                child: Text(
-                  '提醒时间',
-                  style: AppTheme.title.copyWith(fontSize: 15),
-                ),
-              ),
+              const SheetHandle(),
+              const SizedBox(height: 16),
+              const SheetTitle(text: '提醒时间'),
+              const SizedBox(height: 8),
               for (final o in options)
                 ListTile(
                   dense: true,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(kCardRadius),
                   ),
                   selected: current == o.$1,
                   title: Text(
@@ -271,56 +264,35 @@ class _EventEditorSheetState extends State<_EventEditorSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final bottom = MediaQuery.viewInsetsOf(context).bottom;
     final cs = Theme.of(context).colorScheme;
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: bottom),
-      child: Container(
-        decoration: BoxDecoration(
-          color: cs.surfaceContainerLowest,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+    // 外壳统一 GlassSheet：24 圆角、玻璃质感、手势条避让都由它做。
+    // 之前这里是裸 Container + surfaceContainerLowest 实色 + 24 圆角，
+    // 既不跟玻璃开关，也和别的弹窗（22/24/28 三种）对不上。
+    return GlassSheet(
+      maxHeight: sheetMaxHeight(context),
+      child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppTheme.outline,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
+            const SheetHandle(),
             const SizedBox(height: 16),
 
-            Row(
-              children: [
-                Icon(
-                  Icons.event_available_rounded,
-                  size: 18,
-                  color: AppTheme.accent,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  _isEdit ? '编辑日程' : '新建日程',
-                  style: AppTheme.title.copyWith(fontSize: 15),
-                ),
-                const Spacer(),
-                if (_isEdit)
-                  TextButton(
-                    onPressed: _saving ? null : _delete,
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppTheme.danger,
-                      minimumSize: const Size(0, 34),
-                    ),
-                    child: const Text('删除', style: TextStyle(fontSize: 12.5)),
-                  ),
-              ],
+            // 弹窗标题统一 18px（SheetTitle）。
+            SheetTitle(
+              icon: Icons.event_available_rounded,
+              text: _isEdit ? '编辑日程' : '新建日程',
+              trailing: _isEdit
+                  ? TextButton(
+                      onPressed: _saving ? null : _delete,
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppTheme.danger,
+                        minimumSize: const Size(0, 34),
+                      ),
+                      child: const Text('删除', style: TextStyle(fontSize: 12.5)),
+                    )
+                  : null,
             ),
             const SizedBox(height: 14),
 
@@ -342,15 +314,15 @@ class _EventEditorSheetState extends State<_EventEditorSheet> {
                   vertical: 13,
                 ),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(kCardRadius),
                   borderSide: BorderSide(color: AppTheme.outline),
                 ),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(kCardRadius),
                   borderSide: BorderSide(color: AppTheme.outline),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(kCardRadius),
                   borderSide: BorderSide(color: AppTheme.accent),
                 ),
               ),
@@ -386,15 +358,15 @@ class _EventEditorSheetState extends State<_EventEditorSheet> {
                   vertical: 13,
                 ),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(kCardRadius),
                   borderSide: BorderSide(color: AppTheme.outline),
                 ),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(kCardRadius),
                   borderSide: BorderSide(color: AppTheme.outline),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(kCardRadius),
                   borderSide: BorderSide(color: AppTheme.accent),
                 ),
               ),
@@ -483,12 +455,12 @@ class _Row extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(kCardRadius),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
         decoration: BoxDecoration(
           color: cs.surfaceContainer,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(kCardRadius),
           border: Border.all(color: AppTheme.outline),
         ),
         child: Row(

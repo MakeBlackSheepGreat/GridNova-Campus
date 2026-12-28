@@ -189,7 +189,9 @@ void main() {
     final face = find
         .ancestor(of: find.text('16'), matching: find.byType(Container))
         .first;
-    expect(tester.getSize(face), const Size(36, 32));
+    // 周次数字 chip 宽度按 docs/layout-rules.md 写死 34（2026-12-28 全站 UI
+    // 对齐批次由 36 收到 34，配合 withNoTextScaling 保证不随全局字号撑破）。
+    expect(tester.getSize(face), const Size(34, 32));
     await tester.tap(find.text('15'));
     await tester.pumpAndSettle();
     final today = find.widgetWithText(TextButton, '本周');

@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../ui/breakpoints.dart';
+import '../../ui/theme.dart';
+import '../../ui/widgets/theme_page_kit.dart';
 import '../browser/link_opener.dart';
 import 'declarative_views.dart';
 import 'plugin_manifest.dart';
@@ -236,9 +238,8 @@ class _DeclarativePageState extends State<DeclarativePage> {
   Widget build(BuildContext context) {
     _renderData = <String, Object?>{...widget.data, ..._localVarOverrides};
     // 旧版 `background: warm` 是固定暖米色纸张底，切主题后不再跟随种子色；
-    // 现在所有页面背景统一走主题 surface，warm 不再产生独立底色。
-    final pageBackground = Theme.of(context).scaffoldBackgroundColor;
-    final appBarBackground = pageBackground;
+    // 现在所有插件页面外壳统一走主题页骨架：渐变底 + 透明居中顶栏。
+    final scheme = Theme.of(context).colorScheme;
     final root = widget.definition.root;
     final extracted = root is V2ColumnSpec
         ? _extractLeadingManage(root)
@@ -256,14 +257,17 @@ class _DeclarativePageState extends State<DeclarativePage> {
       final extraBottom = listPadding?.bottom ?? 0;
       final bottomPadding = listPadding == null || listPadding.bottomNav
           ? bottomNavPadding(context) + extraBottom
-          : extraBottom;
+          // 无悬浮底栏时也至少留出主题页统一的 40 滚动余量。
+          : (extraBottom < kPageListPadding.bottom
+                ? kPageListPadding.bottom
+                : extraBottom);
       final Widget scroll = SingleChildScrollView(
         controller: _scrollController,
         physics: pullEnabled ? const AlwaysScrollableScrollPhysics() : null,
         padding: EdgeInsets.fromLTRB(
-          listPadding?.left ?? 16,
-          listPadding?.top ?? 8,
-          listPadding?.right ?? 16,
+          listPadding?.left ?? kPagePadding,
+          listPadding?.top ?? kPageListPadding.top,
+          listPadding?.right ?? kPagePadding,
           bottomPadding,
         ),
         child: _build(extracted.bodyRoot, null),
@@ -278,19 +282,21 @@ class _DeclarativePageState extends State<DeclarativePage> {
       body = _build(extracted.bodyRoot, null);
     }
     return Scaffold(
-      backgroundColor: pageBackground,
+      backgroundColor: themePageBackdropColors(context).first,
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
         title: Text(
           widget.definition.titleRef == null
               ? widget.definition.title
               : _resolve(widget.definition.titleRef!, null),
         ),
-        titleTextStyle: widget.definition.titleSize == null
-            ? null
-            : Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontSize: widget.definition.titleSize,
-                fontWeight: FontWeight.w700,
-              ),
+        centerTitle: true,
+        // 插件给定的 titleSize 只能影响字号，不能把字重与颜色压回默认。
+        titleTextStyle: AppTheme.titleLarge.copyWith(
+          fontSize: widget.definition.titleSize ?? 20,
+          fontWeight: FontWeight.w700,
+          color: scheme.onSurface,
+        ),
         leading: widget.definition.routes['back'] == null || !_hasActionHandler
             ? null
             : BackButton(
@@ -306,12 +312,12 @@ class _DeclarativePageState extends State<DeclarativePage> {
               onPressed: () => _openManage(extracted.manage!),
             ),
         ],
-        backgroundColor: appBarBackground,
+        backgroundColor: Colors.transparent,
         scrolledUnderElevation: 0,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
       ),
-      body: SafeArea(child: body),
+      body: ThemePageBackdrop(child: SafeArea(child: body)),
     );
   }
 
@@ -671,7 +677,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
               color: sortActive
                   ? accentColor.withValues(alpha: 0.12)
                   : Colors.transparent,
-              borderRadius: BorderRadius.circular(7),
+              borderRadius: BorderRadius.circular(kCardRadius),
               border: Border.all(
                 color: sortActive ? accentColor : scheme.outline,
               ),
@@ -965,7 +971,9 @@ class _DeclarativePageState extends State<DeclarativePage> {
         return Container(
           decoration: BoxDecoration(
             color: scheme.surfaceContainerLowest,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(kCardRadius),
+            ),
           ),
           padding: EdgeInsets.fromLTRB(
             20,
@@ -1121,7 +1129,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: cardFill,
-        borderRadius: BorderRadius.circular(11),
+        borderRadius: BorderRadius.circular(kCardRadius),
         border: Border.all(color: border),
       ),
       child: Row(
@@ -1150,7 +1158,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
                       color: i == dimIndex
                           ? scheme.primary
                           : Colors.transparent,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(kCardRadius),
                     ),
                     child: Text(
                       node.dimensions[i].label,
@@ -1190,7 +1198,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
                 color: selected
                     ? scheme.primary.withValues(alpha: 0.14)
                     : cardFill,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(kCardRadius),
                 border: Border.all(
                   color: selected ? scheme.primary : scheme.outline,
                 ),
@@ -1271,7 +1279,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
                 button: true,
                 expanded: expanded,
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(kCardRadius),
                   onTap: () =>
                       setState(() => _groupedExpanded[expandedKey] = !expanded),
                   child: Container(
@@ -1281,7 +1289,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
                     ),
                     decoration: BoxDecoration(
                       color: cardFill,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(kCardRadius),
                       border: Border.all(color: border),
                     ),
                     child: Row(
@@ -2170,7 +2178,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
             message: label,
             child: InkWell(
               onTap: toggle,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(kCardRadius),
               child: Container(
                 width: 34,
                 height: 34,
@@ -2179,7 +2187,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
                   color: on
                       ? scheme.error.withValues(alpha: 0.12)
                       : scheme.surfaceContainerLowest,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(kCardRadius),
                   border: Border.all(color: on ? scheme.error : scheme.outline),
                 ),
                 child: Icon(
@@ -2484,7 +2492,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
               height: 38,
               decoration: BoxDecoration(
                 color: iconColor.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(kCardRadius),
                 border: Border.all(color: iconColor.withValues(alpha: 0.28)),
               ),
               alignment: Alignment.center,
@@ -2544,7 +2552,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
               decoration: BoxDecoration(
                 color: color.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(9),
+                borderRadius: BorderRadius.circular(kCardRadius),
                 border: Border.all(color: color.withValues(alpha: 0.28)),
               ),
               child: Text(
@@ -2564,7 +2572,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
         final scheme = Theme.of(context).colorScheme;
         final accent = _toneColor(context, node.tone, text: true);
         return InkWell(
-          borderRadius: BorderRadius.circular(13),
+          borderRadius: BorderRadius.circular(kCardRadius),
           onTap: () => _openLink(
             _resolve(node.url, row),
             reportFailure: node.reportFailure,
@@ -2574,7 +2582,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
             padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
             decoration: BoxDecoration(
               color: accent.withValues(alpha: 0.09),
-              borderRadius: BorderRadius.circular(13),
+              borderRadius: BorderRadius.circular(kCardRadius),
               border: Border.all(color: accent.withValues(alpha: 0.30)),
             ),
             child: Row(
@@ -2640,7 +2648,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
         height: 38,
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(kCardRadius),
           border: Border.all(color: color.withValues(alpha: 0.28)),
         ),
         alignment: Alignment.center,
@@ -2958,7 +2966,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
           decoration: BoxDecoration(
             color: color.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(kCardRadius),
             border: Border.all(color: color.withValues(alpha: 0.28)),
           ),
           child: Text(
@@ -3103,13 +3111,13 @@ class _DeclarativePageState extends State<DeclarativePage> {
           color: scheme.surfaceContainerLowest.withValues(
             alpha: dark ? 0.82 : 0.92,
           ),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(kCardRadius),
           border: Border.all(color: scheme.outline.withValues(alpha: 0.24)),
         ),
         child: Column(
           children: [
             InkWell(
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(kCardRadius),
               onTap: () => setState(() => _expanded[node] = !expanded),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(18, 15, 14, 15),
@@ -3178,7 +3186,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
           color: scheme.surfaceContainerHighest.withValues(alpha: 0.75),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(kCardRadius),
           border: Border.all(color: scheme.outline.withValues(alpha: 0.24)),
         ),
         child: Row(
@@ -3194,7 +3202,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: selected == i ? active : Colors.transparent,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(kCardRadius),
                     ),
                     child: Text(
                       node.options[i],
@@ -3334,7 +3342,8 @@ class _DeclarativePageState extends State<DeclarativePage> {
                           ? scheme.primary.withValues(alpha: 0.12)
                           : scheme.surfaceContainerLowest),
                 borderRadius: BorderRadius.circular(
-                  node.icon != null ? 11 : 10,
+                  // 外层分段容器圆角 G20、内距 3 → 内块取同心角。
+                  concentricRadius(3),
                 ),
                 border: Border.all(
                   color: active
@@ -3361,7 +3370,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
                         isExpanded: true,
                         // 菜单宽度默认等于按钮宽，学期胶囊在紧凑行里会把菜单项也挤成省略。
                         menuWidth: 272,
-                        borderRadius: BorderRadius.circular(11),
+                        borderRadius: BorderRadius.circular(kCardRadius),
                         icon: Icon(
                           Icons.arrow_drop_down_rounded,
                           size: 18,
@@ -3838,7 +3847,7 @@ class _V2CalendarViewState extends State<_V2CalendarView> {
           : _markColor(scheme, tone);
       cells.add(
         InkWell(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(kCardRadius),
           onTap: () => setState(() => _selected = dateKey),
           child: Container(
             margin: widget.markLabels
@@ -3853,7 +3862,7 @@ class _V2CalendarViewState extends State<_V2CalendarView> {
                         ? scheme.primary.withValues(alpha: 0.12)
                         : null,
                     border: isToday ? Border.all(color: scheme.primary) : null,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(kCardRadius),
                   ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -4387,7 +4396,7 @@ class _V2FormSheetHostState extends State<_V2FormSheetHost> {
                 decoration: BoxDecoration(
                   color: scheme.surfaceContainerHighest,
                   borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(22),
+                    top: Radius.circular(kCardRadius),
                   ),
                 ),
                 child: SafeArea(
@@ -4463,7 +4472,9 @@ class _V2FormSheetHostState extends State<_V2FormSheetHost> {
                               ),
                               decoration: BoxDecoration(
                                 color: errorColor.withValues(alpha: 0.10),
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: BorderRadius.circular(
+                                  kCardRadius,
+                                ),
                                 border: Border.all(
                                   color: errorColor.withValues(alpha: 0.26),
                                 ),

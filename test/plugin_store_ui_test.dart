@@ -16,6 +16,7 @@ import 'package:gridnova_campus/ui/home_page.dart';
 import 'package:gridnova_campus/ui/plugin_store_page.dart';
 import 'package:gridnova_campus/ui/settings_page.dart';
 import 'package:gridnova_campus/ui/state/app_state.dart';
+import 'package:gridnova_campus/ui/widgets/plugin_surface_card.dart';
 import 'package:provider/provider.dart';
 
 const _fixtureDir = 'prototypes/p1_runtime/fixtures/demo_school';
@@ -341,15 +342,13 @@ void main() {
     );
     final card = find.ancestor(
       of: find.text('org.demo.store'),
-      matching: find.byType(Card),
+      matching: find.byType(PluginSurfaceCard),
     );
     expect(
       find.descendant(of: card, matching: find.text('卸载')),
       findsOneWidget,
     );
-    await tester.tap(
-      find.descendant(of: card, matching: find.byType(SwitchListTile)),
-    );
+    await tester.tap(find.descendant(of: card, matching: find.byType(Switch)));
     await tester.pumpAndSettle();
     final disabled = await fixture.service.listInstalled();
     expect(disabled.single.enabled, isFalse);
@@ -799,10 +798,10 @@ void main() {
     await _waitForText(tester, '第三方插件 · 1');
     final managerCard = find.ancestor(
       of: find.text('org.demo.manage'),
-      matching: find.byType(Card),
+      matching: find.byType(PluginSurfaceCard),
     );
     await tester.tap(
-      find.descendant(of: managerCard, matching: find.byType(SwitchListTile)),
+      find.descendant(of: managerCard, matching: find.byType(Switch)),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));

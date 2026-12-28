@@ -48,9 +48,9 @@
 
 应用内置原生 Agent 工作台（底部主导航 → AI），旧的 AI 悬浮球已退役，支持：
 
-- **DeepSeek 对话页**：OpenAI 兼容 `api.deepseek.com`、SSE 流式输出/停止、`reasoning_content` 深度思考、本地会话历史与重命名/删除、`deepseek_web_search` / `deepseek_read_url` 官方服务端联网、校园工具开关与来源引用；密钥只保存在本机安全存储。
+- **DeepSeek 对话页**：OpenAI 兼容 `api.deepseek.com`、SSE 流式输出/停止、`reasoning_content` 深度思考、本地会话历史与重命名/删除、`deepseek_web_search` / `deepseek_read_url` 官方服务端联网、校园工具开关与来源引用；支持 API Key 或 DeepSeek 官方账号授权登录，凭据只保存在本机安全存储。
 - **图片理解**：`deepseek-flash` 支持从相册选择单张 JPEG/PNG/GIF/WebP 图片（应用限制 8 MiB）、预览、私有目录保存与历史缩略图恢复。
-- **BYOK 工作台**：OpenAI Chat / Anthropic Messages 协议，支持 OpenAI、Anthropic、DeepSeek 与 DeepSeek Anthropic 兼容端点；每个提供商可覆盖模型名、完整 HTTPS 端点和 DeepSeek 深度思考并本地保存；密钥不进入日志、插件包或会话轨迹。
+- **BYOK 工作台**：OpenAI Chat / Anthropic Messages 协议，支持 OpenAI、Anthropic、DeepSeek 与 DeepSeek Anthropic 兼容端点；每个提供商可覆盖模型名、完整 HTTPS 端点和 DeepSeek 深度思考并本地保存；DeepSeek 支持与 DeepSeek Harness 相同的官方账号登录流程；密钥不进入日志、插件包或会话轨迹。
 - **内置 skills 与 JSON 结构化文件**：`plugin_author`、`plugin_install`、`campus_actions`，指导 Agent 生成符合标准的声明式插件。
 - **插件自主安装闭环**：Agent 输出 `{manifest, flows, views}` 提案 → 宿主校验 → 本地发布者密钥签名 → 安装并启用 → 调用插件声明动作。
 - **受控校园动作**：查询课表、单次/持续调课、修改课程时间、查询/添加本地日程。只有当前启用插件声明的动作才会暴露给 Agent。
@@ -136,7 +136,7 @@
 ## 隐私与安全
 
 - 本地保险库使用 AES-256-GCM 加密，解密密钥由设备密钥库托管；项目不提供云账户或遥测服务器。
-- 模型 API Key 只保存在本机安全存储；模型请求只在用户主动使用 BYOK Agent 时发送到用户选择的提供商。
+- 模型 API Key 与 DeepSeek 账号登录 token 只保存在本机安全存储；模型请求只在用户主动使用 Agent 时发送到用户选择的提供商，DeepSeek 账号 token 只发送到 `api.deepseek.com`。
 - 插件必须通过摘要、签名、发布者信任、宿主兼容与权限确认；未知权限、畸形流程和未声明操作码会被拒绝。
 - 声明式认证流程的 Cookie 由宿主按插件隔离保管，持久会话仅保存服务端明确设置 `Expires`/`Max-Age` 的 Cookie 并以设备绑定加密文件进入待验证态；不进入插件变量、trace 或日志，纯会话 Cookie 重启后需重新验证；验证码、密码等敏感字段默认不输出。
 - Agent 无任意文件、Shell、进程能力；外部网页、插件和工具返回值均按不可信数据隔离。

@@ -13,6 +13,8 @@ import '../../core/campus_time.dart';
 import '../state/app_state.dart';
 import 'glass.dart';
 import '../theme.dart';
+import 'sheet_chrome.dart';
+import 'theme_page_kit.dart';
 
 /// 打开「添加自定义课程」弹窗。返回 true 表示已添加。
 Future<bool?> showCustomCourseSheet(BuildContext context) {
@@ -119,24 +121,17 @@ class _CustomCourseSheetState extends State<_CustomCourseSheet> {
     final mq = MediaQuery.of(context);
     return GlassSheet(
       maxHeight: mq.size.height - mq.padding.top - 24,
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       child: SingleChildScrollView(
+        // 键盘避让由 GlassSheet 统一做（viewInsets 加在外层 Padding 上，
+        // 内容超出可用高度时这里滚动消化），不在滚动区里再加一层偏移。
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppTheme.outline,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
+            const SheetHandle(),
             const SizedBox(height: 16),
-            Text('添加自定义课程', style: AppTheme.title.copyWith(fontSize: 18)),
+            const SheetTitle(text: '添加自定义课程'),
             const SizedBox(height: 4),
             Text(
               '补课、旁听、个人安排等课程可以手动添加。'
@@ -164,7 +159,7 @@ class _CustomCourseSheetState extends State<_CustomCourseSheet> {
               runSpacing: 7,
               children: [
                 for (var d = 1; d <= 7; d++)
-                  _Chip(
+                  SheetChip(
                     label: const ['一', '二', '三', '四', '五', '六', '日'][d - 1],
                     selected: _weekday == d,
                     onTap: () => setState(() => _weekday = d),
@@ -335,7 +330,7 @@ class _SlotRangePicker extends StatelessWidget {
                 color: i >= start && i <= end
                     ? AppTheme.accent
                     : AppTheme.surface,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(kCardRadius),
                 border: Border.all(
                   color: i >= start && i <= end
                       ? AppTheme.accent
@@ -350,7 +345,7 @@ class _SlotRangePicker extends StatelessWidget {
                       ? FontWeight.w700
                       : FontWeight.w400,
                   color: i >= start && i <= end
-                      ? Colors.white
+                      ? Theme.of(context).colorScheme.onPrimary
                       : AppTheme.textSecondary,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
@@ -394,7 +389,7 @@ class _WeekPicker extends StatelessWidget {
                 color: selected.contains(w)
                     ? AppTheme.accent
                     : AppTheme.surface,
-                borderRadius: BorderRadius.circular(7),
+                borderRadius: BorderRadius.circular(kCardRadius),
                 border: Border.all(
                   color: selected.contains(w)
                       ? AppTheme.accent
@@ -409,7 +404,7 @@ class _WeekPicker extends StatelessWidget {
                       ? FontWeight.w700
                       : FontWeight.w400,
                   color: selected.contains(w)
-                      ? Colors.white
+                      ? Theme.of(context).colorScheme.onPrimary
                       : AppTheme.textTertiary,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
@@ -471,55 +466,16 @@ class _Field extends StatelessWidget {
           vertical: 13,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(11),
+          borderRadius: BorderRadius.circular(kCardRadius),
           borderSide: BorderSide(color: AppTheme.outline),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(11),
+          borderRadius: BorderRadius.circular(kCardRadius),
           borderSide: BorderSide(color: AppTheme.outline),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(11),
+          borderRadius: BorderRadius.circular(kCardRadius),
           borderSide: BorderSide(color: AppTheme.accent),
-        ),
-      ),
-    );
-  }
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 40,
-        height: 38,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected ? AppTheme.accent : AppTheme.surface,
-          borderRadius: BorderRadius.circular(9),
-          border: Border.all(
-            color: selected ? AppTheme.accent : AppTheme.outline,
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-            color: selected ? Colors.white : AppTheme.textSecondary,
-          ),
         ),
       ),
     );
@@ -544,28 +500,16 @@ class _CustomCourseManager extends StatelessWidget {
     final state = context.watch<AppState>();
     final courses = state.customCourses;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
+    return GlassSheet(
+      maxHeight: sheetMaxHeight(context),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Center(
-            child: Container(
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppTheme.outline,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
+          const SheetHandle(),
           const SizedBox(height: 16),
-          Text('自定义课程', style: AppTheme.title.copyWith(fontSize: 18)),
+          const SheetTitle(text: '自定义课程'),
           const SizedBox(height: 12),
           if (courses.isEmpty)
             Padding(

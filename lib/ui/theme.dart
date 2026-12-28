@@ -16,6 +16,12 @@ part 'theme_course_colors.dart';
 part 'theme_md3.dart';
 part 'theme_transitions.dart';
 
+/// 全站唯一圆角（G20）。
+///
+/// 卡片、弹窗、面板、输入框、按钮、chip 一律用它；嵌在容器里的子块用
+/// `concentricRadius(inset)`（见 `widgets/theme_page_kit.dart`）保持同心。
+const double kRadius = 20;
+
 /// Material Design 3 主题色板。
 ///
 /// 按 MD3 规范，从一颗种子色（seed）推导出一整套角色色：
@@ -186,6 +192,9 @@ class AppTheme {
       primaryChromaScale: activeCustomTheme?.primaryChromaScale ?? 1.0,
       darkBias: activeCustomTheme?.darkBias ?? 0.0,
     );
+    // 语义色用固定的调色板值，不跟随种子色；同时写进 colorScheme.error，
+    // 让「危险/错误」在 AppTheme.danger 与 colorScheme.error 两条路径上同色。
+    final danger = _dark.danger;
     final scheme =
         ColorScheme.fromSeed(
           seedColor: s.seed,
@@ -203,157 +212,52 @@ class AppTheme {
           outline: s.outline,
           onSurfaceVariant: s.onSurfaceVariant,
           error: danger,
+          errorContainer: Color.alphaBlend(
+            danger.withValues(alpha: 0.24),
+            s.surface,
+          ),
+          onErrorContainer: Color.alphaBlend(
+            Colors.white.withValues(alpha: 0.90),
+            danger,
+          ),
         );
 
-    return ThemeData(
-      useMaterial3: true,
-      brightness: Brightness.dark,
-      colorScheme: scheme,
-      pageTransitionsTheme: _transitions(predictiveBack),
-      scaffoldBackgroundColor: bg,
-      canvasColor: bg,
-      splashFactory: InkSparkle.splashFactory,
-      appBarTheme: AppBarTheme(
-        backgroundColor: bg,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: false,
-        systemOverlayStyle: SystemUiOverlayStyle(
-          statusBarColor: Colors.transparent,
-          statusBarIconBrightness: Brightness.light,
-          statusBarBrightness: Brightness.dark,
+    return _consistentComponentThemes(
+      ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.dark,
+        colorScheme: scheme,
+        pageTransitionsTheme: _transitions(predictiveBack),
+        // 保留原行为：读 apply() 写好的静态底色，而不是重新推导。
+        scaffoldBackgroundColor: bg,
+        canvasColor: bg,
+        splashFactory: InkSparkle.splashFactory,
+        navigationBarTheme: NavigationBarThemeData(
+          backgroundColor: s.surfaceContainer,
+          surfaceTintColor: Colors.transparent,
+          indicatorColor: s.primary.withValues(alpha: 0.16),
+          height: 64,
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+          labelTextStyle: WidgetStateProperty.resolveWith((states) {
+            final selected = states.contains(WidgetState.selected);
+            return TextStyle(
+              fontSize: 11,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+              color: selected
+                  ? s.primary
+                  : s.onSurfaceVariant.withValues(alpha: 0.7),
+            );
+          }),
+          iconTheme: WidgetStateProperty.resolveWith((states) {
+            final selected = states.contains(WidgetState.selected);
+            return IconThemeData(
+              size: 22,
+              color: selected
+                  ? s.primary
+                  : s.onSurfaceVariant.withValues(alpha: 0.7),
+            );
+          }),
         ),
-        titleTextStyle: TextStyle(
-          color: textPrimary,
-          fontSize: 20,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.3,
-        ),
-      ),
-      cardTheme: CardThemeData(
-        color: surface,
-        elevation: 0,
-        margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: outline),
-        ),
-      ),
-      dividerTheme: DividerThemeData(color: outline, thickness: 1, space: 1),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: surfaceHigh,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 16,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: outline),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: outline),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: s.primary, width: 1.6),
-        ),
-        labelStyle: TextStyle(color: textSecondary),
-        hintStyle: TextStyle(color: textTertiary),
-      ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          backgroundColor: s.primary,
-          foregroundColor: Colors.white,
-          minimumSize: const Size(0, 50),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: textPrimary,
-          side: BorderSide(color: outline),
-          minimumSize: const Size(0, 48),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
-      ),
-      textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(foregroundColor: s.primary),
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: surface,
-        surfaceTintColor: Colors.transparent,
-        indicatorColor: s.primary.withValues(alpha: 0.16),
-        height: 64,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return TextStyle(
-            fontSize: 11,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-            color: selected ? s.primary : textTertiary,
-          );
-        }),
-        iconTheme: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return IconThemeData(
-            size: 22,
-            color: selected ? s.primary : textTertiary,
-          );
-        }),
-      ),
-      scrollbarTheme: ScrollbarThemeData(
-        thickness: WidgetStatePropertyAll(showScrollIndicator ? 4.0 : 0.0),
-        radius: const Radius.circular(2),
-        thumbColor: WidgetStatePropertyAll(outline.withValues(alpha: 0.6)),
-      ),
-      dialogTheme: DialogThemeData(
-        backgroundColor: surfaceHigh,
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      ),
-      bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: surfaceHigh,
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-        ),
-      ),
-      snackBarTheme: SnackBarThemeData(
-        backgroundColor: surfaceHigher,
-        contentTextStyle: TextStyle(color: textPrimary, fontSize: 13),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        // 底部避开浮动底栏。
-        //
-        // HomePage 的胶囊底栏是 Stack 浮上去的，不占 Scaffold 的
-        // bottomNavigationBar 槽位（那个槽位会把 body 压短，玻璃层
-        // 下面就没东西可透了）。代价是 SnackBar 不知道它存在——
-        // floating 默认只离屏幕底 16，正好被胶囊盖住。
-        //
-        // 同步完成、复制地点这类提示全都长这样，所以统一在主题里让位。
-        insetPadding: const EdgeInsets.fromLTRB(
-          16,
-          0,
-          16,
-          kBottomNavHeight + 12,
-        ),
-      ),
-      listTileTheme: ListTileThemeData(
-        iconColor: textSecondary,
-        textColor: textPrimary,
-        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      ),
-      chipTheme: ChipThemeData(
-        backgroundColor: surfaceHigh,
-        side: BorderSide(color: outline),
-        labelStyle: TextStyle(color: textSecondary, fontSize: 12),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
     );
   }
@@ -375,6 +279,7 @@ class AppTheme {
       primaryChromaScale: activeCustomTheme?.primaryChromaScale ?? 1.0,
       darkBias: activeCustomTheme?.darkBias ?? 0.0,
     );
+    final danger = _light.danger;
     final scheme =
         ColorScheme.fromSeed(
           seedColor: s.seed,
@@ -391,51 +296,184 @@ class AppTheme {
           surfaceContainer: s.surfaceContainer,
           outline: s.outline,
           onSurfaceVariant: s.onSurfaceVariant,
+          // 浅色之前漏了这一组：colorScheme.error 还是种子推导出的粉红，
+          // 而各处组件用的是 AppTheme.danger，同页出现两种红。
+          error: danger,
+          errorContainer: Color.alphaBlend(
+            danger.withValues(alpha: 0.12),
+            s.surface,
+          ),
+          onErrorContainer: danger,
         );
-    return ThemeData(
-      useMaterial3: true,
-      colorScheme: scheme,
-      scaffoldBackgroundColor: s.surface,
-      canvasColor: s.surface,
-      pageTransitionsTheme: _transitions(predictiveBack),
-      // 浅色模式下状态栏图标必须是深色，否则白底白字看不见
-      appBarTheme: AppBarTheme(
-        backgroundColor: s.surface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: false,
-        systemOverlayStyle: const SystemUiOverlayStyle(
-          statusBarColor: Colors.transparent,
-          statusBarIconBrightness: Brightness.dark,
-          statusBarBrightness: Brightness.light,
+
+    return _consistentComponentThemes(
+      ThemeData(
+        useMaterial3: true,
+        colorScheme: scheme,
+        scaffoldBackgroundColor: s.surface,
+        canvasColor: s.surface,
+        pageTransitionsTheme: _transitions(predictiveBack),
+        // 底栏跟随 MD3 容器色，不再用 ColorScheme 的默认值
+        navigationBarTheme: NavigationBarThemeData(
+          backgroundColor: s.surfaceContainer,
+          indicatorColor: s.primary.withValues(alpha: 0.18),
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
         ),
       ),
-      // 滚动条：关闭时把厚度设为 0，视觉上完全消失
-      scrollbarTheme: ScrollbarThemeData(
-        thickness: WidgetStatePropertyAll(showScrollIndicator ? 4.0 : 0.0),
-        radius: const Radius.circular(2),
-        thumbColor: WidgetStatePropertyAll(s.outline.withValues(alpha: 0.6)),
-      ),
-      // 底栏跟随 MD3 容器色，不再用 ColorScheme 的默认值
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: s.surfaceContainer,
-        indicatorColor: s.primary.withValues(alpha: 0.18),
+    );
+  }
+
+  /// 亮暗两套共用的组件主题。
+  ///
+  /// 之前这些主题只写在 [dark] 里，浅色主题整片走 Flutter 默认值：浅色下
+  /// FilledButton 是 MD3 默认药丸（深色是 12 圆角）、卡片没有描边、输入框
+  /// 没有填充、分隔线是默认灰——同一个组件在两种主题下长相完全不同。
+  /// 现在两套都套这一份，只有真正需要随明暗变化的（导航栏、splash、转场）
+  /// 留在各自分支。
+  ///
+  /// 颜色全部取 [ThemeData.colorScheme]：不再读 AppTheme 静态字段，
+  /// 避免主题切换动画期间拿到上一帧的值。
+  static ThemeData _consistentComponentThemes(ThemeData base) {
+    final scheme = base.colorScheme;
+    final dark = base.brightness == Brightness.dark;
+    return base.copyWith(
+      appBarTheme: AppBarTheme(
+        backgroundColor: scheme.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
+        // 标题统一居中（20/w700）：首页各 tab 之前是左对齐、二级页居中，
+        // 同一个 App 里两种顶栏。
+        centerTitle: true,
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+          statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+        ),
+        titleTextStyle: TextStyle(
+          color: scheme.onSurface,
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.3,
+        ),
       ),
-      // SnackBar 与深色主题一致：浮动样式 + 底部避开胶囊底栏。
-      // 浅色原来没设这个主题，走的是 Material 默认（贴底、直角），
-      // 同步完成的提示直接沉到屏幕底，被浮动底栏盖住。
+      cardTheme: CardThemeData(
+        color: scheme.surfaceContainer,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(kRadius),
+          side: BorderSide(color: scheme.outline),
+        ),
+      ),
+      dividerTheme: DividerThemeData(
+        color: scheme.outline,
+        thickness: 1,
+        space: 1,
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: scheme.surfaceContainerHighest,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 16,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(kRadius),
+          borderSide: BorderSide(color: scheme.outline),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(kRadius),
+          borderSide: BorderSide(color: scheme.outline),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(kRadius),
+          borderSide: BorderSide(color: scheme.primary, width: 1.6),
+        ),
+        labelStyle: TextStyle(color: scheme.onSurfaceVariant),
+        hintStyle: TextStyle(
+          color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: scheme.primary,
+          // 深色主题的 primary 是高明度色，写死白字会糊；统一用 onPrimary。
+          foregroundColor: scheme.onPrimary,
+          minimumSize: const Size(0, 50),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(kRadius),
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: scheme.onSurface,
+          side: BorderSide(color: scheme.outline),
+          minimumSize: const Size(0, 48),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(kRadius),
+          ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: scheme.primary),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: scheme.surfaceContainerHighest,
+        side: BorderSide(color: scheme.outline),
+        labelStyle: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(kRadius),
+        ),
+      ),
+      listTileTheme: ListTileThemeData(
+        iconColor: scheme.onSurfaceVariant,
+        textColor: scheme.onSurface,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: scheme.surfaceContainerHighest,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: scheme.surfaceContainerHighest,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          // 与 kRadius / GlassSheet 同值（G20）。
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(kRadius),
+          ),
+        ),
+      ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: surfaceHigher,
-        contentTextStyle: TextStyle(color: textPrimary, fontSize: 13),
+        backgroundColor: scheme.surfaceContainerHigh,
+        contentTextStyle: TextStyle(color: scheme.onSurface, fontSize: 13),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(kRadius),
+        ),
+        // 底部避开浮动底栏。
+        //
+        // HomePage 的胶囊底栏是 Stack 浮上去的，不占 Scaffold 的
+        // bottomNavigationBar 槽位（那个槽位会把 body 压短，玻璃层
+        // 下面就没东西可透了）。代价是 SnackBar 不知道它存在——
+        // floating 默认只离屏幕底 16，正好被胶囊盖住。
+        //
+        // 同步完成、复制地点这类提示全都长这样，所以统一在主题里让位。
         insetPadding: const EdgeInsets.fromLTRB(
           16,
           0,
           16,
           kBottomNavHeight + 12,
+        ),
+      ),
+      scrollbarTheme: ScrollbarThemeData(
+        thickness: WidgetStatePropertyAll(showScrollIndicator ? 4.0 : 0.0),
+        radius: const Radius.circular(2),
+        thumbColor: WidgetStatePropertyAll(
+          scheme.outline.withValues(alpha: 0.6),
         ),
       ),
     );

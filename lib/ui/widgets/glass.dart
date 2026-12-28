@@ -25,8 +25,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
-import '../theme.dart';
 import 'ambient_background.dart';
+import 'theme_page_kit.dart';
 
 /// 玻璃容器。
 class GlassContainer extends StatelessWidget {
@@ -80,6 +80,17 @@ class GlassContainer extends StatelessWidget {
     ]);
   }
 
+  /// 把 1px 描边压到路径内侧。
+  ///
+  /// 居中描边有一半落在路径外侧：在 1x / 1.5x 屏幕上就是一道半像素线，
+  /// 圆弧段尤其明显——用户反馈的「圆角锯齿」有一半来自这里。
+  static Border insideAlignedBorder(Border border) {
+    if (!border.isUniform) return border;
+    return Border.fromBorderSide(
+      border.top.copyWith(strokeAlign: BorderSide.strokeAlignInside),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final radius = borderRadius ?? BorderRadius.zero;
@@ -96,39 +107,52 @@ class GlassContainer extends StatelessWidget {
       //
       // 现在：没传 border 就用 onSurface 的低透明度描边，比主题里的
       // outline（浅色是 #DDE1E8，白底上基本看不见）明显得多。
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          // 用 surfaceContainerLowest 而不是 High：浅色主题下它是纯白，
-          // 和页面背景（浅灰）拉开明显明度差，胶囊才「浮」得出来。
-          // 之前用 High，两者只差 39 个色阶，实测几乎看不出边界。
-          color: Theme.of(context).colorScheme.surfaceContainerLowest,
-          borderRadius: radius,
-          border: border ?? Border.all(color: nonGlassBorderColor(context)),
+      //
+      // 裁剪只有这一层（ClipRRect），下面的 BoxDecoration 用**同一个**
+      // 圆角并且不再裁一次；描边压到内侧，圆周上不会出现半像素缝。
+      return ClipRRect(
+        borderRadius: radius,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            // 用 surfaceContainerLowest 而不是 High：浅色主题下它是纯白，
+            // 和页面背景（浅灰）拉开明显明度差，胶囊才「浮」得出来。
+            // 之前用 High，两者只差 39 个色阶，实测几乎看不出边界。
+            color: Theme.of(context).colorScheme.surfaceContainerLowest,
+            borderRadius: radius,
+            border: insideAlignedBorder(
+              border ?? Border.all(color: nonGlassBorderColor(context)),
+            ),
+          ),
+          child: child,
         ),
-        child: child,
       );
     }
 
     final tint = glassTint(context, opacity);
-    final edge = border ?? Border.all(color: glassBorderColor(context));
+    final edge = insideAlignedBorder(
+      border ?? Border.all(color: glassBorderColor(context)),
+    );
 
     // 桌面端：只做半透明 + 高光，不做模糊
     if (!blurSupported) {
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          color: tint,
-          borderRadius: radius,
-          border: edge,
+      return ClipRRect(
+        borderRadius: radius,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: tint,
+            borderRadius: radius,
+            border: edge,
+          ),
+          child: highlight
+              ? CustomPaint(
+                  foregroundPainter: _GlassEdgePainter(
+                    radius: radius,
+                    dark: Theme.of(context).brightness == Brightness.dark,
+                  ),
+                  child: child,
+                )
+              : child,
         ),
-        child: highlight
-            ? CustomPaint(
-                foregroundPainter: _GlassEdgePainter(
-                  radius: radius,
-                  dark: Theme.of(context).brightness == Brightness.dark,
-                ),
-                child: child,
-              )
-            : child,
       );
     }
 
@@ -207,13 +231,22 @@ class _GlassEdgePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final r = Radius.circular(radius.topLeft.x);
     final rect = Offset.zero & size;
 
+    /// 与外层同心的内圆角：内半径 = 外半径 − 内缩。
+    ///
+    /// 之前三层都用同一个半径去画缩进后的矩形，圆弧圆心随之后移，
+    /// 转角处两条弧线不平行——放大看就是「里外圆角对不上」的锯齿。
+    Radius inner(double deflate) {
+      final value = radius.topLeft.x - deflate;
+      return Radius.circular(value < 0 ? 0 : value);
+    }
+
     // ── 1. 方向光边缘（对角渐变）──────────────────────────
+    // 描边压在内侧：1.2px 的线中心落在 0.6 处，不会有一半溢出路径。
     final hiStrength = dark ? 0.30 : 0.52;
     canvas.drawRRect(
-      RRect.fromRectAndRadius(rect.deflate(0.5), r),
+      RRect.fromRectAndRadius(rect.deflate(0.6), inner(0.6)),
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.2
@@ -233,7 +266,7 @@ class _GlassEdgePainter extends CustomPainter {
 
     // ── 2. 折射亮边（内侧一圈细高光）─────────────────────
     canvas.drawRRect(
-      RRect.fromRectAndRadius(rect.deflate(1.6), r),
+      RRect.fromRectAndRadius(rect.deflate(1.6), inner(1.6)),
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 0.9
@@ -250,7 +283,7 @@ class _GlassEdgePainter extends CustomPainter {
     // ── 3. 内阴影（右下，制造厚度）───────────────────────
     final loStrength = dark ? 0.26 : 0.11;
     canvas.drawRRect(
-      RRect.fromRectAndRadius(rect.deflate(2.2), r),
+      RRect.fromRectAndRadius(rect.deflate(2.2), inner(2.2)),
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.8
@@ -276,7 +309,9 @@ class GlassSheet extends StatelessWidget {
   const GlassSheet({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.fromLTRB(20, 10, 20, 28),
+    // 上下左右等距：之前的 10/28 是「上留给拖拽条、下留给手势条」的
+    // 手动补偿，结果标题上近下远。手势条已由 viewPadding 统一避让。
+    this.padding = const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
     this.maxHeight,
   });
 
@@ -321,7 +356,11 @@ class GlassSheet extends StatelessWidget {
       enabled: state.glassEffect,
       blur: state.glassBlur.clamp(16.0, 32.0),
       opacity: state.glassOpacity,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      // 与卡片、bottomSheetTheme 统一到 24：之前这里是 28，弹窗比卡片
+      // 更圆，同类圆角在系统里出现两种值。
+      borderRadius: const BorderRadius.vertical(
+        top: Radius.circular(kCardRadius),
+      ),
       child: ColoredBox(
         color: state.glassEffect
             ? Theme.of(context).colorScheme.surface.withValues(alpha: 0.72)
@@ -361,12 +400,14 @@ class GlassSheet extends StatelessWidget {
 ///
 /// 开启液态玻璃时用毛玻璃材质，关闭时退化成普通卡片。
 /// 两者视觉差异明显，开关的效果一眼能看出来。
+///
+/// 圆角默认 [kCardRadius]（G20），与主题页 [ThemePageCard] 同值。
 class GlassCard extends StatelessWidget {
   const GlassCard({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(14),
-    this.radius = 22,
+    this.radius = kCardRadius,
     this.border,
     this.color,
   });
@@ -376,14 +417,18 @@ class GlassCard extends StatelessWidget {
   final double radius;
   final Border? border;
 
-  /// 关闭玻璃时用的底色（默认 surfaceContainer）。
+  /// 关闭玻璃时用的底色（默认 surfaceContainerHigh / 白色）。
+  /// 开启玻璃时作为叠在玻璃之上的额外色层，null 表示不加。
   final Color? color;
 
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final scheme = Theme.of(context).colorScheme;
-    final dark = AppTheme.isDark;
+    // 明暗判定统一走 Theme：AppTheme.isDark 是静态字段，系统深色切换或
+    // 主题动画的那一帧仍是旧值，卡片会短暂取错分支（底色忽然变白/变灰）。
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final radiusValue = BorderRadius.circular(radius);
     final base =
         color ??
         (dark
@@ -395,45 +440,62 @@ class GlassCard extends StatelessWidget {
       // 而 surfaceContainer 和页面底色只差 4% 明度，白底上几乎融成
       // 一片——整屏看起来是平的，没有层次。
       //
-      // 加一层极淡的投影把卡片「抬」起来。opacity 0.045、blur 12 是
-      // 刻意压低的值：目标是让边缘有一道柔和的过渡，而不是画出明显
-      // 的阴影。深色模式下黑投影不可见，改用稍亮的描边。
-      return Container(
-        padding: padding,
+      // 加一层极淡的投影把卡片「抬」起来（投影色取 scheme.primary，
+      // 换种子色时不再是突兀的蓝）。
+      //
+      // 底色、描边、裁剪全部交给**同一个** Material：描边由 shape 的
+      // RoundedRectangleBorder 画且压到内侧，水波由 clipBehavior 裁到
+      // 同一圆角。之前是 ClipRRect + 同层 BoxDecoration 两层裁剪，转角
+      // 会叠出两道抗锯齿边缘——这就是用户看到的「圆角锯齿」。
+      final edge =
+          (border ??
+                  Border.all(
+                    color: dark
+                        ? scheme.outline.withValues(alpha: 0.55)
+                        : Colors.white.withValues(alpha: 0.72),
+                  ))
+              .top;
+      return DecoratedBox(
         decoration: BoxDecoration(
-          color: base,
-          borderRadius: BorderRadius.circular(radius),
-          border:
-              border ??
-              Border.all(
-                color: dark
-                    ? AppTheme.outline.withValues(alpha: 0.55)
-                    : Colors.white.withValues(alpha: 0.72),
-              ),
+          borderRadius: radiusValue,
           boxShadow: dark
               ? null
               : [
                   BoxShadow(
-                    color: const Color(0xFF5368B8).withValues(alpha: 0.08),
+                    color: scheme.primary.withValues(alpha: 0.08),
                     blurRadius: 24,
                     offset: const Offset(0, 8),
                   ),
                 ],
         ),
-        child: child,
+        child: Material(
+          color: base,
+          shape: RoundedRectangleBorder(
+            borderRadius: radiusValue,
+            side: edge.copyWith(strokeAlign: BorderSide.strokeAlignInside),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(padding: padding, child: child),
+        ),
       );
     }
 
     // 卡片比底栏小，模糊强度按 0.6 缩放——
     // 小面积上过度模糊会让内容看不清。
+    //
+    // 裁剪由 [GlassContainer] 自己做（两条分支各一层 ClipRRect），这里
+    // 不再补 ClipRRect：嵌套同圆角裁剪会在转角留下细白缝。
     return GlassContainer(
       enabled: true,
       blur: (state.glassBlur * 0.6).clamp(8.0, 20.0),
       opacity: state.glassOpacity,
-      borderRadius: BorderRadius.circular(radius),
+      borderRadius: radiusValue,
       border:
-          border ?? Border.all(color: AppTheme.outline.withValues(alpha: 0.5)),
-      child: Padding(padding: padding, child: child),
+          border ?? Border.all(color: scheme.outline.withValues(alpha: 0.5)),
+      child: ColoredBox(
+        color: color ?? Colors.transparent,
+        child: Padding(padding: padding, child: child),
+      ),
     );
   }
 }

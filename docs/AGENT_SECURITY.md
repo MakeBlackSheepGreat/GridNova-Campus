@@ -53,3 +53,9 @@ P7 新增覆盖（另含工具结果正文违规隔离）：混淆违法输入 H
 - `reasoning_content`、`annotations`、`server_tool_calls` 在进入历史前经过宿主脱敏；引用链接仅允许 HTTP(S) 展示，来源属于不可信数据。
 - DeepSeek 官方 `deepseek_web_search` / `deepseek_read_url` 是服务端托管工具，客户端不执行；模型返回的引用和来源只作为展示数据。
 - 图片输入按用户主动选择上传；本地 H0–H5 文本分类不分析图片像素，当前应用只做格式/大小校验，服务端内容安全策略与图片长期清理仍待后续完善。
+
+## DeepSeek 官方账号凭据边界（2026-12-28）
+
+- `DeepSeekAccountStore` 仅以系统安全存储保存账号 token 与设备 ID（鸿蒙使用应用私有文件回退）；token 不进入会话历史、插件包、设置 JSON、日志或模型提示。
+- 账号 token 只通过 `x-dsh-auth-token` 发送到 `api.deepseek.com` 同源端点；`DeepSeekAccountAuthHeaders` 对其他主机返回空，回退原有 API Key 鉴权。平台账号接口只访问 `platform.deepseek.com` 的固定路径。
+- 平台返回 HTTP 401 或业务码 40003 时删除本地账号 token 并要求重新登录；退出登录先删除本地 token，再尽力调用 `/auth-api/v0/users/logout`。错误脱敏同时覆盖 `x-dsh-auth-token` 回显。

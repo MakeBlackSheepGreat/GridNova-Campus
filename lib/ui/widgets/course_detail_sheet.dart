@@ -2,6 +2,10 @@
 ///
 /// 这里承担"以课表为中心辐射其他信息"的职责：一门课的教师、地点、周次规律、
 /// 本学期还有哪几节，都在这里一次说清，不必再跳页面。
+///
+/// 外壳统一 [GlassSheet]（24 圆角 + 手势条避让），内容可滚动：
+/// 之前是自制 DraggableScrollableSheet + 22 圆角裸 Container，
+/// 和其它弹窗的圆角、手势条避让都对不上。
 library;
 
 import 'package:flutter/material.dart';
@@ -10,7 +14,9 @@ import '../../core/campus_time.dart';
 import '../../data/course_location.dart';
 import '../../data/models.dart';
 import '../theme.dart';
-import 'empty_state.dart';
+import 'glass.dart';
+import 'sheet_chrome.dart';
+import 'theme_page_kit.dart';
 
 part 'course_detail_widgets.dart';
 
@@ -76,293 +82,253 @@ class CourseDetailSheet extends StatelessWidget {
     final futureWeeks = session.weeks.where((w) => w > week).toList()..sort();
     final nextWeek = futureWeeks.isEmpty ? null : futureWeeks.first;
 
-    return DraggableScrollableSheet(
-      initialChildSize: 0.62,
-      minChildSize: 0.4,
-      maxChildSize: 0.92,
-      expand: false,
-      builder: (context, controller) {
-        return Container(
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-            border: Border.all(color: AppTheme.outline, width: 0.5),
-          ),
-          child: ListView(
-            controller: controller,
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-            children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
+    return GlassSheet(
+      maxHeight: sheetMaxHeight(context),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SheetHandle(),
+            const SizedBox(height: 20),
+
+            // 标题区
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 44×44 图标座用圆形（例外项）：G20 在 44px 上是「几乎圆」，
+                // 反倒让内圈弧线与外框不平行。
+                Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: AppTheme.outline,
-                    borderRadius: BorderRadius.circular(2),
+                    color: colors.soft,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: colors.border,
+                      strokeAlign: BorderSide.strokeAlignInside,
+                    ),
+                  ),
+                  child: Icon(
+                    Icons.menu_book_rounded,
+                    size: 20,
+                    color: colors.text,
                   ),
                 ),
-              ),
-              const SizedBox(height: 20),
-
-              // 标题区
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: colors.soft,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: colors.border),
-                    ),
-                    child: Icon(
-                      Icons.menu_book_rounded,
-                      size: 20,
-                      color: colors.text,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                displayName?.trim().isNotEmpty == true
-                                    ? displayName!.trim()
-                                    : course.name,
-                                style: AppTheme.title.copyWith(
-                                  fontSize: 19,
-                                  height: 1.3,
-                                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              displayName?.trim().isNotEmpty == true
+                                  ? displayName!.trim()
+                                  : course.name,
+                              style: AppTheme.title.copyWith(
+                                fontSize: 18,
+                                height: 1.3,
                               ),
                             ),
-                            if (onEditAlias != null)
-                              IconButton(
-                                tooltip: '设置课表简称',
-                                visualDensity: VisualDensity.compact,
-                                onPressed: onEditAlias,
-                                icon: const Icon(Icons.edit_outlined, size: 18),
+                          ),
+                          if (onEditAlias != null)
+                            IconButton(
+                              tooltip: '设置课表简称',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: onEditAlias,
+                              icon: const Icon(Icons.edit_outlined, size: 18),
+                            ),
+                        ],
+                      ),
+                      if (displayName?.trim().isNotEmpty == true &&
+                          displayName!.trim() != course.name.trim())
+                        Text('课程名称：${course.name}', style: AppTheme.caption),
+                      // 实验课：课程名下面单独一行显示本次的实验项目。
+                      // 同一个「大学物理实验A1」每周做不同实验，只看课程名分不清。
+                      if (topic != null) ...[
+                        const SizedBox(height: 7),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.soft,
+                            borderRadius: BorderRadius.circular(kCardRadius),
+                            border: Border.all(color: colors.border),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.science_outlined,
+                                size: 13,
+                                color: colors.text,
                               ),
-                          ],
-                        ),
-                        if (displayName?.trim().isNotEmpty == true &&
-                            displayName!.trim() != course.name.trim())
-                          Text('课程名称：${course.name}', style: AppTheme.caption),
-                        // 实验课：课程名下面单独一行显示本次的实验项目。
-                        // 同一个「大学物理实验A1」每周做不同实验，只看课程名分不清。
-                        if (topic != null) ...[
-                          const SizedBox(height: 7),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: colors.soft,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: colors.border),
-                            ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Icon(
-                                  Icons.science_outlined,
-                                  size: 13,
-                                  color: colors.text,
-                                ),
-                                const SizedBox(width: 7),
-                                Expanded(
-                                  child: Text(
-                                    topic,
-                                    style: AppTheme.caption.copyWith(
-                                      fontSize: 12,
-                                      height: 1.5,
-                                      color: colors.text,
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                              const SizedBox(width: 7),
+                              Expanded(
+                                child: Text(
+                                  topic,
+                                  style: AppTheme.caption.copyWith(
+                                    fontSize: 12,
+                                    height: 1.5,
+                                    color: colors.text,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
-                              ],
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 5),
-                        Row(
-                          children: [
-                            if (course.courseType != null &&
-                                course.courseType!.isNotEmpty)
-                              _Tag(text: course.courseType!, color: base),
-                            if (course.credit != null) ...[
-                              const SizedBox(width: 6),
-                              _Tag(
-                                text: '${_fmt(course.credit!)} 学分',
-                                color: AppTheme.textSecondary,
                               ),
                             ],
-                            if (!activeThisWeek) ...[
-                              const SizedBox(width: 6),
-                              _Tag(text: '本周不上', color: AppTheme.textTertiary),
-                            ],
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 22),
-
-              _DetailBlock(
-                rows: [
-                  (
-                    Icons.schedule_rounded,
-                    '时间',
-                    '周${_weekdayNames[session.weekday - 1]} 第 ${session.startSlot}'
-                        '${session.endSlot > session.startSlot ? "-${session.endSlot}" : ""} 节'
-                        ' · ${schedule.rangeOf(session.startSlot, session.endSlot)}',
-                  ),
-                  if (topic != null) (Icons.science_outlined, '内容', topic),
-                  if (session.displayLocation != null &&
-                      session.displayLocation!.isNotEmpty)
-                    (Icons.place_outlined, '地点', session.displayLocation!),
-                  if (session.teacher != null && session.teacher!.isNotEmpty)
-                    (Icons.person_outline_rounded, '教师', session.teacher!),
-                  (
-                    Icons.date_range_rounded,
-                    '周次',
-                    '${describeWeeks(session.weeks)}（共 ${session.weeks.length} 周课）',
-                  ),
-                  if (course.code != null && course.code!.isNotEmpty)
-                    (Icons.tag_rounded, '课程号', course.code!),
-                ],
-              ),
-
-              if (semester != null) ...[
-                const SizedBox(height: 12),
-                _DateHint(
-                  semester: semester!,
-                  session: session,
-                  week: week,
-                  nextWeek: nextWeek,
-                  onJump: onShowOtherWeek,
-                ),
-              ],
-              // 调课入口。
-              //
-              // 放在「本节课日期」之后、「其他时段」之前：
-              //
-              // 1. 点开一格课是用户最自然的动作，调课属于「针对这一格」
-              //    的操作，不该要求用户先知道有长按；
-              // 2. 排在前面是因为「其他时段」可能有五六条，调课按钮
-              //    压在它们后面就得滚到底才看得见——越常用的操作
-              //    越不该藏在长列表尾巴上。
-              // 调课来源提示：白纸黑字写清楚这节不是教务排的。
-              if (originHint != null) ...[
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppTheme.warning.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(9),
-                    border: Border.all(
-                      color: AppTheme.warning.withValues(alpha: 0.35),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.swap_horiz_rounded,
-                        size: 15,
-                        color: AppTheme.warning,
-                      ),
-                      const SizedBox(width: 7),
-                      Expanded(
-                        child: Text(
-                          originHint!,
-                          style: AppTheme.caption.copyWith(
-                            fontSize: 11,
-                            height: 1.35,
-                            color: AppTheme.warning,
                           ),
                         ),
+                      ],
+                      const SizedBox(height: 5),
+                      Row(
+                        // 角标高度不同（性质/学分/本周不上），统一按中线对齐。
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          if (course.courseType != null &&
+                              course.courseType!.isNotEmpty)
+                            _Tag(text: course.courseType!, color: base),
+                          if (course.credit != null) ...[
+                            const SizedBox(width: 6),
+                            _Tag(
+                              text: '${_fmt(course.credit!)} 学分',
+                              color: AppTheme.textSecondary,
+                            ),
+                          ],
+                          if (!activeThisWeek) ...[
+                            const SizedBox(width: 6),
+                            _Tag(text: '本周不上', color: AppTheme.textTertiary),
+                          ],
+                        ],
                       ),
                     ],
                   ),
                 ),
               ],
+            ),
 
-              if (onAdjust != null) ...[
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: onAdjust,
-                    icon: const Icon(Icons.edit_calendar_rounded, size: 17),
-                    label: Text(
-                      session.adjustedFrom == null ? '调课（只改这一次）' : '修改这次调课',
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 44),
-                    ),
-                  ),
+            const SizedBox(height: 22),
+
+            // 信息块：与考试详情、课程列表明细共用 SheetInfoBlock。
+            SheetInfoBlock(
+              rows: [
+                (
+                  Icons.schedule_rounded,
+                  '时间',
+                  '周${_weekdayNames[session.weekday - 1]} 第 ${session.startSlot}'
+                      '${session.endSlot > session.startSlot ? "-${session.endSlot}" : ""} 节'
+                      ' · ${schedule.rangeOf(session.startSlot, session.endSlot)}',
                 ),
-                if (onCancelAdjust != null)
-                  Center(
-                    child: TextButton(
-                      onPressed: onCancelAdjust,
-                      child: const Text('撤销调课，恢复原时间'),
-                    ),
-                  ),
-              ],
-
-              if (onAskAi != null) ...[
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.tonalIcon(
-                    onPressed: onAskAi,
-                    icon: const Icon(Icons.auto_awesome_rounded, size: 17),
-                    label: const Text('问 AI 助手'),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 44),
-                    ),
-                  ),
+                if (topic != null) (Icons.science_outlined, '内容', topic),
+                if (session.displayLocation != null &&
+                    session.displayLocation!.isNotEmpty)
+                  (Icons.place_outlined, '地点', session.displayLocation!),
+                if (session.teacher != null && session.teacher!.isNotEmpty)
+                  (Icons.person_outline_rounded, '教师', session.teacher!),
+                (
+                  Icons.date_range_rounded,
+                  '周次',
+                  '${describeWeeks(session.weeks)}（共 ${session.weeks.length} 周课）',
                 ),
+                if (course.code != null && course.code!.isNotEmpty)
+                  (Icons.tag_rounded, '课程号', course.code!),
               ],
+            ),
 
-              if (otherSessions.isNotEmpty) ...[
-                const SectionLabel('这门课的其他时段'),
-                ...otherSessions.map(
-                  (s) => _OtherSessionRow(
-                    session: s,
-                    schedule: schedule,
-                    color: base,
-                    active: s.inWeek(week),
-                  ),
-                ),
-              ],
-
+            if (semester != null) ...[
               const SizedBox(height: 12),
-              Text(
-                '数据来自本地保存，可能与来源系统存在时间差',
-                textAlign: TextAlign.center,
-                style: AppTheme.caption.copyWith(
-                  color: AppTheme.textTertiary,
-                  fontSize: 10.5,
+              _DateHint(
+                semester: semester!,
+                session: session,
+                week: week,
+                nextWeek: nextWeek,
+                onJump: onShowOtherWeek,
+              ),
+            ],
+            // 调课入口。
+            //
+            // 放在「本节课日期」之后、「其他时段」之前：
+            //
+            // 1. 点开一格课是用户最自然的动作，调课属于「针对这一格」
+            //    的操作，不该要求用户先知道有长按；
+            // 2. 排在前面是因为「其他时段」可能有五六条，调课按钮
+            //    压在它们后面就得滚到底才看得见——越常用的操作
+            //    越不该藏在长列表尾巴上。
+            // 调课来源提示：白纸黑字写清楚这节不是教务排的。
+            if (originHint != null) ...[
+              const SizedBox(height: 12),
+              _Banner(
+                icon: Icons.swap_horiz_rounded,
+                color: AppTheme.warning,
+                text: originHint!,
+              ),
+            ],
+
+            if (onAdjust != null) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: onAdjust,
+                  icon: const Icon(Icons.edit_calendar_rounded, size: 17),
+                  label: Text(
+                    session.adjustedFrom == null ? '调课（只改这一次）' : '修改这次调课',
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                  ),
+                ),
+              ),
+              if (onCancelAdjust != null)
+                Center(
+                  child: TextButton(
+                    onPressed: onCancelAdjust,
+                    child: const Text('撤销调课，恢复原时间'),
+                  ),
+                ),
+            ],
+
+            if (onAskAi != null) ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.tonalIcon(
+                  onPressed: onAskAi,
+                  icon: const Icon(Icons.auto_awesome_rounded, size: 17),
+                  label: const Text('问 AI 助手'),
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
                 ),
               ),
             ],
-          ),
-        );
-      },
+
+            if (otherSessions.isNotEmpty) ...[
+              const ThemePageSectionLabel('这门课的其他时段'),
+              ...otherSessions.map(
+                (s) => _OtherSessionRow(
+                  session: s,
+                  schedule: schedule,
+                  color: base,
+                  active: s.inWeek(week),
+                ),
+              ),
+            ],
+
+            const SizedBox(height: 12),
+            Text(
+              '数据来自本地保存，可能与来源系统存在时间差',
+              textAlign: TextAlign.center,
+              style: AppTheme.caption.copyWith(
+                color: AppTheme.textTertiary,
+                fontSize: 10.5,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

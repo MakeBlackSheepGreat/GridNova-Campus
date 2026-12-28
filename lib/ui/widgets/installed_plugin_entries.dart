@@ -10,8 +10,8 @@ import '../../plugins/marketplace/plugin_store_service.dart';
 import '../../plugins/runtime/external_plugin.dart';
 import '../external_plugin_page.dart';
 import '../state/app_state.dart';
-import 'empty_state.dart';
 import 'settings_kit.dart';
+import 'theme_page_kit.dart';
 
 class _InstalledEntry {
   const _InstalledEntry(this.installed, this.plugin);
@@ -65,14 +65,17 @@ class _InstalledPluginEntriesState extends State<InstalledPluginEntries> {
     });
   }
 
+  void _retry() {
+    setState(() {
+      _future = _load(_store);
+    });
+  }
+
   Future<List<_InstalledEntry>> _load(PluginStoreService? store) async {
     if (store == null) return const [];
-    List<InstalledPlugin> installed;
-    try {
-      installed = await store.listInstalled();
-    } catch (_) {
-      return const [];
-    }
+    // 列表读取失败必须让 FutureBuilder 进 error 态并可重试：
+    // 之前吞成空列表，等于把「插件入口读不出来」伪装成「一个插件都没装」。
+    final installed = await store.listInstalled();
     final out = <_InstalledEntry>[];
     for (final item in installed.where((item) => item.enabled)) {
       try {
@@ -125,13 +128,46 @@ class _InstalledPluginEntriesState extends State<InstalledPluginEntries> {
     return FutureBuilder<List<_InstalledEntry>>(
       future: _future,
       builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          // 本地读取通常一帧内完成：只给行内小转圈，不闪「已安装插件」分组标题。
+          return const Padding(
+            padding: kTilePadding,
+            child: Center(
+              child: SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          );
+        }
+        if (snapshot.hasError) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const ThemePageSectionLabel('已安装插件'),
+              ThemePageCard(
+                children: [
+                  SettingsTile(
+                    icon: Icons.error_outline_rounded,
+                    title: '插件入口读取失败',
+                    subtitle: '已安装插件的设置入口暂时读不出来，可重试一次。',
+                    danger: true,
+                    onTap: _retry,
+                  ),
+                ],
+              ),
+            ],
+          );
+        }
         final entries = snapshot.data ?? const <_InstalledEntry>[];
+        // 没有显式 settings.entry 贡献时不渲染整组：设置页不该留空分组标题。
         if (entries.isEmpty) return const SizedBox.shrink();
         final rows = _buildRows(entries);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SectionLabel('已安装插件'),
+            const ThemePageSectionLabel('已安装插件'),
             SettingsCard(
               children: [
                 for (var i = 0; i < rows.length; i++) ...[

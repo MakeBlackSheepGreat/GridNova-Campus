@@ -5,6 +5,7 @@ import 'package:gridnova_campus/plugins/agent/agent_key_vault.dart';
 import 'package:gridnova_campus/plugins/agent/agent_loop.dart';
 import 'package:gridnova_campus/plugins/agent/agent_providers.dart';
 import 'package:gridnova_campus/plugins/agent/agent_types.dart';
+import 'package:gridnova_campus/plugins/agent/deepseek_account_auth.dart';
 import 'package:gridnova_campus/ui/ai_chat_page.dart';
 
 class _FakeModelClient implements AgentModelClient {
@@ -19,6 +20,43 @@ class _FakeModelClient implements AgentModelClient {
     final index = requests.length - 1;
     final text = index < replies.length ? replies[index] : replies.last;
     return AgentModelResponse(text: text);
+  }
+}
+
+class _FakeDeepSeekAccountClient extends DeepSeekAccountClient {
+  _FakeDeepSeekAccountClient(DeepSeekAccountStore store) : super(store: store);
+
+  bool signedOut = false;
+
+  @override
+  Future<DeepSeekAccountSignInAttempt> startSignIn() async {
+    return DeepSeekAccountSignInAttempt(
+      authorizeUrl: Uri.parse(
+        '$deepSeekPlatformOrigin/dsh/authorize?authorize_id=test-id',
+      ),
+      future: Future.value(
+        const DeepSeekAccountSession(
+          token: 'dsh_test_token',
+          issuer: deepSeekPlatformOrigin,
+          name: '测试账号',
+        ),
+      ),
+      cancel: () async {},
+    );
+  }
+
+  @override
+  Future<DeepSeekAccountProfile?> fetchProfile(String token) async =>
+      const DeepSeekAccountProfile(
+        id: 'user-1',
+        name: '测试账号',
+        contact: 'test@example.com',
+      );
+
+  @override
+  Future<void> signOut() async {
+    signedOut = true;
+    await store.delete();
   }
 }
 
@@ -155,12 +193,13 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('尚未配置 DeepSeek API Key · 点此配置'), findsOneWidget);
+    const missingHint = '尚未配置 DeepSeek API Key 或登录官方账号 · 点此配置';
+    expect(find.text(missingHint), findsOneWidget);
 
-    await tester.tap(find.text('尚未配置 DeepSeek API Key · 点此配置'));
+    await tester.tap(find.text(missingHint));
     await tester.pumpAndSettle();
-    expect(find.text('配置 DeepSeek API Key'), findsOneWidget);
-    expect(find.textContaining('未提供第三方应用的账号登录或 OAuth'), findsOneWidget);
+    expect(find.text('登录 DeepSeek 官方账号'), findsOneWidget);
+    expect(find.textContaining('支持使用 DeepSeek 官方账号授权登录'), findsOneWidget);
     final keyField = find.byWidgetPredicate(
       (widget) =>
           widget is TextField &&
@@ -171,6 +210,37 @@ void main() {
     await tester.tap(find.text('保存并开始对话'));
     await tester.pumpAndSettle();
     expect(await vault.read(AgentProvider.deepseek), 'sk-saved-test-key');
-    expect(find.text('尚未配置 DeepSeek API Key · 点此配置'), findsNothing);
+    expect(find.text(missingHint), findsNothing);
+  });
+
+  testWidgets('密钥面板支持 DeepSeek 官方账号登录并保存登录态', (tester) async {
+    final store = MemoryDeepSeekAccountStore();
+    final accountClient = _FakeDeepSeekAccountClient(store);
+    Uri? openedUrl;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AiChatPage(
+          keyVault: MemoryAgentKeyVault(),
+          accountClient: accountClient,
+          accountStore: store,
+          historyStore: MemoryAgentChatHistoryStore(),
+          openBrowser: (uri) async {
+            openedUrl = uri;
+            return true;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('尚未配置 DeepSeek API Key 或登录官方账号 · 点此配置'));
+    await tester.pumpAndSettle();
+    expect(find.text('登录 DeepSeek 官方账号'), findsOneWidget);
+    expect(find.text('使用 DeepSeek 账号登录'), findsOneWidget);
+    await tester.tap(find.text('使用 DeepSeek 账号登录'));
+    await tester.pumpAndSettle();
+    expect(openedUrl?.path, '/dsh/authorize');
+    expect((await store.read())?.token, 'dsh_test_token');
+    expect(find.textContaining('已登录 DeepSeek 官方账号：测试账号'), findsOneWidget);
+    expect(find.text('尚未配置 DeepSeek API Key 或登录官方账号 · 点此配置'), findsNothing);
   });
 }

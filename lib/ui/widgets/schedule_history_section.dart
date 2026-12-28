@@ -1,10 +1,16 @@
 /// 设置页最近排程操作：展示最近编辑并支持撤销/重做。
+///
+/// 分组标题、卡片、行项全部走主题页 kit：之前这里用的是 Material 原生
+/// `Card` + 写死 `Colors.grey` 的 12px 标题，既不吃玻璃开关，也不跟深色主题。
 library;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../theme.dart';
 import '../state/app_state.dart';
+import 'settings_kit.dart';
+import 'theme_page_kit.dart';
 
 class ScheduleHistorySection extends StatelessWidget {
   const ScheduleHistorySection({super.key});
@@ -13,6 +19,7 @@ class ScheduleHistorySection extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final edits = state.recentEdits.take(5).toList();
+    final scheme = Theme.of(context).colorScheme;
     Future<void> run(Future<bool> Function() action) async {
       final ok = await action();
       if (!ok && context.mounted) {
@@ -25,19 +32,13 @@ class ScheduleHistorySection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 20, 4, 10),
-          child: Row(
+        // 分组标题在卡片之外（与其它分组一致）：撤销/重做作为 trailing
+        // 动作，之前是标题行里塞两个 TextButton、标题还是写死的灰色小字。
+        ThemePageSectionLabel(
+          '最近操作',
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                '最近操作',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.grey,
-                ),
-              ),
-              const Spacer(),
               TextButton(
                 onPressed: state.canUndoEdit
                     ? () => run(state.undoLastEdit)
@@ -53,23 +54,33 @@ class ScheduleHistorySection extends StatelessWidget {
             ],
           ),
         ),
-        Card(
-          child: edits.isEmpty
-              ? const Padding(
-                  padding: EdgeInsets.all(14),
-                  child: Text('暂无排程编辑记录'),
-                )
-              : Column(
-                  children: [
-                    for (final e in edits)
-                      ListTile(
-                        dense: true,
-                        leading: const Icon(Icons.history_rounded, size: 18),
-                        title: Text(e.title),
-                        subtitle: Text(e.detail),
-                      ),
-                  ],
+        ThemePageCard(
+          children: [
+            if (edits.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 16,
                 ),
+                child: Text(
+                  '暂无排程编辑记录',
+                  style: AppTheme.caption.copyWith(
+                    fontSize: 12.5,
+                    height: 1.45,
+                    color: scheme.onSurfaceVariant.withValues(alpha: 0.78),
+                  ),
+                ),
+              )
+            else
+              for (var i = 0; i < edits.length; i++) ...[
+                if (i > 0) const SettingsDivider(),
+                SettingsTile(
+                  icon: Icons.history_rounded,
+                  title: edits[i].title,
+                  subtitle: edits[i].detail,
+                ),
+              ],
+          ],
         ),
       ],
     );

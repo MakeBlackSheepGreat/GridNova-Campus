@@ -40,27 +40,20 @@ extension _TimetableInteractionsPart on _TimetablePageState {
       context: context,
       backgroundColor: Colors.transparent,
       builder: (ctx) => GlassSheet(
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
+        // 上下等距：之前 10/24 让标题贴着拖拽条、底部却空一大截。
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppTheme.outline,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
+            const SheetHandle(),
             const SizedBox(height: 16),
             Text(
               course.name,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: AppTheme.title.copyWith(fontSize: 17, height: 1.3),
+              // 弹窗标题统一 18（SheetTitle 同值）。
+              style: AppTheme.title.copyWith(fontSize: 18, height: 1.3),
             ),
             const SizedBox(height: 4),
             Text(

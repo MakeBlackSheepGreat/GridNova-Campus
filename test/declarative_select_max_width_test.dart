@@ -73,6 +73,13 @@ void main() {
 
   testWidgets('紧凑 select 默认沿用 188/118，maxWidth 覆盖且不溢出', (tester) async {
     await _pump(tester, _select({'compact': true}));
+    expect(
+      tester
+          .widget<DropdownButton<String>>(find.byType(DropdownButton<String>))
+          .borderRadius,
+      // 全站圆角收敛到 G20：下拉容器同样取 kCardRadius。
+      BorderRadius.circular(20),
+    );
     final defaultWidth = tester
         .getSize(find.byType(DropdownButton<String>))
         .width;

@@ -23,7 +23,11 @@ import '../plugins/runtime/plugin_manifest.dart';
 import '../plugins/runtime/plugin_storage.dart';
 import 'state/app_state.dart';
 import 'plugin_manager_page.dart';
+import 'theme.dart';
+import 'widgets/empty_state.dart';
 import 'widgets/plugin_interaction_dialogs.dart';
+import 'widgets/plugin_surface_card.dart';
+import 'widgets/theme_page_kit.dart';
 
 class ExternalPluginPage extends StatefulWidget {
   const ExternalPluginPage({
@@ -175,6 +179,15 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         });
       }
     }
+  }
+
+  /// 加载失败后的可重试入口：回到加载态重新解析插件页面。
+  void _retryLoad() {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    _load();
   }
 
   String _friendly(Object error) {
@@ -1514,7 +1527,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
           child: SafeArea(
             top: false,
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1614,16 +1627,20 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
   Widget build(BuildContext context) {
     final page = _page;
     if (_loading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const ThemePageScaffold(
+        title: '插件页面',
+        body: Center(child: CircularProgressIndicator()),
+      );
     }
     if (page == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('插件页面')),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(_error ?? '页面不可用'),
-          ),
+      return ThemePageScaffold(
+        title: '插件页面',
+        body: EmptyState(
+          icon: Icons.extension_off_rounded,
+          title: '插件页面打不开',
+          message: _error ?? '页面不可用',
+          actionLabel: '重试',
+          onAction: _retryLoad,
         ),
       );
     }
@@ -1648,21 +1665,41 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       },
       child: Stack(
         children: [
-          DeclarativePage(
-            definition: page,
-            data: _data,
-            onActionWithSource: _runAction,
-            onSeededAction: _runActionWithSeed,
-            onSeededActionChecked: _runActionWithSeedChecked,
-            onBeforeAction: _preflightAction,
-            onPullRefresh: _runPullRefresh,
+          ThemePageBackdrop(
+            child: Theme(
+              data: Theme.of(context).copyWith(
+                scaffoldBackgroundColor: Colors.transparent,
+                appBarTheme: Theme.of(context).appBarTheme.copyWith(
+                  backgroundColor: Colors.transparent,
+                  surfaceTintColor: Colors.transparent,
+                  elevation: 0,
+                  scrolledUnderElevation: 0,
+                  centerTitle: true,
+                  titleTextStyle: AppTheme.titleLarge.copyWith(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
+              ),
+              child: DeclarativePage(
+                definition: page,
+                data: _data,
+                onActionWithSource: _runAction,
+                onSeededAction: _runActionWithSeed,
+                onSeededActionChecked: _runActionWithSeedChecked,
+                onBeforeAction: _preflightAction,
+                onPullRefresh: _runPullRefresh,
+              ),
+            ),
           ),
           if (_busy)
-            const Positioned(
-              top: 0,
+            Positioned(
+              // 顶部进度条要让开状态栏，否则会压在时钟与信号图标上。
+              top: MediaQuery.paddingOf(context).top,
               left: 0,
               right: 0,
-              child: LinearProgressIndicator(minHeight: 2),
+              child: const LinearProgressIndicator(minHeight: 2),
             ),
           if (!_authorized && _plugin!.manifest.permissions.isNotEmpty)
             Positioned(
@@ -1671,23 +1708,24 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
               bottom: 12,
               child: SafeArea(
                 top: false,
-                child: Card(
+                child: PluginSurfaceCard(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                   color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.info_outline_rounded, size: 18),
-                        const SizedBox(width: 10),
-                        const Expanded(
-                          child: Text('该插件尚未获得本机运行授权，请前往插件管理页启用后使用。'),
-                        ),
-                        TextButton(
-                          onPressed: _openPluginManager,
-                          child: const Text('去插件管理启用'),
-                        ),
-                      ],
-                    ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.info_outline_rounded, size: 18),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Text('该插件尚未获得本机运行授权，请前往插件管理页启用后使用。'),
+                      ),
+                      TextButton(
+                        onPressed: _openPluginManager,
+                        child: const Text('去插件管理启用'),
+                      ),
+                    ],
                   ),
                 ),
               ),

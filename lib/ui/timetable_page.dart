@@ -33,6 +33,8 @@ import 'widgets/custom_course_sheet.dart';
 import 'widgets/glass.dart';
 import 'widgets/exam_detail_sheet.dart';
 import 'widgets/empty_state.dart';
+import 'widgets/sheet_chrome.dart';
+import 'widgets/theme_page_kit.dart';
 import 'widgets/event_editor.dart';
 import 'widgets/timetable_transfer.dart';
 import 'widgets/timetable_settings_page.dart';
@@ -256,26 +258,6 @@ class _TimetablePageState extends State<TimetablePage>
       });
     }
 
-    if (!state.hasTimetable) {
-      // 默认纯核心：空课表只引导手工添加课程；校本同步入口由第三方插件提供。
-      return EmptyState(
-        icon: Icons.edit_calendar_outlined,
-        title: '自定义课表',
-        message:
-            '还没有课程。\n\n'
-            '添加自己的课程和上课时间，课表会立刻显示在这里。',
-        actionLabel: '添加自定义课程',
-        onAction: () async {
-          final ok = await showCustomCourseSheet(context);
-          if (ok == true && context.mounted) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(const SnackBar(content: Text('已添加自定义课程')));
-          }
-        },
-      );
-    }
-
     // ── 自适应布局 ────────────────────────────────────────────
     //
     // 目标是「一屏看完整周，不用滑动」。所以列宽和行高都不写死，
@@ -422,98 +404,103 @@ class _TimetablePageState extends State<TimetablePage>
           // 想调大课表里的字，用「课表样式 → 课程名字号 / 地点字号」
           // 那套独立设置——它是按格子宽高反推的，不会撑破；全局字号
           // 对课表只会破坏布局。
-          child: MediaQuery.withNoTextScaling(
-            child: Container(
-              // 玻璃模式下必须透明，否则整片课表区被一层实色盖住——
-              // 底栏玻璃下方就没有任何「可透的东西」，看起来是块白板。
-              //
-              // 这是玻璃效果看起来「怪」的结构性原因：AmbientBackground
-              // 的光斑确实画了（顶部能看到蓝色），但课表区这一层把它
-              // 全遮了，于是底栏透出来的永远是纯背景色。
-              color: state.glassEffect ? Colors.transparent : AppTheme.bg,
-              // 外面再包一层 GestureDetector 兜底：课块里的 InkWell 会参与
-              // 手势竞技场，某些情况下把横滑吃掉。这里用 translucent
-              // 让空白区域的手势一定落到这里，直接驱动 PageController。
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                // 点空白处进出沉浸。课块自己的 InkWell 会先吃掉点击，
-                // 所以这里只会在真正没课的地方触发。
-                onTap: () {
-                  if (!state.immersiveOnTap) return;
-                  state.toggleImmersive();
-                  applyImmersiveSystemUi(state.immersive);
-                },
-                onHorizontalDragEnd: (d) {
-                  final v = d.primaryVelocity ?? 0;
-                  // 阈值由「交互 → 横滑切换阈值」控制
-                  if (v.abs() < state.swipeThreshold) return;
-                  final target = _pageController.page?.round() ?? 0;
-                  final next = v < 0 ? target + 1 : target - 1;
-                  if (next < 0 || next >= state.totalWeeks) return;
-                  HapticFeedback.selectionClick();
-                  _pageController.animateToPage(
-                    next,
-                    // 时长按「动画速度」设置缩放
-                    duration: scaleDuration(const Duration(milliseconds: 260)),
-                    curve: Curves.easeOutCubic,
-                  );
-                },
-                child: PageView.builder(
-                  controller: _pageController,
-                  // PageScrollPhysics 是 PageView 的标准物理效果，
-                  onPageChanged: (index) {
-                    final target = index + 1;
-                    if (target == _displayWeek.value) return;
-                    HapticFeedback.selectionClick();
-                    // 只更新本地 ValueNotifier 让标签跟着走，
-                    // 不直接 notifyListeners —— 那会重建整个页面
-                    //（含正在滑动的 PageView），表现为滑过一半卡一下。
-                    _displayWeek.value = target;
-                    // 全局状态延后同步，只用于下次冷启动的默认周
-                    Future.microtask(() {
-                      if (mounted && target != state.selectedWeek) {
-                        state.selectWeek(target);
-                      }
-                    });
-                  },
-                  itemCount: state.totalWeeks,
-                  itemBuilder: (context, index) {
-                    final week = index + 1;
-                    // 不能套 SingleChildScrollView：它默认垂直方向，
-                    // 会在手势竞技场里抢走横向拖动，导致 PageView 翻不动。
-                    return _WeekPage(
-                      key: ValueKey(week),
-                      state: state,
-                      schedule: schedule,
-                      week: week,
-                      days: days,
-                      bandGap: bandGap,
-                      gutterWidth: gutterWidth,
-                      shift: _pageShift,
+          child: !state.hasTimetable
+              // 空态：保留顶部的周次头与入口，只把网格区换成引导页。
+              // 之前这里没有课程就整页 return EmptyState，用户既看不到
+              // 周次条，也找不到「课表页设置 / 课程列表」的入口。
+              ? ThemePageBackdrop(child: _emptyTimetable(context))
+              : MediaQuery.withNoTextScaling(
+                  child: Container(
+                    // 始终透明：底色由外层统一提供（开玻璃＝AmbientBackground 的
+                    // 色斑，关玻璃＝HomePage 的主题页渐变）。之前非玻璃态在这里
+                    // 铺了一层 AppTheme.bg 实色，把页面渐变盖掉，一级 tab 看着
+                    // 和二级页不是一个底色。
+                    color: Colors.transparent,
+                    // 外面再包一层 GestureDetector 兜底：课块里的 InkWell 会参与
+                    // 手势竞技场，某些情况下把横滑吃掉。这里用 translucent
+                    // 让空白区域的手势一定落到这里，直接驱动 PageController。
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      // 点空白处进出沉浸。课块自己的 InkWell 会先吃掉点击，
+                      // 所以这里只会在真正没课的地方触发。
+                      onTap: () {
+                        if (!state.immersiveOnTap) return;
+                        state.toggleImmersive();
+                        applyImmersiveSystemUi(state.immersive);
+                      },
+                      onHorizontalDragEnd: (d) {
+                        final v = d.primaryVelocity ?? 0;
+                        // 阈值由「交互 → 横滑切换阈值」控制
+                        if (v.abs() < state.swipeThreshold) return;
+                        final target = _pageController.page?.round() ?? 0;
+                        final next = v < 0 ? target + 1 : target - 1;
+                        if (next < 0 || next >= state.totalWeeks) return;
+                        HapticFeedback.selectionClick();
+                        _pageController.animateToPage(
+                          next,
+                          // 时长按「动画速度」设置缩放
+                          duration: scaleDuration(
+                            const Duration(milliseconds: 260),
+                          ),
+                          curve: Curves.easeOutCubic,
+                        );
+                      },
+                      child: PageView.builder(
+                        controller: _pageController,
+                        // PageScrollPhysics 是 PageView 的标准物理效果，
+                        onPageChanged: (index) {
+                          final target = index + 1;
+                          if (target == _displayWeek.value) return;
+                          HapticFeedback.selectionClick();
+                          // 只更新本地 ValueNotifier 让标签跟着走，
+                          // 不直接 notifyListeners —— 那会重建整个页面
+                          //（含正在滑动的 PageView），表现为滑过一半卡一下。
+                          _displayWeek.value = target;
+                          // 全局状态延后同步，只用于下次冷启动的默认周
+                          Future.microtask(() {
+                            if (mounted && target != state.selectedWeek) {
+                              state.selectWeek(target);
+                            }
+                          });
+                        },
+                        itemCount: state.totalWeeks,
+                        itemBuilder: (context, index) {
+                          final week = index + 1;
+                          // 不能套 SingleChildScrollView：它默认垂直方向，
+                          // 会在手势竞技场里抢走横向拖动，导致 PageView 翻不动。
+                          return _WeekPage(
+                            key: ValueKey(week),
+                            state: state,
+                            schedule: schedule,
+                            week: week,
+                            days: days,
+                            bandGap: bandGap,
+                            gutterWidth: gutterWidth,
+                            shift: _pageShift,
 
-                      slotCount: schedule.slotCount,
-                      showTimeInGutter: state.showTimeInGutter,
-                      bgPath: state.backgroundImagePath,
-                      bgOpacity: state.backgroundImageOpacity,
-                      bgBlur: state.backgroundImageBlur,
-                      showWeekend: showWeekend,
-                      todayColumn: _todayColumn(visibleWeekdays),
-                      buildBlocks: (w, sh, wd) => _buildBlocks(
-                        state: state,
-                        schedule: schedule,
-                        days: days,
-                        weekdays: visibleWeekdays,
-                        slotHeight: sh,
-                        bandGap: bandGap,
-                        totalWidth: wd,
-                        week: w,
+                            slotCount: schedule.slotCount,
+                            showTimeInGutter: state.showTimeInGutter,
+                            bgPath: state.backgroundImagePath,
+                            bgOpacity: state.backgroundImageOpacity,
+                            bgBlur: state.backgroundImageBlur,
+                            showWeekend: showWeekend,
+                            todayColumn: _todayColumn(visibleWeekdays),
+                            buildBlocks: (w, sh, wd) => _buildBlocks(
+                              state: state,
+                              schedule: schedule,
+                              days: days,
+                              weekdays: visibleWeekdays,
+                              slotHeight: sh,
+                              bandGap: bandGap,
+                              totalWidth: wd,
+                              week: w,
+                            ),
+                          );
+                        },
                       ),
-                    );
-                  },
+                    ),
+                  ),
                 ),
-              ),
-            ),
-          ),
         ),
       ],
     );
@@ -531,60 +518,68 @@ class _TimetablePageState extends State<TimetablePage>
     if (repo == null) return;
     final showWeek = await showModalBottomSheet<bool>(
       context: context,
-      showDragHandle: true,
+      backgroundColor: Colors.transparent,
       useSafeArea: true,
-      builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
-          children: [
-            Text('下一节课', style: AppTheme.titleLarge),
-            if (next.isNotEmpty)
-              Text(
-                timeUntilClass(next.first.startsAt, now),
-                style: AppTheme.body.copyWith(color: AppTheme.accent),
-              ),
-            const SizedBox(height: 12),
-            if (next.isEmpty) const Text('已保存的课表中，暂时没有尚未开始的课程。'),
-            if (next.length > 1)
-              Text(
-                '有 ${next.length} 门课同时开始，请核对安排。',
-                style: TextStyle(color: AppTheme.warning),
-              ),
-            for (final item in next) ...[
-              Text(item.course.name, style: AppTheme.title),
+      // 与其它弹窗同一套外壳：GlassSheet（24 圆角 / 玻璃 / 手势条避让）
+      // + SheetHandle + 18px 标题，之前这里是裸 ListView 自带拖拽条。
+      builder: (context) => GlassSheet(
+        maxHeight: sheetMaxHeight(context),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SheetHandle(),
+              const SizedBox(height: 14),
+              const SheetTitle(text: '下一节课'),
               const SizedBox(height: 6),
-              Text(
-                '${item.startsAt.year} 年 ${item.startsAt.month} 月 ${item.startsAt.day} 日  周${'一二三四五六日'[item.startsAt.weekday - 1]}  ·  第 ${item.week} 周',
-              ),
-              Text(
-                '${repo.schedule.rangeOf(item.session.startSlot, item.session.endSlot)}  ·  ${item.session.displayLocation ?? '教室待定'}',
-              ),
-              if ((item.session.teacher ?? item.course.teacher)
-                  case final teacher?)
-                Text(teacher),
-              if (item.session.topic case final topic?) Text(topic),
-              if (item.session.adjustedFrom != null) const Text('已按本地调课调整'),
-              const SizedBox(height: 16),
-            ],
-            Text(
-              today.isEmpty ? '今天没有待上课程' : '今天还剩 ${today.length} 门课',
-              style: AppTheme.title,
-            ),
-            for (final item in later)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  '${repo.schedule.slotAt(item.session.startSlot).start}  ${item.course.name} · ${item.session.displayLocation ?? '教室待定'}',
+              if (next.isNotEmpty)
+                Text(
+                  timeUntilClass(next.first.startsAt, now),
+                  style: AppTheme.body.copyWith(color: AppTheme.accent),
                 ),
+              const SizedBox(height: 12),
+              if (next.isEmpty) const Text('已保存的课表中，暂时没有尚未开始的课程。'),
+              if (next.length > 1)
+                Text(
+                  '有 ${next.length} 门课同时开始，请核对安排。',
+                  style: TextStyle(color: AppTheme.warning),
+                ),
+              for (final item in next) ...[
+                Text(item.course.name, style: AppTheme.title),
+                const SizedBox(height: 6),
+                Text(
+                  '${item.startsAt.year} 年 ${item.startsAt.month} 月 ${item.startsAt.day} 日  周${'一二三四五六日'[item.startsAt.weekday - 1]}  ·  第 ${item.week} 周',
+                ),
+                Text(
+                  '${repo.schedule.rangeOf(item.session.startSlot, item.session.endSlot)}  ·  ${item.session.displayLocation ?? '教室待定'}',
+                ),
+                if ((item.session.teacher ?? item.course.teacher)
+                    case final teacher?)
+                  Text(teacher),
+                if (item.session.topic case final topic?) Text(topic),
+                if (item.session.adjustedFrom != null) const Text('已按本地调课调整'),
+                const SizedBox(height: 16),
+              ],
+              Text(
+                today.isEmpty ? '今天没有待上课程' : '今天还剩 ${today.length} 门课',
+                style: AppTheme.title,
               ),
-            const SizedBox(height: 12),
-            if (next.isNotEmpty)
-              FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: Text('查看第 ${next.first.week} 周课表'),
-              ),
-          ],
+              for (final item in later)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    '${repo.schedule.slotAt(item.session.startSlot).start}  ${item.course.name} · ${item.session.displayLocation ?? '教室待定'}',
+                  ),
+                ),
+              const SizedBox(height: 12),
+              if (next.isNotEmpty)
+                FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: Text('查看第 ${next.first.week} 周课表'),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -598,6 +593,35 @@ class _TimetablePageState extends State<TimetablePage>
     if (mounted && identical(repo, state.repository)) {
       state.selectWeek(target.week);
     }
+  }
+
+  /// 空课表引导页。
+  ///
+  /// 只替换网格区，周次头与顶部操作仍然渲染在上方：用户没有课程时
+  /// 也需要能切学期、看周次、进课表页设置和课程列表。
+  /// 底部按浮动底栏高度让位，按钮不会被胶囊底栏压住。
+  Widget _emptyTimetable(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottomNavPadding(context)),
+      child: EmptyState(
+        icon: Icons.edit_calendar_outlined,
+        title: '自定义课表',
+        message:
+            '还没有课程。\n\n'
+            '添加自己的课程和上课时间，课表会立刻显示在这里。',
+        actionLabel: '添加自定义课程',
+        onAction: () async {
+          final ok = await showCustomCourseSheet(context);
+          if (ok == true && context.mounted) {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(const SnackBar(content: Text('已添加自定义课程')));
+          }
+        },
+        secondaryLabel: '课表页设置',
+        onSecondary: () => showTimetableSettingsPage(context),
+      ),
+    );
   }
 
   int? _todayColumn(List<int> visibleWeekdays) {

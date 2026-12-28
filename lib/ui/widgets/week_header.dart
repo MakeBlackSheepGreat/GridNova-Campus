@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../../data/models.dart';
 import '../theme.dart';
+import 'theme_page_kit.dart';
 
 class WeekHeader extends StatefulWidget {
   const WeekHeader({
@@ -106,6 +107,7 @@ class _WeekHeaderState extends State<WeekHeader> {
   @override
   Widget build(BuildContext context) {
     final sem = widget.semester;
+    final scheme = Theme.of(context).colorScheme;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -181,12 +183,15 @@ class _WeekHeaderState extends State<WeekHeader> {
           child: Row(
             children: [
               Padding(
-                padding: const EdgeInsets.only(left: 12, right: 8),
+                // 左右等距：之前 12/8 让「第 N 周」偏向左侧的星期栏。
+                padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Text(
                   '第 ${widget.week} 周',
+                  // 15/w700 与 ThemePageSectionLabel 一致：之前借用
+                  // titleLarge 再压到 14px，层级反而比分组标题还弱。
                   style: AppTheme.titleLarge.copyWith(
-                    fontSize: 14,
-                    height: 1.1,
+                    fontSize: 15,
+                    height: 1.3,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -216,7 +221,10 @@ class _WeekHeaderState extends State<WeekHeader> {
                             },
                             child: Center(
                               child: Container(
-                                width: 36,
+                                // 硬宽 chip：宽度按 docs/layout-rules.md 定为 34，
+                                // 文字用 withNoTextScaling（见下方），否则全局字号
+                                // 调到 130% 时数字会撑破这个写死的框。
+                                width: 34,
                                 height: 32,
                                 alignment: Alignment.center,
                                 decoration: BoxDecoration(
@@ -227,7 +235,9 @@ class _WeekHeaderState extends State<WeekHeader> {
                                                 alpha: 0.1,
                                               )
                                             : Colors.transparent),
-                                  borderRadius: BorderRadius.circular(7),
+                                  borderRadius: BorderRadius.circular(
+                                    kCardRadius,
+                                  ),
                                   border: current && !selected
                                       ? Border.all(
                                           color: AppTheme.accent.withValues(
@@ -240,8 +250,7 @@ class _WeekHeaderState extends State<WeekHeader> {
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    MediaQuery.withClampedTextScaling(
-                                      maxScaleFactor: 1.4,
+                                    MediaQuery.withNoTextScaling(
                                       child: Text(
                                         '$w',
                                         maxLines: 1,
@@ -253,7 +262,7 @@ class _WeekHeaderState extends State<WeekHeader> {
                                               ? FontWeight.w700
                                               : FontWeight.w500,
                                           color: selected
-                                              ? Colors.white
+                                              ? scheme.onPrimary
                                               : (current
                                                     ? AppTheme.accent
                                                     : AppTheme.textTertiary),
@@ -271,7 +280,7 @@ class _WeekHeaderState extends State<WeekHeader> {
                                         margin: const EdgeInsets.only(top: 1),
                                         decoration: BoxDecoration(
                                           color: selected
-                                              ? Colors.white
+                                              ? scheme.onPrimary
                                               : AppTheme.accent,
                                           shape: BoxShape.circle,
                                         ),
@@ -301,11 +310,10 @@ class _WeekHeaderState extends State<WeekHeader> {
                         backgroundColor: AppTheme.accent.withValues(alpha: 0.1),
                         foregroundColor: AppTheme.accent,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(7),
+                          borderRadius: BorderRadius.circular(kCardRadius),
                         ),
                       ),
-                      child: MediaQuery.withClampedTextScaling(
-                        maxScaleFactor: 1.4,
+                      child: MediaQuery.withNoTextScaling(
                         child: const Text(
                           '本周',
                           style: TextStyle(
@@ -348,8 +356,9 @@ class _SemesterPicker extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         textAlign: TextAlign.right,
+        // 学期名是这一行唯一的数据来源标识，12px 才不至于比周次数字还弱。
         style: AppTheme.caption.copyWith(
-          fontSize: 10.5,
+          fontSize: 12,
           color: AppTheme.textTertiary,
         ),
       );
@@ -370,7 +379,7 @@ class _SemesterPicker extends StatelessWidget {
       // 菜单宽度不能跟着触发按钮走，否则学期名会被截断
       constraints: const BoxConstraints(minWidth: 240, maxWidth: 300),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(kCardRadius),
         side: BorderSide(color: AppTheme.outline),
       ),
       itemBuilder: (context) => [
@@ -443,7 +452,7 @@ class _SemesterPicker extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AppTheme.caption.copyWith(
-                fontSize: 10.5,
+                fontSize: 12,
                 color: AppTheme.textTertiary,
               ),
             ),

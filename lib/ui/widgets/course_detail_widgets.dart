@@ -10,9 +10,11 @@ class _Tag extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+      alignment: Alignment.center,
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(5),
+        // 单行小角标走胶囊（例外项）：18px 高的块用 G20 会糊成圆点。
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         text,
@@ -21,30 +23,6 @@ class _Tag extends StatelessWidget {
           fontWeight: FontWeight.w600,
           color: color,
         ),
-      ),
-    );
-  }
-}
-
-class _DetailBlock extends StatelessWidget {
-  const _DetailBlock({required this.rows});
-
-  final List<(IconData, String, String)> rows;
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.outline),
-      ),
-      child: Column(
-        children: rows
-            .map(
-              (r) => InfoRow(icon: r.$1, label: r.$2, value: r.$3, dense: true),
-            )
-            .toList(),
       ),
     );
   }
@@ -95,6 +73,7 @@ class _DateHint extends StatelessWidget {
   }
 }
 
+/// 语义色提示条（警告/来源说明）。圆角统一 12，与 SheetHint 一致。
 class _Banner extends StatelessWidget {
   const _Banner({
     required this.icon,
@@ -116,7 +95,7 @@ class _Banner extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.09),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(kCardRadius),
         border: Border.all(color: color.withValues(alpha: 0.24)),
       ),
       child: Row(
@@ -166,12 +145,13 @@ class _OtherSessionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(11),
+        color: scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(kCardRadius),
         border: Border.all(color: AppTheme.outline),
       ),
       child: Row(
@@ -212,9 +192,10 @@ class _OtherSessionRow extends StatelessWidget {
           if (active)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: color.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
                 '本周',

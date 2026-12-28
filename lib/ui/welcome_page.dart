@@ -14,6 +14,7 @@ import '../data/vault.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
 import 'widgets/restore_backup.dart';
+import 'widgets/theme_page_kit.dart';
 
 class WelcomePage extends StatefulWidget {
   const WelcomePage({super.key});
@@ -23,8 +24,15 @@ class WelcomePage extends StatefulWidget {
 }
 
 class _WelcomePageState extends State<WelcomePage> {
-  bool _busy = false;
+  /// 正在执行的动作（null = 空闲）。
+  ///
+  /// 之前是一个公共的 _busy：三个按钮同时被置灰，却一个转圈都没有，
+  /// 用户看不出到底点没点上、卡在哪一步。现在按动作区分，只有被点的
+  /// 那颗按钮显示进度。
+  String? _pending;
   String? _error;
+
+  bool get _busy => _pending != null;
 
   @override
   Widget build(BuildContext context) {
@@ -33,13 +41,18 @@ class _WelcomePageState extends State<WelcomePage> {
 
     // 自动重试期间显示进度，失败后必须露出重试和备份恢复入口。
     if (vs == VaultState.locked && state.busy) {
+      // 与登录后的页面同一套渐变底和顶栏色：启动等待时不再闪成纯色一屏。
       return Scaffold(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        body: const Center(
-          child: SizedBox(
-            width: 28,
-            height: 28,
-            child: CircularProgressIndicator(strokeWidth: 2.4),
+        body: const ThemePageBackdrop(
+          child: SafeArea(
+            child: Center(
+              child: SizedBox(
+                width: 28,
+                height: 28,
+                child: CircularProgressIndicator(strokeWidth: 2.4),
+              ),
+            ),
           ),
         ),
       );
@@ -51,10 +64,14 @@ class _WelcomePageState extends State<WelcomePage> {
       // 读 Theme 而不是静态字段：主题切换时 Flutter 会自动重建，
       // 且不影响 Navigator 的路由栈。
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: SafeArea(
-        child: isFirstRun
-            ? _buildFirstRun(context, state)
-            : _buildCannotOpen(context, state),
+      // 与二级页一致的渐变底（色从当前 colorScheme 派生，随主题切换）。
+      // 欢迎页此前是全站唯一的纯色整页，切换浅深色时和后面所有页面断档。
+      body: ThemePageBackdrop(
+        child: SafeArea(
+          child: isFirstRun
+              ? _buildFirstRun(context, state)
+              : _buildCannotOpen(context, state),
+        ),
       ),
     );
   }
@@ -64,7 +81,7 @@ class _WelcomePageState extends State<WelcomePage> {
   Widget _buildFirstRun(BuildContext context, AppState state) {
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(28, 36, 28, 24),
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 400),
           child: Column(
@@ -76,7 +93,11 @@ class _WelcomePageState extends State<WelcomePage> {
               Text(
                 '欢迎使用格新校园',
                 textAlign: TextAlign.center,
-                style: AppTheme.title.copyWith(fontSize: 20),
+                // 与二级页顶栏标题同一档（20/w700），之前是 w600。
+                style: AppTheme.title.copyWith(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               const SizedBox(height: 8),
               Text(
@@ -103,21 +124,16 @@ class _WelcomePageState extends State<WelcomePage> {
               FilledButton(
                 onPressed: _busy ? null : () => _create(state),
                 style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-                child: _busy
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
+                child: _pending == 'create'
+                    ? const _ButtonSpinner(onPrimary: true)
                     : const Text('开始使用', style: TextStyle(fontSize: 15)),
               ),
               const SizedBox(height: 4),
               TextButton(
                 onPressed: _busy ? null : () => _importBackup(state),
-                child: const Text('从备份恢复'),
+                child: _pending == 'backup'
+                    ? const _ButtonSpinner()
+                    : const Text('从备份恢复'),
               ),
               const SizedBox(height: 6),
               Text(
@@ -147,28 +163,39 @@ class _WelcomePageState extends State<WelcomePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
+              SizedBox(
                 width: 64,
                 height: 64,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: AppTheme.warning.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: AppTheme.warning.withValues(alpha: 0.3),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppTheme.warning.withValues(alpha: 0.12),
+                    // G20 + 内描边：居中描边在圆角处是半像素，看着发毛。
+                    borderRadius: BorderRadius.circular(kCardRadius),
+                    border: Border.fromBorderSide(
+                      BorderSide(
+                        color: AppTheme.warning.withValues(alpha: 0.3),
+                        width: 1,
+                        strokeAlign: BorderSide.strokeAlignInside,
+                      ),
+                    ),
                   ),
-                ),
-                child: Icon(
-                  Icons.lock_outline_rounded,
-                  size: 28,
-                  color: AppTheme.warning,
+                  child: Center(
+                    child: Icon(
+                      Icons.lock_outline_rounded,
+                      size: 28,
+                      color: AppTheme.warning,
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(height: 22),
               Text(
                 '打不开本地数据',
                 textAlign: TextAlign.center,
-                style: AppTheme.title.copyWith(fontSize: 19),
+                style: AppTheme.title.copyWith(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               const SizedBox(height: 12),
               Text(
@@ -190,12 +217,16 @@ class _WelcomePageState extends State<WelcomePage> {
               const SizedBox(height: 26),
               FilledButton(
                 onPressed: _busy ? null : () => _importBackup(state),
-                child: const Text('导入明文备份'),
+                child: _pending == 'backup'
+                    ? const _ButtonSpinner(onPrimary: true)
+                    : const Text('导入明文备份'),
               ),
               const SizedBox(height: 12),
               OutlinedButton(
                 onPressed: _busy ? null : () => _retry(state),
-                child: const Text('重新尝试打开'),
+                child: _pending == 'retry'
+                    ? const _ButtonSpinner()
+                    : const Text('重新尝试打开'),
               ),
               const SizedBox(height: 12),
               TextButton(
@@ -216,30 +247,30 @@ class _WelcomePageState extends State<WelcomePage> {
 
   Future<void> _create(AppState state) async {
     setState(() {
-      _busy = true;
+      _pending = 'create';
       _error = null;
     });
     final ok = await state.createVault();
     if (!mounted) return;
     setState(() {
-      _busy = false;
+      _pending = null;
       if (!ok) _error = state.statusMessage ?? '创建失败';
     });
   }
 
   Future<void> _retry(AppState state) async {
-    setState(() => _busy = true);
+    setState(() => _pending = 'retry');
     await state.openVault();
     if (!mounted) return;
-    setState(() => _busy = false);
+    setState(() => _pending = null);
   }
 
   Future<void> _importBackup(AppState state) async {
-    setState(() => _busy = true);
+    setState(() => _pending = 'backup');
     try {
       await restoreBackup(context, state);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _pending = null);
     }
   }
 
@@ -265,9 +296,10 @@ class _WelcomePageState extends State<WelcomePage> {
       ),
     );
     if (ok != true) return;
+    setState(() => _pending = 'reset');
     await state.destroyVault();
     if (!mounted) return;
-    setState(() => _busy = false);
+    setState(() => _pending = null);
   }
 }
 
@@ -283,8 +315,10 @@ class _Logo extends StatelessWidget {
         Container(
           width: 64,
           height: 64,
+          alignment: Alignment.center,
+          // G20：与全站卡片同一圆角。
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(kCardRadius),
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
@@ -338,16 +372,26 @@ class _Point extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
+          SizedBox(
             width: 34,
             height: 34,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(9),
-              border: Border.all(color: AppTheme.outline),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                // 34 方形 + G20 = 接近圆形的圆角板，与设置页圆形图标座同族。
+                borderRadius: BorderRadius.circular(kCardRadius),
+                border: Border.fromBorderSide(
+                  BorderSide(
+                    color: AppTheme.outline,
+                    width: 1,
+                    strokeAlign: BorderSide.strokeAlignInside,
+                  ),
+                ),
+              ),
+              child: Center(
+                child: Icon(icon, size: 16, color: AppTheme.textSecondary),
+              ),
             ),
-            child: Icon(icon, size: 16, color: AppTheme.textSecondary),
           ),
           const SizedBox(width: 13),
           Expanded(
@@ -386,11 +430,17 @@ class _ErrorBox extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: AppTheme.danger.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppTheme.danger.withValues(alpha: 0.28)),
+        borderRadius: BorderRadius.circular(kCardRadius),
+        border: Border.fromBorderSide(
+          BorderSide(
+            color: AppTheme.danger.withValues(alpha: 0.28),
+            width: 1,
+            strokeAlign: BorderSide.strokeAlignInside,
+          ),
+        ),
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Icon(Icons.error_outline_rounded, size: 16, color: AppTheme.danger),
           const SizedBox(width: 10),
@@ -404,6 +454,29 @@ class _ErrorBox extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 按钮内的进度指示：尺寸固定，颜色跟随按钮前景。
+///
+/// 之前只有「开始使用」一颗按钮有转圈，且写死白色；其余按钮被置灰后
+/// 完全没有反馈。现在统一用这一颗，主按钮传 [onPrimary]。
+class _ButtonSpinner extends StatelessWidget {
+  const _ButtonSpinner({this.onPrimary = false});
+
+  final bool onPrimary;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox(
+      width: 18,
+      height: 18,
+      child: CircularProgressIndicator(
+        strokeWidth: 2,
+        color: onPrimary ? scheme.onPrimary : scheme.primary,
       ),
     );
   }

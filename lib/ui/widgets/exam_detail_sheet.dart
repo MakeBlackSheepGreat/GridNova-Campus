@@ -1,7 +1,7 @@
 /// 考试详情弹窗。
 ///
 /// 和课程详情用同一套版式：顶部标题、信息行、底部提示。
-/// 抽成独立文件是因为课表页和考试页都要用，且内容与课程无关。
+/// 外壳统一 [GlassSheet]，信息块与课程详情共用 [SheetInfoBlock]。
 library;
 
 import 'package:flutter/material.dart';
@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import '../../data/models.dart';
 import '../theme.dart';
 import 'glass.dart';
+import 'sheet_chrome.dart';
 
 /// 打开考试详情弹窗。
 Future<void> showExamDetail(
@@ -37,168 +38,85 @@ class ExamDetailSheet extends StatelessWidget {
         : null;
 
     return GlassSheet(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 拖拽条
-          Center(
-            child: Container(
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppTheme.outline,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-          const SizedBox(height: 18),
+      maxHeight: sheetMaxHeight(context),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SheetHandle(),
+            const SizedBox(height: 18),
 
-          // 标题行：考试角标 + 课程名
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                  color: AppTheme.warning.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(5),
-                  border: Border.all(
-                    color: AppTheme.warning.withValues(alpha: 0.45),
-                  ),
-                ),
-                child: Text(
-                  '考试',
-                  style: AppTheme.caption.copyWith(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.warning,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  exam.courseName,
-                  style: AppTheme.title.copyWith(fontSize: 18, height: 1.3),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-
-          if (start != null)
-            _Row(
-              icon: Icons.event_rounded,
-              label: '时间',
-              value:
-                  '${start.year} 年 ${start.month} 月 ${start.day} 日'
-                  '${week != null ? ' · 第 $week 周' : ''}',
-            ),
-          if (exam.startTime != null)
-            _Row(
-              icon: Icons.schedule_rounded,
-              label: '时段',
-              value:
-                  '${exam.startTime}'
-                  '${exam.endTime != null ? ' - ${exam.endTime}' : ''}',
-            ),
-          if (exam.location != null && exam.location!.isNotEmpty)
-            _Row(
-              icon: Icons.place_outlined,
-              label: '考场',
-              value: exam.location!,
-            ),
-          if (exam.seatNo != null && exam.seatNo!.isNotEmpty)
-            _Row(
-              icon: Icons.event_seat_outlined,
-              label: '座位',
-              value: exam.seatNo!,
-            ),
-          if (exam.examType != null && exam.examType!.isNotEmpty)
-            _Row(
-              icon: Icons.category_outlined,
-              label: '类型',
-              value: exam.examType!,
-            ),
-          if (exam.examBatch != null && exam.examBatch!.isNotEmpty)
-            _Row(
-              icon: Icons.layers_outlined,
-              label: '场次',
-              value: exam.examBatch!,
-            ),
-          if (exam.remark != null && exam.remark!.isNotEmpty)
-            _Row(icon: Icons.notes_rounded, label: '备注', value: exam.remark!),
-
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainer,
-              borderRadius: BorderRadius.circular(11),
-              border: Border.all(color: AppTheme.outline),
-            ),
-            child: Row(
+            // 标题行：考试角标 + 课程名
+            Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  Icons.info_outline_rounded,
-                  size: 15,
-                  color: AppTheme.textTertiary,
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.warning.withValues(alpha: 0.16),
+                    // 单行角标走胶囊（例外项）。
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: AppTheme.warning.withValues(alpha: 0.45),
+                    ),
+                  ),
+                  child: Text(
+                    '考试',
+                    style: AppTheme.caption.copyWith(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.warning,
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 9),
                 Expanded(
                   child: Text(
-                    '考试安排请以来源为准；通过外部插件导入的内容可在来源更新后重新导入。',
-                    style: AppTheme.caption.copyWith(
-                      fontSize: 11,
-                      height: 1.6,
-                      color: AppTheme.textTertiary,
-                    ),
+                    exam.courseName,
+                    style: AppTheme.title.copyWith(fontSize: 18, height: 1.3),
                   ),
                 ),
               ],
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+            const SizedBox(height: 18),
 
-class _Row extends StatelessWidget {
-  const _Row({required this.icon, required this.label, required this.value});
-
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 13),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 17, color: AppTheme.textTertiary),
-          const SizedBox(width: 12),
-          SizedBox(
-            width: 42,
-            child: Text(
-              label,
-              style: AppTheme.caption.copyWith(
-                fontSize: 12,
-                color: AppTheme.textTertiary,
-              ),
+            SheetInfoBlock(
+              rows: [
+                if (start != null)
+                  (
+                    Icons.event_rounded,
+                    '时间',
+                    '${start.year} 年 ${start.month} 月 ${start.day} 日'
+                        '${week != null ? ' · 第 $week 周' : ''}',
+                  ),
+                if (exam.startTime != null)
+                  (
+                    Icons.schedule_rounded,
+                    '时段',
+                    '${exam.startTime}'
+                        '${exam.endTime != null ? ' - ${exam.endTime}' : ''}',
+                  ),
+                if (exam.location != null && exam.location!.isNotEmpty)
+                  (Icons.place_outlined, '考场', exam.location!),
+                if (exam.seatNo != null && exam.seatNo!.isNotEmpty)
+                  (Icons.event_seat_outlined, '座位', exam.seatNo!),
+                if (exam.examType != null && exam.examType!.isNotEmpty)
+                  (Icons.category_outlined, '类型', exam.examType!),
+                if (exam.examBatch != null && exam.examBatch!.isNotEmpty)
+                  (Icons.layers_outlined, '场次', exam.examBatch!),
+                if (exam.remark != null && exam.remark!.isNotEmpty)
+                  (Icons.notes_rounded, '备注', exam.remark!),
+              ],
             ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: AppTheme.body.copyWith(fontSize: 13.5, height: 1.5),
-            ),
-          ),
-        ],
+
+            const SizedBox(height: 10),
+            const SheetHint(text: '考试安排请以来源为准；通过外部插件导入的内容可在来源更新后重新导入。'),
+          ],
+        ),
       ),
     );
   }

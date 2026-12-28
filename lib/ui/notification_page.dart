@@ -8,6 +8,7 @@
 ///
 /// 权限申请需要走平台通道，这里做的是「状态展示 + 跳转系统设置」。
 /// 真正的调度逻辑在通知服务里，需要真机验证。
+/// 行项统一走 [SettingsTile]，分组标题与卡片来自主题页 kit。
 library;
 
 import 'package:flutter/material.dart';
@@ -16,6 +17,8 @@ import 'package:provider/provider.dart';
 import '../platform/platform_bridge.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
+import 'widgets/settings_kit.dart';
+import 'widgets/theme_page_kit.dart';
 
 part 'notification_widgets.dart';
 
@@ -30,19 +33,7 @@ class NotificationPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      // 读 Theme 而不是静态字段：主题切换时 Flutter 会自动重建，
-      // 且不影响 Navigator 的路由栈。
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        title: const Text('通知'),
-        titleTextStyle: AppTheme.titleLarge.copyWith(fontSize: 19),
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-      ),
-      body: const _Body(),
-    );
+    return const ThemePageScaffold(title: '通知', body: _Body());
   }
 }
 
@@ -167,51 +158,51 @@ class _BodyState extends State<_Body> with WidgetsBindingObserver {
     final s = context.watch<AppState>();
     final upd = s.updateInteraction;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+    return ThemePageListView(
       children: [
         // ── 权限 ──
-        const _Label('权限'),
         if (!_loaded)
           Padding(
-            padding: const EdgeInsets.only(left: 2, bottom: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
             child: Text(
               '正在读取权限状态…',
               style: AppTheme.caption.copyWith(
-                fontSize: 10.5,
+                fontSize: 12.5,
+                height: 1.45,
                 color: AppTheme.textTertiary,
               ),
             ),
           ),
         Padding(
-          padding: const EdgeInsets.only(left: 2, bottom: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
           child: Text(
             '通知权限必需。部分厂商会批量延后后台闹钟。精确闹钟与电池白名单可能改善送达时间，仍可能迟到。',
             style: AppTheme.caption.copyWith(
-              fontSize: 10.5,
-              height: 1.6,
-              color: AppTheme.textTertiary,
+              fontSize: 12.5,
+              height: 1.45,
+              color: AppTheme.textSecondary.withValues(alpha: 0.78),
             ),
           ),
         ),
-        _Card(
+        const ThemePageSectionLabel('权限'),
+        ThemePageCard(
           children: [
-            _Permission(
+            SettingsTile(
               icon: Icons.notifications_active_outlined,
               title: '通知权限',
-              desc: '允许应用发送提醒',
-              granted: _perm.notifications,
+              subtitle: '允许应用发送提醒',
+              trailing: _PermissionBadge(granted: _perm.notifications),
               onTap: () async {
                 await PlatformBridge.requestNotifications();
                 await _refreshPermissions();
               },
             ),
-            _Divider(),
-            _Permission(
+            const SettingsDivider(),
+            SettingsTile(
               icon: Icons.alarm_rounded,
               title: '精确闹钟',
-              desc: 'Android 12+ 需要单独授权，否则提醒可能延迟几分钟',
-              granted: _perm.exactAlarm,
+              subtitle: 'Android 12+ 需要单独授权，否则提醒可能延迟几分钟',
+              trailing: _PermissionBadge(granted: _perm.exactAlarm),
               onTap: () async {
                 await PlatformBridge.requestExactAlarm();
                 // 跳设置页回来后稍等一下再查状态
@@ -219,12 +210,12 @@ class _BodyState extends State<_Body> with WidgetsBindingObserver {
                 await _refreshPermissions();
               },
             ),
-            _Divider(),
-            _Permission(
+            const SettingsDivider(),
+            SettingsTile(
               icon: Icons.battery_saver_rounded,
               title: '忽略电池优化',
-              desc: '部分厂商会延后后台闹钟。加入白名单可能改善送达时间，但仍可能迟到。',
-              granted: _perm.batteryOptimization,
+              subtitle: '部分厂商会延后后台闹钟。加入白名单可能改善送达时间，但仍可能迟到。',
+              trailing: _PermissionBadge(granted: _perm.batteryOptimization),
               onTap: () async {
                 await PlatformBridge.requestIgnoreBattery();
                 await Future<void>.delayed(const Duration(seconds: 1));
@@ -235,71 +226,78 @@ class _BodyState extends State<_Body> with WidgetsBindingObserver {
         ),
 
         // ── 提醒 ──
-        const SizedBox(height: 20),
-        const _Label('提醒设置'),
-        _Card(
+        const ThemePageSectionLabel('提醒设置'),
+        ThemePageCard(
           children: [
-            _Switch(
+            SettingsTile(
               icon: Icons.school_outlined,
               title: '开启上课提醒',
-              desc: '每节课前推送通知，含课程名与教室',
-              value: s.notificationsEnabled,
-              onChanged: _toggleNotifications,
+              subtitle: '每节课前推送通知，含课程名与教室',
+              trailing: Switch(
+                value: s.notificationsEnabled,
+                onChanged: _toggleNotifications,
+              ),
             ),
             if (s.notificationsEnabled) ...[
-              _Divider(),
-              _Slider(
+              const SettingsDivider(),
+              _sliderRow(
                 icon: Icons.schedule_rounded,
                 title: '提前提醒',
-                desc: '上课前多久推送',
+                subtitle: '上课前多久推送',
+                display: '${s.notifyBeforeMinutes} 分钟',
                 value: s.notifyBeforeMinutes.toDouble(),
                 min: 5,
                 max: 60,
                 divisions: 11,
-                display: '${s.notifyBeforeMinutes} 分钟',
                 onChanged: (v) => upd(notifyBeforeMinutes: v.round()),
               ),
             ],
-            _Divider(),
-            _Switch(
+            const SettingsDivider(),
+            SettingsTile(
               icon: Icons.event_outlined,
               title: '日程提醒',
-              desc: '按每条日程设置的时间提醒',
-              value: s.eventReminders,
-              onChanged: (v) => _toggleNotifications(v, kind: 'event'),
+              subtitle: '按每条日程设置的时间提醒',
+              trailing: Switch(
+                value: s.eventReminders,
+                onChanged: (v) => _toggleNotifications(v, kind: 'event'),
+              ),
             ),
-            _Divider(),
-            _Switch(
+            const SettingsDivider(),
+            SettingsTile(
               icon: Icons.assignment_outlined,
               title: '考试提醒',
-              desc: '仅提醒已公布开考时间的考试',
-              value: s.notifyOnExamDay,
-              onChanged: (v) => _toggleNotifications(v, kind: 'exam'),
+              subtitle: '仅提醒已公布开考时间的考试',
+              trailing: Switch(
+                value: s.notifyOnExamDay,
+                onChanged: (v) => _toggleNotifications(v, kind: 'exam'),
+              ),
             ),
             if (s.notifyOnExamDay) ...[
-              _Divider(),
-              _Slider(
+              const SettingsDivider(),
+              _sliderRow(
                 icon: Icons.timer_outlined,
                 title: '考试提前量',
-                desc: '考试前多久推送',
+                subtitle: '考试前多久推送',
+                display: '${s.notifyExamBeforeMinutes} 分钟',
                 value: s.notifyExamBeforeMinutes.toDouble(),
                 min: 15,
                 max: 180,
                 divisions: 11,
-                display: '${s.notifyExamBeforeMinutes} 分钟',
                 onChanged: (v) => upd(notifyExamBeforeMinutes: v.round()),
               ),
             ],
-            _Divider(),
-            _Switch(
+            const SettingsDivider(),
+            SettingsTile(
               icon: Icons.bedtime_outlined,
               title: '免打扰时段',
-              desc: '这段时间内不推送',
-              value: s.quietHoursEnabled,
-              onChanged: (v) => upd(quietHoursEnabled: v),
+              subtitle: '这段时间内不推送',
+              trailing: Switch(
+                value: s.quietHoursEnabled,
+                onChanged: (v) => upd(quietHoursEnabled: v),
+              ),
             ),
             if (s.quietHoursEnabled) ...[
-              _Divider(),
+              const SettingsDivider(),
               _HourRange(
                 start: s.quietHoursStart,
                 end: s.quietHoursEnd,
@@ -307,76 +305,25 @@ class _BodyState extends State<_Body> with WidgetsBindingObserver {
                 onEnd: (v) => upd(quietHoursEnd: v),
               ),
             ],
-            const _Divider(),
-            _Action(
+            const SettingsDivider(),
+            SettingsTile(
               icon: Icons.campaign_outlined,
               title: '发送测试通知',
-              desc: _testHint,
-              busy: _testing,
+              subtitle: _testHint,
+              trailing: _ActionTrailing(busy: _testing),
               onTap: _fireTest,
             ),
-            _Divider(),
-            ExpansionTile(
-              title: const Text('提醒预览'),
-              subtitle: const Text('候选排程。系统登记数与实际送达状态分开展示'),
-              children: [
-                Builder(
-                  builder: (context) {
-                    final all = s.plannedReminders;
-                    final plan = _previewType == 'all'
-                        ? all
-                        : all
-                              .where((item) => item.channel == _previewType)
-                              .toList();
-                    if (all.isEmpty) {
-                      return const ListTile(title: Text('暂无待提醒事项'));
-                    }
-                    return Column(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: Wrap(
-                            spacing: 8,
-                            children: [
-                              for (final entry in const [
-                                ('all', '全部'),
-                                ('class', '课程'),
-                                ('exam', '考试'),
-                                ('event', '日程'),
-                              ])
-                                ChoiceChip(
-                                  label: Text(entry.$2),
-                                  selected: _previewType == entry.$1,
-                                  onSelected: (_) =>
-                                      setState(() => _previewType = entry.$1),
-                                ),
-                            ],
-                          ),
-                        ),
-                        ListTile(
-                          dense: true,
-                          title: Text('当前分类 ${plan.length} 条候选提醒'),
-                        ),
-                        if (plan.isEmpty)
-                          const ListTile(title: Text('该分类没有待提醒事项')),
-                        for (final item in plan)
-                          ListTile(
-                            title: Text(item.title),
-                            subtitle: Text(
-                              '${item.triggerAt.toString().substring(0, 16)}  ${item.body}',
-                            ),
-                          ),
-                      ],
-                    );
-                  },
-                ),
-              ],
+            const SettingsDivider(),
+            _PreviewSection(
+              items: s.plannedReminders,
+              previewType: _previewType,
+              onTypeChanged: (type) => setState(() => _previewType = type),
             ),
-            _Divider(),
-            ListTile(
-              leading: const Icon(Icons.fact_check_outlined),
-              title: const Text('系统排程状态'),
-              subtitle: Text(_reminderStatusText(s.reminderScheduleStatus)),
+            const SettingsDivider(),
+            SettingsTile(
+              icon: Icons.fact_check_outlined,
+              title: '系统排程状态',
+              subtitle: _reminderStatusText(s.reminderScheduleStatus),
               trailing: IconButton(
                 tooltip: '刷新状态',
                 onPressed: () async {
@@ -386,140 +333,143 @@ class _BodyState extends State<_Body> with WidgetsBindingObserver {
                 icon: const Icon(Icons.refresh),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: _Action(
-                icon: Icons.sync_rounded,
-                title: '立即重新排程',
-                desc: '根据当前课程、考试与日程重新提交到 Android',
-                busy: _replanning,
-                onTap: _replan,
-              ),
+            const SettingsDivider(),
+            SettingsTile(
+              icon: Icons.sync_rounded,
+              title: '立即重新排程',
+              subtitle: '根据当前课程、考试与日程重新提交到 Android',
+              trailing: _ActionTrailing(busy: _replanning),
+              onTap: _replan,
             ),
           ],
         ),
 
         // ── 实时活动 ──
-        const SizedBox(height: 20),
-        const _Label('实时活动'),
-        _Card(
+        const ThemePageSectionLabel('实时活动'),
+        ThemePageCard(
           children: [
-            _Switch(
+            SettingsTile(
               icon: Icons.dynamic_feed_outlined,
               title: '显示实时活动',
-              desc:
+              subtitle:
                   '上课进行中时，在状态栏胶囊和锁屏上显示剩余时间；'
                   '支持的手机会放进灵动岛',
-              value: s.liveUpdatesEnabled,
-              onChanged: (v) => upd(liveUpdatesEnabled: v),
+              trailing: Switch(
+                value: s.liveUpdatesEnabled,
+                onChanged: (v) => upd(liveUpdatesEnabled: v),
+              ),
             ),
           ],
         ),
-        const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceContainer,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppTheme.outline),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    Icons.info_outline_rounded,
-                    size: 15,
-                    color: AppTheme.warning,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Android 16 实时活动（Live Updates）',
-                      style: AppTheme.caption.copyWith(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.warning,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                '这是 Android 16 的新 API，需要 Notification.ProgressStyle '
-                '或厂商适配才能显示。\n\n'
-                '目前支持：小米 HyperOS 3.1+、OPPO / 一加 ColorOS 16、'
-                '荣耀 MagicOS 10、Pixel。\n\n'
-                'vivo 原子岛和三星 Now Bar 目前只对厂商合作的应用开放，'
-                '第三方应用无法接入。\n\n'
-                '不支持的机型上这个开关不会有任何效果，'
-                '但也不会报错——系统会静默忽略。',
-                style: AppTheme.caption.copyWith(
-                  fontSize: 10.5,
-                  height: 1.7,
-                  color: AppTheme.textTertiary,
+        const SizedBox(height: 12),
+        ThemePageCard(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.info_outline_rounded,
+                  size: 16,
+                  color: AppTheme.textSecondary,
                 ),
-              ),
-            ],
-          ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Android 16 实时活动（Live Updates）',
+                        style: AppTheme.body.copyWith(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          height: 1.35,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '这是 Android 16 的新 API，需要 Notification.ProgressStyle '
+                        '或厂商适配才能显示。\n\n'
+                        '目前支持：小米 HyperOS 3.1+、OPPO / 一加 ColorOS 16、'
+                        '荣耀 MagicOS 10、Pixel。\n\n'
+                        'vivo 原子岛和三星 Now Bar 目前只对厂商合作的应用开放，'
+                        '第三方应用无法接入。\n\n'
+                        '不支持的机型上这个开关不会有任何效果，'
+                        '但也不会报错——系统会静默忽略。',
+                        style: AppTheme.caption.copyWith(
+                          fontSize: 12.5,
+                          height: 1.6,
+                          color: AppTheme.textSecondary.withValues(alpha: 0.78),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
 
         // ── 日历 ──
-        const SizedBox(height: 20),
-        const _Label('日历'),
-        _Card(
+        const ThemePageSectionLabel('日历'),
+        ThemePageCard(
           children: [
-            _Switch(
+            SettingsTile(
               icon: Icons.calendar_month_outlined,
               title: '导出课程到日历',
-              desc:
+              subtitle:
                   s.calendarWarning ??
                   (s.settings.calendarSemesterId == null
                       ? '导出当前学期，调课或同步后自动更新'
                       : '自动更新 ${s.semesters.where((e) => e.id == s.settings.calendarSemesterId).firstOrNull?.name ?? '已选学期'}'),
-              value: s.calendarExportEnabled,
-              onChanged: (v) => _exportCalendar(context, v),
+              trailing: Switch(
+                value: s.calendarExportEnabled,
+                onChanged: (v) => _exportCalendar(context, v),
+              ),
             ),
-            if (s.calendarExportEnabled)
-              TextButton(
-                onPressed: () => _exportCalendar(context, true),
-                child: const Text('用当前学期重新导出'),
-              ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceContainer,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppTheme.outline),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                Icons.info_outline_rounded,
-                size: 15,
-                color: AppTheme.textTertiary,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  '导出会创建一条名为「格新校园」的日历，'
-                  '重复规则按上课周次生成。'
-                  '重新导出会替换该日历中的内容，其他日历保持不变。',
-                  style: AppTheme.caption.copyWith(
-                    fontSize: 11,
-                    height: 1.65,
-                    color: AppTheme.textTertiary,
+            if (s.calendarExportEnabled) ...[
+              const SettingsDivider(),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: TextButton(
+                    onPressed: () => _exportCalendar(context, true),
+                    child: const Text('用当前学期重新导出'),
                   ),
                 ),
               ),
             ],
-          ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        ThemePageCard(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.info_outline_rounded,
+                  size: 16,
+                  color: AppTheme.textSecondary,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    '导出会创建一条名为「格新校园」的日历，'
+                    '重复规则按上课周次生成。'
+                    '重新导出会替换该日历中的内容，其他日历保持不变。',
+                    style: AppTheme.caption.copyWith(
+                      fontSize: 12.5,
+                      height: 1.45,
+                      color: AppTheme.textSecondary.withValues(alpha: 0.78),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ],
     );

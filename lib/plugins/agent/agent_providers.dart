@@ -449,11 +449,15 @@ class AnthropicMessagesAdapter implements AgentProviderAdapter {
     this.baseUrl = 'https://api.anthropic.com/v1/messages',
     this.provider = AgentProvider.anthropic,
     this.deepSeekThinking = false,
+    this.deepSeekReasoningEffort,
   });
   final String baseUrl;
   @override
   final AgentProvider provider;
   final bool deepSeekThinking;
+
+  /// DeepSeek Messages 的 `output_config.effort`；为空时不下发。
+  final String? deepSeekReasoningEffort;
   static const String _apiVersion = '2023-06-01';
 
   @override
@@ -535,6 +539,10 @@ class AnthropicMessagesAdapter implements AgentProviderAdapter {
         if (config.systemPrompt.isNotEmpty) 'system': config.systemPrompt,
         if (provider == AgentProvider.deepseek && deepSeekThinking)
           'thinking': {'type': 'enabled'},
+        if (provider == AgentProvider.deepseek &&
+            deepSeekReasoningEffort != null &&
+            deepSeekReasoningEffort!.isNotEmpty)
+          'output_config': {'effort': deepSeekReasoningEffort},
         'messages': outMessages,
         if (tools.isNotEmpty)
           'tools': [
@@ -615,33 +623,93 @@ class ProviderAgentClient implements AgentStreamingModelClient {
     required this.adapter,
     required this.transport,
     required this.keys,
+    this.authHeaders,
   });
   final AgentProviderAdapter adapter;
   final AgentHttpTransport transport;
   final AgentApiKeyProvider keys;
+
+  /// 可选请求头鉴权；存在且返回凭据时覆盖 API Key 鉴权头。
+  final AgentRequestAuthProvider? authHeaders;
+
+  Future<Map<String, String>?> _resolveAuth(AgentProvider provider) async {
+    final supplied = await authHeaders?.headersFor(provider, adapter.endpoint);
+    if (supplied != null && supplied.isNotEmpty) return supplied;
+    final key = await keys.keyFor(provider);
+    if (key == null || key.trim().isEmpty) return null;
+    return switch (adapter.provider) {
+      AgentProvider.anthropic => {'x-api-key': key},
+      AgentProvider.deepseek =>
+        adapter is AnthropicMessagesAdapter
+            ? {'x-api-key': key}
+            : {'Authorization': 'Bearer $key'},
+      AgentProvider.openai => {'Authorization': 'Bearer $key'},
+    };
+  }
+
+  static String _redactionSecret(AgentApiRequest request) {
+    for (final entry in request.headers.entries) {
+      if (entry.key.toLowerCase() == 'authorization' &&
+          entry.value.startsWith('Bearer ')) {
+        return entry.value.substring(7).trim();
+      }
+    }
+    for (final entry in request.headers.entries) {
+      final lower = entry.key.toLowerCase();
+      if (lower == 'x-api-key' || lower == 'x-dsh-auth-token') {
+        return entry.value;
+      }
+    }
+    return '';
+  }
+
+  Future<AgentApiRequest> _build(
+    AgentModelRequest request, {
+    bool stream = false,
+  }) async {
+    final headers = await _resolveAuth(adapter.provider);
+    if (headers == null) {
+      throw const AgentException(
+        'API_KEY_MISSING',
+        '尚未配置该提供商的 API Key 或 DeepSeek 账号登录',
+      );
+    }
+    final base = adapter.buildRequest(
+      config: request.config,
+      messages: request.messages,
+      tools: request.tools,
+      apiKey: '',
+      stream: stream,
+    );
+    final merged = <String, String>{
+      for (final entry in base.headers.entries)
+        if (!_isAuthHeader(entry.key)) entry.key: entry.value,
+      ...headers,
+    };
+    return AgentApiRequest(uri: base.uri, headers: merged, body: base.body);
+  }
+
+  static bool _isAuthHeader(String name) {
+    final lower = name.toLowerCase();
+    return lower == 'authorization' ||
+        lower == 'x-api-key' ||
+        lower == 'x-dsh-auth-token';
+  }
 
   @override
   Future<AgentModelResponse> complete(AgentModelRequest request) async {
     if (request.config.provider != adapter.provider) {
       throw const AgentException('PROVIDER_CONFIG_MISMATCH', '模型供应商与适配器不一致');
     }
-    final key = await keys.keyFor(adapter.provider);
-    if (key == null || key.trim().isEmpty) {
-      throw const AgentException('API_KEY_MISSING', '尚未配置该提供商的 API Key');
-    }
-    final apiRequest = adapter.buildRequest(
-      config: request.config,
-      messages: request.messages,
-      tools: request.tools,
-      apiKey: key,
-    );
+    final apiRequest = await _build(request);
+    final secret = _redactionSecret(apiRequest);
     AgentApiResponse response;
     try {
       response = await transport.send(apiRequest);
     } catch (error) {
       throw AgentException(
         'PROVIDER_TRANSPORT_ERROR',
-        redactProviderError(error.toString(), key),
+        redactProviderError(error.toString(), secret),
       );
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -649,7 +717,7 @@ class ProviderAgentClient implements AgentStreamingModelClient {
         'PROVIDER_HTTP_${response.statusCode}',
         redactProviderError(
           'HTTP ${response.statusCode}: ${jsonEncode(response.body)}',
-          key,
+          secret,
         ),
       );
     }
@@ -660,7 +728,7 @@ class ProviderAgentClient implements AgentStreamingModelClient {
     } catch (error) {
       throw AgentException(
         'MODEL_RESPONSE_INVALID',
-        redactProviderError(error.toString(), key),
+        redactProviderError(error.toString(), secret),
       );
     }
   }
@@ -681,17 +749,8 @@ class ProviderAgentClient implements AgentStreamingModelClient {
     if (streamingTransport is! AgentStreamingHttpTransport) {
       throw const AgentException('STREAM_UNSUPPORTED', '当前传输不支持流式输出');
     }
-    final key = await keys.keyFor(adapter.provider);
-    if (key == null || key.trim().isEmpty) {
-      throw const AgentException('API_KEY_MISSING', '尚未配置该提供商的 API Key');
-    }
-    final apiRequest = adapter.buildRequest(
-      config: request.config,
-      messages: request.messages,
-      tools: request.tools,
-      apiKey: key,
-      stream: true,
-    );
+    final apiRequest = await _build(request, stream: true);
+    final secret = _redactionSecret(apiRequest);
     try {
       final lines = streamingTransport.stream(
         apiRequest,
@@ -708,14 +767,17 @@ class ProviderAgentClient implements AgentStreamingModelClient {
         final status = error.code.substring('AGENT_STREAM_HTTP_'.length);
         throw AgentException(
           'PROVIDER_HTTP_$status',
-          redactProviderError(error.message, key),
+          redactProviderError(error.message, secret),
         );
       }
-      throw AgentException(error.code, redactProviderError(error.message, key));
+      throw AgentException(
+        error.code,
+        redactProviderError(error.message, secret),
+      );
     } catch (error) {
       throw AgentException(
         'PROVIDER_TRANSPORT_ERROR',
-        redactProviderError(error.toString(), key),
+        redactProviderError(error.toString(), secret),
       );
     }
   }
@@ -727,6 +789,10 @@ String redactProviderError(String source, String secret) {
   clean = clean.replaceAll(
     RegExp(r'Bearer\s+[A-Za-z0-9._\-]+'),
     'Bearer [REDACTED]',
+  );
+  clean = clean.replaceAllMapped(
+    RegExp(r'(x-dsh-auth-token["\s:=]+)[^\s",}]+', caseSensitive: false),
+    (match) => '${match.group(1)}[REDACTED]',
   );
   if (clean.length > 300) clean = clean.substring(0, 300);
   return clean;

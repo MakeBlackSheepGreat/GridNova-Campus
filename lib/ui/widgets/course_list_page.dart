@@ -13,9 +13,12 @@ import 'package:provider/provider.dart';
 
 import '../../data/models.dart';
 import '../state/app_state.dart';
-import 'glass.dart';
 import '../theme.dart';
 import 'custom_course_sheet.dart';
+import 'empty_state.dart';
+import 'glass.dart';
+import 'sheet_chrome.dart';
+import 'theme_page_kit.dart';
 
 part 'course_list_widgets.dart';
 
@@ -31,19 +34,7 @@ class CourseListPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      // 读 Theme 而不是静态字段：主题切换时 Flutter 会自动重建，
-      // 且不影响 Navigator 的路由栈。
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        title: const Text('课程列表'),
-        titleTextStyle: AppTheme.titleLarge.copyWith(fontSize: 19),
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-      ),
-      body: const _CourseListBody(),
-    );
+    return const ThemePageScaffold(title: '课程列表', body: _CourseListBody());
   }
 }
 
@@ -55,10 +46,23 @@ class _CourseListBody extends StatelessWidget {
     final state = context.watch<AppState>();
     final repo = state.repository;
     final sem = state.semester;
+    final scheme = Theme.of(context).colorScheme;
 
+    // 三种状态：没数据时先分「还在读」和「确实没有」。
+    // 之前两种情况都渲染成一张「还没有学期数据」卡片，用户分不清是
+    // 应用还没启动完还是真的没建学期。
     if (repo == null || sem == null) {
-      return const Center(
-        child: Text('还没有学期数据', style: TextStyle(fontSize: 13)),
+      if (!state.initialized || state.busy) {
+        return const _CourseListLoading();
+      }
+      // 空态直接作为 body：EmptyState 自己是 Center + 内部滚动，
+      // 塞进 ListView 会拿到无界高度，反而不能居中。
+      return EmptyState(
+        icon: Icons.inbox_outlined,
+        title: '还没有学期数据',
+        message: '先到课表页设置里选择学期，课程会显示在这里。',
+        actionLabel: '去课表页设置',
+        onAction: () => Navigator.of(context).maybePop(),
       );
     }
 
@@ -75,18 +79,17 @@ class _CourseListBody extends StatelessWidget {
         .where((c) => c.provenance?.sourceId == 'custom')
         .length;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+    return ThemePageListView(
       children: [
-        // 顶部统计
-        Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 12),
-          child: Text(
+        // 顶部统计：用统一的分组标题承载，不再是一行 12px 裸文字。
+        ThemePageSectionLabel(
+          '本学期课程',
+          trailing: Text(
             '共 ${courses.length} 门课'
-            '${customCount > 0 ? ' · 其中自定义 $customCount 门' : ''}',
+            '${customCount > 0 ? ' · 自定义 $customCount 门' : ''}',
             style: AppTheme.caption.copyWith(
-              fontSize: 11.5,
-              color: AppTheme.textTertiary,
+              fontSize: 12,
+              color: scheme.onSurfaceVariant.withValues(alpha: 0.78),
             ),
           ),
         ),
@@ -105,25 +108,113 @@ class _CourseListBody extends StatelessWidget {
         const SizedBox(height: 14),
 
         if (courses.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 48),
-            child: Center(
-              child: Text(
-                '这个学期还没有课程',
-                style: AppTheme.caption.copyWith(color: AppTheme.textTertiary),
-              ),
-            ),
+          // 空态统一走 EmptyState：图标 + 标题 + 主操作，
+          // 之前是一张只有一行小字的卡片。
+          EmptyState(
+            icon: Icons.menu_book_outlined,
+            title: '这个学期还没有课程',
+            message: '可以手动添加补课、旁听或个人安排，导入的课程也会出现在这里。',
+            actionLabel: '添加自定义课程',
+            onAction: () async {
+              final ok = await showCustomCourseSheet(context);
+              if (ok == true && context.mounted) {
+                ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(const SnackBar(content: Text('已添加自定义课程')));
+              }
+            },
           )
         else
-          _Card(
+          ThemePageCard(
             children: [
               for (var i = 0; i < courses.length; i++) ...[
-                if (i > 0) _Divider(),
+                if (i > 0) const ThemePageDivider(indent: 70),
                 _CourseRow(course: courses[i], semester: sem),
               ],
             ],
           ),
       ],
+    );
+  }
+}
+
+/// 读取中：给课程列表一个明确的加载态，避免和「没有学期」混淆。
+///
+/// 用**静止骨架**而不是 [CircularProgressIndicator]：
+///   * 无限循环动画会让 `pumpAndSettle` 永远等不到静止，页面一进加载态
+///     测试就超时；
+///   * 骨架的灰块本来就比转圈更能说明「马上要出现的是什么」。
+class _CourseListLoading extends StatelessWidget {
+  const _CourseListLoading();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ThemePageListView(
+      children: [
+        const ThemePageSectionLabel('本学期课程'),
+        // 一张卡片里放 3 行占位行，形状和真实课程行一致（40 图标座 + 两行字）。
+        ThemePageCard(
+          children: [
+            for (var i = 0; i < 3; i++) ...[
+              if (i > 0) const ThemePageDivider(indent: 70),
+              _SkeletonRow(scheme: scheme),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// 单行占位骨架：圆形图标座 + 两条圆角灰条。
+///
+/// 全部用静态几何，不含动画，`pumpAndSettle` 能正常结束。
+class _SkeletonRow extends StatelessWidget {
+  const _SkeletonRow({required this.scheme});
+
+  final ColorScheme scheme;
+
+  Widget _bar(double widthFactor) {
+    return FractionallySizedBox(
+      alignment: Alignment.centerLeft,
+      widthFactor: widthFactor,
+      child: SizedBox(
+        height: 10,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: scheme.onSurfaceVariant.withValues(alpha: 0.14),
+            // 10px 高的占位条走胶囊，G20 在这个高度等于整条圆掉。
+            borderRadius: BorderRadius.circular(999),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: kTilePadding,
+      child: Row(
+        children: [
+          Container(
+            width: kIconBadgeSize,
+            height: kIconBadgeSize,
+            decoration: BoxDecoration(
+              color: scheme.onSurfaceVariant.withValues(alpha: 0.10),
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [_bar(0.45), const SizedBox(height: 8), _bar(0.7)],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

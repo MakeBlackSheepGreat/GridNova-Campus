@@ -11,6 +11,8 @@ import '../mcp/mcp_host.dart';
 import 'breakpoints.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
+import 'widgets/settings_kit.dart';
+import 'widgets/theme_page_kit.dart';
 
 Future<void> showMcpPage(BuildContext context) {
   return Navigator.of(
@@ -71,58 +73,28 @@ class _McpPageState extends State<McpPage> {
     final session = host.session;
     final running = host.isRunning;
 
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        title: const Text('MCP 服务'),
-        titleTextStyle: AppTheme.titleLarge.copyWith(fontSize: 19),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-      ),
+    return ThemePageScaffold(
+      title: 'MCP 服务',
       body: ContentClamp(
+        padding: EdgeInsets.zero,
         maxWidth: 760,
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(
-            Breakpoint.of(context).pagePadding,
-            8,
-            Breakpoint.of(context).pagePadding,
-            32,
-          ),
+        child: ThemePageListView(
           children: [
-            // 开关
-            Container(
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainer,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppTheme.outline),
-              ),
-              child: SwitchListTile(
-                value: running,
-                onChanged: _busy ? null : (v) => _toggle(state, v),
-                title: Text(
-                  '开启 MCP 服务',
-                  style: AppTheme.body.copyWith(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                subtitle: Text(
-                  running
+            const ThemePageSectionLabel('服务'),
+            ThemePageCard(
+              children: [
+                SettingsTile(
+                  icon: running ? Icons.hub_rounded : Icons.hub_outlined,
+                  title: '开启 MCP 服务',
+                  subtitle: running
                       ? '正在运行，外部 AI 可以连了'
                       : '让 Claude Desktop、Cursor 等应用读写这里的日程',
-                  style: AppTheme.caption.copyWith(
-                    fontSize: 11.5,
-                    height: 1.5,
-                    color: AppTheme.textTertiary,
+                  trailing: Switch(
+                    value: running,
+                    onChanged: _busy ? null : (v) => _toggle(state, v),
                   ),
                 ),
-                secondary: Icon(
-                  running ? Icons.hub_rounded : Icons.hub_outlined,
-                  size: 20,
-                  color: running ? AppTheme.accent : AppTheme.textSecondary,
-                ),
-              ),
+              ],
             ),
 
             if (host.status == McpStatus.failed) ...[
@@ -131,104 +103,47 @@ class _McpPageState extends State<McpPage> {
             ],
 
             if (running && session != null) ...[
-              const SizedBox(height: 18),
-              _SectionLabel('连接信息'),
+              const ThemePageSectionLabel('连接信息'),
               _ConnectionCard(
                 session: session,
                 onCopy: (t, l) => _copy(context, t, l),
               ),
-              const SizedBox(height: 18),
-              _SectionLabel('客户端配置'),
+              const ThemePageSectionLabel('客户端配置'),
               _ConfigCard(
                 session: session,
                 onCopy: (t, l) => _copy(context, t, l),
               ),
             ],
 
-            const SizedBox(height: 18),
-            _SectionLabel('提供的能力'),
+            const ThemePageSectionLabel('提供的能力'),
             _ToolCard(),
 
-            const SizedBox(height: 18),
-            _SectionLabel('访问范围'),
-            Container(
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainer,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppTheme.outline),
-              ),
-              child: SwitchListTile(
-                value: settings.mcpAllowLan,
-                onChanged: _busy ? null : (v) => _setLan(state, v),
-                title: Text(
-                  '允许局域网访问',
-                  style: AppTheme.body.copyWith(fontSize: 13.5),
-                ),
-                subtitle: Text(
-                  settings.mcpAllowLan
-                      ? '同一 Wi-Fi 下的设备可以连，需要令牌'
-                      : '只允许本机访问（127.0.0.1），最安全',
-                  style: AppTheme.caption.copyWith(
-                    fontSize: 11,
-                    height: 1.5,
-                    color: AppTheme.textTertiary,
-                  ),
-                ),
-                secondary: Icon(
-                  settings.mcpAllowLan
+            const ThemePageSectionLabel('访问范围'),
+            ThemePageCard(
+              children: [
+                SettingsTile(
+                  icon: settings.mcpAllowLan
                       ? Icons.wifi_rounded
                       : Icons.phonelink_lock_rounded,
-                  size: 20,
-                  color: AppTheme.textSecondary,
+                  title: '允许局域网访问',
+                  subtitle: settings.mcpAllowLan
+                      ? '同一 Wi-Fi 下的设备可以连，需要令牌'
+                      : '只允许本机访问（127.0.0.1），最安全',
+                  trailing: Switch(
+                    value: settings.mcpAllowLan,
+                    onChanged: _busy ? null : (v) => _setLan(state, v),
+                  ),
                 ),
-              ),
+              ],
             ),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: 18),
             _SafetyNote(),
           ],
         ),
       ),
     );
   }
-}
-
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(left: 4, bottom: 10),
-    child: Text(
-      text,
-      style: AppTheme.caption.copyWith(
-        fontWeight: FontWeight.w600,
-        letterSpacing: 0.4,
-        color: AppTheme.textTertiary,
-      ),
-    ),
-  );
-}
-
-class _Card extends StatelessWidget {
-  const _Card({required this.children});
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.surfaceContainer,
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: AppTheme.outline),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: children,
-    ),
-  );
 }
 
 class _ErrorBox extends StatelessWidget {
@@ -240,14 +155,17 @@ class _ErrorBox extends StatelessWidget {
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
       color: AppTheme.danger.withValues(alpha: 0.08),
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: AppTheme.danger.withValues(alpha: 0.3)),
+      borderRadius: BorderRadius.circular(kCardRadius),
+      border: Border.all(
+        color: AppTheme.danger.withValues(alpha: 0.3),
+        strokeAlign: BorderSide.strokeAlignInside,
+      ),
     ),
     child: Text(
       message,
       style: AppTheme.caption.copyWith(
-        fontSize: 11.5,
-        height: 1.5,
+        fontSize: 12.5,
+        height: 1.45,
         color: AppTheme.danger,
       ),
     ),
@@ -262,7 +180,8 @@ class _ConnectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _Card(
+    return ThemePageCard(
+      padding: const EdgeInsets.all(16),
       children: [
         _Field(
           label: '端点地址',
@@ -309,8 +228,9 @@ class _Field extends StatelessWidget {
             Text(
               label,
               style: AppTheme.caption.copyWith(
-                fontSize: 10.5,
-                color: AppTheme.textTertiary,
+                fontSize: 12.5,
+                height: 1.45,
+                color: AppTheme.textSecondary.withValues(alpha: 0.78),
               ),
             ),
             const Spacer(),
@@ -326,7 +246,7 @@ class _Field extends StatelessWidget {
                     Text(
                       '复制',
                       style: AppTheme.caption.copyWith(
-                        fontSize: 10.5,
+                        fontSize: 12,
                         color: AppTheme.accent,
                       ),
                     ),
@@ -339,10 +259,10 @@ class _Field extends StatelessWidget {
         const SizedBox(height: 4),
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
           decoration: BoxDecoration(
             color: cs.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(9),
+            borderRadius: BorderRadius.circular(kCardRadius / 2),
           ),
           child: SelectableText(
             value,
@@ -376,15 +296,16 @@ class _ConfigCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _Card(
+    return ThemePageCard(
+      padding: const EdgeInsets.all(16),
       children: [
         Text(
           '把下面这段贴进 Claude Desktop 的 claude_desktop_config.json，'
           '或者 Cursor / 其他客户端的 MCP 配置里。',
           style: AppTheme.caption.copyWith(
-            fontSize: 11.5,
-            height: 1.6,
-            color: AppTheme.textTertiary,
+            fontSize: 12.5,
+            height: 1.45,
+            color: AppTheme.textSecondary.withValues(alpha: 0.78),
           ),
         ),
         const SizedBox(height: 10),
@@ -393,12 +314,12 @@ class _ConfigCard extends StatelessWidget {
           padding: const EdgeInsets.all(11),
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(9),
+            borderRadius: BorderRadius.circular(kCardRadius / 2),
           ),
           child: SelectableText(
             _json,
             style: AppTheme.caption.copyWith(
-              fontSize: 10.5,
+              fontSize: 12,
               height: 1.55,
               color: AppTheme.textSecondary,
             ),
@@ -430,23 +351,24 @@ class _ToolCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _Card(
+    return ThemePageCard(
+      padding: const EdgeInsets.all(16),
       children: [
         for (var i = 0; i < _tools.length; i++) ...[
           if (i > 0) const SizedBox(height: 10),
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
                   color: AppTheme.accent.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(5),
+                  borderRadius: BorderRadius.circular(kCardRadius / 2),
                 ),
                 child: Text(
                   _tools[i].$1,
                   style: AppTheme.caption.copyWith(
-                    fontSize: 9.5,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: AppTheme.accent,
                   ),
@@ -465,9 +387,9 @@ class _ToolCard extends StatelessWidget {
                     Text(
                       _tools[i].$3,
                       style: AppTheme.caption.copyWith(
-                        fontSize: 10.5,
-                        height: 1.4,
-                        color: AppTheme.textTertiary,
+                        fontSize: 12.5,
+                        height: 1.45,
+                        color: AppTheme.textSecondary.withValues(alpha: 0.78),
                       ),
                     ),
                   ],
@@ -484,25 +406,30 @@ class _ToolCard extends StatelessWidget {
 class _SafetyNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return ThemePageCard(
+      padding: const EdgeInsets.all(16),
       children: [
-        Icon(
-          Icons.lock_outline_rounded,
-          size: 14,
-          color: AppTheme.textTertiary,
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            '默认只监听 127.0.0.1，只有本机的应用能连。打开局域网后需要令牌，'
-            '令牌每次开启重新生成，关掉服务就失效。',
-            style: AppTheme.caption.copyWith(
-              fontSize: 10.5,
-              height: 1.6,
-              color: AppTheme.textTertiary,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.lock_outline_rounded,
+              size: 16,
+              color: AppTheme.textSecondary,
             ),
-          ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                '默认只监听 127.0.0.1，只有本机的应用能连。打开局域网后需要令牌，'
+                '令牌每次开启重新生成，关掉服务就失效。',
+                style: AppTheme.caption.copyWith(
+                  fontSize: 12.5,
+                  height: 1.45,
+                  color: AppTheme.textSecondary.withValues(alpha: 0.78),
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );

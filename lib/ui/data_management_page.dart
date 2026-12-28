@@ -10,9 +10,10 @@ import 'package:provider/provider.dart';
 
 import 'state/app_state.dart';
 import 'theme.dart';
-import 'widgets/empty_state.dart';
+import 'widgets/glass.dart';
 import 'widgets/restore_backup.dart';
 import 'widgets/settings_kit.dart';
+import 'widgets/theme_page_kit.dart';
 import 'widgets/timetable_transfer.dart';
 
 class DataManagementPage extends StatelessWidget {
@@ -21,102 +22,76 @@ class DataManagementPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = context.read<AppState>();
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('数据管理'),
-        centerTitle: true,
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-      ),
-      extendBodyBehindAppBar: true,
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: dark
-                ? const [
-                    Color(0xFF0D1220),
-                    Color(0xFF141629),
-                    Color(0xFF0F1828),
-                  ]
-                : const [
-                    Color(0xFFEAF0FF),
-                    Color(0xFFF2EFFF),
-                    Color(0xFFEAF4FF),
-                  ],
+    return ThemePageScaffold(
+      title: '数据管理',
+      body: ThemePageListView(
+        children: [
+          const ThemePageSectionLabel('本机数据'),
+          ThemePageCard(
+            children: [
+              SettingsTile(
+                icon: Icons.swap_horiz_rounded,
+                title: '课表导入与导出',
+                subtitle: '与系统日历交换 .ics 文件',
+                onTap: () => showTimetableTransfer(context),
+              ),
+              const SettingsDivider(),
+              const SettingsTile(
+                icon: Icons.key_outlined,
+                title: '数据密钥',
+                subtitle: '由系统密钥库托管，与这台设备绑定，无法导出',
+              ),
+            ],
           ),
-        ),
-        child: SafeArea(
-          child: Builder(
-            builder: (context) {
-              return ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
-                children: [
-                  const SectionLabel('本机数据'),
-                  SettingsCard(
-                    children: [
-                      SettingsTile(
-                        icon: Icons.swap_horiz_rounded,
-                        title: '课表导入与导出',
-                        subtitle: '与系统日历交换 .ics 文件',
-                        onTap: () => showTimetableTransfer(context),
-                      ),
-                      const SettingsDivider(),
-                      const SettingsTile(
-                        icon: Icons.key_outlined,
-                        title: '数据密钥',
-                        subtitle: '由系统密钥库托管，与这台设备绑定，无法导出',
-                      ),
-                      const SettingsDivider(),
-                      SettingsTile(
-                        icon: Icons.save_alt_rounded,
-                        title: '导出备份',
-                        subtitle: '导出为明文 JSON，请自己妥善保管',
-                        onTap: () => _exportBackup(context, state),
-                      ),
-                      const SettingsDivider(),
-                      SettingsTile(
-                        icon: Icons.enhanced_encryption_outlined,
-                        title: '加密跨设备迁移',
-                        subtitle: '口令保护迁移包，不包含登录会话',
-                        onTap: () => _showMigrationMenu(context, state),
-                      ),
-                      const SettingsDivider(),
-                      SettingsTile(
-                        icon: Icons.restore_rounded,
-                        title: '从备份恢复',
-                        subtitle: '导入后用本机密钥重新加密',
-                        onTap: () => restoreBackup(context, state),
-                      ),
-                      const SettingsDivider(),
-                      SettingsTile(
-                        icon: Icons.delete_forever_outlined,
-                        title: '销毁本地数据',
-                        subtitle: '删除保险库、插件数据与本地密钥，此操作不可撤销',
-                        danger: true,
-                        onTap: () => _destroy(context, state),
-                      ),
-                    ],
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
-                    child: Text(
-                      '备份与迁移文件只在本机读写，请妥善保管导出的明文备份。',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        height: 1.55,
-                        color: AppTheme.textSecondary,
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
+          const ThemePageSectionLabel('备份与迁移'),
+          ThemePageCard(
+            children: [
+              SettingsTile(
+                icon: Icons.save_alt_rounded,
+                title: '导出备份',
+                subtitle: '导出为明文 JSON，请自己妥善保管',
+                onTap: () => _exportBackup(context, state),
+              ),
+              const SettingsDivider(),
+              SettingsTile(
+                icon: Icons.enhanced_encryption_outlined,
+                title: '加密跨设备迁移',
+                subtitle: '口令保护迁移包，不包含登录会话',
+                onTap: () => _showMigrationMenu(context, state),
+              ),
+              const SettingsDivider(),
+              SettingsTile(
+                icon: Icons.restore_rounded,
+                title: '从备份恢复',
+                subtitle: '导入后用本机密钥重新加密',
+                onTap: () => restoreBackup(context, state),
+              ),
+            ],
           ),
-        ),
+          const ThemePageSectionLabel('危险操作'),
+          ThemePageCard(
+            children: [
+              SettingsTile(
+                icon: Icons.delete_forever_outlined,
+                title: '销毁本地数据',
+                subtitle: '删除保险库、插件数据与本地密钥，此操作不可撤销',
+                danger: true,
+                onTap: () => _destroy(context, state),
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+            child: Text(
+              '备份与迁移文件只在本机读写，请妥善保管导出的明文备份。',
+              style: AppTheme.caption.copyWith(
+                fontSize: 12.5,
+                height: 1.45,
+                color: AppTheme.textSecondary.withValues(alpha: 0.78),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -145,7 +120,7 @@ class DataManagementPage extends StatelessWidget {
   Future<void> _showMigrationMenu(BuildContext context, AppState state) async {
     final action = await showModalBottomSheet<String>(
       context: context,
-      builder: (context) => SafeArea(
+      builder: (context) => GlassSheet(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

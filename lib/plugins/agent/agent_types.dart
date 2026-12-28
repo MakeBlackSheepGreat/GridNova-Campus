@@ -320,6 +320,12 @@ abstract interface class AgentApiKeyProvider {
   Future<String?> keyFor(AgentProvider provider);
 }
 
+/// 请求头鉴权来源：DeepSeek 官方账号用 `x-dsh-auth-token`，其余提供商仍走 API Key。
+abstract interface class AgentRequestAuthProvider {
+  /// 返回需要附加到模型请求的鉴权头；没有可用凭据时返回 null。
+  Future<Map<String, String>?> headersFor(AgentProvider provider, Uri endpoint);
+}
+
 class MemoryAgentApiKeyProvider implements AgentApiKeyProvider {
   MemoryAgentApiKeyProvider(Map<AgentProvider, String> keys)
     : _keys = Map.of(keys);

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../../plugins/runtime/declarative_flow.dart';
 import '../theme.dart';
+import 'theme_page_kit.dart';
 
 Future<Map<String, String>?> showPluginPromptDialog(
   BuildContext context,
@@ -215,52 +216,72 @@ class _PluginCaptchaDialogState extends State<PluginCaptchaDialog> {
   @override
   Widget build(BuildContext context) {
     final challenge = widget.challenge;
-    return Dialog(
+    final scheme = Theme.of(context).colorScheme;
+    // 与 TLS 授权、插件表单对话框统一走 AlertDialog 结构：
+    // 标题层级由主题 dialogTheme 决定，动作按钮右对齐。
+    return AlertDialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 28),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
+      title: Row(
+        children: [
+          Icon(
+            Icons.verified_user_outlined,
+            size: 18,
+            color: scheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: 10),
+          const Expanded(child: Text('需要验证码')),
+        ],
+      ),
+      content: SizedBox(
+        width: 320,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.verified_user_outlined,
-                  size: 18,
-                  color: AppTheme.textSecondary,
-                ),
-                const SizedBox(width: 10),
-                Text('需要验证码', style: AppTheme.title.copyWith(fontSize: 16)),
-              ],
+            Text(
+              challenge.hint,
+              style: AppTheme.caption.copyWith(
+                height: 1.5,
+                color: scheme.onSurfaceVariant,
+              ),
             ),
-            const SizedBox(height: 8),
-            Text(challenge.hint, style: AppTheme.caption.copyWith(height: 1.5)),
             const SizedBox(height: 18),
+            // 验证码图片由服务端渲染成浅底图，容器必须保持白底才能看清字符；
+            // 这是图片承载面而不是页面底色，故固定白色并在此说明。
             Container(
               key: const ValueKey('plugin-captcha-image'),
               height: 78,
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppTheme.outline),
+                // 弹窗内容内距 24：内层块按同心公式取 4，描边贴内避免半像素。
+                borderRadius: BorderRadius.circular(concentricRadius(24)),
+                border: Border.all(
+                  color: AppTheme.outline,
+                  strokeAlign: BorderSide.strokeAlignInside,
+                ),
               ),
               clipBehavior: Clip.antiAlias,
               child: challenge.imageBytes.isEmpty
-                  ? const Center(
+                  ? Center(
                       child: Text(
                         '验证码图片获取失败',
-                        style: TextStyle(color: Colors.black54, fontSize: 12),
+                        style: TextStyle(
+                          color: scheme.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
                       ),
                     )
                   : Image.memory(
                       challenge.imageBytes,
                       fit: BoxFit.contain,
                       gaplessPlayback: true,
-                      errorBuilder: (_, _, _) => const Center(
+                      errorBuilder: (_, _, _) => Center(
                         child: Text(
                           '图片无法显示',
-                          style: TextStyle(color: Colors.black54, fontSize: 12),
+                          style: TextStyle(
+                            color: scheme.onSurfaceVariant,
+                            fontSize: 12,
+                          ),
                         ),
                       ),
                     ),
@@ -280,7 +301,7 @@ class _PluginCaptchaDialogState extends State<PluginCaptchaDialog> {
                 fontSize: 20,
                 letterSpacing: 6,
                 fontWeight: FontWeight.w600,
-                color: AppTheme.textPrimary,
+                color: scheme.onSurface,
               ),
               textAlign: TextAlign.center,
               decoration: InputDecoration(
@@ -289,31 +310,20 @@ class _PluginCaptchaDialogState extends State<PluginCaptchaDialog> {
                 hintStyle: TextStyle(
                   letterSpacing: 0,
                   fontSize: 14,
-                  color: AppTheme.textTertiary,
+                  color: scheme.onSurfaceVariant,
                 ),
               ),
-            ),
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('取消'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: _submit,
-                    child: const Text('确定'),
-                  ),
-                ),
-              ],
             ),
           ],
         ),
       ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('取消'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('确定')),
+      ],
     );
   }
 }

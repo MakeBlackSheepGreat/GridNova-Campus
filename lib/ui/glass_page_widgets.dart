@@ -1,49 +1,61 @@
 part of 'glass_page.dart';
 
+/// 玻璃效果预览，收进同款 G20 卡片内（内层用 concentricRadius(8) 与外角同心），
+/// 避免它单独在渐变底上「浮着」。
+///
+/// 背景用**柔和光斑 + 网格**，不是硬边圆点：
+///
+///   * 硬边圆点看不出模糊强度——边缘本来就是硬的，调 0 和调 40 几乎一样；
+///   * 网格线在模糊后会从清晰变发虚，这才是判断模糊强弱的标尺。
 class _GlassPreview extends StatelessWidget {
   const _GlassPreview();
 
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(14),
-      child: SizedBox(
-        height: 104,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainer,
-              ),
-              child: CustomPaint(painter: _PreviewBgPainter()),
-            ),
-            Positioned(
-              left: 16,
-              right: 16,
-              top: 16,
-              bottom: 16,
-              child: GlassContainer(
-                enabled: true,
-                blur: state.glassBlur,
-                opacity: state.glassOpacity,
-                borderRadius: BorderRadius.circular(12),
-                child: Center(
-                  child: Text(
-                    '玻璃预览',
-                    style: AppTheme.caption.copyWith(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.textPrimary,
+    return ThemePageCard(
+      padding: const EdgeInsets.all(8),
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(concentricRadius(8)),
+          child: SizedBox(
+            height: 104,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surfaceContainer,
+                  ),
+                  child: CustomPaint(painter: _PreviewBgPainter()),
+                ),
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  top: 16,
+                  bottom: 16,
+                  child: GlassContainer(
+                    enabled: true,
+                    blur: state.glassBlur,
+                    opacity: state.glassOpacity,
+                    borderRadius: BorderRadius.circular(concentricRadius(8)),
+                    child: Center(
+                      child: Text(
+                        '玻璃预览',
+                        style: AppTheme.caption.copyWith(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.textPrimary,
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -91,158 +103,54 @@ class _PreviewBgPainter extends CustomPainter {
   bool shouldRepaint(_PreviewBgPainter old) => false;
 }
 
-// ── 复用组件（与设置页同款，各页私有是既有约定）─────────
-
-class _Card extends StatelessWidget {
-  const _Card({required this.children});
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.outline),
-      ),
-      child: Column(children: children),
-    );
-  }
-}
-
-class _Divider extends StatelessWidget {
-  const _Divider();
-
-  @override
-  Widget build(BuildContext context) {
-    return Divider(
-      height: 1,
-      thickness: 0.5,
-      indent: 48,
-      endIndent: 16,
-      color: AppTheme.outline,
-    );
-  }
-}
-
-class _Switch extends StatelessWidget {
-  const _Switch({
-    required this.icon,
-    required this.title,
-    required this.desc,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final IconData icon;
-  final String title;
-  final String desc;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 13, 10, 13),
-      child: Row(
-        children: [
-          Icon(icon, size: 19, color: AppTheme.textSecondary),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: AppTheme.body.copyWith(fontSize: 14)),
-                const SizedBox(height: 3),
-                Text(
-                  desc,
-                  style: AppTheme.caption.copyWith(
-                    fontSize: 10.5,
-                    height: 1.5,
-                    color: AppTheme.textTertiary,
-                  ),
-                ),
-              ],
+/// 统一滑块行：标签、图标与字号全部来自 [SettingsTile]，只在其下补一条滑杆。
+Widget _sliderRow({
+  required IconData icon,
+  required String title,
+  required String subtitle,
+  required String display,
+  required double value,
+  required double min,
+  required double max,
+  required int divisions,
+  required ValueChanged<double> onChanged,
+}) {
+  return Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SettingsTile(
+          icon: icon,
+          title: title,
+          subtitle: subtitle,
+          padding: EdgeInsets.zero,
+          trailing: Text(
+            display,
+            style: AppTheme.caption.copyWith(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.accent,
             ),
           ),
-          const SizedBox(width: 8),
-          Switch(value: value, onChanged: onChanged),
-        ],
-      ),
-    );
-  }
-}
-
-class _Slider extends StatelessWidget {
-  const _Slider({
-    required this.icon,
-    required this.title,
-    required this.desc,
-    required this.value,
-    required this.min,
-    required this.max,
-    required this.divisions,
-    required this.display,
-    required this.onChanged,
-  });
-
-  final IconData icon;
-  final String title;
-  final String desc;
-  final double value;
-  final double min;
-  final double max;
-  final int divisions;
-  final String display;
-  final ValueChanged<double> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 13, 16, 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 19, color: AppTheme.textSecondary),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: AppTheme.body.copyWith(fontSize: 14)),
-                    const SizedBox(height: 3),
-                    Text(
-                      desc,
-                      style: AppTheme.caption.copyWith(
-                        fontSize: 10.5,
-                        height: 1.5,
-                        color: AppTheme.textTertiary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Text(
-                display,
-                style: AppTheme.caption.copyWith(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.accent,
-                ),
-              ),
-            ],
+        ),
+        Builder(
+          builder: (context) => SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              trackHeight: 3,
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+              overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+            ),
+            child: Slider(
+              value: value.clamp(min, max),
+              min: min,
+              max: max,
+              divisions: divisions,
+              onChanged: onChanged,
+            ),
           ),
-          Slider(
-            value: value.clamp(min, max),
-            min: min,
-            max: max,
-            divisions: divisions,
-            onChanged: onChanged,
-          ),
-        ],
-      ),
-    );
-  }
+        ),
+      ],
+    ),
+  );
 }

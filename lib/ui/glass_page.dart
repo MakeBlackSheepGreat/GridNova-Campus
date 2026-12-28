@@ -1,14 +1,7 @@
 /// 玻璃质感设置二级页。
 ///
-/// ## 为什么单独一页
-///
-/// 玻璃效果是**外观**——它决定界面看起来什么样，不是「点一下会发生什么」。
-/// 之前放在「设置 → 外观 → 手势与动效」里，找的时候先要猜它归哪类，
-/// 猜错就得点进去再退出来。
-///
-/// 但直接塞进「外观」一级卡片也不合适：一张卡里三项设置（开关 +
-/// 两根滑杆）加一块实时预览，会把主设置页撑得很长。所以做成二级页，
-/// 和「主题」并列——两者都在决定视觉，都值得独立空间。
+/// 行项统一走 [SettingsTile]，预览块收进 [ThemePageCard]，与其余二级页
+/// 保持同一套卡片与间距。顶栏「恢复默认」回到 [AppSettings] 出厂值。
 library;
 
 import 'package:flutter/material.dart';
@@ -17,6 +10,8 @@ import 'package:provider/provider.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
 import 'widgets/glass.dart';
+import 'widgets/settings_kit.dart';
+import 'widgets/theme_page_kit.dart';
 
 part 'glass_page_widgets.dart';
 
@@ -30,17 +25,29 @@ Future<void> showGlassPage(BuildContext context) {
 class GlassPage extends StatelessWidget {
   const GlassPage({super.key});
 
+  /// 恢复 [AppSettings] 中的出厂玻璃参数。
+  Future<void> _restoreDefaults(BuildContext context, AppState state) async {
+    await state.updateInteraction(
+      glassEffect: false,
+      glassBlur: 20.0,
+      glassOpacity: 0.78,
+    );
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('已恢复玻璃默认值')));
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        title: const Text('玻璃质感'),
-        titleTextStyle: AppTheme.titleLarge.copyWith(fontSize: 19),
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-      ),
+    return ThemePageScaffold(
+      title: '玻璃质感',
+      actions: [
+        TextButton(
+          onPressed: () => _restoreDefaults(context, context.read<AppState>()),
+          child: const Text('恢复默认'),
+        ),
+      ],
       body: const _GlassBody(),
     );
   }
@@ -53,106 +60,97 @@ class _GlassBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+    return ThemePageListView(
       children: [
         Padding(
-          padding: const EdgeInsets.only(left: 2, bottom: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
           child: Text(
             '底栏与弹窗使用的毛玻璃材质。边缘高光模拟玻璃厚度，'
             '桌面端自动降级为半透明。',
             style: AppTheme.caption.copyWith(
-              fontSize: 11,
-              height: 1.65,
-              color: AppTheme.textTertiary,
+              fontSize: 12.5,
+              height: 1.45,
+              color: AppTheme.textSecondary.withValues(alpha: 0.78),
             ),
           ),
         ),
 
         // 实时预览
         if (state.glassEffect) ...[
+          const ThemePageSectionLabel('预览'),
           const _GlassPreview(),
-          const SizedBox(height: 14),
         ],
 
-        _Card(
+        const ThemePageSectionLabel('材质'),
+        ThemePageCard(
           children: [
-            _Switch(
+            SettingsTile(
               icon: Icons.blur_on_rounded,
               title: '液态玻璃',
-              desc: '底栏与弹窗使用毛玻璃背景',
-              value: state.glassEffect,
-              onChanged: (v) => state.updateInteraction(glassEffect: v),
+              subtitle: '底栏与弹窗使用毛玻璃背景',
+              trailing: Switch(
+                value: state.glassEffect,
+                onChanged: (v) => state.updateInteraction(glassEffect: v),
+              ),
             ),
             if (state.glassEffect) ...[
-              const _Divider(),
-              _Slider(
+              const SettingsDivider(),
+              _sliderRow(
                 icon: Icons.blur_linear_rounded,
                 title: '模糊强度',
-                desc: '数值越大越朦胧',
+                subtitle: '数值越大越朦胧',
+                display: state.glassBlur.toStringAsFixed(0),
                 value: state.glassBlur,
                 min: 4,
                 max: 40,
                 divisions: 18,
-                display: state.glassBlur.toStringAsFixed(0),
                 onChanged: (v) => state.updateInteraction(glassBlur: v),
               ),
-              const _Divider(),
-              _Slider(
+              const SettingsDivider(),
+              _sliderRow(
                 icon: Icons.opacity_rounded,
                 title: '不透明度',
-                desc: '越低越透，能看见更多背景',
+                subtitle: '越低越透，能看见更多背景',
+                display: '${(state.glassOpacity * 100).toStringAsFixed(0)}%',
                 value: state.glassOpacity,
                 min: 0.3,
                 max: 1.0,
                 divisions: 14,
-                display: '${(state.glassOpacity * 100).toStringAsFixed(0)}%',
                 onChanged: (v) => state.updateInteraction(glassOpacity: v),
               ),
             ],
           ],
         ),
 
-        const SizedBox(height: 20),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceContainer,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppTheme.outline),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                Icons.info_outline_rounded,
-                size: 15,
-                color: AppTheme.textTertiary,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  '玻璃效果依赖设备的实时模糊能力，低端机上可能掉帧；'
-                  '桌面端默认降级为半透明，不启用实时模糊。',
-                  style: AppTheme.caption.copyWith(
-                    fontSize: 11,
-                    height: 1.6,
-                    color: AppTheme.textTertiary,
+        const SizedBox(height: 12),
+        ThemePageCard(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.info_outline_rounded,
+                  size: 16,
+                  color: AppTheme.textSecondary,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    '玻璃效果依赖设备的实时模糊能力，低端机上可能掉帧；'
+                    '桌面端默认降级为半透明，不启用实时模糊。',
+                    style: AppTheme.caption.copyWith(
+                      fontSize: 12.5,
+                      height: 1.45,
+                      color: AppTheme.textSecondary.withValues(alpha: 0.78),
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ),
       ],
     );
   }
 }
-
-/// 玻璃效果预览。
-///
-/// 背景用**柔和光斑 + 网格**，不是硬边圆点：
-///
-///   * 硬边圆点看不出模糊强度——边缘本来就是硬的，调 0 和调 40 几乎一样；
-///   * 网格线在模糊后会从清晰变发虚，这才是判断模糊强弱的标尺；
-///   * 上一版四个半径 16~24px 的实心圆挤在一起，右上和右下糊成一团。

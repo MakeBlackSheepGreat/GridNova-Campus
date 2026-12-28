@@ -4,7 +4,8 @@
 /// 攒到十几条之后想删某一条，得先在课表上找到它——跨周的日程要么翻页
 /// 找，要么根本想不起来加在哪天。
 ///
-/// 这个页面按日期分组全部列出来，支持点改、滑删。
+/// 这个页面按日期分组全部列出来，支持点改、滑删。同一分组共用一张 24 圆角
+/// 卡片，行项统一走 [SettingsTile]。
 library;
 
 import 'package:flutter/material.dart';
@@ -15,6 +16,8 @@ import 'breakpoints.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
 import 'widgets/event_editor.dart';
+import 'widgets/settings_kit.dart';
+import 'widgets/theme_page_kit.dart';
 
 Future<void> showEventListPage(BuildContext context) {
   return Navigator.of(
@@ -27,23 +30,16 @@ class EventListPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        title: const Text('日程'),
-        titleTextStyle: AppTheme.titleLarge.copyWith(fontSize: 19),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        actions: [
-          IconButton(
-            tooltip: '新建日程',
-            icon: const Icon(Icons.add_rounded),
-            onPressed: () => showEventEditor(context),
-          ),
-          const SizedBox(width: 4),
-        ],
-      ),
+    return ThemePageScaffold(
+      title: '日程',
+      actions: [
+        IconButton(
+          tooltip: '新建日程',
+          icon: const Icon(Icons.add_rounded),
+          onPressed: () => showEventEditor(context),
+        ),
+        const SizedBox(width: 4),
+      ],
       body: const _EventListBody(),
     );
   }
@@ -59,31 +55,44 @@ class _EventListBody extends StatelessWidget {
       ..sort((a, b) => a.startAt.compareTo(b.startAt));
 
     if (events.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.event_note_outlined,
-                size: 44,
-                color: AppTheme.textTertiary,
-              ),
-              const SizedBox(height: 14),
-              Text('还没有日程', style: AppTheme.title.copyWith(fontSize: 15)),
-              const SizedBox(height: 6),
-              Text(
-                '右上角 + 新建，或者在课表空白处点「+」',
-                textAlign: TextAlign.center,
-                style: AppTheme.caption.copyWith(
-                  fontSize: 11.5,
-                  height: 1.6,
-                  color: AppTheme.textTertiary,
+      return ContentClamp(
+        padding: EdgeInsets.zero,
+        maxWidth: 760,
+        child: ThemePageListView(
+          children: [
+            ThemePageCard(
+              padding: const EdgeInsets.all(24),
+              children: [
+                Column(
+                  children: [
+                    Icon(
+                      Icons.event_note_outlined,
+                      size: 40,
+                      color: AppTheme.textTertiary,
+                    ),
+                    const SizedBox(height: 14),
+                    Text('还没有日程', style: AppTheme.title.copyWith(fontSize: 16)),
+                    const SizedBox(height: 8),
+                    Text(
+                      '右上角 + 新建，或者在课表空白处点「+」',
+                      textAlign: TextAlign.center,
+                      style: AppTheme.caption.copyWith(
+                        fontSize: 12.5,
+                        height: 1.45,
+                        color: AppTheme.textSecondary.withValues(alpha: 0.78),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton.icon(
+                      onPressed: () => showEventEditor(context),
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: const Text('新建日程'),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ),
       );
     }
@@ -97,40 +106,25 @@ class _EventListBody extends StatelessWidget {
     final keys = groups.keys.toList()..sort();
 
     return ContentClamp(
+      padding: EdgeInsets.zero,
       maxWidth: 760,
-      child: ListView(
-        padding: EdgeInsets.fromLTRB(
-          Breakpoint.of(context).pagePadding,
-          8,
-          Breakpoint.of(context).pagePadding,
-          32,
-        ),
+      child: ThemePageListView(
         children: [
           for (final k in keys) ...[
-            Padding(
-              padding: const EdgeInsets.only(left: 4, top: 6, bottom: 8),
-              child: Row(
-                children: [
-                  Text(
-                    _dayLabel(groups[k]!.first.startAt),
-                    style: AppTheme.caption.copyWith(
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.3,
-                      color: AppTheme.textTertiary,
-                    ),
+            ThemePageSectionLabel(_dayLabel(groups[k]!.first.startAt)),
+            ThemePageCard(
+              children: [
+                for (var i = 0; i < groups[k]!.length; i++) ...[
+                  if (i > 0) const SettingsDivider(),
+                  _EventRow(
+                    event: groups[k]![i],
+                    onCompletedChanged: (value) => context
+                        .read<AppState>()
+                        .setCalendarEventCompleted(groups[k]![i].id, value),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(child: Divider(color: AppTheme.outline, height: 1)),
                 ],
-              ),
+              ],
             ),
-            for (final e in groups[k]!)
-              _EventRow(
-                event: e,
-                onCompletedChanged: (value) => context
-                    .read<AppState>()
-                    .setCalendarEventCompleted(e.id, value),
-              ),
             const SizedBox(height: 8),
           ],
         ],
@@ -184,135 +178,72 @@ class _EventRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = AppTheme.accent;
-    final cs = Theme.of(context).colorScheme;
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 7),
-      child: Dismissible(
-        key: ValueKey(event.id),
-        direction: DismissDirection.endToStart,
-        background: Container(
-          alignment: Alignment.centerRight,
-          padding: const EdgeInsets.only(right: 18),
-          decoration: BoxDecoration(
-            color: AppTheme.danger.withValues(alpha: 0.14),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Icon(
-            Icons.delete_outline_rounded,
-            size: 20,
-            color: AppTheme.danger,
-          ),
+    return Dismissible(
+      key: ValueKey(event.id),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 18),
+        color: AppTheme.danger.withValues(alpha: 0.14),
+        child: Icon(
+          Icons.delete_outline_rounded,
+          size: 20,
+          color: AppTheme.danger,
         ),
-        confirmDismiss: (_) async {
-          return await showDialog<bool>(
-                context: context,
-                builder: (ctx) => AlertDialog(
-                  title: Text(
-                    '删除日程',
-                    style: AppTheme.title.copyWith(fontSize: 16),
-                  ),
-                  content: Text(
-                    '「${event.title}」会被删掉，不可恢复。',
-                    style: AppTheme.body.copyWith(fontSize: 13),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(ctx, false),
-                      child: const Text('取消'),
-                    ),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppTheme.danger,
-                      ),
-                      onPressed: () => Navigator.pop(ctx, true),
-                      child: const Text('删除'),
-                    ),
-                  ],
+      ),
+      confirmDismiss: (_) async {
+        return await showDialog<bool>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: Text(
+                  '删除日程',
+                  style: AppTheme.title.copyWith(fontSize: 16),
                 ),
-              ) ??
-              false;
-        },
-        onDismissed: (_) {
-          context.read<AppState>().removeCalendarEvent(event.id);
-        },
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () => showEventEditor(context, existing: event),
-            borderRadius: BorderRadius.circular(12),
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(13, 11, 11, 11),
-              decoration: BoxDecoration(
-                color: cs.surfaceContainer,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppTheme.outline),
-              ),
-              child: Row(
-                children: [
-                  // 左侧色条：一眼区分于课程
-                  Container(
-                    width: 3,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: accent,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
+                content: Text(
+                  '「${event.title}」会被删掉，不可恢复。',
+                  style: AppTheme.body.copyWith(fontSize: 13),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: const Text('取消'),
                   ),
-                  const SizedBox(width: 11),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          event.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTheme.body.copyWith(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          _metaLine,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTheme.caption.copyWith(
-                            fontSize: 10.5,
-                            color: AppTheme.textTertiary,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ],
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppTheme.danger,
                     ),
-                  ),
-                  if (event.relatedExamId != null)
-                    IconButton(
-                      tooltip: event.completed ? '标记未完成' : '标记完成',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => onCompletedChanged(!event.completed),
-                      icon: Icon(
-                        event.completed
-                            ? Icons.check_circle
-                            : Icons.circle_outlined,
-                        color: event.completed
-                            ? AppTheme.success
-                            : AppTheme.textTertiary,
-                        size: 19,
-                      ),
-                    ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 17,
-                    color: AppTheme.textTertiary,
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: const Text('删除'),
                   ),
                 ],
               ),
-            ),
-          ),
-        ),
+            ) ??
+            false;
+      },
+      onDismissed: (_) {
+        context.read<AppState>().removeCalendarEvent(event.id);
+      },
+      child: SettingsTile(
+        icon: event.relatedExamId != null
+            ? Icons.assignment_outlined
+            : Icons.event_note_outlined,
+        title: event.title,
+        subtitle: _metaLine,
+        onTap: () => showEventEditor(context, existing: event),
+        trailing: event.relatedExamId == null
+            ? null
+            : IconButton(
+                tooltip: event.completed ? '标记未完成' : '标记完成',
+                visualDensity: VisualDensity.compact,
+                onPressed: () => onCompletedChanged(!event.completed),
+                icon: Icon(
+                  event.completed ? Icons.check_circle : Icons.circle_outlined,
+                  color: event.completed
+                      ? AppTheme.success
+                      : AppTheme.textTertiary,
+                  size: 20,
+                ),
+              ),
       ),
     );
   }

@@ -1,4 +1,7 @@
 /// 设置页：学期锚点、显示偏好、安全与备份。
+///
+/// 卡片与行项一律用 settings_kit（底层是 theme_page_kit 的 24 圆角卡片、
+/// 分组标题与 68 缩进分隔线），本页不再自带 _Card/_Divider/_Tile 副本。
 library;
 
 import 'package:flutter/material.dart';
@@ -12,14 +15,10 @@ import 'data_management_page.dart';
 import 'agent_workbench_page.dart';
 import 'plugin_manager_page.dart';
 import 'plugin_store_page.dart';
-import 'theme.dart';
-import 'widgets/glass.dart';
 import 'widgets/installed_plugin_entries.dart';
 import 'widgets/plugin_slots.dart';
-import 'widgets/settings_kit.dart' show SettingsIconBadge;
-import 'widgets/empty_state.dart';
-
-part 'settings_widgets.dart';
+import 'widgets/settings_kit.dart';
+import 'widgets/theme_page_kit.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -29,18 +28,18 @@ class SettingsPage extends StatelessWidget {
     context.select((AppState s) => (s.settings, s.profile, s.openCount));
     return ListView(
       // 顶部要避开悬浮的玻璃顶栏（extendBodyBehindAppBar 让 body 从
-      // 屏幕最顶上开始），底部要避开浮动底栏。
+      // 屏幕最顶上开始），底部要避开浮动底栏；左右边距与二级页同为 16。
       padding: EdgeInsets.fromLTRB(
-        Breakpoint.of(context).pagePadding,
-        topBarInset(context) + 2,
-        Breakpoint.of(context).pagePadding,
+        kPagePadding,
+        topBarInset(context) + kPageListPadding.top,
+        kPagePadding,
         bottomNavPadding(context),
       ),
       children: [
-        const SectionLabel('插件'),
-        _Card(
+        const ThemePageSectionLabel('插件'),
+        SettingsCard(
           children: [
-            _Tile(
+            SettingsTile(
               icon: Icons.storefront_outlined,
               title: '插件商店',
               subtitle: '浏览可选第三方插件 · 功能、权限与隐私声明',
@@ -50,8 +49,8 @@ class SettingsPage extends StatelessWidget {
                 ),
               ),
             ),
-            _Divider(),
-            _Tile(
+            const SettingsDivider(),
+            SettingsTile(
               icon: Icons.extension_outlined,
               title: '插件管理',
               subtitle: '查看并启停已接入的内置模块与设置入口',
@@ -66,10 +65,10 @@ class SettingsPage extends StatelessWidget {
 
         const InstalledPluginEntries(),
 
-        const SectionLabel('AI 助手'),
-        _Card(
+        const ThemePageSectionLabel('AI 助手'),
+        SettingsCard(
           children: [
-            _Tile(
+            SettingsTile(
               icon: Icons.auto_awesome_outlined,
               title: 'AI 助手（实验）',
               subtitle: 'BYOK 模型 · 受控校园动作与声明式插件创作',
@@ -94,23 +93,22 @@ class SettingsPage extends StatelessWidget {
         // 开关得先猜它归哪类。
         //
         // 现在按性质拆开：外观只管视觉，交互/通知/AI 各归各位。
-        //
-        // 分组名下面的所有条目共用一个卡片（用分隔线切开）。之前「全局字号」
-        // 和「手势与触感」是两张卡片、中间没有间距，贴成一条缝。
-        const SectionLabel('外观与交互'),
-        _Card(children: [const PluginSettingsEntries(section: 'appearance')]),
+        const ThemePageSectionLabel('外观与交互'),
+        SettingsCard(
+          children: [const PluginSettingsEntries(section: 'appearance')],
+        ),
 
         // ── 学习组织：提醒入口由插件贡献 ──
-        const SectionLabel('课表与通知'),
-        _Card(
+        const ThemePageSectionLabel('课表与通知'),
+        SettingsCard(
           children: [const PluginSettingsEntries(section: 'studyOrganizer')],
         ),
 
         // 安全与备份收拢到独立二级页，设置首页只保留单一入口。
-        const SectionLabel('数据管理'),
-        _Card(
+        const ThemePageSectionLabel('数据管理'),
+        SettingsCard(
           children: [
-            _Tile(
+            SettingsTile(
               icon: Icons.folder_copy_outlined,
               title: '数据与备份',
               subtitle: '课表导入导出 · 数据密钥 · 备份恢复 · 加密迁移 · 销毁数据',
@@ -128,10 +126,10 @@ class SettingsPage extends StatelessWidget {
         const PluginSettingsSections(),
 
         // 关于聚合到二级页，设置页只保留一个入口，避免长列表占满页面。
-        const SectionLabel('关于'),
-        _Card(
+        const ThemePageSectionLabel('关于'),
+        SettingsCard(
           children: [
-            _Tile(
+            SettingsTile(
               icon: Icons.info_outline_rounded,
               title: '格新校园',
               subtitle: '关于、版本、更新、开源许可与作者 · ${AppVersion.display}',

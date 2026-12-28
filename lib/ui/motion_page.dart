@@ -1,20 +1,7 @@
 /// 动效设置二级页。
 ///
-/// ## 为什么动效归外观
-///
-/// 判断标准只有一条：**关掉它，功能还在不在？**
-///
-/// | 设置项 | 关掉之后 | 归类 |
-/// |---|---|---|
-/// | 动画速度 | 还能点，只是切换快慢变了 | 外观 |
-/// | 页面转场 | 还能跳转，只是没有过渡动画 | 外观 |
-/// | 边界回弹 | 还能滑，只是滑到头不弹 | 外观 |
-/// | 预测性返回 | 还能返回，只是没有跟手预览 | 外观 |
-/// | 长按菜单 | 长按**没反应了** | 交互 |
-/// | 下拉刷新 | 下拉**不同步了** | 交互 |
-///
-/// 左边那半是「看起来什么样」，右边那半是「做了这个动作会发生什么」。
-/// 动效属于前者——这也是用户反馈「动效不也是外显的效果吗」的依据。
+/// 行项统一走 [SettingsTile]，滑块行复用同一套行结构，避免各页再各自
+/// 手写字号与图标间距。顶栏「恢复默认」回到 [AppSettings] 的出厂值。
 library;
 
 import 'package:flutter/material.dart';
@@ -22,6 +9,8 @@ import 'package:provider/provider.dart';
 
 import 'state/app_state.dart';
 import 'theme.dart';
+import 'widgets/settings_kit.dart';
+import 'widgets/theme_page_kit.dart';
 
 part 'motion_page_widgets.dart';
 
@@ -35,17 +24,30 @@ Future<void> showMotionPage(BuildContext context) {
 class MotionPage extends StatelessWidget {
   const MotionPage({super.key});
 
+  /// 恢复 [AppSettings] 中的出厂动效参数。
+  Future<void> _restoreDefaults(BuildContext context, AppState state) async {
+    await state.updateInteraction(
+      animationSpeed: 1.0,
+      pageTransition: 'slide',
+      bounceEffect: true,
+    );
+    await state.setPredictiveBack(true);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('已恢复动效默认值')));
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        title: const Text('动效'),
-        titleTextStyle: AppTheme.titleLarge.copyWith(fontSize: 19),
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-      ),
+    return ThemePageScaffold(
+      title: '动效',
+      actions: [
+        TextButton(
+          onPressed: () => _restoreDefaults(context, context.read<AppState>()),
+          child: const Text('恢复默认'),
+        ),
+      ],
       body: const _MotionBody(),
     );
   }
@@ -54,118 +56,143 @@ class MotionPage extends StatelessWidget {
 class _MotionBody extends StatelessWidget {
   const _MotionBody();
 
+  static const List<({String key, String label})> _transitionOptions = [
+    (key: 'slide', label: '滑动'),
+    (key: 'fade', label: '淡入'),
+    (key: 'scale', label: '缩放'),
+    (key: 'none', label: '无'),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final upd = s.updateInteraction;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+    return ThemePageListView(
       children: [
         Padding(
-          padding: const EdgeInsets.only(left: 2, bottom: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
           child: Text(
             '界面的运动方式。这些开关不影响功能是否可用，只影响看起来的节奏与手感。',
             style: AppTheme.caption.copyWith(
-              fontSize: 11,
-              height: 1.65,
-              color: AppTheme.textTertiary,
+              fontSize: 12.5,
+              height: 1.45,
+              color: AppTheme.textSecondary.withValues(alpha: 0.78),
             ),
           ),
         ),
 
         // ── 节奏 ──
-        const _Label('节奏'),
-        _Card(
+        const ThemePageSectionLabel('节奏'),
+        ThemePageCard(
           children: [
-            _Slider(
+            _sliderRow(
               icon: Icons.timer_outlined,
               title: '动画速度',
-              desc: '100% 为标准，调低更快',
+              subtitle: '100% 为标准，调低更快',
+              display: '${(s.animationSpeed * 100).toStringAsFixed(0)}%',
               value: s.animationSpeed,
               min: 0.5,
               max: 2.0,
               divisions: 15,
-              display: '${(s.animationSpeed * 100).toStringAsFixed(0)}%',
               onChanged: (v) => upd(animationSpeed: v),
             ),
-            const _Divider(),
-            _Segmented(
-              icon: Icons.animation_rounded,
-              title: '页面转场',
-              value: s.pageTransition,
-              options: const [
-                (key: 'slide', label: '滑动'),
-                (key: 'fade', label: '淡入'),
-                (key: 'scale', label: '缩放'),
-                (key: 'none', label: '无'),
-              ],
-              onSelect: (v) => upd(pageTransition: v),
+            const SettingsDivider(),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SettingsTile(
+                    icon: Icons.animation_rounded,
+                    title: '页面转场',
+                    subtitle: '切换页面时的过渡动画',
+                    padding: EdgeInsets.zero,
+                  ),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final option in _transitionOptions)
+                          ChoiceChip(
+                            label: Text(
+                              option.label,
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            selected: s.pageTransition == option.key,
+                            onSelected: (_) => upd(pageTransition: option.key),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
 
         // ── 反馈 ──
-        const SizedBox(height: 20),
-        const _Label('反馈'),
-        _Card(
+        const ThemePageSectionLabel('反馈'),
+        ThemePageCard(
           children: [
-            _Switch(
+            SettingsTile(
               icon: Icons.ads_click_rounded,
               title: '边界回弹',
-              desc:
+              subtitle:
                   '滑到头时轻微回弹，提示已经到底。'
                   '关掉后仍能正常滑动，只是没有回弹动画。',
-              value: s.bounceEffect,
-              onChanged: (v) => upd(bounceEffect: v),
+              trailing: Switch(
+                value: s.bounceEffect,
+                onChanged: (v) => upd(bounceEffect: v),
+              ),
             ),
-            const _Divider(),
-            _Switch(
+            const SettingsDivider(),
+            SettingsTile(
               icon: Icons.swipe_right_alt_rounded,
               title: '预测性返回',
-              desc:
+              subtitle:
                   '返回时显示跟手的预览动画（Android 13+）。'
                   '关掉后返回照常可用；个别机型上与侧滑冲突时可以关掉。',
-              value: s.predictiveBack,
-              onChanged: (v) => s.setPredictiveBack(v),
+              trailing: Switch(
+                value: s.predictiveBack,
+                onChanged: (v) => s.setPredictiveBack(v),
+              ),
             ),
           ],
         ),
 
-        const SizedBox(height: 20),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceContainer,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppTheme.outline),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                Icons.info_outline_rounded,
-                size: 15,
-                color: AppTheme.textTertiary,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  '动画速度调到 50% 以下时，部分机型的过场会显得生硬；'
-                  '如果开启「无障碍 → 移除动画」，系统设置会覆盖这里的值。',
-                  style: AppTheme.caption.copyWith(
-                    fontSize: 11,
-                    height: 1.6,
-                    color: AppTheme.textTertiary,
+        const SizedBox(height: 12),
+        ThemePageCard(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.info_outline_rounded,
+                  size: 16,
+                  color: AppTheme.textSecondary,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    '动画速度调到 50% 以下时，部分机型的过场会显得生硬；'
+                    '如果开启「无障碍 → 移除动画」，系统设置会覆盖这里的值。',
+                    style: AppTheme.caption.copyWith(
+                      fontSize: 12.5,
+                      height: 1.45,
+                      color: AppTheme.textSecondary.withValues(alpha: 0.78),
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ),
       ],
     );
   }
 }
-
-// ── 复用组件（各设置页私有是既有约定）───────────────

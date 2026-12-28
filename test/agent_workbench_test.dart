@@ -11,7 +11,38 @@ import 'package:gridnova_campus/plugins/agent/agent_key_vault.dart';
 import 'package:gridnova_campus/plugins/agent/agent_provider_settings.dart';
 import 'package:gridnova_campus/plugins/agent/agent_security.dart';
 import 'package:gridnova_campus/plugins/agent/agent_types.dart';
+import 'package:gridnova_campus/plugins/agent/deepseek_account_auth.dart';
 import 'package:gridnova_campus/ui/agent_workbench_page.dart';
+
+class _FakeDeepSeekAccountClient extends DeepSeekAccountClient {
+  _FakeDeepSeekAccountClient(DeepSeekAccountStore store) : super(store: store);
+
+  @override
+  Future<DeepSeekAccountSignInAttempt> startSignIn() async {
+    return DeepSeekAccountSignInAttempt(
+      authorizeUrl: Uri.parse(
+        '$deepSeekPlatformOrigin/dsh/authorize?authorize_id=test-id',
+      ),
+      future: Future.value(
+        const DeepSeekAccountSession(
+          token: 'dsh_test_token',
+          issuer: deepSeekPlatformOrigin,
+          name: '测试账号',
+        ),
+      ),
+      cancel: () async {},
+    );
+  }
+
+  @override
+  Future<DeepSeekAccountProfile?> fetchProfile(String token) async =>
+      const DeepSeekAccountProfile(id: 'user-1', name: '测试账号');
+
+  @override
+  Future<void> signOut() async {
+    await store.delete();
+  }
+}
 
 class _LocalFakeState extends AppState {
   _LocalFakeState()
@@ -49,6 +80,19 @@ class _FakeModel implements AgentModelClient {
   }
 }
 
+Future<void> _reveal(
+  WidgetTester tester,
+  Finder finder, {
+  double delta = 240,
+}) async {
+  await tester.scrollUntilVisible(
+    finder,
+    delta,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('原生 Agent 工作台可 BYOK 注入模型并展示受控运行结果', (tester) async {
     final client = _FakeModel();
@@ -71,11 +115,9 @@ void main() {
     final prompt = find.byWidgetPredicate(
       (w) => w is TextField && w.decoration?.labelText == '告诉 Agent 要处理的事情',
     );
-    await tester.drag(find.byType(ListView), const Offset(0, -500));
-    await tester.pumpAndSettle();
+    await _reveal(tester, prompt);
     await tester.enterText(prompt, '明天下午三点添加一个交实验报告的日程');
-    await tester.drag(find.byType(ListView), const Offset(0, -500));
-    await tester.pumpAndSettle();
+    await _reveal(tester, find.text('交给 Agent 处理'));
     await tester.tap(find.text('交给 Agent 处理'));
     await tester.pumpAndSettle();
     expect(client.requests, hasLength(1));
@@ -87,8 +129,7 @@ void main() {
       client.requests.single.messages.whereType<AgentUserMessage>().single.text,
       contains('交实验报告'),
     );
-    await tester.drag(find.byType(ListView), const Offset(0, -500));
-    await tester.pumpAndSettle();
+    await _reveal(tester, find.textContaining('已记录：明天下午三点交实验报告'));
     expect(find.textContaining('已记录：明天下午三点交实验报告'), findsOneWidget);
     expect(find.textContaining('工具调用 0 次'), findsOneWidget);
   });
@@ -108,8 +149,12 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('当前选中课程：高等数学'), findsOneWidget);
-    await tester.drag(find.byType(ListView), const Offset(0, -500));
-    await tester.pumpAndSettle();
+    await _reveal(
+      tester,
+      find.byWidgetPredicate(
+        (w) => w is TextField && w.decoration?.labelText == '告诉 Agent 要处理的事情',
+      ),
+    );
     final prompt = tester.widget<TextField>(
       find.byWidgetPredicate(
         (w) => w is TextField && w.decoration?.labelText == '告诉 Agent 要处理的事情',
@@ -153,11 +198,9 @@ void main() {
     final prompt = find.byWidgetPredicate(
       (w) => w is TextField && w.decoration?.labelText == '告诉 Agent 要处理的事情',
     );
-    await tester.drag(find.byType(ListView), const Offset(0, -400));
-    await tester.pumpAndSettle();
+    await _reveal(tester, prompt);
     await tester.enterText(prompt, '明天下午三点开班会');
-    await tester.drag(find.byType(ListView), const Offset(0, -400));
-    await tester.pumpAndSettle();
+    await _reveal(tester, find.text('交给 Agent 处理'));
     await tester.tap(find.text('交给 Agent 处理'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -166,19 +209,52 @@ void main() {
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
     expect(state.added, isFalse);
-    await tester.drag(find.byType(ListView), const Offset(0, -300));
-    await tester.pumpAndSettle();
+    await _reveal(tester, find.textContaining('已取消，未写入任何数据'));
     expect(find.textContaining('已取消，未写入任何数据'), findsOneWidget);
-    await tester.drag(find.byType(ListView), const Offset(0, 500));
-    await tester.pumpAndSettle();
+    await _reveal(tester, find.text('交给 Agent 处理'), delta: -240);
     await tester.tap(find.text('交给 Agent 处理'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('确认执行'));
     await tester.pumpAndSettle();
     expect(state.added, isTrue);
-    await tester.drag(find.byType(ListView), const Offset(0, -700));
-    await tester.pumpAndSettle();
+    await _reveal(tester, find.textContaining('已加入日历：开班会'));
     expect(find.textContaining('已加入日历：开班会'), findsOneWidget);
+  });
+
+  testWidgets('工作台支持 DeepSeek 官方账号登录与状态展示', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final store = MemoryDeepSeekAccountStore();
+    final accountClient = _FakeDeepSeekAccountClient(store);
+    Uri? opened;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AgentWorkbenchPage(
+          keyVault: MemoryAgentKeyVault(),
+          accountClient: accountClient,
+          accountStore: store,
+          openBrowser: (uri) async {
+            opened = uri;
+            return true;
+          },
+          providerSettingsStore: MemoryAgentProviderSettingsStore(),
+          toolsOverride: AgentToolRegistry.empty,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('OpenAI 兼容'));
+    await tester.tap(find.text('OpenAI 兼容'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('DeepSeek 官方 API').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('使用 DeepSeek 账号登录'));
+    await tester.tap(find.text('使用 DeepSeek 账号登录'));
+    await tester.pumpAndSettle();
+    expect(opened?.path, '/dsh/authorize');
+    expect((await store.read())?.token, 'dsh_test_token');
+    expect(find.textContaining('已登录：测试账号'), findsOneWidget);
+    expect(find.text('退出 DeepSeek 账号'), findsOneWidget);
   });
 }

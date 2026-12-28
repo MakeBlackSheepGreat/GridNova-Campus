@@ -19,6 +19,7 @@ import 'immersive.dart';
 import 'widgets/ambient_background.dart';
 import 'widgets/glass.dart';
 import 'widgets/home_intent.dart';
+import 'widgets/theme_page_kit.dart';
 
 /// 旧版设置页序号（兼容历史调用）；新代码使用 [kSettingsTabId]。
 const int kSettingsTab = 3;
@@ -262,6 +263,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       enabled: state.glassEffect,
       blur: state.glassBlur,
       opacity: state.glassOpacity,
+      // 圆角与卡片、弹窗统一到主题页的 24：之前这里没传，玻璃侧栏是直角，
+      // 和同屏的 24 圆角卡片并排看着像两个体系。
+      borderRadius: BorderRadius.circular(kCardRadius),
       child: NavigationRail(
         selectedIndex: activeIndex,
         onDestinationSelected: _goToTab,
@@ -272,7 +276,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         backgroundColor: state.glassEffect ? Colors.transparent : null,
         leading: bp.railExtended
             ? Padding(
-                padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+                // 上下等距：之前 20/8 让侧栏标题看起来偏上。
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
                 child: Text(
                   '格新校园',
                   style: AppTheme.title.copyWith(fontSize: 16),
@@ -381,13 +389,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ),
             child: DecoratedBox(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(26),
+                borderRadius: BorderRadius.circular(kCardRadius),
                 // 投影要够重才有「浮起来」的感觉。
                 // 之前 alpha 0.10 / blur 20 在浅色背景上几乎看不出，
                 // 配合圆角一起被用户形容成「完全看不出来」。
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.16),
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.shadow.withValues(alpha: 0.16),
                     blurRadius: 24,
                     offset: const Offset(0, 8),
                   ),
@@ -397,24 +407,49 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 enabled: state.glassEffect,
                 blur: state.glassBlur,
                 opacity: state.glassOpacity,
-                borderRadius: BorderRadius.circular(26),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(26),
-                  child: SizedBox(
-                    height: 66,
-                    child: Row(
-                      children: [
-                        // 导航完全由 NavTabContribution 决定；AI 助手与其他
-                        // 原生/第三方页面一样是普通入口，不再有悬浮球特例。
-                        for (var i = 0; i < tabs.length; i++)
-                          Expanded(child: _navItem(i, tabs, activeIndex)),
-                      ],
-                    ),
+                borderRadius: BorderRadius.circular(kCardRadius),
+                // 不再套第二层 ClipRRect：GlassContainer 已经按同一个
+                // 圆角裁剪，双层裁剪在圆角处会叠出半像素锯齿。
+                child: SizedBox(
+                  height: 66,
+                  child: Row(
+                    children: [
+                      // 导航完全由 NavTabContribution 决定；AI 助手与其他
+                      // 原生/第三方页面一样是普通入口，不再有悬浮球特例。
+                      for (var i = 0; i < tabs.length; i++)
+                        Expanded(child: _navItem(i, tabs, activeIndex)),
+                    ],
                   ),
                 ),
               ),
             ),
           );
+
+    // 页面骨架：内容 + 浮动底栏叠在一起，底色由外面按玻璃开关选择。
+    final shell = Stack(
+      children: [
+        content,
+        if (navBar != null)
+          // 沉浸模式下底栏向下滑出屏幕。
+          //
+          // AnimatedSlide 而不是直接移除：滑出有过渡，用户能看出
+          // 是「隐藏」而不是「消失」。
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: IgnorePointer(
+              ignoring: state.immersive,
+              child: AnimatedSlide(
+                duration: scaleDuration(const Duration(milliseconds: 200)),
+                curve: Curves.easeOutCubic,
+                offset: state.immersive ? const Offset(0, 1.4) : Offset.zero,
+                child: navBar,
+              ),
+            ),
+          ),
+      ],
+    );
 
     return HomePageIntent(
       goToTab: _goToTab,
@@ -442,36 +477,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     Text(activeTab.label),
               )
             : null,
-        body: AmbientBackground(
-          child: Stack(
-            children: [
-              content,
-              if (navBar != null)
-                // 沉浸模式下底栏向下滑出屏幕。
-                //
-                // AnimatedSlide 而不是直接移除：滑出有过渡，用户能看出
-                // 是「隐藏」而不是「消失」。
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: IgnorePointer(
-                    ignoring: state.immersive,
-                    child: AnimatedSlide(
-                      duration: scaleDuration(
-                        const Duration(milliseconds: 200),
-                      ),
-                      curve: Curves.easeOutCubic,
-                      offset: state.immersive
-                          ? const Offset(0, 1.4)
-                          : Offset.zero,
-                      child: navBar,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
+        body: state.glassEffect
+            // 开玻璃：底色由 AmbientBackground 的色斑提供——玻璃必须
+            // 背后有内容可透，铺一层实渐变会把光斑盖掉，玻璃退化成白板。
+            ? AmbientBackground(child: shell)
+            // 关玻璃：用主题页同款渐变，一级 tab 与二级页底色一致。
+            // 之前这里是纯 scaffoldBackgroundColor，两个层级看着不是一套。
+            : ThemePageBackdrop(child: shell),
       ),
     );
   }
@@ -576,13 +588,25 @@ class _GlassTopBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final appBar = AppBar(
       toolbarHeight: _toolbarHeight,
+      // 与二级页 ThemePageScaffold 对齐：居中、20/w700、onSurface 标题色。
+      // 之前没居中也没约束字重，一级 tab 和二级页的标题看起来是两个体系。
+      centerTitle: true,
       titleSpacing: 18,
       elevation: 0,
       scrolledUnderElevation: 0,
-      // 玻璃模式下 AppBar 自己完全透明，底色和模糊由下面那层画。
-      backgroundColor: state.glassEffect ? Colors.transparent : AppTheme.bg,
+      titleTextStyle: AppTheme.titleLarge.copyWith(
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
+        color: scheme.onSurface,
+      ),
+      // 玻璃模式下 AppBar 自己完全透明，底色和模糊由下面那层画；
+      // 非玻璃模式取主题页渐变的第一个色，和 body 的渐变底连成一片。
+      backgroundColor: state.glassEffect
+          ? Colors.transparent
+          : themePageBackdropColors(context).first,
       surfaceTintColor: Colors.transparent,
       title: title,
       // 同步入口统一收在「设置 → 数据源」，各页标题栏不再放重复按钮。

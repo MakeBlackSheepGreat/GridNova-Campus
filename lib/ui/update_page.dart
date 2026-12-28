@@ -12,7 +12,8 @@ import '../update/update_models.dart';
 import '../update/region_resolver.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
-
+import 'widgets/settings_kit.dart';
+import 'widgets/theme_page_kit.dart';
 part 'update_widgets.dart';
 
 /// 打开「检查更新」页。
@@ -27,17 +28,7 @@ class UpdatePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        title: const Text('检查更新'),
-        titleTextStyle: AppTheme.titleLarge.copyWith(fontSize: 19),
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-      ),
-      body: const _UpdateBody(),
-    );
+    return const ThemePageScaffold(title: '检查更新', body: _UpdateBody());
   }
 }
 
@@ -48,53 +39,77 @@ class _UpdateBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final updates = state.updates;
-    if (updates == null) {
-      return ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
-        children: [
-          _HeroCard(updates: null),
-          const SizedBox(height: 16),
-          Text(
-            '当前运行环境未启用更新服务。请使用正式构建检查新版本。',
-            style: AppTheme.caption.copyWith(fontSize: 12, height: 1.6),
-          ),
-        ],
-      );
-    }
     final settings = state.settings;
     final preference = UpdateSourcePreference.fromStorage(
       settings.updateSource,
     );
+    if (updates == null) {
+      return ThemePageListView(
+        children: [
+          _HeroCard(updates: null, preference: preference),
+          const SizedBox(height: 14),
+          ThemePageCard(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '当前运行环境未启用更新服务。请使用正式构建检查新版本。',
+                    style: AppTheme.caption.copyWith(
+                      fontSize: 12.5,
+                      height: 1.45,
+                      color: AppTheme.textSecondary.withValues(alpha: 0.78),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: () => _openSourcePage(context, preference),
+                      icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                      label: const Text('前往发行版页面'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      );
+    }
 
     return ListenableBuilder(
       listenable: updates,
       builder: (context, _) {
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+        return ThemePageListView(
           children: [
             _HeroCard(updates: updates, preference: preference),
             const SizedBox(height: 14),
             _buildActionArea(context, state, updates, preference),
             if (updates.latestRelease != null && updates.isUpdateAvailable) ...[
-              const SizedBox(height: 20),
-              const _Label('更新内容'),
+              const ThemePageSectionLabel('更新内容'),
               _NotesCard(release: updates.latestRelease!),
             ],
-            const SizedBox(height: 20),
-            const _Label('更新偏好'),
-            _Card(
+            const ThemePageSectionLabel('更新偏好'),
+            ThemePageCard(
               children: [
-                _SwitchRow(
+                SettingsTile(
                   icon: Icons.autorenew_rounded,
                   title: '启动时自动检查更新',
-                  desc: updates.device?.isDebug == true
+                  subtitle: updates.device?.isDebug == true
                       ? '开发构建不会自动联网检查；正式构建在解锁后静默检查一次。'
                       : '解锁后延迟 4 秒检查一次，不阻塞启动与课表同步。',
-                  value: settings.autoCheckUpdates,
-                  onChanged: (value) =>
-                      _savePreference(context, state, autoCheckUpdates: value),
+                  trailing: Switch(
+                    value: settings.autoCheckUpdates,
+                    onChanged: (value) => _savePreference(
+                      context,
+                      state,
+                      autoCheckUpdates: value,
+                    ),
+                  ),
                 ),
-                const _Divider(),
+                const SettingsDivider(),
                 _SourcePicker(
                   value: preference,
                   onSelected: (value) => _selectSource(context, state, value),
@@ -102,11 +117,10 @@ class _UpdateBody extends StatelessWidget {
               ],
             ),
             if (updates.decision != null) ...[
-              const SizedBox(height: 20),
-              const _Label('本次更新源判定'),
+              const ThemePageSectionLabel('本次更新源判定'),
               _DecisionCard(decision: updates.decision!),
             ],
-            const SizedBox(height: 20),
+            const SizedBox(height: 8),
             _NoticeCard(
               text:
                   '更新检查只读取 AtomGit / GitHub 上公开的发行版信息，不会上传课表、账号或使用数据。'
@@ -134,7 +148,12 @@ class _UpdateBody extends StatelessWidget {
           onPressed: () => _check(context, updates, preference),
         );
       case UpdatePhase.checking:
-        return const _BusyButton(label: '正在检查更新…');
+        return const _ActionButton(
+          icon: Icons.hourglass_top_rounded,
+          label: '正在检查更新…',
+          onPressed: null,
+          loading: true,
+        );
       case UpdatePhase.upToDate:
         return Column(
           children: [
@@ -178,7 +197,11 @@ class _UpdateBody extends StatelessWidget {
                 updates.device?.isDebug == true
                     ? '调试构建的包名/签名与正式包不同，请前往发行版页面下载正式安装包。'
                     : '当前平台由系统或商店管理安装，已在浏览器中打开发行版页面。',
-                style: AppTheme.caption.copyWith(fontSize: 11, height: 1.55),
+                style: AppTheme.caption.copyWith(
+                  fontSize: 12.5,
+                  height: 1.45,
+                  color: AppTheme.textSecondary.withValues(alpha: 0.78),
+                ),
                 textAlign: TextAlign.center,
               ),
             ],
@@ -192,7 +215,7 @@ class _UpdateBody extends StatelessWidget {
         final total = updates.totalBytes == null
             ? ''
             : ' / ${_formatBytes(updates.totalBytes!)}';
-        return _Card(
+        return ThemePageCard(
           children: [
             Padding(
               padding: const EdgeInsets.all(16),
@@ -222,7 +245,11 @@ class _UpdateBody extends StatelessWidget {
                   const SizedBox(height: 8),
                   Text(
                     '$amount$total · 下载完成后会校验文件完整性',
-                    style: AppTheme.caption.copyWith(fontSize: 11),
+                    style: AppTheme.caption.copyWith(
+                      fontSize: 12.5,
+                      height: 1.45,
+                      color: AppTheme.textSecondary.withValues(alpha: 0.78),
+                    ),
                   ),
                 ],
               ),
@@ -230,7 +257,12 @@ class _UpdateBody extends StatelessWidget {
           ],
         );
       case UpdatePhase.installing:
-        return const _BusyButton(label: '正在打开系统安装程序…');
+        return const _ActionButton(
+          icon: Icons.hourglass_top_rounded,
+          label: '正在打开系统安装程序…',
+          onPressed: null,
+          loading: true,
+        );
       case UpdatePhase.readyToInstall:
         return Column(
           children: [

@@ -1,318 +1,200 @@
 part of 'notification_page.dart';
 
-// ── 组件 ──────────────────────────────────────────────
-
-class _Label extends StatelessWidget {
-  const _Label(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 10),
-      child: Text(
-        text,
-        style: AppTheme.caption.copyWith(
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.4,
-          color: AppTheme.textTertiary,
-        ),
-      ),
-    );
-  }
-}
-
-class _Card extends StatelessWidget {
-  const _Card({required this.children});
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Theme.of(context).colorScheme.surfaceContainer,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: AppTheme.outline),
-      ),
-      child: Column(children: children),
-    );
-  }
-}
-
-class _Divider extends StatelessWidget {
-  const _Divider();
-
-  @override
-  Widget build(BuildContext context) {
-    return Divider(
-      height: 1,
-      thickness: 0.5,
-      indent: 48,
-      endIndent: 16,
-      color: AppTheme.outline,
-    );
-  }
-}
-
-class _Switch extends StatelessWidget {
-  const _Switch({
-    required this.icon,
-    required this.title,
-    required this.desc,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final IconData icon;
-  final String title;
-  final String desc;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 13, 10, 13),
-      child: Row(
-        children: [
-          Icon(icon, size: 19, color: AppTheme.textSecondary),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: AppTheme.body.copyWith(fontSize: 14)),
-                const SizedBox(height: 3),
-                Text(
-                  desc,
-                  style: AppTheme.caption.copyWith(
-                    fontSize: 10.5,
-                    height: 1.5,
-                    color: AppTheme.textTertiary,
-                  ),
-                ),
-              ],
+/// 统一滑块行：标签、图标与字号全部来自 [SettingsTile]，只在其下补一条滑杆。
+Widget _sliderRow({
+  required IconData icon,
+  required String title,
+  required String subtitle,
+  required String display,
+  required double value,
+  required double min,
+  required double max,
+  required int divisions,
+  required ValueChanged<double> onChanged,
+}) {
+  return Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SettingsTile(
+          icon: icon,
+          title: title,
+          subtitle: subtitle,
+          padding: EdgeInsets.zero,
+          trailing: Text(
+            display,
+            style: AppTheme.caption.copyWith(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.accent,
             ),
           ),
-          const SizedBox(width: 8),
-          Switch(value: value, onChanged: onChanged),
-        ],
-      ),
-    );
-  }
-}
-
-/// 可点击的一行。用于「发送测试通知」这类一次性动作。
-class _Action extends StatelessWidget {
-  const _Action({
-    required this.icon,
-    required this.title,
-    required this.desc,
-    required this.busy,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String desc;
-  final bool busy;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: busy ? null : onTap,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
-        child: Row(
-          children: [
-            Icon(icon, size: 19, color: AppTheme.accent),
-            const SizedBox(width: 13),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: AppTheme.body.copyWith(
-                      fontSize: 14,
-                      color: AppTheme.accent,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    desc,
-                    style: AppTheme.caption.copyWith(
-                      fontSize: 10.5,
-                      height: 1.5,
-                      color: AppTheme.textTertiary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (busy)
-              const SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            else
-              Icon(
-                Icons.chevron_right_rounded,
-                size: 20,
-                color: AppTheme.textTertiary,
-              ),
-          ],
         ),
-      ),
-    );
-  }
+        Builder(
+          builder: (context) => SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              trackHeight: 3,
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+              overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+            ),
+            child: Slider(
+              value: value.clamp(min, max),
+              min: min,
+              max: max,
+              divisions: divisions,
+              onChanged: onChanged,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
-class _Permission extends StatelessWidget {
-  const _Permission({
-    required this.icon,
-    required this.title,
-    required this.desc,
-    required this.granted,
-    required this.onTap,
-  });
+/// 权限行的状态胶囊：已授权 / 去授权。
+class _PermissionBadge extends StatelessWidget {
+  const _PermissionBadge({required this.granted});
 
-  final IconData icon;
-  final String title;
-  final String desc;
   final bool granted;
-  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final ok = AppTheme.success;
-    final warn = AppTheme.warning;
-
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 13, 14, 13),
-        child: Row(
-          children: [
-            Icon(icon, size: 19, color: granted ? ok : warn),
-            const SizedBox(width: 13),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: AppTheme.body.copyWith(fontSize: 14)),
-                  const SizedBox(height: 3),
-                  Text(
-                    desc,
-                    style: AppTheme.caption.copyWith(
-                      fontSize: 10.5,
-                      height: 1.5,
-                      color: AppTheme.textTertiary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-              decoration: BoxDecoration(
-                color: (granted ? ok : warn).withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                granted ? '已授权' : '去授权',
-                style: AppTheme.caption.copyWith(
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w700,
-                  color: granted ? ok : warn,
-                ),
-              ),
-            ),
-          ],
+    final color = granted ? AppTheme.success : AppTheme.warning;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(kCardRadius),
+      ),
+      child: Text(
+        granted ? '已授权' : '去授权',
+        style: AppTheme.caption.copyWith(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: color,
         ),
       ),
     );
   }
 }
 
-class _Slider extends StatelessWidget {
-  const _Slider({
-    required this.icon,
-    required this.title,
-    required this.desc,
-    required this.value,
-    required this.min,
-    required this.max,
-    required this.divisions,
-    required this.display,
-    required this.onChanged,
-  });
+/// 可点击行动行的右侧：忙碌时换成进度圈，否则给一个箭头。
+class _ActionTrailing extends StatelessWidget {
+  const _ActionTrailing({required this.busy});
 
-  final IconData icon;
-  final String title;
-  final String desc;
-  final double value;
-  final double min;
-  final double max;
-  final int divisions;
-  final String display;
-  final ValueChanged<double> onChanged;
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 13, 16, 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    if (busy) {
+      return const SizedBox(
+        width: 16,
+        height: 16,
+        child: CircularProgressIndicator(strokeWidth: 2),
+      );
+    }
+    return Icon(
+      Icons.chevron_right_rounded,
+      size: 24,
+      color: AppTheme.textTertiary,
+    );
+  }
+}
+
+/// 提醒预览：候选排程按渠道筛选，展开后才占高度。
+class _PreviewSection extends StatelessWidget {
+  const _PreviewSection({
+    required this.items,
+    required this.previewType,
+    required this.onTypeChanged,
+  });
+
+  final List<ReminderSpec> items;
+  final String previewType;
+  final ValueChanged<String> onTypeChanged;
+
+  static const List<(String, String)> _types = [
+    ('all', '全部'),
+    ('class', '课程'),
+    ('exam', '考试'),
+    ('event', '日程'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final plan = previewType == 'all'
+        ? items
+        : items.where((item) => item.channel == previewType).toList();
+    final captionStyle = AppTheme.caption.copyWith(
+      fontSize: 12.5,
+      height: 1.45,
+      color: AppTheme.textSecondary.withValues(alpha: 0.78),
+    );
+    return ExpansionTile(
+      title: Text(
+        '提醒预览',
+        style: AppTheme.body.copyWith(
+          fontSize: 16,
+          fontWeight: FontWeight.w500,
+          height: 1.35,
+        ),
+      ),
+      subtitle: Text('候选排程。系统登记数与实际送达状态分开展示', style: captionStyle),
+      childrenPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      expandedCrossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (items.isEmpty)
+          Text('暂无待提醒事项', style: captionStyle)
+        else ...[
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              Icon(icon, size: 19, color: AppTheme.textSecondary),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: AppTheme.body.copyWith(fontSize: 14)),
-                    const SizedBox(height: 3),
-                    Text(
-                      desc,
-                      style: AppTheme.caption.copyWith(
-                        fontSize: 10.5,
-                        color: AppTheme.textTertiary,
-                      ),
-                    ),
-                  ],
+              for (final entry in _types)
+                ChoiceChip(
+                  label: Text(entry.$2, style: const TextStyle(fontSize: 12)),
+                  selected: previewType == entry.$1,
+                  onSelected: (_) => onTypeChanged(entry.$1),
                 ),
-              ),
-              Text(
-                display,
-                style: AppTheme.caption.copyWith(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.accent,
-                ),
-              ),
             ],
           ),
-          Slider(
-            value: value.clamp(min, max),
-            min: min,
-            max: max,
-            divisions: divisions,
-            onChanged: onChanged,
-          ),
+          const SizedBox(height: 10),
+          Text('当前分类 ${plan.length} 条候选提醒', style: captionStyle),
+          if (plan.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('该分类没有待提醒事项', style: captionStyle),
+            ),
+          for (final item in plan)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.title,
+                    style: AppTheme.body.copyWith(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      height: 1.35,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${item.triggerAt.toString().substring(0, 16)}  ${item.body}',
+                    style: captionStyle,
+                  ),
+                ],
+              ),
+            ),
         ],
-      ),
+      ],
     );
   }
 }
 
+/// 免打扰时段：小时步进，与行项同一套图标座与间距。
 class _HourRange extends StatelessWidget {
   const _HourRange({
     required this.start,
@@ -328,18 +210,18 @@ class _HourRange extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final labelStyle = AppTheme.caption.copyWith(fontSize: 12.5, height: 1.45);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
-      child: Row(
+      padding: kTilePadding,
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Icon(Icons.bedtime_outlined, size: 19, color: AppTheme.textSecondary),
-          const SizedBox(width: 13),
-          Text('从', style: AppTheme.caption.copyWith(fontSize: 12)),
-          const SizedBox(width: 6),
+          const SettingsIconBadge(icon: Icons.bedtime_outlined),
+          Text('从', style: labelStyle),
           _HourChip(value: start, onChanged: onStart),
-          const SizedBox(width: 10),
-          Text('到', style: AppTheme.caption.copyWith(fontSize: 12)),
-          const SizedBox(width: 6),
+          Text('到', style: labelStyle),
           _HourChip(value: end, onChanged: onEnd),
         ],
       ),
@@ -358,8 +240,11 @@ class _HourChip extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppTheme.outline),
+        borderRadius: BorderRadius.circular(kCardRadius / 2),
+        border: Border.all(
+          color: AppTheme.outline,
+          strokeAlign: BorderSide.strokeAlignInside,
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -373,7 +258,7 @@ class _HourChip extends StatelessWidget {
           Text(
             '${value.toString().padLeft(2, '0')}:00',
             style: AppTheme.body.copyWith(
-              fontSize: 12,
+              fontSize: 13,
               fontWeight: FontWeight.w600,
             ),
           ),

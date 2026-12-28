@@ -38,13 +38,8 @@ class _AboutDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: AppTheme.surfaceHigh,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: AppTheme.outline),
-      ),
-      titlePadding: const EdgeInsets.fromLTRB(22, 22, 22, 0),
-      contentPadding: const EdgeInsets.fromLTRB(22, 16, 22, 0),
+      titlePadding: const EdgeInsets.fromLTRB(22, 22, 22, 8),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 8),
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -55,7 +50,8 @@ class _AboutDialog extends StatelessWidget {
                 height: 34,
                 decoration: BoxDecoration(
                   color: AppTheme.accent.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(9),
+                  // 34×34 的小块画圆角必然出现锯齿，统一按圆形图标座处理。
+                  shape: BoxShape.circle,
                 ),
                 child: Icon(
                   Icons.grid_view_rounded,
@@ -137,7 +133,7 @@ class _AboutDialog extends StatelessWidget {
           ),
         ),
       ),
-      actionsPadding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
+      actionsPadding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
       actions: [
         FilledButton(
           onPressed: () => Navigator.of(context).pop(),

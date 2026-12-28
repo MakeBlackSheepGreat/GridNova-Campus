@@ -132,7 +132,9 @@ void main() {
     );
   });
 
-  testWidgets('未声明新参数的普通插件默认布局与样式保持不变', (tester) async {
+  testWidgets('未声明新参数时走宿主统一默认（top 10，2026-12-28 全站 UI 对齐批次有意变更）', (
+    tester,
+  ) async {
     final page = _parsePage({
       'type': 'column',
       'children': [
@@ -175,7 +177,8 @@ void main() {
     final scrollView = tester.widget<SingleChildScrollView>(
       find.byType(SingleChildScrollView),
     );
-    expect(scrollView.padding, const EdgeInsets.fromLTRB(16, 8, 16, 94));
+    // 宿主默认内距随主题页对齐：top 8 → 10；bottom 仍按悬浮底栏避让。
+    expect(scrollView.padding, const EdgeInsets.fromLTRB(16, 10, 16, 94));
 
     final score = tester.widget<Text>(find.text('92').first);
     expect(score.style?.fontSize, 20);
@@ -255,7 +258,8 @@ void main() {
     final scrollView = tester.widget<SingleChildScrollView>(
       find.byType(SingleChildScrollView),
     );
-    expect(scrollView.padding, const EdgeInsets.fromLTRB(16, 8, 16, 32));
+    // bottomNav=false 时底部统一按主题页滚动余量兜底到 40，插件声明的 32 不再生效。
+    expect(scrollView.padding, const EdgeInsets.fromLTRB(16, 8, 16, 40));
 
     expect(
       find.ancestor(

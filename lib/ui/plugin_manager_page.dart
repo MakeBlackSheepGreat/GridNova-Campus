@@ -13,6 +13,9 @@ import 'declarative_plugin_run_page.dart';
 import 'external_plugin_page.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
+import 'widgets/plugin_surface_card.dart';
+import 'widgets/settings_kit.dart';
+import 'widgets/theme_page_kit.dart';
 
 class PluginManagerPage extends StatefulWidget {
   const PluginManagerPage({super.key, this.store});
@@ -290,21 +293,19 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
       plugin.requires.every(appPlugins.isEnabled);
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('插件管理'),
-        actions: [
-          ListenableBuilder(
-            listenable: appPlugins,
-            builder: (context, _) => TextButton(
-              onPressed: _busy.isEmpty && appPlugins.flagOverrides.isNotEmpty
-                  ? _resetDefaults
-                  : null,
-              child: const Text('恢复默认'),
-            ),
+    return ThemePageScaffold(
+      title: '插件管理',
+      actions: [
+        ListenableBuilder(
+          listenable: appPlugins,
+          builder: (context, _) => TextButton(
+            onPressed: _busy.isEmpty && appPlugins.flagOverrides.isNotEmpty
+                ? _resetDefaults
+                : null,
+            child: const Text('恢复默认'),
           ),
-        ],
-      ),
+        ),
+      ],
       body: ListenableBuilder(
         listenable: appPlugins,
         builder: (context, _) {
@@ -324,60 +325,62 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
           for (final root in roots) {
             categories.putIfAbsent(root.category, () => []).add(root);
           }
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+          return ThemePageListView(
             children: [
               if (_store != null) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-                  child: Text(
-                    '第三方插件 · ${_thirdParty.length}',
-                    style: AppTheme.caption.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
+                ThemePageSectionLabel('第三方插件 · ${_thirdParty.length}'),
                 if (!_thirdLoaded)
-                  const Padding(
-                    padding: EdgeInsets.all(12),
-                    child: Center(child: CircularProgressIndicator()),
+                  const PluginSurfaceCard(
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Center(child: CircularProgressIndicator()),
+                      ),
+                    ],
                   ),
                 if (_thirdError != null)
-                  Card(
-                    child: ListTile(
-                      title: Text(_thirdError!),
-                      trailing: TextButton(
-                        onPressed: _loadThirdParty,
-                        child: const Text('重试'),
-                      ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _StatusCard(
+                      icon: Icons.error_outline_rounded,
+                      title: _thirdError!,
+                      subtitle: '第三方插件列表读取失败',
+                      actionLabel: '重试',
+                      onAction: _loadThirdParty,
                     ),
                   ),
                 if (_thirdLoaded && _thirdError == null && _thirdParty.isEmpty)
-                  const Card(
-                    child: ListTile(
-                      title: Text('尚未安装第三方插件'),
-                      subtitle: Text('在插件商店中选择插件，核对发布者与权限后安装。'),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _StatusCard(
+                      icon: Icons.extension_outlined,
+                      title: '尚未安装第三方插件',
+                      subtitle: '在插件商店中选择插件，核对发布者与权限后安装。',
+                      actionLabel: '刷新列表',
+                      onAction: _loadThirdParty,
                     ),
                   ),
                 for (final plugin in _thirdParty) _buildThirdParty(plugin),
-                const SizedBox(height: 14),
+                const SizedBox(height: 4),
               ],
-              Text('内置模块', style: AppTheme.title),
-              const SizedBox(height: 6),
-              Text(
-                '当前启停管理已经迁入插件外壳的内置模块与入口。分组与类型来自插件自身声明；停用只撤对应入口或页面。',
-                style: AppTheme.caption.copyWith(height: 1.5),
-              ),
-              const SizedBox(height: 12),
-              for (final group in categories.entries) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 10, 4, 8),
-                  child: Text(
-                    '${group.key.label} · ${group.value.length}',
-                    style: AppTheme.caption.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+              const ThemePageSectionLabel('内置模块'),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: 10,
+                ),
+                child: Text(
+                  '当前启停管理已经迁入插件外壳的内置模块与入口。分组与类型来自插件自身声明；停用只撤对应入口或页面。',
+                  style: AppTheme.caption.copyWith(
+                    fontSize: 12.5,
+                    height: 1.45,
+                    color: AppTheme.textSecondary.withValues(alpha: 0.78),
                   ),
+                ),
+              ),
+              for (final group in categories.entries) ...[
+                ThemePageSectionLabel(
+                  '${group.key.label} · ${group.value.length}',
                 ),
                 for (final root in group.value) _buildModule(root),
               ],
@@ -392,153 +395,193 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
     final busy = _thirdBusy.contains(plugin.pluginId);
     final manifest = _thirdManifests[plugin.pluginId];
     final features = manifest?.features ?? const <String>[];
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          SwitchListTile(
-            title: Text(manifest?.name ?? plugin.pluginId),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (manifest != null)
-                  Text(plugin.pluginId, style: AppTheme.caption),
-                Text(
-                  'v${plugin.activeVersion} · ${plugin.enabled ? '已启用' : '已停用'}'
-                  '${plugin.previousVersion == null ? '' : ' · 可回滚到 ${plugin.previousVersion}'}'
-                  '${plugin.source == null ? '' : '\n来源 ${plugin.source}'}',
-                  style: AppTheme.caption,
-                ),
-              ],
-            ),
-            value: plugin.enabled,
-            onChanged: busy
-                ? null
-                : (value) => _runThird(plugin.pluginId, () async {
-                    await _store!.setEnabled(plugin.pluginId, value);
-                  }),
-          ),
-          if (features.isNotEmpty) ...[
-            const Divider(height: 1),
-            for (final feature in features)
-              ListTile(
-                enabled: plugin.enabled,
-                dense: true,
-                contentPadding: const EdgeInsets.only(left: 28, right: 16),
-                leading: const Icon(
-                  Icons.subdirectory_arrow_right_rounded,
-                  size: 18,
-                ),
-                title: Text(feature),
+    final subtitleParts = <String>[
+      'v${plugin.activeVersion} · ${plugin.enabled ? '已启用' : '已停用'}'
+          '${plugin.previousVersion == null ? '' : ' · 可回滚到 ${plugin.previousVersion}'}',
+      if (plugin.source != null) '来源 ${plugin.source}',
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: PluginSurfaceCard(
+        padding: EdgeInsets.zero,
+        child: Column(
+          children: [
+            SettingsTile(
+              icon: Icons.extension_outlined,
+              title: manifest?.name ?? plugin.pluginId,
+              subtitle: subtitleParts.join('\n'),
+              trailing: Switch(
+                value: plugin.enabled,
+                onChanged: busy
+                    ? null
+                    : (value) => _runThird(plugin.pluginId, () async {
+                        await _store!.setEnabled(plugin.pluginId, value);
+                      }),
               ),
-          ],
-          if (_tlsExceptionOrigins[plugin.pluginId]?.isNotEmpty == true) ...[
-            const Divider(height: 1),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(28, 8, 16, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('自签证书例外（仅限以下精确源）', style: AppTheme.caption),
-                  const SizedBox(height: 4),
-                  for (final origin
-                      in _tlsExceptionOrigins[plugin.pluginId]!.toList()
-                        ..sort())
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            origin,
-                            key: Key('tls-origin-$origin'),
-                            style: AppTheme.caption,
+            ),
+            if (manifest != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(70, 6, 16, 6),
+                child: Text(
+                  plugin.pluginId,
+                  style: AppTheme.caption.copyWith(
+                    fontSize: 12.5,
+                    height: 1.45,
+                    color: AppTheme.textTertiary,
+                  ),
+                ),
+              ),
+            if (features.isNotEmpty) ...[
+              const SettingsDivider(),
+              for (final feature in features)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(70, 6, 16, 6),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.subdirectory_arrow_right_rounded,
+                        size: 18,
+                        color: AppTheme.textTertiary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          feature,
+                          style: AppTheme.caption.copyWith(
+                            fontSize: 12.5,
+                            height: 1.45,
+                            color: plugin.enabled
+                                ? AppTheme.textSecondary.withValues(alpha: 0.78)
+                                : AppTheme.textTertiary,
                           ),
                         ),
-                        TextButton(
-                          key: Key('revoke-tls-$origin'),
-                          onPressed: busy
-                              ? null
-                              : () => _revokeTlsException(plugin, origin),
-                          child: const Text('撤回证书例外'),
-                        ),
-                      ],
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+            if (_tlsExceptionOrigins[plugin.pluginId]?.isNotEmpty == true) ...[
+              const SettingsDivider(),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(70, 8, 16, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '自签证书例外（仅限以下精确源）',
+                      style: AppTheme.caption.copyWith(
+                        fontSize: 12.5,
+                        height: 1.45,
+                        color: AppTheme.textSecondary.withValues(alpha: 0.78),
+                      ),
                     ),
+                    const SizedBox(height: 4),
+                    for (final origin
+                        in _tlsExceptionOrigins[plugin.pluginId]!.toList()
+                          ..sort())
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              origin,
+                              key: Key('tls-origin-$origin'),
+                              style: AppTheme.caption.copyWith(
+                                fontSize: 12.5,
+                                height: 1.45,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            key: Key('revoke-tls-$origin'),
+                            onPressed: busy
+                                ? null
+                                : () => _revokeTlsException(plugin, origin),
+                            child: const Text('撤回证书例外'),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            ],
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 4,
+                runSpacing: 4,
+                children: [
+                  if (plugin.enabled &&
+                      (manifest?.contributes.any((c) => c.slot == 'ui.page') ??
+                          false))
+                    TextButton(
+                      onPressed: busy
+                          ? null
+                          : () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => ExternalPluginPage(
+                                  pluginId: plugin.pluginId,
+                                  store: _store,
+                                ),
+                              ),
+                            ),
+                      child: const Text('打开'),
+                    ),
+                  if (plugin.enabled &&
+                      (manifest?.contributes.any(
+                            (c) => c.slot == 'source.adapter',
+                          ) ??
+                          false))
+                    TextButton(
+                      onPressed: busy
+                          ? null
+                          : () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => DeclarativePluginRunPage(
+                                  pluginId: plugin.pluginId,
+                                ),
+                              ),
+                            ),
+                      child: const Text('运行同步'),
+                    ),
+                  if (plugin.previousVersion != null)
+                    TextButton(
+                      onPressed: busy
+                          ? null
+                          : () => _runThird(plugin.pluginId, () async {
+                              await _store!.rollback(plugin.pluginId);
+                            }),
+                      child: Text('回滚到 ${plugin.previousVersion}'),
+                    ),
+                  if (manifest == null)
+                    TextButton(
+                      onPressed: busy
+                          ? null
+                          : () => _revokeThirdConsent(plugin),
+                      child: const Text('撤回授权'),
+                    ),
+                  if (manifest != null && manifest.permissions.isNotEmpty)
+                    TextButton(
+                      onPressed: busy
+                          ? null
+                          : () => _authorizedIds.contains(plugin.pluginId)
+                                ? _revokeThirdConsent(plugin)
+                                : _grantThirdConsent(plugin),
+                      child: Text(
+                        _authorizedIds.contains(plugin.pluginId)
+                            ? '撤回授权'
+                            : '启用运行授权',
+                      ),
+                    ),
+                  TextButton(
+                    onPressed: busy ? null : () => _uninstallThird(plugin),
+                    child: const Text('卸载'),
+                  ),
                 ],
               ),
             ),
           ],
-          Wrap(
-            alignment: WrapAlignment.end,
-            spacing: 4,
-            runSpacing: 4,
-            children: [
-              if (plugin.enabled &&
-                  (manifest?.contributes.any((c) => c.slot == 'ui.page') ??
-                      false))
-                TextButton(
-                  onPressed: busy
-                      ? null
-                      : () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => ExternalPluginPage(
-                              pluginId: plugin.pluginId,
-                              store: _store,
-                            ),
-                          ),
-                        ),
-                  child: const Text('打开'),
-                ),
-              if (plugin.enabled &&
-                  (manifest?.contributes.any(
-                        (c) => c.slot == 'source.adapter',
-                      ) ??
-                      false))
-                TextButton(
-                  onPressed: busy
-                      ? null
-                      : () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => DeclarativePluginRunPage(
-                              pluginId: plugin.pluginId,
-                            ),
-                          ),
-                        ),
-                  child: const Text('运行同步'),
-                ),
-              if (plugin.previousVersion != null)
-                TextButton(
-                  onPressed: busy
-                      ? null
-                      : () => _runThird(plugin.pluginId, () async {
-                          await _store!.rollback(plugin.pluginId);
-                        }),
-                  child: Text('回滚到 ${plugin.previousVersion}'),
-                ),
-              if (manifest == null)
-                TextButton(
-                  onPressed: busy ? null : () => _revokeThirdConsent(plugin),
-                  child: const Text('撤回授权'),
-                ),
-              if (manifest != null && manifest.permissions.isNotEmpty)
-                TextButton(
-                  onPressed: busy
-                      ? null
-                      : () => _authorizedIds.contains(plugin.pluginId)
-                            ? _revokeThirdConsent(plugin)
-                            : _grantThirdConsent(plugin),
-                  child: Text(
-                    _authorizedIds.contains(plugin.pluginId)
-                        ? '撤回授权'
-                        : '启用运行授权',
-                  ),
-                ),
-              TextButton(
-                onPressed: busy ? null : () => _uninstallThird(plugin),
-                child: const Text('卸载'),
-              ),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -548,41 +591,110 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
     final children = root.children
         .where((child) => implementedPluginIds.contains(child.id))
         .toList();
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          SwitchListTile(
-            title: Text(root.title),
-            subtitle: Text(
-              '${root.functionType.label} · ${root.description.isEmpty ? root.category.label : root.description}',
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: PluginSurfaceCard(
+        padding: EdgeInsets.zero,
+        child: Column(
+          children: [
+            SettingsTile(
+              icon: Icons.widgets_outlined,
+              title: root.title,
+              subtitle:
+                  '${root.functionType.label} · ${root.description.isEmpty ? root.category.label : root.description}',
+              trailing: Switch(
+                value: rootEnabled,
+                onChanged: _busy.contains(root.id)
+                    ? null
+                    : (value) => _toggle(root, value),
+              ),
             ),
-            value: rootEnabled,
-            onChanged: _busy.contains(root.id)
-                ? null
-                : (value) => _toggle(root, value),
-          ),
-          for (final child in children) ...[
-            const Divider(height: 1),
-            SwitchListTile(
-              title: Text(child.title),
-              subtitle: Text(
-                rootEnabled
+            for (final child in children) ...[
+              const SettingsDivider(),
+              SettingsTile(
+                icon: Icons.subdirectory_arrow_right_rounded,
+                title: child.title,
+                subtitle: rootEnabled
                     ? '${child.functionType.label} · ${child.description.isEmpty ? '迁移中，停用只撤当前入口' : child.description}'
                     : '所属模块已停用；重新启用模块后生效',
+                trailing: Switch(
+                  value: appPlugins.isEnabled(child.id),
+                  onChanged:
+                      _busy.contains(child.id) ||
+                          !rootEnabled ||
+                          !_requirementsMet(child)
+                      ? null
+                      : (value) => _toggle(child, value),
+                ),
               ),
-              value: appPlugins.isEnabled(child.id),
-              onChanged:
-                  _busy.contains(child.id) ||
-                      !rootEnabled ||
-                      !_requirementsMet(child)
-                  ? null
-                  : (value) => _toggle(child, value),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
+    );
+  }
+}
+
+/// 插件列表的加载失败 / 空态卡片：标题 + 说明 + 一个可重试的操作。
+class _StatusCard extends StatelessWidget {
+  const _StatusCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.actionLabel,
+    required this.onAction,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String actionLabel;
+  final Future<void> Function() onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return PluginSurfaceCard(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              SettingsIconBadge(icon: icon),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: AppTheme.body.copyWith(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                        height: 1.35,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: AppTheme.caption.copyWith(
+                        fontSize: 12.5,
+                        height: 1.45,
+                        color: AppTheme.textSecondary.withValues(alpha: 0.78),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              FilledButton(
+                onPressed: () => onAction(),
+                child: Text(actionLabel),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

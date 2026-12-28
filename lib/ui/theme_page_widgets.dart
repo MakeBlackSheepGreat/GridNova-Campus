@@ -1,46 +1,5 @@
 part of 'theme_page.dart';
 
-const List<Color> _kThemeBackdropLight = [
-  Color(0xFFEAF0FF),
-  Color(0xFFF2EFFF),
-  Color(0xFFEAF4FF),
-];
-const List<Color> _kThemeBackdropDark = [
-  Color(0xFF0D1220),
-  Color(0xFF141629),
-  Color(0xFF0F1828),
-];
-
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.text);
-  final String text;
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(6, 24, 6, 12),
-      child: Text(
-        text,
-        style: AppTheme.caption.copyWith(
-          fontSize: 15,
-          fontWeight: FontWeight.w700,
-          color: AppTheme.textSecondary.withValues(alpha: 0.78),
-        ),
-      ),
-    );
-  }
-}
-
-class _Card extends StatelessWidget {
-  const _Card({required this.children});
-  final List<Widget> children;
-  @override
-  Widget build(BuildContext context) => GlassCard(
-    radius: 24,
-    padding: EdgeInsets.zero,
-    child: Column(children: children),
-  );
-}
-
 class _ModePreviewCard extends StatelessWidget {
   const _ModePreviewCard({
     required this.mode,
@@ -55,7 +14,7 @@ class _ModePreviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = AppTheme.accent;
+    final accent = Theme.of(context).colorScheme.primary;
     Widget surface() {
       if (mode == 'system') {
         return Row(
@@ -80,16 +39,20 @@ class _ModePreviewCard extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.all(3),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: selected
-                          ? accent
-                          : AppTheme.outline.withValues(alpha: 0.55),
-                      width: selected ? 2.2 : 1,
+                    // 外框 G20，内屏半径为「外 − 内缩 3」= 17，两弧同心。
+                    borderRadius: BorderRadius.circular(kCardRadius),
+                    border: Border.fromBorderSide(
+                      BorderSide(
+                        color: selected
+                            ? accent
+                            : AppTheme.outline.withValues(alpha: 0.55),
+                        width: selected ? 2.2 : 1,
+                        strokeAlign: BorderSide.strokeAlignInside,
+                      ),
                     ),
                   ),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(concentricRadius(3)),
                     child: surface(),
                   ),
                 ),
@@ -100,7 +63,9 @@ class _ModePreviewCard extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: selected ? accent : AppTheme.textSecondary,
+                  color: selected
+                      ? accent
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
             ],
@@ -123,7 +88,7 @@ class _PhonePreview extends StatelessWidget {
     final bg = dark ? const Color(0xFF1A2030) : const Color(0xFFF1F4FF);
     return Container(
       color: dark ? const Color(0xFF111522) : const Color(0xFFE3EAFF),
-      padding: const EdgeInsets.fromLTRB(7, 9, 7, 8),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -249,7 +214,7 @@ class _PaletteOption extends StatelessWidget {
   final Color? colorSeed;
   @override
   Widget build(BuildContext context) {
-    final accent = AppTheme.accent;
+    final accent = Theme.of(context).colorScheme.primary;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
@@ -311,7 +276,9 @@ class _PaletteOption extends StatelessWidget {
             style: TextStyle(
               fontSize: 12,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected ? accent : AppTheme.textSecondary,
+              color: selected
+                  ? accent
+                  : Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
         ],
@@ -327,8 +294,9 @@ class _GlassToggleRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 14, 10, 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Expanded(
             child: Column(
@@ -346,7 +314,9 @@ class _GlassToggleRow extends StatelessWidget {
                   '让卡片透出背景的柔和光晕',
                   style: AppTheme.caption.copyWith(
                     fontSize: 12.5,
-                    color: AppTheme.textSecondary.withValues(alpha: 0.78),
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.onSurfaceVariant.withValues(alpha: 0.78),
                   ),
                 ),
               ],
@@ -356,7 +326,9 @@ class _GlassToggleRow extends StatelessWidget {
             width: 8,
             height: 8,
             decoration: BoxDecoration(
-              color: AppTheme.accent.withValues(alpha: 0.55),
+              color: Theme.of(
+                context,
+              ).colorScheme.primary.withValues(alpha: 0.55),
               shape: BoxShape.circle,
             ),
           ),
@@ -381,12 +353,7 @@ class _GlassControls extends StatelessWidget {
           onChanged: (value) => state.updateInteraction(glassEffect: value),
         ),
         if (state.glassEffect) ...[
-          Divider(
-            height: 1,
-            indent: 18,
-            endIndent: 18,
-            color: AppTheme.outline.withValues(alpha: 0.5),
-          ),
+          const ThemePageDivider(),
           _GlassSlider(
             title: '模糊强度',
             desc: '数值越大越朦胧',
@@ -397,12 +364,7 @@ class _GlassControls extends StatelessWidget {
             display: state.glassBlur.toStringAsFixed(0),
             onChanged: (v) => state.updateInteraction(glassBlur: v),
           ),
-          Divider(
-            height: 1,
-            indent: 18,
-            endIndent: 18,
-            color: AppTheme.outline.withValues(alpha: 0.5),
-          ),
+          const ThemePageDivider(),
           _GlassSlider(
             title: '不透明度',
             desc: '越低越透，能看见更多背景',
@@ -442,11 +404,12 @@ class _GlassSlider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 13, 18, 6),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
                 child: Text(
@@ -462,7 +425,7 @@ class _GlassSlider extends StatelessWidget {
                 style: AppTheme.body.copyWith(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w600,
-                  color: AppTheme.accent,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
               ),
             ],
@@ -472,7 +435,9 @@ class _GlassSlider extends StatelessWidget {
             desc,
             style: AppTheme.caption.copyWith(
               fontSize: 12,
-              color: AppTheme.textSecondary.withValues(alpha: 0.76),
+              color: Theme.of(
+                context,
+              ).colorScheme.onSurfaceVariant.withValues(alpha: 0.76),
             ),
           ),
           SliderTheme(
@@ -513,10 +478,10 @@ class _WallpaperCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _Card(
+        ThemePageCard(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -540,17 +505,16 @@ class _WallpaperCard extends StatelessWidget {
                 ],
               ),
             ),
-            Divider(
-              height: 1,
-              indent: 18,
-              endIndent: 18,
-              color: AppTheme.outline.withValues(alpha: 0.5),
-            ),
+            const ThemePageDivider(),
             InkWell(
               onTap: () => _pick(context),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 16,
+                ),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Expanded(
                       child: Column(
@@ -568,9 +532,10 @@ class _WallpaperCard extends StatelessWidget {
                             custom ? '已设置 · 点按更换图片' : '用自己的图片替换默认渐变背景',
                             style: AppTheme.caption.copyWith(
                               fontSize: 12.5,
-                              color: AppTheme.textSecondary.withValues(
-                                alpha: 0.78,
-                              ),
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant
+                                  .withValues(alpha: 0.78),
                             ),
                           ),
                         ],
@@ -587,14 +552,16 @@ class _WallpaperCard extends StatelessWidget {
             ),
           ],
         ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(10, 10, 10, 0),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           child: Text(
             '用于首页背景。图片只在本机读取，透明度与模糊可在课表样式面板中调整。',
             style: TextStyle(
               fontSize: 12.5,
               height: 1.55,
-              color: Color(0xFF748099),
+              color: Theme.of(
+                context,
+              ).colorScheme.onSurfaceVariant.withValues(alpha: 0.78),
             ),
           ),
         ),
@@ -616,8 +583,9 @@ class _WallpaperOption extends StatelessWidget {
   final IconData? icon;
   @override
   Widget build(BuildContext context) {
-    final accent = AppTheme.accent;
-    final dark = AppTheme.isDark;
+    final scheme = Theme.of(context).colorScheme;
+    final accent = scheme.primary;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return MediaQuery.withNoTextScaling(
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -630,15 +598,18 @@ class _WallpaperOption extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: icon == null
                       ? (dark
-                            ? const Color(0xFF1C2335)
-                            : const Color(0xFFF0F4FF))
-                      : AppTheme.surfaceHigh,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: selected
-                        ? accent
-                        : AppTheme.outline.withValues(alpha: 0.55),
-                    width: selected ? 2.4 : 1,
+                            ? scheme.surfaceContainerHigh
+                            : scheme.primaryContainer.withValues(alpha: 0.35))
+                      : scheme.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(kCardRadius),
+                  border: Border.fromBorderSide(
+                    BorderSide(
+                      color: selected
+                          ? accent
+                          : AppTheme.outline.withValues(alpha: 0.55),
+                      width: selected ? 2.4 : 1,
+                      strokeAlign: BorderSide.strokeAlignInside,
+                    ),
                   ),
                 ),
                 alignment: Alignment.center,
@@ -693,7 +664,9 @@ class _WallpaperOption extends StatelessWidget {
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? accent : AppTheme.textSecondary,
+                color: selected
+                    ? accent
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
           ],
@@ -714,15 +687,17 @@ class _CurrentThemeRow extends StatelessWidget {
         : state.md3Theme.label;
     final s = Md3Scheme.fromSeed(state.md3Theme.seed, dark: AppTheme.isDark);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Container(
             width: 42,
             height: 42,
             decoration: BoxDecoration(
               color: s.primaryContainer,
-              borderRadius: BorderRadius.circular(13),
+              // 卡内图标座：同心内圆角（内缩 14）。
+              borderRadius: BorderRadius.circular(concentricRadius(14)),
             ),
             alignment: Alignment.center,
             child: Icon(Icons.palette_outlined, size: 23, color: s.primary),
@@ -744,13 +719,19 @@ class _CurrentThemeRow extends StatelessWidget {
                   custom ? '自定义主题包 · 已生效' : '晨雾玻璃 · 半透明卡片与柔和背景光晕',
                   style: AppTheme.caption.copyWith(
                     fontSize: 12.5,
-                    color: AppTheme.textSecondary.withValues(alpha: 0.78),
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.onSurfaceVariant.withValues(alpha: 0.78),
                   ),
                 ),
               ],
             ),
           ),
-          Icon(Icons.check_rounded, size: 22, color: AppTheme.accent),
+          Icon(
+            Icons.check_rounded,
+            size: 22,
+            color: Theme.of(context).colorScheme.primary,
+          ),
         ],
       ),
     );
@@ -789,7 +770,7 @@ class _HslSlider extends StatelessWidget {
               style: AppTheme.caption.copyWith(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
-                color: AppTheme.accent,
+                color: Theme.of(context).colorScheme.primary,
               ),
             ),
           ],
@@ -857,8 +838,9 @@ class _SavedThemeRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 13, 6, 13),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Container(
               width: 42,
@@ -866,7 +848,7 @@ class _SavedThemeRow extends StatelessWidget {
               padding: const EdgeInsets.all(7),
               decoration: BoxDecoration(
                 color: s.primaryContainer.withValues(alpha: 0.75),
-                borderRadius: BorderRadius.circular(13),
+                borderRadius: BorderRadius.circular(concentricRadius(13)),
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -926,22 +908,56 @@ class _SavedThemeRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: AppTheme.caption.copyWith(
                       fontSize: 12.5,
-                      color: AppTheme.textSecondary.withValues(alpha: 0.78),
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.onSurfaceVariant.withValues(alpha: 0.78),
                     ),
                   ),
                 ],
               ),
             ),
             if (selected)
-              Icon(Icons.check_rounded, size: 22, color: AppTheme.accent),
+              Icon(
+                Icons.check_rounded,
+                size: 22,
+                color: Theme.of(context).colorScheme.primary,
+              ),
             IconButton(
               tooltip: '删除主题',
+              // 图标之前是「更多」（more_horiz），点一下却直接删除，语义和
+              // 行为对不上；删除又是不可撤销的（派生样式一并清掉）。现在
+              // 换成删除图标并先弹确认。
               icon: Icon(
-                Icons.more_horiz_rounded,
+                Icons.delete_outline_rounded,
                 size: 22,
-                color: AppTheme.textSecondary,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
-              onPressed: onDelete,
+              onPressed: () async {
+                final confirmed = await showDialog<bool>(
+                  context: context,
+                  builder: (dialogContext) => AlertDialog(
+                    title: const Text('删除这套样式？'),
+                    content: Text(
+                      '「${style.name}」会从本机移除，已应用的效果立即回到默认配色。',
+                      style: AppTheme.caption.copyWith(height: 1.6),
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(dialogContext).pop(false),
+                        child: const Text('取消'),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.of(dialogContext).pop(true),
+                        child: Text(
+                          '删除',
+                          style: TextStyle(color: AppTheme.danger),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+                if (confirmed == true) onDelete();
+              },
             ),
           ],
         ),

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gridnova_campus/plugins/runtime/declarative_flow.dart';
 import 'package:gridnova_campus/ui/widgets/plugin_interaction_dialogs.dart';
+import 'package:gridnova_campus/ui/widgets/theme_page_kit.dart';
 
 const _pngBase64 =
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAAXNSR0IArs4c6QAAAARnQU1B'
@@ -59,7 +60,7 @@ void main() {
     await _cancel(tester, result);
   });
 
-  testWidgets('图片区为 78 高白底 10 圆角并包含验证码图片', (tester) async {
+  testWidgets('图片区为 78 高白底同心圆角并包含验证码图片', (tester) async {
     final result = await _openDialog(tester, _challenge());
     final imageArea = find.byKey(const ValueKey('plugin-captcha-image'));
 
@@ -69,7 +70,9 @@ void main() {
     final container = tester.widget<Container>(imageArea);
     final decoration = container.decoration! as BoxDecoration;
     expect(decoration.color, Colors.white);
-    expect(decoration.borderRadius, BorderRadius.circular(10));
+    // 弹窗 G20、内容内距 24 → 内层按同心公式取 4，与描边一起贴内。
+    // 弹窗圆角 G20、内容内缩 24，按同心公式落到底限 6（见 theme_page_kit）。
+    expect(decoration.borderRadius, BorderRadius.circular(concentricRadius(24)));
     expect(decoration.border, isA<Border>());
     expect(container.clipBehavior, Clip.antiAlias);
 

@@ -19,9 +19,13 @@ import '../plugins/agent/agent_loop.dart';
 import '../plugins/agent/agent_providers.dart';
 import '../plugins/agent/agent_security.dart';
 import '../plugins/agent/agent_types.dart';
+import '../plugins/agent/deepseek_account_auth.dart';
 import 'breakpoints.dart';
 import 'state/app_state.dart';
+import 'theme.dart';
+import 'widgets/settings_kit.dart';
 import 'agent_workbench_page.dart';
+import 'widgets/theme_page_kit.dart';
 import 'widgets/home_intent.dart';
 
 const String deepSeekChatEndpoint = 'https://api.deepseek.com/chat/completions';
@@ -58,6 +62,9 @@ class AiChatPage extends StatefulWidget {
     this.client,
     this.keyVault,
     this.initialModel,
+    this.accountClient,
+    this.accountStore,
+    this.openBrowser,
     this.historyStore,
     this.preferencesStore,
     this.toolsOverride,
@@ -70,6 +77,9 @@ class AiChatPage extends StatefulWidget {
   final AgentModelClient? client;
   final AgentKeyVault? keyVault;
   final String? initialModel;
+  final DeepSeekAccountClient? accountClient;
+  final DeepSeekAccountStore? accountStore;
+  final DeepSeekBrowserLauncher? openBrowser;
   final AgentChatHistoryStore? historyStore;
   final AgentChatPreferencesStore? preferencesStore;
   final AgentToolRegistry? toolsOverride;
@@ -105,6 +115,7 @@ class _ChatCitation {
 
 class _AiChatPageState extends State<AiChatPage> {
   late AgentKeyVault _keyVault;
+  late DeepSeekAccountClient _accountClient;
   late AgentChatHistoryStore _historyStore;
   late AgentChatPreferencesStore _preferencesStore;
   late AgentChatImageStore _imageStore;
@@ -116,6 +127,7 @@ class _AiChatPageState extends State<AiChatPage> {
   String? _currentSessionId;
   bool _deepThinking = false;
   bool _hasKey = false;
+  DeepSeekAccountSession? _accountSession;
   AgentChatPreferences _preferences = const AgentChatPreferences();
   AgentToolRegistry _campusTools = AgentToolRegistry.empty;
   bool _campusToolsRequested = false;
@@ -124,11 +136,17 @@ class _AiChatPageState extends State<AiChatPage> {
   int _selectionGeneration = 0;
   bool _busy = false;
   AgentCancellation? _cancellation;
+  DeepSeekAccountSignInAttempt? _accountAttempt;
 
   @override
   void initState() {
     super.initState();
     _keyVault = widget.keyVault ?? DeviceAgentKeyVault();
+    _accountClient =
+        widget.accountClient ??
+        DeepSeekAccountClient(
+          store: widget.accountStore ?? DeviceDeepSeekAccountStore(),
+        );
     _historyStore = widget.historyStore ?? DeviceAgentChatHistoryStore();
     _preferencesStore =
         widget.preferencesStore ?? DeviceAgentChatPreferencesStore();
@@ -138,6 +156,7 @@ class _AiChatPageState extends State<AiChatPage> {
         ? requested
         : deepSeekChatModels.first.id;
     _loadKeyStatus();
+    _loadAccountSession();
     _loadHistory();
     _loadPreferences();
   }
@@ -472,6 +491,7 @@ class _AiChatPageState extends State<AiChatPage> {
   @override
   void dispose() {
     _cancellation?.cancel();
+    _accountAttempt?.cancel();
     _input.dispose();
     _scroll.dispose();
     super.dispose();
@@ -497,7 +517,49 @@ class _AiChatPageState extends State<AiChatPage> {
       key = null;
     }
     if (!mounted) return;
-    setState(() => _hasKey = key != null && key.trim().isNotEmpty);
+    setState(
+      () => _hasKey =
+          (key != null && key.trim().isNotEmpty) || _accountSession != null,
+    );
+  }
+
+  Future<void> _loadAccountSession() async {
+    if (widget.client != null) return;
+    DeepSeekAccountSession? session;
+    try {
+      session = await _accountClient.store.read();
+    } catch (_) {
+      session = null;
+    }
+    if (!mounted) return;
+    setState(() {
+      _accountSession = session;
+      if (session != null) _hasKey = true;
+    });
+    if (session == null) return;
+    try {
+      final profile = await _accountClient.fetchProfile(session.token);
+      if (!mounted) return;
+      if (profile == null) return;
+      final updated = DeepSeekAccountSession(
+        token: session.token,
+        issuer: session.issuer,
+        userId: profile.id ?? session.userId,
+        name: profile.name ?? session.name,
+        contact: profile.contact ?? session.contact,
+      );
+      await _accountClient.store.write(updated);
+      if (mounted) setState(() => _accountSession = updated);
+    } on AgentException catch (error) {
+      if (!isDeepSeekAccountAuthError(error)) return;
+      await _accountClient.store.delete();
+      final key = await _keyVault.read(AgentProvider.deepseek);
+      if (!mounted) return;
+      setState(() {
+        _accountSession = null;
+        _hasKey = key != null && key.trim().isNotEmpty;
+      });
+    } catch (_) {}
   }
 
   AgentModelClient _client() {
@@ -514,6 +576,12 @@ class _AiChatPageState extends State<AiChatPage> {
         maxResponseBytes: 4 * 1024 * 1024,
       ),
       keys: VaultAgentApiKeyProvider(_keyVault),
+      authHeaders: _accountSession == null
+          ? null
+          : DeepSeekAccountAuthHeaders(
+              client: _accountClient,
+              endpoint: Uri.parse(deepSeekChatEndpoint),
+            ),
     );
   }
 
@@ -639,6 +707,7 @@ class _AiChatPageState extends State<AiChatPage> {
         security: HostSecurityPipeline(
           classifier: LexicalSafetyClassifier(),
           taskPreset: 'general_chat',
+          knownSecrets: [if (_accountSession != null) _accountSession!.token],
         ),
       );
       final run = await loop.run(
@@ -701,7 +770,26 @@ class _AiChatPageState extends State<AiChatPage> {
         });
       });
     } on AgentException catch (error) {
+      var accountExpired = false;
+      if (_accountSession != null &&
+          (error.code == 'PROVIDER_HTTP_401' ||
+              isDeepSeekAccountAuthError(error))) {
+        accountExpired = true;
+        try {
+          await _accountClient.store.delete();
+        } catch (_) {}
+      }
       if (!mounted) return;
+      if (accountExpired) {
+        setState(() {
+          _accountSession = null;
+          _hasKey = false;
+        });
+        final key = await _keyVault.read(AgentProvider.deepseek);
+        if (mounted) {
+          setState(() => _hasKey = key != null && key.trim().isNotEmpty);
+        }
+      }
       setState(() {
         reply.pending = false;
         reply.error = true;
@@ -733,15 +821,24 @@ class _AiChatPageState extends State<AiChatPage> {
   String _friendlyError(AgentException error) {
     switch (error.code) {
       case 'API_KEY_MISSING':
-        return '尚未配置 DeepSeek API Key，请点下方提示完成配置。';
+        return '尚未配置 DeepSeek API Key 或登录 DeepSeek 官方账号，请点下方提示完成配置。';
       case 'PROVIDER_HTTP_401':
-        return 'DeepSeek API Key 无效或已失效，请重新配置。';
+        return 'DeepSeek API Key 或账号登录无效、已失效，请重新配置或登录。';
       case 'PROVIDER_HTTP_402':
         return 'DeepSeek 账户余额不足，请在开放平台充值后重试。';
       case 'PROVIDER_HTTP_422':
         return '请求参数无效，请调整输入后重试。';
       case 'PROVIDER_HTTP_429':
         return '请求过于频繁，请稍等片刻再试。';
+    }
+    if (error.code == 'DEEPSEEK_ACCOUNT_CANCELLED') {
+      return '已取消 DeepSeek 账号登录。';
+    }
+    if (error.code == 'DEEPSEEK_ACCOUNT_EXPIRED') {
+      return 'DeepSeek 账号登录已过期，请重新登录。';
+    }
+    if (isDeepSeekAccountAuthError(error)) {
+      return 'DeepSeek 账号登录已失效，请重新登录。';
     }
     if (error.code.startsWith('PROVIDER_HTTP_5')) {
       return 'DeepSeek 服务暂时不可用，请稍后重试。';
@@ -807,8 +904,11 @@ class _AiChatPageState extends State<AiChatPage> {
       showDragHandle: true,
       builder: (sheetContext) => _DeepSeekKeySheet(
         initialKey: initialKey,
+        accountSession: _accountSession,
         onSave: _saveKey,
         onOpenUrl: _launch,
+        onAccountSignIn: _accountSignIn,
+        onAccountSignOut: _accountSignOut,
       ),
     );
   }
@@ -840,6 +940,104 @@ class _AiChatPageState extends State<AiChatPage> {
     }
   }
 
+  Future<void> _accountSignIn() async {
+    if (_busy) return;
+    DeepSeekAccountSignInAttempt attempt;
+    try {
+      attempt = await _accountClient.startSignIn();
+    } on AgentException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(_friendlyError(error))));
+      return;
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('无法启动 DeepSeek 账号登录，请检查网络')));
+      return;
+    }
+    _accountAttempt = attempt;
+    var opened = false;
+    try {
+      opened = widget.openBrowser != null
+          ? await widget.openBrowser!(attempt.authorizeUrl)
+          : await launchUrl(
+              attempt.authorizeUrl,
+              mode: LaunchMode.externalApplication,
+            );
+    } catch (_) {
+      opened = false;
+    }
+    if (!mounted || !opened) {
+      await attempt.cancel();
+      _accountAttempt = null;
+      if (mounted && !opened) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('无法打开浏览器，未发起 DeepSeek 账号登录')),
+        );
+      }
+      return;
+    }
+    try {
+      final session = await attempt.future;
+      _accountAttempt = null;
+      if (!mounted) return;
+      setState(() {
+        _accountSession = session;
+        _hasKey = true;
+      });
+      var label = session.name ?? session.contact ?? 'DeepSeek 官方账号';
+      try {
+        final profile = await _accountClient.fetchProfile(session.token);
+        if (profile != null) {
+          label = profile.name ?? profile.contact ?? label;
+          final updated = DeepSeekAccountSession(
+            token: session.token,
+            issuer: session.issuer,
+            userId: profile.id ?? session.userId,
+            name: profile.name ?? session.name,
+            contact: profile.contact ?? session.contact,
+          );
+          await _accountClient.store.write(updated);
+          if (mounted) setState(() => _accountSession = updated);
+        }
+      } catch (_) {}
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('已登录 DeepSeek 官方账号：$label')));
+    } on AgentException catch (error) {
+      _accountAttempt = null;
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(_friendlyError(error))));
+    } catch (_) {
+      _accountAttempt = null;
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('DeepSeek 账号登录未完成，请重试')));
+    }
+  }
+
+  Future<void> _accountSignOut() async {
+    if (_busy) return;
+    await _accountClient.signOut();
+    if (!mounted) return;
+    final key = await _keyVault.read(AgentProvider.deepseek);
+    if (!mounted) return;
+    setState(() {
+      _accountSession = null;
+      _hasKey = key != null && key.trim().isNotEmpty;
+    });
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('已退出 DeepSeek 官方账号')));
+  }
+
   Future<void> _openModelSheet() async {
     await showModalBottomSheet<void>(
       context: context,
@@ -850,17 +1048,18 @@ class _AiChatPageState extends State<AiChatPage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               for (final model in deepSeekChatModels)
-                ListTile(
-                  leading: Icon(
+                SettingsTile(
+                  icon: Icons.auto_awesome_rounded,
+                  title: model.label,
+                  subtitle: model.description,
+                  trailing: Icon(
                     model.id == _modelId
                         ? Icons.radio_button_checked_rounded
                         : Icons.radio_button_unchecked_rounded,
                     color: model.id == _modelId
                         ? Theme.of(sheetContext).colorScheme.primary
-                        : null,
+                        : Theme.of(sheetContext).colorScheme.onSurfaceVariant,
                   ),
-                  title: Text(model.label),
-                  subtitle: Text(model.description),
                   onTap: () {
                     setState(() => _modelId = model.id);
                     Navigator.of(sheetContext).pop();
@@ -891,76 +1090,93 @@ class _AiChatPageState extends State<AiChatPage> {
     final bottomClearance = reserveFloatingNav
         ? kBottomNavHeight + MediaQuery.paddingOf(context).bottom
         : 0.0;
-    return Scaffold(
-      drawer: _buildHistoryDrawer(context, scheme),
-      appBar: AppBar(
-        leading: Builder(
-          builder: (context) => IconButton(
-            tooltip: '历史对话',
-            onPressed: () => Scaffold.of(context).openDrawer(),
-            icon: const Icon(Icons.menu_rounded),
-          ),
-        ),
-        titleSpacing: 4,
-        title: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _BrandBadge(radius: 14),
-            SizedBox(width: 10),
-            Text('AI 助手'),
-          ],
-        ),
-        actions: [
-          Tooltip(
-            message: '选择模型：${_model.label}',
-            child: TextButton.icon(
-              onPressed: _busy ? null : _openModelSheet,
-              style: TextButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                minimumSize: const Size(0, 40),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              icon: const Icon(Icons.auto_awesome_rounded, size: 15),
-              label: Text(
-                _shortModelLabel,
-                style: const TextStyle(fontSize: 12),
-              ),
+    return ThemePageBackdrop(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        // 与主题页一致：内容从顶栏之下开始滚，顶栏保持透明压在渐变底上。
+        extendBodyBehindAppBar: true,
+        drawer: _buildHistoryDrawer(context, scheme),
+        appBar: AppBar(
+          leading: Builder(
+            builder: (context) => IconButton(
+              tooltip: '历史对话',
+              onPressed: () => Scaffold.of(context).openDrawer(),
+              icon: const Icon(Icons.menu_rounded),
             ),
           ),
-          IconButton(
-            tooltip: '新对话',
-            visualDensity: VisualDensity.compact,
-            onPressed: _newChat,
-            icon: const Icon(Icons.edit_square),
+          centerTitle: true,
+          title: const Text('AI 助手'),
+          titleTextStyle: AppTheme.titleLarge.copyWith(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            color: scheme.onSurface,
           ),
-          IconButton(
-            tooltip: '模型与工具设置',
-            visualDensity: VisualDensity.compact,
-            onPressed: _openWorkbench,
-            icon: const Icon(Icons.tune_rounded),
-          ),
-          const SizedBox(width: 2),
-        ],
-      ),
-      body: SafeArea(
-        bottom: !reserveFloatingNav,
-        child: Column(
-          children: [
-            Expanded(
-              child: _messages.isEmpty
-                  ? _WelcomeView(modelLabel: _model.label, onPick: _send)
-                  : ListView.builder(
-                      controller: _scroll,
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                      itemCount: _messages.length,
-                      itemBuilder: (context, index) =>
-                          _buildMessage(context, _messages[index], scheme),
-                    ),
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          actions: [
+            Tooltip(
+              message: '选择模型：${_model.label}',
+              child: TextButton.icon(
+                onPressed: _busy ? null : _openModelSheet,
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  minimumSize: const Size(0, 40),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                icon: const Icon(Icons.auto_awesome_rounded, size: 15),
+                label: Text(
+                  _shortModelLabel,
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
             ),
-            _buildComposer(context, scheme),
-            if (bottomClearance > 0) SizedBox(height: bottomClearance),
+            IconButton(
+              tooltip: '新对话',
+              visualDensity: VisualDensity.compact,
+              iconSize: 20,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+              onPressed: _newChat,
+              icon: const Icon(Icons.edit_square),
+            ),
+            IconButton(
+              tooltip: '模型与工具设置',
+              visualDensity: VisualDensity.compact,
+              iconSize: 20,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+              onPressed: _openWorkbench,
+              icon: const Icon(Icons.tune_rounded),
+            ),
+            const SizedBox(width: 2),
           ],
+        ),
+        body: SafeArea(
+          bottom: !reserveFloatingNav,
+          child: Column(
+            children: [
+              Expanded(
+                child: _messages.isEmpty
+                    ? _WelcomeView(modelLabel: _model.label, onPick: _send)
+                    : ListView.builder(
+                        controller: _scroll,
+                        padding: const EdgeInsets.fromLTRB(
+                          kPagePadding,
+                          10,
+                          kPagePadding,
+                          16,
+                        ),
+                        itemCount: _messages.length,
+                        itemBuilder: (context, index) =>
+                            _buildMessage(context, _messages[index], scheme),
+                      ),
+              ),
+              _buildComposer(context, scheme),
+              if (bottomClearance > 0) SizedBox(height: bottomClearance),
+            ],
+          ),
         ),
       ),
     );
@@ -974,7 +1190,7 @@ class _AiChatPageState extends State<AiChatPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 8, 8),
+              padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
               child: Row(
                 children: [
                   const Expanded(
@@ -1087,12 +1303,8 @@ class _AiChatPageState extends State<AiChatPage> {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
             color: scheme.primaryContainer,
-            borderRadius: const BorderRadius.only(
-              topLeft: Radius.circular(18),
-              topRight: Radius.circular(18),
-              bottomLeft: Radius.circular(18),
-              bottomRight: Radius.circular(6),
-            ),
+            // 气泡统一 G20；内层图片/引用块用同心角。
+            borderRadius: BorderRadius.circular(kCardRadius),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1105,7 +1317,7 @@ class _AiChatPageState extends State<AiChatPage> {
                     label: '用户发送的图片：${image.name}',
                     image: true,
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(concentricRadius(14)),
                       child: Image.memory(
                         image.bytes,
                         width: 210,
@@ -1149,7 +1361,7 @@ class _AiChatPageState extends State<AiChatPage> {
               children: [
                 if (message.reasoning.isNotEmpty) ...[
                   InkWell(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(kCardRadius),
                     onTap: () => setState(
                       () => message.reasoningExpanded =
                           !message.reasoningExpanded,
@@ -1195,7 +1407,7 @@ class _AiChatPageState extends State<AiChatPage> {
                         color: scheme.surfaceContainerHighest.withValues(
                           alpha: 0.45,
                         ),
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(kCardRadius),
                       ),
                       child: SelectableText(
                         message.reasoning,
@@ -1230,7 +1442,7 @@ class _AiChatPageState extends State<AiChatPage> {
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: scheme.errorContainer,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(kCardRadius),
                     ),
                     child: SelectableText(
                       message.text,
@@ -1397,14 +1609,10 @@ class _AiChatPageState extends State<AiChatPage> {
     final campusLabel = _campusTools.length > 0
         ? '校园工具 · ${_campusTools.length}'
         : '校园工具';
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        border: Border(
-          top: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.4)),
-        ),
-      ),
+    // 不再铺一层实色通栏：让主题页渐变底一直透到底部，输入区靠自身的
+    // 半透明胶囊浮在渐变上（与主题页卡片同一处理）。
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1413,9 +1621,9 @@ class _AiChatPageState extends State<AiChatPage> {
               padding: const EdgeInsets.only(bottom: 8),
               child: Material(
                 color: scheme.primaryContainer.withValues(alpha: 0.6),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(kCardRadius),
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(kCardRadius),
                   onTap: _openKeySheet,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -1432,7 +1640,7 @@ class _AiChatPageState extends State<AiChatPage> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            '尚未配置 DeepSeek API Key · 点此配置',
+                            '尚未配置 DeepSeek API Key 或登录官方账号 · 点此配置',
                             style: TextStyle(color: scheme.onPrimaryContainer),
                           ),
                         ),
@@ -1452,7 +1660,7 @@ class _AiChatPageState extends State<AiChatPage> {
               child: Row(
                 children: [
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(concentricRadius(12)),
                     child: Image.memory(
                       _pendingImage!.bytes,
                       width: 64,
@@ -1549,7 +1757,7 @@ class _AiChatPageState extends State<AiChatPage> {
           Container(
             decoration: BoxDecoration(
               color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
-              borderRadius: BorderRadius.circular(26),
+              borderRadius: BorderRadius.circular(kCardRadius),
               border: Border.all(color: scheme.outlineVariant),
             ),
             padding: const EdgeInsets.fromLTRB(16, 4, 6, 4),
@@ -1788,13 +1996,19 @@ class _RenameSessionDialogState extends State<_RenameSessionDialog> {
 class _DeepSeekKeySheet extends StatefulWidget {
   const _DeepSeekKeySheet({
     required this.initialKey,
+    required this.accountSession,
     required this.onSave,
     required this.onOpenUrl,
+    required this.onAccountSignIn,
+    required this.onAccountSignOut,
   });
 
   final String initialKey;
+  final DeepSeekAccountSession? accountSession;
   final Future<bool> Function(String raw) onSave;
   final Future<void> Function(String url, {String? fallbackHint}) onOpenUrl;
+  final Future<void> Function() onAccountSignIn;
+  final Future<void> Function() onAccountSignOut;
 
   @override
   State<_DeepSeekKeySheet> createState() => _DeepSeekKeySheetState();
@@ -1803,6 +2017,7 @@ class _DeepSeekKeySheet extends StatefulWidget {
 class _DeepSeekKeySheetState extends State<_DeepSeekKeySheet> {
   late final TextEditingController _controller;
   bool _saving = false;
+  bool _accountBusy = false;
 
   @override
   void initState() {
@@ -1816,22 +2031,78 @@ class _DeepSeekKeySheetState extends State<_DeepSeekKeySheet> {
     super.dispose();
   }
 
+  Future<void> _runAccount(Future<void> Function() action) async {
+    if (_accountBusy) return;
+    setState(() => _accountBusy = true);
+    try {
+      await action();
+    } finally {
+      if (mounted) setState(() => _accountBusy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final session = widget.accountSession;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('配置 DeepSeek API Key', style: theme.textTheme.titleLarge),
-            const SizedBox(height: 10),
+            Text('登录 DeepSeek 官方账号', style: theme.textTheme.titleLarge),
+            const SizedBox(height: 8),
             Text(
-              'DeepSeek 官方 API 使用 API Key 授权，未提供第三方应用的账号登录或 OAuth。'
-              '请在 DeepSeek 开放平台登录后创建 API Key，再粘贴到下方；密钥只保存在本机安全存储。',
+              '支持使用 DeepSeek 官方账号授权登录：登录后无需再填写 API Key，'
+              'token 只保存在本机安全存储，不会写入对话历史或日志。',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                height: 1.5,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (session == null)
+              FilledButton.icon(
+                onPressed: _accountBusy
+                    ? null
+                    : () => _runAccount(widget.onAccountSignIn),
+                icon: _accountBusy
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.login_rounded),
+                label: Text(_accountBusy ? '正在等待浏览器授权…' : '使用 DeepSeek 账号登录'),
+              )
+            else
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '已登录：${session.name ?? session.contact ?? 'DeepSeek 官方账号'}',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _accountBusy
+                        ? null
+                        : () => _runAccount(widget.onAccountSignOut),
+                    icon: const Icon(Icons.logout_rounded, size: 18),
+                    label: const Text('退出 DeepSeek 账号'),
+                  ),
+                ],
+              ),
+            const SizedBox(height: 20),
+            Text('或使用 API Key', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Text(
+              'DeepSeek 官方 API 同样可以用 API Key 授权：请在 DeepSeek 开放平台登录后'
+              '创建 API Key，再粘贴到下方；密钥只保存在本机安全存储。',
               style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
             ),
             const SizedBox(height: 14),

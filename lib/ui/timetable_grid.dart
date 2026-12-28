@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import '../core/campus_time.dart';
 import '../data/models.dart';
 import 'theme.dart';
+import 'widgets/theme_page_kit.dart';
 
 class WeekdayBar extends StatelessWidget {
   const WeekdayBar({
@@ -349,13 +350,13 @@ class ExamBlock extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(9),
+        borderRadius: BorderRadius.circular(kCardRadius),
         child: Container(
           decoration: BoxDecoration(
             color: opacity >= 1.0
                 ? colors.soft
                 : colors.soft.withValues(alpha: opacity),
-            borderRadius: BorderRadius.circular(9),
+            borderRadius: BorderRadius.circular(kCardRadius),
             border: borderWidth > 0
                 ? Border.all(color: colors.border, width: borderWidth)
                 : null,

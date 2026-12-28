@@ -15,6 +15,8 @@ import '../data/schedule_resolver.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
 import 'widgets/glass.dart';
+import 'widgets/sheet_chrome.dart';
+import 'widgets/theme_page_kit.dart';
 
 /// 打开调课表单。
 Future<void> showSessionEditSheet(
@@ -245,30 +247,20 @@ class _SessionEditSheetState extends State<_SessionEditSheet> {
     // 高度上限交给 GlassSheet：键盘避让它自己会做，这里只负责告诉
     // 它最多能占多高。之前把键盘高度加进 padding，等于把「可用高度」
     // 和「内容高度」混在一起算，弹窗反而更容易顶出屏幕。
-    final mq = MediaQuery.of(context);
     return GlassSheet(
-      maxHeight: mq.size.height - mq.padding.top - 24,
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+      maxHeight: sheetMaxHeight(context),
+      // 与其它弹窗同一个内边距；键盘避让和手势条避让都由 GlassSheet 做。
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppTheme.outline,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
+            const SheetHandle(),
             const SizedBox(height: 16),
-            Text('调课', style: AppTheme.title.copyWith(fontSize: 17)),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
+            // 弹窗标题统一 18px（SheetTitle），历史入口作为 trailing。
+            SheetTitle(
+              text: '调课',
+              trailing: TextButton.icon(
                 onPressed: _showHistory,
                 icon: const Icon(Icons.history_rounded, size: 17),
                 label: const Text('修改历史'),
@@ -356,9 +348,9 @@ class _SessionEditSheetState extends State<_SessionEditSheet> {
               runSpacing: 8,
               children: [
                 for (var d = 1; d <= 7; d++)
-                  _DayChip(
+                  SheetChip(
                     label: _dayNames[d - 1],
-                    active: _weekday == d,
+                    selected: _weekday == d,
                     onTap: () => setState(() => _weekday = d),
                   ),
               ],
@@ -426,15 +418,15 @@ class _SessionEditSheetState extends State<_SessionEditSheet> {
                   vertical: 12,
                 ),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(kCardRadius),
                   borderSide: BorderSide(color: AppTheme.outline),
                 ),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(kCardRadius),
                   borderSide: BorderSide(color: AppTheme.outline),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(kCardRadius),
                   borderSide: BorderSide(color: AppTheme.accent),
                 ),
               ),
@@ -500,7 +492,7 @@ class _Pill extends StatelessWidget {
           color: active
               ? AppTheme.accent.withValues(alpha: 0.14)
               : Theme.of(context).colorScheme.surfaceContainer,
-          borderRadius: BorderRadius.circular(11),
+          borderRadius: BorderRadius.circular(kCardRadius),
           border: Border.all(
             color: active ? AppTheme.accent : AppTheme.outline,
             width: active ? 1.4 : 1,
@@ -532,44 +524,6 @@ class _Pill extends StatelessWidget {
   }
 }
 
-class _DayChip extends StatelessWidget {
-  const _DayChip({
-    required this.label,
-    required this.active,
-    required this.onTap,
-  });
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 44,
-        padding: const EdgeInsets.symmetric(vertical: 9),
-        decoration: BoxDecoration(
-          color: active ? AppTheme.accent : Colors.transparent,
-          borderRadius: BorderRadius.circular(9),
-          border: Border.all(
-            color: active ? AppTheme.accent : AppTheme.outline,
-          ),
-        ),
-        child: Text(
-          label,
-          textAlign: TextAlign.center,
-          style: AppTheme.caption.copyWith(
-            fontSize: 11.5,
-            fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-            color: active ? Colors.white : AppTheme.textSecondary,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _SlotDropdown extends StatelessWidget {
   const _SlotDropdown({
     required this.value,
@@ -590,7 +544,7 @@ class _SlotDropdown extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(kCardRadius),
         border: Border.all(color: AppTheme.outline),
       ),
       child: DropdownButtonHideUnderline(

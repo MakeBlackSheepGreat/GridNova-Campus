@@ -18,7 +18,11 @@ import '../plugins/runtime/plugin_manifest.dart';
 import '../plugins/runtime/plugin_storage.dart';
 import 'plugin_manager_page.dart';
 import 'state/app_state.dart';
+import 'theme.dart';
+import 'widgets/empty_state.dart';
+import 'widgets/plugin_surface_card.dart';
 import 'widgets/plugin_interaction_dialogs.dart';
+import 'widgets/theme_page_kit.dart';
 
 class DeclarativePluginRunPage extends StatefulWidget {
   const DeclarativePluginRunPage({
@@ -189,6 +193,15 @@ class _DeclarativePluginRunPageState extends State<DeclarativePluginRunPage> {
     return context.read<AppState>().pluginStore?.consentStore;
   }
 
+  /// 加载失败后的可重试入口：回到加载态重新解析插件页面。
+  void _retryLoad() {
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
+    _load();
+  }
+
   Future<void> _refreshAuthorization() async {
     final plugin = _plugin;
     if (plugin == null || !mounted) return;
@@ -231,11 +244,8 @@ class _DeclarativePluginRunPageState extends State<DeclarativePluginRunPage> {
   Future<Map<String, String>> _collectPrompts(
     List<PromptFieldSpec> fields,
   ) async {
-    final values = await showDialog<Map<String, String>>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => _PromptDialog(fields: fields),
-    );
+    // 动态表单只有一份实现：与外部插件页共用 showPluginPromptDialog。
+    final values = await showPluginPromptDialog(context, fields);
     if (values == null) {
       throw const PluginFailure('FLOW_PROMPT_CANCELLED', '用户取消了输入');
     }
@@ -312,184 +322,124 @@ class _DeclarativePluginRunPageState extends State<DeclarativePluginRunPage> {
   @override
   Widget build(BuildContext context) {
     final plugin = _plugin;
-    return Scaffold(
-      appBar: AppBar(title: Text(plugin?.manifest.name ?? '运行声明式插件')),
-      body: SafeArea(
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _loadError != null
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(_loadError!),
-                ),
-              )
-            : ListView(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
-                children: [
-                  Text(
+    final scheme = Theme.of(context).colorScheme;
+    final written = _result?.startsWith('已写回') ?? false;
+    return ThemePageScaffold(
+      title: plugin?.manifest.name ?? '运行声明式插件',
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _loadError != null
+          ? EmptyState(
+              icon: Icons.extension_off_rounded,
+              title: '插件页面打不开',
+              message: _loadError!,
+              actionLabel: '重试',
+              onAction: _retryLoad,
+            )
+          : ThemePageListView(
+              children: [
+                const ThemePageSectionLabel('运行'),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 0, 6, 10),
+                  child: Text(
                     plugin!.manifest.description.isEmpty
                         ? plugin.manifest.name
                         : plugin.manifest.description,
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    '运行后会直接保存同步结果；没有可写入的数据时不会修改现有内容。',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 14),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '权限',
-                            style: Theme.of(context).textTheme.titleSmall,
-                          ),
-                          const SizedBox(height: 6),
-                          if (plugin.manifest.permissions.isEmpty)
-                            const Text('无额外权限'),
-                          for (final p in plugin.manifest.permissions)
-                            Text(
-                              '${p.capability.wireName}: ${p.origins.join(', ')}',
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  if (!_authorized &&
-                      plugin.manifest.permissions.isNotEmpty) ...[
-                    Card(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.surfaceContainerHighest,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('该插件尚未获得本机运行授权，请前往插件管理页启用后使用。'),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: TextButton(
-                                onPressed: _openPluginManager,
-                                child: const Text('去插件管理启用'),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  FilledButton.icon(
-                    onPressed: _busy ? null : _run,
-                    icon: _busy
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.play_arrow_rounded),
-                    label: Text(_busy ? '正在同步…' : '开始同步'),
-                  ),
-                  if (_error != null) ...[
-                    const SizedBox(height: 12),
-                    Card(
-                      color: Theme.of(context).colorScheme.errorContainer,
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: SelectableText(_error!),
-                      ),
-                    ),
-                  ],
-                  if (_result != null) ...[
-                    const SizedBox(height: 12),
-                    Card(
-                      color: (_result?.startsWith('已写回') ?? false)
-                          ? Theme.of(context).colorScheme.primaryContainer
-                          : Theme.of(
-                              context,
-                            ).colorScheme.surfaceContainerHighest,
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Text(_result!),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-      ),
-    );
-  }
-}
-
-class _PromptDialog extends StatefulWidget {
-  const _PromptDialog({required this.fields});
-  final List<PromptFieldSpec> fields;
-  @override
-  State<_PromptDialog> createState() => _PromptDialogState();
-}
-
-class _PromptDialogState extends State<_PromptDialog> {
-  late final Map<String, TextEditingController> _controllers = {
-    for (final field in widget.fields) field.name: TextEditingController(),
-  };
-  @override
-  void dispose() {
-    for (final c in _controllers.values) {
-      c.dispose();
-    }
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('填写插件所需信息'),
-      content: SizedBox(
-        width: 380,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final field in widget.fields)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: TextField(
-                    controller: _controllers[field.name],
-                    obscureText: field.secret,
-                    keyboardType: field.kind == 'phone'
-                        ? TextInputType.phone
-                        : (field.kind == 'otp'
-                              ? TextInputType.number
-                              : TextInputType.text),
-                    decoration: InputDecoration(
-                      labelText: field.label,
-                      border: const OutlineInputBorder(),
+                    style: AppTheme.body.copyWith(
+                      color: AppTheme.textSecondary,
+                      height: 1.5,
                     ),
                   ),
                 ),
-            ],
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(null),
-          child: const Text('取消'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop({
-            for (final entry in _controllers.entries)
-              entry.key: entry.value.text,
-          }),
-          child: const Text('继续'),
-        ),
-      ],
+                Text(
+                  '运行后会直接保存同步结果；没有可写入的数据时不会修改现有内容。',
+                  style: AppTheme.caption.copyWith(
+                    height: 1.5,
+                    color: AppTheme.textSecondary.withValues(alpha: 0.78),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                ThemePageCard(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '权限',
+                          style: AppTheme.title.copyWith(fontSize: 15),
+                        ),
+                        const SizedBox(height: 6),
+                        if (plugin.manifest.permissions.isEmpty)
+                          const Text('无额外权限'),
+                        for (final p in plugin.manifest.permissions)
+                          Text(
+                            '${p.capability.wireName}: ${p.origins.join(', ')}',
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                if (!_authorized && plugin.manifest.permissions.isNotEmpty) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(kCardRadius),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('该插件尚未获得本机运行授权，请前往插件管理页启用后使用。'),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: _openPluginManager,
+                            child: const Text('去插件管理启用'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                FilledButton.icon(
+                  onPressed: _busy ? null : _run,
+                  icon: _busy
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.play_arrow_rounded),
+                  label: Text(_busy ? '正在同步…' : '开始同步'),
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: 12),
+                  PluginNoticeCard(
+                    icon: Icons.error_outline_rounded,
+                    tone: PluginNoticeTone.error,
+                    child: SelectableText(_error!),
+                  ),
+                ],
+                if (_result != null) ...[
+                  const SizedBox(height: 12),
+                  PluginNoticeCard(
+                    icon: written
+                        ? Icons.check_circle_outline_rounded
+                        : Icons.info_outline_rounded,
+                    tone: written
+                        ? PluginNoticeTone.success
+                        : PluginNoticeTone.neutral,
+                    child: Text(_result!),
+                  ),
+                ],
+              ],
+            ),
     );
   }
 }

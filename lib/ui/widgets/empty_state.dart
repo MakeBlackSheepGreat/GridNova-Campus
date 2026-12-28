@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import 'theme_page_kit.dart';
 
 class EmptyState extends StatelessWidget {
   const EmptyState({
@@ -36,15 +37,28 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
+            // 图标板：G20 + 一层装饰（底部描边压内侧）+ 图标严格居中。
+            // 之前 22 圆角配居中描边，圆角处就是一道半像素毛边——用户说的
+            // 「图标圆角有锯齿」正是这里。
+            SizedBox(
               width: 72,
               height: 72,
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: AppTheme.outline),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(kCardRadius),
+                  border: Border.fromBorderSide(
+                    BorderSide(
+                      color: AppTheme.outline,
+                      width: 1,
+                      strokeAlign: BorderSide.strokeAlignInside,
+                    ),
+                  ),
+                ),
+                child: Center(
+                  child: Icon(icon, size: 32, color: AppTheme.textTertiary),
+                ),
               ),
-              child: Icon(icon, size: 32, color: AppTheme.textTertiary),
             ),
             const SizedBox(height: 24),
             Text(
@@ -91,24 +105,9 @@ class SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(6, 24, 6, 12),
-      child: Row(
-        children: [
-          Text(
-            text,
-            style: AppTheme.caption.copyWith(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.1,
-              color: AppTheme.textSecondary.withValues(alpha: 0.78),
-            ),
-          ),
-          const Spacer(),
-          ?trailing,
-        ],
-      ),
-    );
+    // 统一转发主题页同款分组标题：色源改为 colorScheme.onSurfaceVariant，
+    // trailing 间距固定 12，避免这里用 Spacer、主题页用 Expanded 的两套布局。
+    return ThemePageSectionLabel(text, trailing: trailing);
   }
 }
 
@@ -133,13 +132,15 @@ class InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 水波圆角取同心内圆角（SheetInfoBlock 内缩 14），不再是随手写的 6。
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(concentricRadius(14)),
       child: Padding(
-        padding: EdgeInsets.symmetric(vertical: dense ? 5 : 8),
+        // 上下等距：之前 5/8 会让行看起来偏上或偏下。
+        padding: EdgeInsets.symmetric(vertical: dense ? 6 : 8),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             if (icon != null) ...[
               Icon(icon, size: 15, color: AppTheme.textTertiary),

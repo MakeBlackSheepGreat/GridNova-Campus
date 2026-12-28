@@ -23,7 +23,7 @@ class _BackgroundImageRow extends StatelessWidget {
         }
       },
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 16, 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
           children: [
             Icon(Icons.image_outlined, size: 18, color: AppTheme.textSecondary),
@@ -74,7 +74,7 @@ class _TextModeRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 16, 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Row(
         children: [
           Icon(
@@ -104,8 +104,11 @@ class _TextModeRow extends StatelessWidget {
           Container(
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surfaceContainer,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppTheme.outline),
+              borderRadius: BorderRadius.circular(kCardRadius),
+              border: Border.all(
+                color: AppTheme.outline,
+                strokeAlign: BorderSide.strokeAlignInside,
+              ),
             ),
             child: Row(
               children: [
@@ -121,7 +124,10 @@ class _TextModeRow extends StatelessWidget {
                         color: current == m.key
                             ? AppTheme.accent
                             : Colors.transparent,
-                        borderRadius: BorderRadius.circular(7),
+                        // 内块与外框同心：外 20 − 1px 描边内缩。
+                        borderRadius: BorderRadius.circular(
+                          concentricRadius(1),
+                        ),
                       ),
                       child: Text(
                         m.label,
@@ -131,7 +137,7 @@ class _TextModeRow extends StatelessWidget {
                               ? FontWeight.w600
                               : FontWeight.w400,
                           color: current == m.key
-                              ? Colors.white
+                              ? Theme.of(context).colorScheme.onPrimary
                               : AppTheme.textSecondary,
                         ),
                       ),
@@ -158,7 +164,7 @@ class _PaletteRow extends StatelessWidget {
     return InkWell(
       onTap: () => _pick(context),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 16, 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
           children: [
             Icon(
@@ -211,83 +217,56 @@ class _PaletteRow extends StatelessWidget {
       context: context,
       backgroundColor: Colors.transparent,
       builder: (_) => GlassSheet(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppTheme.outline,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text('选择配色方案', style: AppTheme.title.copyWith(fontSize: 18)),
-            const SizedBox(height: 12),
-            for (final p in CoursePalette.values)
-              InkWell(
-                onTap: () => Navigator.of(context).pop(p),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 13),
-                  child: Row(
-                    children: [
-                      for (var i = 0; i < 5; i++)
-                        Container(
-                          width: 18,
-                          height: 18,
-                          margin: const EdgeInsets.only(right: 3),
-                          decoration: BoxDecoration(
-                            color: p.colors[i * 2 % p.colors.length],
-                            shape: BoxShape.circle,
+        maxHeight: sheetMaxHeight(context),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SheetHandle(),
+              const SizedBox(height: 16),
+              const SheetTitle(text: '选择配色方案'),
+              const SizedBox(height: 12),
+              for (final p in CoursePalette.values)
+                InkWell(
+                  onTap: () => Navigator.of(context).pop(p),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    child: Row(
+                      children: [
+                        for (var i = 0; i < 5; i++)
+                          Container(
+                            width: 18,
+                            height: 18,
+                            margin: const EdgeInsets.only(right: 3),
+                            decoration: BoxDecoration(
+                              color: p.colors[i * 2 % p.colors.length],
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            p.label,
+                            style: AppTheme.body.copyWith(fontSize: 14),
                           ),
                         ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          p.label,
-                          style: AppTheme.body.copyWith(fontSize: 14),
-                        ),
-                      ),
-                      if (p == current)
-                        Icon(
-                          Icons.check_rounded,
-                          size: 19,
-                          color: AppTheme.accent,
-                        ),
-                    ],
+                        if (p == current)
+                          Icon(
+                            Icons.check_rounded,
+                            size: 19,
+                            color: AppTheme.accent,
+                          ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
     if (picked != null) onSelect(picked);
-  }
-}
-
-class _GroupLabel extends StatelessWidget {
-  const _GroupLabel(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 6),
-      child: Text(
-        text,
-        style: AppTheme.caption.copyWith(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: AppTheme.textTertiary,
-          letterSpacing: 0.5,
-        ),
-      ),
-    );
   }
 }
 
@@ -315,7 +294,8 @@ class _SliderRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 6, 16, 0),
+      // 上下等距：之前 6/0 让滑杆贴着下一行文字。
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Column(
         children: [
           Row(
@@ -375,7 +355,7 @@ class _SwitchRow extends StatelessWidget {
     return InkWell(
       onTap: () => onChanged(!value),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 10, 16, 10),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
           children: [
             Icon(icon, size: 17, color: AppTheme.textSecondary),
@@ -421,11 +401,14 @@ class _StylePreview extends StatelessWidget {
 
     return Container(
       height: 132,
-      margin: const EdgeInsets.symmetric(horizontal: 20),
+      // 外层 ListView 已经留了 16 的页面边距，这里不再叠一层。
       decoration: BoxDecoration(
         color: AppTheme.bg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.outline),
+        borderRadius: BorderRadius.circular(kCardRadius),
+        border: Border.all(
+          color: AppTheme.outline,
+          strokeAlign: BorderSide.strokeAlignInside,
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: Row(
@@ -569,9 +552,11 @@ class _PreviewCard extends StatelessWidget {
           Center(
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+              alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: colors.border,
-                borderRadius: BorderRadius.circular(2),
+                // 6px 的小角标走胶囊（例外项），G20 在这里等于整颗圆掉。
+                borderRadius: BorderRadius.circular(999),
               ),
               child: const Text(
                 '考试',
@@ -615,12 +600,16 @@ class _PreviewCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(7),
+        borderRadius: BorderRadius.circular(kCardRadius),
         border: borderWidth > 0
-            ? Border.all(color: colors.border, width: borderWidth)
+            ? Border.all(
+                color: colors.border,
+                width: borderWidth,
+                strokeAlign: BorderSide.strokeAlignInside,
+              )
             : null,
       ),
-      padding: const EdgeInsets.fromLTRB(3, 2, 2, 2),
+      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 3),
       clipBehavior: Clip.antiAlias,
       child: center ? Center(child: content) : content,
     );

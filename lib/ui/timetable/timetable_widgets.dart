@@ -122,14 +122,17 @@ class _EventBlock extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(9),
+        borderRadius: BorderRadius.circular(kCardRadius),
         child: Ink(
           decoration: BoxDecoration(
             color: bg,
-            borderRadius: BorderRadius.circular(9),
+            borderRadius: BorderRadius.circular(kCardRadius),
             border: Border.all(
               color: accent.withValues(alpha: isOverlapping ? 0.85 : 0.6),
               width: isOverlapping ? 1.6 : 1.1,
+              // 描边压在圆角内侧：默认居中描边会在 G20 弧线上占半像素，
+              // 高 DPI 下就是用户说的「圆角有锯齿」。
+              strokeAlign: BorderSide.strokeAlignInside,
             ),
             boxShadow: [
               BoxShadow(
@@ -139,7 +142,8 @@ class _EventBlock extends StatelessWidget {
               ),
             ],
           ),
-          padding: const EdgeInsets.fromLTRB(4.5, 4, 4.5, 4),
+          // 上下等距：之前 4.5/4 的左右上下不对称，文字看着偏。
+          padding: const EdgeInsets.symmetric(horizontal: 4.5, vertical: 4),
           child: LayoutBuilder(
             builder: (context, box) {
               // 半宽格子放不下「日程」标签 + 时间 + 标题 + 地点四行。
@@ -233,7 +237,8 @@ class _EventBlock extends StatelessWidget {
                             ),
                             decoration: BoxDecoration(
                               color: accent.withValues(alpha: 0.28),
-                              borderRadius: BorderRadius.circular(3),
+                              // 小标签走胶囊（例外项），G20 在 12px 高的块里会糊成圆点。
+                              borderRadius: BorderRadius.circular(999),
                             ),
                             child: Text(
                               '日程',

@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import '../data/course_location.dart';
 import '../data/models.dart';
 import 'theme.dart';
+import 'widgets/theme_page_kit.dart';
 
 // 短房号按实际字宽缩放，先加省略号会让 FittedBox 拿到已经截断的文字。
 class _RoomLabel extends StatelessWidget {
@@ -66,7 +67,7 @@ class StackedBlock extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surfaceContainer,
-          borderRadius: BorderRadius.circular(9),
+          borderRadius: BorderRadius.circular(kCardRadius),
           border: Border.all(color: AppTheme.warning.withValues(alpha: 0.45)),
         ),
         clipBehavior: Clip.antiAlias,
@@ -283,13 +284,13 @@ class CourseBlock extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress,
-        borderRadius: BorderRadius.circular(9),
+        borderRadius: BorderRadius.circular(kCardRadius),
         child: Ink(
           decoration: BoxDecoration(
             color: opacity >= 1.0
                 ? colors.soft
                 : colors.soft.withValues(alpha: opacity),
-            borderRadius: BorderRadius.circular(9),
+            borderRadius: BorderRadius.circular(kCardRadius),
             border: borderWidth > 0 || isInProgress
                 ? Border.all(
                     color: isInProgress ? AppTheme.danger : colors.border,
@@ -298,7 +299,7 @@ class CourseBlock extends StatelessWidget {
                 : null,
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(kCardRadius),
             child: Stack(
               children: [
                 LayoutBuilder(

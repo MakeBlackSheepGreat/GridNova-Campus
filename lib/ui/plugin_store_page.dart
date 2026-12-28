@@ -13,6 +13,9 @@ import '../plugins/sdk/plugin_package.dart';
 import '../plugins/sdk/plugin_source.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
+import 'widgets/plugin_surface_card.dart';
+import 'widgets/settings_kit.dart';
+import 'widgets/theme_page_kit.dart';
 
 class PluginStorePage extends StatefulWidget {
   const PluginStorePage({super.key, this.loader, this.store});
@@ -420,99 +423,103 @@ class _PluginStorePageState extends State<PluginStorePage> {
   @override
   Widget build(BuildContext context) {
     final last = _config.lastCheckedAt;
-    return Scaffold(
-      appBar: AppBar(title: const Text('插件商店')),
+    return ThemePageScaffold(
+      title: '插件商店',
       body: RefreshIndicator(
         onRefresh: _load,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
+        child: ThemePageListView(
           children: [
-            Text('插件发现与自动检查', style: AppTheme.title),
-            const SizedBox(height: 8),
-            Card(
-              child: Column(
-                children: [
-                  SwitchListTile(
-                    title: const Text('自动检查插件更新'),
-                    subtitle: Text(
-                      last == null
-                          ? '尚未完成检查'
-                          : '上次检查 ${last.toLocal().toString().substring(0, 16)}',
-                    ),
+            const ThemePageSectionLabel('插件发现与自动检查'),
+            PluginSurfaceCard(
+              children: [
+                SettingsTile(
+                  icon: Icons.update_rounded,
+                  title: '自动检查插件更新',
+                  subtitle: last == null
+                      ? '尚未完成检查'
+                      : '上次检查 ${last.toLocal().toString().substring(0, 16)}',
+                  trailing: Switch(
                     value: _config.autoCheckEnabled,
                     onChanged: (v) =>
                         _save(_config.copyWith(autoCheckEnabled: v)),
                   ),
-                  ListTile(
-                    title: const Text('检查间隔'),
-                    trailing: DropdownButton<int>(
-                      value: _config.intervalMinutes,
-                      items: [
-                        for (final m
-                            in PluginMarketplaceConfig.allowedIntervals)
-                          DropdownMenuItem(
-                            value: m,
-                            child: Text(_intervalLabel(m)),
-                          ),
+                ),
+                const SettingsDivider(),
+                SettingsTile(
+                  icon: Icons.schedule_rounded,
+                  title: '检查间隔',
+                  // 当前值由右侧下拉承载，副标题放说明，避免同一行重复两次「1 天」。
+                  subtitle: '多久自动检查一次发现仓库',
+                  trailing: DropdownButton<int>(
+                    value: _config.intervalMinutes,
+                    items: [
+                      for (final m in PluginMarketplaceConfig.allowedIntervals)
+                        DropdownMenuItem(
+                          value: m,
+                          child: Text(_intervalLabel(m)),
+                        ),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) {
+                        _save(_config.copyWith(intervalMinutes: v));
+                      }
+                    },
+                  ),
+                ),
+                for (final r in _config.repositories) ...[
+                  const SettingsDivider(),
+                  SettingsTile(
+                    icon: Icons.folder_outlined,
+                    title: r.name,
+                    subtitle: r.catalogUrl,
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Checkbox(
+                          value: r.enabled,
+                          onChanged: (v) =>
+                              _save(_config.setEnabled(r.id, v ?? false)),
+                        ),
+                        IconButton(
+                          tooltip: '移除发现仓库',
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () => _save(_config.remove(r.id)),
+                        ),
                       ],
-                      onChanged: (v) {
-                        if (v != null) {
-                          _save(_config.copyWith(intervalMinutes: v));
-                        }
-                      },
                     ),
                   ),
-                  const Divider(height: 1),
-                  for (final r in _config.repositories)
-                    ListTile(
-                      title: Text(r.name),
-                      subtitle: Text(
-                        r.catalogUrl,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      leading: Checkbox(
-                        value: r.enabled,
-                        onChanged: (v) =>
-                            _save(_config.setEnabled(r.id, v ?? false)),
-                      ),
-                      trailing: IconButton(
-                        tooltip: '移除发现仓库',
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () => _save(_config.remove(r.id)),
-                      ),
-                    ),
-                  Align(
-                    alignment: Alignment.centerLeft,
+                ],
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 8),
                     child: TextButton.icon(
                       onPressed: _addRepository,
                       icon: const Icon(Icons.add),
                       label: const Text('添加发现仓库'),
                     ),
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '可用插件 · ${_plugins.length}',
-                    style: AppTheme.title,
-                  ),
-                ),
-                OutlinedButton.icon(
-                  onPressed: _busyKey == null ? _importLocalBundle : null,
-                  icon: const Icon(Icons.archive_outlined, size: 18),
-                  label: const Text('导入压缩包'),
                 ),
               ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              '支持带签名的 .gnplugin.zip 离线包，导入时仍会校验摘要与 Ed25519 签名。',
-              style: AppTheme.caption.copyWith(height: 1.45),
+            ThemePageSectionLabel(
+              '可用插件 · ${_plugins.length}',
+              trailing: OutlinedButton.icon(
+                onPressed: _busyKey == null ? _importLocalBundle : null,
+                icon: const Icon(Icons.archive_outlined, size: 18),
+                label: const Text('导入压缩包'),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(6, 0, 6, 0),
+              child: Text(
+                '支持带签名的 .gnplugin.zip 离线包，导入时仍会校验摘要与 Ed25519 签名。',
+                style: AppTheme.caption.copyWith(
+                  fontSize: 12.5,
+                  height: 1.45,
+                  color: AppTheme.textSecondary.withValues(alpha: 0.78),
+                ),
+              ),
             ),
             const SizedBox(height: 8),
             if (_loading)
@@ -521,30 +528,37 @@ class _PluginStorePageState extends State<PluginStorePage> {
                 child: Center(child: CircularProgressIndicator()),
               ),
             if (_error != null)
-              Card(
-                child: ListTile(
-                  title: Text(_error!),
-                  trailing: FilledButton(
-                    onPressed: _load,
-                    child: const Text('重试'),
-                  ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _StateRow(
+                  icon: Icons.error_outline_rounded,
+                  title: _error!,
+                  subtitle: '插件索引读取失败，可重试或检查发现仓库地址',
+                  actionLabel: '重试',
+                  onAction: _load,
                 ),
               ),
             if (!_loading && _error == null && _plugins.isEmpty)
-              Card(
-                child: ListTile(
-                  title: Text(
-                    _config.repositories.isEmpty
-                        ? '尚未添加发现仓库'
-                        : (_config.repositories.any((r) => r.enabled)
-                              ? '已启用的仓库暂无插件'
-                              : '尚未启用发现仓库'),
-                  ),
-                  subtitle: _config.repositories.isEmpty
-                      ? const Text('可添加发现仓库，或使用上方「导入压缩包」离线安装已签名插件')
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _StateRow(
+                  icon: Icons.storefront_outlined,
+                  title: _config.repositories.isEmpty
+                      ? '尚未添加发现仓库'
                       : (_config.repositories.any((r) => r.enabled)
-                            ? null
-                            : const Text('勾选启用已有仓库，或添加新的发现仓库')),
+                            ? '已启用的仓库暂无插件'
+                            : '尚未启用发现仓库'),
+                  subtitle: _config.repositories.isEmpty
+                      ? '可添加发现仓库，或使用上方「导入压缩包」离线安装已签名插件'
+                      : (_config.repositories.any((r) => r.enabled)
+                            ? '稍后重试，或添加新的发现仓库'
+                            : '勾选启用已有仓库，或添加新的发现仓库'),
+                  actionLabel: _config.repositories.isEmpty
+                      ? '添加第一个仓库'
+                      : '刷新索引',
+                  onAction: _config.repositories.isEmpty
+                      ? _addRepository
+                      : _load,
                 ),
               ),
             for (final p in _plugins.values) _pluginCard(p),
@@ -595,9 +609,9 @@ class _PluginStorePageState extends State<PluginStorePage> {
         ? '更新'
         : '已安装';
     final actionable = canAct && label != '已安装';
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: PluginSurfaceCard(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -609,32 +623,62 @@ class _PluginStorePageState extends State<PluginStorePage> {
             const SizedBox(height: 6),
             Text(
               (p['summary'] ?? p['description'] ?? '').toString(),
-              style: AppTheme.caption.copyWith(height: 1.5),
+              style: AppTheme.caption.copyWith(
+                fontSize: 12.5,
+                height: 1.45,
+                color: AppTheme.textSecondary.withValues(alpha: 0.78),
+              ),
             ),
             const SizedBox(height: 10),
             Text(
               '插件版本 ${p['version'] ?? '-'} · $channel · ${p['functionType'] ?? ''} / ${p['category'] ?? ''}',
+              style: AppTheme.caption.copyWith(
+                fontSize: 12.5,
+                height: 1.45,
+                color: AppTheme.textSecondary.withValues(alpha: 0.78),
+              ),
             ),
             Text(
               '支持基础软件 ${supportedAppVersions.isEmpty ? '未声明' : supportedAppVersions} · 插件协议 ${hostRange.isEmpty ? '未声明' : hostRange}',
-              style: AppTheme.caption.copyWith(height: 1.5),
+              style: AppTheme.caption.copyWith(
+                fontSize: 12.5,
+                height: 1.45,
+                color: AppTheme.textSecondary.withValues(alpha: 0.78),
+              ),
             ),
             if (tags.isNotEmpty)
               Text(
                 '标签：${tags.join(' · ')}',
-                style: AppTheme.caption.copyWith(height: 1.5),
+                style: AppTheme.caption.copyWith(
+                  fontSize: 12.5,
+                  height: 1.45,
+                  color: AppTheme.textSecondary.withValues(alpha: 0.78),
+                ),
               ),
             Text(
               '安装包 $size · 权限 ${(p['permissions'] is List && (p['permissions'] as List).isEmpty) ? '无' : '需宿主确认'}',
+              style: AppTheme.caption.copyWith(
+                fontSize: 12.5,
+                height: 1.45,
+                color: AppTheme.textSecondary.withValues(alpha: 0.78),
+              ),
             ),
             if (features.isNotEmpty)
               Text(
                 '功能：$features',
-                style: AppTheme.caption.copyWith(height: 1.5),
+                style: AppTheme.caption.copyWith(
+                  fontSize: 12.5,
+                  height: 1.45,
+                  color: AppTheme.textSecondary.withValues(alpha: 0.78),
+                ),
               ),
             Text(
               '隐私：采集账号=${privacy['collectsAccount']}，Cookie=${privacy['collectsCookies']}，学业数据=${privacy['readsAcademicData']}',
-              style: AppTheme.caption.copyWith(height: 1.5),
+              style: AppTheme.caption.copyWith(
+                fontSize: 12.5,
+                height: 1.45,
+                color: AppTheme.textSecondary.withValues(alpha: 0.78),
+              ),
             ),
             const SizedBox(height: 10),
             if (installed != null)
@@ -668,6 +712,43 @@ class _PluginStorePageState extends State<PluginStorePage> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// 插件商店的加载失败 / 空态行：标题 + 说明 + 一个可执行的操作。
+class _StateRow extends StatelessWidget {
+  const _StateRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.actionLabel,
+    required this.onAction,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String actionLabel;
+  final Future<void> Function() onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return PluginSurfaceCard(
+      children: [
+        SettingsTile(icon: icon, title: title, subtitle: subtitle),
+        // 操作按钮放到文字下方右对齐：360dp 窄屏下与两行说明并排会互相挤压。
+        Align(
+          alignment: Alignment.centerRight,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+            child: FilledButton(
+              onPressed: () => onAction(),
+              child: Text(actionLabel),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

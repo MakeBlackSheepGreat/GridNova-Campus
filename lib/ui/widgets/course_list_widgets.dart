@@ -8,12 +8,13 @@ class _AddTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(13),
+      borderRadius: BorderRadius.circular(kCardRadius),
       child: Container(
-        padding: const EdgeInsets.fromLTRB(15, 13, 15, 13),
+        // 与 kTilePadding 同值，四边等距。
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
           color: AppTheme.accent.withValues(alpha: 0.09),
-          borderRadius: BorderRadius.circular(13),
+          borderRadius: BorderRadius.circular(kCardRadius),
           border: Border.all(color: AppTheme.accent.withValues(alpha: 0.35)),
         ),
         child: Row(
@@ -54,6 +55,12 @@ class _AddTile extends StatelessWidget {
   }
 }
 
+/// 一门课的行项。
+///
+/// 尺寸契约与 [SettingsTile] 一致（40 图标座 / 16-14 内边距 / 标题 16 w500
+/// h1.35 / 副标题 12.5 h1.45 78% / chevron 24），仅图标座用课程色；
+/// 不用 [SettingsTile] 本体是因为它的图标座色调按 icon.codePoint 散列，
+/// 会丢掉课程色（colorSeed 是数据，不是主题色）。
 class _CourseRow extends StatelessWidget {
   const _CourseRow({required this.course, required this.semester});
 
@@ -65,6 +72,8 @@ class _CourseRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = context.read<AppState>();
+    final scheme = Theme.of(context).colorScheme;
+    final tone = colorForSeed(course.colorSeed);
     // 该课程的上课时段
     final sessions =
         state.repository
@@ -76,19 +85,21 @@ class _CourseRow extends StatelessWidget {
     return InkWell(
       onTap: () => _showDetail(context, sessions),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(15, 12, 12, 12),
+        padding: kTilePadding,
         child: Row(
           children: [
-            // 课程色点
+            // 课程色图标座：与 SettingsIconBadge 同尺寸（40）。
             Container(
-              width: 9,
-              height: 9,
+              width: kIconBadgeSize,
+              height: kIconBadgeSize,
               decoration: BoxDecoration(
-                color: colorForSeed(course.colorSeed),
+                color: tone.withValues(alpha: 0.14),
                 shape: BoxShape.circle,
               ),
+              alignment: Alignment.center,
+              child: Icon(Icons.menu_book_rounded, size: 20, color: tone),
             ),
-            const SizedBox(width: 11),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -101,8 +112,9 @@ class _CourseRow extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTheme.body.copyWith(
-                            fontSize: 14,
+                            fontSize: 16,
                             fontWeight: FontWeight.w500,
+                            height: 1.35,
                           ),
                         ),
                       ),
@@ -115,7 +127,7 @@ class _CourseRow extends StatelessWidget {
                           ),
                           decoration: BoxDecoration(
                             color: AppTheme.accent.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(4),
+                            borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
                             '自定义',
@@ -135,8 +147,9 @@ class _CourseRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTheme.caption.copyWith(
-                      fontSize: 10.5,
-                      color: AppTheme.textTertiary,
+                      fontSize: 12.5,
+                      height: 1.45,
+                      color: scheme.onSurfaceVariant.withValues(alpha: 0.78),
                     ),
                   ),
                 ],
@@ -155,9 +168,14 @@ class _CourseRow extends StatelessWidget {
             else
               Icon(
                 Icons.lock_outline_rounded,
-                size: 15,
-                color: AppTheme.textTertiary.withValues(alpha: 0.5),
+                size: 18,
+                color: AppTheme.textTertiary,
               ),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 24,
+              color: AppTheme.textTertiary,
+            ),
           ],
         ),
       ),
@@ -221,6 +239,9 @@ class _CourseRow extends StatelessWidget {
 }
 
 /// 课程详情（只读）。
+///
+/// 外壳统一 [GlassSheet]（24 圆角 + 手势条避让），内容可滚动：
+/// 时段多的课程一行行排下去，之前不可滚的 Column 会直接溢出。
 class _CourseDetail extends StatelessWidget {
   const _CourseDetail({required this.course, required this.sessions});
 
@@ -230,101 +251,59 @@ class _CourseDetail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isCustom = course.provenance?.sourceId == 'custom';
+    final tone = colorForSeed(course.colorSeed);
 
     return GlassSheet(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Center(
-            child: Container(
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppTheme.outline,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              Container(
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(
-                  color: colorForSeed(course.colorSeed),
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  course.name,
-                  style: AppTheme.title.copyWith(fontSize: 18, height: 1.3),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          if (course.teacher != null && course.teacher!.isNotEmpty)
-            _Row(
-              icon: Icons.person_outline_rounded,
-              label: '教师',
-              value: course.teacher!,
-            ),
-          if (course.credit != null)
-            _Row(
-              icon: Icons.workspace_premium_outlined,
-              label: '学分',
-              value: '${course.credit}',
-            ),
-          if (course.courseType != null && course.courseType!.isNotEmpty)
-            _Row(
-              icon: Icons.category_outlined,
-              label: '性质',
-              value: course.courseType!,
-            ),
-          if (sessions.isNotEmpty)
-            _Row(
-              icon: Icons.schedule_rounded,
-              label: '时段',
-              value: _sessionsText(),
-            ),
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainer,
-              borderRadius: BorderRadius.circular(11),
-              border: Border.all(color: AppTheme.outline),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      maxHeight: sheetMaxHeight(context),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SheetHandle(),
+            const SizedBox(height: 18),
+            Row(
               children: [
-                Icon(
-                  isCustom ? Icons.edit_outlined : Icons.lock_outline_rounded,
-                  size: 15,
-                  color: AppTheme.textTertiary,
+                Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: tone,
+                    shape: BoxShape.circle,
+                  ),
                 ),
-                const SizedBox(width: 9),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    isCustom
-                        ? '这是自定义课程，可以在列表中删除。'
-                        : '这门课来自外部导入或同步，只能查看。'
-                              '如需更正，请在来源中修改后重新导入。',
-                    style: AppTheme.caption.copyWith(
-                      fontSize: 11,
-                      height: 1.6,
-                      color: AppTheme.textTertiary,
-                    ),
+                    course.name,
+                    style: AppTheme.title.copyWith(fontSize: 18, height: 1.3),
                   ),
                 ),
               ],
             ),
-          ),
-        ],
+            const SizedBox(height: 16),
+            SheetInfoBlock(
+              rows: [
+                if (course.teacher != null && course.teacher!.isNotEmpty)
+                  (Icons.person_outline_rounded, '教师', course.teacher!),
+                if (course.credit != null)
+                  (Icons.workspace_premium_outlined, '学分', '${course.credit}'),
+                if (course.courseType != null && course.courseType!.isNotEmpty)
+                  (Icons.category_outlined, '性质', course.courseType!),
+                if (sessions.isNotEmpty)
+                  (Icons.schedule_rounded, '时段', _sessionsText()),
+              ],
+            ),
+            const SizedBox(height: 12),
+            SheetHint(
+              icon: isCustom ? Icons.edit_outlined : Icons.lock_outline_rounded,
+              text: isCustom
+                  ? '这是自定义课程，可以在列表中删除。'
+                  : '这门课来自外部导入或同步，只能查看。'
+                        '如需更正，请在来源中修改后重新导入。',
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -338,75 +317,5 @@ class _CourseDetail extends StatelessWidget {
               '${s.location != null ? ' @${s.location}' : ''}',
         )
         .join('\n');
-  }
-}
-
-class _Row extends StatelessWidget {
-  const _Row({required this.icon, required this.label, required this.value});
-
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 13),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 17, color: AppTheme.textTertiary),
-          const SizedBox(width: 12),
-          SizedBox(
-            width: 42,
-            child: Text(
-              label,
-              style: AppTheme.caption.copyWith(
-                fontSize: 12,
-                color: AppTheme.textTertiary,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: AppTheme.body.copyWith(fontSize: 13.5, height: 1.5),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Card extends StatelessWidget {
-  const _Card({required this.children});
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.outline),
-      ),
-      child: Column(children: children),
-    );
-  }
-}
-
-class _Divider extends StatelessWidget {
-  const _Divider();
-
-  @override
-  Widget build(BuildContext context) {
-    return Divider(
-      height: 1,
-      thickness: 0.5,
-      indent: 35,
-      endIndent: 15,
-      color: AppTheme.outline,
-    );
   }
 }
