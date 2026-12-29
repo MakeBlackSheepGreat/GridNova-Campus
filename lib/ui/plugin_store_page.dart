@@ -451,20 +451,26 @@ class _PluginStorePageState extends State<PluginStorePage> {
                   title: '检查间隔',
                   // 当前值由右侧下拉承载，副标题放说明，避免同一行重复两次「1 天」。
                   subtitle: '多久自动检查一次发现仓库',
-                  trailing: DropdownButton<int>(
-                    value: _config.intervalMinutes,
-                    items: [
-                      for (final m in PluginMarketplaceConfig.allowedIntervals)
-                        DropdownMenuItem(
-                          value: m,
-                          child: Text(_intervalLabel(m)),
-                        ),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) {
-                        _save(_config.copyWith(intervalMinutes: v));
-                      }
-                    },
+                  // DropdownButton 自带一条默认下划线，直接放进行尾会在
+                  // 卡片上画出一道孤零零的横线；这里连同 isDense 一起去掉。
+                  trailing: DropdownButtonHideUnderline(
+                    child: DropdownButton<int>(
+                      value: _config.intervalMinutes,
+                      isDense: true,
+                      items: [
+                        for (final m
+                            in PluginMarketplaceConfig.allowedIntervals)
+                          DropdownMenuItem(
+                            value: m,
+                            child: Text(_intervalLabel(m)),
+                          ),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) {
+                          _save(_config.copyWith(intervalMinutes: v));
+                        }
+                      },
+                    ),
                   ),
                 ),
                 for (final r in _config.repositories) ...[

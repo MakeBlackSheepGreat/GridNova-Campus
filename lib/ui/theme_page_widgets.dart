@@ -323,17 +323,9 @@ class _GlassToggleRow extends StatelessWidget {
               ],
             ),
           ),
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              color: Theme.of(
-                context,
-              ).colorScheme.primary.withValues(alpha: 0.55),
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 8),
+          // 这里原来还有一个 8dp 的强调色小圆点，但它不绑定任何状态、
+          // 开关打开或关闭都一样亮，看上去像「有个东西没对齐」。去掉后
+          // 开关直接右侧对齐，与「动效」「手势与触感」等同类行一致。
           Switch.adaptive(value: value, onChanged: onChanged),
         ],
       ),

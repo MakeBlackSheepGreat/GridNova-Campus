@@ -350,10 +350,19 @@ class _TimetablePageState extends State<TimetablePage>
                     onSemesterSelected: state.selectSemester,
                     onOpenStyle: () => showTimetableSettingsPage(context),
                     onNextClass: () => _showNextClass(state),
-                    onCreateEvent: () => showEventEditor(
-                      context,
-                      date: semester?.dateOf(week, 1) ?? DateTime.now(),
-                    ),
+                    // 新建日程的默认日期：看着当前周时用「今天」，翻到别的周才用
+                    // 那一周的周一。原来一律取周一，本周二点「+」会得到昨天。
+                    onCreateEvent: () {
+                      final monday = semester?.dateOf(week, 1);
+                      final isCurrentWeek =
+                          week == state.realWeekInActiveSemester;
+                      showEventEditor(
+                        context,
+                        date: isCurrentWeek || monday == null
+                            ? DateTime.now()
+                            : monday,
+                      );
+                    },
                     onTransfer: () => showTimetableTransfer(context),
                   ),
                 ),

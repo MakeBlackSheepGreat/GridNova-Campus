@@ -322,20 +322,21 @@ class _SessionEditSheetState extends State<_SessionEditSheet> {
               Row(
                 children: [
                   const Expanded(child: _Label('重复到第几周')),
-                  DropdownButton<int>(
-                    value: _repeatThroughWeek.clamp(week, state.totalWeeks),
-                    items: [
-                      for (var value = week; value <= state.totalWeeks; value++)
-                        DropdownMenuItem(
-                          value: value,
-                          child: Text('第 $value 周'),
-                        ),
-                    ],
-                    onChanged: (value) {
-                      if (value != null) {
-                        setState(() => _repeatThroughWeek = value);
-                      }
-                    },
+                  // 同上：去掉默认下划线，只留下拉本身与箭头。
+                  DropdownButtonHideUnderline(
+                    child: DropdownButton<int>(
+                      value: _repeatThroughWeek.clamp(week, state.totalWeeks),
+                      isDense: true,
+                      items: [
+                        for (var v = week; v <= state.totalWeeks; v++)
+                          DropdownMenuItem(value: v, child: Text('第 $v 周')),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) {
+                          setState(() => _repeatThroughWeek = value);
+                        }
+                      },
+                    ),
                   ),
                 ],
               ),

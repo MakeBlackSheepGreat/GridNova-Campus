@@ -151,18 +151,36 @@ class _FreeTimePageState extends State<FreeTimePage> {
                     '${_day.year}-${_day.month.toString().padLeft(2, '0')}-${_day.day.toString().padLeft(2, '0')}',
                   ),
                 ),
-                DropdownButton<int>(
-                  value: _minimumMinutes,
-                  items: const [30, 45, 60, 90, 120]
-                      .map(
-                        (value) => DropdownMenuItem(
-                          value: value,
-                          child: Text('$value 分钟以上'),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) =>
-                      setState(() => _minimumMinutes = value!),
+                // 裸 DropdownButton 会画默认下划线，而且 48 的行高比左边的
+                // 日期按钮更高，两个控件基线对不齐；这里去掉下划线并套一个与
+                // 按钮同半径的描边容器，让它们看起来是一组控件。
+                Container(
+                  height: 40,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(kCardRadius),
+                    border: Border.all(
+                      color: AppTheme.outline,
+                      strokeAlign: BorderSide.strokeAlignInside,
+                    ),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<int>(
+                      value: _minimumMinutes,
+                      isDense: true,
+                      borderRadius: BorderRadius.circular(kSmallRadius),
+                      items: const [30, 45, 60, 90, 120]
+                          .map(
+                            (value) => DropdownMenuItem(
+                              value: value,
+                              child: Text('$value 分钟以上'),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) =>
+                          setState(() => _minimumMinutes = value!),
+                    ),
+                  ),
                 ),
               ],
             ),

@@ -75,81 +75,94 @@ class _TextModeRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            Icons.text_fields_rounded,
-            size: 18,
-            color: AppTheme.textSecondary,
-          ),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('卡片文字颜色', style: AppTheme.body.copyWith(fontSize: 13.5)),
-                const SizedBox(height: 2),
-                Text(
-                  '个别配色对比度不够时可以手动指定',
-                  style: AppTheme.caption.copyWith(
-                    fontSize: 10.5,
-                    color: AppTheme.textTertiary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          // 三段式切换：整体高度 kChipHeight(40)，与星期/周次 chip 同高。
-          SizedBox(
-            height: kChipHeight,
-            child: Container(
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainer,
-                // 分段条属小件档：kDecorRadius(10)。
-                borderRadius: BorderRadius.circular(kDecorRadius),
-                border: Border.all(
-                  color: AppTheme.outline,
-                  strokeAlign: BorderSide.strokeAlignInside,
+          Row(
+            children: [
+              Icon(
+                Icons.text_fields_rounded,
+                size: 18,
+                color: AppTheme.textSecondary,
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Text(
+                  '卡片文字颜色',
+                  style: AppTheme.body.copyWith(fontSize: 13.5),
                 ),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final m in _modes)
-                    GestureDetector(
-                      onTap: () => onSelect(m.key),
-                      child: Container(
-                        // 左右 12 / 上下撑满（交给 Center 做垂直居中，
-                        // 不用 padding 硬推，避免文字偏上偏下）。
-                        width: 52,
-                        height: kChipHeight - 2,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: current == m.key
-                              ? AppTheme.accent
-                              : Colors.transparent,
-                          // 内块与外框弧线平行：10 − 1px 描边内缩 = 9，
-                          // 退回去用 10 的话 1px 环宽下内外弧不平行，会显毛边。
-                          borderRadius: BorderRadius.circular(kDecorRadius - 1),
-                        ),
-                        child: Text(
-                          m.label,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 11,
-                            height: 1.1,
-                            fontWeight: current == m.key
-                                ? FontWeight.w600
-                                : FontWeight.w400,
+            ],
+          ),
+          const SizedBox(height: 2),
+          // 描述与分段条分两行：并排时窄屏上描述只剩约 90dp，
+          // 「可以手动指定」会被挤成两行，看着像标题被折断。
+          Padding(
+            padding: const EdgeInsets.only(left: 29),
+            child: Text(
+              '个别配色对比度不够时可以手动指定',
+              style: AppTheme.caption.copyWith(
+                fontSize: 10.5,
+                color: AppTheme.textTertiary,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          // 三段式切换：整体高度 kChipHeight(40)，与星期/周次 chip 同高。
+          Align(
+            alignment: Alignment.centerRight,
+            child: SizedBox(
+              height: kChipHeight,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainer,
+                  // 分段条属小件档：kDecorRadius(10)。
+                  borderRadius: BorderRadius.circular(kDecorRadius),
+                  border: Border.all(
+                    color: AppTheme.outline,
+                    strokeAlign: BorderSide.strokeAlignInside,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final m in _modes)
+                      GestureDetector(
+                        onTap: () => onSelect(m.key),
+                        child: Container(
+                          // 左右 12 / 上下撑满（交给 Center 做垂直居中，
+                          // 不用 padding 硬推，避免文字偏上偏下）。
+                          width: 52,
+                          height: kChipHeight - 2,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
                             color: current == m.key
-                                ? Theme.of(context).colorScheme.onPrimary
-                                : AppTheme.textSecondary,
+                                ? AppTheme.accent
+                                : Colors.transparent,
+                            // 内块与外框弧线平行：10 − 1px 描边内缩 = 9，
+                            // 退回去用 10 的话 1px 环宽下内外弧不平行，会显毛边。
+                            borderRadius: BorderRadius.circular(
+                              kDecorRadius - 1,
+                            ),
+                          ),
+                          child: Text(
+                            m.label,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 11,
+                              height: 1.1,
+                              fontWeight: current == m.key
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                              color: current == m.key
+                                  ? Theme.of(context).colorScheme.onPrimary
+                                  : AppTheme.textSecondary,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -559,7 +572,6 @@ class _PreviewCard extends StatelessWidget {
           Center(
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-              alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: colors.border,
                 borderRadius: BorderRadius.circular(kDecorRadius),
@@ -568,7 +580,8 @@ class _PreviewCard extends StatelessWidget {
                 '考试',
                 style: TextStyle(
                   fontSize: 6,
-                  height: 1.1,
+                  // 与课表里一致：行高留够，否则中文字形下缘被胶囊裁掉。
+                  height: 1.35,
                   fontWeight: FontWeight.w700,
                   color: Colors.white,
                 ),

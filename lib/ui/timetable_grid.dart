@@ -423,7 +423,6 @@ class ExamBlock extends StatelessWidget {
                             horizontal: 5,
                             vertical: 2,
                           ),
-                          alignment: Alignment.center,
                           decoration: BoxDecoration(
                             color: colors.border,
                             borderRadius: BorderRadius.circular(kDecorRadius),
@@ -432,7 +431,9 @@ class ExamBlock extends StatelessWidget {
                             '考试',
                             style: TextStyle(
                               fontSize: 7,
-                              height: 1.1,
+                              // 1.1 时中文字形的下缘会顶出胶囊底边，
+                              // 看起来像被裁掉一截；1.35 留出上下各 ~1px。
+                              height: 1.35,
                               fontWeight: FontWeight.w700,
                               color: Colors.white,
                             ),
