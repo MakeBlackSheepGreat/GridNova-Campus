@@ -216,6 +216,31 @@ class SettingsFontScaleRow extends StatelessWidget {
               onChanged: onChanged,
             ),
           ),
+          // 量程是 85%~130%，所以 100% 落在轨道 1/3 处。不标端点的话，
+          // 右上角写着 100%、滑块却在左边三分之一，看着像没对齐。
+          // 左右各让出 24：Slider 的轨道两端本来就被拇指半径 + 内边距收进去。
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  '85%',
+                  style: AppTheme.caption.copyWith(
+                    fontSize: 10.5,
+                    color: AppTheme.textTertiary,
+                  ),
+                ),
+                Text(
+                  '130%',
+                  style: AppTheme.caption.copyWith(
+                    fontSize: 10.5,
+                    color: AppTheme.textTertiary,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );

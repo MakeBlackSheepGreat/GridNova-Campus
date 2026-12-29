@@ -6,7 +6,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../plugins/agent/agent_actions.dart';
 import '../plugins/agent/agent_http_transport.dart';
@@ -21,6 +20,7 @@ import '../plugins/agent/agent_types.dart';
 import '../plugins/agent/campus_agent_actions.dart';
 import '../plugins/agent/campus_context.dart';
 import '../plugins/agent/deepseek_account_auth.dart';
+import '../plugins/browser/link_opener.dart';
 import '../plugins/agent/external_agent_tools.dart';
 import '../plugins/agent/local_rules_copilot.dart';
 import '../plugins/runtime/host_broker.dart';
@@ -324,7 +324,8 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
 
   Future<bool> _launchBrowser(Uri uri) async {
     if (widget.openBrowser != null) return widget.openBrowser!(uri);
-    return launchUrl(uri, mode: LaunchMode.externalApplication);
+    // 与聊天页一致：授权与文档链接优先走内置浏览器（Android 系统 WebView）。
+    return BrowserLinkLauncher.open(context, uri, preferBuiltIn: true);
   }
 
   Future<void> _startDeepSeekAccountSignIn() async {

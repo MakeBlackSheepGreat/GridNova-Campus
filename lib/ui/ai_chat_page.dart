@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../plugins/agent/agent_actions.dart';
 import '../plugins/agent/agent_campus_tools.dart';
@@ -20,6 +19,7 @@ import '../plugins/agent/agent_providers.dart';
 import '../plugins/agent/agent_security.dart';
 import '../plugins/agent/agent_types.dart';
 import '../plugins/agent/deepseek_account_auth.dart';
+import '../plugins/browser/link_opener.dart';
 import 'breakpoints.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
@@ -874,11 +874,16 @@ class _AiChatPageState extends State<AiChatPage> {
   }
 
   Future<void> _launch(String url, {String? fallbackHint}) async {
+    // 原来这里固定走系统浏览器：点「打开开放平台 / 查看官方文档」会整屏切走，
+    // 回到应用还得手动切回来。改成内置浏览器（Android 用系统 WebView），
+    // 并且用 preferBuiltIn 忽略全局的「默认外部浏览器」偏好——这两个链接是
+    // 边看边粘贴密钥的场景，留在应用内才有意义。
     var ok = false;
     try {
-      ok = await launchUrl(
+      ok = await BrowserLinkLauncher.open(
+        context,
         Uri.parse(url),
-        mode: LaunchMode.externalApplication,
+        preferBuiltIn: true,
       );
     } catch (_) {
       ok = false;
@@ -959,13 +964,22 @@ class _AiChatPageState extends State<AiChatPage> {
       return;
     }
     _accountAttempt = attempt;
+    // 上面 startSignIn 已经 await 过，跨过异步间隙再用 context 前先确认仍挂载。
+    if (!mounted) {
+      await attempt.cancel();
+      _accountAttempt = null;
+      return;
+    }
     var opened = false;
     try {
       opened = widget.openBrowser != null
           ? await widget.openBrowser!(attempt.authorizeUrl)
-          : await launchUrl(
+          // 授权回调是本机 127.0.0.1 的 loopback 服务，内置 WebView 能直接完成；
+          // 走系统浏览器会整屏切走，回来后还要靠外部浏览器页面收尾。
+          : await BrowserLinkLauncher.open(
+              context,
               attempt.authorizeUrl,
-              mode: LaunchMode.externalApplication,
+              preferBuiltIn: true,
             );
     } catch (_) {
       opened = false;
