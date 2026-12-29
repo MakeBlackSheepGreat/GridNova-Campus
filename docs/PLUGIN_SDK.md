@@ -924,6 +924,15 @@ dart run tool/plugin_sdk.dart help
 | 面板边框透明度 | `panel.borderAlpha`（0..1） | 非基础色调边框可按声明值渲染；缺省沿用深浅色 0.26 / 0.45 |
 | 解析算子降级 | `pdf_text` / `parse_table` 的 `onFail: 'fail' \| 'continue'` + `saveErrorAs`（缺省 `<id>Error`） | `continue` 只吞内容级错误（`PDF_TEXT_EMPTY`/`PDF_PARSE_FAILED`/`PDF_INPUT_INVALID`、`PARSER_TABLE_NOT_FOUND`/`PARSER_COLUMNS_MISSING`/`PARSER_TABLE_INVALID`）；降级时主输出置 null（`pdf_text`）或空列表（`parse_table`），错误变量写 `{code,message}`；预算/引擎/变量缺失仍中断 |
 | 文本归一 | op `normalize_text`（`input`/`saveAs` + `fullWidthToHalf`(默认 true)/`stripWhitespace`(默认 true)/`lowercase`(默认 false)） | 去全部空白（含全角空格/换行/制表符/NBSP/零宽/BOM）、全角 ASCII 折半角；`null` 视为空串 |
+
+### 2026-12-29 宿主渲染修订（空内容不占位、空面板不渲染）
+
+无新增字段，属于既有节点的渲染口径修订，插件无需改声明即可受益；依赖「空分支配平间隙」的旧写法会被收敛。
+
+- **空占位不吃间隙**：`when` 未命中、被过滤掉的空分支、空 `label` 等零尺寸占位（`SizedBox.shrink`）在列布局里既不上屏也不领 `gap`。此前每条未命中的分支仍会占一份 `gap`，卡片正文全空时会攒出一段没有任何节点的空白（数据源卡 `partial` 状态实测 4×8 + 内距 12 ≈ 51dp，1440p 机型上约 207 设备 px）。
+- **全空面板不画**：`panel` 的子节点全部为空占位时整块不渲染（连边框和底色一起省掉），不会留下只有底色、没有内容的空卡。
+- **对插件的含义**：分支未命中不必再「留一条空分支配平间隙」；纯色装饰块也不要指望空 `panel`，需要时放一个真实内容节点。
+- **回归**：`test/declarative_v2_panel_blank_content_test.dart`（四种空分支的卡与只有标题行的卡等高、全空面板不出现、命中分支内嵌空框不画）。
 ### 2026-12-29 宿主 1.37.0（表单内联动作、实时进度、分段下拉）
 
 | 能力 | 字段/op | 说明 |

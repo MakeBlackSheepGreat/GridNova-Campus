@@ -1883,6 +1883,15 @@ class _DeclarativePageState extends State<DeclarativePage> {
               // 的 0.4 是深浅色同一个值，只能靠插件声明拿到。
               alpha: node.borderAlpha ?? (dark ? 0.45 : 0.26),
             );
+      // 空内容不渲染空框：子节点全是「未命中分支」这类空占位时，整块面板连同
+      // 边框和底色一起不画；否则 partial / success 这类没有正文的状态会留下
+      // 一块只有底色、没有任何文字的空白卡。
+      final content = <Widget>[];
+      for (final child in node.children) {
+        final built = _build(child, row, dataMap);
+        if (!_isBlankViewWidget(built)) content.add(built);
+      }
+      if (content.isEmpty) return const SizedBox.shrink();
       return Container(
         padding: EdgeInsets.fromLTRB(
           node.paddingLeft ?? node.padding,
@@ -1897,9 +1906,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
           borderRadius: BorderRadius.circular(_v2DeclaredRadius(node.radius)),
           border: Border.all(color: borderColor),
         ),
-        child: _gapColumn([
-          for (final child in node.children) _build(child, row, dataMap),
-        ], node.gap),
+        child: _gapColumn(content, node.gap),
       );
     }
     if (node is V2TextSpec) {
@@ -4055,17 +4062,33 @@ class _DeclarativePageState extends State<DeclarativePage> {
     return alpha == null ? base : base.withValues(alpha: alpha);
   }
 
+  /// 节点是否渲染成零尺寸占位：未命中的 `when`、被过滤掉的空分支以及内容全空的
+  /// panel 都用 [SizedBox.shrink] 表示「这里什么都没有」，布局时一律当空内容处理。
+  bool _isBlankViewWidget(Widget widget) =>
+      widget is SizedBox &&
+      widget.width == 0 &&
+      widget.height == 0 &&
+      widget.child == null;
+
   Widget _gapColumn(
     List<Widget> children,
     double gap, {
     String align = 'stretch',
   }) {
+    // 空内容不占位：未命中的 `when`（以及内容全空的 panel）返回零尺寸占位，
+    // 它们既不画也不吃间隙。此前每个空分支仍会领到一份 `gap`，卡片正文全空
+    // 时（例如数据源卡的 partial 状态）就攒出一段没有任何节点的空白。
+    final visible = <Widget>[
+      for (final child in children)
+        if (!_isBlankViewWidget(child)) child,
+    ];
+    if (visible.isEmpty) return const SizedBox.shrink();
     final out = <Widget>[];
-    for (var i = 0; i < children.length; i++) {
+    for (var i = 0; i < visible.length; i++) {
       if (i > 0) out.add(SizedBox(height: gap));
       out.add(
         align == 'stretch'
-            ? children[i]
+            ? visible[i]
             : Align(
                 alignment: switch (align) {
                   'start' => Alignment.centerLeft,
@@ -4073,7 +4096,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
                   'end' => Alignment.centerRight,
                   _ => Alignment.center,
                 },
-                child: children[i],
+                child: visible[i],
               ),
       );
     }
