@@ -195,7 +195,7 @@ void main() {
     }
   });
 
-  testWidgets('v2 actionRow 默认仍走外部浏览器', (tester) async {
+  testWidgets('v2 actionRow 未声明 target 时跟随用户偏好，默认走内置浏览器', (tester) async {
     final launcher = _installFakeUrlLauncher();
     final page = DeclarativeViews.parse(
       _doc({
@@ -212,14 +212,9 @@ void main() {
     await tester.tap(find.text('默认外链'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byType(InAppBrowserPage), findsNothing);
-    expect(launcher.launches, [
-      ('https://example.com/notice', PreferredLaunchMode.externalApplication),
-    ]);
-    expect(
-      find.textContaining('打不开浏览器，链接：https://example.com/notice'),
-      findsOneWidget,
-    );
+    // 默认偏好是 builtIn：未声明 target 的插件链接不再强行跳到系统浏览器。
+    expect(find.byType(InAppBrowserPage), findsOneWidget);
+    expect(launcher.launches, isEmpty);
     expect(tester.takeException(), isNull);
   });
 
@@ -272,7 +267,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('v2 link 默认外部、target=builtIn 走内置', (tester) async {
+  testWidgets('v2 link 未声明 target 时跟随用户偏好，target=builtIn 强制内置', (tester) async {
     final launcher = _installFakeUrlLauncher();
     final externalPage = DeclarativeViews.parse(
       _doc({
@@ -294,11 +289,12 @@ void main() {
     await tester.tap(find.text('默认链接'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byType(InAppBrowserPage), findsNothing);
-    expect(launcher.launches, [
-      ('https://example.com/default', PreferredLaunchMode.externalApplication),
-    ]);
-    expect(find.text('无法打开链接'), findsOneWidget);
+    expect(find.byType(InAppBrowserPage), findsOneWidget);
+    expect(launcher.launches, isEmpty);
+
+    // 上面已经把内置浏览器压栈了，先清空再挂第二个用例的页面，避免旧路由挡住点击。
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
 
     final builtInPage = DeclarativeViews.parse(
       _doc({
@@ -317,7 +313,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(InAppBrowserPage), findsOneWidget);
-    expect(launcher.launches, hasLength(1));
+    // 两个用例都落在内置浏览器里，全程没有调用系统浏览器。
+    expect(launcher.launches, isEmpty);
     expect(tester.takeException(), isNull);
   });
 }

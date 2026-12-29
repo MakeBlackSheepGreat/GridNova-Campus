@@ -25,6 +25,16 @@ LinkOpenTarget resolveLinkOpenTarget({
 abstract final class BrowserLinkLauncher {
   static bool _isHttp(Uri uri) => uri.scheme == 'http' || uri.scheme == 'https';
 
+  /// 读取用户偏好；拿不到 `AppState`（独立页面、测试）时按默认偏好处理——
+  /// 默认就是内置浏览器，与设置页「内置浏览器（默认）」一致。
+  static String _preference(BuildContext context) {
+    try {
+      return context.read<AppState>().browserOpenMode;
+    } catch (_) {
+      return 'builtIn';
+    }
+  }
+
   /// 返回是否成功发起打开。内置页面入栈视为成功；外部调用失败返回 false，由调用方提示。
   static Future<bool> open(
     BuildContext context,
@@ -36,7 +46,7 @@ abstract final class BrowserLinkLauncher {
       final resolved =
           target ??
           resolveLinkOpenTarget(
-            userPreference: context.read<AppState>().browserOpenMode,
+            userPreference: _preference(context),
             preferBuiltIn: preferBuiltIn,
           );
       if (resolved == LinkOpenTarget.builtIn) {

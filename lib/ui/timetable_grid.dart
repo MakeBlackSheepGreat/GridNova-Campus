@@ -350,13 +350,13 @@ class ExamBlock extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(kCardRadius),
+        borderRadius: BorderRadius.circular(9),
         child: Container(
           decoration: BoxDecoration(
             color: opacity >= 1.0
                 ? colors.soft
                 : colors.soft.withValues(alpha: opacity),
-            borderRadius: BorderRadius.circular(kCardRadius),
+            borderRadius: BorderRadius.circular(9),
             border: borderWidth > 0
                 ? Border.all(color: colors.border, width: borderWidth)
                 : null,

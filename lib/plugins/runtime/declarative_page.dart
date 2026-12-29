@@ -1288,7 +1288,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
     final ok = await BrowserLinkLauncher.open(
       context,
       uri,
-      target: builtIn ? LinkOpenTarget.builtIn : LinkOpenTarget.external,
+      target: builtIn ? LinkOpenTarget.builtIn : null,
     );
     if (!ok && reportFailure && mounted) {
       ScaffoldMessenger.maybeOf(
@@ -1644,6 +1644,9 @@ class _DeclarativePageState extends State<DeclarativePage> {
     );
   }
 
+  // 插件没声明 `builtIn` 时不再强行 external：交给用户偏好（默认内置浏览器）。
+  // 之前这里写死 external，导致综合页「教务服务」这类入口一律跳出应用，
+  // 与设置里「内置浏览器（默认）」的约定相反。
   Future<void> _openActionRowUrl(String rawUrl, {bool builtIn = false}) async {
     final url = rawUrl.trim();
     final uri = Uri.tryParse(url);
@@ -1664,7 +1667,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
       ok = await BrowserLinkLauncher.open(
         context,
         uri,
-        target: builtIn ? LinkOpenTarget.builtIn : LinkOpenTarget.external,
+        target: builtIn ? LinkOpenTarget.builtIn : null,
       );
     }
     if (!ok) _showActionRowFailure(url, isTel, error: false);
