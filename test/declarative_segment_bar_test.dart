@@ -112,7 +112,7 @@ void main() {
     }
   });
 
-  testWidgets('segmentBar 四段按 value*10 取整分配 flex 并保持段序', (tester) async {
+  testWidgets('segmentBar 四段按 value*1000 取整分配 flex 并保持段序', (tester) async {
     final scheme = ColorScheme.fromSeed(seedColor: const Color(0xFF2F5DA8));
     await _pumpPage(
       tester,
@@ -137,7 +137,10 @@ void main() {
       scheme: scheme,
     );
 
-    expect([for (var i = 0; i < 4; i++) _segmentFlex(tester, i)], [3, 2, 2, 3]);
+    expect(
+      [for (var i = 0; i < 4; i++) _segmentFlex(tester, i)],
+      [320, 180, 240, 260],
+    );
     expect(find.byKey(const ValueKey('segmentBar-empty')), findsNothing);
     for (var i = 0; i < 4; i++) {
       final container = tester.widget<Container>(
@@ -274,8 +277,8 @@ void main() {
 
     expect(_segmentFlex(tester, 0), isNull);
     expect(_segmentFlex(tester, 1), isNull);
-    expect(_segmentFlex(tester, 2), 10);
-    expect(_segmentFlex(tester, 3), 5);
+    expect(_segmentFlex(tester, 2), 1000);
+    expect(_segmentFlex(tester, 3), 500);
     expect(
       tester.getSize(find.byKey(const ValueKey('segmentBar-2'))).height,
       10,
@@ -317,7 +320,10 @@ void main() {
 
     expect(find.text('培养方案学分'), findsOneWidget);
     expect(find.text('已得 12.5 / 20.0'), findsOneWidget);
-    expect([for (var i = 0; i < 4; i++) _segmentFlex(tester, i)], [3, 2, 2, 3]);
+    expect(
+      [for (var i = 0; i < 4; i++) _segmentFlex(tester, i)],
+      [320, 180, 240, 260],
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -338,8 +344,8 @@ void main() {
     }, scheme: scheme);
 
     expect(find.text('学分总览'), findsOneWidget);
-    expect(_segmentFlex(tester, 0), 5);
-    expect(_segmentFlex(tester, 1), 5);
+    expect(_segmentFlex(tester, 0), 500);
+    expect(_segmentFlex(tester, 1), 500);
   });
 
   test('segmentBar 段 alpha 超出 0..1 或非数字被拒绝', () {
@@ -387,7 +393,10 @@ void main() {
         .widget<Container>(find.byKey(ValueKey('segmentBar-$index')))
         .color!;
 
-    expect([for (var i = 0; i < 4; i++) _segmentFlex(tester, i)], [3, 2, 3, 2]);
+    expect(
+      [for (var i = 0; i < 4; i++) _segmentFlex(tester, i)],
+      [300, 200, 300, 200],
+    );
     expect(colorAt(0), scheme.primary);
     expect(colorAt(1), scheme.primary.withValues(alpha: 0.2));
     expect(colorAt(1).a, closeTo(0.2, 1e-6));

@@ -281,4 +281,11 @@
 /// `pdf_text`/`parse_table` 的步骤级 `onFail: 'continue'`（只吞内容级错误码，失败写
 /// `saveErrorAs`，缺省 `<id>Error`）；新 op `normalize_text`（全角折半角 / 去全部空白 /
 /// 可选小写）。依赖这些能力的插件 `hostRange` 下限写 `>=1.38.0`。
-const String kHostProtocolVersion = '1.38.0';
+///
+/// 1.39.0（2026-12-29）：`credit_summary` 追加分段条专用的四个比例
+/// `saveSegReqEarnedAs` / `saveSegReqPendingAs` / `saveSegEleEarnedAs` /
+/// `saveSegElePendingAs`（以及 `saveRequiredPendingAs` / `saveElectivePendingAs`），
+/// 让分段条与图例用同一遍聚合，不再由插件侧重算分类与权重；同时 `segmentBar`
+/// 的段宽分辨率从 10% 提到 0.1%（原来 56.5% 会被渲成 60%）。依赖这两项的插件
+/// `hostRange` 下限写 `>=1.39.0`。
+const String kHostProtocolVersion = '1.39.0';

@@ -199,17 +199,17 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('DeepSeek 官方 API').last);
     await tester.pumpAndSettle();
-    expect(_fieldValue(tester, '模型名称'), 'deepseek-flash');
-    expect(_fieldValue(tester, '完整接口地址（HTTPS）'), deepSeekChatEndpoint);
+    expect(_fieldValue(tester, _modelField), 'deepseek-flash');
+    expect(_fieldValue(tester, _baseUrlField), deepSeekChatEndpoint);
 
     await tester.ensureVisible(find.text('使用 DeepSeek Anthropic 兼容端点'));
     await tester.tap(find.text('使用 DeepSeek Anthropic 兼容端点'));
     await tester.pumpAndSettle();
     expect(
-      _fieldValue(tester, '完整接口地址（HTTPS）'),
+      _fieldValue(tester, _baseUrlField),
       deepSeekAnthropicMessagesEndpoint,
     );
-    await tester.enterText(_textField('模型名称'), 'deepseek-v4-pro');
+    await tester.enterText(_textField(_modelField), 'deepseek-v4-pro');
     await tester.ensureVisible(find.text('DeepSeek 深度思考'));
     await tester.tap(find.text('DeepSeek 深度思考'));
     await tester.pumpAndSettle();
@@ -241,8 +241,8 @@ void main() {
     await tester.tap(find.text('DeepSeek 官方 API').last);
     await tester.pumpAndSettle();
     saved = (await store.load()).profileFor(AgentProvider.deepseek);
-    expect(_fieldValue(tester, '模型名称'), saved.model);
-    expect(_fieldValue(tester, '完整接口地址（HTTPS）'), saved.baseUrl);
+    expect(_fieldValue(tester, _modelField), saved.model);
+    expect(_fieldValue(tester, _baseUrlField), saved.baseUrl);
   });
 }
 
@@ -252,9 +252,12 @@ class _NoopModelClient implements AgentModelClient {
       const AgentModelResponse(text: 'ok');
 }
 
-Finder _textField(String label) => find.byWidgetPredicate(
-  (widget) => widget is TextField && widget.decoration?.labelText == label,
-);
+// 现在输入框的标题是上方独立的 Text（浮动标签在着色卡片上会露出边框），
+// 因此按稳定 key 定位，而不是按 decoration.labelText。
+const _modelField = ValueKey('agentFieldModel');
+const _baseUrlField = ValueKey('agentFieldBaseUrl');
 
-String _fieldValue(WidgetTester tester, String label) =>
-    tester.widget<TextField>(_textField(label)).controller?.text ?? '';
+Finder _textField(Key key) => find.byKey(key);
+
+String _fieldValue(WidgetTester tester, Key key) =>
+    tester.widget<TextField>(_textField(key)).controller?.text ?? '';

@@ -1359,11 +1359,20 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // 这里原来用 InputDecoration(labelText:) 承载「模型提供商」：
+                  // 浮动标签要在边框上开一个洞，而卡片底色不是 M3 的 surface，
+                  // 洞露出来的颜色和卡片不一致，边框看着像从字上划过去。
+                  // 改成与下方「接口协议」同款：普通 label + 不带浮动标签的输入框。
+                  Text(
+                    '模型提供商（BYOK）',
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                  const SizedBox(height: 6),
                   DropdownButtonFormField<AgentProvider>(
                     initialValue: _provider,
                     // 窄屏 + 大字号下按内容宽度会撑破卡片，交给 Dropdown 内部省略。
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: '模型提供商（BYOK）'),
+                    decoration: const InputDecoration(isDense: true),
                     items: const [
                       DropdownMenuItem(
                         value: AgentProvider.openai,
@@ -1419,20 +1428,29 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
                     ),
                   ),
                   const SizedBox(height: 10),
+                  Text('模型名称', style: Theme.of(context).textTheme.labelLarge),
+                  const SizedBox(height: 6),
                   TextField(
+                    key: const ValueKey('agentFieldModel'),
                     controller: _model,
                     enabled: !_busy,
-                    decoration: const InputDecoration(labelText: '模型名称'),
+                    decoration: const InputDecoration(isDense: true),
                   ),
                   const SizedBox(height: 10),
+                  Text(
+                    '完整接口地址（HTTPS）',
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                  const SizedBox(height: 6),
                   TextField(
+                    key: const ValueKey('agentFieldBaseUrl'),
                     controller: _baseUrl,
                     enabled: !_busy,
                     keyboardType: TextInputType.url,
                     autocorrect: false,
                     enableSuggestions: false,
                     decoration: const InputDecoration(
-                      labelText: '完整接口地址（HTTPS）',
+                      isDense: true,
                       hintText: 'https://example.com/v1/chat/completions',
                       helperText: '填写完整端点 URL；只允许 HTTPS，不允许内嵌账号或密码。',
                     ),
@@ -1493,17 +1511,29 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Expanded(
-                        child: TextField(
-                          controller: _key,
-                          enabled: !_busy,
-                          obscureText: true,
-                          decoration: InputDecoration(
-                            labelText: 'API Key（仅保存在本机）',
-                            hintText: 'sk-... 或你的兼容服务密钥',
-                            helperText: _usesDeepSeekAccount
-                                ? '当前使用 DeepSeek 官方账号，这一栏可以留空。'
-                                : null,
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'API Key（仅保存在本机）',
+                              style: Theme.of(context).textTheme.labelLarge,
+                            ),
+                            const SizedBox(height: 6),
+                            TextField(
+                              key: const ValueKey('agentFieldApiKey'),
+                              controller: _key,
+                              enabled: !_busy,
+                              obscureText: true,
+                              decoration: InputDecoration(
+                                isDense: true,
+                                hintText: 'sk-... 或你的兼容服务密钥',
+                                helperText: _usesDeepSeekAccount
+                                    ? '当前使用 DeepSeek 官方账号，这一栏可以留空。'
+                                    : null,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       IconButton(

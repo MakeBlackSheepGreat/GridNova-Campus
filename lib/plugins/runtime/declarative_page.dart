@@ -3168,7 +3168,10 @@ class _DeclarativePageState extends State<DeclarativePage> {
       for (final item in node.items) {
         final raw = double.tryParse(_resolve(item.value, row).trim()) ?? 0.0;
         final safe = raw.isFinite ? raw.clamp(0.0, 1.0) : 0.0;
-        final flex = (safe * 10).round();
+        // 原来是 *10 取整，段宽只有 10% 一档：学分进度那种 56.5/24.1/12.0/7.4
+        // 的比例会被渲成 60/20/10/10，看着和旁边的图例数字对不上。改成 *1000 后
+        // 分辨率是 0.1%，8 段最多 8000 flex，不会有溢出风险。
+        final flex = (safe * 1000).round();
         flexes.add(flex);
         totalFlex += flex;
       }

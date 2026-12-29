@@ -925,6 +925,13 @@ dart run tool/plugin_sdk.dart help
 | 解析算子降级 | `pdf_text` / `parse_table` 的 `onFail: 'fail' \| 'continue'` + `saveErrorAs`（缺省 `<id>Error`） | `continue` 只吞内容级错误（`PDF_TEXT_EMPTY`/`PDF_PARSE_FAILED`/`PDF_INPUT_INVALID`、`PARSER_TABLE_NOT_FOUND`/`PARSER_COLUMNS_MISSING`/`PARSER_TABLE_INVALID`）；降级时主输出置 null（`pdf_text`）或空列表（`parse_table`），错误变量写 `{code,message}`；预算/引擎/变量缺失仍中断 |
 | 文本归一 | op `normalize_text`（`input`/`saveAs` + `fullWidthToHalf`(默认 true)/`stripWhitespace`(默认 true)/`lowercase`(默认 false)） | 去全部空白（含全角空格/换行/制表符/NBSP/零宽/BOM）、全角 ASCII 折半角；`null` 视为空串 |
 
+### 2026-12-29 宿主 1.39.0（分段条与图例同源、段宽更细）
+
+| 能力 | 字段/op | 说明 |
+| --- | --- | --- |
+| 分段条同源聚合 | `credit_summary` 的 `saveSegReqEarnedAs` / `saveSegReqPendingAs` / `saveSegEleEarnedAs` / `saveSegElePendingAs`（另加 `saveRequiredPendingAs` / `saveElectivePendingAs`） | 四个比例与同一遍聚合出的图例共用分类、权重与完成判定，插件不必再自己重算；四段和恒为 1，前两段和 = 必修合计/需修合计，两段已修之和 = 已修/需修 |
+| 段宽分辨率 | `segmentBar` | 段宽从 10% 一档改成 0.1% 一档：原来 56.5% 会被渲成 60%，与旁边的图例数字对不上 |
+
 ### 2026-12-29 宿主渲染修订（空内容不占位、空面板不渲染）
 
 无新增字段，属于既有节点的渲染口径修订，插件无需改声明即可受益；依赖「空分支配平间隙」的旧写法会被收敛。

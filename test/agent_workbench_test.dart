@@ -139,11 +139,11 @@ Future<void> _selectDeepSeekProvider(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-String? _fieldValue(WidgetTester tester, String label) {
-  final finder = find.byWidgetPredicate(
-    (widget) => widget is TextField && widget.decoration?.labelText == label,
-  );
-  return tester.widget<TextField>(finder).controller?.text;
+// 输入框标题改成上方独立的 Text 后，浮动标签不再存在，改为按稳定 key 定位。
+const _baseUrlField = ValueKey('agentFieldBaseUrl');
+
+String? _fieldValue(WidgetTester tester, Key key) {
+  return tester.widget<TextField>(find.byKey(key)).controller?.text;
 }
 
 class _LocalFakeState extends AppState {
@@ -403,10 +403,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect((await store.read())?.token, 'dsh_test_token');
-    expect(
-      _fieldValue(tester, '完整接口地址（HTTPS）'),
-      deepSeekAccountMessagesEndpoint,
-    );
+    expect(_fieldValue(tester, _baseUrlField), deepSeekAccountMessagesEndpoint);
     await _reveal(tester, find.text('刷新资料'));
     expect(find.text('测试账号'), findsOneWidget);
     expect(find.text('platform.deepseek.com'), findsOneWidget);

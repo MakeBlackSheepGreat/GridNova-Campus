@@ -34,6 +34,19 @@ double _credit(Map<String, Object?> course) {
 /// 无培养方案要求（requiredTotal <= 0）时 [ratio] 与 [missingCredits] 均为
 /// `null`，对应 text 为空串，由视图侧决定「—」占位（基准
 /// `degree_courses.dart:217-229`）。
+///
+/// 学分卡分段条另有四个比例（`segReqEarned`/`segReqPending`/
+/// `segEleEarned`/`segElePending`）与两个未修学分（`requiredPending`/
+/// `electivePending`）。这六个量**不是第二套聚合**，而是上面同一遍聚合的
+/// 副产品（同一份 planOnly、同一个 [_credit] 权重、同一个 [_completed] 完成
+/// 判定、同一条必修判定），所以下面三条不变量是恒等式：
+///
+/// * 四段和 == 1，即 (mandatoryTotal + electiveTotal) / requiredTotal；
+/// * 前两段和 == mandatoryTotal / requiredTotal，即图例「必修合计/需修合计」；
+/// * segReqEarned + segEleEarned == planEarned / requiredTotal == [ratio]，
+///   即大字「计划内已修 / 需修」的百分比。
+///
+/// 只有 requiredTotal <= 0 时四段全为 0（与 [ratio] 为 null 同源），不出现 NaN。
 Map<String, Object?> computeCreditSummary(List<Map<String, Object?>> courses) {
   final planOnly = courses.where((c) => c['inPlan'] != false).toList();
   double sum(Iterable<Map<String, Object?>> list) =>
@@ -69,6 +82,20 @@ Map<String, Object?> computeCreditSummary(List<Map<String, Object?>> courses) {
       : null;
   final missingCredits = requiredTotal > 0 ? remaining : null;
   String text(double value) => value.toStringAsFixed(1);
+  // 分段条四段：与图例/大字共用上面这一遍聚合。分类、权重、完成判定三处口径
+  // 各只有一处定义（isRequired / _credit / _completed），分段条不再自己重算，
+  // 因此「分段条与图例不一致」在结构上不可能发生。
+  final requiredPending = (mandatoryTotal - requiredEarned)
+      .clamp(0.0, double.infinity)
+      .toDouble();
+  final electivePending = (electiveTotal - electiveEarned)
+      .clamp(0.0, double.infinity)
+      .toDouble();
+  // 占「需修总学分」的比例；无要求时统一为 0（与 ratio 的 null 语义分开：
+  // 分段条是「块宽」，空方案下必须给 0 才能渲染成中性空轨道）。
+  double share(double value) => requiredTotal > 0
+      ? (value / requiredTotal).clamp(0.0, 1.0).toDouble()
+      : 0.0;
   return {
     'earned': earned,
     'earnedText': text(earned),
@@ -96,6 +123,14 @@ Map<String, Object?> computeCreditSummary(List<Map<String, Object?>> courses) {
     'ratioText': ratio == null ? '' : '${(ratio * 100).toStringAsFixed(1)}%',
     'missingCredits': missingCredits,
     'missingCreditsText': missingCredits == null ? '' : text(missingCredits),
+    'requiredPending': requiredPending,
+    'requiredPendingText': text(requiredPending),
+    'electivePending': electivePending,
+    'electivePendingText': text(electivePending),
+    'segReqEarned': share(requiredEarned),
+    'segReqPending': share(requiredPending),
+    'segEleEarned': share(electiveEarned),
+    'segElePending': share(electivePending),
     'courseCount': courses.length,
   };
 }

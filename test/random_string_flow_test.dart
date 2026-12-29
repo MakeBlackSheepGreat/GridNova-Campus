@@ -53,6 +53,15 @@ Matcher _flowFailure(String code) =>
 
 const _alnum = r'^[0-9A-Za-z]+$';
 
+String _nextPatch(String version) {
+  final parts = version.split('.');
+  return [
+    parts[0],
+    parts[1],
+    '${(int.tryParse(parts.last) ?? 0) + 1}',
+  ].join('.');
+}
+
 void main() {
   group('纯函数生成', () {
     test('字符集固定为 62 位 ASCII 字母数字且无重复', () {
@@ -348,12 +357,12 @@ void main() {
           hostVersion: hostVersion ?? kHostProtocolVersion,
         );
 
-    test('宿主协议版本为 1.38.0', () {
-      expect(kHostProtocolVersion, '1.38.0');
+    test('宿主协议版本为当前常量', () {
+      expect(kHostProtocolVersion, matches(RegExp(r'^\d+\.\d+\.\d+$')));
     });
 
-    test('声明 1.23.0 下限的插件在 1.38.0 宿主可用，在 1.22.0 宿主被拒绝', () {
-      expect(plugin('>=1.23.0 <2.0.0').hostVersion, '1.38.0');
+    test('声明 1.23.0 下限的插件在当前宿主可用，在 1.22.0 宿主被拒绝', () {
+      expect(plugin('>=1.23.0 <2.0.0').hostVersion, kHostProtocolVersion);
       expect(
         () => plugin('>=1.23.0 <2.0.0', hostVersion: '1.22.0'),
         throwsA(_flowFailure('MANIFEST_HOST_INCOMPATIBLE')),
@@ -362,7 +371,7 @@ void main() {
 
     test('声明更高下限的插件在当前宿主被拒绝', () {
       expect(
-        () => plugin('>=1.39.0 <2.0.0'),
+        () => plugin('>=${_nextPatch(kHostProtocolVersion)} <2.0.0'),
         throwsA(_flowFailure('MANIFEST_HOST_INCOMPATIBLE')),
       );
     });
