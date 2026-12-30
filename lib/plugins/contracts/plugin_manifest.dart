@@ -4,14 +4,16 @@
 /// 字段变更必须提升 schemaVersion，并按 ADR-002 迁移。
 library;
 
-import 'dart:convert';
-
 import '../plugin_descriptor.dart';
 import '../../school/school_profile.dart';
+import 'plugin_primitives.dart';
 
 enum PluginCapability {
   networkRequest('network.request'),
   browserSession('browser.session'),
+  /// 从应用内浏览器导入统一身份认证会话：只声明导出 Cookie 的精确源，
+  /// 不授予任何抓取能力（抓取仍走 `network.request`）。
+  importSession('session.import'),
   storagePlugin('storage.plugin'),
   dataRead('data.read'),
   dataWrite('data.write');
@@ -61,6 +63,7 @@ class ExternalPluginManifest {
     required this.viewsEntry,
     required this.contributes,
     this.features = const [],
+    this.authEntry,
     this.schemaVersion = 1,
   });
 
@@ -82,6 +85,10 @@ class ExternalPluginManifest {
   /// 插件向用户展示的子功能列表；只影响管理界面展示，不替代宿主权限检查。
   final List<String> features;
 
+  /// 可选：`session.import` 的应用内认证入口（例如带 `service` 参数的统一身份
+  /// 认证地址）。学校域名属于校本内容，只能在清单里声明，宿主不内置。
+  final String? authEntry;
+
   static ExternalPluginManifest parse(Object? input) {
     final json = _object(input, 'manifest');
     _onlyKeys(json, const {
@@ -99,6 +106,7 @@ class ExternalPluginManifest {
       'entry',
       'contributes',
       'features',
+      'authEntry',
     }, 'manifest');
     final rawSchemaVersion = json['schemaVersion'];
     if (rawSchemaVersion != 1 && rawSchemaVersion != 2) {
@@ -109,7 +117,7 @@ class ExternalPluginManifest {
     }
     final schemaVersion = rawSchemaVersion as int;
     final id = _string(json, 'id', 'manifest');
-    if (!RegExp(r'^[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*){2,}$').hasMatch(id)) {
+    if (!isValidPluginId(id)) {
       throw const PluginFailure('MANIFEST_ID_INVALID', 'id 须为至少三段的稳定小写标识');
     }
     final name = _string(json, 'name', 'manifest');
@@ -205,11 +213,12 @@ class ExternalPluginManifest {
         }
       }
       if (capability == PluginCapability.networkRequest ||
-          capability == PluginCapability.browserSession) {
+          capability == PluginCapability.browserSession ||
+          capability == PluginCapability.importSession) {
         if (origins.isEmpty) {
           throw const PluginFailure(
             'PERMISSION_ORIGIN_REQUIRED',
-            '网络或浏览器权限须声明 HTTPS 源',
+            '网络、浏览器或会话导入权限须声明 HTTPS 源',
           );
         }
       } else if (origins.isNotEmpty) {
@@ -309,6 +318,8 @@ class ExternalPluginManifest {
       }
     }
 
+    final authEntry = _authEntry(json['authEntry']);
+
     return ExternalPluginManifest(
       id: id,
       name: name,
@@ -324,6 +335,7 @@ class ExternalPluginManifest {
       viewsEntry: viewsEntry,
       contributes: List.unmodifiable(contributions),
       features: List.unmodifiable(features),
+      authEntry: authEntry,
       schemaVersion: schemaVersion,
     );
   }
@@ -353,6 +365,7 @@ class ExternalPluginManifest {
     'entry': {'flows': flowsEntry, 'views': viewsEntry},
     'contributes': [for (final c in contributes) c.toJson()],
     if (features.isNotEmpty) 'features': features,
+    if (authEntry != null) 'authEntry': authEntry,
   };
 }
 
@@ -366,7 +379,7 @@ class PluginDependency {
     final json = _object(input, path);
     _onlyKeys(json, const {'id', 'range'}, path);
     final id = _string(json, 'id', path);
-    if (!RegExp(r'^[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*){2,}$').hasMatch(id)) {
+    if (!isValidPluginId(id)) {
       throw PluginFailure('MANIFEST_DEPENDENCY_INVALID', '$path.id 无效');
     }
     final range = _string(json, 'range', path);
@@ -822,14 +835,42 @@ String _string(Map<String, Object?> json, String key, String path) {
 
 String _relativeEntry(Map<String, Object?> entry, String key) {
   final value = _string(entry, key, 'manifest.entry');
-  if (!RegExp(r'^[a-z0-9][a-z0-9._-]*\.json$').hasMatch(value)) {
+  if (!isValidPluginEntryName(value)) {
     throw const PluginFailure('MANIFEST_ENTRY_INVALID', '入口仅可为包内相对 JSON 文件');
   }
   return value;
 }
 
+/// 认证入口：校本统一身份认证的完整 HTTPS 地址（可带路径与 `service` 参数）。
+///
+/// 只接受 HTTPS、不带用户信息与片段；宿主不为它做域名白名单——入口打到哪里由
+/// 用户当场看见的内置浏览器地址栏决定，导入的 Cookie 仍受 `session.import` 的
+/// 精确源约束。
+String? _authEntry(Object? input) {
+  if (input == null) return null;
+  if (input is! String || input.trim().isEmpty || input.length > 2048) {
+    throw const PluginFailure(
+      'MANIFEST_AUTH_ENTRY_INVALID',
+      'authEntry 须为不超过 2048 字的 HTTPS 地址',
+    );
+  }
+  final uri = Uri.tryParse(input.trim());
+  if (uri == null ||
+      uri.scheme != 'https' ||
+      uri.host.isEmpty ||
+      uri.userInfo.isNotEmpty ||
+      uri.hasFragment ||
+      uri.host.contains('*')) {
+    throw const PluginFailure(
+      'MANIFEST_AUTH_ENTRY_INVALID',
+      'authEntry 须为不带用户信息与片段的 HTTPS 地址',
+    );
+  }
+  return uri.toString();
+}
+
 void _onlyKeys(Map<String, Object?> json, Set<String> allowed, String path) {
-  final unknown = json.keys.where((key) => !allowed.contains(key)).toList();
+  final unknown = onlyKeys(json, allowed);
   if (unknown.isNotEmpty) {
     throw PluginFailure(
       'MANIFEST_INVALID',
@@ -840,10 +881,9 @@ void _onlyKeys(Map<String, Object?> json, Set<String> allowed, String path) {
 
 Map<String, Object?> decodeJsonObject(String source, String path, String code) {
   try {
-    final value = jsonDecode(source);
-    if (value is Map<String, Object?>) return value;
-  } on FormatException {
-    // 统一转换为稳定的插件错误码。
+    // 契约层原语判定失败时抛 PluginContractException，这里只做一行异常适配。
+    return decodeStrictJson(source, code: code, message: '$path 须为有效 JSON 对象');
+  } on PluginContractException catch (error) {
+    throw PluginFailure(error.code, error.message);
   }
-  throw PluginFailure(code, '$path 须为有效 JSON 对象');
 }

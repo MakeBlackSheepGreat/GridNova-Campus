@@ -9,6 +9,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/models.dart';
+import '../platform/platform_bridge.dart';
+import '../plugins/browser/in_app_browser_page.dart';
 import '../plugins/marketplace/plugin_store_service.dart';
 import '../plugins/runtime/declarative_import.dart';
 import '../plugins/runtime/declarative_page.dart';
@@ -20,7 +22,9 @@ import '../plugins/runtime/io_session_network_transport.dart';
 import '../plugins/runtime/plugin_consent.dart';
 import '../plugins/runtime/plugin_data_snapshot.dart';
 import '../plugins/contracts/plugin_manifest.dart';
+import '../plugins/runtime/plugin_session_store.dart';
 import '../plugins/runtime/plugin_storage.dart';
+import '../plugins/runtime/session_import.dart';
 import '../school/school_profile.dart';
 import '../sync/sync_changes.dart';
 import 'state/app_state.dart';
@@ -92,6 +96,12 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
   NetworkTransport? _transport;
   bool _ownsTransport = false;
   PluginStorage? _storage;
+
+  /// 统一身份认证流程是否正在走「浏览器 → 导入」（防重复点击）。
+  bool _sessionImportBusy = false;
+
+  /// 本次页面里已经成功导入过会话：入口收起，除非插件回报登录态失效。
+  bool _sessionImportSatisfied = false;
 
   /// 面板动作执行期间的实时进度总线：流程的 onStep 把「已完成/总数」写进这里，
   /// 声明了 progressField/progressTextField 的 formSheet 边跑边渲染进度条 +
@@ -446,6 +456,102 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     );
     if (!mounted) return;
     await _refreshAuthorization();
+  }
+
+  /// 插件声明的会话导入源（`session.import`）；空列表表示不需要导入会话。
+  List<String> get _sessionImportOrigins {
+    final plugin = _plugin;
+    if (plugin == null) return const [];
+    return sessionImportOrigins(plugin.manifest);
+  }
+
+  /// 统一身份认证入口是否显示：插件声明了 `session.import`，且本页还没有导入
+  /// 成功；插件回报登录态失效时无条件重新显示，否则用户没有地方重新登录。
+  bool get _showsSessionImport {
+    if (_loading || _page == null) return false;
+    if (_sessionImportOrigins.isEmpty) return false;
+    if (_data['syncResultNeedsLogin'] == true || _data['needsReauth'] == true) {
+      return true;
+    }
+    return !_sessionImportSatisfied;
+  }
+
+  /// 统一身份认证登录：在应用内浏览器走一次学校认证，返回后把该源的 Cookie
+  /// 导入插件会话，插件随后就能用会话直接抓数据。
+  ///
+  /// 宿主不收集账号密码：用户在内置浏览器里看到的就是学校自己的登录页，只取
+  /// `session.import` 声明的精确源的 Cookie 注入会话。
+  Future<void> _startSessionImport() async {
+    final plugin = _plugin;
+    if (plugin == null || _sessionImportBusy) return;
+    final origins = sessionImportOrigins(plugin.manifest);
+    final entry = sessionImportEntryUri(plugin.manifest);
+    if (origins.isEmpty || entry == null) return;
+    if (!PlatformBridge.supported) {
+      // 导出走 Android 系统 WebView 的 CookieManager：桌面端内置浏览器能打开
+      // 认证页，但宿主没有读 Cookie 的通道，静默失败会让人一直点按钮。
+      _showMessage('该平台暂不支持从内置浏览器导出会话');
+      return;
+    }
+    setState(() => _sessionImportBusy = true);
+    var imported = 0;
+    String? failure;
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => InAppBrowserPage(initialUri: entry),
+        ),
+      );
+      if (!mounted) return;
+      imported = await _importSessionCookies(plugin, origins);
+      if (imported == 0) {
+        failure = '没有读到登录凭据：请确认已在页面内完成统一身份认证';
+      }
+    } catch (error) {
+      failure = _friendly(error);
+    } finally {
+      if (mounted) setState(() => _sessionImportBusy = false);
+    }
+    if (!mounted) return;
+    if (failure != null) {
+      _showMessage(failure);
+      return;
+    }
+    setState(() => _sessionImportSatisfied = true);
+    _showMessage('已导入 $imported 项登录凭据');
+    final onLoad = _page?.onLoad;
+    if (onLoad != null && onLoad.isNotEmpty) {
+      await _runAutomaticOnLoadRefresh(onLoad);
+    }
+  }
+
+  /// 逐个导入源读取内置浏览器的 Cookie，解析后一次性注入插件会话。
+  ///
+  /// 必须攒成一批再调 [restorePersistentCookies]：它按会话整体替换 Cookie 罐，
+  /// 逐个源调用会把上一个源刚导入的删掉。
+  Future<int> _importSessionCookies(
+    ExternalPlugin plugin,
+    List<String> origins,
+  ) async {
+    // 传输层在第一个 await 之前取：读完 Cookie 之后再碰 context 会踩
+    // use_build_context_synchronously，而且那时页面也可能已经退出。
+    final transport = context.read<AppState>().pluginSessionTransport;
+    final now = DateTime.now();
+    final cookies = <PersistedSessionCookie>[];
+    for (final origin in origins) {
+      final header = await PlatformBridge.webviewCookie(origin);
+      if (header == null) continue;
+      cookies.addAll(
+        parseSessionCookieHeader(header, origin: Uri.parse(origin), now: now),
+      );
+    }
+    if (cookies.isEmpty) return 0;
+    return transport.restorePersistentCookies(
+      '${plugin.manifest.id}#session',
+      cookies,
+      allowedOrigins: origins,
+      now: now,
+    );
   }
 
   Future<bool> _preflightAction(String action) async {
@@ -1952,6 +2058,49 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     return fallback;
   }
 
+  /// 统一身份认证入口卡片：一行说明 + 登录按钮 + 「稍后」收起。
+  ///
+  /// 卡片贴在 AppBar 下沿而不是塞进插件页自己的标题栏：标题由声明式页面渲染，
+  /// 宿主只补一条入口，不去改插件声明的视图结构。
+  Widget _sessionImportCard(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return PluginSurfaceCard(
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.verified_user_outlined, size: 18, color: scheme.primary),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Text(
+                '统一身份认证：在应用内登录一次，插件即可直接读取教务数据',
+                style: TextStyle(fontSize: 13, height: 1.35),
+              ),
+            ),
+            IconButton(
+              tooltip: '稍后再说',
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.close_rounded, size: 18),
+              onPressed: _sessionImportBusy
+                  ? null
+                  : () => setState(() => _sessionImportSatisfied = true),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton.icon(
+            onPressed: _sessionImportBusy ? null : _startSessionImport,
+            icon: const Icon(Icons.login_rounded, size: 18),
+            label: Text(_sessionImportBusy ? '正在读取登录凭据…' : '统一身份认证登录'),
+          ),
+        ),
+      ],
+    );
+  }
+
   void _showMessage(String text) {
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null) return;
@@ -2064,6 +2213,14 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
               left: 0,
               right: 0,
               child: const LinearProgressIndicator(minHeight: 2),
+            ),
+          if (_showsSessionImport)
+            Positioned(
+              // 贴在 AppBar 下沿：插件页标题由声明式页面渲染，宿主入口不压标题。
+              top: MediaQuery.paddingOf(context).top + kToolbarHeight + 4,
+              left: 12,
+              right: 12,
+              child: SafeArea(top: false, child: _sessionImportCard(context)),
             ),
           if (!_authorized && _plugin!.manifest.permissions.isNotEmpty)
             Positioned(

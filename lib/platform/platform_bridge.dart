@@ -479,4 +479,28 @@ class PlatformBridge {
       return ApkInstallStatus.failed;
     }
   }
+
+  /// 读取系统 WebView 里该地址的 `Cookie` 头字符串（形如 `a=1; b=2`）。
+  ///
+  /// 统一身份认证只有 Cookie 生效：用户在应用内浏览器登录一次之后，宿主把该
+  /// 站点的 Cookie 交给插件会话，插件就不用再收账号密码。这里只读取、不写入，
+  /// 也不解析内容；返回 null 表示没有会话、平台不支持或读取失败。
+  ///
+  /// 非 Android 平台直接返回 null 而不报错：调用方按「没读到凭据」提示重试。
+  static Future<String?> webviewCookie(String url) async {
+    if (!supported) return null;
+    final trimmed = url.trim();
+    if (trimmed.isEmpty) return null;
+    try {
+      final value = await _channel.invokeMethod<String>('webviewCookie', {
+        'url': trimmed,
+      });
+      final text = value?.trim();
+      if (text == null || text.isEmpty) return null;
+      return text;
+    } catch (e) {
+      debugPrint('[platform] webviewCookie 失败: $e');
+      return null;
+    }
+  }
 }

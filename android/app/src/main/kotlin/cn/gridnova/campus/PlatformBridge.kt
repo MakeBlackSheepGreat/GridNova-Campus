@@ -116,6 +116,9 @@ class PlatformBridge(private val activity: MainActivity) : MethodChannel.MethodC
                 }
                 "liveUpdateSupported" -> result.success(LiveUpdates.isSupported(ctx))
 
+                // ── 统一身份认证会话 ──────────────────────
+                "webviewCookie" -> webviewCookie(call, result)
+
                 // ── 应用更新 ──────────────────────────────
                 "updateDeviceInfo" -> result.success(updateDeviceInfo())
                 "installUpdate" -> installUpdate(call, result)
@@ -332,6 +335,39 @@ class PlatformBridge(private val activity: MainActivity) : MethodChannel.MethodC
             ?: (startedAt + 45 * 60 * 1000)
 
         result.success(LiveUpdates.start(ctx, title, subtitle, startedAt, endsAt))
+    }
+
+    // ── 统一身份认证会话 ──────────────────────────────
+
+    /**
+     * 读取系统 WebView 里某个地址的 Cookie 头（`a=1; b=2`）。
+     *
+     * 学校教务走统一身份认证：用户在应用内 WebView 里登录一次之后，宿主需要把
+     * 该站点的 Cookie 交给插件会话，插件才不用再收集账号密码。这里只做读取，
+     * 不写 Cookie、不解析内容，返回 null 表示没有会话或平台不可用。
+     *
+     * CookieManager 必须在有 Looper 的线程上初始化，因此固定回到 UI 线程执行；
+     * 任何异常都折算成 null，让 Flutter 侧按「没读到凭据」提示重试。
+     */
+    private fun webviewCookie(call: MethodCall, result: MethodChannel.Result) {
+        val raw = call.argument<String>("url")?.trim().orEmpty()
+        val uri = if (raw.isEmpty()) null else runCatching { Uri.parse(raw) }.getOrNull()
+        val scheme = uri?.scheme?.lowercase()
+        if (uri == null || uri.host.isNullOrEmpty() ||
+            (scheme != "https" && scheme != "http")
+        ) {
+            result.success(null)
+            return
+        }
+        activity.runOnUiThread {
+            val cookie = try {
+                android.webkit.CookieManager.getInstance().getCookie(raw)
+            } catch (e: Throwable) {
+                null
+            }
+            val text = cookie?.trim()
+            result.success(if (text.isNullOrEmpty()) null else text)
+        }
     }
 
     // ── 应用更新 ──────────────────────────────────────

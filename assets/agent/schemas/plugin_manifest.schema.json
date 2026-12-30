@@ -58,6 +58,11 @@
       "type": "string",
       "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
     },
+    "authEntry": {
+      "type": "string",
+      "maxLength": 2048,
+      "pattern": "^https://[^/?#@*]+[/?#]"
+    },
     "hostRange": {
       "type": "string",
       "minLength": 1
@@ -79,7 +84,9 @@
             "enum": [
               "network.request",
               "browser.session",
-              "storage.plugin"
+              "storage.plugin",
+              "data.read",
+              "session.import"
             ]
           },
           "origins": {
