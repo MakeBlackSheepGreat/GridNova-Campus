@@ -8,13 +8,20 @@ import '../../plugins/runtime/declarative_flow.dart';
 import '../theme.dart';
 import 'theme_page_kit.dart';
 
+/// 插件流程需要用户输入时弹出底部表单。
+///
+/// 版式对齐校本登录页：顶部拖拽条、标题与一句说明、逐字段标签与图标，
+/// 主操作按钮独占一行。手机号与动态码由宿主自己收集，插件视图层拿不到明文。
 Future<Map<String, String>?> showPluginPromptDialog(
   BuildContext context,
   List<PromptFieldSpec> fields,
 ) {
-  return showDialog<Map<String, String>>(
+  return showModalBottomSheet<Map<String, String>>(
     context: context,
-    barrierDismissible: false,
+    isScrollControlled: true,
+    isDismissible: false,
+    enableDrag: false,
+    backgroundColor: Colors.transparent,
     builder: (_) => PluginPromptDialog(fields: fields),
   );
 }
@@ -133,50 +140,134 @@ class _PluginPromptDialogState extends State<PluginPromptDialog> {
     super.dispose();
   }
 
+  /// 手机号 / 动态码这类凭据表单沿用校本登录页的标题与说明，
+  /// 其余流程仍用中性标题，避免把普通输入说成登录。
+  bool get _credentialForm => widget.fields.any(
+    (field) => field.kind == 'phone' || field.kind == 'otp' || field.secret,
+  );
+
+  TextInputType _keyboard(PromptFieldSpec field) => switch (field.kind) {
+    'phone' => TextInputType.phone,
+    'otp' => TextInputType.number,
+    _ => TextInputType.text,
+  };
+
+  IconData _icon(PromptFieldSpec field) => switch (field.kind) {
+    'phone' => Icons.phone_android_rounded,
+    'otp' => Icons.password_rounded,
+    _ => Icons.edit_outlined,
+  };
+
+  int? _maxLength(PromptFieldSpec field) => switch (field.kind) {
+    'phone' => 11,
+    'otp' => 8,
+    _ => null,
+  };
+
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('填写插件所需信息'),
-      content: SizedBox(
-        width: 380,
+    final theme = Theme.of(context);
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    return Container(
+      margin: EdgeInsets.only(bottom: bottomInset),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      child: SafeArea(
+        top: false,
         child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(22, 14, 22, 22),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              for (final field in widget.fields)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: TextField(
-                    controller: _controllers[field.name],
-                    obscureText: field.secret,
-                    keyboardType: field.kind == 'phone'
-                        ? TextInputType.phone
-                        : (field.kind == 'otp'
-                              ? TextInputType.number
-                              : TextInputType.text),
-                    decoration: InputDecoration(
-                      labelText: field.label,
-                      border: const OutlineInputBorder(),
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppTheme.outline,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                _credentialForm ? '统一身份认证' : '填写插件所需信息',
+                style: AppTheme.title.copyWith(fontSize: 18),
+              ),
+              if (_credentialForm) ...[
+                const SizedBox(height: 5),
+                Text(
+                  '学校所有教务系统共用这个身份。验证一次手机号，全部系统都能同步。',
+                  style: AppTheme.caption.copyWith(height: 1.6, fontSize: 11.5),
+                ),
+              ],
+              const SizedBox(height: 22),
+              for (final field in widget.fields) ...[
+                Text(
+                  field.label,
+                  style: AppTheme.caption.copyWith(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.textTertiary,
+                  ),
+                ),
+                const SizedBox(height: 7),
+                TextField(
+                  controller: _controllers[field.name],
+                  obscureText: field.secret,
+                  keyboardType: _keyboard(field),
+                  maxLength: _maxLength(field),
+                  style: AppTheme.body.copyWith(
+                    fontSize: 16,
+                    letterSpacing: field.kind == 'otp' ? 3 : 1.2,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: field.label,
+                    counterText: '',
+                    prefixIcon: Icon(
+                      _icon(field),
+                      size: 18,
+                      color: AppTheme.textTertiary,
                     ),
                   ),
                 ),
+                const SizedBox(height: 16),
+              ],
+              const SizedBox(height: 4),
+              SizedBox(
+                height: 52,
+                child: FilledButton(
+                  onPressed: () => Navigator.of(context).pop({
+                    for (final entry in _controllers.entries)
+                      entry.key: entry.value.text.trim(),
+                  }),
+                  child: Text(_credentialForm ? '登录' : '继续'),
+                ),
+              ),
+              if (_credentialForm) ...[
+                const SizedBox(height: 10),
+                Text(
+                  '短信由学校统一身份认证平台下发。动态码有效期通常为 5 分钟。',
+                  textAlign: TextAlign.center,
+                  style: AppTheme.caption.copyWith(
+                    fontSize: 10.5,
+                    height: 1.5,
+                    color: AppTheme.textTertiary,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 6),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(null),
+                child: const Text('取消'),
+              ),
             ],
           ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(null),
-          child: const Text('取消'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop({
-            for (final entry in _controllers.entries)
-              entry.key: entry.value.text,
-          }),
-          child: const Text('继续'),
-        ),
-      ],
     );
   }
 }
