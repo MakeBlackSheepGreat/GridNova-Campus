@@ -268,7 +268,11 @@ class _PluginStorePageState extends State<PluginStorePage> {
         allowedExtensions: const ['zip'],
         dialogTitle: '选择签名插件压缩包（.gnplugin.zip）',
       );
-      if (selected.isEmpty || !mounted) return;
+      if (selected.isEmpty) {
+        debugPrint('[plugin-import] picker returned empty (no file selected)');
+        return;
+      }
+      if (!mounted) return;
       final file = selected.single;
       setState(() => _busyKey = 'local-import');
       final bytes = await file.readAsBytes();
@@ -289,6 +293,7 @@ class _PluginStorePageState extends State<PluginStorePage> {
         sha256: sha256Hex(prepared.package.bytes),
       );
     } catch (error) {
+      debugPrint('[plugin-import] failed: $error');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('导入失败：${_friendlyError(error)}')),
