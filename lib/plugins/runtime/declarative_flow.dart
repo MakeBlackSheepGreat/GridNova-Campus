@@ -414,6 +414,15 @@ class DeclarativeFlow {
           ],
         });
       } else if (step is _RequestStep) {
+        // 条件触发：whenVar 为假时整步跳过、不发请求，只把 saveAs 写成空串，
+        // 让后续模板仍能解析到该变量。
+        final requestWhen = step.whenVar;
+        if (requestWhen != null &&
+            !_flowTruthyVar(vars, requestWhen, 'request.whenVar')) {
+          vars[step.saveAs] = '';
+          broker.record('request', {'step': step.id, 'skipped': true});
+          continue;
+        }
         // 候选链：按声明顺序逐个尝试，命中即停。单 URL 请求就是「只有一个候选」
         // 的特例，但它的成功判定仍是原有 2xx 语义（候选链另有更严的命中判定）。
         final attempts = _resolveRequestAttempts(step, vars, version);

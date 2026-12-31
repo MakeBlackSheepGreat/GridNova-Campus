@@ -31,9 +31,13 @@ class _RequestStep extends _FlowStep {
     this.saveBodyAs,
     this.saveIndexAs,
     this.candidates = const [],
+    this.whenVar,
   });
   final String method;
   final String? url;
+
+  /// 条件触发：为假时整步跳过、不发起请求，并把 [saveAs] 写成空串。
+  final String? whenVar;
 
   /// 运行时从变量取完整 URL（用于「先发现链接再请求」的场景，避免
   /// 模板插值把整条 URL 当成参数值做百分号编码）。

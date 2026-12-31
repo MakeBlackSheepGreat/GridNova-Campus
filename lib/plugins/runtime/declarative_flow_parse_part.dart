@@ -252,6 +252,7 @@ _FlowStep _parseFlowStep(Object? raw, int version, {int depth = 0}) {
         'saveBodyAs',
         'saveIndexAs',
         'candidates',
+        'whenVar',
       }, 'request');
       final method = _str(json, 'method');
       if (!const {'GET', 'POST'}.contains(method)) {
@@ -408,6 +409,10 @@ _FlowStep _parseFlowStep(Object? raw, int version, {int depth = 0}) {
       final saveBodyAs = optionalName('saveBodyAs');
       final saveIndexAs = optionalName('saveIndexAs');
       final candidates = _parseRequestCandidates(json, method);
+      // 条件触发：whenVar 为假时整步跳过（不动网络），用于「仅在出现某状态时才请求」的场景。
+      final requestWhenVar = json['whenVar'] == null
+          ? null
+          : _variableName(json, 'whenVar', 'request');
       if (saveIndexAs != null && candidates.isEmpty) {
         throw const PluginFailure(
           'FLOW_INVALID',
@@ -429,6 +434,7 @@ _FlowStep _parseFlowStep(Object? raw, int version, {int depth = 0}) {
         saveStatusAs: saveStatusAs,
         saveHeadersAs: saveHeadersAs,
         saveUrlAs: saveUrlAs,
+        whenVar: requestWhenVar,
         urlVar: urlVar,
         onHttpError: rawOnHttpError,
         saveBodyAs: saveBodyAs,
