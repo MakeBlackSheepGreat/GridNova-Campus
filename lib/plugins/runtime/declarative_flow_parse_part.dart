@@ -198,10 +198,10 @@ _FlowStep _parseFlowStep(Object? raw, int version, {int depth = 0}) {
         }
         originOf(url);
         final responseType = _str(json, 'responseType');
-        if (!const {'json', 'html'}.contains(responseType)) {
+        if (!const {'json', 'html', 'base64'}.contains(responseType)) {
           throw const PluginFailure(
             'FLOW_INVALID',
-            'request.responseType 仅支持 json/html',
+            'request.responseType 仅支持 json/html/base64',
           );
         }
         final saveAs = _str(json, 'saveAs');
