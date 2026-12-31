@@ -2098,7 +2098,11 @@ class DeclarativeFlow {
           }
         } else {
           if (step.tableIndex >= tables.length) {
-            throw const PluginFailure('PARSER_TABLE_NOT_FOUND', '页面中未找到目标表格');
+            // 报错带上下文：设备上排查解析失败时，直接看实得表格数与期望位置。
+            throw PluginFailure(
+              'PARSER_TABLE_NOT_FOUND',
+              '页面中未找到目标表格（实得 \${tables.length} 张，期望序号 \${step.tableIndex}）',
+            );
           }
           final parsed = _parseTableByColumns(
             tables[step.tableIndex],
@@ -2724,9 +2728,12 @@ class DeclarativeFlow {
           if (match == null) return null;
           final raw = match.groupCount >= 1 ? match.group(1) : null;
           final value = raw == null ? null : int.tryParse(raw);
-          if (value == null || value < 1) {
+          if (value == null) {
             throw const PluginFailure('FLOW_RESPONSE_INVALID', '分页总数格式无效');
           }
+          // 总数 0 是合法结果（该学年学期没有记录），不是协议错误：
+          // 以前这里按非法值抛错，会让「全量同步」在第一个空学期整源失败。
+          if (value < 1) return 1;
           return value;
         }
 
