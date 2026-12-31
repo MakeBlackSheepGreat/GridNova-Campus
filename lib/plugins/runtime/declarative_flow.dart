@@ -2101,7 +2101,7 @@ class DeclarativeFlow {
             // 报错带上下文：设备上排查解析失败时，直接看实得表格数与期望位置。
             throw PluginFailure(
               'PARSER_TABLE_NOT_FOUND',
-              '页面中未找到目标表格（实得 \${tables.length} 张，期望序号 \${step.tableIndex}）',
+              "页面中未找到目标表格（实得 \${tables.length} 张，期望序号 \${step.tableIndex}）",
             );
           }
           final parsed = _parseTableByColumns(

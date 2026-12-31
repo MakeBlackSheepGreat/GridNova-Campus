@@ -482,34 +482,28 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
                   ),
                 ),
               ),
-            if (features.isNotEmpty) ...[
+            if (manifest != null) ...[
               const SettingsDivider(),
-              for (final feature in features)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(70, 6, 16, 6),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.subdirectory_arrow_right_rounded,
-                        size: 18,
-                        color: AppTheme.textTertiary,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          feature,
-                          style: AppTheme.caption.copyWith(
-                            fontSize: 12.5,
-                            height: 1.45,
-                            color: plugin.enabled
-                                ? AppTheme.textSecondary.withValues(alpha: 0.78)
-                                : AppTheme.textTertiary,
-                          ),
-                        ),
-                      ),
-                    ],
+              SettingsTile(
+                icon: Icons.list_alt_rounded,
+                title: '功能与权限',
+                subtitle: features.isEmpty
+                    ? '发布者、权限与来源'
+                    : '${features.length} 项功能 · 发布者、权限与来源',
+                trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => _ThirdPartyDetailPage(
+                      plugin: plugin,
+                      manifest: manifest,
+                      features: features,
+                      tlsOrigins:
+                          _tlsExceptionOrigins[plugin.pluginId] ?? const <String>{},
+                      brokenReason: brokenReason,
+                    ),
                   ),
                 ),
+              ),
             ],
             if (_tlsExceptionOrigins[plugin.pluginId]?.isNotEmpty == true) ...[
               const SettingsDivider(),
@@ -746,6 +740,127 @@ class _StatusCard extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// 已安装第三方插件的二级详情页：功能、权限、发布者与自签证书例外。
+class _ThirdPartyDetailPage extends StatelessWidget {
+  const _ThirdPartyDetailPage({
+    required this.plugin,
+    required this.manifest,
+    required this.features,
+    required this.tlsOrigins,
+    this.brokenReason,
+  });
+
+  final InstalledPlugin plugin;
+  final ExternalPluginManifest manifest;
+  final List<String> features;
+  final Set<String> tlsOrigins;
+  final String? brokenReason;
+
+  @override
+  Widget build(BuildContext context) {
+    final permissions = manifest.permissions;
+    return Scaffold(
+      appBar: AppBar(title: Text(manifest.name)),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        children: [
+          if (brokenReason != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: PluginSurfaceCard(
+                children: [
+                  SettingsTile(
+                    icon: Icons.warning_amber_rounded,
+                    title: '损坏，建议重装',
+                    subtitle: brokenReason!,
+                  ),
+                ],
+              ),
+            ),
+          PluginSurfaceCard(
+            padding: EdgeInsets.zero,
+            children: [
+              SettingsTile(
+                icon: Icons.extension_outlined,
+                title: plugin.pluginId,
+                subtitle: 'v${plugin.activeVersion}',
+              ),
+              if (plugin.source != null)
+                SettingsTile(
+                  icon: Icons.link_rounded,
+                  title: '来源',
+                  subtitle: plugin.source!,
+                ),
+              SettingsTile(
+                icon: Icons.badge_outlined,
+                title: '插件 ID',
+                subtitle: manifest.id,
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          const ThemePageSectionLabel('功能'),
+          PluginSurfaceCard(
+            padding: EdgeInsets.zero,
+            children: [
+              if (features.isEmpty)
+                const SettingsTile(
+                  icon: Icons.remove_circle_outline,
+                  title: '未声明功能',
+                  subtitle: '该插件没有声明可展示的功能条目',
+                )
+              else
+                for (final feature in features)
+                  SettingsTile(
+                    icon: Icons.subdirectory_arrow_right_rounded,
+                    title: feature,
+                    subtitle: '',
+                  ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          const ThemePageSectionLabel('权限'),
+          PluginSurfaceCard(
+            padding: EdgeInsets.zero,
+            children: [
+              if (permissions.isEmpty)
+                const SettingsTile(
+                  icon: Icons.lock_open_rounded,
+                  title: '无额外权限',
+                  subtitle: '该插件只使用本地数据与插件自有存储',
+                )
+              else
+                for (final permission in permissions)
+                  SettingsTile(
+                    icon: Icons.key_rounded,
+                    title: permission.capability.wireName,
+                    subtitle: permission.origins.isEmpty
+                        ? '无指定源'
+                        : permission.origins.join('\n'),
+                  ),
+            ],
+          ),
+          if (tlsOrigins.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            const ThemePageSectionLabel('自签证书例外'),
+            PluginSurfaceCard(
+              padding: EdgeInsets.zero,
+              children: [
+                for (final origin in tlsOrigins)
+                  SettingsTile(
+                    icon: Icons.shield_outlined,
+                    title: origin,
+                    subtitle: '仅该精确源接受自签证书',
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
