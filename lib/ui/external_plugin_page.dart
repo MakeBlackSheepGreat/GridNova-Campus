@@ -1180,6 +1180,10 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     return succeeded;
   }
 
+  /// 同一页面同时只允许一组数据源同步。两次同步并发打同一套教务会把
+  /// 先建立的会话踢掉（实测返回 901），所以第二次调用直接返回、不发请求。
+  bool _sourceSyncRunning = false;
+
   Future<_ActionOutcome> _runSourceSyncGroup(
     PageDefinition page,
     String groupAction,
@@ -1187,6 +1191,11 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
   ) async {
     final plugin = _plugin;
     if (plugin == null) return _ActionOutcome();
+    if (_sourceSyncRunning) {
+      _showMessage('已有同步在进行，请等待本次完成');
+      return _ActionOutcome(summary: '已有同步在进行');
+    }
+    _sourceSyncRunning = true;
     final appState = context.read<AppState>();
     final entries = page.sourceSync[groupAction] ?? const <SourceSyncEntry>[];
     final enabled = <SourceSyncEntry>[];
@@ -1422,6 +1431,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       final hostAfter = appState.pluginHostContext(plugin.manifest.id);
       // 整批收尾：进度固定为 1，当前源清空；值从同一次重建里落进页面数据。
       _sourceSyncProgress.finish();
+      _sourceSyncRunning = false;
       if (mounted) {
         setState(() {
           _busy = false;
@@ -1476,6 +1486,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     } catch (error) {
       final message = _friendly(error);
       _sourceSyncProgress.finish();
+      _sourceSyncRunning = false;
       if (mounted) {
         setState(() {
           _data = {
