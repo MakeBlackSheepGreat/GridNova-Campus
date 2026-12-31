@@ -38,6 +38,10 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
   bool _thirdLoaded = false;
   String? _thirdError;
 
+  /// 已安装但加载不出来的插件：pluginId → 失败原因。
+  /// 以前这种情况被 catch 静默吞掉，界面上看起来"没装"，用户只能靠 logcat 猜。
+  final Map<String, String> _thirdBroken = {};
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -64,6 +68,7 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
       final plugins = <String, ExternalPlugin>{};
       final tlsOrigins = <String, Set<String>>{};
       final authorized = <String>{};
+      final broken = <String, String>{};
       for (final item in items) {
         try {
           final plugin = await store.describeInstalled(item.pluginId);
@@ -93,8 +98,11 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
               }
             } catch (_) {}
           }
-        } catch (_) {
-          // 旧版插件或损坏包缺少可读清单时仍保留安装与管理能力。
+        } catch (error) {
+          // 旧版插件或损坏包缺少可读清单时仍保留安装与管理能力，但必须把失败原因留下来。
+          broken[item.pluginId] = error is MarketException
+              ? '${error.code}：${error.message}'
+              : error.toString();
         }
       }
       if (!mounted) return;
@@ -112,6 +120,9 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
         _authorizedIds
           ..clear()
           ..addAll(authorized);
+        _thirdBroken
+          ..clear()
+          ..addAll(broken);
         _thirdLoaded = true;
         _thirdError = null;
       });
@@ -394,6 +405,7 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
   Widget _buildThirdParty(InstalledPlugin plugin) {
     final busy = _thirdBusy.contains(plugin.pluginId);
     final manifest = _thirdManifests[plugin.pluginId];
+    final brokenReason = _thirdBroken[plugin.pluginId];
     final features = manifest?.features ?? const <String>[];
     final subtitleParts = <String>[
       'v${plugin.activeVersion} · ${plugin.enabled ? '已启用' : '已停用'}'
@@ -419,6 +431,45 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
                       }),
               ),
             ),
+            if (brokenReason != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(70, 6, 16, 6),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      size: 18,
+                      color: AppTheme.danger,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '损坏，建议重装：加载失败，该插件不会在应用里生效。',
+                            style: AppTheme.caption.copyWith(
+                              fontSize: 12.5,
+                              height: 1.45,
+                              color: AppTheme.danger,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            brokenReason,
+                            style: AppTheme.caption.copyWith(
+                              fontSize: 11.5,
+                              height: 1.4,
+                              color: AppTheme.textTertiary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             if (manifest != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(70, 6, 16, 6),

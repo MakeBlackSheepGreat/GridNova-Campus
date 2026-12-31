@@ -38,6 +38,8 @@ class _PluginStorePageState extends State<PluginStorePage> {
   PluginStoreService? _service;
   final Map<String, InstalledPlugin> _installed = {};
   String? _busyKey;
+  String? _importError;
+  String? _importFileName;
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -213,10 +215,12 @@ class _PluginStorePageState extends State<PluginStorePage> {
     }
   }
 
+  /// 失败原因保留错误码：界面要能直接看到 `VERSION_CONFLICT` 这类可诊断的码，
+  /// 而不是只有一句含糊的"操作未完成"。
   String _friendlyError(Object error) {
-    if (error is MarketException) return error.message;
-    if (error is PluginSdkException) return error.message;
-    return '操作未完成，请稍后重试';
+    if (error is MarketException) return '${error.code}：${error.message}';
+    if (error is PluginSdkException) return '${error.code}：${error.message}';
+    return '${error.runtimeType}：操作未完成，请稍后重试';
   }
 
   Future<void> _installOrUpdate(PluginCatalogEntry entry) async {
@@ -243,8 +247,8 @@ class _PluginStorePageState extends State<PluginStorePage> {
       );
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('安装失败：${_friendlyError(error)}')),
+        setState(
+          () => _importError = '安装 ${entry.id} 失败 · ${_friendlyError(error)}',
         );
       }
     } finally {
@@ -262,6 +266,10 @@ class _PluginStorePageState extends State<PluginStorePage> {
       return;
     }
     if (_busyKey != null) return;
+    setState(() {
+      _importError = null;
+      _importFileName = null;
+    });
     try {
       final selected = await FilePicker.pickFiles(
         type: FileType.custom,
@@ -274,12 +282,17 @@ class _PluginStorePageState extends State<PluginStorePage> {
       }
       if (!mounted) return;
       final file = selected.single;
-      setState(() => _busyKey = 'local-import');
+      setState(() {
+        _busyKey = 'local-import';
+        _importFileName = file.name;
+      });
       final bytes = await file.readAsBytes();
       final prepared = await service.prepareLocalBundle(
         bytes,
         fileName: file.name,
       );
+      // 安装写入前先做一次完整深解析（清单 + 流程 + 视图）。
+      // 解析不过就抛出，安装记录一个字节都不会写，避免留下"装了但加载不出来"的幽灵记录。
       final plugin = prepared.package.toExternalPlugin(
         hostVersion: service.hostVersion,
       );
@@ -295,8 +308,9 @@ class _PluginStorePageState extends State<PluginStorePage> {
     } catch (error) {
       debugPrint('[plugin-import] failed: $error');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('导入失败：${_friendlyError(error)}')),
+        setState(
+          () => _importError =
+              '导入 ${_importFileName ?? '本地压缩包'} 失败 · ${_friendlyError(error)}',
         );
       }
     } finally {
@@ -534,6 +548,17 @@ class _PluginStorePageState extends State<PluginStorePage> {
               ),
             ),
             const SizedBox(height: 8),
+            if (_importError != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _StateRow(
+                  icon: Icons.report_gmailerrorred_rounded,
+                  title: _importError!,
+                  subtitle: '该插件未写入安装记录。修正插件或改用新版本号后重试。',
+                  actionLabel: '知道了',
+                  onAction: () async => setState(() => _importError = null),
+                ),
+              ),
             if (_loading)
               const Padding(
                 padding: EdgeInsets.all(24),
