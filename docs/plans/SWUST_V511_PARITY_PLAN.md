@@ -447,3 +447,11 @@ A0 第 2 轮（合成数据基准，2026-12-24）：
 - 设备证据（`gridnova_api36` / `emulator-5554`）：导入 0.2.3 后「数据源」页实测出现校园网提示卡、「尚未登录 / 验证手机号后可同步全部教务系统」身份卡、「手机号登录」主按钮与「验证码恢复登录」次按钮、「暂无成功同步记录」、「数据源 2 / 3 已启用」、新教务系统 / 实验教务系统 / 旧系统（不建议使用 + 说明）/ 三张源卡带开关、底部「轻量同步」「全量」；综合页（校历与学业、常用教务系统、校园与生活）正常。截图 `build/emulator-smoke/auth-v511.png`、`build/emulator-smoke/hub-v511.png`。
 - 代价与后续：0.2.x 轮里新增的 `selection`（选课与志愿）、`hall`/`bus`/`labJw`/`oldJw` 页不在 0.1.111 页集内，本次回滚后不再出现；若要保留，需要在 0.1.111 底座上单独移植页面与其流程，而不是继续维护那套瘦身重写。
 - 未验：真实短信登录、选课/成绩/课表真实数据、矩阵与实验教务的抓取仍然未接通，与前几轮一致。
+
+## 2026-12-31 细节收口：0.2.8（身份卡去重 + 字号色值）
+
+- 移除：身份卡「验证码恢复登录」按钮及其说明文案（未登录态只剩「手机号登录」，重新验证态只剩「重新验证 / 退出」，与 v5.1.1 `sources_page.dart:472-496` 一致）。`recoverSessionCaptcha` 动作保留，数据源卡的验证码态仍在用（3 处）。
+- 字号：源卡状态说明（`{{*StatusDetail}}`）改 10.5px + `muted`，对齐 v5.1.1 `sources_page.dart:622-625`。
+- 事故：0.2.6 / 0.2.7 两个制品把 `styledText.color` 写成 `tertiary`，而 v2 视图的合法色值只有 `_v2Tones`（`surface/card/warm/hero/heroSecondary/heroTertiary/primary/accent/success/warning/danger/neutral/muted`）。`plugin_sdk validate` 只校验结构与清单，不查视图枚举，因此两个版本都是 VALID；直到导入时才被宿主深解析拦下：`VIEW_INVALID：pages.auth.root.children[6].children[1].children[0].color 无效`。设备上这两版从未写入安装记录（`registry.json` 仍停在 0.2.5），行为符合「解析不过就不写记录」的预期。
+- 方法修正：插件制品在打包前必须跑一次宿主深解析（`ExternalPlugin.fromJson` 的临时 flutter test），不能只看 `plugin_sdk validate`。0.2.8 即按此流程验证后发布，digest `c5629a9f67e3c34cb5f872438d3c1edee1c660b1652ce5131b767688670251bd`。
+- 设备证据：`emulator-5554` 导入 0.2.8 后 `registry.json` 的 `activeVersion` 为 `0.2.8`；数据源页身份卡只有「手机号登录」，源卡状态说明为小号浅色，底部「轻量同步 / 全量」3:2 完整可见。截图 `build/emulator-smoke/auth-028.png`。
