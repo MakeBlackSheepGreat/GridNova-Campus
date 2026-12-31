@@ -222,10 +222,16 @@ class _PluginPromptDialogState extends State<PluginPromptDialog> {
                   maxLength: _maxLength(field),
                   style: AppTheme.body.copyWith(
                     fontSize: 16,
-                    letterSpacing: field.kind == 'otp' ? 3 : 1.2,
+                    letterSpacing: field.kind == 'otp' ? 3 : 1.5,
                   ),
                   decoration: InputDecoration(
-                    hintText: field.label,
+                    // v5.1.1 的两个字段 hint 分别是「请输入绑定的手机号」「6 位动态码」，
+                    // 其余字段没有基线文案，退回字段标签。
+                    hintText: switch (field.kind) {
+                      'phone' => '请输入绑定的手机号',
+                      'otp' => '6 位动态码',
+                      _ => field.label,
+                    },
                     counterText: '',
                     prefixIcon: Icon(
                       _icon(field),
