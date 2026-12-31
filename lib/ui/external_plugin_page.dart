@@ -821,7 +821,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
             return values;
           },
           captcha: (challenge) => showPluginCaptchaDialog(context, challenge),
-          maxRequests: 16,
+          maxRequests: plugin.manifest.requestBudget ?? 16,
           initialVars: initialVars,
           onStep: progressSpec == null
               ? null

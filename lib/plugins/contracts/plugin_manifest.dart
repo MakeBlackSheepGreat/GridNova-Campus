@@ -11,6 +11,7 @@ import 'plugin_primitives.dart';
 enum PluginCapability {
   networkRequest('network.request'),
   browserSession('browser.session'),
+
   /// 从应用内浏览器导入统一身份认证会话：只声明导出 Cookie 的精确源，
   /// 不授予任何抓取能力（抓取仍走 `network.request`）。
   importSession('session.import'),
@@ -64,6 +65,7 @@ class ExternalPluginManifest {
     required this.contributes,
     this.features = const [],
     this.authEntry,
+    this.requestBudget,
     this.schemaVersion = 1,
   });
 
@@ -89,6 +91,9 @@ class ExternalPluginManifest {
   /// 认证地址）。学校域名属于校本内容，只能在清单里声明，宿主不内置。
   final String? authEntry;
 
+  /// 可选：页面动作/同步运行的网络请求预算上限（1..200）；缺省由宿主按 16 处理。
+  final int? requestBudget;
+
   static ExternalPluginManifest parse(Object? input) {
     final json = _object(input, 'manifest');
     _onlyKeys(json, const {
@@ -107,6 +112,7 @@ class ExternalPluginManifest {
       'contributes',
       'features',
       'authEntry',
+      'requestBudget',
     }, 'manifest');
     final rawSchemaVersion = json['schemaVersion'];
     if (rawSchemaVersion != 1 && rawSchemaVersion != 2) {
@@ -319,6 +325,14 @@ class ExternalPluginManifest {
     }
 
     final authEntry = _authEntry(json['authEntry']);
+    final rawBudget = json['requestBudget'];
+    int? requestBudget;
+    if (rawBudget != null) {
+      if (rawBudget is! int || rawBudget < 1 || rawBudget > 200) {
+        throw PluginFailure('MANIFEST_INVALID', 'requestBudget 须为 1..200 整数');
+      }
+      requestBudget = rawBudget;
+    }
 
     return ExternalPluginManifest(
       id: id,
@@ -336,6 +350,7 @@ class ExternalPluginManifest {
       contributes: List.unmodifiable(contributions),
       features: List.unmodifiable(features),
       authEntry: authEntry,
+      requestBudget: requestBudget,
       schemaVersion: schemaVersion,
     );
   }
@@ -366,6 +381,7 @@ class ExternalPluginManifest {
     'contributes': [for (final c in contributes) c.toJson()],
     if (features.isNotEmpty) 'features': features,
     if (authEntry != null) 'authEntry': authEntry,
+    if (requestBudget != null) 'requestBudget': requestBudget,
   };
 }
 
