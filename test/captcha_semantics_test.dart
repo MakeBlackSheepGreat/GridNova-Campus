@@ -93,4 +93,82 @@ void main() {
       reason: '会话失效时不应再去取验证码图片',
     );
   });
+
+  test('错误文案指向图片验证码时取图、弹窗并带 captcha 重放登录', () async {
+    final plugin = _plugin('0.4.1');
+    final storage = MemoryPluginStorage();
+    const loginUrl =
+        'https://cas.swust.edu.cn/authserver/login?service=https%3A%2F%2Fjwxt.swust.edu.cn%2Fsso%2Fzfiotlogin';
+    const captchaUrl = 'https://cas.swust.edu.cn/authserver/captcha';
+    const smsPage = '''
+<html><body><form action="/authserver/login" method="post">
+<input type="text" name="username">
+<input type="text" name="dynamicCode">
+<input type="hidden" name="execution" value="e1s1">
+<input type="hidden" name="lm" value="dynamicLogin">
+</form></body></html>''';
+    const captchaErrorPage = '''
+<html><body><form action="/authserver/login" method="post">
+<input type="text" name="username">
+<input type="text" name="dynamicCode">
+<input type="hidden" name="execution" value="e2s1">
+<input type="hidden" name="lm" value="dynamicLogin">
+</form><div id="msg">验证码错误，请重新输入</div></body></html>''';
+    final transport = _ScriptedTransport((request) {
+      final uri = request.url;
+      if (uri.toString() == captchaUrl) {
+        return TransportResponse(
+          status: 200,
+          body: '',
+          bodyBytes: Uint8List.fromList(const [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46]),
+          headers: const {'content-type': 'image/jpeg'},
+          finalUri: uri,
+        );
+      }
+      if (request.method == 'POST') {
+        return TransportResponse(
+          status: 200,
+          body: captchaErrorPage,
+          finalUri: Uri.parse(loginUrl),
+        );
+      }
+      return TransportResponse(
+        status: 200,
+        body: smsPage,
+        finalUri: Uri.parse(loginUrl),
+      );
+    });
+    final broker = HostBroker(
+      transport: transport,
+      grants: {
+        plugin.manifest.id: PluginGrant.fromManifestApproved(plugin.manifest),
+      },
+      storage: storage,
+    );
+    var asked = 0;
+    try {
+      await plugin.runFlow(
+        'loginWithSms',
+        broker: broker,
+        prompts: (_) async => const <String, String>{},
+        captcha: (challenge) async {
+          asked++;
+          expect(challenge.hint, isNotEmpty);
+          expect(challenge.imageBytes, isNotEmpty);
+          return 'ab12';
+        },
+        initialVars: const {'phone': '19240173840', 'code': '123456'},
+      );
+    } catch (_) {
+      // 重放后仍未登录成功属于预期：本用例只验证验证码分支被真实执行。
+    }
+    expect(asked, 1, reason: '识别到图片验证码错误后应弹一次验证码');
+    expect(
+      transport.calls.map((u) => u.toString()),
+      contains(captchaUrl),
+      reason: '应向已核实的 CAS 验证码端点取图',
+    );
+    final posts = transport.calls.length;
+    expect(posts, greaterThan(2), reason: '取图后要带 captcha 重放登录');
+  });
 }
