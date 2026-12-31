@@ -351,6 +351,8 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       _data = {
         ..._data,
         'sourceSyncResults': List<Map<String, Object?>>.unmodifiable(rows),
+        // 页面用它决定「最近同步详情」入口是否可见；插件自己不会写这个字段。
+        'hasSourceSyncResult': true,
       };
     });
   }
@@ -1334,6 +1336,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
               '${entry.sourceId}StatusLabel': aggregate.label,
               '${entry.sourceId}StatusTone': aggregate.tone,
               ..._sourceSyncProgress.pageFields.value,
+          'hasSourceSyncResult': true,
               'syncBusy': true,
             };
           });
@@ -1443,6 +1446,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
               [...results],
             ),
             ..._sourceSyncProgress.pageFields.value,
+          'hasSourceSyncResult': true,
             'syncBusy': false,
           };
         });
@@ -1487,6 +1491,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
               ...results,
             ]),
             ..._sourceSyncProgress.pageFields.value,
+          'hasSourceSyncResult': true,
             'syncBusy': false,
           };
         });
@@ -1511,6 +1516,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
           _data = {
             ..._data,
             ..._sourceSyncProgress.pageFields.value,
+          'hasSourceSyncResult': true,
             if (_data['syncBusy'] == true) 'syncBusy': false,
           };
         });
@@ -2812,3 +2818,4 @@ class PluginSyncDetailsSheet extends StatelessWidget {
     );
   }
 }
+
