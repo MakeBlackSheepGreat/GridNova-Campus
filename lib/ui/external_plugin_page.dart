@@ -1184,6 +1184,12 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
   /// 先建立的会话踢掉（实测返回 901），所以第二次调用直接返回、不发请求。
   bool _sourceSyncRunning = false;
 
+  /// 上一次整组同步失败的时间。失败后短时间内不允许立刻重跑：
+  /// 教务侧对高频请求会加图形验证码，手动连点或被脚本连点都会触发。
+  DateTime? _lastSyncFailureAt;
+
+  static const Duration _syncRetryCooldown = Duration(seconds: 30);
+
   Future<_ActionOutcome> _runSourceSyncGroup(
     PageDefinition page,
     String groupAction,
@@ -1194,6 +1200,12 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     if (_sourceSyncRunning) {
       _showMessage('已有同步在进行，请等待本次完成');
       return _ActionOutcome(summary: '已有同步在进行');
+    }
+    final lastFailure = _lastSyncFailureAt;
+    if (lastFailure != null &&
+        DateTime.now().difference(lastFailure) < _syncRetryCooldown) {
+      _showMessage('上次同步刚失败，请稍后再试');
+      return _ActionOutcome(summary: '上次同步刚失败，请稍后再试');
     }
     _sourceSyncRunning = true;
     final appState = context.read<AppState>();
@@ -1432,6 +1444,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       // 整批收尾：进度固定为 1，当前源清空；值从同一次重建里落进页面数据。
       _sourceSyncProgress.finish();
       _sourceSyncRunning = false;
+      _lastSyncFailureAt = allClean ? null : DateTime.now();
       if (mounted) {
         setState(() {
           _busy = false;
@@ -1487,6 +1500,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       final message = _friendly(error);
       _sourceSyncProgress.finish();
       _sourceSyncRunning = false;
+      _lastSyncFailureAt = DateTime.now();
       if (mounted) {
         setState(() {
           _data = {
