@@ -2003,6 +2003,9 @@ class DeclarativeFlow {
         }
         List<Map<String, Object?>>? rows;
         PluginFailure? expected;
+        // 大表格的 DOM 解析是成段的同步计算，会独占主 isolate 几十毫秒；
+        // 解析前让出一帧，避免同步期间连续丢帧。
+        await Future<void>.delayed(Duration.zero);
         try {
           rows = _parseTable(
             source,
