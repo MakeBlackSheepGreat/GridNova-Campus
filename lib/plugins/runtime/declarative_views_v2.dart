@@ -150,10 +150,14 @@ class V2BadgeSpec extends ViewNode {
     required this.label,
     this.tone = 'accent',
     this.toneField,
+    this.size = 'default',
   });
   final ValueRef label;
   final String tone;
   final String? toneField;
+
+  /// `status` 为 v5.1.1 数据源页那种状态胶囊：9.5px、圆角 4、无描边。
+  final String size;
 }
 
 class V2DividerSpec extends ViewNode {
@@ -1392,13 +1396,20 @@ ViewNode _parseV2Node(
             : _number(node['height'], '$path.height', min: 1, max: 12),
       );
     case 'badge':
-      _keys(node, const {'type', 'label', 'tone', 'toneField'}, path);
+      _keys(node, const {'type', 'label', 'tone', 'toneField', 'size'}, path);
+      final size = node['size'] == null
+          ? 'default'
+          : _textOr(node['size'], 'default', '$path.size');
+      if (size != 'default' && size != 'status') {
+        throw PluginFailure('VIEW_INVALID', '$path.size 只支持 default 或 status');
+      }
       return V2BadgeSpec(
         label: _valueRef(node['label'], '$path.label', required: true)!,
         tone: _tone(node['tone'], '$path.tone'),
         toneField: node['toneField'] == null
             ? null
             : _identifier(node['toneField'], '$path.toneField'),
+        size: size,
       );
     case 'divider':
       _keys(node, const {
