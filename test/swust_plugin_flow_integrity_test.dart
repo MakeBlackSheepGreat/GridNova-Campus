@@ -10,7 +10,7 @@ import 'package:gridnova_campus/plugins/runtime/declarative_views.dart';
 /// 1. views 里声明的 action 必须指向真实存在的流程（0.4.8 删掉四条死流程后由它守住）；
 /// 2. 会解析表格的流程必须在解析前拦下「会话过期 → 落到登录页」（0.4.7 修的 PARSER_TABLE_NOT_FOUND 根因）；
 /// 3. 实验教务全量必须给行带学期标签并按当前学期过滤（0.4.9 修的四学年全盖当前学期）。
-const _dir = 'third_party/swust_plugins_repo/plugins-v2/cn.swust.campus-v2/0.5.16';
+const _dir = 'third_party/swust_plugins_repo/plugins-v2/cn.swust.campus-v2/0.5.20';
 
 Map<String, Object?>? _load(String name) {
   final file = File('$_dir/$name');
