@@ -288,4 +288,12 @@
 /// 让分段条与图例用同一遍聚合，不再由插件侧重算分类与权重；同时 `segmentBar`
 /// 的段宽分辨率从 10% 提到 0.1%（原来 56.5% 会被渲成 60%）。依赖这两项的插件
 /// `hostRange` 下限写 `>=1.39.0`。
-const String kHostProtocolVersion = '1.39.0';
+/// 1.40.0（2027-01-01）页面级只读自愈动作：`pages.<id>.autoRun`（1..4 项），
+/// 每项 `{action, whenVar, whenEquals?, minIntervalSeconds?}`。条件成立时宿主
+/// 自动执行一次该动作，来源标记为 `autoRun`：与 `onLoad` 同级受限——
+/// `sourceSync` 组、`data.write` 写回一律拒绝，且失败静默（只写调试日志，
+/// 不弹横幅）；同一页实例内每个声明只自动执行一次，条件由真变假后再成立可
+/// 重来；`minIntervalSeconds`（0..3600，缺省 30）限制同一动作的自动尝试频率。
+/// `action` 必须是本页 `actions` 的键，不能指向 `routes` 或 `sourceSync` 组。
+/// 依赖该字段的插件 `hostRange` 下限写 `>=1.40.0`。
+const String kHostProtocolVersion = '1.40.0';

@@ -11,7 +11,7 @@ import 'declarative_views.dart';
 import '../contracts/plugin_manifest.dart';
 
 /// 动作的真实触发来源；由宿主调用点决定，不从插件页面数据或 seed 读取。
-enum DeclarativeActionSource { user, onLoad, onTick, followUp }
+enum DeclarativeActionSource { user, onLoad, onTick, followUp, autoRun }
 
 /// 面板动作执行期间的实时进度总线。
 ///
@@ -66,6 +66,7 @@ class DeclarativePage extends StatefulWidget {
     this.onBeforeAction,
     this.onPullRefresh,
     this.progressController,
+    this.isBusy,
   });
 
   final PageDefinition definition;
@@ -95,6 +96,9 @@ class DeclarativePage extends StatefulWidget {
   /// 面板动作执行期间的实时进度总线；提供时页面把它的实时变量合并进面板
   /// 数据。未提供时面板只显示流程输出，行为与此前一致。
   final DeclarativePageProgressController? progressController;
+
+  /// 宿主是否正在执行别的动作；为真时自动自愈动作推迟到下一次数据更新。
+  final bool Function()? isBusy;
 
   @override
   State<DeclarativePage> createState() => _DeclarativePageState();
@@ -228,6 +232,10 @@ class _DeclarativePageState extends State<DeclarativePage> {
   Timer? _tickTimer;
   bool _tickerEnabled = false;
 
+  /// 已在本页实例内自动执行过的 `action|whenVar`；条件由真变假时清除。
+  final Set<String> _autoRunServed = <String>{};
+  final Map<String, DateTime> _autoRunLastAttempt = <String, DateTime>{};
+
   /// 面板动作执行期间的实时变量（来自 [DeclarativePage.progressController]）；
   /// 只并入 `_pageData`，不参与 `setState` 与 `_renderData`。
   final Map<String, Object?> _progressOverlay = {};
@@ -342,7 +350,10 @@ class _DeclarativePageState extends State<DeclarativePage> {
     if (enabled == _tickerEnabled) return;
     _tickerEnabled = enabled;
     _resetTickTimer();
-    if (enabled) _scheduleOnLoad();
+    if (enabled) {
+      _scheduleOnLoad();
+      _scheduleAutoRun();
+    }
   }
 
   @override
@@ -376,6 +387,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         _publishPageData();
+        _evaluateAutoRun();
       });
     }
     if (oldWidget.progressController != widget.progressController) {
@@ -386,7 +398,10 @@ class _DeclarativePageState extends State<DeclarativePage> {
       _syncProgressOverlay();
     }
     if (oldWidget.definition != widget.definition) {
-      if (_tickerEnabled) _scheduleOnLoad();
+      if (_tickerEnabled) {
+        _scheduleOnLoad();
+        _scheduleAutoRun();
+      }
       _resetTickTimer();
     }
   }
@@ -415,6 +430,60 @@ class _DeclarativePageState extends State<DeclarativePage> {
       if (!mounted) return;
       _dispatchAction(action, DeclarativeActionSource.onLoad);
     });
+  }
+
+  /// 页面级只读自愈动作：条件成立时自动执行一次，失败静默。
+  ///
+  /// 判定放在帧后：`_renderData` 在 `build()` 里合成，帧后读到的才是本次
+  /// 渲染真正用到的数据。
+  void _scheduleAutoRun() {
+    if (widget.definition.autoRun.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _evaluateAutoRun();
+    });
+  }
+
+  void _evaluateAutoRun() {
+    if (!_tickerEnabled || !_hasActionHandler) return;
+    final specs = widget.definition.autoRun;
+    if (specs.isEmpty) return;
+    final busy = widget.isBusy?.call() ?? false;
+    final data = _renderData;
+    final now = DateTime.now();
+    for (final spec in specs) {
+      final key = '${spec.action}|${spec.whenVar}';
+      if (!_autoRunConditionMet(spec.whenEquals, data[spec.whenVar])) {
+        // 条件回到不成立：允许下次再成立时重新自动执行一次。
+        _autoRunServed.remove(key);
+        continue;
+      }
+      if (_autoRunServed.contains(key)) continue;
+      final last = _autoRunLastAttempt[key];
+      if (last != null &&
+          now.difference(last).inSeconds < spec.minIntervalSeconds) {
+        continue;
+      }
+      if (busy) continue;
+      _autoRunServed.add(key);
+      _autoRunLastAttempt[key] = now;
+      _dispatchAction(spec.action, DeclarativeActionSource.autoRun);
+    }
+  }
+
+  /// 条件判定：声明了期望值时按值比较，缺省时按真值语义。
+  bool _autoRunConditionMet(Object? expected, Object? actual) {
+    if (expected == null) {
+      if (actual is bool) return actual;
+      if (actual is num) return actual != 0;
+      if (actual is String) {
+        final text = actual.trim().toLowerCase();
+        return text.isNotEmpty && text != '0' && text != 'false';
+      }
+      return actual != null;
+    }
+    if (actual == expected) return true;
+    return actual?.toString() == expected.toString();
   }
 
   /// 分段选择键：声明了 `id` 时跨重建稳定，否则按节点实例区分（实现见渲染层）。

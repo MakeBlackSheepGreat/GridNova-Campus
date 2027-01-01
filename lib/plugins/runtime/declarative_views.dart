@@ -112,6 +112,32 @@ class SourceSyncEntry {
   final String? needsLoginAction;
 }
 
+/// 页面级「只读自愈」动作声明。
+///
+/// 条件成立时宿主自动执行一次 [action]（来源标记为 `autoRun`），用于修复
+/// 派生状态——例如重启后会话待复核时自动跑一次恢复登录流程。自动动作一律
+/// 按只读处理：写回与数据源组会被动作层直接拒绝。
+class V2PageAutoRunSpec {
+  const V2PageAutoRunSpec({
+    required this.action,
+    required this.whenVar,
+    this.whenEquals,
+    this.minIntervalSeconds = 30,
+  });
+
+  /// 页面动作 id（必须已在本页 `actions` 中绑定）。
+  final String action;
+
+  /// 触发条件变量名：渲染数据里的字段。
+  final String whenVar;
+
+  /// 期望值；为 null 时按真值判定（true / 非空非 "0" 非 "false" 的字符串 / 非 0 数字）。
+  final Object? whenEquals;
+
+  /// 同一动作两次自动尝试的最小间隔（秒）。
+  final int minIntervalSeconds;
+}
+
 class PageDefinition {
   const PageDefinition({
     required this.id,
@@ -132,6 +158,7 @@ class PageDefinition {
     this.listPadding,
     this.needsLoginAction,
     this.pullRefreshSkipField,
+    this.autoRun = const [],
   });
   final String id;
   final String title;
@@ -176,6 +203,9 @@ class PageDefinition {
   /// 登录态失效时「重新登录」按钮派发的动作 id，须在 [actions] 或
   /// [sourceSync] 中已绑定；缺省时页面只显示同步状态文案，不渲染该按钮。
   final String? needsLoginAction;
+
+  /// v2 可选：条件成立的只读自愈动作（最多 4 条）。
+  final List<V2PageAutoRunSpec> autoRun;
 }
 
 class V2ListPadding {
@@ -237,6 +267,7 @@ class DeclarativeViews {
                 'pullRefreshAction',
                 'listPadding',
                 'needsLoginAction',
+                'autoRun',
               }
             : const {'title', 'root'},
         'pages.$id',
@@ -544,6 +575,75 @@ class DeclarativeViews {
         }
         needsLoginAction = action;
       }
+      final autoRun = <V2PageAutoRunSpec>[];
+      if (schemaVersion == 2 && obj['autoRun'] != null) {
+        final rawAutoRun = obj['autoRun'];
+        if (rawAutoRun is! List || rawAutoRun.isEmpty || rawAutoRun.length > 4) {
+          throw PluginFailure(
+            'VIEW_INVALID',
+            'pages.$id.autoRun 须为 1..4 项数组',
+          );
+        }
+        for (var i = 0; i < rawAutoRun.length; i++) {
+          final autoPath = 'pages.$id.autoRun[$i]';
+          final item = _obj(rawAutoRun[i], autoPath);
+          _keys(item, const {
+            'action',
+            'whenVar',
+            'whenEquals',
+            'minIntervalSeconds',
+          }, autoPath);
+          final autoAction = _identifier(item['action'], '$autoPath.action');
+          if (routes.containsKey(autoAction)) {
+            throw PluginFailure(
+              'VIEW_INVALID',
+              '$autoPath.action 不能指向页面路由：$autoAction',
+            );
+          }
+          if (sourceSync.containsKey(autoAction)) {
+            throw PluginFailure(
+              'VIEW_INVALID',
+              '$autoPath.action 不能指向数据源组（会自动写回）：$autoAction',
+            );
+          }
+          if (!actions.containsKey(autoAction)) {
+            throw PluginFailure(
+              'VIEW_INVALID',
+              '$autoPath.action 须引用本页已绑定的动作：$autoAction',
+            );
+          }
+          final whenVar = _identifier(item['whenVar'], '$autoPath.whenVar');
+          final whenEquals = item['whenEquals'];
+          if (whenEquals != null &&
+              whenEquals is! bool &&
+              whenEquals is! num &&
+              whenEquals is! String) {
+            throw PluginFailure(
+              'VIEW_INVALID',
+              '$autoPath.whenEquals 仅支持布尔、数字或字符串',
+            );
+          }
+          var minIntervalSeconds = 30;
+          if (item['minIntervalSeconds'] != null) {
+            final rawInterval = item['minIntervalSeconds'];
+            if (rawInterval is! int || rawInterval < 0 || rawInterval > 3600) {
+              throw PluginFailure(
+                'VIEW_INVALID',
+                '$autoPath.minIntervalSeconds 须为 0..3600 的整数',
+              );
+            }
+            minIntervalSeconds = rawInterval;
+          }
+          autoRun.add(
+            V2PageAutoRunSpec(
+              action: autoAction,
+              whenVar: whenVar,
+              whenEquals: whenEquals,
+              minIntervalSeconds: minIntervalSeconds,
+            ),
+          );
+        }
+      }
       pages[id] = PageDefinition(
         id: id,
         title: title,
@@ -568,6 +668,7 @@ class DeclarativeViews {
         ),
         needsLoginAction: needsLoginAction,
         pullRefreshSkipField: pullRefreshSkipField,
+        autoRun: List.unmodifiable(autoRun),
       );
     }
     return DeclarativeViews._(Map.unmodifiable(pages));

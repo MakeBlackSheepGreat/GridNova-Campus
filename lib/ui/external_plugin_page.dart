@@ -767,9 +767,14 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       final groupEntries = page.sourceSync[action];
       if (groupEntries != null) {
         if (source == DeclarativeActionSource.onLoad ||
-            source == DeclarativeActionSource.onTick) {
+            source == DeclarativeActionSource.onTick ||
+            source == DeclarativeActionSource.autoRun) {
           const denied = '自动动作不允许写回';
-          if (!onLoadRefresh) _showMessage(denied);
+          // 自动自愈动作失败要静默：用户没点任何东西，不该弹提示。
+          if (!onLoadRefresh &&
+              source != DeclarativeActionSource.autoRun) {
+            _showMessage(denied);
+          }
           outcome?.summary = denied;
           return false;
         }
@@ -928,7 +933,8 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         (p) => p.capability == PluginCapability.dataRead,
       );
       final isWriteback = outputs['writeback'] == true;
-      if (isWriteback && onLoadRefresh) {
+      if (isWriteback &&
+          (onLoadRefresh || source == DeclarativeActionSource.autoRun)) {
         return false;
       }
       var writebackCommitted = false;
@@ -1101,7 +1107,9 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
               };
       });
       succeeded = isWriteback ? writebackCommitted : true;
-      if (succeeded && source == DeclarativeActionSource.onLoad) {
+      if (succeeded &&
+          (source == DeclarativeActionSource.onLoad ||
+              source == DeclarativeActionSource.autoRun)) {
         _clearOnLoadFailure();
       }
       if (outcome != null) {
@@ -1160,7 +1168,12 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         _showMessage(_successMessage(action, outputs));
       }
     } catch (error) {
-      if (source == DeclarativeActionSource.onLoad) {
+      if (source == DeclarativeActionSource.autoRun) {
+        // 自愈动作由宿主自动触发，失败只记日志：没有用户操作就没有可解释的
+        // 上下文，弹横幅只会让人以为页面坏了。下一次数据更新或重新进入页面
+        // 仍会再试一次。
+        debugPrint('[autorun] $action 失败：${_friendly(error)}');
+      } else if (source == DeclarativeActionSource.onLoad) {
         // onLoad 失败必须留在页面上：首屏只有空集合，snackbar 一闪就没了，
         // 用户看到的是「数据凭空消失」。
         _reportOnLoadFailure(_friendly(error));
@@ -2269,6 +2282,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
                 onBeforeAction: _preflightAction,
                 onPullRefresh: _runPullRefresh,
                 progressController: _progress,
+                isBusy: () => _busy,
               ),
             ),
           ),

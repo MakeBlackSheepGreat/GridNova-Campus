@@ -156,3 +156,24 @@
 截图：`build/v12.png`（发码）、`build/v14.png`（登录成功 + 会话落盘）、`build/v16.png`（恢复登录）、`build/v19.png`（确认更新 0.5.5）、`build/v21.png`（升级后恢复登录）。
 
 遗留：重启/升级后仍需点一次「恢复登录」才能回到已登录（插件 `preview` 流程未在加载时自动复核会话）。下一步二选一——插件侧在 `preview` 开头按 `sessionRestorePending` 复制一份不可抛错的复核链，或宿主侧给声明式动作加 `autoRunWhen` 声明并由宿主在待复核态自动执行一次只读复核。
+
+### 声明式只读自愈动作 autoRun（2027-01-01 23:40，协议 1.40.0，插件 0.5.6）
+
+**问题**：重启或升级插件后，`plugin_sessions.sbk` 能恢复会话，但页面停在「需重新验证」，必须手动点一次「恢复登录」——插件 `preview` 流程在加载时不复核会话，而宿主此前的自动动作只有无条件的 `onLoad`。
+
+**改动**：
+
+1. 协议 `1.40.0` 新增页面级 `pages.<id>.autoRun`（1..4 项，`{action, whenVar, whenEquals?, minIntervalSeconds?}`），`action` 必须是本页 `actions` 的键、不得指向 `routes` 或 `sourceSync` 组。
+2. `DeclarativePage` 派生 `DeclarativeActionSource.autoRun`：帧后按渲染数据判定条件，条件成立时自动派发一次；同一页实例每个声明只跑一次，条件由真变假后再成立可重来，`minIntervalSeconds`（默认 30）限制自动尝试频率，宿主忙时推迟。
+3. 动作层护栏：`autoRun` 与 `onLoad` 同级——`sourceSync` 组与 `isWriteback` 流程一律拒绝，失败只写 `debugPrint('[autorun] …')`，不弹横幅、不弹 snackbar。
+4. 插件 0.5.6：`auth` 页声明 `autoRun: [{action: restoreSession, whenVar: sessionRestorePending, whenEquals: true, minIntervalSeconds: 10}]`。（`hub`/`credit` 页原本已有 `onLoad`，本轮核对后无需改动。）
+
+**真机验收**：
+
+| 场景 | 结果 |
+| --- | --- |
+| 重启后进入数据源页（`build/w2.png` → `build/w3.png`） | 2 秒时仍「需重新验证」、8 秒时**自动变「已登录」**，全程零点击 |
+| 商店热装 0.5.6 → 再热装 0.5.7（`activeVersion=0.5.7`） | `plugin_state/.../state.json` 哈希 `1d3f08cd…` 升级前后一致，`plugin_sessions.sbk` 保留 |
+| 升级后重启再进页面（`build/w4.png`） | 9 秒内自动「已登录」，零点击 |
+
+**测试**：`flutter analyze` 干净，`flutter test --no-pub` **1764/1764**（新增 `test/declarative_page_auto_run_test.dart` 7 条：解析与非法声明、条件成立/不成立、同实例只跑一次、真→假→真重跑、页面不可见与宿主忙时不跑）。

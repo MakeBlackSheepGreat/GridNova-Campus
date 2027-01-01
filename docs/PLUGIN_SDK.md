@@ -1087,6 +1087,27 @@ dart run tool/plugin_sdk.dart help
 - **`warm` 兼容不变**：`warm` 仍保留原有固定琥珀色填充/文字（用于明确需要暖色警示的语义），不再作为跟随品牌主题的种子色替代品。
 - **回归**：`test/declarative_hero_tone_test.dart` 覆盖 `hero` 解析与动态 `toneField`/`colorField`、不同 `colorScheme` seed 与深/浅色下 panel 填充/渐变与文字颜色随主题变化、`warm` 与默认 panel 保持原值。
 
+### 页面只读自愈动作 autoRun（2027-01-01，协议 1.40.0）
+
+页面级可选字段 `autoRun`（仅 `schemaVersion: 2`，1..4 项），声明「条件成立时由宿主自动执行一次」的动作，用于修复派生状态——典型场景是重启或升级插件后会话待复核时自动跑一次恢复登录，不必让用户点一下。
+
+```json
+"autoRun": [
+  {
+    "action": "restoreSession",
+    "whenVar": "sessionRestorePending",
+    "whenEquals": true,
+    "minIntervalSeconds": 10
+  }
+]
+```
+
+- **取值约束**：`action` 必须是本页 `actions` 的键；不能指向 `routes`（导航）或 `sourceSync` 组（会写回）。`whenVar` 为渲染数据里的字段名；`whenEquals` 只接受布尔/数字/字符串，缺省时按真值语义（`true`、非空且非 `"0"`/`"false"` 的字符串、非 0 数字）。`minIntervalSeconds` 取 0..3600，默认 30。
+- **只读限制**：自动动作与 `onLoad` 同级受限——`sourceSync` 组被拒绝，输出 `writeback` 的流程被拒绝（守卫返回失败但不打扰用户）。需要写回的动作只能由用户显式触发。
+- **频率与去重**：同一页实例内每个声明只自动执行一次；条件由成立变为不成立后再次成立，允许重来；`minIntervalSeconds` 限制同一动作两次自动尝试的最小间隔（只做单实例节流，不做跨进程持久化节流）。
+- **失败静默**：自动动作失败只写调试日志，不弹横幅或 snackbar——用户没有触发任何东西，报错只会让人以为页面坏了。页面渲染与手动按钮不受影响。
+- **依赖它的插件** `hostRange` 下限应写 `>=1.40.0`；未声明该字段的插件行为与此前完全一致。
+
 ### 页面下拉刷新动作 pullRefreshAction（2026-12-26，协议 1.10.0）
 
 新增页面级可选字段 `pullRefreshAction`，把下拉手势绑定到页面上已声明的一个动作 id，不内置任何学校、成绩或考试语义；未声明时页面不安装下拉刷新，渲染与 1.9.0 完全一致。依赖该字段的插件应声明 `hostRange: ">=1.10.0 <2.0.0"`。
