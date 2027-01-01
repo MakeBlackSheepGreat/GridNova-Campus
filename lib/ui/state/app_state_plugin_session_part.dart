@@ -286,7 +286,26 @@ extension AppStatePluginSessionPart on AppState {
           ? '暂无成功同步记录'
           : '上次同步成功 ${_formatLocalMinute(last)}',
       'lastSuccessfulSyncAt': last?.toIso8601String() ?? '',
+      // A-17：源卡需要「上次成功 N 分钟前」独立行。按源暴露一份文本，
+      // 变量名用 lastSuccess_<id>，旧记录的 kind 值也兼容。
+      ..._perSourceLastSuccessTexts(),
     };
+  }
+
+  Map<String, Object?> _perSourceLastSuccessTexts() {
+    final now = DateTime.now();
+    final out = <String, Object?>{};
+    for (final source in _repository?.document.sources ?? const <SourceAccount>[]) {
+      if (source.lastSyncAt == null) {
+        out['lastSuccess_${source.id}'] = '';
+        if (source.kind != source.id) out['lastSuccess_${source.kind}'] = '';
+        continue;
+      }
+      final text = '上次成功 ${_formatRelativeSessionTime(source.lastSyncAt, now)}';
+      out['lastSuccess_${source.id}'] = text;
+      if (source.kind != source.id) out['lastSuccess_${source.kind}'] = text;
+    }
+    return out;
   }
 
   /// A-05 口径核对入口：脱敏公式（与源卡渲染同一个函数）。
