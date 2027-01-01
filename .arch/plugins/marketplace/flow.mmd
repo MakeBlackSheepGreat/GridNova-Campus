@@ -1,0 +1,21 @@
+flowchart TD
+  Start(["添加发现源或导入离线包"]) --> Normalize["归一发现来源与目录地址"]
+  Normalize --> ReadCatalog["读取目录条目与镜像归属"]
+  ReadCatalog --> Locate["定位插件制品清单"]
+  Locate --> Verify["校验签名、发布者信任与清单字段"]
+  Verify -->|校验失败| Reject["拒绝并保留现有安装"]
+  Verify -->|通过| Consent["展示权限与数据来源清单"]
+  Consent -->|用户取消| Reject
+  Consent -->|用户确认| Apply["安装或更新并记录版本"]
+  Apply -->|登记写入失败| Rollback["回滚到上一版本"]
+  Apply --> Grant["写入安装用途授权"]
+  Grant --> Mount["注册槽位、页面与流程"]
+  Mount --> Run["用户打开页面或流程"]
+  Run -->|授权范围已失效| Regrant["引导前往管理页重新确认"]
+  Mount -->|停用| Suspend["保留授权与私有数据"]
+  Mount -->|卸载| Purge["按范围清理授权与数据"]
+  Purge -->|清理未完成| Pending["保留隔离暂存并等待重试"]
+
+  click Verify href "./impl/flow-trust.mmd" "查看信任建立与验签分流"
+  click Apply href "./impl/seq-install.mmd" "查看安装与更新事务顺序"
+  click Grant href "./impl/state-authorization.mmd" "查看授权生命周期"

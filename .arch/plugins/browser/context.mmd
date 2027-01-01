@@ -1,0 +1,59 @@
+flowchart TB
+  Trigger["链接发起方"]
+  SystemApp["系统外部应用"]
+  VaultStore["加密保险库"]
+  PlatformBridge["系统平台桥接"]
+
+  subgraph Policy["链接打开策略"]
+    Resolve["默认方式与单链接偏好解析"]
+    SchemeGuard["网页协议过滤"]
+    Preference["打开方式偏好"]
+  end
+
+  subgraph Page["应用内浏览页面"]
+    Engine["系统 WebView 引擎接入"]
+    Nav["地址导航与历史"]
+    Chrome["标题域名与外部切换"]
+  end
+
+  subgraph ReadOnly["只读取数会话"]
+    Snapshot["页面摘要读取"]
+    Query["选择器文本与表格读取"]
+  end
+
+  subgraph Debug["受控回环调试通道"]
+    LoopOnly["仅回环调试端点"]
+    Limit["请求超时与响应限长"]
+  end
+
+  subgraph Degrade["平台能力降级"]
+    Missing["缺失系统 WebView 时的降级页"]
+    Fallback["外部浏览器兜底入口"]
+  end
+
+  subgraph Profile["浏览器兼容配置"]
+    Device["设备类别与请求头模板"]
+  end
+
+  Resolve --> SchemeGuard
+  SchemeGuard --> Page
+  SchemeGuard --> SystemApp
+  Engine --> Nav
+  Nav --> Chrome
+  Engine --> Missing
+  Missing --> Fallback
+  Fallback --> SystemApp
+  Snapshot --> Query
+  LoopOnly --> Limit
+  Profile --> Engine
+
+  Trigger --> Policy
+  Trigger --> ReadOnly
+  Policy --> Degrade
+  ReadOnly --> Debug
+  Preference --> VaultStore
+  Engine --> PlatformBridge
+
+  click Resolve href "./flow.mmd" "查看链接打开策略决策"
+  click Preference href "../../core/impl/state-vault.mmd" "查看打开方式偏好持久化"
+  click PlatformBridge href "../../core/context.mmd" "查看平台桥接与系统能力"

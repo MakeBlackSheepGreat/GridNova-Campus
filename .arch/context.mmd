@@ -1,0 +1,57 @@
+flowchart TB
+  subgraph Shell["应用外壳"]
+    ShellHost["主壳与导航"]
+    ShellPages["业务页面与弹层"]
+    ShellState["界面状态与查询"]
+  end
+
+  subgraph Capability["通用插件能力"]
+    Kernel["内置插件内核与槽位"]
+    Modules["通用内置模块（课表 · 助手 · 浏览器 · 外观）"]
+    Runtime["外部插件声明式运行时"]
+    Market["插件市场与授权"]
+  end
+
+  subgraph Core["通用核心底座"]
+    CoreVault["加密保险库与仓储"]
+    Sync["同步与写回"]
+    System["系统集成（平台桥接 · 提醒 · 桌面组件 · 更新）"]
+    School["学校档案注册表"]
+  end
+
+  ThirdParty["第三方签名插件生态（黑盒）"]
+
+  ShellPages --> ShellState
+  ShellPages --> Kernel
+  ShellState --> CoreVault
+  ShellState --> Market
+  Modules --> Kernel
+  Modules --> CoreVault
+  Modules --> System
+  Runtime --> Kernel
+  Market --> Kernel
+  Runtime -->|中性 FetchBundle 契约| CoreVault
+  Runtime --> School
+  ShellState --> School
+  System --> CoreVault
+  Sync --> CoreVault
+  Sync --> System
+  System --> CorePlatform
+  ThirdParty --> Market
+  ThirdParty --> Runtime
+
+  click Shell href "./ui/context.mmd" "下钻应用外壳与交互域"
+  click Core href "./core/context.mmd" "下钻通用核心底座域"
+  click Capability href "./plugins/context.mmd" "下钻通用插件能力域"
+
+%% @review id=r1 author=ai:architect kind=accidental status=resolved targets=Sync,System | CoreSync 把三条零互引的变化轴压成一个域节点：calendar_sync.dart 111 行、reminder_service.dart 221 行、widget_snapshot.dart 123 行互不 import（仅 ui/state/app_state.dart:24,30 分别引用）；live_update_service.dart、sync_changes.dart 才属同步本体。换模型：L0 只留「同步与写回」，提醒与桌面组件归入系统集成域。
+%% @reply to=r1 author=human | OK，你去处理
+%% @review id=r2 author=ai:architect kind=accidental status=resolved targets=System | CoreDiag 把 kDebugMode 的研发器材（debug_recorder.dart 223 行，enabled = kDebugMode && ...:69）与对外的本地 MCP HTTP 服务（mcp_host.dart 227 + calendar_mcp_server.dart 306）缝在一个域节点，两者零 import。换模型：调试记录退出 L0（只在 impl 里作为开发约束），本地 MCP 归系统集成单列并接受 E_edge 裁决。
+%% @review id=r3 author=ai:architect kind=design status=resolved targets=Runtime,CoreVault | FetchContract 不是域：lib/fetch/adapter.dart:8 的 FetchBundle 是纯数据契约（无行为），产出方 lib/plugins/runtime/declarative_import.dart:202、消费方 lib/data/repository_merge_part.dart:7。同层的插件契约节点（plugins/context 的 Sdk、Contracts）在 L0 被折叠，唯独它单列。契约应退回边标签 / impl 的 dto 图，不占 L0 域节点。
+%% @review id=r4 author=ai:architect kind=design status=resolved targets=Capability,Agent,Browser | Capability 的 6 个成员是 plugins/context.mmd 8 个同级节点里任选的 6 个（漏 Sdk、Contracts 两个契约节点，却把 Agent、Browser 两个普通内置模块抬到与 Kernel、Runtime 同级）。成员选择没有变化轴依据，子域一改版就再漂。
+%% @review id=r5 author=ai:architect kind=drift status=resolved targets=CoreVault,System,School | L0 与 core/context.mmd 已漂移：子域有 School（通用学校档案注册表，lib/school/school_profile.dart 857 行）与 Shell→School、Capability→School 两条边，L0 全缺；子域的 Diag→Vault（本地 MCP 读取日程）与 Capability→Platform（申请系统能力）在 L0 无入边；CoreUpdate 在 L0 是没有入边的孤岛。
+%% @review id=r6 author=ai:architect kind=question status=resolved targets=System | E_edge 裁决：keep · 本地 MCP（原 CoreDiag）：lib/mcp/mcp_host.dart 227 行 + calendar_mcp_server.dart 306 行 + lib/ui/mcp_page.dart 416 行 = 949 行；常驻本地 HTTP 服务（只听 loopback，开局域网必须一次性 token，mcp_host.dart:10-21 三条安全约定）。收益只覆盖把日程接给桌面 MCP 客户端的用户；代价是第二条对外网络面与第二套凭据生命周期。保留 / 裁掉请拍板。
+%% @review id=r7 author=ai:architect kind=question status=resolved targets=System | E_edge 裁决：keep · 版本更新（并入系统集成）：lib/update/* 6 文件 1189 行（update_client 365 / update_controller 401 / region_resolver 148 / update_models 196 / update_device 50 / update_runtime 29）+ 更新页；为「应用自更新」一条边缘能力背着多源解析、下载、完整性校验、重启安装的整条链路，L0 里它是无入边孤岛。保留 / 裁掉请拍板。
+%% @review id=r8 author=ai:architect kind=question status=resolved targets=CoreVault | E_edge 裁决：keep（收进仓储域内部实现，L0 不单列）· 旧版保险库字段只读兼容投影：lib/data/legacy_vault_view.dart 373 行，全仓只被 lib/plugins/runtime/plugin_data_snapshot.dart:4 一处引用；为旧版 DegreeCourse 字段形状养着整套投影（LegacyPlanView / LegacyPlanCourseView / 未知字段计数）。保留 / 裁掉请拍板。
+%% @review id=r9 author=ai:architect kind=proposal status=resolved targets=System | 人工裁决 OK：保留边。收敛完成度：与 M* 的结构差异仅剩 System --> CorePlatform 一条边——这是 lib/update → platform、lib/sync → platform 的真实依赖，按「图忠实反映代码」原则有意保留（M* 漏画）。裁决为「保留边、修 M*」或「删依赖」请批注。
+%% @reply to=r9 author=human | OK

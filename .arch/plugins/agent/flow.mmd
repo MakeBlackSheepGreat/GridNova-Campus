@@ -1,0 +1,24 @@
+flowchart TD
+  Ask(["用户发送消息"]) --> InputGate["输入闸门"]
+  InputGate -->|请求或钩子未通过| Blocked["安全拦截出口"]
+  InputGate --> Assemble["装配上下文与固定提示词"]
+  Assemble --> ModelCall["模型流式响应"]
+  ModelCall --> DraftCheck["输出闸门"]
+  DraftCheck -->|候选回复未通过| Blocked
+  DraftCheck --> WantTool{"模型请求工具"}
+  WantTool -->|否| Save["回写会话与图片"]
+  WantTool -->|是| ToolGate["工具授权与分级审批"]
+  ToolGate -->|未通过| Blocked
+  ToolGate -->|用户拒绝| CancelExit["取消出口"]
+  ToolGate -->|放行| Execute["宿主执行工具"]
+  Execute --> Boundary["结果脱敏与不可信边界"]
+  Boundary -->|结果未通过| Blocked
+  Boundary --> Backfill["回填工具结果"]
+  Backfill --> Guard{"取消与预算"}
+  Guard -->|尚可继续| ModelCall
+  Guard -->|用户取消| CancelExit
+  Guard -->|预算耗尽或超时| BudgetExit["预算耗尽出口"]
+  Save --> Done(["回复展示"])
+
+  click InputGate href "./impl/seq-security-pipeline.mmd" "查看宿主安全钩子介入顺序"
+  click ToolGate href "./impl/flow-tool-approval.mmd" "查看工具分级审批"

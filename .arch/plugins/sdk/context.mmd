@@ -1,0 +1,50 @@
+flowchart TB
+  subgraph Author["清单与流程编写"]
+    Draft["清单声明"]
+    Entries["流程与视图入口"]
+    Range["宿主兼容范围"]
+  end
+
+  subgraph Pack["确定性打包"]
+    Canon["规范化序列化"]
+    Close["入口集合收敛"]
+    Digest["制品摘要计算"]
+  end
+
+  subgraph Sign["签名"]
+    Key["受控密钥材料"]
+    SepSign["分离签名生成"]
+    PubDoc["发布者公钥描述"]
+  end
+
+  subgraph Dist["可分发制品"]
+    Artifact["单体插件制品"]
+    Bundle["签名压缩包"]
+    Release["发布描述"]
+  end
+
+  subgraph Publish["发布到目录源"]
+    Entry["目录条目登记"]
+    Mirrors["镜像来源声明"]
+    Channel["渠道与归属标签"]
+  end
+
+  Draft --> Canon
+  Range --> Canon
+  Range --> Contract["清单与协议版本契约"]
+  Entries --> Close
+  Canon --> Digest
+  Close --> Digest
+  Digest --> Artifact
+  Key --> SepSign
+  SepSign --> Artifact
+  PubDoc --> Release
+  Artifact --> Bundle
+  Artifact --> Release
+  Release --> Entry
+  Mirrors --> Entry
+  Channel --> Entry
+
+  click Canon href "./flow.mmd" "查看从源目录到已签名制品的主干"
+  click Entry href "../marketplace/context.mmd" "查看制品与市场子域"
+  click Contract href "../runtime/impl/dto-manifest.mmd" "查看清单与协议契约"

@@ -1,0 +1,27 @@
+stateDiagram-v2
+  state "未初始化" as Uninitialized
+  state "装载本地数据" as Loading
+  state "已就绪" as Ready
+  state "保存中" as Saving
+  state "导入中" as Importing
+  state "保险库锁定" as Locked
+
+  [*] --> Uninitialized
+  Uninitialized --> Loading : 创建界面状态并挂载主壳
+  Loading --> Ready : 库可自动打开且补默认值完成
+  Loading --> Locked : 加载失败或库为空，转引导页
+  Locked --> Ready : 建库或解锁成功
+  Locked --> Locked : 口令未通过可重试
+  Locked --> Uninitialized : 销毁本机全部数据
+  Ready --> Saving : 课程、调课或设置变更
+  Saving --> Ready : 落盘成功，刷新提醒、日历与桌面组件
+  Saving --> Ready : 落盘失败，回滚上一版本（见 ../core/impl/state-vault.mmd）
+  Ready --> Importing : 备份恢复或声明式写回
+  Importing --> Ready : 事务提交成功，浏览位置复位
+  Importing --> Ready : 提交失败，回滚导入前快照
+  Ready --> Locked : 切到后台即清空界面数据
+  Saving --> Locked : 切到后台即清空界面数据
+  Importing --> Locked : 切到后台即清空界面数据
+  Ready --> Ready : 前台恢复只刷新提醒与常驻通知
+
+%% @review id=r1 author=ai:reviewer kind=commonality status=open targets=Ready,Saving | 提交事务骨架在 ui/state 的 9 个文件里手抄 11 处（app_state.dart:594-613、adjustments_part:131-156/169-184/209-227、preferences_part:363-382/400-421、calendar_part:46-58/119-138/164-170、semester_part:43-54、import_part:61-75），回滚粒度出现列表快照/逆操作/索引还位/整文档克隆四种；其中日程与自定义课三处未重绑仓储索引。应收敛为单一提交事务（捕获前态→施加变更→落盘→失败复原并重绑→成功通知），副作用顺序统一为先通知再副作用。

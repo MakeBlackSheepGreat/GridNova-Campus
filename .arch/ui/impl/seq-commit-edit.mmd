@@ -1,0 +1,27 @@
+sequenceDiagram
+  participant Caller as 界面动作
+  participant Tx as 单一提交事务入口
+  participant Snap as 前态快照
+  participant Store as 仓储与保险库
+  participant Side as 副作用清单：提醒 · 日历 · 桌面组件
+
+  Caller->>Tx: 提交变更闭包与副作用清单
+  Tx->>Snap: 捕获前态
+  Tx->>Tx: 施加变更
+  alt 变更被判定为无效
+    Tx-->>Caller: 放弃提交，界面不变
+  else 变更成立
+    Tx->>Store: 加密保存
+    alt 保存失败
+      Tx->>Snap: 复原前态
+      Tx->>Store: 重建查询索引
+      Tx-->>Caller: 通知失败并恢复界面
+    else 保存成功
+      Tx-->>Caller: 先通知界面刷新
+      Tx->>Side: 再按清单逐项执行副作用
+    end
+  end
+  Note over Snap,Store: 整文档导入复用同一协议，仅把前态换成整文档克隆
+  Note over Tx,Side: 回滚粒度只有两种：前态快照、整文档克隆
+
+%% @review id=r1 author=ai:architect kind=impl status=resolved targets=Caller,Snap,Store | 已收敛：lib/ui/state 全部写路径走 runCommit / commitApplied，仓库内只剩 1 处 _vault?.save()（在共享落盘段内）；回滚统一 _rollbackDocument（restoreFrom + invalidateIndex + 重绑 Repository），逆操作与索引还位写法全部删除。

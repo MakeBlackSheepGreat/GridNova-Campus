@@ -1,0 +1,41 @@
+flowchart LR
+  Kernel["内置插件内核与槽位"]
+  Modules["通用内置模块"]
+  Market["插件制品、市场与授权"]
+  Runtime["外部插件声明式运行时"]
+  Agent["BYOK Agent 与安全管线"]
+  Browser["内置浏览器"]
+  Sdk["插件制品工具链"]
+  Contracts["插件协议契约"]
+
+  Modules -->|声明贡献与开关| Kernel
+  Runtime -->|挂载外部插件节点| Kernel
+  Market -->|装配已安装插件| Kernel
+  Agent -->|登记受控动作| Kernel
+  Modules -->|设置入口打开浏览器页| Browser
+  Browser -->|只读页面工具| Agent
+  Agent -->|提交安装提案| Market
+  Agent -->|受控访问插件数据| Runtime
+  Market -->|交付已验候选与授权| Runtime
+  Market -->|实现安装目录端口| Runtime
+  Market -->|提交制品请求验签一次| Sdk
+  Market -->|核对清单与协议版本| Contracts
+  Runtime -->|复用制品解析与装载桥| Sdk
+  Runtime -->|按契约核对清单| Contracts
+  Sdk -->|已验候选携带已解析清单| Market
+  Sdk -->|复用清单与协议版本契约| Contracts
+
+  click Kernel href "./flow.mmd" "查看内置插件启用主干"
+  click Modules href "./modules/context.mmd" "下钻通用内置模块与槽位贡献"
+  click Market href "./marketplace/context.mmd" "下钻插件制品、市场与授权"
+  click Runtime href "./runtime/context.mmd" "下钻外部插件声明式运行时"
+  click Agent href "./agent/context.mmd" "下钻 BYOK Agent 与安全管线"
+  click Browser href "./browser/context.mmd" "下钻内置浏览器"
+  click Sdk href "./sdk/context.mmd" "下钻插件制品工具链"
+  click Contracts href "./runtime/impl/dto-manifest.mmd" "查看清单与协议契约"
+
+%% @review id=r1 author=ai:reviewer kind=commonality status=open targets=Contracts,Sdk,Market | 包内路径与标识合法性判定散写 5 处（contracts/plugin_manifest:823-829、sdk/plugin_package:330-332、marketplace/plugin_store_service:141-157、sdk/plugin_source:462-483、sdk/plugin_bundle:64-76），插件 id、摘要、入口名、发布者指纹正则另散 11 处且已开始漂移；应在契约层收一份判定原语与常量表。
+%% @review id=r2 author=ai:reviewer kind=commonality status=open targets=Contracts,Sdk,Market | 严格 JSON 解码与键集白名单在 6 个文件里 9 份实现，差异仅抛出的异常类型；应在契约层收一份严格解码与白名单原语，各层各留一行异常适配。
+%% @review id=r3 author=ai:reviewer kind=commonality status=resolved targets=Sdk,Market | 验签骨架（三件载荷→逐项对账→Ed25519 验签→已验候选）在 5 处逐字同构，且两处重复做了签名内部已做的 keyId 比对；期望值来源是信任链不同段位，应作为参数而非第二份实现。
+%% @review id=r4 author=ai:architect kind=question status=resolved targets=Market,Sdk,Runtime | E_edge 待裁决 · 安装期双重验签与清单重复解析：plugin_marketplace.dart 在 143/177 两入口先 _verifyCandidate（:606），store_service 落盘段再 verify（:591）+ 第三处 :728；清单解析 3 次（:617/:654/:729）。合并为「SDK 单次验签产出已验候选（携带已解析清单），市场与商店只消费」后，安装协议收敛、错误面收窄；代价是 SDK 与市场的职责边界重画（seq-install r1 已挂目标态）。保留双验（防御纵深）或收敛为单验，请拍板。
+%% @review id=r5 author=ai:architect kind=proposal status=open targets=Sdk,Runtime | 与 M* 的残余差异：M* 曾去掉 Runtime→Sdk（复用制品解析与装载桥）这条边，但代码里该桥仍在用（plugin_package 解析与装载），按「图忠实反映代码」保留；另已落地的单次验签见 r3/r4 与 seq-install r1/r2。裁决「保留边并修 M*」或「后续拆桥」请批注。

@@ -1,0 +1,27 @@
+flowchart TD
+  Open(["打开插件页面或触发页面动作"]) --> SourceGate{"来源允许写回"}
+  SourceGate -->|显式点击或后续动作| WriteRun["可写回运行"]
+  SourceGate -->|加载即触发或定时| ReadRun["只读运行"]
+  WriteRun --> Steps
+  ReadRun --> Steps
+  Steps["建立会话 · 受控请求 · 提取断言"] -->|会话过期| Reauth["引导重新登录"]
+  Steps -->|步骤失败或预算耗尽| Fail["停留当前页面并提示失败"]
+  Steps -->|全部通过| Render["渲染声明式视图"]
+  Render -->|只读来源| Merge["合并只读快照刷新"]
+  Render -->|可写回来源| Preview["预演写回差异"]
+  Preview -->|无差异| Merge
+  Preview -->|有差异| Confirm{"用户确认"}
+  Confirm -->|确认| Commit["事务提交"]
+  Confirm -->|取消| Hold["保留预览等待重试"]
+  Commit -->|保存失败| Rollback["回滚写回前版本"]
+  Rollback --> Hold
+  Commit -->|保存成功| Refresh["刷新界面、提醒与桌面组件"]
+  Reauth --> Fail
+  Merge --> Ready(["页面就绪"])
+  Refresh --> Ready
+  Hold --> Ready
+
+  click SourceGate href "./impl/flow-action-source.mmd" "查看动作来源准入矩阵"
+  click Steps href "./impl/state-session.mmd" "查看来源会话生命周期"
+  click Preview href "./impl/seq-writeback.mmd" "查看写回事务协议"
+  click Render href "./impl/dto-manifest.mmd" "查看页面与流程声明契约"

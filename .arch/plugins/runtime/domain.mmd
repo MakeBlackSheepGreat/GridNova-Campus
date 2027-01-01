@@ -1,0 +1,95 @@
+classDiagram
+  class Manifest["插件清单"] {
+    +身份标识
+    +名称与描述
+    +版本与宿主范围
+    +许可
+    +能力与精确源
+    +贡献声明
+    +入口声明
+  }
+  class Permission["权限声明"] {
+    +能力
+    +精确源
+  }
+  class Contribution["贡献声明"] {
+    +槽位
+    +稳定标识
+    +展示标题
+    +流程引用
+    +页面引用
+  }
+  class Flow["流程"] {
+    +流程标识
+    +协议版本
+    +有序步骤
+  }
+  class Step["流程步骤"] {
+    +步骤标识
+    +操作码
+    +输入变量
+    +输出变量
+  }
+  class Page["页面"] {
+    +页面标识
+    +标题
+    +根组件
+    +动作绑定
+    +后续动作链
+  }
+  class ViewNode["视图组件"] {
+    +组件类型
+    +字段绑定
+    +子组件
+  }
+  class ActionSource["动作来源"] {
+    +显式点击
+    +加载即触发
+    +定时触发
+    +后续动作
+  }
+  class SourceSession["来源会话"] {
+    +脱敏标识
+    +激活时刻
+    +有效期
+    +待验证
+  }
+  class HostCapability["宿主能力"] {
+    +网络请求
+    +浏览会话
+    +插件存储
+    +数据读取
+    +数据写入
+  }
+  class WritebackSnapshot["写回快照"] {
+    +来源标识
+    +抓取时刻
+    +中性记录集
+    +新增与更新计数
+  }
+  class BackgroundTier["后台任务档位"] {
+    +轻量或全量
+    +调度间隔
+    +单轮请求预算
+    +下次重试时刻
+  }
+
+  Manifest "1" *-- "0..*" Permission
+  Manifest "1" *-- "1..*" Contribution
+  Contribution --> Flow : 按标识引用
+  Contribution --> Page : 按标识引用
+  Flow "1" *-- "1..128" Step
+  Page "1" *-- "1" ViewNode : 根组件
+  ViewNode "1" *-- "0..*" ViewNode : 子组件
+  Page --> ActionSource : 动作绑定
+  ActionSource --> SourceSession : 取用会话状态
+  Step --> HostCapability : 经宿主代理调用
+  Flow --> WritebackSnapshot : 中性输出
+  BackgroundTier --> Flow : 到期复用
+  SourceSession --> HostCapability : 限定可用精确源
+
+  click Manifest href "./impl/dto-manifest.mmd" "查看清单与声明契约"
+  click HostCapability href "./impl/class-hostbroker.mmd" "查看宿主代理窄接口"
+  click ActionSource href "./impl/flow-action-source.mmd" "查看动作来源准入矩阵"
+  click SourceSession href "./impl/state-session.mmd" "查看来源会话生命周期"
+  click WritebackSnapshot href "./impl/seq-writeback.mmd" "查看写回事务协议"

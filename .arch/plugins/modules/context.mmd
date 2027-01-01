@@ -1,0 +1,27 @@
+flowchart LR
+  Timetable["课表模块"]
+  AiAssistant["AI 助手模块"]
+  Browser["内置浏览器模块"]
+  StudyOrganizer["学习组织模块"]
+  Appearance["外观与交互模块"]
+  Update["应用更新模块"]
+  Debug["调试模块"]
+
+  NavSlot["导航页槽位"]
+  EntrySlot["设置条目槽位"]
+  SectionSlot["设置分组槽位"]
+  ToolSlot["AI 工具槽位"]
+  CommandSlot["宿主命令通道"]
+
+  Timetable -->|课表导航页| NavSlot
+  Timetable -->|课表查询、调课、空闲时段与冲突| ToolSlot
+  AiAssistant -->|AI 工作台导航页| NavSlot
+  Browser -->|默认链接打开方式分组| SectionSlot
+  StudyOrganizer -->|提醒设置条目| EntrySlot
+  StudyOrganizer -->|日程与复习计划动作| ToolSlot
+  Appearance -->|主题、动效、手势与触感条目| EntrySlot
+  Update -->|关于分组里的更新入口| EntrySlot
+  Update -->|自动检查更新判定| CommandSlot
+  Debug -->|调试工具分组| SectionSlot
+
+  click Browser href "../browser/context.mmd" "下钻内置浏览器"

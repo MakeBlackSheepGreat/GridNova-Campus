@@ -1,0 +1,65 @@
+classDiagram
+  class Manifest["插件清单"]
+  Manifest : 插件标识
+  Manifest : 声明版本
+  Manifest : 宿主兼容范围
+  Manifest : 能力与精确源声明
+  Manifest : 依赖声明
+  Manifest : 贡献槽位
+
+  class Release["发布版本"]
+  Release : 版本号
+  Release : 制品摘要
+  Release : 制品大小
+  Release : 发布渠道
+  Release : 应用兼容声明
+
+  class Publisher["发布者"]
+  Publisher : 公钥指纹
+  Publisher : 公钥材料
+  Publisher : 归属说明
+
+  class Trust["发布者信任"]
+  Trust : 已确立指纹
+  Trust : 确立时刻
+
+  class Installation["安装记录"]
+  Installation : 活跃版本
+  Installation : 已装版本集合
+  Installation : 上一版本
+  Installation : 启停状态
+
+  class Source["安装来源"]
+  Source : 托管站归属
+  Source : 仓库归属
+  Source : 分支或标签
+  Source : 子目录
+
+  class Snapshot["权限快照"]
+  Snapshot : 能力项
+  Snapshot : 精确源
+  Snapshot : 规范化顺序
+
+  class Scope["授权范围"]
+  Scope : 用途
+  Scope : 授权指纹
+
+  class CatalogEntry["目录条目"]
+  CatalogEntry : 期望摘要
+  CatalogEntry : 制品相对路径
+  CatalogEntry : 镜像集合
+  CatalogEntry : 归属标签
+  CatalogEntry : 渠道
+
+  Publisher "1" --> "*" Release : 签署
+  Release "1" -- "1" Manifest : 描述
+  CatalogEntry "1" --> "1" Release : 指向
+  Trust "1" --> "*" Publisher : 认证
+  Installation "1" --> "1" Release : 激活
+  Installation "1" --> "1" Source : 来自
+  Installation "1" --> "*" Scope : 受限于
+  Scope "1" --> "1" Snapshot : 覆盖
+  Snapshot "1" --> "1" Manifest : 投影
+
+  click Installation href "./flow.mmd" "查看安装与更新主干"
+  click Scope href "./impl/state-authorization.mmd" "查看授权生命周期"

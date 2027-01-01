@@ -1,0 +1,40 @@
+sequenceDiagram
+  participant Page as 宿主页面
+  participant Source as 动作来源
+  participant Consent as 运行授权
+  participant Flow as 流程解释器
+  participant Tx as 写回事务
+  participant Vault as 保险库
+  participant Shell as 界面与桌面组件
+
+  Page->>Source: 判定动作来源
+  alt 自动来源
+    Source-->>Page: 拒绝写回，仅保留只读结果
+  else 用户来源
+    Page->>Consent: 核对插件、发布者与安装来源
+    Consent-->>Page: 授权有效或缺失
+    opt 授权缺失
+      Page-->>Shell: 引导前往管理页授权
+    end
+    Page->>Flow: 运行流程取中性输出
+    Flow-->>Page: 中性输出与来源标识
+    Page->>Tx: 申请写回预览
+    Tx->>Vault: 深拷贝试算
+    Vault-->>Tx: 新增与更新计数
+    Tx-->>Page: 预览与数据戳
+    Page->>Tx: 用户确认后提交
+    alt 数据或会话已变化
+      Tx-->>Page: 判定预览过期并取消写回
+    else 预览仍有效
+      Tx->>Vault: 按来源合并并保存
+      alt 保存失败
+        Vault-->>Tx: 保存异常
+        Tx->>Vault: 恢复写回前文档快照
+        Tx-->>Page: 写回失败，页面保留预览
+      else 保存成功
+        Vault-->>Tx: 已保存
+        Tx-->>Page: 写回结果与新增计数
+        Page->>Shell: 通知界面与桌面组件刷新
+      end
+    end
+  end

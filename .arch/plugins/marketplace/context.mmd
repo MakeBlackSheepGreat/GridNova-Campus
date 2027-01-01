@@ -1,0 +1,80 @@
+flowchart TB
+  subgraph Discovery["发现源与目录"]
+    Repo["发现仓库登记"]
+    Catalog["目录条目合并"]
+    Mirror["镜像来源排序"]
+  end
+
+  subgraph Verification["制品校验"]
+    Digest["摘要与长度核对"]
+    Fingerprint["发布者指纹绑定"]
+    Signature["分离签名验签"]
+    Compat["宿主兼容核对"]
+  end
+
+  subgraph Store["商店服务"]
+    Download["候选下载与镜像回退"]
+    Approval["用户确认门禁"]
+    Trust["发布者信任持久化"]
+    Dispatch["安装与更新派发"]
+    Notify["宿主刷新通知"]
+  end
+
+  subgraph Ledger["本地市场存储"]
+    Record["安装登记"]
+    Vault["制品与公钥落盘"]
+    Stage["暂存与原子替换"]
+    Quarantine["隔离清理区"]
+  end
+
+  subgraph Grant["授权与运行授权"]
+    InstallGrant["安装授权"]
+    RunGrant["运行授权"]
+    Snapshot["权限快照收敛"]
+    Revoke["撤回与清除"]
+  end
+
+  subgraph Version["更新与回滚"]
+    Switch["激活版本切换"]
+    Rollback["回滚点保留"]
+    Depend["依赖与环检测"]
+    Purge["卸载与数据清理"]
+  end
+
+  Kernel["插件内核槽位装配"]
+  Runtime["外部插件运行时装载"]
+
+  Repo --> Catalog
+  Catalog --> Mirror
+  Mirror --> Download
+  Download --> Digest
+  Digest --> Fingerprint
+  Fingerprint --> Signature
+  Signature --> Compat
+  Compat --> Depend
+  Depend --> Approval
+  Approval --> Trust
+  Approval --> Dispatch
+  Dispatch --> Stage
+  Stage --> Vault
+  Dispatch --> Record
+  Record --> Switch
+  Switch --> Rollback
+  Dispatch --> InstallGrant
+  InstallGrant --> RunGrant
+  RunGrant --> Snapshot
+  Snapshot --> Revoke
+  Purge --> Quarantine
+  Record --> Notify
+  Record --> CatalogPort["安装记录读取端口"]
+  Notify --> Kernel
+  Vault -->|已验签制品| Runtime
+  RunGrant -->|运行授权| Runtime
+
+  click Catalog href "./domain.mmd" "查看市场统一语言"
+  click Dispatch href "./flow.mmd" "查看发现到可运行的安装主干"
+  click Signature href "./impl/flow-trust.mmd" "查看信任建立与验签分流"
+  click Digest href "../impl/seq-artifact-verify.mmd" "查看统一验签协议"
+  click RunGrant href "./impl/state-authorization.mmd" "查看授权生命周期"
+  click CatalogPort href "../runtime/context.mmd" "查看端口声明方"
+  click Runtime href "../runtime/context.mmd" "下钻外部插件声明式运行时"

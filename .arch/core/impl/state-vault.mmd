@@ -1,0 +1,49 @@
+stateDiagram-v2
+  state "缺失：无可用密文" as Missing
+  state "创建中" as Creating
+  state "已加密保存（未解锁）" as Sealed
+  state "已解锁" as Unlocked
+  state "保存中" as Saving
+  state "导入或迁移中" as Importing
+  state "设备密钥缺失（停留）" as NoKey
+  state "文件损坏或异机密文（停留）" as Corrupted
+  state "已销毁" as Destroyed
+
+  [*] --> Missing
+  Missing --> Creating : 首次创建并落盘空文档
+  Creating --> Unlocked : 建库完成
+
+  Sealed --> Unlocked : 设备密钥与认证标签均通过
+  Sealed --> NoKey : 设备密钥未随数据迁移
+  Sealed --> Corrupted : 密文被改或来自另一台设备
+  Unlocked --> Saving : 产生变更并提交保存
+  Saving --> Unlocked : 临时文件落盘后原子替换
+  Saving --> Unlocked : 加密或写盘失败后回滚
+
+  NoKey --> Importing : 导入明文备份
+  NoKey --> Creating : 放弃旧数据另建新库
+  Corrupted --> Sealed : 同目录备份可解
+  Corrupted --> Missing : 备份同样不可用
+
+  Unlocked --> Importing : 导入备份或迁移包
+  Importing --> Unlocked : 结构与口令校验通过
+  Importing --> Unlocked : 口令或结构不合格，保留原文档
+  Importing --> Sealed : 进程退出
+
+  Unlocked --> Sealed : 锁定
+  Unlocked --> Destroyed : 销毁数据
+
+  Destroyed --> [*]
+
+  note right of NoKey
+    密钥不随数据迁移：换机、卸载重装、恢复出厂
+    出口：导入明文备份，或放弃旧数据另建新库
+  end note
+  note right of Saving
+    失败回滚点：加密或写盘失败时沿用上一版本文档
+    持久化结构与升级判据见 impl/schema-vault
+  end note
+  note right of Importing
+    导入成功后以本机密钥重新加密落盘
+    导出与导入协议见 impl/seq-backup-restore
+  end note

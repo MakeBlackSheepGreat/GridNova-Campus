@@ -1,0 +1,71 @@
+flowchart TB
+  Workbench["对话工作台"]
+  RuntimeHost["外部插件运行时代理"]
+
+  subgraph Session["会话循环"]
+    TurnEntry["输入闸门与提示词装配"]
+    Step["单步推进与预算核算"]
+  end
+
+  subgraph Provider["模型提供方适配"]
+    Normalize["请求与响应规范化"]
+    Stream["流式分片聚合"]
+    Transport["受控网络传输"]
+  end
+
+  subgraph Toolset["工具集与插件工具"]
+    CampusActions["校园受控动作"]
+    ProposalTools["插件提案校验与安装"]
+    ExternalTools["外部插件只读工具"]
+    HostInstall["宿主签名与安装"]
+  end
+
+  subgraph Guard["宿主安全管线"]
+    StageCheck["分阶段内容检查"]
+    Redact["秘密脱敏"]
+    Boundary["工具结果不可信边界"]
+  end
+
+  subgraph Sandbox["受限程序沙箱"]
+    Parse["指令程序解析"]
+    Run["受限执行与追踪"]
+  end
+
+  subgraph Credentials["密钥保管"]
+    Store["系统安全存储"]
+    AuthSource["请求鉴权来源"]
+  end
+
+  subgraph Knowledge["技能与历史"]
+    Skills["内置技能目录"]
+    LocalRules["本地规则应答"]
+    History["会话历史与图片"]
+  end
+
+  Stream --> Normalize
+  Normalize --> Transport
+  TurnEntry --> Step
+  StageCheck --> Redact
+  Redact --> Boundary
+  Parse --> Run
+  Store --> AuthSource
+
+  Workbench --> Session
+  Session --> Provider
+  Session --> Guard
+  Session --> Toolset
+  Session --> Sandbox
+  Session --> Knowledge
+  Provider --> Credentials
+  Toolset --> HostInstall
+  ExternalTools --> RuntimeHost
+
+  click Workbench href "../../ui/context.mmd" "查看对话界面归属"
+  click Session href "./flow.mmd" "查看单轮对话主干"
+  click Normalize href "./domain.mmd" "查看 Agent 统一语言"
+  click StageCheck href "./impl/seq-security-pipeline.mmd" "查看安全钩子介入顺序"
+  click ProposalTools href "./impl/flow-tool-approval.mmd" "查看工具分级审批"
+  click ExternalTools href "../runtime/context.mmd" "查看外部插件运行时"
+  click HostInstall href "../marketplace/context.mmd" "查看发布者信任与授权"
+
+%% @review id=r1 author=ai:reviewer kind=commonality status=open targets=Normalize,Redact | 模型响应的用量抽取与工具参数解码在三个适配器里各写一遍（agent_providers 296-305/422-432/598-608 与 194-213/397-419/580-595），差异只有键名；凭据脱敏另有双实现（agent_providers 786-799 认 x-dsh-auth-token 不认 sk-，agent_security 207-258 反之），新增凭据形态不会互相惠及。请求体装配属线协议差异，保留双实现。

@@ -1,0 +1,85 @@
+erDiagram
+  文档 ||--|| 设置快照 : 唯一持有
+  文档 ||--o| 同步水位 : 唯一持有
+  文档 ||--o{ 来源档案 : 登记
+  文档 ||--o{ 学期 : 收纳
+  文档 ||--o{ 调课记录 : 收纳
+  来源档案 ||--o| 学籍快照 : 来源快照
+  来源档案 ||--o{ 课程 : 溯源
+  来源档案 ||--o{ 成绩记录 : 溯源
+  来源档案 ||--o{ 考试安排 : 溯源
+  来源档案 ||--o{ 培养方案条目 : 快照来源
+  来源档案 ||--o{ 学分要求节点 : 快照来源
+  学期 ||--o{ 课程 : 归集
+  学期 ||--o{ 成绩记录 : 归集
+  学期 ||--o{ 考试安排 : 归集
+  学期 ||--o{ 上课时段 : 归集
+  课程 ||--o{ 上课时段 : 展开
+  日程事件 }o--o| 考试安排 : 复习来源
+
+  文档 {
+    int 结构版本 PK
+    int 密文格式版本
+    int 认证标签长度
+  }
+  同步水位 {
+    int 结构版本 PK, FK
+    date 最近整轮成功同步时刻
+  }
+  设置快照 {
+    int 结构版本 PK, FK
+    string 活动学期标识 FK
+    int 手动周次
+    int 兼容迁移版本
+  }
+  来源档案 {
+    string 来源标识 PK
+    string 根地址 UK
+    string 同步状态
+  }
+  学籍快照 {
+    string 来源标识 PK, FK
+    string 学号 UK
+  }
+  学期 {
+    string 学期标识 PK
+    date 开学日
+    int 总周数
+  }
+  课程 {
+    string 课程标识 PK
+    string 学期标识 FK
+    string 归并键 UK
+  }
+  上课时段 {
+    string 时段标识 PK
+    string 课程标识 FK
+    string 时段签名 UK
+  }
+  调课记录 {
+    string 原时段键 PK
+    int 起始周
+    string 学期标识 FK
+  }
+  成绩记录 {
+    string 成绩标识 PK
+    string 学期标识 FK
+  }
+  考试安排 {
+    string 考试标识 PK
+    string 学期标识 FK
+    int 自建标记
+  }
+  培养方案条目 {
+    string 课程名 PK
+    string 来源标识 PK, FK
+    string 修读状态
+  }
+  学分要求节点 {
+    string 节点标识 PK
+    string 来源标识 FK
+  }
+  日程事件 {
+    string 事件标识 PK
+    string 关联考试标识 FK
+  }

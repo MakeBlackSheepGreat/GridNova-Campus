@@ -1,0 +1,20 @@
+flowchart TD
+  Entry(["用户添加发现源或导入离线包"]) --> Locate["定位插件制品清单"]
+  Locate --> Verify["校验签名、发布者信任与清单字段"]
+  Verify -->|信任未建立| TrustAsk["请求确认发布者信任"]
+  TrustAsk --> Verify
+  Verify -->|校验失败| Reject["拒绝并保留现有安装"]
+  Verify --> Confirm["展示权限与数据来源清单"]
+  Confirm --> Install["落盘制品并记录版本"]
+  Install --> Authorize["写入 install 用途授权"]
+  Authorize --> Mount["注册槽位、页面与流程"]
+  Mount --> Run["用户打开页面或流程"]
+  Run -->|未授权运行| AuthGate["提示前往管理页授权"]
+  Run --> Writeback["经宿主写回数据"]
+  Writeback --> Refresh["刷新界面与桌面组件"]
+  Install -->|更新| Rollback["失败时回滚到上一版本"]
+  Mount -->|停用或卸载| Purge["按范围清理授权与数据"]
+
+  click Verify href "./plugins/marketplace/flow.mmd" "查看签名与信任判定"
+  click Authorize href "./plugins/marketplace/impl/state-authorization.mmd" "查看授权状态机"
+  click Writeback href "./plugins/runtime/impl/seq-writeback.mmd" "查看写回事务协议"

@@ -1,0 +1,74 @@
+flowchart TB
+  subgraph Exec["声明式流程执行"]
+    Interpret["步骤解释与执行"]
+    Private["私有变量与请求预算"]
+  end
+
+  subgraph Render["视图渲染"]
+    Declare["页面与组件声明"]
+    Registry["渲染表：nodeType → 渲染器（同库 part，35/35）"]
+    UIKit["界面交互态：搜索 / 筛选 / 开关"]
+    Dispatch["动作派发"]
+  end
+
+  subgraph Broker["宿主代理"]
+    Gate["能力与精确源准入"]
+    Wire["受控网络会话"]
+    HostBridge["宿主数据与会话桥"]
+  end
+
+  subgraph Trust["会话与授权"]
+    Session["来源会话"]
+    Consent["运行授权与同意指纹"]
+  end
+
+  subgraph Data["插件存储与数据快照"]
+    State["插件私有存储"]
+    Snapshot["只读业务数据快照"]
+  end
+
+  subgraph Backstage["后台调度"]
+    Tier["同步档位与到期判定"]
+    Catalog["安装目录端口"]
+    Task["后台任务状态"]
+  end
+
+  subgraph Write["写回事务"]
+    Preview["隔离快照预演"]
+    Commit["事务提交与刷新"]
+  end
+
+  Declare --> Registry
+  Registry --> UIKit
+  UIKit --> Dispatch
+  Dispatch --> Interpret
+  Interpret --> Private
+  Interpret --> Gate
+  Gate --> Wire
+  Interpret --> HostBridge
+  HostBridge --> State
+  Wire --> Session
+  Consent --> Gate
+  Interpret --> Preview
+  Preview --> Commit
+  Commit --> Snapshot
+  Declare --> Snapshot
+  Tier --> Interpret
+  Tier --> Catalog
+  Catalog --> Interpret
+  Tier --> Task
+
+  click Dispatch href "./impl/flow-action-source.mmd" "查看动作来源准入矩阵"
+  click Gate href "./impl/class-hostbroker.mmd" "查看宿主代理窄接口"
+  click Declare href "./impl/dto-manifest.mmd" "查看清单与声明契约"
+  click Session href "./impl/state-session.mmd" "查看来源会话生命周期"
+  click Commit href "./impl/seq-writeback.mmd" "查看写回事务协议"
+  click Interpret href "./flow.mmd" "查看页面与流程执行主干"
+  click Catalog href "../marketplace/context.mmd" "查看安装目录端口的实现方"
+  click Exec href "./domain.mmd" "查看运行时统一语言"
+
+%% @review id=r1 author=ai:reviewer kind=commonality status=resolved targets=Interpret,Declare | 六个指标 op 的输出绑定壳与白名单各手写 40 行左右（declarative_flow_parse_part 926-2133），绑定表是契约应保留、套壳应派生；执行端 fan-out 出现 4 种空值语义，其中两组互相矛盾。表格识别另有两份整段副本：generic_page_scan.dart:185-324 是 generic_tables.dart 对应实现的复制，缺了两条守卫导致同一畸形表在两处结果不同。（2026-12-30 已解：generic_page_scan 的三个 helper 删掉整段副本，改为委托 generic_tables 的 genericTableTextGrid / genericGridHeaderRowIndexOf / genericTableColumnValue；指标 op 绑定壳仍待收敛。）
+%% @review id=r2 author=ai:architect kind=accidental status=resolved targets=Declare,Dispatch,Registry | 已收敛：_build 内按节点类型的分支清零（35 个 V2 节点全部走渲染表），declarative_page.dart 5881→2573 行；渲染器分布在 render/{v2_leaf,v2_content,v2_style,v2_composite}_renderers.dart，纯计算抽到 v2_render_style.dart；覆盖门禁见 test/declarative_render_registry_test.dart。 进度：渲染表已落地（_v2Renderers + V2RenderEnv，渲染器为 declarative_views.dart 的同库 part），图标/徽标/留白三类已迁出 _build 并删除原分支，回归见 test/declarative_render_table_test.dart；已迁 7 类（图标/徽标/留白/分隔线/内距容器/纵向列/横向行），env 具备 buildChild / gapColumn / withGaps / fixedTextScaling 四个容器能力；_build 内还剩 28 个分支（panel、collection、dialog、formSheet、calendar 等）。 渲染层是一个 4150 行的 State 类：declarative_page.dart 的 _DeclarativePageState 占 103-4250 行（全文件 5773 行、15 个类），_build 里 64 个 `if (node is V2XxxSpec)` 分支把 20+ 种节点渲染、动作执行、变量求值、搜索/筛选状态、表单/dialog 宿主全塞进同一个类；同文件的 _V2CalendarView(268 行)、_V2FormSheetHost(671 行)、_V2DialogHost(446 行) 是它的内嵌宿主。换模型：渲染表（nodeType → Renderer 实现）而非集中分派，State 只留协调与状态生命周期。
+%% @review id=r3 author=ai:architect kind=accidental status=resolved targets=Interpret | （已裁决砍掉：保留既有 case 链） 流程解析是 4532 行的 part 文件、64 个 `case '<op>'` 各写一遍键白名单 + 装箱 + 取值校验（另有 views_v2 35 个节点 case、3772 行）；同一个 op 的 schema 在解析、执行、文档三处各维护一份。换模型：op/节点 schema 做成数据表（表里只有契约），解析器退化成通用解释器 + 每 op 一个小的 apply 函数。
+%% @review id=r4 author=ai:architect kind=design status=resolved targets=Declare,Render,UIKit | 已解：13 个交互态容器收进 V2InteractionState（render/v2_interaction_state.dart），与不可变节点契约分属两类；State 仅保留过渡别名，单测见 test/v2_interaction_state_test.dart。 进度：渲染器已不依赖 State（只拿 V2RenderEnv）；但 5 个交互态容器（_queries/_collectionFilters/_toggles/_localVarOverrides/_expanded）仍在 State 内，目标图的 UIKit 节点待抽。 渲染层同时持有「节点树解析结果」与「运行期可变的界面临时状态」（_queries/_collectionFilters/_toggles/_localVarOverrides 等），而节点树是不可变契约：这使 5 个内部状态容器无法被单测直接替换，也让热刷新必须重建整棵 State。归属应拆开：契约归 Declare，交互态归独立的小 store。
+%% @review id=r5 author=ai:architect kind=drift status=resolved targets=Declare,Registry | （切法已定：渲染器作为 declarative_views.dart 的同库 part） 落码卡点：v2 节点类型定义在 declarative_views.dart 的 part 文件里（declarative_views_v2.dart），渲染器若放到独立库会拿不到 ViewNode/V2XxxSpec，也无法 import material；第一步必须先让 declarative_views.dart 暴露渲染器 part（新增 part 'render/...'）或把 spec 提取为独立库。切法需在图上先定，避免半途拆一半。

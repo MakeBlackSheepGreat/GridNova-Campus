@@ -1,0 +1,21 @@
+sequenceDiagram
+  participant Entry as 安装入口
+  participant Artifact as 制品值对象
+  participant Sig as 分离签名
+  participant Pub as 发布者公钥
+
+  Entry->>Artifact: 提交制品、签名、公钥与本次期望值
+  Artifact->>Artifact: 规范化解析并重算摘要
+  Artifact->>Sig: 解析签名文档
+  Artifact->>Pub: 解析发布者公钥
+  Artifact->>Sig: 比对签名指纹与公钥指纹
+  Artifact->>Artifact: 比对期望摘要、标识、版本与宿主范围
+  Artifact->>Sig: 验签制品字节
+  alt 任一比对不通过
+    Artifact-->>Entry: 稳定错误码并保留现有安装
+  else 全部通过
+    Artifact-->>Entry: 已验候选（制品、签名、公钥、清单）
+  end
+  Note over Artifact,Entry: 指纹比对只在验签实现内做一次；各入口只决定传哪些期望值
+
+%% @review id=r1 author=ai:architect kind=impl status=resolved targets=Entry,Artifact,Sig | 目标态：sdk/plugin_bundle、sdk/plugin_source、marketplace/plugin_store_service、marketplace/plugin_marketplace、sdk/plugin_cli 五处验签收敛到这一个入口，删掉两处重复的指纹前置比对，并让已验候选携带已解析清单，使单次安装只验签一次、只解析一次。

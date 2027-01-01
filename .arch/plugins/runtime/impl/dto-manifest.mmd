@@ -1,0 +1,59 @@
+classDiagram
+  class Manifest["插件清单"] {
+    <<DTO>>
+    +身份标识（必填，稳定三段标识）
+    +名称与描述（必填）
+    +语义版本（必填）
+    +宿主范围（必填，按区间裁剪）
+    +许可（必填）
+    +能力声明（必填，可为空）
+    +贡献声明（必填，至少一项）
+    +入口声明（必填，包内单层文件）
+  }
+  class CapabilityDecl["能力声明"] {
+    <<DTO>>
+    +能力（五类枚举）
+    +精确源（网络与浏览会话必填，其余禁止）
+  }
+  class ContributionDecl["贡献声明"] {
+    <<DTO>>
+    +槽位（必填）
+    +稳定标识（页面与同步档位必填）
+    +展示标题（可选）
+    +流程引用（档案槽位除外必填）
+    +页面引用（档案槽位除外必填）
+  }
+  class FlowDecl["流程声明"] {
+    <<DTO>>
+    +流程标识（必填，与键名一致）
+    +协议版本（必填，两档）
+    +步骤序列（必填，一至一百二十八项）
+  }
+  class StepDecl["步骤声明"] {
+    <<DTO>>
+    +步骤标识（必填，流程内唯一）
+    +操作码（必填，版本化白名单）
+    +变量读写（可选）
+  }
+  class PageDecl["页面声明"] {
+    <<DTO>>
+    +页面标识（必填）
+    +标题（必填）
+    +根组件（必填）
+    +动作绑定（可选）
+    +后续动作链（可选）
+  }
+  class FlowOutput["流程输出"] {
+    <<DTO>>
+    +来源标识（限定插件命名空间）
+    +中性记录集（学期、课程、时段、成绩、考试）
+    +仅显式导出变量
+  }
+
+  Manifest "1" *-- "0..*" CapabilityDecl
+  Manifest "1" *-- "1..*" ContributionDecl
+  ContributionDecl --> FlowDecl : 按标识引用
+  ContributionDecl --> PageDecl : 按标识引用
+  PageDecl --> FlowDecl : 动作绑定引用
+  FlowDecl "1" *-- "1..128" StepDecl
+  StepDecl --> FlowOutput : 显式导出

@@ -1,0 +1,26 @@
+flowchart TB
+  subgraph Consumers["上层消费方"]
+    Shell["应用外壳"]
+    Capability["通用插件能力"]
+  end
+
+  subgraph Core["通用核心底座"]
+    Vault["加密保险库与仓储"]
+    Sync["同步与写回"]
+    System["系统集成：平台桥接 · 提醒 · 桌面组件 · 更新 · 本地 MCP"]
+    School["学校档案注册表"]
+  end
+
+  Shell -->|读写统一文档并取查询视图| Vault
+  Shell -->|刷新提醒与桌面组件| System
+  Shell -->|读取学校档案展示| School
+  Capability -->|事务写回插件数据| Vault
+  Capability -->|登记与替换学校档案| School
+  Capability -->|申请系统能力| System
+
+  Sync -->|经仓储合并入统一文档| Vault
+  Sync --> System
+  System --> CorePlatform["平台桥接与系统能力"]
+
+  click Vault href "./flow.mmd" "查看本地数据读写主干"
+%% @review id=r1 author=ai:architect kind=drift status=resolved targets=Sync,System,School | 已按 L0 演进对齐：Sync「同步与写回」、版本更新与本地 MCP 并入 System 系统集成、Fetch 契约退回边标签、补 School 与两条边；lib/sync、lib/platform+lib/update+lib/mcp、lib/school 的模块边界与命名一致。

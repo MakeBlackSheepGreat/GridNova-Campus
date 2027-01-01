@@ -1,0 +1,26 @@
+flowchart TD
+  Trigger(["启动恢复或用户切换开关"]) --> ReadFlags["读取持久化开关覆盖"]
+  ReadFlags -->|目标为关闭| Deactivate["逆序停用并撤销贡献"]
+  ReadFlags -->|目标为开启| Solve["求解期望激活集"]
+  Deactivate --> Fanout
+  Solve -->|结构校验失败| StructFail["记结构失败并阻断自身与依赖者"]
+  Solve --> Fanout["按依赖顺序逐个协调"]
+  StructFail --> Fanout
+  Fanout --> Next{"仍有待协调插件"}
+  Next -->|否| Broadcast["广播插件图变更"]
+  Next -->|是| Ready{"依赖前提满足"}
+  Ready -->|否| Blocked["记阻断原因并保留开关意图"]
+  Blocked --> Next
+  Ready -->|是| Revoke["撤销上一次登记的贡献与回调"]
+  Revoke --> Install["执行安装期登记"]
+  Install -->|登记失败| Fail["撤销残留并记激活失败"]
+  Fail --> Next
+  Install --> Enable["执行激活钩子"]
+  Enable -->|失败| Fail
+  Enable --> Active["贡献落位到槽位"]
+  Active --> Next
+  Broadcast --> Assemble["界面按槽位装配导航、设置与 AI 工具"]
+  Assemble --> Shown(["首屏与设置可见"])
+
+  click Fanout href "./impl/seq-kernel-serial.mmd" "查看串行排队与故障隔离协议"
+  click Active href "./impl/state-kernel.mmd" "查看单插件生命周期状态"

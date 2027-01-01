@@ -1,0 +1,16 @@
+flowchart TD
+  Boot(["进程入口"]) --> Env["装载版本与调试记录"]
+  Env --> KernelMount["装配内置插件内核"]
+  KernelMount --> StateCreate["创建界面状态并挂载主壳"]
+  StateCreate --> FirstFrame["渲染首帧"]
+  FirstFrame --> VaultOpen["打开加密保险库"]
+  VaultOpen -->|缺少保险库 / 口令未通过| Welcome["引导页建库或解锁"]
+  Welcome --> VaultOpen
+  VaultOpen --> FlagRestore["恢复插件开关并激活模块"]
+  FlagRestore --> Home["进入课表主页"]
+  Home --> BgTasks["按授权调度插件后台任务"]
+  Home --> WidgetSync["刷新桌面组件与提醒"]
+
+  click KernelMount href "./plugins/context.mmd" "查看内置插件内核与槽位"
+  click VaultOpen href "./core/context.mmd" "查看保险库解锁与兼容迁移"
+  click BgTasks href "./plugins/runtime/flow.mmd" "查看后台同步调度"

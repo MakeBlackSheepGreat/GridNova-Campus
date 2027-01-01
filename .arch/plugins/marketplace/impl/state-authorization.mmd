@@ -1,0 +1,28 @@
+stateDiagram-v2
+  state "无授权" as None
+  state "安装授权" as Install
+  state "运行授权" as Run
+  state "停用保留" as Suspended
+  state "待重新确认" as Reconfirm
+
+  [*] --> None
+  None --> Install : 用户核对权限与精确源
+  Install --> Run : 首次运行或启用
+  Run --> Suspended : 停用插件（同时清理运行会话）
+  Suspended --> Run : 重新启用且范围未变
+  Run --> Reconfirm : 权限、来源或发布者变化（同时清理运行会话）
+  Install --> Reconfirm : 更新到不同权限范围（同时清理运行会话）
+  Reconfirm --> Run : 用户再次确认
+  Reconfirm --> None : 用户放弃确认
+  Run --> None : 显式撤回（同时清理运行会话）
+  Suspended --> None : 显式撤回
+  Install --> None : 显式撤回
+  None --> [*] : 卸载清除授权与私有数据
+  Install --> [*] : 卸载清除授权与私有数据
+  Run --> [*] : 卸载清除授权与私有数据
+  Suspended --> [*] : 卸载清除授权与私有数据
+
+  note right of None
+    授权指纹覆盖插件、发布者、安装来源与权限快照
+    信任建立与验签分流见 impl/flow-trust.mmd
+  end note

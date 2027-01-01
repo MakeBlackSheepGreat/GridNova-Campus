@@ -1,0 +1,39 @@
+classDiagram
+  class HostBroker["宿主代理"] {
+    +受控请求
+    +插件存储读写
+    +宿主日历写入
+    +来源会话激活与校验
+    +文档文本抽取
+  }
+  class Grant["能力授权"] {
+    +已批准能力集
+    +按能力绑定的精确源
+  }
+  class Transport["网络会话传输"] {
+    +不透明会话键
+    +逐跳精确源复核
+    +清洗后的响应头
+  }
+  class SessionBridge["来源会话桥"] {
+    +脱敏字段
+    +激活
+    +校验
+    +登出
+  }
+  class CalendarBridge["宿主数据写桥"] {
+    +新增日程
+    +更新日程
+    +删除日程
+  }
+  class Trace["脱敏轨迹"] {
+    +步骤类型
+    +状态与计数
+  }
+
+  HostBroker ..> Grant : 每次调用前核对
+  HostBroker --> Transport : 只转交不透明会话键
+  HostBroker --> SessionBridge : 需会话或网络能力
+  HostBroker --> CalendarBridge : 需数据写入能力
+  HostBroker --> Trace : 只记录脱敏字段
+  Grant --> Transport : 限定逐跳可用源

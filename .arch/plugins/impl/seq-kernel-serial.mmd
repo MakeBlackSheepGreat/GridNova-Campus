@@ -1,0 +1,34 @@
+sequenceDiagram
+  participant Entry as 触发入口
+  participant Queue as 内核串行队列
+  participant Solve as 图求解
+  participant Plugin as 插件节点
+  participant Slot as 槽位登记表
+  participant Bus as 事件总线
+  participant View as 界面订阅者
+
+  Entry->>Queue: 提交开关变更或启动恢复
+  Queue->>Queue: 等待上一轮协调结束
+  Queue->>Solve: 求解期望激活集
+  Solve-->>Queue: 激活顺序与阻断清单
+  loop 逆序停用先行
+    Queue->>Plugin: 撤销贡献、命令与撤销回调
+  end
+  loop 按顺序逐个激活
+    Queue->>Plugin: 执行安装期登记
+    alt 登记失败
+      Plugin-->>Queue: 失败原因
+      Queue->>Slot: 仅清理本插件贡献
+      Note over Queue,Slot: 依赖者转入阻断，其余插件继续排队
+    else 登记成功
+      Queue->>Plugin: 执行激活钩子
+      Plugin-->>Queue: 激活完成
+      Queue->>Slot: 登记类型化贡献
+    end
+  end
+  Queue->>Bus: 广播插件图变更
+  Bus-->>View: 触发界面重读槽位
+  View->>Slot: 按激活顺序读取贡献
+  Plugin->>Bus: 发布主题事件
+  Bus-->>Plugin: 按主题分发，订阅异常仅记告警
+  Queue-->>Entry: 本轮协调结束

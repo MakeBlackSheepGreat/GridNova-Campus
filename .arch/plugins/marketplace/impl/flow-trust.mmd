@@ -1,0 +1,21 @@
+flowchart TD
+  Start(["解析候选发布者公钥"]) --> Finger["计算公钥指纹"]
+  Finger --> KeyMatch{"指纹与目录登记一致"}
+  KeyMatch -->|否| Reject["校验失败：拒绝并保留现有安装"]
+  KeyMatch -->|是| SignCheck{"摘要绑定与分离签名验签"}
+  SignCheck -->|未通过| Reject
+  SignCheck -->|通过| Known{"发布者已在信任集合"}
+  Known -->|是| Established["信任已建立"]
+  Established --> Proceed["进入权限确认与安装"]
+  Known -->|否| Installed{"该插件已有安装记录"}
+  Installed -->|否| FirstUse["首次使用即信任"]
+  Installed -->|是| Changed["发布者变更"]
+  FirstUse --> Show["展示公钥指纹与来源归属"]
+  Changed --> Diff["展示指纹、来源与权限差异"]
+  Show --> Confirm{"用户确认"}
+  Diff --> Confirm
+  Confirm -->|否| Decline["放弃本次安装"]
+  Confirm -->|是| Persist["写入信任集合并重建市场核心"]
+  Persist --> Proceed
+
+  click Persist href "./seq-install.mmd" "查看安装与更新事务顺序"

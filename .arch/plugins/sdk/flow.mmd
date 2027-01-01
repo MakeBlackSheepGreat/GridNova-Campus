@@ -1,0 +1,18 @@
+flowchart TD
+  Start(["插件源目录"]) --> Layout["核对清单与两个入口文件"]
+  Layout -->|缺失、重叠或符号链接| Reject["回报确定错误码并终止"]
+  Layout --> Canon["规范化序列化三份文档"]
+  Canon --> HostCheck["按目标宿主校验清单与流程"]
+  HostCheck -->|不兼容| Reject
+  HostCheck --> Digest["计算规范化制品摘要"]
+  Digest --> Assemble["组装单体插件制品"]
+  Assemble --> Sign["以受控私钥生成分离签名"]
+  Sign --> SelfCheck["按发布者公钥回验签名"]
+  SelfCheck -->|验签未通过| Reject
+  SelfCheck --> PubDoc["导出发布者公钥描述"]
+  PubDoc --> Zip["封装签名压缩包"]
+  PubDoc --> Release["生成发布描述与制品摘要"]
+  Zip --> Handoff["交付目录条目登记"]
+  Release --> Handoff
+
+  click Handoff href "./context.mmd" "查看作者侧工具链划分"

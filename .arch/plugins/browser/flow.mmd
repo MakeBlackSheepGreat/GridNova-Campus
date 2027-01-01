@@ -1,0 +1,18 @@
+flowchart TD
+  Hit(["链接被触发"]) --> Url{"网页协议"}
+  Url -->|否| SystemApp["交系统外部应用处理"]
+  SystemApp -->|无人可处理| FailTip["提示无法打开"]
+  Url -->|是| Resolve["解析目标：单链接偏好优先于默认方式"]
+  Resolve --> Target{"目标为内置"}
+  Target -->|否| External["交系统浏览器打开"]
+  Target -->|是| HasEngine{"平台具备系统 WebView"}
+  HasEngine -->|否| Degrade["展示降级页并保留地址"]
+  HasEngine -->|是| InApp["压入应用内浏览页"]
+  InApp -->|初始化失败| Degrade
+  InApp --> Nav{"页内目标为网页协议"}
+  Nav -->|是| Stay["在页内继续导航"]
+  Nav -->|否| SystemApp
+  InApp --> AskExternal["页内请求外部打开"]
+  Degrade --> AskExternal
+  AskExternal --> External
+  External -->|调用失败| FailTip

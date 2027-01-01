@@ -1,0 +1,52 @@
+sequenceDiagram
+  autonumber
+  participant U as 用户
+  participant L as 会话循环
+  participant G as 宿主安全管线
+  participant C as 内容分类器
+  participant M as 模型提供方
+  participant T as 受控工具
+  participant H as 会话历史
+
+  U->>L: 提交输入
+  L->>G: 输入闸门检查
+  G->>C: 分类原始输入
+  alt 命中拦截或分类超时异常
+    C-->>G: 阻断裁决
+    G-->>L: 阻断裁决与策略代号
+    L-->>U: 固定提示语，不进入模型与工具
+  else 放行
+    L->>G: 用宿主固定提示词重写配置
+    L->>G: 上下文脱敏
+    G-->>L: 脱敏后的消息与参数
+    L->>M: 流式请求
+    M-->>L: 正文分片与工具调用
+    L->>G: 输出闸门检查候选正文
+    G->>C: 分类候选正文
+    alt 候选正文未通过
+      G-->>L: 阻断裁决
+      L-->>U: 丢弃候选，仅保留用量与步数
+    else 候选正文通过
+      opt 存在工具调用
+        L->>G: 工具参数授权
+        G->>C: 分类脱敏后的工具名与参数
+        alt 参数超限或未通过
+          G-->>L: 阻断裁决，工具零调用
+        else 参数放行
+          L->>T: 执行已注册工具
+          T-->>L: 原始结果
+          L->>G: 结果脱敏并包入不可信数据边界
+          G->>C: 分类包装后的结果正文
+          alt 结果正文未通过
+            G-->>L: 阻断裁决，结果不入历史
+          else 结果正文通过
+            L->>H: 写入工具结果与助手候选
+          end
+        end
+      end
+      L->>H: 写入轮次结果
+      L-->>U: 展示回复
+    end
+  end
+
+%% @review id=r1 author=ai:reviewer kind=commonality status=open targets=L,G | 安全闸门「拦截即终止」终态协议在 agent_loop.dart 里手抄 5 处（60-81、150-170、228-246、319-336、364-394），错误码归一的同一三元式五份拷贝；应收敛为唯一中止入口，只保留阶段名与阶段兜底文案两个参数。

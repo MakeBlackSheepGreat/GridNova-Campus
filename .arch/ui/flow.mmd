@@ -1,0 +1,29 @@
+flowchart TD
+  Enter(["进入课表主页"]) --> Resolve["定位当前查看周次"]
+  Resolve --> Mode{"整周看还是单日看"}
+  Mode -->|整周或紧凑周| WeekGrid["排布整周课表格位"]
+  Mode -->|单日| DayGrid["排布单日课表格位"]
+  WeekGrid --> Tap["点选课程、考试或日程"]
+  DayGrid --> Tap
+  Tap --> Detail["弹出详情或快捷菜单"]
+  Detail --> Branch{"要新建还是改已有"}
+  Branch -->|调课| Adjust["填写目标星期与节次"]
+  Branch -->|新建课程| Custom["填写自定义课程与周次"]
+  Branch -->|新建或改日程| Event["填写日程起止与提醒"]
+  Adjust --> Impact{"影响范围内是否撞课"}
+  Impact -->|撞课| Warn["列出冲突课程并等待判断"]
+  Warn -->|返回修改| Adjust
+  Warn -->|确认继续| Save["提交本次编辑"]
+  Impact -->|无撞课| Save
+  Custom --> Save
+  Event --> Save
+  Save -->|保存失败| Revert["恢复编辑前快照"]
+  Revert --> Detail
+  Save -->|保存成功| Back["回到当前课表视图"]
+  Back --> Follow["刷新提醒与系统日历"]
+  Follow --> Home(["课表回到可交互状态"])
+
+  click Mode href "./domain.mmd" "查看课表视图口径与格位语义"
+  click Resolve href "./impl/state-app-state.mmd" "查看界面状态装载与就绪"
+  click Save href "../core/impl/state-vault.mmd" "查看保险库保存与回滚"
+  click Revert href "./impl/seq-commit-edit.mmd" "查看统一提交事务协议"

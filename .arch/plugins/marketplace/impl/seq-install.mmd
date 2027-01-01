@@ -1,0 +1,32 @@
+sequenceDiagram
+  participant UI as 商店界面
+  participant Store as 商店服务
+  participant Mirror as 目录镜像
+  participant Market as 市场核心
+  participant Ledger as 本地市场存储
+
+  UI->>Store: 确认权限清单与精确源
+  Store->>Mirror: 依次请求发布者公钥、制品与分离签名
+  Mirror-->>Store: 制品原始字节与签名文档
+  alt 镜像核对未通过
+    Store->>Mirror: 切换到下一镜像来源
+  else 全部镜像失败
+    Store-->>UI: 拒绝安装并保留现有版本
+  end
+  Store->>Market: 提交已批准的候选
+  Market->>Ledger: 写入暂存副本（依赖与环检测通过后）
+  Ledger-->>Market: 制品、签名与公钥落盘完成
+  Market->>Ledger: 切换激活版本并重写安装登记
+  alt 登记写入失败
+    Ledger-->>Market: 写入失败
+    Market->>Ledger: 删除本次新增版本并保留旧制品
+    Market-->>Store: 回滚为上一版本
+  else 登记写入成功
+    Ledger-->>Market: 提交生效
+    Market-->>Store: 返回新的安装记录
+  end
+  Store-->>UI: 刷新安装视图并重建学校档案
+  Note over Market,Ledger: 授权写入、范围收敛与失效见 impl/state-authorization.mmd
+
+%% @review id=r1 author=ai:reviewer kind=commonality status=resolved targets=Store,Market,Ledger | 同一次安装的验签发生两次（下载段已验签，安装段再验一次），且清单被重复解析 6 次（SDK 降为字节层后丢弃了已解析清单）；制品值对象应携带已解析清单并携带已验候选，使单次安装一次验签、一次解析。
+%% @review id=r2 author=ai:reviewer kind=commonality status=resolved targets=Ledger,Market | 登记表读改写协议两套（marketplace 用canonicalJson 直接覆盖、store 用 jsonEncode 先删再改名），记录重建四处手抄字段；应共用唯一原子写盘器并给记录补 copyWith。

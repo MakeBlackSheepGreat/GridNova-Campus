@@ -1,0 +1,17 @@
+flowchart TD
+  Trigger(["用户显式发起登录同步"]) --> Gate["来源与授权守卫"]
+  Tick["后台到期同步"] -->|只复用有效授权| Gate
+  Gate -->|未授权或来源不符| Deny["拒绝并引导授权入口"]
+  Gate --> Session["复用或建立来源会话"]
+  Session -->|会话过期| Reauth["回到登录流程"]
+  Session --> Fetch["请求远端教务数据"]
+  Fetch --> Parse["按插件声明解析记录"]
+  Parse --> Snapshot["生成来源隔离写回快照"]
+  Snapshot --> DryRun["预演差异"]
+  DryRun --> Commit["事务提交写回保险库"]
+  Commit -->|保存失败| Rollback["回滚上一版本"]
+  Commit --> Notify["通知界面、提醒与桌面组件刷新"]
+
+  click Session href "./plugins/runtime/impl/state-session.mmd" "查看来源会话生命周期"
+  click Parse href "./plugins/runtime/flow.mmd" "查看声明式流程执行"
+  click Commit href "./core/impl/state-vault.mmd" "查看保险库持久化"

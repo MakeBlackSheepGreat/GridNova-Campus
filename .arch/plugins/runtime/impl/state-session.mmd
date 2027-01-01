@@ -1,0 +1,16 @@
+stateDiagram-v2
+  state "未建立" as NotEstablished
+  state "待验证" as PendingVerify
+  state "有效" as Active
+  state "过期" as Expired
+
+  [*] --> NotEstablished
+  NotEstablished --> Active: 激活来源会话
+  NotEstablished --> PendingVerify: 重启后读回持久会话
+  NotEstablished --> NotEstablished: 重启后无持久凭据
+  PendingVerify --> Active: 持久凭据与安装绑定一致
+  PendingVerify --> Expired: 持久凭据缺失或绑定不符
+  Active --> Expired: 有效期届满
+  Active --> NotEstablished: 主动登出
+  Expired --> Active: 重新登录激活
+  Expired --> NotEstablished: 清除持久记录或更换保险库

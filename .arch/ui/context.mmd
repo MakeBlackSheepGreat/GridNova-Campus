@@ -1,0 +1,62 @@
+flowchart TB
+  subgraph Shell["主壳与导航"]
+    Nav["页签装配与解析"]
+    Immerse["沉浸态与系统栏联动"]
+    Memory["页签留存位置"]
+  end
+
+  subgraph Pages["业务页面族"]
+    Timetable["课表主页"]
+    Assist["助手工作台"]
+    Setting["设置与外观页族"]
+    MarketPage["插件市场与管理页"]
+    DataPage["数据管理与备份恢复页"]
+    ExternalPage["外部插件承载页"]
+  end
+
+  subgraph Kit["通用组件与弹层"]
+    Sheet["弹层外壳与表单件"]
+    Grid["课表格与卡片"]
+    Skeleton["主题背景与页面骨架"]
+  end
+
+  subgraph State["界面状态与查询"]
+    Root["界面状态根"]
+    Browse["浏览位置"]
+    Query["只读视图查询"]
+    Cmd["周次导航命令"]
+  end
+
+  Nav --> Timetable & Assist & Setting
+  Nav --> MarketPage & DataPage & ExternalPage
+  Immerse --> Timetable
+  Memory --> Nav
+
+  Timetable --> Grid & Sheet
+  Assist --> Skeleton
+  Setting --> Skeleton
+  MarketPage --> Sheet
+  DataPage --> Sheet
+  ExternalPage --> Sheet
+
+  Grid --> Query
+  Sheet --> Root
+  Timetable --> Browse
+  Root --> Browse
+  Query --> Root
+  Cmd --> Browse
+
+  Root --> Vault["加密保险库与仓储"]
+  Root --> Market["插件制品、市场与授权"]
+
+  click Browse href "./domain.mmd" "查看界面统一语言"
+  click Timetable href "./flow.mmd" "查看浏览与课表操作主干"
+  click Root href "./impl/state-app-state.mmd" "查看界面状态生命周期"
+  click Vault href "../core/context.mmd" "下钻通用核心底座域"
+  click Market href "../plugins/marketplace/context.mmd" "下钻插件制品、市场与授权"
+
+%% @review id=r1 author=ai:reviewer kind=commonality status=resolved targets=Root,Query,Cmd | 设置写回骨架 22 处（preferences_part 14 处、backup_part 4 处、semester_part 2 处、app_state.dart 2 处），其中仅 4 处带失败回滚，18 处保存失败后内存与磁盘分叉；差异只有副作用开关三项，不是三套骨架。应收敛为一个改变设置的唯一入口（前值→变更→落盘→失败复原并通知），外观全局镜像的 8 处零散赋值并入其成功分支。
+%% @review id=r2 author=ai:reviewer kind=commonality status=open targets=Root,Query | 四个查询类与周次命令各自重造同一套读取闭包（course_queries 6 个、grade_exam 2 个、next_class 与 today_schedule 各 1 个、timetable_commands 4 个），装配处 5×24 行；应按最小可读视图收窄为单一读取入口，查询逻辑本身不动。
+%% @review id=r3 author=ai:reviewer kind=commonality status=resolved targets=Kit,Pages | 设置页族与弹层族在既有 kit 之外重造外壳：滑块行 8 份（4 份逐字节相同，另有一份 thumb 半径 6.5 对 7 的漂移）、设置行 8 份并分裂出第二套字号（16/12.5 与 13.5/10.5）、弹层骨架 11 份且 custom_course_sheet:121-123 把限高公式重写了一遍、说明段与脚注卡 13 份、选择态预览块 4 份与两套分段控件、chip 两实现外加两个逐字节相同的纯转发壳、彩色徽标 5 份五个字号、输入框描边模板 4 份三套内边距两套填充色。合计可删约 1200 行，路径都是先收窄 SettingsTile/ThemePageCard/GlassSheet/SheetChip 再回填调用点，不需要新增中间层。（2026-12-30 收敛：滑块行 4 份逐字节副本删除、第二套字号收进 SettingsCompactTile、7 处脚注卡合并到 ThemePageNoteCard、SheetChip 与 ThemePageSelectChip 合一并删 3 个纯转发壳、输入框描边三态收敛到 sheetFieldBorder、限高公式走 sheetMaxHeight；调用点净 -568 行。刻意保留：彩色徽标 5 份（底板机制不同型）、选择态预览 4 份（数据来源不同）、两套分段控件（合并必改视觉）、裸说明段 6 处（收益低于抽象成本）。）
+%% @review id=r4 author=ai:architect kind=question status=resolved targets=Root,Query | E_edge 待裁决 · 界面状态分片自治：ui/state 14 个 part 文件 33 处 _vault?.save() 各自带「捕获前态→施加变更→落盘→失败回填→重绑索引→通知」手抄骨架（取证：capture( 14 处、三种回滚粒度并存，semester_part:27 连回滚都没有）。范式跃迁候选：把 AppState 从「ChangeNotifier 直改直存」改为「单一提交事务入口（变更闭包 + 副作用清单）」，33 处收编成 1 处协议 + 33 个声明式变更。代价：所有 part 的写路径重写、undo/redo 通道重接；收益：回滚粒度统一两种、先通知再副作用一处保证、新增设置项从 40 行降到 5 行。做或不做、全量或只收 preferences（22 处最大头），请拍板。
+%% @review id=r5 author=ai:architect kind=question status=resolved targets=Root,Query | （已裁决砍掉：AppState 继续单一持有） E_edge 待裁决 · 界面状态仍是单一巨型所有者：app_state.dart 787 行 + 13 个 part（plugin_session 841 行等）共 33+ 个 mutator，同时持有保险库生命周期、设置、插件开关与会话、日历、MCP、备份、成绩查询；提交协议虽已统一到 runCommit，但「谁拥有哪份真相」仍混在一处。范式候选：拆成 VaultStore / SettingsStore / PluginStore / CalendarStore 四个窄 store + AppState 只做组合根。代价：所有页面读取点要改、undo/redo 通道重接；收益：每个 store 可独立单测、插件状态热更新不再重建整棵 State。做或不做请拍板。

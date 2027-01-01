@@ -1,0 +1,26 @@
+flowchart TD
+  Start(["应用启动"]) --> Unlock["解锁保险库"]
+  Unlock -->|本机密文与设备密钥齐备| Project["解码并兼容投影"]
+  Unlock -->|缺少可用密文| Create["创建新库"]
+  Unlock -->|设备密钥缺失或认证标签不过| Stuck["故障停留：只提示导出或导入备份"]
+  Stuck --> Import
+  Create --> Persist
+  Import["导入明文备份或迁移包"] --> Validate["校验结构与口令"]
+  Validate -->|通过并整卷替换| Persist
+  Validate -->|不通过| Keep["保留原文档并提示"]
+  Project --> Query["按来源查询统一视图"]
+  Query --> Change["产生变更"]
+  Change --> Persist["加密保存"]
+  Persist -->|落盘成功| Notify["通知界面、提醒与桌面组件"]
+  Persist -->|加密或写盘失败| Rollback["回滚到上一版本文档"]
+  Rollback --> Notify
+  Notify -.->|下一轮读取| Query
+
+  click Unlock href "./impl/state-vault.mmd" "查看保险库生命周期"
+  click Project href "./impl/schema-vault.mmd" "查看持久化结构契约"
+  click Query href "./domain.mmd" "查看核心统一语言"
+  click Import href "./impl/seq-backup-restore.mmd" "查看备份导入与回滚协议"
+
+%% @review id=r1 author=ai:reviewer kind=commonality status=resolved targets=Query,Project | 节次时刻解析在 repository.dart:466-481、calendar_sync.dart:56-86、live_update_service.dart:74-82 各写一份，而 campus_time 已提供节次访问器、ics 与 free_time 早已复用；应收敛到仓储的起止时刻唯一实现，并保留外层「越界节次必须跳过」的守卫（访问器对越界索引是容错的）。
+%% @review id=r2 author=ai:reviewer kind=commonality status=resolved targets=Query,Notify | 学分与绩点累加在同一文件的按学期与累计两个入口逐行同构（repository.dart:299-340 与 363-395），口径改动要同步两处；应收敛为一个累加实现，两个对外入口只做数据源选择。
+%% @review id=r3 author=ai:architect kind=accidental status=resolved targets=Project,Import | sync/document_checkpoint.dart(52 行) 生产路径零调用（全仓 4 条命中均为其自身定义），其 17 项逐字段回填清单与 ui/state/app_state_import_part.dart:162-198 的 16 项手工回填是同一件事的两份真相源；范式跃迁后由仓储唯一克隆/回填入口吸收，此文件删除。见 core/impl/seq-backup-restore.mmd r1。

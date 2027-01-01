@@ -1,0 +1,21 @@
+flowchart TD
+  Call(["模型请求工具调用"]) --> Known{"工具已注册"}
+  Known -->|否| Unavailable["回填工具不可用"]
+  Known -->|是| Grade{"风险分级"}
+  Grade -->|只读| ReadRun["直接执行"]
+  Grade -->|写操作| WriteAsk["展示写前差异并逐次确认"]
+  Grade -->|安装类| ProposeGate["先校验提案再交宿主签名安装"]
+  Grade -->|超范围| OutOfScope["拒绝并说明当前边界"]
+  WriteAsk -->|用户同意| WriteRun["执行写入并记录撤销点"]
+  WriteAsk -->|用户拒绝| WriteReject["取消且不写入"]
+  ProposeGate -->|权限声明或校验不符| InstallReject["拒绝并保留现有安装"]
+  ProposeGate -->|校验通过| InstallRun["宿主签名、安装并启用"]
+  ReadRun --> Backfill["回填工具结果"]
+  WriteRun --> Backfill
+  InstallRun --> Backfill
+  Unavailable --> Backfill
+  OutOfScope --> Backfill
+  WriteReject --> Backfill
+  InstallReject --> Backfill
+
+  click WriteAsk href "../flow.mmd" "查看单轮对话主干"
