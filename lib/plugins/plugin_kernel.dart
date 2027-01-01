@@ -76,6 +76,13 @@ class PluginKernel extends ChangeNotifier {
   Stream<PluginEvent> get events => _events.stream;
 
   void _walk(List<GridPlugin> list, String? parentId) {
+    // 内置模块 id 是独立命名空间，**不要**与外部插件契约的插件 id 混用：
+    // 这里允许 1–2 段并允许驼峰（如 `ai`、`update.entry`、
+    // `debug.fetchCapture.section`），而 `lib/plugins/contracts/`
+    // `plugin_primitives.dart` 的 `kPluginIdPattern` 要求 ≥3 段且全小写。
+    // 两套规则服务于不同对象：本行判定编译期注册的 GridPlugin.id，那条判定
+    // 外部 `.json` 契约里的插件 id。把本条正则改成外部契约规则会连带影响
+    // 设置持久化键（`pluginFlags` 等按内置 id 记录的覆盖值），旧键将读不到。
     final idPattern = RegExp(r'^[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9]*)*$');
     for (final p in list) {
       if (!idPattern.hasMatch(p.id)) throw ArgumentError('非法插件 id: ${p.id}');

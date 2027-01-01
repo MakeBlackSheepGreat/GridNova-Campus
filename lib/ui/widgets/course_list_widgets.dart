@@ -17,38 +17,16 @@ class _AddTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(kCardRadius),
           border: Border.all(color: AppTheme.accent.withValues(alpha: 0.35)),
         ),
-        child: Row(
-          children: [
-            Icon(
-              Icons.add_circle_outline_rounded,
-              size: 19,
-              color: AppTheme.accent,
-            ),
-            const SizedBox(width: 11),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '添加自定义课程',
-                    style: AppTheme.body.copyWith(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.accent,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '自行添加补课、旁听或个人安排',
-                    style: AppTheme.caption.copyWith(
-                      fontSize: 10.5,
-                      color: AppTheme.textTertiary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        // 行内容走紧凑设置行；彩色底与描边仍是这一行自己的定制。
+        child: SettingsCompactTile(
+          icon: Icons.add_circle_outline_rounded,
+          iconSize: 19,
+          iconColor: AppTheme.accent,
+          title: '添加自定义课程',
+          titleWeight: FontWeight.w600,
+          titleColor: AppTheme.accent,
+          subtitle: '自行添加补课、旁听或个人安排',
+          padding: EdgeInsets.zero,
         ),
       ),
     );

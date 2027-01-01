@@ -726,7 +726,7 @@ class SchoolProfileRegistry {
     final nextOwner = <String, String>{};
     for (final entry in profilesByPlugin.entries) {
       final pluginId = entry.key.trim();
-      if (!_pluginId.hasMatch(pluginId)) {
+      if (!_isPluginId(pluginId)) {
         throw SchoolProfileException(
           'SCHOOL_PROFILE_OWNER_INVALID',
           '插件 id 无效：$pluginId',
@@ -757,9 +757,16 @@ class SchoolProfileRegistry {
   }
 }
 
+// 插件 id 判定：与 lib/plugins/contracts/plugin_primitives.dart 的
+// kPluginIdPattern 逐字一致，本层只有这一处委托点。lib/school 属通用核心层，
+// 按 docs/ARCHITECTURE.md 的依赖方向（通用插件能力层 → 通用核心层）不得反向
+// import 插件契约层；而 plugin_manifest 本就依赖本文件，反向引用会形成层间
+// 双向边。改动契约层的 id 规则时同步本行。
 final RegExp _pluginId = RegExp(r'^[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*){2,}$');
 final RegExp _slugPattern = RegExp(r'^[a-z][a-z0-9-]{0,63}$');
 final RegExp _clockPattern = RegExp(r'^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
+
+bool _isPluginId(String id) => _pluginId.hasMatch(id);
 
 Map<String, Object?> _object(Object? value, String path) {
   if (value is! Map) {

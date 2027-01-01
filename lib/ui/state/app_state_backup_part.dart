@@ -4,19 +4,16 @@ extension AppStateBackupPart on AppState {
   Future<bool> updateSettings(AppSettings settings) async {
     final repo = _repository;
     if (repo == null) return false;
-    final previous = repo.document.settings;
+    final before = repo.document.clone();
     repo.updateSettings(settings);
-    try {
-      await _vault?.save();
-    } catch (_) {
-      repo.updateSettings(previous);
-      notifyStateChanged();
-      return false;
-    }
-    await rescheduleReminders();
-    await _refreshCalendar();
-    notifyStateChanged();
-    return true;
+    return commitApplied(
+      before,
+      afterSuccess: () async {
+        await rescheduleReminders();
+        await _refreshCalendar();
+        notifyStateChanged();
+      },
+    );
   }
 
   /// 保存应用更新偏好。与学校数据无关，不触发提醒/日历重排。
@@ -26,30 +23,22 @@ extension AppStateBackupPart on AppState {
   }) async {
     final repo = _repository;
     if (repo == null) return false;
-    final previous = repo.document.settings;
+    final before = repo.document.clone();
     repo.updateSettings(
-      previous.copyWith(
+      repo.document.settings.copyWith(
         autoCheckUpdates: autoCheckUpdates,
         updateSource: updateSource,
       ),
     );
-    try {
-      await _vault?.save();
-    } catch (_) {
-      repo.updateSettings(previous);
-      notifyStateChanged();
-      return false;
-    }
-    notifyStateChanged();
-    return true;
+    return commitApplied(before);
   }
 
   Future<void> toggleWeekend(bool value) async {
     final repo = _repository;
     if (repo == null) return;
+    final before = repo.document.clone();
     repo.updateSettings(repo.document.settings.copyWith(showWeekend: value));
-    await _vault?.save();
-    notifyStateChanged();
+    await commitApplied(before);
   }
 
   /// 手动固定的周次。null 表示按开学日期自动推算。
@@ -58,14 +47,19 @@ extension AppStateBackupPart on AppState {
   Future<void> setManualWeek(int? week) async {
     final repo = _repository;
     if (repo == null) return;
+    final before = repo.document.clone();
+    final previousWeek = _selectedWeek;
     repo.updateSettings(
       week == null
           ? repo.document.settings.copyWith(clearManualWeek: true)
           : repo.document.settings.copyWith(manualWeek: week),
     );
     _selectedWeek = currentWeek;
-    await _vault?.save();
-    notifyStateChanged();
+    if (!await commitApplied(before)) {
+      // 周次是纯界面状态，不在文档里，回滚后得自己退回去。
+      _selectedWeek = previousWeek;
+      notifyStateChanged();
+    }
   }
 
   /// 导出**明文**备份。用户自己保管，可用于本机重装后恢复。

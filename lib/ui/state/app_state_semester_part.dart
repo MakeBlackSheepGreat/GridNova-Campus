@@ -22,38 +22,38 @@ extension AppStateSemesterPart on AppState {
   Future<void> setActiveSemester(String id) async {
     final repo = _repository;
     if (repo == null) return;
-    repo.setActiveSemester(id);
-    _selectedWeek = repo.currentWeek();
-    await _vault?.save();
-    notifyStateChanged();
+    final week = repo.currentWeek();
+    final previousWeek = _selectedWeek;
+    // 走单一提交事务：原来这里只 save 不回滚，保存失败后内存与磁盘分叉。
+    final ok = await runCommit(() {
+      repo.setActiveSemester(id);
+      _selectedWeek = week;
+    });
+    if (!ok) {
+      // 周次是纯界面状态，不在文档里，回滚后得自己退回去。
+      _selectedWeek = previousWeek;
+      notifyStateChanged();
+    }
   }
 
   Future<void> updateSemester(Semester updated) async {
     final repo = _repository;
     if (repo == null) return;
-    final list = repo.document.semesters;
-    final idx = list.indexWhere((e) => e.id == updated.id);
-    final previous = idx >= 0 ? list[idx] : null;
-    if (idx >= 0) {
-      list[idx] = updated;
-    } else {
-      list.add(updated);
-    }
-    repo.invalidateIndex();
-    try {
-      await _vault?.save();
-    } catch (_) {
-      if (previous == null) {
-        list.removeWhere((item) => item.id == updated.id);
-      } else {
-        list[idx] = previous;
-      }
-      repo.invalidateIndex();
-      notifyStateChanged();
-      return;
-    }
-    await rescheduleReminders();
-    await _refreshCalendar();
-    notifyStateChanged();
+    await runCommit(
+      () {
+        final list = repo.document.semesters;
+        final idx = list.indexWhere((e) => e.id == updated.id);
+        if (idx >= 0) {
+          list[idx] = updated;
+        } else {
+          list.add(updated);
+        }
+        repo.invalidateIndex();
+      },
+      afterSuccess: () async {
+        await rescheduleReminders();
+        await _refreshCalendar();
+      },
+    );
   }
 }

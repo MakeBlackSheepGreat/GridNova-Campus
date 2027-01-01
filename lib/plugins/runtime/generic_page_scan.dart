@@ -182,33 +182,22 @@ class GenericPageScanner {
   }
 }
 
-List<List<String?>> _textGrid(dom.Element table) {
-  final cells = buildGenericTableElementGrid(table);
-  return [
-    for (final row in cells)
-      [for (final cell in row) cell == null ? null : normalizeText(cell.text)],
-  ];
-}
+// 表格还原与表头定位只有一份实现（generic_tables）。此前这里整段复制了一份，
+// 且缺两条守卫，同一畸形表在两处结果不同 —— 见 plugins/runtime/context.mmd r1。
+List<List<String?>> _textGrid(dom.Element table) => genericTableTextGrid(table);
 
-int _headerRowIndexOf(List<List<String?>> grid, List<String> keys) {
-  for (var row = 0; row < grid.length && row < 8; row++) {
-    final joined = grid[row].whereType<String>().join(' ');
-    if (keys.every(joined.contains)) return row;
-  }
-  return -1;
-}
+int _headerRowIndexOf(List<List<String?>> grid, List<String> keys) =>
+    genericGridHeaderRowIndexOf(grid, keys);
 
-int _columnOf(List<String> header, List<String> keys) {
+String? _cellAt(List<String?> row, int index) =>
+    genericTableColumnValue(row, index);
+
+int _columnOf(List<String?> header, List<String> keys) {
   for (final key in keys) {
-    final index = header.indexWhere((cell) => cell.contains(key));
+    final index = header.indexWhere((cell) => (cell ?? '').contains(key));
     if (index >= 0) return index;
   }
   return -1;
-}
-
-String? _cellAt(List<String?> row, int index) {
-  if (index < 0 || index >= row.length) return null;
-  return row[index];
 }
 
 List<Map<String, Object?>> _parseGrades(dom.Element table, String semesterId) {

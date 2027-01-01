@@ -8,11 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'state/app_state.dart';
-import 'theme.dart';
 import 'widgets/settings_kit.dart';
 import 'widgets/theme_page_kit.dart';
-
-part 'interaction_page_widgets.dart';
 
 Future<void> showInteractionPage(BuildContext context) {
   return Navigator.of(
@@ -101,7 +98,7 @@ class _Body extends StatelessWidget {
               ),
             ),
             const SettingsDivider(),
-            _sliderRow(
+            SettingsSliderRow(
               icon: Icons.speed_rounded,
               title: '横滑切换阈值',
               subtitle: '滑动多快才翻页，调高更不容易误触',
@@ -130,7 +127,7 @@ class _Body extends StatelessWidget {
             ),
             if (s.hapticFeedback) ...[
               const SettingsDivider(),
-              _sliderRow(
+              SettingsSliderRow(
                 icon: Icons.graphic_eq_rounded,
                 title: '震动强度',
                 subtitle: '无级调节，0% 最轻、100% 最强',
@@ -162,32 +159,10 @@ class _Body extends StatelessWidget {
         ),
 
         const SizedBox(height: 12),
-        ThemePageCard(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.info_outline_rounded,
-                  size: 16,
-                  color: AppTheme.textSecondary,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    '震动强度依赖设备能力，部分机型不支持调节。'
-                    '玻璃效果已移到「外观 → 玻璃质感」。',
-                    style: AppTheme.caption.copyWith(
-                      fontSize: 12.5,
-                      height: 1.45,
-                      color: AppTheme.textSecondary.withValues(alpha: 0.78),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
+        const ThemePageNoteCard(
+          text:
+              '震动强度依赖设备能力，部分机型不支持调节。'
+              '玻璃效果已移到「外观 → 玻璃质感」。',
         ),
       ],
     );

@@ -22,7 +22,7 @@ import '../data/repository.dart';
 
 import '../core/campus_time.dart';
 import 'state/app_state.dart';
-import 'agent_workbench_page.dart';
+import 'ai_chat_page.dart';
 import 'breakpoints.dart';
 import 'immersive.dart';
 import 'theme.dart';

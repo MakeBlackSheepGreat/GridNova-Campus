@@ -36,16 +36,15 @@ Future<String> _readBoundedText(
 
 Map<String, dynamic> _decodeObject(String source, String code) {
   try {
-    final Object? value = jsonDecode(source);
-    if (value is Map<String, dynamic>) return value;
-  } on FormatException {
-    // 统一转换为稳定市场错误码。
+    // 契约层原语判定失败时抛 PluginContractException，这里只做一行异常适配。
+    return decodeStrictJson(source, code: code, message: '市场登记文件不是有效对象');
+  } on PluginContractException catch (error) {
+    throw MarketException(error.code, error.message);
   }
-  throw MarketException(code, '市场登记文件不是有效对象');
 }
 
 void _validateId(String id) {
-  if (!RegExp(r'^[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*){2,}$').hasMatch(id)) {
+  if (!isValidPluginId(id)) {
     throw const MarketException('MARKET_ID_INVALID', '插件 id 无效');
   }
 }

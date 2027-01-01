@@ -41,6 +41,18 @@ double sheetMaxHeight(BuildContext context) {
   return mq.size.height - mq.padding.top - 24;
 }
 
+/// 弹窗表单输入框的统一描边（三态）：G20 圆角、1px 描边压在内侧。
+///
+/// 四个表单原来各自手抄一遍 border / enabledBorder / focusedBorder 三条
+/// OutlineInputBorder，圆角与描边参数完全一样，只有内距（12/13/14）与填色
+/// 两套不同——那些留在调用方，这里只收描边本身。
+OutlineInputBorder sheetFieldBorder([Color? side]) {
+  return OutlineInputBorder(
+    borderRadius: BorderRadius.circular(kCardRadius),
+    borderSide: BorderSide(color: side ?? AppTheme.outline),
+  );
+}
+
 /// 弹窗标题行：18px 标题 + 可选右侧动作。
 ///
 /// 弹窗标题原来散落 15/17/18/19 四档，统一到这里。
@@ -189,41 +201,18 @@ class SheetChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return GestureDetector(
+    // 与二级页选择器同一实现：定宽 + 零内距 + 字体自身行高 + 等宽数字。
+    // AppTheme.accent / textSecondary 就是 colorScheme 的 primary /
+    // onSurfaceVariant（见 theme.dart 的 apply），这里不再各取一半。
+    return ThemePageSelectChip(
+      label: label,
+      selected: selected,
       onTap: onTap,
-      child: SizedBox(
-        width: width,
-        height: height,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: selected ? AppTheme.accent : scheme.surfaceContainer,
-            // 小件档圆角（10）；描边压内侧避免半像素毛边。
-            borderRadius: BorderRadius.circular(kDecorRadius),
-            border: Border.fromBorderSide(
-              BorderSide(
-                color: selected ? AppTheme.accent : AppTheme.outline,
-                width: 1,
-                strokeAlign: BorderSide.strokeAlignInside,
-              ),
-            ),
-          ),
-          child: Center(
-            child: MediaQuery.withNoTextScaling(
-              child: Text(
-                label,
-                maxLines: 1,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                  color: selected ? scheme.onPrimary : AppTheme.textSecondary,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+      width: width,
+      height: height,
+      padding: EdgeInsets.zero,
+      textHeight: null,
+      tabularFigures: true,
     );
   }
 }

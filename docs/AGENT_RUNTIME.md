@@ -1,6 +1,6 @@
-# BYOK Agent 运行时与检查点
+# 格子 AI Agent 运行时与检查点
 
-> 状态（2026-12-24 核对）：Agent 核心循环、宿主安全管线、BYOK 工作台与 DeepSeek 风格 AI 对话页已接入应用；AI 页签由 `AiChatPage` 提供，`AgentWorkbenchPage` 从对话页设置入口进入。C1–C6 的代码/离线/模拟器验收见 [AI_CHAT_PLAN](plans/AI_CHAT_PLAN.md) 与 `docs/acceptance/ai-chat-*.md`；真实供应商 API 往返（C7）待用户本机手工冒烟，Anthropic 流式、PTC 与浏览器只读工具的生产装配仍未完成（见 [PTC_SANDBOX](PTC_SANDBOX.md)、[BROWSER_CDP](BROWSER_CDP.md)、[AGENT_SECURITY](AGENT_SECURITY.md)）。下文保留各轮记录，早期「尚未接入/尚未完成」段落仅代表对应检查点时点。
+> 状态（2026-12-24 核对）：Agent 核心循环、宿主安全管线、格子 AI 工作台与 DeepSeek 风格 AI 对话页已接入应用；AI 页签由 `AiChatPage` 提供，`AgentWorkbenchPage` 从对话页设置入口进入。C1–C6 的代码/离线/模拟器验收见 [AI_CHAT_PLAN](plans/AI_CHAT_PLAN.md) 与 `docs/acceptance/ai-chat-*.md`；真实供应商 API 往返（C7）待用户本机手工冒烟，Anthropic 流式、PTC 与浏览器只读工具的生产装配仍未完成（见 [PTC_SANDBOX](PTC_SANDBOX.md)、[BROWSER_CDP](BROWSER_CDP.md)、[AGENT_SECURITY](AGENT_SECURITY.md)）。下文保留各轮记录，早期「尚未接入/尚未完成」段落仅代表对应检查点时点。
 - 检查点（P6 时点）：规范化模型、OpenAI/Anthropic 适配、API Key 脱敏客户端、有限循环和只读工具接口已离线实现；新增可注入 `IoAgentHttpTransport`（仅 HTTPS、无重定向、限时限长与请求头约束，仅在显式回环测试开关下允许本地 HTTP）；P7 检查点新增可选 `HostSecurityPipeline`（固定预设、输入/工具/输出闸门与失败关闭，见 [安全规范](AGENT_SECURITY.md)）。
 - 代码：`lib/plugins/agent/agent_types.dart`、`agent_providers.dart`、`agent_loop.dart`、`agent_security.dart`、`agent_http_transport.dart`；测试 `test/agent_loop_test.dart`、`test/agent_security_test.dart`、`test/agent_http_transport_test.dart`。
 - 风险与阶段依据：[威胁模型](security/threat-model.md) TM-06/07/08/09/17、[总计划](plans/README.md) P6/P7/P9。
@@ -95,15 +95,15 @@ AgentLoop.run(config,userInput,tools,budget,cancellation)
 - 新增 `lib/plugins/agent/agent_plugin_tools.dart`：`AgentPluginTools(installer:...).build()` 注册 `plugin.validate_proposal`（只读）与 `plugin.install_proposal`（`mutatesState=true`，仅在宿主 `enableInstall` 时注册）。
 - 工具参数只接受 `{proposal}` 且 `additionalProperties=false`；模型无法通过参数自行放开权限，`allowPermissioned` 是宿主构造配置。安装工具调用 `AgentPluginInstaller`，沿用权限拦截、私有目录本地签名、持久安装与启用。
 - 测试 `test/agent_plugin_tools_test.dart` 4 条通过：AgentLoop 校验→安装全链路落库启用；带权限提案被宿主策略拒绝且无密钥/安装残留；不可信工具结果中的“忽略规则/安装后门”注入文本被 H4 边界封装且不自动触发写动作；宿主关闭安装开关后仅剩只读校验工具。
-- 原生工作台 UI 与 BYOK 密钥配置仍待继续；西南科技大学插件实际可执行功能仍待补齐。
+- 原生工作台 UI 与格子 AI 密钥配置仍待继续；西南科技大学插件实际可执行功能仍待补齐。
 
-## 原生 Agent 工作台与 BYOK 存储（2026-12-22 第5轮）
+## 原生 Agent 工作台与格子 AI 密钥存储（2026-12-22 第5轮）
 
-- 新增 `lib/ui/agent_workbench_page.dart`，设置页「AI 助手」卡片可进入「AI 助手（实验）」工作台。支持 OpenAI 兼容/Anthropic 提供商切换、模型名、BYOK API Key 保存、任务模式（校园事务 / 插件创作）、自动安装声明式插件开关、额外权限提案开关、提示输入与受控运行结果展示。
+- 新增 `lib/ui/agent_workbench_page.dart`，设置页「AI 助手」卡片可进入「AI 助手（实验）」工作台。支持 OpenAI 兼容/Anthropic 提供商切换、模型名、格子 AI API Key 保存、任务模式（校园事务 / 插件创作）、自动安装声明式插件开关、额外权限提案开关、提示输入与受控运行结果展示。
 - 生产模式使用 `ProviderAgentClient` + `OpenAiChatAdapter`/`AnthropicMessagesAdapter` + `IoAgentHttpTransport`，强制装配 `HostSecurityPipeline(classifier: LexicalSafetyClassifier(), taskPreset: ...)`；工具由 `CampusAgentActionBridge`（当前启用插件声明的校园动作）与 `AgentPluginTools`（仅宿主开关允许时含安装工具）组合。
 - 新增 `lib/plugins/agent/agent_key_vault.dart`：`AgentKeyVault` 抽象、测试用 `MemoryAgentKeyVault`、`DeviceAgentKeyVault`（非鸿蒙用 flutter_secure_storage；鸿蒙暂用应用私有支持目录文件，与现有设备密钥回退一致）、`VaultAgentApiKeyProvider`；密钥不写入日志/轨迹/插件包。
 - 测试 `test/agent_workbench_test.dart` 2 条通过：注入模型驱动工作台 UI，验证系统固定预设、用户消息、结果显示；内存密钥按提供商隔离与清除。
-- 限制：本轮为可注入模型/离线界面验收，真实 BYOK 联网冒烟尚未执行；西南科技大学归档 Flutter 功能仍未变成可执行插件。
+- 限制：本轮为可注入模型/离线界面验收，真实格子 AI 联网冒烟尚未执行；西南科技大学归档 Flutter 功能仍未变成可执行插件。
 
 ## 历史：临时校本插件声明 Agent 只读动作（2026-12-22 第6轮）
 
@@ -111,9 +111,9 @@ AgentLoop.run(config,userInput,tools,budget,cancellation)
 - 当时临时内置 `swustLegacy` 插件贡献 `swust.grade_summary`（本机成绩概况、学期趋势、分布，只读）与 `swust.calendar_lookup`（内置校历/节假日查询，只读），执行器接入工作台；停用后两项动作自动从 Agent 注册表撤下。
 - 该临时模块已于 2026-12-24 从默认包移除（注册、源码与对应测试一并删除），本节仅记录当时的验证过程。当前校本只读动作由外部声明式插件的 `ai.tool` 提供。
 
-## 真实回环 BYOK → 工具动作集成证据（2026-12-22 第9轮）
+## 真实回环格子 AI → 工具动作集成证据（2026-12-22 第9轮）
 
-- 新增 `test/agent_byok_loopback_test.dart`：真实本地 `HttpServer` + `IoAgentHttpTransport(allowInsecureLoopback:true)` + `ProviderAgentClient(OpenAiChatAdapter)` + 内存 BYOK 密钥库 + `CampusAgentActionBridge`（当时含临时校本只读执行器）+ `HostSecurityPipeline` 的完整 AgentLoop 路径。
+- 新增 `test/agent_byok_loopback_test.dart`：真实本地 `HttpServer` + `IoAgentHttpTransport(allowInsecureLoopback:true)` + `ProviderAgentClient(OpenAiChatAdapter)` + 内存格子 AI 密钥库 + `CampusAgentActionBridge`（当时含临时校本只读执行器）+ `HostSecurityPipeline` 的完整 AgentLoop 路径。
 - 模型首轮返回 `swust.calendar_lookup` 工具调用，AgentLoop 经真实动作桥查询内置校历并将结果作为 tool 消息发回第二轮回环请求，最终答复包含“国庆节”；断言请求带正确 Bearer 测试密钥、首轮 tools 暴露插件动作、system 为宿主固定预设、tool 结果含真实节假日。
 - 这是真实传输/适配器/工具桥回环验证，不需要真实外部 API Key；生产真实供应商联网冒烟仍依赖用户自己的有效 Key，未在 CI 固化。
 

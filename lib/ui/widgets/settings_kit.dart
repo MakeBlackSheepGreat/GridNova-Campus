@@ -9,6 +9,34 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import 'theme_page_kit.dart';
 
+// ── 滑杆统一参数 ────────────────────────────────────────────
+
+/// 滑杆轨道高度。
+const double kSliderTrackHeight = 3;
+
+/// 滑杆拇指半径。
+///
+/// 之前 8 份滑块行各写一套参数，拇指半径漂成 6.5 / 7 / 8 三档、按压半径
+/// 漂成 13 / 14 两档。这里统一取 7 + 14（占多数的基准值）；色相条是另一种
+/// 视觉（渐变轨道 + 白色拇指 8），不套这套参数。
+const double kSliderThumbRadius = 7;
+
+/// 滑杆按压半径，与 [kSliderThumbRadius] 配对。
+const double kSliderOverlayRadius = 14;
+
+/// 滑块行统一使用的 [SliderTheme]：只补轨道、拇指与按压三档，其余继承当前主题。
+SliderThemeData settingsSliderTheme(BuildContext context) {
+  return SliderTheme.of(context).copyWith(
+    trackHeight: kSliderTrackHeight,
+    thumbShape: const RoundSliderThumbShape(
+      enabledThumbRadius: kSliderThumbRadius,
+    ),
+    overlayShape: const RoundSliderOverlayShape(
+      overlayRadius: kSliderOverlayRadius,
+    ),
+  );
+}
+
 /// 设置分组卡片：主题页同款 G20 卡片，禁止再单独定义一套圆角。
 class SettingsCard extends StatelessWidget {
   const SettingsCard({super.key, required this.children});
@@ -203,11 +231,7 @@ class SettingsFontScaleRow extends StatelessWidget {
             ],
           ),
           SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              trackHeight: 3,
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
-              overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
-            ),
+            data: settingsSliderTheme(context),
             child: Slider(
               value: value.clamp(0.85, 1.30),
               min: 0.85,
@@ -246,3 +270,163 @@ class SettingsFontScaleRow extends StatelessWidget {
     );
   }
 }
+
+/// 通用滑块行：[SettingsTile] 行头（图标座 + 标题 + 副标题 + 右侧当前值）
+/// 下面接一条滑杆。
+///
+/// 玻璃质感、手势与触感、动效、通知四页原来各抄了一份逐字节相同的
+/// `_sliderRow`，参数、内距、字号、滑杆参数全一样；这里收成唯一实现，
+/// 新增滑块行直接复用，不要再复制。
+class SettingsSliderRow extends StatelessWidget {
+  const SettingsSliderRow({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.display,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.divisions,
+    required this.onChanged,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  /// 行头右侧的当前值文案（如 `80%`）。
+  final String display;
+  final double value;
+  final double min;
+  final double max;
+  final int divisions;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SettingsTile(
+            icon: icon,
+            title: title,
+            subtitle: subtitle,
+            padding: EdgeInsets.zero,
+            trailing: Text(
+              display,
+              style: AppTheme.caption.copyWith(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.accent,
+              ),
+            ),
+          ),
+          SliderTheme(
+            data: settingsSliderTheme(context),
+            child: Slider(
+              value: value.clamp(min, max),
+              min: min,
+              max: max,
+              divisions: divisions,
+              onChanged: onChanged,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 紧凑设置行：13.5 标题 + 10.5 副标题 + 18 号前置图标，用于弹窗与密集列表。
+///
+/// 与页面级 [SettingsTile] 分成两档是刻意的：弹窗一屏要放 6~10 行，40 的
+/// 图标座会把每行撑到 68 高。原来这第二档字号被抄了 8 份（课表样式 5 行、
+/// 课表导入 2 行、课程列表 1 行），图标尺寸还在 17/18 之间漂移；这里收成
+/// 唯一实现，新增弹窗行项直接复用。
+class SettingsCompactTile extends StatelessWidget {
+  const SettingsCompactTile({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+    this.onTap,
+    this.iconSize = kCompactIconSize,
+    this.iconColor,
+    this.titleColor,
+    this.titleWeight,
+    this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final double iconSize;
+  final Color? iconColor;
+  final Color? titleColor;
+  final FontWeight? titleWeight;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final row = Padding(
+      padding: padding,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Icon(
+            icon,
+            size: iconSize,
+            color: iconColor ?? AppTheme.textSecondary,
+          ),
+          const SizedBox(width: kCompactIconGap),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: AppTheme.body.copyWith(
+                    fontSize: kCompactTitleSize,
+                    fontWeight: titleWeight,
+                    color: titleColor,
+                  ),
+                ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle!,
+                    style: AppTheme.caption.copyWith(
+                      fontSize: kCompactSubtitleSize,
+                      color: AppTheme.textTertiary,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          ?trailing,
+        ],
+      ),
+    );
+    if (onTap == null) return row;
+    return InkWell(onTap: onTap, child: row);
+  }
+}
+
+/// 紧凑设置行的标题字号。第二档字号只在这里定义一次。
+const double kCompactTitleSize = 13.5;
+
+/// 紧凑设置行的副标题字号。
+const double kCompactSubtitleSize = 10.5;
+
+/// 紧凑设置行的前置图标尺寸（原 17/18 两档，统一取占多数的 18）。
+const double kCompactIconSize = 18;
+
+/// 紧凑设置行图标与文字的间距。
+const double kCompactIconGap = 11;

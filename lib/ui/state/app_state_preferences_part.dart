@@ -34,6 +34,7 @@ extension AppStatePreferencesPart on AppState {
   }) async {
     final repo = _repository;
     if (repo == null) return;
+    final before = repo.document.clone();
     final previousSettings = repo.document.settings;
     repo.document.settings = previousSettings.copyWith(
       hapticFeedback: hapticFeedback,
@@ -67,24 +68,7 @@ extension AppStatePreferencesPart on AppState {
       calendarExportEnabled: calendarExportEnabled,
     );
     // 同步到全局，让 scaleDuration / hapticClick 立刻用新值
-    globalAnimationSpeed = repo.document.settings.animationSpeed;
-    globalHapticIntensity = repo.document.settings.hapticIntensity;
-    pageTransition = repo.document.settings.pageTransition;
-    showScrollIndicator = repo.document.settings.showScrollIndicator;
-    bounceEffect = repo.document.settings.bounceEffect;
-    try {
-      await _vault?.save();
-    } catch (_) {
-      repo.document.settings = previousSettings;
-      globalAnimationSpeed = previousSettings.animationSpeed;
-      globalHapticIntensity = previousSettings.hapticIntensity;
-      pageTransition = previousSettings.pageTransition;
-      showScrollIndicator = previousSettings.showScrollIndicator;
-      bounceEffect = previousSettings.bounceEffect;
-      notifyStateChanged();
-      return;
-    }
-    notifyStateChanged();
+    _syncGlobalAppearance(repo.document.settings);
 
     // 通知相关设置变了就重排提醒：
     // 开关、提前量、免打扰都会影响排程结果
@@ -97,13 +81,32 @@ extension AppStatePreferencesPart on AppState {
         quietHoursEnabled != null ||
         quietHoursStart != null ||
         quietHoursEnd != null;
-    if (touchedNotification) {
-      await rescheduleReminders();
+    final ok = await commitApplied(
+      before,
+      afterSuccess: () async {
+        if (touchedNotification) {
+          await rescheduleReminders();
+        }
+        if (liveUpdatesEnabled != null) {
+          await refreshLiveUpdate();
+          await refreshScheduledLiveUpdates();
+        }
+      },
+    );
+    if (!ok) {
+      // 外观全局变量不在文档里，回滚后要跟着退回旧值再通知一次。
+      _syncGlobalAppearance(previousSettings);
+      notifyStateChanged();
     }
-    if (liveUpdatesEnabled != null) {
-      await refreshLiveUpdate();
-      await refreshScheduledLiveUpdates();
-    }
+  }
+
+  /// 把设置里的外观/反馈数值同步到全局变量，让渲染立刻用新值。
+  void _syncGlobalAppearance(AppSettings s) {
+    globalAnimationSpeed = s.animationSpeed;
+    globalHapticIntensity = s.hapticIntensity;
+    pageTransition = s.pageTransition;
+    showScrollIndicator = s.showScrollIndicator;
+    bounceEffect = s.bounceEffect;
   }
 
   /// 强制重算主题并重建整棵树。
@@ -139,6 +142,8 @@ extension AppStatePreferencesPart on AppState {
   Future<void> saveCustomTheme(CustomThemeStyle style) async {
     final repo = _repository;
     if (repo == null) return;
+    final before = repo.document.clone();
+    final previousTheme = activeCustomTheme;
     final list = [...repo.document.settings.customThemes];
     final idx = list.indexWhere((s) => s.id == style.id);
     if (idx >= 0) {
@@ -152,26 +157,34 @@ extension AppStatePreferencesPart on AppState {
     );
     // 同步到全局，AppTheme.apply 下一帧就会用新参数
     activeCustomTheme = style;
-    notifyStateChanged();
-    await _vault?.save();
+    if (!await commitApplied(before)) {
+      activeCustomTheme = previousTheme;
+      notifyStateChanged();
+    }
   }
 
   /// 切换到某套自定义样式。
   Future<void> selectCustomTheme(CustomThemeStyle style) async {
     final repo = _repository;
     if (repo == null) return;
+    final before = repo.document.clone();
+    final previousTheme = activeCustomTheme;
     repo.document.settings = repo.document.settings.copyWith(
       activeCustomThemeId: style.id,
     );
     activeCustomTheme = style;
-    notifyStateChanged();
-    await _vault?.save();
+    if (!await commitApplied(before)) {
+      activeCustomTheme = previousTheme;
+      notifyStateChanged();
+    }
   }
 
   /// 删除一套自定义样式。
   Future<void> deleteCustomTheme(String id) async {
     final repo = _repository;
     if (repo == null) return;
+    final before = repo.document.clone();
+    final previousTheme = activeCustomTheme;
     final list = repo.document.settings.customThemes
         .where((s) => s.id != id)
         .toList();
@@ -181,14 +194,20 @@ extension AppStatePreferencesPart on AppState {
       clearActiveCustomTheme: wasActive,
     );
     if (wasActive) activeCustomTheme = null;
-    notifyStateChanged();
-    await _vault?.save();
+    if (!await commitApplied(before)) {
+      activeCustomTheme = previousTheme;
+      notifyStateChanged();
+    }
   }
 
   /// 切换 MD3 主题风格。
   Future<void> setMd3Theme(Md3Theme theme) async {
     final repo = _repository;
     if (repo == null) return;
+    final before = repo.document.clone();
+    final previousMd3 = activeMd3Theme;
+    final previousSeed = customSeedColor;
+    final previousTheme = activeCustomTheme;
     repo.document.settings = repo.document.settings.copyWith(
       md3Theme: theme.name,
       clearCustomSeed: true,
@@ -196,32 +215,40 @@ extension AppStatePreferencesPart on AppState {
     activeMd3Theme = theme;
     customSeedColor = null;
     activeCustomTheme = null;
-    notifyStateChanged();
-    await _vault?.save();
+    if (!await commitApplied(before)) {
+      activeMd3Theme = previousMd3;
+      customSeedColor = previousSeed;
+      activeCustomTheme = previousTheme;
+      notifyStateChanged();
+    }
   }
 
   /// 设置自定义种子色。传 null 表示恢复预设主题。
   Future<void> setCustomSeed(Color? seed) async {
     final repo = _repository;
     if (repo == null) return;
+    final before = repo.document.clone();
+    final previousSeed = customSeedColor;
     repo.document.settings = repo.document.settings.copyWith(
       customSeedColor: seed?.toARGB32(),
       clearCustomSeed: seed == null,
     );
     customSeedColor = seed;
-    notifyStateChanged();
-    await _vault?.save();
+    if (!await commitApplied(before)) {
+      customSeedColor = previousSeed;
+      notifyStateChanged();
+    }
   }
 
   /// 切换预测性返回手势。
   Future<void> setPredictiveBack(bool on) async {
     final repo = _repository;
     if (repo == null) return;
+    final before = repo.document.clone();
     repo.document.settings = repo.document.settings.copyWith(
       predictiveBack: on,
     );
-    notifyStateChanged();
-    await _vault?.save();
+    await commitApplied(before);
   }
 
   /// 课表背景图路径。
@@ -257,35 +284,34 @@ extension AppStatePreferencesPart on AppState {
     await File(picked.path).copy(target.path);
 
     // 换图后旧文件可能残留，这里直接覆盖同名文件，不需要额外清理。
+    final before = repo.document.clone();
     repo.document.settings = repo.document.settings.copyWith(
       backgroundImagePath: target.path,
     );
-    notifyStateChanged();
-    await _vault?.save();
-    return true;
+    return commitApplied(before);
   }
 
   /// 移除背景图。
   Future<void> clearBackgroundImage() async {
     final repo = _repository;
     if (repo == null) return;
+    final before = repo.document.clone();
     repo.document.settings = repo.document.settings.copyWith(
       clearBackgroundImage: true,
     );
-    notifyStateChanged();
-    await _vault?.save();
+    await commitApplied(before);
   }
 
   /// 调整背景图不透明度 / 模糊。
   Future<void> updateBackgroundImage({double? opacity, double? blur}) async {
     final repo = _repository;
     if (repo == null) return;
+    final before = repo.document.clone();
     repo.document.settings = repo.document.settings.copyWith(
       backgroundImageOpacity: opacity,
       backgroundImageBlur: blur,
     );
-    notifyStateChanged();
-    await _vault?.save();
+    await commitApplied(before);
   }
 
   /// 当前卡片文字颜色模式。
@@ -296,25 +322,33 @@ extension AppStatePreferencesPart on AppState {
   Future<void> setCardTextMode(String mode) async {
     final repo = _repository;
     if (repo == null) return;
+    final before = repo.document.clone();
+    final previousMode = cardTextMode;
     repo.document.settings = repo.document.settings.copyWith(
       cardTextMode: mode,
     );
     cardTextMode = mode;
-    notifyStateChanged();
-    await _vault?.save();
+    if (!await commitApplied(before)) {
+      cardTextMode = previousMode;
+      notifyStateChanged();
+    }
   }
 
   /// 切换配色方案。
   Future<void> setCoursePalette(CoursePalette p) async {
     final repo = _repository;
     if (repo == null) return;
+    final before = repo.document.clone();
+    final previousPalette = activePalette;
     repo.document.settings = repo.document.settings.copyWith(
       coursePalette: p.name,
     );
     // 全局变量同步，colorForSeed 立刻用新色板。
     activePalette = p;
-    notifyStateChanged();
-    await _vault?.save();
+    if (!await commitApplied(before)) {
+      activePalette = previousPalette;
+      notifyStateChanged();
+    }
   }
 
   /// 切换当前查看的学期。
@@ -322,6 +356,8 @@ extension AppStatePreferencesPart on AppState {
   Future<void> selectSemester(String semesterId) async {
     final repo = _repository;
     if (repo == null) return;
+    final before = repo.document.clone();
+    final previousWeek = _selectedWeek;
     repo.document.settings = repo.document.settings.copyWith(
       activeSemesterId: semesterId,
     );
@@ -329,8 +365,11 @@ extension AppStatePreferencesPart on AppState {
     // 诊断：确认选中学期与数据是否对得上
     final sessions = repo.sessionsOf(semesterId);
     debugPrint('[semester] 切到 $semesterId，该学期 session 数 = ${sessions.length}');
-    notifyStateChanged();
-    await _vault?.save();
+    if (!await commitApplied(before)) {
+      // 周次是纯界面状态，回滚后跟着退回去。
+      _selectedWeek = previousWeek;
+      notifyStateChanged();
+    }
   }
 
   /// 新增自定义课程并立即保存。
@@ -345,12 +384,12 @@ extension AppStatePreferencesPart on AppState {
   }) async {
     final repo = _repository;
     final sem = semester;
-    final vault = _vault;
-    if (repo == null || sem == null || vault == null) return false;
+    if (repo == null || sem == null || _vault == null) return false;
     if (name.trim().isEmpty) return false;
     final historyBefore = ScheduleEditSnapshot.capture(repo.document);
+    final before = repo.document.clone();
 
-    final courseId = repo.addCustomCourse(
+    repo.addCustomCourse(
       semesterId: sem.id,
       name: name.trim(),
       teacher: teacher,
@@ -360,74 +399,64 @@ extension AppStatePreferencesPart on AppState {
       endSlot: endSlot,
       weeks: weeks,
     );
-    try {
-      await vault.save();
-    } catch (_) {
-      repo.removeCustomCourse(courseId);
-      _repository = Repository(repo.document);
-      notifyStateChanged();
-      return false;
-    }
     _repository = Repository(repo.document);
-    _recordEdit(
-      kind: ScheduleEditKind.customCourseAdd,
-      title: '添加自定义课程',
-      detail: name.trim(),
-      before: historyBefore,
-      after: ScheduleEditSnapshot.capture(repo.document),
+    return commitApplied(
+      before,
+      afterSuccess: () async {
+        _recordEdit(
+          kind: ScheduleEditKind.customCourseAdd,
+          title: '添加自定义课程',
+          detail: name.trim(),
+          before: historyBefore,
+          after: ScheduleEditSnapshot.capture(repo.document),
+        );
+        notifyStateChanged();
+        await rescheduleReminders();
+        await _refreshCalendar();
+      },
     );
-    notifyStateChanged();
-    await rescheduleReminders();
-    await _refreshCalendar();
-    return true;
   }
 
   /// 删除自定义课程。
   Future<bool> removeCustomCourse(String courseId) async {
     final repo = _repository;
-    final vault = _vault;
-    if (repo == null || vault == null) return false;
+    if (repo == null || _vault == null) return false;
     final course = repo.courseById(courseId);
     if (course == null ||
         course.provenance?.sourceId != Repository.customSourceId) {
       return false;
     }
-    final sessions = repo.document.sessions
-        .where((s) => s.courseId == courseId)
-        .toList();
     final historyBefore = ScheduleEditSnapshot.capture(repo.document);
+    final before = repo.document.clone();
     if (!repo.removeCustomCourse(courseId)) return false;
-    try {
-      await vault.save();
-    } catch (_) {
-      repo.document.courses.add(course);
-      repo.document.sessions.addAll(sessions);
-      repo.invalidateIndex();
-      _repository = Repository(repo.document);
-      notifyStateChanged();
-      return false;
-    }
     _repository = Repository(repo.document);
-    _recordEdit(
-      kind: ScheduleEditKind.customCourseRemove,
-      title: '删除自定义课程',
-      detail: course.name,
-      before: historyBefore,
-      after: ScheduleEditSnapshot.capture(repo.document),
+    return commitApplied(
+      before,
+      afterSuccess: () async {
+        _recordEdit(
+          kind: ScheduleEditKind.customCourseRemove,
+          title: '删除自定义课程',
+          detail: course.name,
+          before: historyBefore,
+          after: ScheduleEditSnapshot.capture(repo.document),
+        );
+        notifyStateChanged();
+        await rescheduleReminders();
+        await _refreshCalendar();
+      },
     );
-    notifyStateChanged();
-    await rescheduleReminders();
-    await _refreshCalendar();
-    return true;
   }
 
   /// 当前学期的自定义课程。
   List<Course> get customCourses => _courseQueries.customCourses;
 
   /// 保存设置到保险库。
+  ///
+  /// 文档变更由调用方就地完成，这里只接管落盘段（通知顺序与失败路径统一）。
   Future<void> persistSettings() async {
-    notifyStateChanged();
-    await _vault?.save();
+    final repo = _repository;
+    if (repo == null) return;
+    await commitApplied(repo.document.clone());
   }
 
   /// 更新外观设置。
@@ -435,11 +464,11 @@ extension AppStatePreferencesPart on AppState {
   Future<void> updatePluginMarketConfig(String encoded) async {
     final repo = _repository;
     if (repo == null) return;
+    final before = repo.document.clone();
     repo.document.settings = repo.document.settings.copyWith(
       pluginMarketConfig: encoded,
     );
-    notifyStateChanged();
-    await _vault?.save();
+    await commitApplied(before);
   }
 
   Future<void> updateAppearance({
@@ -466,6 +495,7 @@ extension AppStatePreferencesPart on AppState {
   }) async {
     final repo = _repository;
     if (repo == null) return;
+    final before = repo.document.clone();
     repo.document.settings = repo.document.settings.copyWith(
       themeMode: themeMode,
       fontScale: fontScale,
@@ -488,7 +518,6 @@ extension AppStatePreferencesPart on AppState {
       smartWeekend: smartWeekend,
       timetableViewMode: timetableViewMode,
     );
-    notifyStateChanged();
-    await _vault?.save();
+    await commitApplied(before);
   }
 }

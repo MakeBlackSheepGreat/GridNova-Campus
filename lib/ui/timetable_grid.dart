@@ -96,10 +96,18 @@ class DayCell extends StatelessWidget {
         date!.day == today.day;
 
     // 校本节假日由第三方插件提供；默认核心只高亮今天，不内置任何学校校历。
-    final mainColor = isToday ? AppTheme.accent : AppTheme.textTertiary;
+    // 星期单字从最弱的 tertiary 提到次级文字色：日期已经在 secondary，
+    // 两者同级时靠字号/字重分层，读起来不再「一整行都是淡的」。
+    final mainColor = isToday ? AppTheme.accent : AppTheme.textSecondary;
     final subColor = isToday ? AppTheme.accent : AppTheme.textSecondary;
 
-    // 紧凑排列：星期与日期各一行，行高压到刚好不溢出（容器高 42）。
+    // 紧凑排列：星期与日期各一行，两行之间留 3 的空隙。
+    //
+    // 之前两行贴着排（10 号 / 9.5 号、w500），小字号下一整行细字挤在一起，
+    // 分不清哪个是星期、哪个是日期。这里各提一档：星期 11/w600 改用次级
+    // 文字色（原来是最弱的 tertiary），日期 10.5/w600 保持次级色，两行之间
+    // 给 3 的空隙。容器高 34 仍放得下（11×1.05 + 3 + 10.5×1.05 ≈ 25.6，
+    // 全局字号 130% 时约 33.2）。今天的强调（accent + w700）不变。
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
@@ -109,32 +117,28 @@ class DayCell extends StatelessWidget {
           maxLines: 1,
           style: AppTheme.caption.copyWith(
             color: mainColor,
-            fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
-            fontSize: 10,
+            fontWeight: isToday ? FontWeight.w700 : FontWeight.w600,
+            fontSize: 11,
             height: 1.05,
           ),
         ),
-        if (showDate)
+        if (showDate) ...[
+          const SizedBox(height: 3),
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  date == null ? '--' : '${date!.month}/${date!.day}',
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    height: 1.1,
-                    fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
-                    color: subColor,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ],
+            child: Text(
+              date == null ? '--' : '${date!.month}/${date!.day}',
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 10.5,
+                height: 1.05,
+                fontWeight: isToday ? FontWeight.w700 : FontWeight.w600,
+                color: subColor,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
           ),
+        ],
       ],
     );
   }

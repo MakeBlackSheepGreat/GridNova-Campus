@@ -9,7 +9,15 @@ class _BackgroundImageRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final has = state.backgroundImagePath != null;
-    return InkWell(
+    return SettingsCompactTile(
+      icon: Icons.image_outlined,
+      title: '课表背景图',
+      subtitle: has ? '已设置，点击移除' : '从相册选一张图铺在课表底层',
+      trailing: Icon(
+        has ? Icons.delete_outline_rounded : Icons.add_photo_alternate_outlined,
+        size: 19,
+        color: has ? AppTheme.danger : AppTheme.textTertiary,
+      ),
       onTap: () async {
         if (has) {
           await state.clearBackgroundImage();
@@ -22,38 +30,6 @@ class _BackgroundImageRow extends StatelessWidget {
             ..showSnackBar(const SnackBar(content: Text('没有选择图片')));
         }
       },
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
-          children: [
-            Icon(Icons.image_outlined, size: 18, color: AppTheme.textSecondary),
-            const SizedBox(width: 11),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('课表背景图', style: AppTheme.body.copyWith(fontSize: 13.5)),
-                  const SizedBox(height: 2),
-                  Text(
-                    has ? '已设置，点击移除' : '从相册选一张图铺在课表底层',
-                    style: AppTheme.caption.copyWith(
-                      fontSize: 10.5,
-                      color: AppTheme.textTertiary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Icon(
-              has
-                  ? Icons.delete_outline_rounded
-                  : Icons.add_photo_alternate_outlined,
-              size: 19,
-              color: has ? AppTheme.danger : AppTheme.textTertiary,
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -78,21 +54,10 @@ class _TextModeRow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(
-                Icons.text_fields_rounded,
-                size: 18,
-                color: AppTheme.textSecondary,
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Text(
-                  '卡片文字颜色',
-                  style: AppTheme.body.copyWith(fontSize: 13.5),
-                ),
-              ),
-            ],
+          SettingsCompactTile(
+            icon: Icons.text_fields_rounded,
+            title: '卡片文字颜色',
+            padding: EdgeInsets.zero,
           ),
           const SizedBox(height: 2),
           // 描述与分段条分两行：并排时窄屏上描述只剩约 90dp，
@@ -181,53 +146,27 @@ class _PaletteRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    return SettingsCompactTile(
+      icon: Icons.palette_outlined,
+      title: '配色方案',
+      subtitle: '切换后课表颜色立刻变化',
       onTap: () => _pick(context),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
-          children: [
-            Icon(
-              Icons.palette_outlined,
-              size: 18,
-              color: AppTheme.textSecondary,
-            ),
-            const SizedBox(width: 11),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('配色方案', style: AppTheme.body.copyWith(fontSize: 13.5)),
-                  const SizedBox(height: 2),
-                  Text(
-                    '切换后课表颜色立刻变化',
-                    style: AppTheme.caption.copyWith(
-                      fontSize: 10.5,
-                      color: AppTheme.textTertiary,
-                    ),
-                  ),
-                ],
+      trailing: Row(
+        children: [
+          // 当前方案的色板预览
+          for (var i = 0; i < 4; i++)
+            Container(
+              width: 13,
+              height: 13,
+              margin: const EdgeInsets.only(left: 2),
+              decoration: BoxDecoration(
+                color: current.colors[i * 3 % current.colors.length],
+                shape: BoxShape.circle,
               ),
             ),
-            // 当前方案的色板预览
-            Row(
-              children: [
-                for (var i = 0; i < 4; i++)
-                  Container(
-                    width: 13,
-                    height: 13,
-                    margin: const EdgeInsets.only(left: 2),
-                    decoration: BoxDecoration(
-                      color: current.colors[i * 3 % current.colors.length],
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(width: 6),
-            Text(current.label, style: AppTheme.caption.copyWith(fontSize: 11)),
-          ],
-        ),
+          const SizedBox(width: 6),
+          Text(current.label, style: AppTheme.caption.copyWith(fontSize: 11)),
+        ],
       ),
     );
   }
@@ -318,29 +257,26 @@ class _SliderRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Column(
         children: [
-          Row(
-            children: [
-              Icon(icon, size: 17, color: AppTheme.textSecondary),
-              const SizedBox(width: 11),
-              Text(title, style: AppTheme.body.copyWith(fontSize: 13.5)),
-              const Spacer(),
-              Text(
-                display,
-                style: AppTheme.body.copyWith(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.accent,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
+          // 行头走紧凑设置行（图标 17 → 18 属统一后的漂移值）；滑杆仍由
+          // 外层 16/8 内距收进，不在行项里再叠一层。
+          SettingsCompactTile(
+            icon: icon,
+            title: title,
+            padding: EdgeInsets.zero,
+            trailing: Text(
+              display,
+              style: AppTheme.body.copyWith(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.accent,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
-            ],
-          ),
-          SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              trackHeight: 3,
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6.5),
-              overlayShape: const RoundSliderOverlayShape(overlayRadius: 13),
             ),
+          ),
+          // 滑杆参数走设置 kit 的唯一实现；这里原来的 6.5 / 13 是漂移值，
+          // 已统一到 kSliderThumbRadius(7) / kSliderOverlayRadius(14)。
+          SliderTheme(
+            data: settingsSliderTheme(context),
             child: Slider(
               value: value.clamp(min, max),
               min: min,
@@ -372,37 +308,15 @@ class _SwitchRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    return SettingsCompactTile(
+      icon: icon,
+      title: title,
+      subtitle: subtitle,
       onTap: () => onChanged(!value),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
-          children: [
-            Icon(icon, size: 17, color: AppTheme.textSecondary),
-            const SizedBox(width: 11),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: AppTheme.body.copyWith(fontSize: 13.5)),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: AppTheme.caption.copyWith(
-                      fontSize: 10.5,
-                      color: AppTheme.textTertiary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Switch.adaptive(
-              value: value,
-              activeThumbColor: AppTheme.accent,
-              onChanged: onChanged,
-            ),
-          ],
-        ),
+      trailing: Switch.adaptive(
+        value: value,
+        activeThumbColor: AppTheme.accent,
+        onChanged: onChanged,
       ),
     );
   }

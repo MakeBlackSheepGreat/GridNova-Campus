@@ -372,11 +372,19 @@ Uri? _httpsUriOrNull(Object? value) {
   return uri;
 }
 
+// 摘要判定：与 lib/plugins/contracts/plugin_primitives.dart 的
+// kSha256HexPattern 逐字一致，本层只有这一处委托点。lib/update 属通用核心
+// 层，按 docs/ARCHITECTURE.md 的依赖方向（通用插件能力层 → 通用核心层）
+// 不得反向 import 插件契约层；现状也是单边的：
+// lib/plugins/modules/update_plugin.dart 依赖 lib/update，反向引用会形成
+// 层间双向边。改动契约层的摘要规则时同步本行。
+final RegExp _sha256HexPattern = RegExp(r'^[0-9a-f]{64}$');
+
 String? _normalizeSha256(Object? value) {
   if (value == null) return null;
   var text = value.toString().trim().toLowerCase();
   if (text.startsWith('sha256:')) text = text.substring(7).trim();
-  if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(text)) return null;
+  if (!_sha256HexPattern.hasMatch(text)) return null;
   return text;
 }
 

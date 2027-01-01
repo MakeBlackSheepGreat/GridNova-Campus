@@ -16,12 +16,23 @@ extension AppStateMcpPart on AppState {
       port: port,
       lan: lan,
       buildServer: () => CalendarMcpServer(
-        repository: () => repo,
+        // 工具回调总是先取仓储再改文档，这里顺手留下改前快照。
+        repository: () {
+          _mcpDocumentBefore = repo.document.clone();
+          return repo;
+        },
         schedule: () => repo.document.settings.schedule,
         onChanged: () async {
-          notifyStateChanged();
-          await _vault?.save();
-          await rescheduleReminders();
+          final before = _mcpDocumentBefore ?? repo.document.clone();
+          _mcpDocumentBefore = null;
+          final ok = await commitApplied(
+            before,
+            afterSuccess: rescheduleReminders,
+          );
+          if (!ok) {
+            // 原来保存失败时异常直接冒到工具调用方；这里保持同样的错误语义。
+            throw StateError('日历保存失败，已回滚到本次操作前');
+          }
         },
       ),
     );

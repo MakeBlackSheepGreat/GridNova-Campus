@@ -54,28 +54,35 @@ extension AppStateImportPart on AppState {
       );
     }
     final doc = repo.document;
-    final before = VaultDocument.fromJson(
-      (jsonDecode(jsonEncode(doc.toJson())) as Map).cast<String, dynamic>(),
-    );
+    // 整卷快照：写回失败时连按来源的学籍快照、来源登记一起回到导入前。
+    final before = doc.clone();
     final MergeReport report;
     try {
       report = repo.merge(bundle, sourceId: sourceId);
       doc.lastSuccessfulSyncAt = DateTime.now();
-      notifyStateChanged();
-      await _vault?.save();
     } catch (_) {
-      _restoreDocumentAfterImport(doc, before);
-      repo.invalidateIndex();
-      _repository = Repository(doc);
+      // 合并阶段就失败：同样整卷回填，错误语义与落盘失败保持一致。
+      _rollbackDocument(before);
       notifyStateChanged();
       throw const DeclarativeImportException(
         'IMPORT_SAVE_FAILED',
         '写回保存失败，已回滚到导入前状态',
       );
     }
-    await rescheduleReminders();
-    await _refreshCalendar();
-    notifyStateChanged();
+    final saved = await commitApplied(
+      before,
+      afterSuccess: () async {
+        await rescheduleReminders();
+        await _refreshCalendar();
+        notifyStateChanged();
+      },
+    );
+    if (!saved) {
+      throw const DeclarativeImportException(
+        'IMPORT_SAVE_FAILED',
+        '写回保存失败，已回滚到导入前状态',
+      );
+    }
     return DeclarativeWritebackResult(
       addedCourses: report.addedCourses,
       addedSessions: report.addedSessions,
@@ -158,42 +165,4 @@ extension AppStateImportPart on AppState {
 
   bool _profileChanged(StudentProfile before, StudentProfile after) =>
       jsonEncode(before.toJson()) != jsonEncode(after.toJson());
-
-  void _restoreDocumentAfterImport(VaultDocument doc, VaultDocument before) {
-    doc.lastSuccessfulSyncAt = before.lastSuccessfulSyncAt;
-    doc.profile = before.profile;
-    doc.pdfPlan = before.pdfPlan;
-    doc.pdfPlanIssue = before.pdfPlanIssue;
-    doc.settings = before.settings;
-    doc.adjustmentHistory
-      ..clear()
-      ..addAll(before.adjustmentHistory);
-    doc.semesters
-      ..clear()
-      ..addAll(before.semesters);
-    doc.courses
-      ..clear()
-      ..addAll(before.courses);
-    doc.sessions
-      ..clear()
-      ..addAll(before.sessions);
-    doc.grades
-      ..clear()
-      ..addAll(before.grades);
-    doc.exams
-      ..clear()
-      ..addAll(before.exams);
-    doc.planCourses
-      ..clear()
-      ..addAll(before.planCourses);
-    doc.planRequirements
-      ..clear()
-      ..addAll(before.planRequirements);
-    doc.profilesBySource
-      ..clear()
-      ..addAll(before.profilesBySource);
-    doc.calendarEvents
-      ..clear()
-      ..addAll(before.calendarEvents);
-  }
 }

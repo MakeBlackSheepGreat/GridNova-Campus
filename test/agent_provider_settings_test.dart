@@ -194,6 +194,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _expandApiConfig(tester);
     await tester.ensureVisible(find.text('OpenAI 兼容'));
     await tester.tap(find.text('OpenAI 兼容'));
     await tester.pumpAndSettle();
@@ -213,8 +214,8 @@ void main() {
     await tester.ensureVisible(find.text('DeepSeek 深度思考'));
     await tester.tap(find.text('DeepSeek 深度思考'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('保存模型与接口'));
-    await tester.tap(find.text('保存模型与接口'));
+    await tester.ensureVisible(find.text('保存配置'));
+    await tester.tap(find.text('保存配置'));
     await tester.pumpAndSettle();
 
     var saved = (await store.load()).profileFor(AgentProvider.deepseek);
@@ -235,11 +236,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('OpenAI 兼容'));
-    await tester.tap(find.text('OpenAI 兼容'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('DeepSeek 官方 API').last);
-    await tester.pumpAndSettle();
+    await _expandApiConfig(tester);
+    // 多配置改造后「当前选中项」会持久化，重开页面直接就是刚才保存的 DeepSeek
+    // 那条，不必再从下拉里选一次；下面的断言因此同时验证了选中项的恢复。
     saved = (await store.load()).profileFor(AgentProvider.deepseek);
     expect(_fieldValue(tester, _modelField), saved.model);
     expect(_fieldValue(tester, _baseUrlField), saved.baseUrl);
@@ -250,6 +249,16 @@ class _NoopModelClient implements AgentModelClient {
   @override
   Future<AgentModelResponse> complete(AgentModelRequest request) async =>
       const AgentModelResponse(text: 'ok');
+}
+
+/// 展开「API 配置」卡片：默认折叠，字段只有展开后才挂载。
+Future<void> _expandApiConfig(WidgetTester tester) async {
+  if (find.byKey(const ValueKey('agentFieldModel')).evaluate().isNotEmpty) {
+    return;
+  }
+  await tester.ensureVisible(find.text('API 配置'));
+  await tester.tap(find.text('API 配置'));
+  await tester.pumpAndSettle();
 }
 
 // 现在输入框的标题是上方独立的 Text（浮动标签在着色卡片上会露出边框），

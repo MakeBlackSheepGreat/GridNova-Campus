@@ -12,6 +12,7 @@ import 'package:crypto/crypto.dart' show sha256;
 import '../../data/crypto.dart';
 import '../../data/device_key_store.dart';
 import '../../data/vault.dart' show Vault;
+import '../contracts/plugin_primitives.dart';
 
 const String kPluginSessionFormat = 'gridnova.plugin-sessions';
 const int kPluginSessionFormatVersion = 1;
@@ -163,12 +164,10 @@ class PluginSessionRecord {
     final expiresAtRaw = raw['expiresAt'];
     final rawCookies = raw['cookies'];
     if (pluginId is! String ||
-        !RegExp(
-          r'^[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*){2,}$',
-        ).hasMatch(pluginId) ||
+        !isValidPluginId(pluginId) ||
         sessionKey != '$pluginId#session' ||
         fingerprint is! String ||
-        !RegExp(r'^sha256:[0-9a-f]{64}$').hasMatch(fingerprint) ||
+        !isValidSessionFingerprint(fingerprint) ||
         publisherKeyId is! String ||
         publisherKeyId.isEmpty ||
         publisherKeyId.length > 256 ||
@@ -176,7 +175,7 @@ class PluginSessionRecord {
         source.isEmpty ||
         source.length > 1024 ||
         vaultBinding is! String ||
-        !RegExp(r'^[0-9a-f]{64}$').hasMatch(vaultBinding) ||
+        !isValidSha256Hex(vaultBinding) ||
         maskedIdentifier is! String ||
         maskedIdentifier.isEmpty ||
         maskedIdentifier.length > 64 ||

@@ -17,6 +17,7 @@ import '../theme.dart';
 import 'custom_course_sheet.dart';
 import 'empty_state.dart';
 import 'glass.dart';
+import 'settings_kit.dart';
 import 'sheet_chrome.dart';
 import 'theme_page_kit.dart';
 

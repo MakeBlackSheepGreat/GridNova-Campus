@@ -3,6 +3,8 @@ library;
 
 import 'dart:io';
 
+import '../contracts/plugin_primitives.dart';
+
 class PluginDataPathException implements Exception {
   const PluginDataPathException(this.code, this.message);
 
@@ -80,10 +82,6 @@ class PluginDataPaths {
   static const String pluginStateDirectoryName = 'plugin_state';
   static const String quarantineDirectoryName = '.plugin_purge';
 
-  static final RegExp _pluginIdPattern = RegExp(
-    r'^[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*){2,}$',
-  );
-
   /// 宿主实际写入插件状态的根目录（`FilePluginStorage` 使用同一约定）。
   static Directory pluginStateDirectory(Directory dataRoot) => Directory(
     _join(
@@ -93,7 +91,7 @@ class PluginDataPaths {
   );
 
   static void validatePluginId(String pluginId) {
-    if (!_pluginIdPattern.hasMatch(pluginId)) {
+    if (!isValidPluginId(pluginId)) {
       throw const PluginDataPathException('PLUGIN_ID_INVALID', '插件 id 无效');
     }
   }
@@ -287,7 +285,7 @@ class PluginDataPaths {
       quarantineRootPath,
     ).list(followLinks: false)) {
       final name = _basename(entity.path);
-      if (!_pluginIdPattern.hasMatch(name)) continue;
+      if (!isValidPluginId(name)) continue;
       if (await _typeNoFollow(entity.path) != FileSystemEntityType.directory) {
         continue;
       }

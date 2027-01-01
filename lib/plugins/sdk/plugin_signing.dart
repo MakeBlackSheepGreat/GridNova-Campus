@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
 
+import '../contracts/plugin_primitives.dart';
 import 'plugin_package.dart';
 
 const String kPluginSignatureFormat = 'gridnova.signature';
@@ -23,16 +24,16 @@ String _checkString(Object? value, String path) {
 }
 
 Map<String, dynamic> _strictJson(String source, String code) {
-  final Object? value;
   try {
-    value = jsonDecode(source);
-  } on FormatException {
-    throw PluginSdkException(code, '文档不是有效 JSON');
+    return decodeStrictJson(
+      source,
+      code: code,
+      message: '文档不是有效 JSON',
+      objectMessage: '文档顶层须为对象',
+    );
+  } on PluginContractException catch (error) {
+    throw PluginSdkException(error.code, error.message);
   }
-  if (value is! Map<String, dynamic>) {
-    throw PluginSdkException(code, '文档顶层须为对象');
-  }
-  return value;
 }
 
 List<int> _decodeBase64(
@@ -210,7 +211,7 @@ class PluginSignature {
     }
     final keyId = _checkString(json['keyId'], 'keyId');
     final digest = _checkString(json['artifactDigest'], 'artifactDigest');
-    if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(digest)) {
+    if (!isValidSha256Hex(digest)) {
       throw const PluginSdkException(
         'SIGNATURE_DOCUMENT_INVALID',
         'artifactDigest 格式无效',

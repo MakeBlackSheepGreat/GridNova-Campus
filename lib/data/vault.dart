@@ -103,6 +103,54 @@ class VaultDocument {
   bool get isFirstRun =>
       sources.isEmpty && courses.isEmpty && semesters.isEmpty;
 
+  /// 用快照整卷回填**本对象**，保持对象身份，仓储与界面持有的引用继续有效。
+  ///
+  /// [keepLocalSources] 为 true 时保留当前来源登记与按来源学籍快照——导入回滚
+  /// 的语义是把本机文档恢复到导入前，而不是把别处带来的来源写回本机。
+  void restoreFrom(VaultDocument snapshot, {bool keepLocalSources = false}) {
+    lastSuccessfulSyncAt = snapshot.lastSuccessfulSyncAt;
+    profile = snapshot.profile;
+    pdfPlan = snapshot.pdfPlan;
+    pdfPlanIssue = snapshot.pdfPlanIssue;
+    campus = snapshot.campus;
+    settings = snapshot.settings;
+    adjustmentHistory
+      ..clear()
+      ..addAll(snapshot.adjustmentHistory);
+    semesters
+      ..clear()
+      ..addAll(snapshot.semesters);
+    courses
+      ..clear()
+      ..addAll(snapshot.courses);
+    sessions
+      ..clear()
+      ..addAll(snapshot.sessions);
+    grades
+      ..clear()
+      ..addAll(snapshot.grades);
+    exams
+      ..clear()
+      ..addAll(snapshot.exams);
+    planCourses
+      ..clear()
+      ..addAll(snapshot.planCourses);
+    planRequirements
+      ..clear()
+      ..addAll(snapshot.planRequirements);
+    calendarEvents
+      ..clear()
+      ..addAll(snapshot.calendarEvents);
+    if (!keepLocalSources) {
+      sources
+        ..clear()
+        ..addAll(snapshot.sources);
+      profilesBySource
+        ..clear()
+        ..addAll(snapshot.profilesBySource);
+    }
+  }
+
   /// 当期学期。
   Semester? get activeSemester {
     if (semesters.isEmpty) return null;

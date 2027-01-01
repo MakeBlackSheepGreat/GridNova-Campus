@@ -232,6 +232,93 @@ class ThemePageCard extends StatelessWidget {
   }
 }
 
+/// 二级页脚注卡：G20 卡片 + 一枚语义图标 + 一段说明文字。
+///
+/// 玻璃质感、手势触感、动效、通知、更新、课表设置等页原来各抄一份
+/// 「卡片包一行图标 + 说明」：卡片内距、图标尺寸、字号 11/11.5/12/12.5、
+/// 行高 1.45/1.6/1.65 逐份漂移。这里收成唯一实现，差异项参数化：
+/// 默认 12.5 / 1.45 与多数页一致，个别页按原值显式传入，视觉不变。
+class ThemePageNoteCard extends StatelessWidget {
+  const ThemePageNoteCard({
+    super.key,
+    required this.text,
+    this.title,
+    this.icon = Icons.info_outline_rounded,
+    this.iconColor,
+    this.tone,
+    this.fontSize = 12.5,
+    this.height = 1.45,
+    this.alignTop = false,
+  });
+
+  /// 说明正文。
+  final String text;
+
+  /// 可选的加粗小标题（如「Android 16 实时活动」），渲染在正文上方。
+  final String? title;
+  final IconData icon;
+
+  /// 图标色；不给时取 [tone]，再不给取 [AppTheme.textSecondary]。
+  final Color? iconColor;
+
+  /// 图标与正文的统一语义色；不给时正文取 [AppTheme.textSecondary] 的 78%。
+  final Color? tone;
+
+  /// 正文字号与行高，默认 12.5 / 1.45。
+  final double fontSize;
+  final double height;
+
+  /// 图标是否与首行文字顶对齐（长说明块用 true，单行说明用默认的居中）。
+  final bool alignTop;
+
+  @override
+  Widget build(BuildContext context) {
+    final iconTone = iconColor ?? tone ?? AppTheme.textSecondary;
+    final textTone = tone ?? AppTheme.textSecondary.withValues(alpha: 0.78);
+    final body = Text(
+      text,
+      style: AppTheme.caption.copyWith(
+        fontSize: fontSize,
+        height: height,
+        color: textTone,
+      ),
+    );
+    return ThemePageCard(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Row(
+          crossAxisAlignment: alignTop
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.center,
+          children: [
+            Icon(icon, size: 16, color: iconTone),
+            const SizedBox(width: 10),
+            Expanded(
+              child: title == null
+                  ? body
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title!,
+                          style: AppTheme.body.copyWith(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            height: 1.35,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        body,
+                      ],
+                    ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
 /// 主题页同款分隔线。
 ///
 /// [indent] 分两档：带图标行用 [kDividerIndentWithIcon]（对齐标题文字），
@@ -290,17 +377,39 @@ class ThemePageSelectChip extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.width,
+    this.height = kChipHeight,
+    this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+    this.textHeight = 1.2,
+    this.tabularFigures = false,
   });
   final String label;
   final bool selected;
   final VoidCallback onTap;
+
+  /// 固定宽度。不给时按 [padding] 与文字宽度自适应（二级页选择器都用这一档）；
+  /// 弹窗里的日期 / 节次 / 周次格子给固定宽度，与外部 Wrap 的间距对齐。
+  final double? width;
+
+  /// chip 高度，默认 [kChipHeight]。
+  final double height;
+
+  /// 内距。定宽格子传 [EdgeInsets.zero]，由 [width] 与 Center 负责居中。
+  final EdgeInsets padding;
+
+  /// 文字行高。二级页选择器 1.2；定宽格子为 null，走字体自身行高。
+  final double? textHeight;
+
+  /// 数字格子（节次、周次）用等宽数字，避免 1 与 11 的宽度跳动。
+  final bool tabularFigures;
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return GestureDetector(
       onTap: onTap,
       child: SizedBox(
-        height: kChipHeight,
+        width: width,
+        height: height,
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: selected ? scheme.primary : scheme.surfaceContainer,
@@ -314,7 +423,7 @@ class ThemePageSelectChip extends StatelessWidget {
             ),
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            padding: padding,
             // widthFactor/heightFactor 1 是关键：Wrap 给子项的约束是「0..最大宽度」，
             // 普通 Center 会把自身撑满整行，4 个 chip 就会变成 4 条通栏按钮。
             child: Center(
@@ -327,11 +436,14 @@ class ThemePageSelectChip extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 12.5,
-                    height: 1.2,
+                    height: textHeight,
                     fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                     color: selected
                         ? scheme.onPrimary
                         : scheme.onSurfaceVariant,
+                    fontFeatures: tabularFigures
+                        ? const [FontFeature.tabularFigures()]
+                        : null,
                   ),
                 ),
               ),

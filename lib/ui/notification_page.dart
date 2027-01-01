@@ -240,7 +240,7 @@ class _BodyState extends State<_Body> with WidgetsBindingObserver {
             ),
             if (s.notificationsEnabled) ...[
               const SettingsDivider(),
-              _sliderRow(
+              SettingsSliderRow(
                 icon: Icons.schedule_rounded,
                 title: '提前提醒',
                 subtitle: '上课前多久推送',
@@ -274,7 +274,7 @@ class _BodyState extends State<_Body> with WidgetsBindingObserver {
             ),
             if (s.notifyOnExamDay) ...[
               const SettingsDivider(),
-              _sliderRow(
+              SettingsSliderRow(
                 icon: Icons.timer_outlined,
                 title: '考试提前量',
                 subtitle: '考试前多久推送',
@@ -362,52 +362,18 @@ class _BodyState extends State<_Body> with WidgetsBindingObserver {
           ],
         ),
         const SizedBox(height: 12),
-        ThemePageCard(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.info_outline_rounded,
-                  size: 16,
-                  color: AppTheme.textSecondary,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Android 16 实时活动（Live Updates）',
-                        style: AppTheme.body.copyWith(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          height: 1.35,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        '这是 Android 16 的新 API，需要 Notification.ProgressStyle '
-                        '或厂商适配才能显示。\n\n'
-                        '目前支持：小米 HyperOS 3.1+、OPPO / 一加 ColorOS 16、'
-                        '荣耀 MagicOS 10、Pixel。\n\n'
-                        'vivo 原子岛和三星 Now Bar 目前只对厂商合作的应用开放，'
-                        '第三方应用无法接入。\n\n'
-                        '不支持的机型上这个开关不会有任何效果，'
-                        '但也不会报错——系统会静默忽略。',
-                        style: AppTheme.caption.copyWith(
-                          fontSize: 12.5,
-                          height: 1.6,
-                          color: AppTheme.textSecondary.withValues(alpha: 0.78),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ],
+        const ThemePageNoteCard(
+          title: 'Android 16 实时活动（Live Updates）',
+          height: 1.6,
+          text:
+              '这是 Android 16 的新 API，需要 Notification.ProgressStyle '
+              '或厂商适配才能显示。\n\n'
+              '目前支持：小米 HyperOS 3.1+、OPPO / 一加 ColorOS 16、'
+              '荣耀 MagicOS 10、Pixel。\n\n'
+              'vivo 原子岛和三星 Now Bar 目前只对厂商合作的应用开放，'
+              '第三方应用无法接入。\n\n'
+              '不支持的机型上这个开关不会有任何效果，'
+              '但也不会报错——系统会静默忽略。',
         ),
 
         // ── 日历 ──
@@ -443,33 +409,11 @@ class _BodyState extends State<_Body> with WidgetsBindingObserver {
           ],
         ),
         const SizedBox(height: 12),
-        ThemePageCard(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.info_outline_rounded,
-                  size: 16,
-                  color: AppTheme.textSecondary,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    '导出会创建一条名为「格新校园」的日历，'
-                    '重复规则按上课周次生成。'
-                    '重新导出会替换该日历中的内容，其他日历保持不变。',
-                    style: AppTheme.caption.copyWith(
-                      fontSize: 12.5,
-                      height: 1.45,
-                      color: AppTheme.textSecondary.withValues(alpha: 0.78),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
+        const ThemePageNoteCard(
+          text:
+              '导出会创建一条名为「格新校园」的日历，'
+              '重复规则按上课周次生成。'
+              '重新导出会替换该日历中的内容，其他日历保持不变。',
         ),
       ],
     );

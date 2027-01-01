@@ -1,4 +1,5 @@
 import '../data/course_location.dart';
+import '../core/campus_time.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
 import '../platform/platform_bridge.dart';
@@ -63,27 +64,14 @@ List<CalendarEventSpec> buildCalendarEvents(
     }
     final course = repository.courseById(session.courseId);
     if (course == null) continue;
-    final slot = schedule.slotAt(session.startSlot);
-    final endSlot = schedule.slotAt(session.endSlot);
-    final startParts = slot.start.split(':');
-    final endParts = endSlot.end.split(':');
-    if (startParts.length != 2 || endParts.length != 2) continue;
-    final sh = int.tryParse(startParts[0]), sm = int.tryParse(startParts[1]);
-    final eh = int.tryParse(endParts[0]), em = int.tryParse(endParts[1]);
-    if (sh == null ||
-        sm == null ||
-        eh == null ||
-        em == null ||
-        sh < 0 ||
-        sh > 23 ||
-        eh < 0 ||
-        eh > 23 ||
-        sm < 0 ||
-        sm > 59 ||
-        em < 0 ||
-        em > 59) {
-      continue;
-    }
+    // 节次时刻解析走 Schedule 的唯一实现（越界与脏数据都返回 null）。
+    final startClock = Schedule.clockOf(
+      schedule.slotAt(session.startSlot).start,
+    );
+    final endClock = Schedule.clockOf(schedule.slotAt(session.endSlot).end);
+    if (startClock == null || endClock == null) continue;
+    final sh = startClock.$1, sm = startClock.$2;
+    final eh = endClock.$1, em = endClock.$2;
     final weeks =
         session.weeks.isEmpty
               ? List.generate(semester.totalWeeks, (index) => index + 1)

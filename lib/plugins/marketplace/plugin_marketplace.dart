@@ -13,6 +13,7 @@ import '../contracts/host_version.dart';
 import '../runtime/plugin_data_paths.dart';
 import '../runtime/plugin_package_bridge.dart';
 import '../contracts/plugin_manifest.dart';
+import '../contracts/plugin_primitives.dart';
 import '../sdk/plugin_package.dart';
 import '../sdk/plugin_signing.dart';
 import '../sdk/plugin_source.dart';
@@ -156,7 +157,7 @@ class PluginMarketplace {
         '插件已安装其他版本，请使用更新流程',
       );
     }
-    await _checkDependencies(package);
+    await _checkDependencies(package, parsedManifest: candidate.manifest);
     await _checkNoDependencyCycle(package);
     await _commitPackage(candidate);
     final updated = InstalledPlugin(
@@ -603,20 +604,29 @@ class PluginMarketplace {
       throw const MarketException('PUBLISHER_UNTRUSTED', '发布者公钥未纳入宿主信任集合');
     }
     try {
-      await candidate.signature.verify(
-        candidate.package,
-        candidate.publisher.publicKey,
-      );
+      // 解析期已验过的候选不再重复验签：同一份字节只做一次 Ed25519 验签，
+      // 其余校验（信任集、宿主范围、清单形状）每次都照做。
+      if (!candidate.verified) {
+        await candidate.signature.verify(
+          candidate.package,
+          candidate.publisher.publicKey,
+        );
+      }
       candidate.package.toExternalPlugin(hostVersion: hostVersion);
     } on PluginSdkException catch (error) {
       throw MarketException(error.code, '候选插件校验失败: ${error.code}');
     }
   }
 
-  Future<void> _checkDependencies(PluginPackage package) async {
-    final manifest = ExternalPluginManifest.parse(
-      jsonDecode(package.files['manifest.json']!),
-    );
+  /// 候选携带的已解析清单；旧构造路径（测试/本地包）没有则就地解析一次。
+  ExternalPluginManifest _manifestOf(PluginPackage package) =>
+      ExternalPluginManifest.parse(jsonDecode(package.files['manifest.json']!));
+
+  Future<void> _checkDependencies(
+    PluginPackage package, {
+    ExternalPluginManifest? parsedManifest,
+  }) async {
+    final manifest = parsedManifest ?? _manifestOf(package);
     for (final dependency in manifest.dependencies) {
       if (dependency.id == package.pluginId) {
         throw const MarketException('DEPENDENCY_CYCLE', '插件不得声明依赖自身');

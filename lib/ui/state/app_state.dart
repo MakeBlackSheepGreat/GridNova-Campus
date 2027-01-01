@@ -50,6 +50,7 @@ import '../../plugins/runtime/plugin_background_scheduler.dart';
 import '../../plugins/runtime/plugin_consent.dart';
 import '../../plugins/runtime/plugin_data_paths.dart';
 import '../../plugins/contracts/plugin_manifest.dart';
+import '../../plugins/contracts/plugin_primitives.dart';
 import '../../plugins/runtime/plugin_session_store.dart';
 
 export 'browsing_state.dart';
@@ -225,21 +226,19 @@ class AppState extends ChangeNotifier {
         : (await _calendarSync.clear() ? 1 : -1);
     if (!identical(repo.document, _repository?.document)) return -2;
     if (result > 0 || !enabled) {
-      final previous = repo.document.settings;
-      repo.document.settings = previous.copyWith(
+      final before = repo.document.clone();
+      repo.document.settings = repo.document.settings.copyWith(
         calendarExportEnabled: enabled,
         calendarSemesterId: id,
       );
-      try {
-        await _vault?.save();
-        calendarWarning = null;
-      } catch (_) {
-        repo.document.settings = previous;
+      // 先清掉上次的告警，让统一的 notify 就能显示「无告警」；失败分支再补回。
+      calendarWarning = null;
+      final ok = await commitApplied(before);
+      if (!ok) {
         calendarWarning = '系统日历已更改，保存偏好失败，请重试';
         notifyListeners();
         return -3;
       }
-      notifyListeners();
     }
     return result;
   }
@@ -268,6 +267,10 @@ class AppState extends ChangeNotifier {
 
   Repository? _repository;
   Repository? get repository => _repository;
+
+  /// MCP 工具在 lib/mcp 里直接改文档，拿不到「改之前」的快照；
+  /// 这里在每次工具回调读仓储时顺手留一份，供 onChanged 的落盘失败回滚用。
+  VaultDocument? _mcpDocumentBefore;
 
   /// 全部课程（含自定义）。
   ///
@@ -414,6 +417,63 @@ class AppState extends ChangeNotifier {
   // 生命周期
   // ───────────────────────────────────────────────────────────
 
+  /// 单一提交事务：捕获前态 → 施加变更 → 落盘 → 失败整卷回填并重绑索引 →
+  /// 成功先通知界面再执行副作用。
+  ///
+  /// 之前 14 个 part 里手抄 33 处同构骨架，回滚粒度出现四种、副作用顺序两种，
+  /// 其中几处（如 setActiveSemester）连回滚都没有。所有写路径应只调用这里。
+  Future<bool> runCommit(
+    void Function() change, {
+    Future<void> Function()? afterSuccess,
+  }) async {
+    final repo = _repository;
+    if (repo == null) return false;
+    final before = repo.document.clone();
+    change();
+    return _persistCommit(before, afterSuccess: afterSuccess);
+  }
+
+  /// 变更**已经就地施加**后的落盘事务。
+  ///
+  /// 调用方先 `final before = repo.document.clone();`，再改文档（或复用别处改好的
+  /// 文档），最后走这里。与 [runCommit] 共用同一段落盘/回滚代码——回滚粒度只有
+  /// 一种：文档整卷快照，不再有逆操作、索引还位这类临时写法。
+  ///
+  /// 保存失败时文档回到 [before]，内存与磁盘不会分叉；返回值告诉调用方要不要
+  /// 继续往下走（返回自己的失败值）。
+  Future<bool> commitApplied(
+    VaultDocument before, {
+    Future<void> Function()? afterSuccess,
+  }) => _persistCommit(before, afterSuccess: afterSuccess);
+
+  /// 落盘段：成功先通知界面再执行 [afterSuccess]（提醒/日历/桌面组件），
+  /// 失败整卷回填 [before]、重绑仓储索引后通知界面。
+  Future<bool> _persistCommit(
+    VaultDocument before, {
+    Future<void> Function()? afterSuccess,
+  }) async {
+    if (_repository == null) return false;
+    try {
+      await _vault?.save();
+    } catch (_) {
+      _rollbackDocument(before);
+      notifyListeners();
+      return false;
+    }
+    notifyListeners();
+    if (afterSuccess != null) await afterSuccess();
+    return true;
+  }
+
+  /// 整卷回填前态并重绑仓储索引。所有回滚路径都只经过这里。
+  void _rollbackDocument(VaultDocument before) {
+    final repo = _repository;
+    if (repo == null) return;
+    repo.document.restoreFrom(before);
+    repo.invalidateIndex();
+    _repository = Repository(repo.document);
+  }
+
   Future<void> _bindPluginFlags() async {
     if (_repository == null) return;
     await appPlugins.useStore(_VaultPluginFlagStore(this));
@@ -422,18 +482,12 @@ class AppState extends ChangeNotifier {
   Future<bool> _savePluginFlags(Map<String, bool> flags) async {
     final repo = _repository;
     if (repo == null) return false;
-    final previous = repo.document.settings;
+    final before = repo.document.clone();
     repo.updateSettings(
-      previous.copyWith(pluginFlags: Map.unmodifiable(flags)),
+      repo.document.settings.copyWith(pluginFlags: Map.unmodifiable(flags)),
     );
-    try {
-      await _vault?.save();
-    } catch (_) {
-      repo.updateSettings(previous);
-      notifyListeners();
-      return false;
-    }
-    return true;
+    // 原来只回滚 settings、且成功后不通知界面；统一入口后是整卷回滚。
+    return commitApplied(before);
   }
 
   // ───────────────────────────────────────────────────────────
@@ -475,6 +529,7 @@ class AppState extends ChangeNotifier {
   Future<void> setCourseAlias(Course course, String? alias) async {
     final repo = _repository;
     if (repo == null) return;
+    final before = repo.document.clone();
     final aliases = Map<String, String>.from(
       repo.document.settings.courseAliases,
     );
@@ -487,8 +542,7 @@ class AppState extends ChangeNotifier {
     repo.document.settings = repo.document.settings.copyWith(
       courseAliases: aliases,
     );
-    await _vault?.save();
-    notifyListeners();
+    await commitApplied(before);
   }
 
   String get themeMode => _repository?.document.settings.themeMode ?? 'light';
@@ -594,22 +648,18 @@ class AppState extends ChangeNotifier {
   Future<bool> _applyEditSnapshot(ScheduleEditSnapshot target) async {
     final repo = _repository;
     if (repo == null) return false;
-    final current = ScheduleEditSnapshot.capture(repo.document);
+    // 回滚粒度统一成文档整卷快照，不再用 ScheduleEditSnapshot 反推逆状态。
+    final before = repo.document.clone();
     _restoreEditSnapshot(target);
-    notifyListeners();
-    try {
-      await _vault?.save();
-    } catch (_) {
-      _restoreEditSnapshot(current);
-      _repository = Repository(repo.document);
-      notifyListeners();
-      return false;
-    }
-    _repository = Repository(repo.document);
-    await rescheduleReminders();
-    await _refreshCalendar();
-    notifyListeners();
-    return true;
+    return commitApplied(
+      before,
+      afterSuccess: () async {
+        await rescheduleReminders();
+        await _refreshCalendar();
+        // 撤销/重做入口的状态在副作用之后才定下来，补一次通知。
+        notifyStateChanged();
+      },
+    );
   }
 
   Future<bool> undoLastEdit() async {

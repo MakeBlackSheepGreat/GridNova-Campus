@@ -71,15 +71,9 @@ class LiveUpdateService {
       if (course == null) continue;
       final startsAt = repository.startOfSession(day, session);
       if (startsAt == null) continue;
-      final endParts = repository.schedule
-          .slotAt(session.endSlot)
-          .end
-          .split(':');
-      if (endParts.length != 2) continue;
-      final hour = int.tryParse(endParts[0]);
-      final minute = int.tryParse(endParts[1]);
-      if (hour == null || minute == null) continue;
-      final endsAt = DateTime(day.year, day.month, day.day, hour, minute);
+      // 结束时刻同样走 Schedule 的唯一解析实现。
+      final endsAt = repository.endOfSession(day, session);
+      if (endsAt == null) continue;
       if (!endsAt.isAfter(now)) continue;
       final teacher = session.teacher ?? course.teacher;
       final details = [

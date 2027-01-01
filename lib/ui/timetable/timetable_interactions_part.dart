@@ -210,14 +210,13 @@ extension _TimetableInteractionsPart on _TimetablePageState {
             if (teacher != null && teacher.trim().isNotEmpty) '教师：$teacher',
             if (place != null && place.trim().isNotEmpty) '地点：$place',
           ].join('\n');
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => AgentWorkbenchPage(
-                initialPrompt:
-                    '请结合我的课表，帮我分析选中的「$courseName」：下次什么时候上课？最近有什么相关考试或安排？',
-                extraContext: contextText,
-              ),
-            ),
+          // 工作台（AgentWorkbenchPage）的「输入任务」输入框与运行按钮已下线，
+          // 跳过去只能看配置、没法提问；这里改跳有输入框的对话页：问题预填进
+          // 输入框，用户点发送才真正发请求，上下文只随这条消息带一次。
+          openAiChatWithPrefill(
+            context,
+            prompt: '请结合我的课表，帮我分析选中的「$courseName」：下次什么时候上课？最近有什么相关考试或安排？',
+            contextText: contextText,
           );
         },
         onAdjust: () {

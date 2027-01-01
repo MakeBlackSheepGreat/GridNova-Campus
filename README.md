@@ -33,7 +33,7 @@
 | --- | --- |
 | **原生课表** | 周视图、学期与周次切换、自定义课程、个人调课、冲突角标、课程详情、空闲时间查询、ICS 导入导出、课表图片导出、提醒与桌面组件快照 |
 | **内置浏览器** | 核心原生插件；仓库、反馈、发行版、开源许可链接默认应用内打开；右上角一键切换外部浏览器；设置可改为默认外部 |
-| **内置 AI Agent（实验）** | DeepSeek 官方对话页（SSE、深度思考、会话历史、官方联网搜索、校园工具开关、Flash 图片理解）、BYOK OpenAI 兼容 / Anthropic 工作台、动态表单、验证码图片挑战、受控工具调用、插件提案创作与宿主签名安装、写回预览与确认 |
+| **内置 AI Agent（实验）** | DeepSeek 官方对话页（SSE、深度思考、会话历史、官方联网搜索、校园工具开关、Flash 图片理解）、格子 AI 联网的 OpenAI 兼容 / Anthropic 工作台、动态表单、验证码图片挑战、受控工具调用、插件提案创作与宿主签名安装、写回预览与确认 |
 | **插件系统** | 内置插件树、默认不预置发现源（可在商店粘贴 GitHub/AtomGit 仓库链接自动定位 `catalog.json`，兼容 raw 清单地址或离线导入签名包）、第三方插件发现、SHA-256 与 Ed25519 验签、首次信任发布者、安装/更新/回滚/停用/卸载、子功能声明、插件管理与运行页面 |
 | **声明式认证抓取运行时（进行中）** | flow v2：宿主 Cookie 会话、通用 HTTP 表单/JSON/请求头/重定向、验证码回调、RSA/AES 密码预处理、HTML/JSON/正则提取、断言、`map_records`、中性数据映射与事务写回 |
 | **本地优先** | AES-256-GCM 加密保险库、系统密钥库、明文/加密备份与迁移、旧保险库字段兼容 |
@@ -50,7 +50,7 @@
 
 - **DeepSeek 对话页**：OpenAI 兼容 `api.deepseek.com`、SSE 流式输出/停止、`reasoning_content` 深度思考、本地会话历史与重命名/删除、`deepseek_web_search` / `deepseek_read_url` 官方服务端联网、校园工具开关与来源引用；支持 API Key 或 DeepSeek 官方账号授权登录，凭据只保存在本机安全存储。
 - **图片理解**：`deepseek-flash` 支持从相册选择单张 JPEG/PNG/GIF/WebP 图片（应用限制 8 MiB）、预览、私有目录保存与历史缩略图恢复。
-- **BYOK 工作台**：OpenAI Chat / Anthropic Messages 协议，支持 OpenAI、Anthropic、DeepSeek 与 DeepSeek Anthropic 兼容端点；每个提供商可覆盖模型名、完整 HTTPS 端点和 DeepSeek 深度思考并本地保存；DeepSeek 支持与 DeepSeek Harness 相同的官方账号登录流程；密钥不进入日志、插件包或会话轨迹。
+- **格子 AI 联网工作台**：OpenAI Chat / Anthropic Messages 协议，支持 OpenAI、Anthropic、DeepSeek 与 DeepSeek Anthropic 兼容端点；每个提供商可覆盖模型名、完整 HTTPS 端点和 DeepSeek 深度思考并本地保存；DeepSeek 支持与 DeepSeek Harness 相同的官方账号登录流程；密钥不进入日志、插件包或会话轨迹。
 - **内置 skills 与 JSON 结构化文件**：`plugin_author`、`plugin_install`、`campus_actions`，指导 Agent 生成符合标准的声明式插件。
 - **插件自主安装闭环**：Agent 输出 `{manifest, flows, views}` 提案 → 宿主校验 → 本地发布者密钥签名 → 安装并启用 → 调用插件声明动作。
 - **受控校园动作**：查询课表、单次/持续调课、修改课程时间、查询/添加本地日程。只有当前启用插件声明的动作才会暴露给 Agent。
@@ -83,7 +83,7 @@
 ├────────────────────────────────────────────────────────────┤
 │ 3. 通用插件能力层                                            │
 │   声明式运行时 v2 · HostBroker · 授权/会话/存储/写回事务        │
-│   插件 SDK · 市场验签安装/回滚 · BYOK Agent · 内置浏览器        │
+│   插件 SDK · 市场验签安装/回滚 · 格子 AI Agent · 内置浏览器     │
 │   通用内置模块（课表、AI、浏览器、学习组织、外观、更新、调试）     │
 ├────────────────────────────────────────────────────────────┤
 │ 4. 独立第三方插件层                                          │
@@ -166,7 +166,7 @@
 2. 在课表页设置当前学期与开学周，手动添加第一门课或导入 ICS 日历。
 3. 按需开启提醒、桌面组件与系统日历同步。
 4. 插件商店默认不预置发现源：在「插件发现与自动检查」点「添加发现仓库」填写 GitHub raw / AtomGit raw 的 `catalog.json` HTTPS 地址，或点「导入压缩包」离线安装带签名的 `.gnplugin.zip`，再浏览安装；首次信任发布者前核对指纹、权限与来源。
-5. 在底部主导航 → AI 配置 BYOK 模型与技能；界面会明确标注当前为联网模型模式。先使用只读查询，再按需允许插件安装或写操作。
+5. 在底部主导航 → AI 配置格子 AI 模型与技能；界面会明确标注当前为联网模型模式。先使用只读查询，再按需允许插件安装或写操作。
 
 ## 开发
 
@@ -187,7 +187,7 @@ lib/
 ├── sync/                 提醒、系统日历、组件快照与变更检查点
 ├── platform/             原生平台桥接
 ├── plugins/
-│   ├── agent/            BYOK 模型适配、Agent 循环、安全管线、动作桥、插件安装器、skills
+│   ├── agent/            格子 AI 模型适配、Agent 循环、安全管线、动作桥、插件安装器、skills
 │   ├── marketplace/      发现源、受信安装、更新/回滚、商店服务
 │   ├── runtime/          插件清单、声明式 flow v1/v2、会话 HTTP、导入映射、Runner、运行页面
 │   ├── sdk/              .gnplugin 打包/验签/来源传输
@@ -214,7 +214,7 @@ docs/                    架构、插件、Agent、安全、构建与验收文�
 | [插件 SDK](docs/PLUGIN_SDK.md) | `.gnplugin` 格式、Ed25519 签名、CLI 与来源规范 |
 | [插件市场](docs/PLUGIN_MARKETPLACE.md) | 默认无预置发现源、添加发现仓库、验签安装、信任、更新、回滚与仓库标准 |
 | [声明式 flow v2](docs/PLUGIN_RUNTIME_V2.md) | 会话 HTTP、验证码、密码预处理、提取断言、数据映射、Runner 与运行页 |
-| [Agent 运行时](docs/AGENT_RUNTIME.md) | BYOK 模型适配、技能资产、动作桥、插件安装与工作台 |
+| [Agent 运行时](docs/AGENT_RUNTIME.md) | 格子 AI 模型适配、技能资产、动作桥、插件安装与工作台 |
 | [Agent 安全](docs/AGENT_SECURITY.md) | 固定提示词预设、不可信数据隔离、写动作与权限边界 |
 | [内置浏览器](docs/BUILTIN_BROWSER.md) | 内置浏览器打开策略、系统 WebView 平台接入与降级行为 |
 | [CI 与发布](docs/CI.md) | 多平台构建、预发布、GitHub Release 与 AtomGit 同步 |

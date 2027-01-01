@@ -129,6 +129,40 @@ class Schedule {
     return '${s.start}-${e.end}';
   }
 
+  /// 把 "HH:mm" 拆成 (时, 分)；格式或范围不合法返回 null。
+  static (int, int)? clockOf(String clock) {
+    final parts = clock.split(':');
+    if (parts.length != 2) return null;
+    final h = int.tryParse(parts.first);
+    final m = int.tryParse(parts.last);
+    if (h == null || m == null || h < 0 || h > 23 || m < 0 || m > 59) {
+      return null;
+    }
+    return (h, m);
+  }
+
+  /// 把 "HH:mm" 解析成当天时刻；格式不合法返回 null。
+  ///
+  /// 节次时刻解析此前在 repository.startOfSession、calendar_sync 与
+  /// live_update_service 各写一份，校验条件也各不相同；统一到这里。
+  static DateTime? atClock(DateTime day, String clock) {
+    final hm = clockOf(clock);
+    if (hm == null) return null;
+    return DateTime(day.year, day.month, day.day, hm.$1, hm.$2);
+  }
+
+  /// 第 [slot] 节的开始时刻；越界节次返回 null。
+  DateTime? startOf(int slot, DateTime day) {
+    if (slot < 1 || slot > slotCount) return null;
+    return atClock(day, slotAt(slot).start);
+  }
+
+  /// 第 [slot] 节的结束时刻；越界节次返回 null。
+  DateTime? endOf(int slot, DateTime day) {
+    if (slot < 1 || slot > slotCount) return null;
+    return atClock(day, slotAt(slot).end);
+  }
+
   Map<String, dynamic> toJson() => {
     'version': currentVersion,
     'slots': slots.map((e) => e.toJson()).toList(),

@@ -313,18 +313,9 @@ class _EventEditorSheetState extends State<_EventEditorSheet> {
                   horizontal: 14,
                   vertical: 13,
                 ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(kCardRadius),
-                  borderSide: BorderSide(color: AppTheme.outline),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(kCardRadius),
-                  borderSide: BorderSide(color: AppTheme.outline),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(kCardRadius),
-                  borderSide: BorderSide(color: AppTheme.accent),
-                ),
+                border: sheetFieldBorder(),
+                enabledBorder: sheetFieldBorder(),
+                focusedBorder: sheetFieldBorder(AppTheme.accent),
               ),
             ),
             const SizedBox(height: 10),
@@ -357,18 +348,9 @@ class _EventEditorSheetState extends State<_EventEditorSheet> {
                   horizontal: 14,
                   vertical: 13,
                 ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(kCardRadius),
-                  borderSide: BorderSide(color: AppTheme.outline),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(kCardRadius),
-                  borderSide: BorderSide(color: AppTheme.outline),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(kCardRadius),
-                  borderSide: BorderSide(color: AppTheme.accent),
-                ),
+                border: sheetFieldBorder(),
+                enabledBorder: sheetFieldBorder(),
+                focusedBorder: sheetFieldBorder(AppTheme.accent),
               ),
             ),
             const SizedBox(height: 12),

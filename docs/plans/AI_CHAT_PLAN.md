@@ -7,7 +7,7 @@
 
 - **对话页 UI**：对照 DeepSeek 官方 App / 网页版的聊天体验——品牌徽标与问候、建议问题卡片、气泡消息（用户右侧、助手左侧）、底部圆角输入栏与发送/停止按钮、深度思考开关、模型切换、新对话、复制、停止生成、多轮上下文。
 - **DeepSeek 官方 API**：OpenAI 兼容接口 `https://api.deepseek.com/chat/completions`；模型 `deepseek-flash`（DeepSeek V4.1 Flash）与 `deepseek-v4-pro`；Bearer API Key；支持 `thinking: {type: enabled}` 与 `reasoning_effort`。
-- **凭据**：BYOK。API Key 只保存在本机安全存储（`DeviceAgentKeyVault`），不写日志、不进上下文、不传第三方。
+- **凭据**：格子 AI 密钥。API Key 只保存在本机安全存储（`DeviceAgentKeyVault`），不写日志、不进上下文、不传第三方。
 
 ## 2. DeepSeek 官方文档结论（2026-12-24 核对）
 
@@ -38,7 +38,7 @@
 
 - [x] 欢迎态、建议问题、气泡消息、圆角输入栏、发送/停止、复制、新对话、模型选择、深度思考开关。
 - [x] DeepSeek 官方 API 适配（endpoint、Bearer、模型、`thinking` / `reasoning_effort`）。
-- [x] BYOK 密钥配置 sheet：说明无官方第三方登录/OAuth、打开开放平台、保存到本机安全存储。
+- [x] 格子 AI 密钥配置 sheet：说明无官方第三方登录/OAuth、打开开放平台、保存到本机安全存储。
 - [x] 多轮上下文（`AgentLoop` history）与 `general_chat` 系统提示词预设。
 - [x] 单测 4 条通过；模拟器验收见 `docs/acceptance/ai-chat-slice1.md`。
 
@@ -84,7 +84,7 @@
 - [x] 端点校验：要求 HTTPS、非空 host、禁止内嵌 `user:pass` 与 fragment；只保存公开配置，API Key 继续按提供商写入 `AgentKeyVault`。
 - [x] 原生工作台：提供商切换自动加载该提供商已保存配置并保存上一个有效配置；可编辑协议、模型名、完整端点，提供「保存模型与接口」「恢复当前提供商默认」；DeepSeek 显示「使用 DeepSeek Anthropic 兼容端点」快捷设置与「DeepSeek 深度思考」开关。
 - [x] 多协议客户端：OpenAI Chat 使用可选 `baseUrl` 的 `OpenAiChatAdapter`；Anthropic Messages 使用可配置 `provider` / `baseUrl` / `deepSeekThinking` 的 `AnthropicMessagesAdapter`，DeepSeek 兼容端点发送 `x-api-key`、`anthropic-version`、`thinking`，支持 Anthropic `image` Base64 块并解析 `thinking` 响应块。
-- [x] Anthropic 兼容评估结论：DeepSeek 官方端点可用于非流式 BYOK 工作台与工具轮；当前 `AnthropicMessagesAdapter` 未实现 Anthropic SSE 流式与 DeepSeek 服务端联网工具块回传，保留为后续能力，不宣称完整等价。
+- [x] Anthropic 兼容评估结论：DeepSeek 官方端点可用于非流式格子 AI 工作台与工具轮；当前 `AnthropicMessagesAdapter` 未实现 Anthropic SSE 流式与 DeepSeek 服务端联网工具块回传，保留为后续能力，不宣称完整等价。
 - [x] 新增 `test/agent_provider_settings_test.dart` 4 条；工作台原有测试注入内存设置仓库；`flutter analyze --no-pub` 无问题，全量 `flutter test --no-pub` **691/691** 通过；模拟器实际保存并跨重启读取 DeepSeek Anthropic 端点，见 [ai-chat-c6-providers.md](../acceptance/ai-chat-c6-providers.md)。
 - [ ] 真实 OpenAI/Anthropic/DeepSeek 往返、自定义网关兼容性与 C5 真实联网/图片/工具请求归 C7 用户本机手工冒烟。
 

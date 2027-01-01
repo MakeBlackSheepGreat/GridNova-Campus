@@ -7,6 +7,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'plugin_package.dart';
+import '../contracts/plugin_manifest.dart';
+import '../contracts/plugin_primitives.dart';
 import 'plugin_signing.dart';
 
 enum PluginSourceProvider {
@@ -381,7 +383,7 @@ class PluginReleaseDescriptor {
     );
     _only(signature, const {'path'}, 'RELEASE_DESCRIPTOR_INVALID');
     final sha = artifact['sha256'];
-    if (sha is! String || !RegExp(r'^[0-9a-f]{64}$').hasMatch(sha)) {
+    if (sha is! String || !isValidSha256Hex(sha)) {
       throw const PluginSdkException(
         'RELEASE_DESCRIPTOR_INVALID',
         'artifact.sha256 须为 64 位小写十六进制',
@@ -407,6 +409,8 @@ class ResolvedPluginCandidate {
     required this.package,
     required this.signature,
     required this.publisher,
+    this.verified = false,
+    this.manifest,
   });
 
   final PluginSourceRef source;
@@ -415,6 +419,13 @@ class ResolvedPluginCandidate {
   final PluginPackage package;
   final PluginSignature signature;
   final PublisherDescriptor publisher;
+
+  /// 解析期已验签过。安装段据此跳过重复验签（历史实现是下载验一次、
+  /// 安装再验一次，同一份字节被 Ed25519 验了两遍）。
+  final bool verified;
+
+  /// 解析期已解析过的清单；携带后安装段不再从字节里第三次解析。
+  final ExternalPluginManifest? manifest;
 }
 
 class PluginSourceResolver {
@@ -448,6 +459,11 @@ class PluginSourceResolver {
     );
     final signature = PluginSignature.parse(signatureDoc.text);
     await signature.verify(package, descriptor.publisher.publicKey);
+    // 验签已知通过、清单在这里解析一次就随候选带走：安装段不再重复验签，
+    // 也不再从字节里反复解析清单（历史实现一共验 2 次、解析 3 次）。
+    final manifest = ExternalPluginManifest.parse(
+      jsonDecode(package.files['manifest.json']!),
+    );
     return ResolvedPluginCandidate(
       source: source,
       descriptorUri: descriptorUri,
@@ -455,23 +471,21 @@ class PluginSourceResolver {
       package: package,
       signature: signature,
       publisher: descriptor.publisher,
+      verified: true,
+      manifest: manifest,
     );
   }
 }
 
 Uri _resolveSafeRelative(Uri base, Object? rawPath) {
-  if (rawPath is! String ||
-      rawPath.isEmpty ||
-      rawPath.length > 256 ||
-      rawPath.startsWith('/') ||
-      rawPath.contains('\\') ||
-      rawPath.contains(':')) {
+  final path = boundedRelativePath(rawPath);
+  if (path == null || hasAbsoluteOrSeparatorMarker(path)) {
     throw const PluginSdkException(
       'RELEASE_DESCRIPTOR_INVALID',
       '发布制品路径须为包内相对路径',
     );
   }
-  final parts = rawPath.split('/');
+  final parts = path.split('/');
   if (parts.any((part) => !_validName(part) || part.startsWith('.'))) {
     throw const PluginSdkException('RELEASE_DESCRIPTOR_INVALID', '发布制品路径含非法段');
   }
@@ -483,21 +497,20 @@ Uri _resolveSafeRelative(Uri base, Object? rawPath) {
 }
 
 Map<String, dynamic> _object(String source, String code, String path) {
-  final Object? value;
   try {
-    value = jsonDecode(source);
-  } on FormatException {
-    throw PluginSdkException(code, '$path 不是有效 JSON');
+    return decodeStrictJson(
+      source,
+      code: code,
+      message: '$path 不是有效 JSON',
+      objectMessage: '$path 须为对象',
+    );
+  } on PluginContractException catch (error) {
+    throw PluginSdkException(error.code, error.message);
   }
-  if (value is! Map<String, dynamic>) {
-    throw PluginSdkException(code, '$path 须为对象');
-  }
-  return value;
 }
 
 void _only(Map<String, dynamic> json, Set<String> allowed, String code) {
-  if (json.keys.any((key) => !allowed.contains(key)) ||
-      json.length != allowed.length) {
+  if (onlyKeys(json, allowed).isNotEmpty || json.length != allowed.length) {
     throw PluginSdkException(code, '发布描述字段不符合 v1');
   }
 }

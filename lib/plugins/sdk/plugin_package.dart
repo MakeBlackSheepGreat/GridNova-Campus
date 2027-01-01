@@ -12,6 +12,7 @@ import 'package:crypto/crypto.dart' as crypto;
 
 import '../contracts/host_version.dart';
 import '../contracts/plugin_manifest.dart';
+import '../contracts/plugin_primitives.dart';
 
 const String kPluginArtifactFormat = 'gridnova.plugin';
 const int kPluginArtifactVersion = 1;
@@ -60,16 +61,18 @@ String canonicalJson(Object? value) {
 }
 
 String _canonicalizeJsonSource(String source, String path) {
-  final Object? decoded;
   try {
-    decoded = jsonDecode(source);
-  } on FormatException {
-    throw PluginSdkException('JSON_INVALID', '$path 不是有效 JSON');
+    return canonicalJson(
+      decodeStrictJson(
+        source,
+        code: 'JSON_INVALID',
+        message: '$path 不是有效 JSON',
+        objectMessage: '$path 顶层必须为对象',
+      ),
+    );
+  } on PluginContractException catch (error) {
+    throw PluginSdkException(error.code, error.message);
   }
-  if (decoded is! Map<String, dynamic>) {
-    throw PluginSdkException('JSON_INVALID', '$path 顶层必须为对象');
-  }
-  return canonicalJson(decoded);
 }
 
 /// 不可变插件包。files 的值是规范化后的 UTF-8 JSON 文本。
@@ -201,17 +204,20 @@ class PluginPackage {
     if (artifactSource.length > kMaxPluginArtifactBytes) {
       throw const PluginSdkException('ARTIFACT_TOO_LARGE', '制品超过大小上限');
     }
-    final Object? decoded;
+    final Map<String, Object?> decoded;
     try {
-      decoded = jsonDecode(artifactSource);
-    } on FormatException {
-      throw const PluginSdkException('ARTIFACT_JSON_INVALID', '制品不是有效 JSON');
-    }
-    if (decoded is! Map<String, dynamic>) {
-      throw const PluginSdkException('ARTIFACT_INVALID', '制品顶层必须为对象');
+      decoded = decodeStrictJson(
+        artifactSource,
+        code: 'ARTIFACT_JSON_INVALID',
+        message: '制品不是有效 JSON',
+        objectCode: 'ARTIFACT_INVALID',
+        objectMessage: '制品顶层必须为对象',
+      );
+    } on PluginContractException catch (error) {
+      throw PluginSdkException(error.code, error.message);
     }
     const allowed = {'format', 'formatVersion', 'digest', 'files'};
-    if (decoded.keys.toSet().difference(allowed).isNotEmpty ||
+    if (onlyKeys(decoded, allowed).isNotEmpty ||
         decoded.length != allowed.length) {
       throw const PluginSdkException('ARTIFACT_INVALID', '制品字段不符合 v1');
     }
@@ -270,8 +276,7 @@ class PluginPackage {
       sources[entry.key] = text;
     }
     final suppliedDigest = decoded['digest'];
-    if (suppliedDigest is! String ||
-        !RegExp(r'^[0-9a-f]{64}$').hasMatch(suppliedDigest)) {
+    if (suppliedDigest is! String || !isValidSha256Hex(suppliedDigest)) {
       throw const PluginSdkException('ARTIFACT_DIGEST_INVALID', '制品摘要格式无效');
     }
     final expectedDigest = _canonicalDigest(rawFiles);
@@ -315,21 +320,25 @@ String _canonicalDigest(Map<String, dynamic> rawFiles) => sha256Hex(
 );
 
 Map<String, dynamic> _decodeObject(String source, String path) {
-  final Object? value;
   try {
-    value = jsonDecode(source);
-  } on FormatException {
-    throw PluginSdkException('JSON_INVALID', '$path 不是有效 JSON');
+    return decodeStrictJson(
+      source,
+      code: 'JSON_INVALID',
+      message: '$path 不是有效 JSON',
+      objectMessage: '$path 顶层必须为对象',
+    );
+  } on PluginContractException catch (error) {
+    throw PluginSdkException(error.code, error.message);
   }
-  if (value is! Map<String, dynamic>) {
-    throw PluginSdkException('JSON_INVALID', '$path 顶层必须为对象');
-  }
-  return value;
 }
 
-bool _safeEntryName(String name) =>
-    RegExp(r'^[a-z0-9][a-z0-9._-]*\.json$').hasMatch(name) &&
-    !name.contains('..');
+/// 入口/制品文件名的安全判定：直接委托契约层原语。
+///
+/// 连续点段（`a..b.json`）的拒绝已并入
+/// `lib/plugins/contracts/plugin_primitives.dart` 的
+/// `isValidPluginEntryName`，这里不再另写 `!contains('..')`，避免清单侧
+/// 与 SDK 侧对同一份输入给出不同结论。
+bool _safeEntryName(String name) => isValidPluginEntryName(name);
 
 File _regularFile(Directory directory, String name) {
   if (!_safeEntryName(name)) {

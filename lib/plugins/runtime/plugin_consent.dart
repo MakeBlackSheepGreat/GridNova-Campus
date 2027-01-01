@@ -11,6 +11,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 
 import '../contracts/plugin_manifest.dart';
+import '../contracts/plugin_primitives.dart';
 
 const String kPluginConsentFormat = 'gridnova.plugin-consents';
 const int kPluginConsentFormatVersion = 1;
@@ -119,7 +120,7 @@ class PluginConsentRecord {
     if (pluginId is! String ||
         pluginId.trim().isEmpty ||
         fingerprint is! String ||
-        !RegExp(r'^sha256:[0-9a-f]{64}$').hasMatch(fingerprint) ||
+        !isValidSessionFingerprint(fingerprint) ||
         (kind != null && kind is! String) ||
         (approvedAt != null && approvedAt is! String)) {
       throw const FormatException('invalid consent record');

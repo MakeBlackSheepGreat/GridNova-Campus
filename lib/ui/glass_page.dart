@@ -95,7 +95,7 @@ class _GlassBody extends StatelessWidget {
             ),
             if (state.glassEffect) ...[
               const SettingsDivider(),
-              _sliderRow(
+              SettingsSliderRow(
                 icon: Icons.blur_linear_rounded,
                 title: '模糊强度',
                 subtitle: '数值越大越朦胧',
@@ -107,7 +107,7 @@ class _GlassBody extends StatelessWidget {
                 onChanged: (v) => state.updateInteraction(glassBlur: v),
               ),
               const SettingsDivider(),
-              _sliderRow(
+              SettingsSliderRow(
                 icon: Icons.opacity_rounded,
                 title: '不透明度',
                 subtitle: '越低越透，能看见更多背景',
@@ -123,32 +123,10 @@ class _GlassBody extends StatelessWidget {
         ),
 
         const SizedBox(height: 12),
-        ThemePageCard(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.info_outline_rounded,
-                  size: 16,
-                  color: AppTheme.textSecondary,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    '玻璃效果依赖设备的实时模糊能力，低端机上可能掉帧；'
-                    '桌面端默认降级为半透明，不启用实时模糊。',
-                    style: AppTheme.caption.copyWith(
-                      fontSize: 12.5,
-                      height: 1.45,
-                      color: AppTheme.textSecondary.withValues(alpha: 0.78),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
+        const ThemePageNoteCard(
+          text:
+              '玻璃效果依赖设备的实时模糊能力，低端机上可能掉帧；'
+              '桌面端默认降级为半透明，不启用实时模糊。',
         ),
       ],
     );

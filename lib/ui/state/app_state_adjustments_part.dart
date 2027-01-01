@@ -68,10 +68,8 @@ extension AppStateAdjustmentsPart on AppState {
     if (weeks.isEmpty) return false;
     final historyBefore = ScheduleEditSnapshot.capture(doc);
 
-    final previousSessions = List<CourseSession>.of(doc.sessions);
-    final previousHistory = List<AdjustmentHistoryEntry>.of(
-      doc.adjustmentHistory,
-    );
+    // 前态整卷快照；保存失败时由统一入口回填，不再手工倒推 sessions/history。
+    final before = doc.clone();
     final replacedAdjustments = doc.sessions.where((item) {
       if (item.semesterId != sem.id || item.adjustedFrom == null) return false;
       final existing = parseAdjustment(item.adjustedFrom);
@@ -128,32 +126,22 @@ extension AppStateAdjustmentsPart on AppState {
     );
 
     repo.invalidateIndex();
-    try {
-      await _vault?.save();
-    } catch (_) {
-      doc.sessions
-        ..clear()
-        ..addAll(previousSessions);
-      doc.adjustmentHistory
-        ..clear()
-        ..addAll(previousHistory);
-      repo.invalidateIndex();
-      _repository = Repository(doc);
-      notifyStateChanged();
-      return false;
-    }
-    _recordEdit(
-      kind: ScheduleEditKind.sessionAdjust,
-      title: '调课',
-      detail:
-          '${repo.courseById(session.courseId)?.name ?? session.courseId} · 第$week周 周${'一二三四五六日'[weekday - 1]} 第$startSlot-$endSlot节',
-      before: historyBefore,
-      after: ScheduleEditSnapshot.capture(doc),
+    return commitApplied(
+      before,
+      afterSuccess: () async {
+        _recordEdit(
+          kind: ScheduleEditKind.sessionAdjust,
+          title: '调课',
+          detail:
+              '${repo.courseById(session.courseId)?.name ?? session.courseId} · 第$week周 周${'一二三四五六日'[weekday - 1]} 第$startSlot-$endSlot节',
+          before: historyBefore,
+          after: ScheduleEditSnapshot.capture(doc),
+        );
+        await rescheduleReminders();
+        await _refreshCalendar();
+        notifyStateChanged();
+      },
     );
-    await rescheduleReminders();
-    await _refreshCalendar();
-    notifyStateChanged();
-    return true;
   }
 
   /// 撤销某条调课记录。
@@ -162,25 +150,19 @@ extension AppStateAdjustmentsPart on AppState {
     if (repo == null) return;
     final key = adjusted.adjustedFrom;
     if (key == null) return;
-    final previousSessions = List<CourseSession>.of(repo.document.sessions);
+    final before = repo.document.clone();
     repo.document.sessions.removeWhere(
       (x) => x.semesterId == adjusted.semesterId && x.adjustedFrom == key,
     );
     repo.invalidateIndex();
-    try {
-      await _vault?.save();
-    } catch (_) {
-      repo.document.sessions
-        ..clear()
-        ..addAll(previousSessions);
-      repo.invalidateIndex();
-      _repository = Repository(repo.document);
-      notifyStateChanged();
-      return;
-    }
-    await rescheduleReminders();
-    await _refreshCalendar();
-    notifyStateChanged();
+    await commitApplied(
+      before,
+      afterSuccess: () async {
+        await rescheduleReminders();
+        await _refreshCalendar();
+        notifyStateChanged();
+      },
+    );
   }
 
   Future<bool> restoreAdjustmentHistory(String historyId) async {
@@ -192,10 +174,7 @@ extension AppStateAdjustmentsPart on AppState {
     );
     if (index < 0) return false;
     final entry = doc.adjustmentHistory[index];
-    final previousSessions = List<CourseSession>.of(doc.sessions);
-    final previousHistory = List<AdjustmentHistoryEntry>.of(
-      doc.adjustmentHistory,
-    );
+    final before = doc.clone();
     doc.sessions.removeWhere((item) {
       if (item.semesterId != entry.semesterId || item.adjustedFrom == null) {
         return false;
@@ -207,23 +186,13 @@ extension AppStateAdjustmentsPart on AppState {
     doc.sessions.addAll(entry.previousAdjustments);
     doc.adjustmentHistory.removeAt(index);
     repo.invalidateIndex();
-    try {
-      await _vault?.save();
-    } catch (_) {
-      doc.sessions
-        ..clear()
-        ..addAll(previousSessions);
-      doc.adjustmentHistory
-        ..clear()
-        ..addAll(previousHistory);
-      repo.invalidateIndex();
-      _repository = Repository(doc);
-      notifyStateChanged();
-      return false;
-    }
-    await rescheduleReminders();
-    await _refreshCalendar();
-    notifyStateChanged();
-    return true;
+    return commitApplied(
+      before,
+      afterSuccess: () async {
+        await rescheduleReminders();
+        await _refreshCalendar();
+        notifyStateChanged();
+      },
+    );
   }
 }

@@ -16,6 +16,7 @@ import 'package:provider/provider.dart';
 import '../state/app_state.dart';
 import 'glass.dart';
 import '../theme.dart';
+import 'settings_kit.dart';
 import 'sheet_chrome.dart';
 import 'theme_page_kit.dart';
 

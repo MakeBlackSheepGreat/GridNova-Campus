@@ -4,7 +4,6 @@ import 'package:gridnova_campus/data/repository.dart';
 import 'package:gridnova_campus/data/vault.dart';
 import 'package:gridnova_campus/fetch/adapter.dart';
 import 'package:gridnova_campus/sync/sync_changes.dart';
-import 'package:gridnova_campus/sync/document_checkpoint.dart';
 
 const source = 'source-a';
 const currentTerm = '2026-2027-1';
@@ -65,7 +64,7 @@ void main() {
       ..planCourses.add(const PlanCourse(courseName: '培养方案课程'));
     final repository = Repository(doc);
     final courseList = doc.courses;
-    final checkpoint = SyncDocumentCheckpoint.capture(doc);
+    final checkpoint = doc.clone();
 
     repository.merge(
       FetchBundle(
@@ -83,7 +82,7 @@ void main() {
     );
     doc.settings = const AppSettings(activeSemesterId: previousTerm);
 
-    checkpoint.restore(doc);
+    doc.restoreFrom(checkpoint);
     repository.invalidateIndex();
 
     expect(repository.document, same(doc));

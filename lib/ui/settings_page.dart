@@ -65,13 +65,18 @@ class SettingsPage extends StatelessWidget {
 
         const InstalledPluginEntries(),
 
-        const ThemePageSectionLabel('AI 助手'),
+        // 这一组只有一个条目，分组标题（曾叫「AI 助手」「扩展能力」）与
+        // 条目名「AI 助手（实验）」几乎重名，读起来像同一句话说了两遍。
+        // 直接去掉标题，卡片接在上一张卡之后：仍排在插件贡献的已安装插件
+        // 入口之后、下一个分组标题（外观与交互）之前，相对顺序不变。
+        // 少了标题自带的 24 + 行高 + 12，这里补 12 的组间呼吸，不贴死。
+        const SizedBox(height: 12),
         SettingsCard(
           children: [
             SettingsTile(
               icon: Icons.auto_awesome_outlined,
               title: 'AI 助手（实验）',
-              subtitle: 'BYOK 模型 · 受控校园动作与声明式插件创作',
+              subtitle: '格子 AI · 受控校园动作与声明式插件创作',
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => const AgentWorkbenchPage(),

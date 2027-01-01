@@ -82,7 +82,7 @@ final PluginKernel appPlugins = PluginKernel(
       functionType: PluginFunctionType.integration,
       category: PluginCategory.tools,
       group: '工具',
-      description: '统一 AI 工作台：BYOK 模型、插件创作/安装与受控校园动作',
+      description: '统一 AI 工作台：格子 AI、插件创作/安装与受控校园动作',
       install: installAiAssistantPlugin,
     ),
     gridModule(

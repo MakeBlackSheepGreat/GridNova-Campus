@@ -12,8 +12,6 @@ import 'theme.dart';
 import 'widgets/settings_kit.dart';
 import 'widgets/theme_page_kit.dart';
 
-part 'motion_page_widgets.dart';
-
 /// 打开动效设置页。
 Future<void> showMotionPage(BuildContext context) {
   return Navigator.of(
@@ -86,7 +84,7 @@ class _MotionBody extends StatelessWidget {
         const ThemePageSectionLabel('节奏'),
         ThemePageCard(
           children: [
-            _sliderRow(
+            SettingsSliderRow(
               icon: Icons.timer_outlined,
               title: '动画速度',
               subtitle: '100% 为标准，调低更快',
@@ -117,8 +115,7 @@ class _MotionBody extends StatelessWidget {
                       runSpacing: 8,
                       children: [
                         for (final option in _transitionOptions)
-                          _selectChip(
-                            context,
+                          ThemePageSelectChip(
                             label: option.label,
                             selected: s.pageTransition == option.key,
                             onTap: () => upd(pageTransition: option.key),
@@ -163,32 +160,10 @@ class _MotionBody extends StatelessWidget {
         ),
 
         const SizedBox(height: 12),
-        ThemePageCard(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.info_outline_rounded,
-                  size: 16,
-                  color: AppTheme.textSecondary,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    '动画速度调到 50% 以下时，部分机型的过场会显得生硬；'
-                    '如果开启「无障碍 → 移除动画」，系统设置会覆盖这里的值。',
-                    style: AppTheme.caption.copyWith(
-                      fontSize: 12.5,
-                      height: 1.45,
-                      color: AppTheme.textSecondary.withValues(alpha: 0.78),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
+        const ThemePageNoteCard(
+          text:
+              '动画速度调到 50% 以下时，部分机型的过场会显得生硬；'
+              '如果开启「无障碍 → 移除动画」，系统设置会覆盖这里的值。',
         ),
       ],
     );

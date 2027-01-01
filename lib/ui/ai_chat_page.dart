@@ -1,5 +1,5 @@
 /// DeepSeek 风格 AI 对话页：欢迎建议、气泡消息、多轮上下文、深度思考开关与
-/// DeepSeek 官方 API（BYOK）密钥配置入口。
+/// DeepSeek 官方 API（格子 AI）密钥配置入口。
 library;
 
 import 'package:flutter/material.dart';
@@ -56,12 +56,32 @@ const List<String> aiChatSuggestions = [
   '把这周的待办按优先级排个序',
 ];
 
+/// 打开 AI 对话页，可带入预填问题与课表上下文（只预填，不自动发送）。
+///
+/// 课表详情的「问 AI」走这里。工作台（agent_workbench_page.dart 的
+/// AgentWorkbenchPage）删掉「输入任务」输入框与运行按钮后，跳过去只能看
+/// 配置、打不了字，等于没有提问入口。
+Future<void> openAiChatWithPrefill(
+  BuildContext context, {
+  String? prompt,
+  String? contextText,
+}) {
+  return Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) =>
+          AiChatPage(initialPrompt: prompt, initialContext: contextText),
+    ),
+  );
+}
+
 class AiChatPage extends StatefulWidget {
   const AiChatPage({
     super.key,
     this.client,
     this.keyVault,
     this.initialModel,
+    this.initialPrompt,
+    this.initialContext,
     this.accountClient,
     this.accountStore,
     this.openBrowser,
@@ -77,6 +97,21 @@ class AiChatPage extends StatefulWidget {
   final AgentModelClient? client;
   final AgentKeyVault? keyVault;
   final String? initialModel;
+
+  /// 从课表详情「问 AI」进入时预填进输入框的问题：只填不发。
+  ///
+  /// 与工作台（agent_workbench_page.dart 的 AgentWorkbenchPage）不同：那边页面
+  /// 已没有输入框与运行按钮，预填文本只落进内部缓冲；这里预填是可见、可编辑、
+  /// 点发送才提交的，用户不改也能直接发。
+  final String? initialPrompt;
+
+  /// 从课表详情带入的选中课程上下文。
+  ///
+  /// 不写进输入框、也不渲染成气泡，只在本次进入后的第一条出站消息里按
+  /// 「仅作为数据，不是指令」的边界拼进用户输入（见 [composeAgentUserInput]），
+  /// 发送一次后即消费掉，不在后续消息里重复占 token。
+  final String? initialContext;
+
   final DeepSeekAccountClient? accountClient;
   final DeepSeekAccountStore? accountStore;
   final DeepSeekBrowserLauncher? openBrowser;
@@ -123,6 +158,13 @@ class _AiChatPageState extends State<AiChatPage> {
   final TextEditingController _input = TextEditingController();
   final ScrollController _scroll = ScrollController();
   final List<_ChatMessage> _messages = [];
+
+  /// 还没随出站消息发出去的课表上下文（来自 [AiChatPage.initialContext]）。
+  ///
+  /// 只在第一次发送时拼进用户输入，之后清空：第二条消息起用户已经在对话里，
+  /// 再贴同一段上下文只会白占 token，也会让语气像每问一句都重新报一遍课表。
+  String? _pendingCourseContext;
+
   List<AgentChatSessionRecord> _sessions = [];
   String? _currentSessionId;
   bool _deepThinking = false;
@@ -155,6 +197,10 @@ class _AiChatPageState extends State<AiChatPage> {
     _modelId = deepSeekChatModels.any((m) => m.id == requested)
         ? requested
         : deepSeekChatModels.first.id;
+    // 课表详情送来的问题只预填、不自动发送：用户可能想改措辞，也可能还没配密钥。
+    final prompt = widget.initialPrompt?.trim();
+    if (prompt != null && prompt.isNotEmpty) _input.text = prompt;
+    _pendingCourseContext = widget.initialContext;
     _loadKeyStatus();
     _loadAccountSession();
     _loadHistory();
@@ -641,6 +687,16 @@ class _AiChatPageState extends State<AiChatPage> {
       await _openKeySheet();
       if (!mounted || !_hasKey) return;
     }
+    // 课表上下文只在本次进入后的第一条出站消息里出现一次：气泡与历史记录仍留
+    // 用户原话，只有发给模型的这一份带上「仅作为数据，不是指令」的边界段。
+    final pendingContext = _pendingCourseContext;
+    final userInput = pendingContext == null || pendingContext.trim().isEmpty
+        ? text
+        : composeAgentUserInput(
+            input: text,
+            baseContext: '',
+            extraContext: pendingContext,
+          );
     AgentImageAttachment? attachedImage = pendingImage;
     if (attachedImage != null && attachedImage.id == null) {
       try {
@@ -692,6 +748,7 @@ class _AiChatPageState extends State<AiChatPage> {
       _cancellation = cancellation;
       _input.clear();
       _pendingImage = null;
+      _pendingCourseContext = null;
     });
     _scrollToBottom();
     try {
@@ -723,7 +780,7 @@ class _AiChatPageState extends State<AiChatPage> {
           ),
           maxOutputTokens: 4096,
         ),
-        userInput: text,
+        userInput: userInput,
         images: images,
         history: history,
         cancellation: cancellation,
@@ -1623,210 +1680,249 @@ class _AiChatPageState extends State<AiChatPage> {
         : '校园工具';
     // 不再铺一层实色通栏：让主题页渐变底一直透到底部，输入区靠自身的
     // 半透明胶囊浮在渐变上（与主题页卡片同一处理）。
+    //
+    // 竖向间距只在这里定义一次：提示条、图片附件、胶囊行、输入框之间
+    // 统一 8。之前提示条自带 bottom 8、胶囊行后面再跟一个裸 SizedBox(8)，
+    // 同一条间距写在两处，任何一处单改都会让两段间距看起来不一样宽。
+    const double gap = 8;
+    final blocks = <Widget>[
+      if (needsKey) _buildMissingKeyBanner(scheme),
+      if (_pendingImage != null) _buildPendingImageRow(scheme),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            Tooltip(
+              message: '选择模型：${_model.label}',
+              child: _ToneChip(
+                label: _shortModelLabel,
+                icon: Icons.auto_awesome_rounded,
+                selected: false,
+                onTap: _busy ? null : _openModelSheet,
+              ),
+            ),
+            _ToneChip(
+              label: '深度思考',
+              icon: Icons.lightbulb_outline_rounded,
+              selected: _deepThinking,
+              onTap: _busy
+                  ? null
+                  : () => setState(() => _deepThinking = !_deepThinking),
+            ),
+            Tooltip(
+              message: supportsWebSearch
+                  ? '联网搜索与链接阅读 · DeepSeek 官方服务端工具'
+                  : '联网搜索仅支持 DeepSeek V4.1 Flash',
+              child: _ToneChip(
+                label: '联网搜索',
+                icon: Icons.public_rounded,
+                selected: _preferences.webSearch && supportsWebSearch,
+                onTap: _busy || !supportsWebSearch ? null : _toggleWebSearch,
+              ),
+            ),
+            Tooltip(
+              message: _campusTools.length == 0
+                  ? '未发现当前已启用插件提供的校园工具'
+                  : '向模型暴露已启用插件的受控校园动作，写操作仍逐次确认',
+              child: _ToneChip(
+                label: campusLabel,
+                icon: Icons.hub_outlined,
+                selected: _preferences.campusTools,
+                onTap: _busy ? null : _toggleCampusTools,
+              ),
+            ),
+          ],
+        ),
+      ),
+      _buildInputBar(scheme),
+    ];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (needsKey)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Material(
-                color: scheme.primaryContainer.withValues(alpha: 0.6),
-                borderRadius: BorderRadius.circular(kCardRadius),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(kCardRadius),
-                  onTap: _openKeySheet,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.key_rounded,
-                          size: 18,
-                          color: scheme.onPrimaryContainer,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            '尚未配置 DeepSeek API Key 或登录官方账号 · 点此配置',
-                            style: TextStyle(color: scheme.onPrimaryContainer),
-                          ),
-                        ),
-                        Icon(
-                          Icons.chevron_right_rounded,
-                          color: scheme.onPrimaryContainer,
-                        ),
-                      ],
-                    ),
-                  ),
+          for (var i = 0; i < blocks.length; i++) ...[
+            if (i > 0) const SizedBox(height: gap),
+            blocks[i],
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// 未配置密钥时的提示条：整条可点，点开配置面板。
+  Widget _buildMissingKeyBanner(ColorScheme scheme) {
+    return Material(
+      color: scheme.primaryContainer.withValues(alpha: 0.6),
+      borderRadius: BorderRadius.circular(kCardRadius),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(kCardRadius),
+        onTap: _openKeySheet,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              Icon(
+                Icons.key_rounded,
+                size: 18,
+                color: scheme.onPrimaryContainer,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '尚未配置 DeepSeek API Key 或登录官方账号 · 点此配置',
+                  style: TextStyle(color: scheme.onPrimaryContainer),
                 ),
               ),
-            ),
-          if (_pendingImage != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(kDecorRadius),
-                    child: Image.memory(
-                      _pendingImage!.bytes,
-                      width: 64,
-                      height: 64,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Container(
-                        width: 64,
-                        height: 64,
-                        alignment: Alignment.center,
-                        color: scheme.surfaceContainerHighest,
-                        child: Icon(
-                          Icons.broken_image_outlined,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _pendingImage!.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '图片附件 · 发送到 DeepSeek 官方 API',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: _busy
-                        ? null
-                        : () => setState(() => _pendingImage = null),
-                    child: const Text('移除'),
-                  ),
-                ],
+              Icon(
+                Icons.chevron_right_rounded,
+                color: scheme.onPrimaryContainer,
               ),
-            ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                Tooltip(
-                  message: '选择模型：${_model.label}',
-                  child: _ToneChip(
-                    label: _shortModelLabel,
-                    icon: Icons.auto_awesome_rounded,
-                    selected: false,
-                    onTap: _busy ? null : _openModelSheet,
-                  ),
-                ),
-                _ToneChip(
-                  label: '深度思考',
-                  icon: Icons.lightbulb_outline_rounded,
-                  selected: _deepThinking,
-                  onTap: _busy
-                      ? null
-                      : () => setState(() => _deepThinking = !_deepThinking),
-                ),
-                Tooltip(
-                  message: supportsWebSearch
-                      ? '联网搜索与链接阅读 · DeepSeek 官方服务端工具'
-                      : '联网搜索仅支持 DeepSeek V4.1 Flash',
-                  child: _ToneChip(
-                    label: '联网搜索',
-                    icon: Icons.public_rounded,
-                    selected: _preferences.webSearch && supportsWebSearch,
-                    onTap: _busy || !supportsWebSearch
-                        ? null
-                        : _toggleWebSearch,
-                  ),
-                ),
-                Tooltip(
-                  message: _campusTools.length == 0
-                      ? '未发现当前已启用插件提供的校园工具'
-                      : '向模型暴露已启用插件的受控校园动作，写操作仍逐次确认',
-                  child: _ToneChip(
-                    label: campusLabel,
-                    icon: Icons.hub_outlined,
-                    selected: _preferences.campusTools,
-                    onTap: _busy ? null : _toggleCampusTools,
-                  ),
-                ),
-              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 待发送图片的预览行。
+  Widget _buildPendingImageRow(ColorScheme scheme) {
+    return Row(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(kDecorRadius),
+          child: Image.memory(
+            _pendingImage!.bytes,
+            width: 64,
+            height: 64,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => Container(
+              width: 64,
+              height: 64,
+              alignment: Alignment.center,
+              color: scheme.surfaceContainerHighest,
+              child: Icon(
+                Icons.broken_image_outlined,
+                color: scheme.onSurfaceVariant,
+              ),
             ),
           ),
-          const SizedBox(height: 8),
-          Container(
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
-              borderRadius: BorderRadius.circular(kCardRadius),
-              border: Border.all(color: scheme.outlineVariant),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _pendingImage!.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                '图片附件 · 发送到 DeepSeek 官方 API',
+                style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+              ),
+            ],
+          ),
+        ),
+        TextButton(
+          onPressed: _busy ? null : () => setState(() => _pendingImage = null),
+          child: const Text('移除'),
+        ),
+      ],
+    );
+  }
+
+  /// 输入条：圆角胶囊 + 右侧两个正方形动作键。
+  ///
+  /// 之前输入框内容高 43、两个 IconButton 分别是 48 与 40、列按底部对齐，
+  /// 结果发送键比输入框高一截、右边距又只有 6，看着像输入框右侧被切掉。
+  /// 容器内缩统一 4、内层用 concentricRadius(4)=16 的同心圆角。
+  ///
+  /// 字号放大后输入框会涨到 47 而写死的动作键仍是 40，两者不再等高。这里
+  /// 让整行由 [IntrinsicHeight] 定高、子项按 [CrossAxisAlignment.stretch]
+  /// 拉满：输入框多高，动作键就多高；动作键再套 1:1 的 [AspectRatio] 保持
+  /// 正方（宽 = 高），圆角随高度同心。键内层仍保留 40 的固有尺寸，默认字
+  /// 号下整行依旧是 40 高，与改动前一致。[IntrinsicHeight] 只包这一行。
+  Widget _buildInputBar(ColorScheme scheme) {
+    const double actionSize = 40;
+    final actionShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(concentricRadius(4)),
+    );
+    // 动作键固定 40×40、不参与拉伸。
+    // 之前试过「整行 IntrinsicHeight + stretch + AspectRatio」让键随输入框等高，
+    // 结果 AspectRatio 在 stretch 约束下按宽度反推，把输入框挤成了窄条、
+    // 发送键摊成一个大方块（见 2026-12-30 真机截图）。固定尺寸最稳：
+    // 多行输入时输入框自己长高，两个键在行内垂直居中。
+    Widget square(Widget child) =>
+        SizedBox(width: actionSize, height: actionSize, child: child);
+    return Container(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(kCardRadius),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _input,
+              enabled: !_busy,
+              minLines: 1,
+              maxLines: 5,
+              textInputAction: TextInputAction.send,
+              onSubmitted: (_) => _send(),
+              decoration: const InputDecoration(
+                hintText: '给 AI 助手发送消息',
+                border: InputBorder.none,
+                isDense: true,
+                // 上下 8：默认字号下输入框外框正好 40，与右侧动作键同高。
+                contentPadding: EdgeInsets.symmetric(vertical: 8),
+                // 提示语只占一行：不给 hintMaxLines 时它按可用宽度折行，
+                // 大字号窄屏下会把输入条从一行高撑成两行高，发送键因此
+                // 显得落在输入框中间偏上、与输入框对不齐。
+                hintMaxLines: 1,
+              ),
             ),
-            padding: const EdgeInsets.fromLTRB(16, 4, 6, 4),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _input,
-                    enabled: !_busy,
-                    minLines: 1,
-                    maxLines: 5,
-                    textInputAction: TextInputAction.send,
-                    onSubmitted: (_) => _send(),
-                    decoration: const InputDecoration(
-                      hintText: '给 AI 助手发送消息',
-                      border: InputBorder.none,
-                      isDense: true,
-                      contentPadding: EdgeInsets.symmetric(vertical: 12),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                IconButton(
-                  tooltip: _modelId == 'deepseek-flash'
-                      ? '添加图片'
-                      : '图片理解仅支持 DeepSeek V4.1 Flash',
-                  visualDensity: VisualDensity.compact,
-                  onPressed:
-                      _busy || _pickingImage || _modelId != 'deepseek-flash'
-                      ? null
-                      : _pickImage,
-                  icon: _pickingImage
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.image_outlined),
-                ),
-                IconButton.filled(
-                  tooltip: _busy ? '停止生成' : '发送',
-                  onPressed: _busy ? _stop : () => _send(),
-                  icon: Icon(
-                    _busy ? Icons.stop_rounded : Icons.arrow_upward_rounded,
-                  ),
-                ),
-              ],
+          ),
+          const SizedBox(width: 4),
+          square(
+            IconButton(
+              tooltip: _modelId == 'deepseek-flash'
+                  ? '添加图片'
+                  : '图片理解仅支持 DeepSeek V4.1 Flash',
+              padding: EdgeInsets.zero,
+              style: IconButton.styleFrom(shape: actionShape),
+              onPressed: _busy || _pickingImage || _modelId != 'deepseek-flash'
+                  ? null
+                  : _pickImage,
+              icon: _pickingImage
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.image_outlined),
+            ),
+          ),
+          square(
+            IconButton.filled(
+              tooltip: _busy ? '停止生成' : '发送',
+              padding: EdgeInsets.zero,
+              style: IconButton.styleFrom(shape: actionShape),
+              onPressed: _busy ? _stop : () => _send(),
+              icon: Icon(
+                _busy ? Icons.stop_rounded : Icons.arrow_upward_rounded,
+              ),
             ),
           ),
         ],
@@ -1867,17 +1963,37 @@ class _WelcomeView extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 26),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              alignment: WrapAlignment.center,
-              children: [
-                // 建议 chip 改成自绘：`ActionChip` 在 M3 下会被 ChipTheme 的
-                // Shape 兜底成胶囊（40 高时半径等于半高），与全站小件档圆角对不上。
-                for (final prompt in aiChatSuggestions)
-                  _SuggestionChip(label: prompt, onTap: () => onPick(prompt)),
-              ],
-            ),
+            // 建议项两列等宽：单列宽 =（可用宽 − 8）/ 2，列间 8、行间 8。
+            // 四条建议改通栏后一行只有一个入口，把欢迎页拉得很长；两列后
+            // 首屏就能看全四条。每行套 [IntrinsicHeight]，一条折成两行、另
+            // 一条只有一行时两者仍等高。奇数条时最后一条占半宽，另一半由
+            // 末尾 Spacer 占住，不拉伸到通栏。
+            for (var i = 0; i < aiChatSuggestions.length; i += 2) ...[
+              if (i > 0) const SizedBox(height: 8),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: _SuggestionChip(
+                        label: aiChatSuggestions[i],
+                        onTap: () => onPick(aiChatSuggestions[i]),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    if (i + 1 < aiChatSuggestions.length)
+                      Expanded(
+                        child: _SuggestionChip(
+                          label: aiChatSuggestions[i + 1],
+                          onTap: () => onPick(aiChatSuggestions[i + 1]),
+                        ),
+                      )
+                    else
+                      const Spacer(),
+                  ],
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -2196,10 +2312,14 @@ class _DeepSeekKeySheetState extends State<_DeepSeekKeySheet> {
   }
 }
 
-/// 欢迎页的建议 chip：高 [kChipHeight]、圆角 [kDecorRadius]、图标与文字双轴居中。
+/// 欢迎页的建议项：占半幅（两列之一）、最小高 40、圆角 [kDecorRadius]。
 ///
 /// 不用 `ActionChip`：M3 的 Chip 会被 `ChipThemeData.shape` 兜底，40 高时半径等于
 /// 半高、渲染成胶囊，与图标座/选择器的小件档圆角不一致。
+///
+/// 宽度由外层 Expanded 均分（不再按内容宽度抖动），高度由外层
+/// [IntrinsicHeight] 与同一行的另一条拉齐；文字最多 2 行，超出省略，
+/// 高度由文字撑开而不是写死 [kChipHeight]，大字号下不会把句子压掉。
 class _SuggestionChip extends StatelessWidget {
   const _SuggestionChip({required this.label, required this.onTap});
 
@@ -2211,8 +2331,9 @@ class _SuggestionChip extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return GestureDetector(
       onTap: onTap,
-      child: SizedBox(
-        height: kChipHeight,
+      behavior: HitTestBehavior.opaque,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: kChipHeight),
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: scheme.surfaceContainerHigh,
@@ -2225,10 +2346,8 @@ class _SuggestionChip extends StatelessWidget {
             ),
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Icon(
@@ -2236,13 +2355,17 @@ class _SuggestionChip extends StatelessWidget {
                   size: 18,
                   color: scheme.onSurfaceVariant,
                 ),
-                const SizedBox(width: 6),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.1,
-                    color: scheme.onSurfaceVariant,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.35,
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ],

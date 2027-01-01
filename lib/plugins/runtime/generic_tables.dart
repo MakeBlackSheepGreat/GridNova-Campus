@@ -824,7 +824,8 @@ String? genericTableColumnValue(List<String?> row, int index) {
   return row[index];
 }
 
-List<List<String?>> _genericTableTextGrid(dom.Element table) {
+/// 把表格还原成「文本网格」。
+List<List<String?>> genericTableTextGrid(dom.Element table) {
   final cells = buildGenericTableElementGrid(table);
   return [
     for (final row in cells)
@@ -832,7 +833,7 @@ List<List<String?>> _genericTableTextGrid(dom.Element table) {
   ];
 }
 
-int _gridHeaderRowIndexOf(List<List<String?>> grid, List<String> keys) {
+int genericGridHeaderRowIndexOf(List<List<String?>> grid, List<String> keys) {
   for (
     var row = 0;
     row < grid.length && row < kGenericTableHeaderScanRows;
@@ -877,8 +878,8 @@ List<Map<String, Object?>> parseGradesFromTable(
   dom.Element table, {
   required String semesterId,
 }) {
-  final grid = _genericTableTextGrid(table);
-  final headIndex = _gridHeaderRowIndexOf(grid, const ['课程', '成绩']);
+  final grid = genericTableTextGrid(table);
+  final headIndex = genericGridHeaderRowIndexOf(grid, const ['课程', '成绩']);
   if (headIndex < 0) return const [];
 
   final header = grid[headIndex];
@@ -933,8 +934,8 @@ List<Map<String, Object?>> parseExamsFromTable(
   dom.Element table, {
   required String semesterId,
 }) {
-  final grid = _genericTableTextGrid(table);
-  final headIndex = _gridHeaderRowIndexOf(grid, const ['课程']);
+  final grid = genericTableTextGrid(table);
+  final headIndex = genericGridHeaderRowIndexOf(grid, const ['课程']);
   if (headIndex < 0) return const [];
 
   final header = grid[headIndex];

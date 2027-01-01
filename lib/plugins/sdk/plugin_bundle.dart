@@ -10,6 +10,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 
+import '../contracts/plugin_primitives.dart';
 import 'plugin_package.dart';
 import 'plugin_signing.dart';
 import 'plugin_source.dart';
@@ -68,7 +69,7 @@ class PluginBundle {
         throw const PluginSdkException('BUNDLE_PATH_INVALID', '压缩包内路径必须为相对路径');
       }
       final parts = rawName.split('/');
-      if (parts.any((part) => part.isEmpty || part == '.' || part == '..')) {
+      if (hasDotSegment(parts)) {
         throw const PluginSdkException('BUNDLE_PATH_INVALID', '压缩包内路径包含非法点段');
       }
       final name = parts.length == 1

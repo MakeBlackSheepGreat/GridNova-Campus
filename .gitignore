@@ -111,3 +111,6 @@ third_party/
 /output/
 .ptc-repl-*
 .test-run.log
+
+# 架构演化临时沙箱
+.arch/.evolve/

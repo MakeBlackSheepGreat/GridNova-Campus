@@ -1,11 +1,22 @@
 /// P1 声明式视图模型：仅允许宿主实现的有限节点与字段绑定。
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../../ui/breakpoints.dart';
+import '../../ui/widgets/theme_page_kit.dart';
 import '../contracts/plugin_manifest.dart';
 
 part 'declarative_views_v2.dart';
+part 'render/v2_render_context.dart';
+part 'render/v2_render_style.dart';
+part 'render/v2_content_renderers.dart';
+part 'render/v2_style_renderers.dart';
+part 'render/v2_composite_renderers.dart';
+part 'render/v2_leaf_renderers.dart';
+part 'render/v2_interaction_state.dart';
 
 sealed class ViewNode {
   const ViewNode();

@@ -14,7 +14,6 @@ import '../state/app_state.dart';
 import 'glass.dart';
 import '../theme.dart';
 import 'sheet_chrome.dart';
-import 'theme_page_kit.dart';
 
 /// 打开「添加自定义课程」弹窗。返回 true 表示已添加。
 Future<bool?> showCustomCourseSheet(BuildContext context) {
@@ -118,9 +117,9 @@ class _CustomCourseSheetState extends State<_CustomCourseSheet> {
     final totalWeeks = state.totalWeeks;
 
     // 同 session_edit_sheet：限高交给 GlassSheet，键盘避让它自己做。
-    final mq = MediaQuery.of(context);
+    // 上限统一走 sheetMaxHeight()，不再在这里把公式手抄一遍。
     return GlassSheet(
-      maxHeight: mq.size.height - mq.padding.top - 24,
+      maxHeight: sheetMaxHeight(context),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       child: SingleChildScrollView(
         // 键盘避让由 GlassSheet 统一做（viewInsets 加在外层 Padding 上，
@@ -419,18 +418,9 @@ class _Field extends StatelessWidget {
           horizontal: 13,
           vertical: 13,
         ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(kCardRadius),
-          borderSide: BorderSide(color: AppTheme.outline),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(kCardRadius),
-          borderSide: BorderSide(color: AppTheme.outline),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(kCardRadius),
-          borderSide: BorderSide(color: AppTheme.accent),
-        ),
+        border: sheetFieldBorder(),
+        enabledBorder: sheetFieldBorder(),
+        focusedBorder: sheetFieldBorder(AppTheme.accent),
       ),
     );
   }

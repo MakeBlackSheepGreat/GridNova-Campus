@@ -52,7 +52,6 @@ class _SettingsBody extends StatelessWidget {
     final state = context.watch<AppState>();
     final repo = state.repository;
     final sem = state.semester;
-    final scheme = Theme.of(context).colorScheme;
 
     final courseCount = (repo != null && sem != null)
         ? repo.coursesOf(sem.id).length
@@ -163,36 +162,9 @@ class _SettingsBody extends StatelessWidget {
           ],
         ),
 
-        const ScheduleHistorySection(),
-
-        // 说明块：从自制的小行改成 ThemePageCard + 语义色，
-        // 与其它二级页的脚注块同一套圆角与字号。
-        ThemePageCard(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.info_outline_rounded,
-                  size: 16,
-                  color: scheme.onSurfaceVariant.withValues(alpha: 0.78),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    '外部导入的课程只能查看，需要更正时请在来源中修改后重新导入。',
-                    style: AppTheme.caption.copyWith(
-                      fontSize: 12,
-                      height: 1.65,
-                      color: scheme.onSurfaceVariant.withValues(alpha: 0.78),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+        // 说明不再单独占一张脚注卡：它和「最近操作」在页面末尾上下相邻，
+        // 两张卡叠在一起像两条并列的信息。说明文字改为同卡内的次级文字。
+        const ScheduleHistorySection(note: '外部导入的课程只能查看，需要更正时请在来源中修改后重新导入。'),
       ],
     );
   }

@@ -420,18 +420,9 @@ class _SessionEditSheetState extends State<_SessionEditSheet> {
                   horizontal: 12,
                   vertical: 12,
                 ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(kCardRadius),
-                  borderSide: BorderSide(color: AppTheme.outline),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(kCardRadius),
-                  borderSide: BorderSide(color: AppTheme.outline),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(kCardRadius),
-                  borderSide: BorderSide(color: AppTheme.accent),
-                ),
+                border: sheetFieldBorder(),
+                enabledBorder: sheetFieldBorder(),
+                focusedBorder: sheetFieldBorder(AppTheme.accent),
               ),
             ),
             const SizedBox(height: 22),

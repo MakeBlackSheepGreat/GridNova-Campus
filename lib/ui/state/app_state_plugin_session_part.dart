@@ -848,11 +848,9 @@ extension AppStatePluginSessionPart on AppState {
 String? _pluginIdFromSessionKey(String sessionKey) {
   if (!sessionKey.endsWith('#session')) return null;
   final pluginId = sessionKey.substring(0, sessionKey.length - 8);
-  if (!RegExp(
-    r'^[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*){2,}$',
-  ).hasMatch(pluginId)) {
-    return null;
-  }
+  // 插件 id 判定走契约层原语（UI 层 → 通用插件能力层的既定方向），不再
+  // 在本层复制 id 正则。
+  if (!isValidPluginId(pluginId)) return null;
   return pluginId;
 }
 

@@ -127,17 +127,13 @@ void main() {
     );
     await tester.pumpAndSettle();
     _expectThemeShell(tester, 'AI 助手');
-    expect(find.text('对话模式'), findsOneWidget);
+    // 「运行说明」「对话模式」与「本地规则」分段项都已删除，只剩联网模式。
+    expect(find.text('运行说明'), findsNothing);
+    expect(find.text('对话模式'), findsNothing);
+    expect(find.text('本地规则'), findsNothing);
+    expect(find.textContaining('当前模式：格子 AI 联网模型'), findsOneWidget);
     expect(find.text('模型与接口'), findsOneWidget);
     expect(find.byType(PluginSurfaceCard), findsWidgets);
-    await _scrollToEnd(tester);
-
-    // 滚到底之后「对话模式」分段条已滚出视口，先回到顶部再切换模式。
-    await tester.drag(find.byType(ListView).first, const Offset(0, 2400));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('本地规则'));
-    await tester.pumpAndSettle();
-    expect(find.text('输入任务'), findsOneWidget);
     await _scrollToEnd(tester);
   });
 

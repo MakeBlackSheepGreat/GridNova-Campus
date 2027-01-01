@@ -434,11 +434,7 @@ class _GlassSlider extends StatelessWidget {
             ),
           ),
           SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              trackHeight: 3,
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
-              overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
-            ),
+            data: settingsSliderTheme(context),
             child: Slider(
               value: value.clamp(min, max),
               min: min,

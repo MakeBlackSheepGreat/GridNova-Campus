@@ -121,7 +121,8 @@ class _UpdateBody extends StatelessWidget {
               _DecisionCard(decision: updates.decision!),
             ],
             const SizedBox(height: 8),
-            _NoticeCard(
+            const ThemePageNoteCard(
+              height: 1.6,
               text:
                   '更新检查只读取 AtomGit / GitHub 上公开的发行版信息，不会上传课表、账号或使用数据。'
                   '自动模式结合系统语言、时区与两个更新源的可达性综合选择；结果不合适时可在上方手动指定。\n\n'

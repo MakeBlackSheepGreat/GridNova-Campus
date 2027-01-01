@@ -10,7 +10,6 @@ import 'package:gridnova_campus/data/vault.dart';
 import 'package:gridnova_campus/fetch/adapter.dart';
 import 'package:gridnova_campus/plugins/app_plugins.dart';
 import 'package:gridnova_campus/plugins/runtime/declarative_import.dart';
-import 'package:gridnova_campus/sync/document_checkpoint.dart';
 import 'package:gridnova_campus/ui/state/app_state.dart';
 
 class _ToggleSaveVault extends Vault {
@@ -624,7 +623,7 @@ void main() {
     );
   });
 
-  test('SyncDocumentCheckpoint 回滚恢复主 profile、来源快照与来源方案', () {
+  test('文档克隆回滚恢复主 profile、来源快照与来源方案', () {
     final doc = VaultDocument(
       profile: const StudentProfile(
         sourceId: 'plugin.a',
@@ -654,7 +653,7 @@ void main() {
     );
     final profilesMap = doc.profilesBySource;
     final planCoursesList = doc.planCourses;
-    final checkpoint = SyncDocumentCheckpoint.capture(doc);
+    final checkpoint = doc.clone();
     final repo = Repository(doc);
     repo.merge(
       FetchBundle(
@@ -678,7 +677,7 @@ void main() {
       isTrue,
     );
 
-    checkpoint.restore(doc);
+    doc.restoreFrom(checkpoint);
     repo.invalidateIndex();
     expect(identical(doc.profilesBySource, profilesMap), isTrue);
     expect(identical(doc.planCourses, planCoursesList), isTrue);

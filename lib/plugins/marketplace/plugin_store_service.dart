@@ -16,6 +16,7 @@ import '../../school/school_profile.dart';
 import '../runtime/external_plugin.dart';
 import '../contracts/host_version.dart';
 import '../contracts/plugin_manifest.dart';
+import '../contracts/plugin_primitives.dart';
 import '../runtime/plugin_consent.dart';
 import '../runtime/plugin_install_port.dart';
 import '../runtime/plugin_package_bridge.dart';
@@ -139,21 +140,20 @@ class PluginCatalogEntry {
       RegExp(r'^[a-z0-9][a-z0-9._-]{0,31}$').hasMatch(tag);
 
   static String _relativePath(Object? raw, String field) {
-    if (raw is! String || raw.isEmpty || raw.length > 256) {
+    final path = boundedRelativePath(raw);
+    if (path == null) {
       throw const PluginSdkException('CATALOG_PATH_INVALID', '目录缺少有效的制品路径');
     }
-    if (raw.startsWith('/') ||
-        raw.contains('\\') ||
-        raw.contains('?') ||
-        raw.contains('#') ||
-        raw.contains(':')) {
+    if (hasAbsoluteOrSeparatorMarker(path) ||
+        path.contains('?') ||
+        path.contains('#')) {
       throw PluginSdkException('CATALOG_PATH_INVALID', '目录路径 $field 非法');
     }
-    final parts = raw.split('/');
-    if (parts.any((p) => p.isEmpty || p == '.' || p == '..')) {
+    final parts = path.split('/');
+    if (hasDotSegment(parts)) {
       throw PluginSdkException('CATALOG_PATH_INVALID', '目录路径 $field 非法');
     }
-    return raw;
+    return path;
   }
 
   /// 解析合并后条目；路径、摘要与发布者身份不完整时返回 null，界面将禁用安装。
@@ -170,7 +170,7 @@ class PluginCatalogEntry {
           version.isEmpty) {
         return null;
       }
-      if (sha is! String || !RegExp(r'^[0-9a-f]{64}$').hasMatch(sha)) {
+      if (sha is! String || !isValidSha256Hex(sha)) {
         return null;
       }
       if (paths is! Map || publisherKeyId is! String) return null;
@@ -319,7 +319,7 @@ class PluginStoreService implements InstalledPluginCatalog {
         throw const MarketException('TRUST_STORE_CORRUPT', '发布者信任文件格式无效');
       }
       for (final id in raw['keyIds'] as List) {
-        if (id is String && RegExp(r'^ed25519:[0-9a-f]{16}$').hasMatch(id)) {
+        if (id is String && isValidPublisherKeyId(id)) {
           _trusted.add(id);
         }
       }
@@ -589,6 +589,10 @@ class PluginStoreService implements InstalledPluginCatalog {
       throw const PluginSdkException('SIGNATURE_KEY_MISMATCH', '签名发布者与制品公钥不一致');
     }
     await signature.verify(package, publisherKey);
+    // 清单在解析期解析一次，随候选交给安装段，避免重复验签与重复解析。
+    final manifest = ExternalPluginManifest.parse(
+      jsonDecode(package.files['manifest.json']!),
+    );
     return ResolvedPluginCandidate(
       source: origin.source,
       descriptorUri: publisherUri,
@@ -596,6 +600,8 @@ class PluginStoreService implements InstalledPluginCatalog {
       package: package,
       signature: signature,
       publisher: PublisherDescriptor.fromKey(publisherKey),
+      verified: true,
+      manifest: manifest,
     );
   }
 

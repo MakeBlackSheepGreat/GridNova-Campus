@@ -128,7 +128,11 @@ void main() {
     expect(added, isTrue);
     final repo = state.repository!;
     final original = repo.effectiveSessions('term').single;
-    final originalSessions = List<CourseSession>.of(repo.document.sessions);
+    // 回滚走文档整卷快照（JSON 深拷贝），恢复出的是等价的新实例；
+    // CourseSession 没有 operator==，所以按稳定身份键比对而不是比对象身份。
+    final originalSessions = repo.document.sessions
+        .map((s) => (s.id, s.courseId, s.slotKey, s.adjustedFrom))
+        .toList();
     vault.failSave = true;
 
     await state.adjustSession(
@@ -140,7 +144,12 @@ void main() {
       endSlot: 4,
     );
 
-    expect(state.repository!.document.sessions, originalSessions);
+    expect(
+      state.repository!.document.sessions
+          .map((s) => (s.id, s.courseId, s.slotKey, s.adjustedFrom))
+          .toList(),
+      originalSessions,
+    );
     vault.failSave = false;
     await state.adjustSession(
       session: original,

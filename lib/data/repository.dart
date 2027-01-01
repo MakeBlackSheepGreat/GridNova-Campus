@@ -295,45 +295,66 @@ class Repository {
   // 统计
   // ───────────────────────────────────────────────────────────
 
-  /// 学期学分与加权平均绩点。
-  AcademicStats statsOf(String semesterId) {
-    final grades = gradesOf(semesterId);
+  /// 学分与加权绩点的唯一累加实现。
+  ///
+  /// 之前 statsOf 与 cumulativeStats 各抄一遍同样六行的累加循环，
+  /// 口径改动要同步两处；现在两个对外入口只负责选数据源。
+  ({
+    double totalCredit,
+    double earnedCredit,
+    double gpa,
+    double avgScore,
+    int failedCount,
+  })
+  _accumulate(Iterable<GradeRecord> grades) {
     var totalCredit = 0.0;
     var earnedCredit = 0.0;
     var weightedPoints = 0.0;
     var gradedCredit = 0.0;
     var hundredScaleCredit = 0.0;
     var hundredScaleSum = 0.0;
-
+    var failedCount = 0;
     for (final g in grades) {
       final cr = g.credit ?? 0;
       totalCredit += cr;
-      if (g.passed) earnedCredit += cr;
+      if (g.passed) {
+        earnedCredit += cr;
+      } else {
+        failedCount += 1;
+      }
       if (g.effectiveGradePoint > 0) {
         weightedPoints += g.effectiveGradePoint * cr;
         gradedCredit += cr;
       }
-      final s = g.score;
-      if (s != null && cr > 0) {
-        hundredScaleSum += s * cr;
+      final score = g.score;
+      if (score != null && cr > 0) {
+        hundredScaleSum += score * cr;
         hundredScaleCredit += cr;
       }
     }
-
-    final gpa = gradedCredit > 0 ? weightedPoints / gradedCredit : 0.0;
-    final avgScore = hundredScaleCredit > 0
-        ? hundredScaleSum / hundredScaleCredit
-        : 0.0;
-
-    final req = _requiredStats(grades);
-
-    return AcademicStats(
-      courseCount: grades.length,
+    return (
       totalCredit: totalCredit,
       earnedCredit: earnedCredit,
-      gpa: gpa,
-      weightedAverage: avgScore,
-      failedCount: grades.where((g) => !g.passed).length,
+      gpa: gradedCredit > 0 ? weightedPoints / gradedCredit : 0.0,
+      avgScore: hundredScaleCredit > 0
+          ? hundredScaleSum / hundredScaleCredit
+          : 0.0,
+      failedCount: failedCount,
+    );
+  }
+
+  /// 学期学分与加权平均绩点。
+  AcademicStats statsOf(String semesterId) {
+    final grades = gradesOf(semesterId);
+    final sum = _accumulate(grades);
+    final req = _requiredStats(grades);
+    return AcademicStats(
+      courseCount: grades.length,
+      totalCredit: sum.totalCredit,
+      earnedCredit: sum.earnedCredit,
+      gpa: sum.gpa,
+      weightedAverage: sum.avgScore,
+      failedCount: sum.failedCount,
       requiredGpa: req.$1,
       requiredCredit: req.$2,
     );
@@ -362,33 +383,15 @@ class Repository {
   /// 全部学期累计统计。
   AcademicStats cumulativeStats() {
     final all = _doc.grades;
-    var totalCredit = 0.0;
-    var earned = 0.0;
-    var weighted = 0.0;
-    var graded = 0.0;
-    var sum = 0.0;
-    var sumCredit = 0.0;
-    for (final g in all) {
-      final cr = g.credit ?? 0;
-      totalCredit += cr;
-      if (g.passed) earned += cr;
-      if (g.effectiveGradePoint > 0) {
-        weighted += g.effectiveGradePoint * cr;
-        graded += cr;
-      }
-      if (g.score != null && cr > 0) {
-        sum += g.score! * cr;
-        sumCredit += cr;
-      }
-    }
+    final sum = _accumulate(all);
     final req = _requiredStats(all);
     return AcademicStats(
       courseCount: all.length,
-      totalCredit: totalCredit,
-      earnedCredit: earned,
-      gpa: graded > 0 ? weighted / graded : 0.0,
-      weightedAverage: sumCredit > 0 ? sum / sumCredit : 0.0,
-      failedCount: all.where((g) => !g.passed).length,
+      totalCredit: sum.totalCredit,
+      earnedCredit: sum.earnedCredit,
+      gpa: sum.gpa,
+      weightedAverage: sum.avgScore,
+      failedCount: sum.failedCount,
       requiredGpa: req.$1,
       requiredCredit: req.$2,
     );
@@ -463,21 +466,23 @@ class Repository {
     _doc.settings = settings;
   }
 
+  /// 越界节次或脏数据一律返回 null（调用方据此跳过该时段）。
+  /// 时刻解析本身在 Schedule.startOf/endOf 里只有一份实现。
   DateTime? startOfSession(DateTime day, CourseSession session) {
-    if (session.weekday < 1 ||
-        session.weekday > 7 ||
-        session.startSlot < 1 ||
-        session.endSlot < session.startSlot ||
-        session.endSlot > schedule.slotCount) {
+    if (session.weekday < 1 || session.weekday > 7) return null;
+    if (session.startSlot < 1 || session.endSlot < session.startSlot) {
       return null;
     }
-    final parts = schedule.slotAt(session.startSlot).start.split(':');
-    if (parts.length != 2) return null;
-    final h = int.tryParse(parts.first), m = int.tryParse(parts.last);
-    if (h == null || h < 0 || h > 23 || m == null || m < 0 || m > 59) {
+    return schedule.startOf(session.startSlot, day);
+  }
+
+  /// 与 [startOfSession] 同一套越界守卫的结束时刻。
+  DateTime? endOfSession(DateTime day, CourseSession session) {
+    if (session.weekday < 1 || session.weekday > 7) return null;
+    if (session.startSlot < 1 || session.endSlot < session.startSlot) {
       return null;
     }
-    return DateTime(day.year, day.month, day.day, h, m);
+    return schedule.endOf(session.endSlot, day);
   }
 
   Schedule get schedule => _doc.settings.schedule;
