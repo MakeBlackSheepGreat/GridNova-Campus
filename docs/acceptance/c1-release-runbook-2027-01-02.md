@@ -66,10 +66,26 @@ git push origin main      # origin 同时推 GitHub 与 AtomGit
 
 ## 6. 设备验证（真机 `320244685900`）
 
+已脚本化：
+
+```powershell
+# 正式发版后：来源应为商店（https），且会话必须保留
+pwsh -NoProfile -File tool/device/assert_plugin_release.ps1 -Version 0.5.20 -ExpectSourcePrefix 'https://'
+
+# 本地离线包验证：来源是 local://bundle，换发布者重装时会话会被清（D-32），显式允许缺失
+pwsh -NoProfile -File tool/device/assert_plugin_release.ps1 -Version 0.5.20 -ExpectSourcePrefix 'local://' -AllowMissingSession
+```
+
+断言项（任一 FAIL 即退出码 1）：`activeVersion`、`enabled`、来源前缀、`packages/` 下有对应 `.gnplugin` 与 `.sig.json`、`state.json` 可读（升级不丢状态）、`plugin_sessions.sbk` 在位（可用 `-AllowMissingSession` 跳过）、进程存活、最近 400 行 logcat 无 `FATAL EXCEPTION`。
+
+脚本化之前的点按清单（保留作人工复核）：
+
 1. 设置 → 插件管理 → 卸载当前 0.5.20（**保留数据**）
 2. 设置 → 插件商店 → 添加发现仓库（粘贴插件仓库 GitHub 链接）→ 安装 0.5.20
-3. 断言：`registry.json` 的 `activeVersion=0.5.20` 且 `source` 为仓库而非 `local://bundle`；`plugin_sessions.sbk` 与会话绑定仍有效（同发布者时不应掉登录）
+3. 断言：`registry.json` 的 `activeVersion=0.5.20` 且 `source` 为仓库而非 `local://bundle`
 4. 断言：学分页分组默认展开、校历点学期卡跳月且冷启动保持
+
+实跑（2027-01-02，本地离线包）：7 项 PASS、2 项 INFO、`== 全部通过 ==`。
 
 ## 7. 回滚
 
