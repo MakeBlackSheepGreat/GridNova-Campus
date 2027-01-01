@@ -210,3 +210,24 @@
 **真机验证**：插件 0.5.13 安装成功（`activeVersion=0.5.13`）；成绩页 `build/p1.png`、学分页 `build/p2.png` 均已无同步入口，版面较前收紧。实验教务去重后的课表对比与全量同步取证留待下一轮（需在「登录与同步」页触发一次同步后再看课表）。
 
 **新发现的契约门**：`plugin_sdk validate` 不做跨引用校验，悬空动作引用只在安装期以 `VIEW_INVALID` 报错。已在 `test/swust_plugin_flow_integrity_test.dart` 补一条用宿主解析器 `DeclarativeViews.parse` 的用例，把这类问题提前到 CI。
+
+### 学业页四分段与 AI 工具闭环（2027-01-02 03:05，协议 1.41.0，插件 0.5.15）
+
+**学业页**：导航标签与页面标题「成绩」→「学业」；分段由 2 项扩为 4 项（成绩 / 考试 / 评价 / 选课）。切到评价或选课时自动加载对应数据，也可下拉刷新或点按钮刷新。
+
+- 协议 1.41.0 新增 `segmented.segmentActions`（分段文案 → 动作）：切换分段时执行一次，来源 `DeclarativeActionSource.segment`；`sourceSync` 组与 `isWriteback` 流程拒绝，失败静默；同一分段同一页实例只触发一次。
+- 学业页 `actions` 增加 `loadEvaluations` / `loadSelectionStatus`（只读 GET，不算同步）。
+- 真机：`build/s2.png`（四个分段）、`build/s3.png`（评价：未评 0 / 已保存 0 / 已提交 19 + 3 门待评课程）、`build/s4.png`（选课：当前在选课时间内）。
+
+**AI 工具闭环**：`agent_campus_tools.dart` 旧口径把「声明了权限的插件」整体排除（`permissions.isNotEmpty → continue`），导致真实插件无法向 AI 暴露工具。改为按运行授权判定：未授权不暴露、已授权才暴露；工具仍走只读 flow（写回由页面层提交）。
+
+- 插件 0.5.15 新增两个只读工具：`swust.credit_summary`（学分与绩点概览）、`swust.calendar_terms`（校历与假期）。
+- 真机：AI 页「校园工具」由 11 变 **13**（`build/ai1.png`）。
+
+**实验教务见证行**：`syncAexpLight/Full` 在解析后过滤掉 `courseName` 为「课程名称」「课程」的表头行，再断言结果非空——只有表头没有课程时整次同步失败，不再把表头当数据写成功。
+
+**首次安装插件即失败的三处悬空引用**（0.5.10→0.5.13 返工根因）：`plugin_sdk validate` 不查跨引用，已用宿主解析器 `DeclarativeViews.parse` 补 CI 用例；本轮 0.5.14/0.5.15 均先跑契约测试再打包。
+
+**测试**：`analyze` 干净、`flutter test` **1774/1774**（新增 segmentActions 解析/派发/去重 3 条 + 跨源导入 3 条）。
+
+**仍未验完**：实验教务去重的真机复核（需在「登录与同步」触发一次同步后看课表）、学分页「这个筛选下没有课程」的原因、老教务 matrix 课表决断。

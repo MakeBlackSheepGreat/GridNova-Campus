@@ -458,11 +458,18 @@ class V2SegmentedSpec extends ViewNode {
     this.id = '',
     this.topInset = 0,
     this.pullRefreshActions = const {},
+    this.segmentActions = const {},
   });
   final List<String> options;
   final int selected;
   final String id;
   final double topInset;
+
+  /// 分段切换时要执行的动作：分段文案 -> 动作 id。
+  ///
+  /// 用于「切到评价就加载评价」这类按需加载：一次切换只触发一次，且与
+  /// `pullRefreshActions` 一样只允许只读动作。
+  final Map<String, String> segmentActions;
 
   /// 分段级下拉刷新：分段文案 -> 该分段下拉要执行的动作。
   ///
@@ -2801,6 +2808,7 @@ ViewNode _parseV2Node(
         'id',
         'topInset',
         'pullRefreshActions',
+        'segmentActions',
       }, path);
       final rawOptions = node['options'];
       if (rawOptions is! List ||
@@ -2874,6 +2882,38 @@ ViewNode _parseV2Node(
           );
         }
       }
+      // 分段切换动作：键是分段文案，值是动作 id；引用是否已绑定由页面级解析统一校验。
+      final rawSegmentActions = node['segmentActions'];
+      final segmentActions = <String, String>{};
+      if (rawSegmentActions != null) {
+        if (rawSegmentActions is! Map ||
+            rawSegmentActions.isEmpty ||
+            rawSegmentActions.length > 8) {
+          throw PluginFailure(
+            'VIEW_INVALID',
+            '$path.segmentActions 须为 1..8 项对象',
+          );
+        }
+        for (final entry in rawSegmentActions.entries) {
+          final label = entry.key.toString();
+          if (!options.contains(label)) {
+            throw PluginFailure(
+              'VIEW_INVALID',
+              '$path.segmentActions 的键须为已声明的分段文案：$label',
+            );
+          }
+          if (segmentActions.containsKey(label)) {
+            throw PluginFailure(
+              'VIEW_INVALID',
+              '$path.segmentActions 含重复分段：$label',
+            );
+          }
+          segmentActions[label] = _identifier(
+            entry.value,
+            '$path.segmentActions.$label',
+          );
+        }
+      }
       return V2SegmentedSpec(
         options: List.unmodifiable(options),
         selected: selected,
@@ -2882,6 +2922,7 @@ ViewNode _parseV2Node(
             ? 0
             : _number(node['topInset'], '$path.topInset', min: 0, max: 64),
         pullRefreshActions: Map.unmodifiable(segmentPulls),
+        segmentActions: Map.unmodifiable(segmentActions),
       );
     case 'select':
       _keys(node, const {

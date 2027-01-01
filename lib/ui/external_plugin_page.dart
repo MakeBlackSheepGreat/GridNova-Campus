@@ -768,11 +768,13 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       if (groupEntries != null) {
         if (source == DeclarativeActionSource.onLoad ||
             source == DeclarativeActionSource.onTick ||
-            source == DeclarativeActionSource.autoRun) {
+            source == DeclarativeActionSource.autoRun ||
+            source == DeclarativeActionSource.segment) {
           const denied = '自动动作不允许写回';
           // 自动自愈动作失败要静默：用户没点任何东西，不该弹提示。
           if (!onLoadRefresh &&
-              source != DeclarativeActionSource.autoRun) {
+              source != DeclarativeActionSource.autoRun &&
+              source != DeclarativeActionSource.segment) {
             _showMessage(denied);
           }
           outcome?.summary = denied;
@@ -934,7 +936,9 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       );
       final isWriteback = outputs['writeback'] == true;
       if (isWriteback &&
-          (onLoadRefresh || source == DeclarativeActionSource.autoRun)) {
+          (onLoadRefresh ||
+              source == DeclarativeActionSource.autoRun ||
+              source == DeclarativeActionSource.segment)) {
         return false;
       }
       var writebackCommitted = false;
@@ -1168,7 +1172,8 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
         _showMessage(_successMessage(action, outputs));
       }
     } catch (error) {
-      if (source == DeclarativeActionSource.autoRun) {
+      if (source == DeclarativeActionSource.autoRun ||
+          source == DeclarativeActionSource.segment) {
         // 自愈动作由宿主自动触发，失败只记日志：没有用户操作就没有可解释的
         // 上下文，弹横幅只会让人以为页面坏了。下一次数据更新或重新进入页面
         // 仍会再试一次。

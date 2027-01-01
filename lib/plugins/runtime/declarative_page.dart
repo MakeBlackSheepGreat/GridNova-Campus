@@ -11,7 +11,7 @@ import 'declarative_views.dart';
 import '../contracts/plugin_manifest.dart';
 
 /// 动作的真实触发来源；由宿主调用点决定，不从插件页面数据或 seed 读取。
-enum DeclarativeActionSource { user, onLoad, onTick, followUp, autoRun }
+enum DeclarativeActionSource { user, onLoad, onTick, followUp, autoRun, segment }
 
 /// 面板动作执行期间的实时进度总线。
 ///
@@ -199,6 +199,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
     fixedTextScaling: _withFixedTextScaling,
     hasActionHandler: _hasActionHandler,
     dispatchAction: _dispatchAction,
+    segmentAction: _onSegmentSelected,
     seededAction: widget.onSeededAction,
     runSeededControlAction: (action, seed, {debounceMs = 0, debounceKey}) =>
         _runSeededControlAction(
@@ -243,6 +244,9 @@ class _DeclarativePageState extends State<DeclarativePage> {
   /// 最近一次动作派发时刻：自愈动作要避开页面自己的 `onLoad`，否则两者
   /// 同帧发起时后一个会被宿主的 busy 护栏丢掉（表现为首屏数据为空）。
   DateTime? _lastActionDispatchAt;
+
+  /// 已派发过的分段切换动作（同一分段同一页实例只触发一次）。
+  final Set<String> _segmentActionServed = <String>{};
 
   DateTime get _now => widget.now?.call() ?? DateTime.now();
 
@@ -447,6 +451,17 @@ class _DeclarativePageState extends State<DeclarativePage> {
   ///
   /// 判定放在帧后：`_renderData` 在 `build()` 里合成，帧后读到的才是本次
   /// 渲染真正用到的数据。
+  /// 分段切换：该分段声明了切换动作就派发一次（只读、失败静默）。
+  void _onSegmentSelected(V2SegmentedSpec node, int index) {
+    if (!_hasActionHandler) return;
+    if (index < 0 || index >= node.options.length) return;
+    final action = node.segmentActions[node.options[index]];
+    if (action == null || action.isEmpty) return;
+    final key = 'segment|${node.id}|$index';
+    if (!_segmentActionServed.add(key)) return;
+    _dispatchAction(action, DeclarativeActionSource.segment);
+  }
+
   void _scheduleAutoRun() {
     if (widget.definition.autoRun.isEmpty) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {

@@ -27,6 +27,7 @@ class V2RenderEnv {
     required this.fixedTextScaling,
     required this.hasActionHandler,
     required this.dispatchAction,
+    required this.segmentAction,
     required this.seededAction,
     required this.runSeededControlAction,
     required this.openDialog,
@@ -105,6 +106,9 @@ class V2RenderEnv {
 
   /// 下发动作（来源固定为用户操作）。
   final void Function(String action) dispatchAction;
+
+  /// 分段切换时回调：由页面决定是否派发该分段声明的动作。
+  final void Function(V2SegmentedSpec node, int index) segmentAction;
 
   /// 带种子的动作下发；宿主未提供时为 null。
   final Future<void> Function(String action, Map<String, Object?> seed)?

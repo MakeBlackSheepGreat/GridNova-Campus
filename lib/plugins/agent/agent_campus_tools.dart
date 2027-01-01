@@ -69,7 +69,16 @@ Future<AgentCampusToolCatalog> loadAgentCampusToolCatalog({
       for (final item in installed.where((item) => item.enabled)) {
         try {
           final plugin = await store.describeInstalled(item.pluginId);
-          if (plugin.manifest.permissions.isNotEmpty) continue;
+          // 旧口径把「声明了权限的插件」整体排除，等于多数真实插件都无法向 AI
+          // 暴露工具。正确门禁是运行授权：未授权不暴露，已授权才暴露；工具本身
+          // 走只读 flow（写回由页面层提交，工具侧无法写库）。
+          final authorized = await store.consentStore.hasRuntimeAuthorization(
+            pluginId: item.pluginId,
+            publisherKeyId: plugin.publisherKeyId,
+            source: plugin.source,
+            permissions: plugin.manifest.permissions,
+          );
+          if (!authorized) continue;
           for (final contribution in plugin.manifest.contributes) {
             if (contribution.slot != 'ai.tool' || contribution.id == null) {
               continue;

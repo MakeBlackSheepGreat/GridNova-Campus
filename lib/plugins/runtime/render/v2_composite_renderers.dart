@@ -354,7 +354,10 @@ Widget renderV2Segmented(
           Expanded(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () => env.setState(() => env.ui.segments[key] = i),
+              onTap: () {
+                env.setState(() => env.ui.segments[key] = i);
+                if (i != selected) env.segmentAction(node, i);
+              },
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 160),
                 padding: const EdgeInsets.symmetric(vertical: 10),

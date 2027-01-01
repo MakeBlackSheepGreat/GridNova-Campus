@@ -563,6 +563,19 @@ class DeclarativeViews {
           }
         }
       }
+      // 分段切换动作：同样要「已绑定」这一条跨节点校验。
+      for (final node in viewNodesOf(root)) {
+        if (node is! V2SegmentedSpec) continue;
+        if (node.segmentActions.isEmpty) continue;
+        for (final entry in node.segmentActions.entries) {
+          if (!actions.containsKey(entry.value)) {
+            throw PluginFailure(
+              'VIEW_INVALID',
+              'pages.$id.root 分段 ${entry.key} 的切换动作须引用已绑定的动作：${entry.value}',
+            );
+          }
+        }
+      }
       String? needsLoginAction;
       final rawNeedsLogin = obj['needsLoginAction'];
       if (schemaVersion == 2 && rawNeedsLogin != null) {
