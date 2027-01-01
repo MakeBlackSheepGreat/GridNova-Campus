@@ -705,9 +705,15 @@ bool appVersionAllowed(String spec, String current) {
   final trimmedSpec = spec.trim();
   final trimmedCurrent = current.trim();
   if (trimmedSpec.isEmpty || trimmedCurrent.isEmpty) return true;
+  // 应用版本常带预发布/构建后缀（本项目是 `5.2.0-pre.9-debug`），
+  // SemVer 只接受 x.y.z，直接解析会失败并让门禁整体放行。先取核心三段。
+  final core = RegExp(
+    r'^(\d+)\.(\d+)\.(\d+)',
+  ).firstMatch(trimmedCurrent)?.group(0);
+  if (core == null) return true;
   final SemVer app;
   try {
-    app = SemVer.parse(trimmedCurrent);
+    app = SemVer.parse(core);
   } on Object {
     return true;
   }

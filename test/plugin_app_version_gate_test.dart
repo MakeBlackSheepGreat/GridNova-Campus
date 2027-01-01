@@ -27,4 +27,10 @@ void main() {
     expect(appVersionAllowed('v5.1.1 及以上', '5.1.1'), isTrue);
     expect(appVersionAllowed('^5.0.0', '—'), isTrue);
   });
+
+  test('预发布/构建后缀按核心三段判定（AppVersion 实际取值形态）', () {
+    expect(appVersionAllowed('^5.2.0', '5.2.0-pre.9-debug'), isTrue);
+    expect(appVersionAllowed('^5.3.0', '5.2.0-pre.9-debug'), isFalse);
+    expect(appVersionAllowed('>=5.0.0 <5.3.0', '5.2.0-pre.9-debug'), isTrue);
+  });
 }

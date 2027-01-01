@@ -286,13 +286,23 @@ extension AppStatePluginSessionPart on AppState {
           ? '暂无成功同步记录'
           : '上次同步成功 ${_formatLocalMinute(last)}',
       'lastSuccessfulSyncAt': last?.toIso8601String() ?? '',
+      // 校历页的「点学期卡看月历」需要月份入参；宿主此前不提供这个变量，
+      // 导致插件 pickMonth 流程第一步就缺输入、点击后没有任何变化。
+      // 用当前学期开学月作为默认月份（YYYY-MM），没有学期时回落到本月。
+      'calendarMonth': _currentCalendarMonth(current, DateTime.now()),
       // A-17：源卡需要「上次成功 N 分钟前」独立行。按源暴露一份文本，
       // 变量名用 lastSuccess_<id>，旧记录的 kind 值也兼容。
       ..._perSourceLastSuccessTexts(),
     };
   }
 
-  Map<String, Object?> _perSourceLastSuccessTexts() {
+  String _currentCalendarMonth(Semester? semester, DateTime now) {
+  final source = semester?.startDate ?? now;
+  String two(int value) => value.toString().padLeft(2, '0');
+  return '${source.year.toString().padLeft(4, '0')}-${two(source.month)}';
+}
+
+Map<String, Object?> _perSourceLastSuccessTexts() {
     final now = DateTime.now();
     final out = <String, Object?>{};
     for (final source in _repository?.document.sources ?? const <SourceAccount>[]) {

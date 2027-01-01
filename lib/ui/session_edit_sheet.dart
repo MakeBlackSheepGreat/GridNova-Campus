@@ -167,9 +167,21 @@ class _SessionEditSheetState extends State<_SessionEditSheet> {
     final state = context.read<AppState>();
     final history = state.adjustmentHistoryFor(widget.session);
     if (history.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('这门课还没有可恢复的调课修改记录')));
+      // 原来的 SnackBar 落在模态 sheet 之下，用户看不到任何反馈，
+      // 表现成「按钮点了没反应」。改用对话框保证提示一定可见。
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('调课修改历史'),
+          content: const Text('这门课还没有可恢复的调课修改记录。'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('知道了'),
+            ),
+          ],
+        ),
+      );
       return;
     }
     final selected = await showDialog<String>(
