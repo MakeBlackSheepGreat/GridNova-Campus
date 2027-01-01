@@ -47,3 +47,7 @@
 - A-42 / A-44 / A-27 / A-13 / A-16 / A-38 已改判为已具备（2027-01-01，矩阵 335 已具备 / 14 部分 / 3 未标注）。
 - **A-31 证伪**：0.4.1 的 flows.json 里既没有「手机号格式不正确」也没有「请输入短信动态码」，矩阵记的「0.1.82 已改基准原文」在 0.2.x 重基线时丢失，必须重做；与 A-17 一起改一次出包。
 
+
+- **A-39 核验中**：0.4.1 flows.json 里 exp/stuIndex.jsp（aexpHome）与 studentPortal（matrix）以字面量存在；sso/zfiotlogin 与 swust/ 未按原样命中，需按 URL 编码形态（%2F、%2Fsso%2F）再核，未定案。
+- S-47 已改判（TransportResponse 等价承载 HttpResult 字段），矩阵 336/13/3。
+
