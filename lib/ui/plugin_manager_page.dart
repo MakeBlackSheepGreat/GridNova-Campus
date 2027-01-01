@@ -603,6 +603,10 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
                       onPressed: busy
                           ? null
                           : () => _revokeThirdConsent(plugin),
+                      // 危险操作与「回滚」用颜色区分开。
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppTheme.danger,
+                      ),
                       child: const Text('撤回授权'),
                     ),
                   if (manifest != null && manifest.permissions.isNotEmpty)
@@ -612,6 +616,11 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
                           : () => _authorizedIds.contains(plugin.pluginId)
                                 ? _revokeThirdConsent(plugin)
                                 : _grantThirdConsent(plugin),
+                      style: _authorizedIds.contains(plugin.pluginId)
+                          ? TextButton.styleFrom(
+                              foregroundColor: AppTheme.danger,
+                            )
+                          : null,
                       child: Text(
                         _authorizedIds.contains(plugin.pluginId)
                             ? '撤回授权'
@@ -620,6 +629,9 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
                     ),
                   TextButton(
                     onPressed: busy ? null : () => _uninstallThird(plugin),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppTheme.danger,
+                    ),
                     child: const Text('卸载'),
                   ),
                 ],
@@ -795,11 +807,8 @@ class _ThirdPartyDetailPage extends StatelessWidget {
                   title: '来源',
                   subtitle: plugin.source!,
                 ),
-              SettingsTile(
-                icon: Icons.badge_outlined,
-                title: '插件 ID',
-                subtitle: manifest.id,
-              ),
+              // 顶部标题已经是插件名，此处再列一次插件 ID 只是重复；
+              // 真正需要 ID 时在「来源」下的路径里已经有了。
             ],
           ),
           const SizedBox(height: 14),
