@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// 1. views 里声明的 action 必须指向真实存在的流程（0.4.8 删掉四条死流程后由它守住）；
 /// 2. 会解析表格的流程必须在解析前拦下「会话过期 → 落到登录页」（0.4.7 修的 PARSER_TABLE_NOT_FOUND 根因）；
 /// 3. 实验教务全量必须给行带学期标签并按当前学期过滤（0.4.9 修的四学年全盖当前学期）。
-const _dir = 'third_party/swust_plugins_repo/plugins-v2/cn.swust.campus-v2/0.4.9';
+const _dir = 'third_party/swust_plugins_repo/plugins-v2/cn.swust.campus-v2/0.5.4';
 
 Map<String, Object?>? _load(String name) {
   final file = File('$_dir/$name');
@@ -92,5 +92,53 @@ void main() {
     );
     final mapper = steps.cast<Map>().firstWhere((s) => s['id'] == 'mapAexpCoursesRaw');
     expect(mapper['input'], 'aexpRowsCurrent');
+  });
+
+  test('流程内引用的 {{变量}} 都有生产点（请求/条件/赋值三处）', () {
+    if (skip) return;
+    // 宿主运行时会注入的变量，不属于插件内部生产点。
+    const hostVars = {
+      'uaDesktop', 'uaMobile', 'activeSemesterId', 'activeSemesterName',
+      'activeSemesterStartDate', 'activeSemesterTotalWeeks', 'schoolHolidays',
+      'schoolCalendar', 'calendarMonth', 'lastSuccessfulSyncText',
+      'hasSuccessfulSync', 'pullToRefresh', 'authPhoneMasked', 'authenticated',
+      'loginSucceeded', 'afterLoginFull', 'afterLoginWeekly',
+      'sessionRestorePending', 'phone', 'code', 'username', 'password',
+      // 由应用在调用具体流程时通过 initialVars 带入的入参。
+      'reviewDate', 'reviewStart', 'reviewEnd', 'reviewRemark',
+      'nextExamCourse', 'nextExamId', 'nextExamStartsAt', 'nextExamSemester',
+      'rescheduleDate', 'rescheduleStart', 'rescheduleEnd',
+    };
+    final offenders = <String>[];
+    final pattern = RegExp(r'\{\{([a-zA-Z][a-zA-Z0-9_]*)\}\}');
+    for (final entry in (flows!['flows']! as Map).entries) {
+      final name = entry.key as String;
+      final steps = (entry.value as Map)['steps'] as List;
+      // 生产点不只有 saveAs：saveOkAs / saveNonEmptyAs / saveMarksAs 等同样会写变量。
+      final produced = <String>{
+        for (final s in steps)
+          for (final e in (s as Map).entries)
+            if (e.key.toString().startsWith('save') && e.value is String)
+              e.value as String,
+      };
+      for (var i = 0; i < steps.length; i++) {
+        final step = steps[i] as Map;
+        final blob = <String>[
+          if (step['value'] != null) jsonEncode(step['value']),
+          if (step['url'] != null) '${step['url']}',
+          if (step['json'] != null) jsonEncode(step['json']),
+          if (step['form'] != null) jsonEncode(step['form']),
+          if (step['headers'] != null) jsonEncode(step['headers']),
+          if (step['whenVar'] != null) '${step['whenVar']}',
+          if (step['input'] != null) '${step['input']}',
+        ].join(' ');
+        for (final match in pattern.allMatches(blob)) {
+          final ref = match.group(1)!;
+          if (produced.contains(ref) || hostVars.contains(ref)) continue;
+          offenders.add('$name/${step['id']} -> {{$ref}}');
+        }
+      }
+    }
+    expect(offenders, isEmpty, reason: '这些引用没有生产点：$offenders');
   });
 }
