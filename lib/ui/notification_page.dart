@@ -176,11 +176,16 @@ class _BodyState extends State<_Body> with WidgetsBindingObserver {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
           child: Text(
-            '通知权限必需。部分厂商会批量延后后台闹钟。精确闹钟与电池白名单可能改善送达时间，仍可能迟到。',
+            // 权限没授予时要说清「现在就收不到」，而不是笼统地说「必需」。
+            _perm.notifications
+                ? '通知权限已授予。部分厂商会批量延后后台闹钟。精确闹钟与电池白名单可能改善送达时间，仍可能迟到。'
+                : '通知权限尚未授予：上课提醒当前不会送达，请点下面的「通知权限 → 去授权」。部分厂商会批量延后后台闹钟。',
             style: AppTheme.caption.copyWith(
               fontSize: 12.5,
               height: 1.45,
-              color: AppTheme.textSecondary.withValues(alpha: 0.78),
+              color: _perm.notifications
+                  ? AppTheme.textSecondary.withValues(alpha: 0.78)
+                  : AppTheme.danger,
             ),
           ),
         ),

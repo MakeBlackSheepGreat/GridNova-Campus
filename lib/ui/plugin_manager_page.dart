@@ -825,7 +825,9 @@ class _ThirdPartyDetailPage extends StatelessWidget {
               else
                 for (final feature in features)
                   SettingsTile(
-                    icon: Icons.subdirectory_arrow_right_rounded,
+                    // 原图标是「子目录箭头」，看起来像可展开；功能项只是条目，
+                    // 换成对勾圆点更贴近语义。
+                    icon: Icons.check_circle_outline_rounded,
                     title: feature,
                     subtitle: '',
                   ),
