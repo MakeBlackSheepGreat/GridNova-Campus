@@ -172,6 +172,10 @@ jobs:
         run: |
           dart run tool/plugin_sdk.dart keygen --out build/ci-release-key
           pwsh -NoProfile -File tool/release/release_plugin.ps1 -Version 0.5.20 -KeyPath build/ci-release-key/signing-key.json -Rehearse
+      # 三个测试模式跑完，插件仓的 git status 必须和跑之前一致：
+      # 2027-01-02 连着两次把 catalog.json 写进了真实仓库，这条断言防止复发。
+      - name: 测试模式无副作用
+        run: pwsh -NoProfile -File tool/release/verify_no_side_effects.ps1 -Version 0.5.20 -KeyPath build/ci-release-key/signing-key.json
 
   android-jvm:
     name: Android JVM Test

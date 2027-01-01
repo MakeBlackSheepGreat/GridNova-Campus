@@ -196,3 +196,22 @@ pwsh -NoProfile -File tool/device/assert_plugin_release.ps1 -Version 0.5.20 -Exp
 顺带修掉一处会污染仓库的副作用：`-OutDir` 模式下脚本原先仍写仓库的 `catalog.json`，导致「catalog 指向没有制品的版本」；现在该模式把 catalog 写到 `build/catalog.<version>.json`，仓库不受影响（链校验因此保持 `errors=0`）。
 
 **结论**：发版链路的三段（产制品 → 仓库校验 → 设备安装断言）都已用脚本产出的真实包验证过一次，正式发版只剩「换成发布者私钥」这一个变量。
+## 附录六：测试模式无副作用（2027-01-02）
+
+连着踩了两次同类问题（`-DryRun`、`-OutDir` 各一次把 `catalog.json` 写进真实插件仓），因此把这条约束做成可执行断言：
+
+```powershell
+pwsh -NoProfile -File tool/release/verify_no_side_effects.ps1 -Version 0.5.20 `
+  -KeyPath build/ci-release-key/signing-key.json
+```
+
+做法：记录插件仓 `git status --porcelain` → 依次跑三个模式 → 再记录 → 必须完全一致。实跑结果：
+
+```
+PASS  DryRun    退出码=0 仓库状态未变
+PASS  OutDir    退出码=0 仓库状态未变
+PASS  Rehearse  退出码=0 仓库状态未变
+== 三模式均无副作用 ==
+```
+
+已接入 CI `plugin-chain`：发版链路彩排之后紧接着跑这一条。
