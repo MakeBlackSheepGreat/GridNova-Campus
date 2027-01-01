@@ -106,3 +106,8 @@ tools/slu/data/synthetic.jsonl
 
 # llamadart 原生库（未压缩 136 MB，不入库；见 tool/llamadart）
 third_party/
+# 会话临时产物
+/.tmp/
+/output/
+.ptc-repl-*
+.test-run.log
