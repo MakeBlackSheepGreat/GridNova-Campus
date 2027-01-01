@@ -111,7 +111,8 @@ void main() {
     };
     final offenders = <String>[];
     final pattern = RegExp(r'\{\{([a-zA-Z][a-zA-Z0-9_]*)\}\}');
-    for (final entry in (flows!['flows']! as Map).entries) {
+    final flowMap = flows;
+    for (final entry in (flowMap['flows'] as Map).entries) {
       final name = entry.key as String;
       final steps = (entry.value as Map)['steps'] as List;
       // 生产点不只有 saveAs：saveOkAs / saveNonEmptyAs / saveMarksAs 等同样会写变量。

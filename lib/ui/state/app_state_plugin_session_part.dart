@@ -1,27 +1,44 @@
 part of 'app_state.dart';
 
+/// 会话被宿主中止的原因。区分「凭据过期」与「插件侧原因」，界面据此给出
+/// 可执行提示，而不是让登录态无声消失。
+enum _PluginSessionBlock {
+  none,
+  uninstalled,
+  disabled,
+  permissionChanged,
+  noOrigins,
+}
+
 class _PluginSessionMemory {
   const _PluginSessionMemory({
     required this.maskedIdentifier,
     required this.activatedAt,
     required this.expiresAt,
     required this.pendingVerification,
+    this.block = _PluginSessionBlock.none,
   });
 
   final String maskedIdentifier;
   final DateTime activatedAt;
   final DateTime expiresAt;
   final bool pendingVerification;
+  final _PluginSessionBlock block;
+
+  bool get isBlocked => block != _PluginSessionBlock.none;
 
   bool isExpired(DateTime now) => !expiresAt.isAfter(now);
 
-  _PluginSessionMemory copyWith({bool? pendingVerification}) =>
-      _PluginSessionMemory(
-        maskedIdentifier: maskedIdentifier,
-        activatedAt: activatedAt,
-        expiresAt: expiresAt,
-        pendingVerification: pendingVerification ?? this.pendingVerification,
-      );
+  _PluginSessionMemory copyWith({
+    bool? pendingVerification,
+    _PluginSessionBlock? block,
+  }) => _PluginSessionMemory(
+    maskedIdentifier: maskedIdentifier,
+    activatedAt: activatedAt,
+    expiresAt: expiresAt,
+    pendingVerification: pendingVerification ?? this.pendingVerification,
+    block: block ?? this.block,
+  );
 }
 
 class _PluginSessionBinding {
@@ -33,10 +50,27 @@ class _PluginSessionBinding {
   });
 
   final String publisherKeyId;
+
+  /// 已归一的来源身份（本地包恒为 `local://bundle`），仅用于展示与诊断，
+  /// 不参与会话身份判定。
   final String source;
+
+  /// 会话身份指纹：只覆盖插件 id 与发布者密钥。
   final String fingerprint;
   final Set<String> allowedOrigins;
 }
+
+/// 一次身份探测的结果：可用时带绑定，不可用时带原因。
+class _PluginSessionProbe {
+  const _PluginSessionProbe({this.binding, this.block = _PluginSessionBlock.none});
+
+  final _PluginSessionBinding? binding;
+  final _PluginSessionBlock block;
+
+  bool get usable => binding != null && block == _PluginSessionBlock.none;
+}
+
+enum _PluginSessionDecision { restore, suspend, delete }
 
 Future<void> restorePluginSessionsFor(AppState state) =>
     state.restorePluginSessions();
@@ -231,6 +265,10 @@ extension AppStatePluginSessionPart on AppState {
   }
 
   /// 仅进程内或安全恢复的脱敏认证状态；待验证态不显示已登录。
+  ///
+  /// 被宿主中止（插件停用、授权范围变化）时 `authState` 仍为 `signedOut`
+  /// ——制品据此展示登录卡；中止原因通过 [authBlockReason] 与
+  /// [authBlockedText] 单独给出，避免把「需要重新确认权限」误报成「登录过期」。
   Map<String, Object?> pluginSessionFields(String pluginId) {
     final entry = _pluginSessionMemory[pluginId];
     final now = _pluginSessionNow();
@@ -244,22 +282,29 @@ extension AppStatePluginSessionPart on AppState {
         'authLastAtIso': '',
         'needsReauth': false,
         'sessionRestorePending': false,
+        'authBlockReason': '',
+        'authBlockedText': '',
         'authenticated': '',
       };
     }
     final expired = entry.isExpired(now);
-    final signedIn = !expired && !entry.pendingVerification;
+    final blocked = entry.isBlocked;
+    final signedIn = !expired && !blocked && !entry.pendingVerification;
     return {
       'authState': signedIn
           ? 'signedIn'
-          : (expired || entry.pendingVerification
-                ? 'reauthRequired'
-                : 'signedOut'),
+          : (blocked
+                ? 'signedOut'
+                : (expired || entry.pendingVerification
+                      ? 'reauthRequired'
+                      : 'signedOut')),
       'authPhoneMasked': entry.maskedIdentifier,
       'authLastAtText': _formatRelativeSessionTime(entry.activatedAt, now),
       'authLastAtIso': entry.activatedAt.toIso8601String(),
-      'needsReauth': expired || entry.pendingVerification,
+      'needsReauth': !blocked && (expired || entry.pendingVerification),
       'sessionRestorePending': entry.pendingVerification && !expired,
+      'authBlockReason': blocked ? entry.block.name : '',
+      'authBlockedText': _pluginSessionBlockText(entry.block),
       'authenticated': signedIn ? '1' : '',
     };
   }
@@ -419,28 +464,48 @@ Map<String, Object?> _perSourceLastSuccessTexts() {
       _clearRuntimeSession(pluginId);
       return pluginSessionFields(pluginId);
     }
-    final bindingInfo = await _resolvePluginBinding(
-      pluginStore,
-      pluginId,
-      requireConsent: true,
-    );
+    final probe = await _probePluginSession(pluginStore, pluginId);
     final binding = await PluginSessionStore.computeVaultBinding(
       vault.directory,
     );
     final records = await store.load();
     final record = records[pluginId];
-    if (bindingInfo == null ||
-        binding == null ||
-        record == null ||
-        record.sessionKey != '$pluginId#session' ||
-        record.vaultBinding != binding ||
-        record.fingerprint != bindingInfo.fingerprint ||
-        record.publisherKeyId != bindingInfo.publisherKeyId ||
-        record.source != bindingInfo.source ||
-        record.expiresAt.difference(record.activatedAt) > pluginSessionMaxTtl) {
+    if (record == null) {
+      _clearRuntimeSession(pluginId);
+      return pluginSessionFields(pluginId);
+    }
+    final legacy =
+        probe.usable &&
+        record.fingerprint != probe.binding!.fingerprint &&
+        await _matchesLegacySessionFingerprint(pluginStore, record);
+    final decision = _decideSession(
+      record,
+      probe: probe,
+      vaultBinding: binding,
+      now: now,
+      legacyFingerprint: legacy,
+    );
+    if (decision == _PluginSessionDecision.delete) {
       _clearRuntimeSession(pluginId);
       await _removePersistedSession(pluginId);
       return pluginSessionFields(pluginId);
+    }
+    if (decision == _PluginSessionDecision.suspend) {
+      _suspendRuntimeSession(pluginId, record, probe.block);
+      return pluginSessionFields(pluginId);
+    }
+    if (legacy) {
+      try {
+        await store.put(
+          record.copyWith(
+            fingerprint: pluginSessionFingerprint(
+              pluginId: pluginId,
+              publisherKeyId: record.publisherKeyId,
+            ),
+            source: pluginSourceIdentity(record.source),
+          ),
+        );
+      } catch (_) {}
     }
     _pluginSessionMemory[pluginId] = entry.copyWith(pendingVerification: false);
     return pluginSessionFields(pluginId);
@@ -524,29 +589,16 @@ Map<String, Object?> _perSourceLastSuccessTexts() {
     if (pluginStore == null) return;
     final now = _pluginSessionNow();
     final removed = <String>[];
+    final migrated = <PluginSessionRecord>[];
     for (final record in records.values) {
       final pluginId = record.pluginId;
-      final info = await _resolvePluginBinding(
-        pluginStore,
-        pluginId,
-        requireConsent: true,
-      );
-      final identityValid =
-          info != null &&
-          record.sessionKey == '$pluginId#session' &&
-          record.vaultBinding == binding &&
-          record.fingerprint == info.fingerprint &&
-          record.publisherKeyId == info.publisherKeyId &&
-          record.source == info.source &&
-          !record.activatedAt.isAfter(now.add(const Duration(minutes: 5))) &&
-          record.expiresAt.difference(record.activatedAt) <=
-              pluginSessionMaxTtl &&
-          info.allowedOrigins.isNotEmpty;
-      if (!identityValid) {
-        removed.add(pluginId);
-        continue;
-      }
-      if (!record.expiresAt.isAfter(now)) {
+      final probe = await _probePluginSession(pluginStore, pluginId);
+      final legacy =
+          probe.usable &&
+          record.fingerprint != probe.binding!.fingerprint &&
+          await _matchesLegacySessionFingerprint(pluginStore, record);
+      if (probe.usable && !record.expiresAt.isAfter(now)) {
+        // 凭据自身过期：留一条只读提示（「登录已过期」），记录照旧清理。
         _pluginSessionMemory[pluginId] = _PluginSessionMemory(
           maskedIdentifier: record.maskedIdentifier,
           activatedAt: record.activatedAt,
@@ -556,6 +608,23 @@ Map<String, Object?> _perSourceLastSuccessTexts() {
         removed.add(pluginId);
         continue;
       }
+      final decision = _decideSession(
+        record,
+        probe: probe,
+        vaultBinding: binding,
+        now: now,
+        legacyFingerprint: legacy,
+      );
+      if (decision == _PluginSessionDecision.delete) {
+        _clearRuntimeSession(pluginId);
+        removed.add(pluginId);
+        continue;
+      }
+      if (decision == _PluginSessionDecision.suspend) {
+        _suspendRuntimeSession(pluginId, record, probe.block);
+        continue;
+      }
+      final info = probe.binding!;
       final restored = pluginSessionTransport.restorePersistentCookies(
         record.sessionKey,
         record.cookies,
@@ -578,6 +647,21 @@ Map<String, Object?> _perSourceLastSuccessTexts() {
         expiresAt: record.expiresAt,
         pendingVerification: true,
       );
+      if (legacy) migrated.add(record);
+    }
+    for (final record in migrated) {
+      // 旧指纹就地迁移为「插件 id + 发布者」身份，之后不再随升级变化。
+      try {
+        await store.put(
+          record.copyWith(
+            fingerprint: pluginSessionFingerprint(
+              pluginId: record.pluginId,
+              publisherKeyId: record.publisherKeyId,
+            ),
+            source: pluginSourceIdentity(record.source),
+          ),
+        );
+      } catch (_) {}
     }
     if (removed.isNotEmpty) {
       try {
@@ -607,32 +691,72 @@ Map<String, Object?> _perSourceLastSuccessTexts() {
     final now = _pluginSessionNow();
     final removed = <String>[];
     for (final pluginId in candidates) {
-      final info = await _resolvePluginBinding(
-        pluginStore,
-        pluginId,
-        requireConsent: true,
-      );
-      final record = records[pluginId];
+      final probe = await _probePluginSession(pluginStore, pluginId);
+      final stored = records[pluginId];
       final memory = _pluginSessionMemory[pluginId];
-      final identityValid =
-          info != null &&
-          binding != null &&
-          (record == null ||
-              (record.sessionKey == '$pluginId#session' &&
-                  record.vaultBinding == binding &&
-                  record.fingerprint == info.fingerprint &&
-                  record.publisherKeyId == info.publisherKeyId &&
-                  record.source == info.source &&
-                  record.expiresAt.difference(record.activatedAt) <=
-                      pluginSessionMaxTtl));
-      if (!identityValid) {
+      if (stored != null) {
+        var record = stored;
+        final legacy =
+            probe.usable &&
+            record.fingerprint != probe.binding!.fingerprint &&
+            await _matchesLegacySessionFingerprint(pluginStore, record);
+        final decision = _decideSession(
+          record,
+          probe: probe,
+          vaultBinding: binding,
+          now: now,
+          legacyFingerprint: legacy,
+        );
+        if (decision == _PluginSessionDecision.delete) {
+          _clearRuntimeSession(pluginId);
+          removed.add(pluginId);
+          continue;
+        }
+        if (decision == _PluginSessionDecision.suspend) {
+          _suspendRuntimeSession(pluginId, record, probe.block);
+          continue;
+        }
+        final info = probe.binding!;
+        if (legacy) {
+          // 迁移旧指纹：一次改写，后续升级不再触发身份变化。
+          final migrated = record.copyWith(
+            fingerprint: pluginSessionFingerprint(
+              pluginId: pluginId,
+              publisherKeyId: record.publisherKeyId,
+            ),
+            source: pluginSourceIdentity(record.source),
+          );
+          try {
+            await store.put(migrated);
+            record = migrated;
+          } catch (_) {}
+        }
+        if (!pluginSessionTransport.hasUnexpiredCookies(
+          '$pluginId#session',
+          now: now,
+        )) {
+          pluginSessionTransport.restorePersistentCookies(
+            record.sessionKey,
+            record.cookies,
+            allowedOrigins: info.allowedOrigins,
+            now: now,
+          );
+        }
+        if (memory == null || memory.isBlocked) {
+          _pluginSessionMemory[pluginId] = _PluginSessionMemory(
+            maskedIdentifier: record.maskedIdentifier,
+            activatedAt: record.activatedAt,
+            expiresAt: record.expiresAt,
+            pendingVerification: true,
+          );
+        }
+      } else if (!probe.usable) {
         _clearRuntimeSession(pluginId);
-        if (record != null) removed.add(pluginId);
         continue;
       }
       if (memory != null && memory.isExpired(now)) {
         _pluginSessionTransport?.clearSession('$pluginId#session');
-        if (record != null) removed.add(pluginId);
+        if (stored != null) removed.add(pluginId);
         continue;
       }
       if (memory != null && memory.pendingVerification) {
@@ -640,7 +764,7 @@ Map<String, Object?> _perSourceLastSuccessTexts() {
         if (transport == null ||
             !transport.hasUnexpiredCookies('$pluginId#session', now: now)) {
           _markSessionExpired(pluginId, memory);
-          if (record != null) removed.add(pluginId);
+          if (stored != null) removed.add(pluginId);
         }
       }
     }
@@ -677,31 +801,34 @@ Map<String, Object?> _perSourceLastSuccessTexts() {
     return created;
   }
 
-  Future<_PluginSessionBinding?> _resolvePluginBinding(
+  /// 探测插件的会话可用性：可用时返回绑定，不可用时返回原因。
+  ///
+  /// 与旧实现的关键差别：停用与授权缺失不再混同为「不可用即删除」，而是
+  /// 各自带上原因，由调用方决定挂起还是清理；来源只经归一后用于展示，
+  /// 会话身份只由插件 id + 发布者决定。
+  Future<_PluginSessionProbe> _probePluginSession(
     PluginStoreService store,
-    String pluginId, {
-    required bool requireConsent,
-  }) async {
+    String pluginId,
+  ) async {
     try {
       final installed = await store.listInstalled();
       final item = installed
           .where((candidate) => candidate.pluginId == pluginId)
           .firstOrNull;
-      if (item == null || !item.enabled) return null;
+      if (item == null) {
+        return const _PluginSessionProbe(block: _PluginSessionBlock.uninstalled);
+      }
+      if (!item.enabled) {
+        return const _PluginSessionProbe(block: _PluginSessionBlock.disabled);
+      }
       final plugin = await store.describeInstalled(pluginId);
       final publisherKeyId = plugin.publisherKeyId?.trim() ?? '';
       final source = plugin.source?.trim() ?? '';
-      if (publisherKeyId.isEmpty || source.isEmpty) return null;
-      final permissions = plugin.manifest.permissions;
-      if (requireConsent) {
-        final consented = await store.consentStore.hasRuntimeAuthorization(
-          pluginId: pluginId,
-          publisherKeyId: publisherKeyId,
-          source: source,
-          permissions: permissions,
-        );
-        if (!consented) return null;
+      if (publisherKeyId.isEmpty || source.isEmpty) {
+        // 合成/未带安装身份的注入插件没有可绑定的身份。
+        return const _PluginSessionProbe(block: _PluginSessionBlock.uninstalled);
       }
+      final permissions = plugin.manifest.permissions;
       final origins = <String>{};
       for (final permission in permissions) {
         if (permission.capability == PluginCapability.networkRequest ||
@@ -709,20 +836,156 @@ Map<String, Object?> _perSourceLastSuccessTexts() {
           origins.addAll(permission.origins.map(normalizeHttpsOrigin));
         }
       }
-      return _PluginSessionBinding(
+      if (origins.isEmpty) {
+        return const _PluginSessionProbe(block: _PluginSessionBlock.noOrigins);
+      }
+      final consented = await store.consentStore.hasRuntimeAuthorization(
+        pluginId: pluginId,
         publisherKeyId: publisherKeyId,
         source: source,
-        fingerprint: pluginConsentFingerprint(
-          pluginId: pluginId,
+        permissions: permissions,
+      );
+      if (!consented) {
+        return const _PluginSessionProbe(
+          block: _PluginSessionBlock.permissionChanged,
+        );
+      }
+      return _PluginSessionProbe(
+        binding: _PluginSessionBinding(
           publisherKeyId: publisherKeyId,
-          source: source,
-          permissions: permissions,
+          source: pluginSourceIdentity(source),
+          fingerprint: pluginSessionFingerprint(
+            pluginId: pluginId,
+            publisherKeyId: publisherKeyId,
+          ),
+          allowedOrigins: Set.unmodifiable(origins),
         ),
-        allowedOrigins: Set.unmodifiable(origins),
       );
     } catch (_) {
+      return const _PluginSessionProbe(block: _PluginSessionBlock.uninstalled);
+    }
+  }
+
+  Future<_PluginSessionBinding?> _resolvePluginBinding(
+    PluginStoreService store,
+    String pluginId, {
+    required bool requireConsent,
+  }) async {
+    // 保留旧签名：探测本身已包含授权检查，故 requireConsent 只影响是否
+    // 允许在授权缺失时继续（当前所有调用方都需要授权）。
+    final probe = await _probePluginSession(store, pluginId);
+    if (!requireConsent && probe.block == _PluginSessionBlock.permissionChanged) {
       return null;
     }
+    return probe.binding;
+  }
+
+  /// 会话记录与当前插件状态比对的结论。
+  ///
+  /// 只有硬性身份不符（卸载、发布者变化、保险库切换、超 TTL）才删除记录；
+  /// 插件停用或授权范围变化只挂起——记录留在磁盘上，条件恢复后仍可用原
+  /// Cookie 继续，不必重新收短信。
+  _PluginSessionDecision _decideSession(
+    PluginSessionRecord record, {
+    required _PluginSessionProbe probe,
+    required String? vaultBinding,
+    required DateTime now,
+    required bool legacyFingerprint,
+  }) {
+    if (record.sessionKey != '${record.pluginId}#session') {
+      return _PluginSessionDecision.delete;
+    }
+    if (vaultBinding == null || record.vaultBinding != vaultBinding) {
+      return _PluginSessionDecision.delete;
+    }
+    if (record.activatedAt.isAfter(now.add(const Duration(minutes: 5))) ||
+        record.expiresAt.difference(record.activatedAt) > pluginSessionMaxTtl) {
+      return _PluginSessionDecision.delete;
+    }
+    switch (probe.block) {
+      case _PluginSessionBlock.uninstalled:
+      case _PluginSessionBlock.noOrigins:
+        return _PluginSessionDecision.delete;
+      case _PluginSessionBlock.disabled:
+      case _PluginSessionBlock.permissionChanged:
+        return _PluginSessionDecision.suspend;
+      case _PluginSessionBlock.none:
+        break;
+    }
+    final binding = probe.binding;
+    if (binding == null) return _PluginSessionDecision.suspend;
+    if (record.publisherKeyId != binding.publisherKeyId) {
+      return _PluginSessionDecision.delete;
+    }
+    if (record.fingerprint != binding.fingerprint && !legacyFingerprint) {
+      return _PluginSessionDecision.delete;
+    }
+    if (!record.expiresAt.isAfter(now)) {
+      return _PluginSessionDecision.delete;
+    }
+    return _PluginSessionDecision.restore;
+  }
+
+  /// 升级前的会话记录把授权指纹（含来源与权限快照）当作身份。来源归一后
+  /// 两套指纹不再相等，这里按「同一发布者 + 同一权限范围 + 记录里保存的
+  /// 原始来源」重算一次，命中即视为同一身份并就地迁移。
+  Future<bool> _matchesLegacySessionFingerprint(
+    PluginStoreService store,
+    PluginSessionRecord record,
+  ) async {
+    try {
+      final plugin = await store.describeInstalled(record.pluginId);
+      if ((plugin.publisherKeyId?.trim() ?? '') != record.publisherKeyId) {
+        return false;
+      }
+      // 旧指纹按未归一的原始来源计算；新口径按归一来源计算。两种都试，
+      // 覆盖「升级前写入、来源未变」与「来源已归一」两类历史记录。
+      for (final normalizeSource in const [false, true]) {
+        if (pluginConsentFingerprint(
+              pluginId: record.pluginId,
+              publisherKeyId: record.publisherKeyId,
+              source: record.source,
+              permissions: plugin.manifest.permissions,
+              normalizeSource: normalizeSource,
+            ) ==
+            record.fingerprint) {
+          return true;
+        }
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 挂起：清掉内存 Cookie 但保留磁盘记录，界面显示原因。
+  void _suspendRuntimeSession(
+    String pluginId,
+    PluginSessionRecord record,
+    _PluginSessionBlock block,
+  ) => _markSessionBlocked(
+    pluginId,
+    block,
+    maskedIdentifier: record.maskedIdentifier,
+    activatedAt: record.activatedAt,
+    expiresAt: record.expiresAt,
+  );
+
+  void _markSessionBlocked(
+    String pluginId,
+    _PluginSessionBlock block, {
+    required String maskedIdentifier,
+    required DateTime activatedAt,
+    required DateTime expiresAt,
+  }) {
+    _pluginSessionTransport?.clearSession('$pluginId#session');
+    _pluginSessionMemory[pluginId] = _PluginSessionMemory(
+      maskedIdentifier: maskedIdentifier,
+      activatedAt: activatedAt,
+      expiresAt: expiresAt,
+      pendingVerification: false,
+      block: block,
+    );
   }
 
   Future<void> _persistPluginSessionNow(String pluginId) async {
@@ -739,63 +1002,35 @@ Map<String, Object?> _perSourceLastSuccessTexts() {
     }
     final pluginStore = this.pluginStore;
     if (pluginStore == null) return;
-    List<InstalledPlugin> installed;
-    try {
-      installed = await pluginStore.listInstalled();
-    } catch (_) {
-      _clearRuntimeSession(pluginId);
-      await _removePersistedSession(pluginId);
-      return;
+    final probe = await _probePluginSession(pluginStore, pluginId);
+    switch (probe.block) {
+      case _PluginSessionBlock.disabled:
+      case _PluginSessionBlock.permissionChanged:
+        // 插件本身还在，只是暂时不可用：挂起并留盘，恢复条件后仍可续用。
+        _markSessionBlocked(
+          pluginId,
+          probe.block,
+          maskedIdentifier: entry.maskedIdentifier,
+          activatedAt: entry.activatedAt,
+          expiresAt: entry.expiresAt,
+        );
+        return;
+      case _PluginSessionBlock.uninstalled:
+        // 未安装：不写入新记录，也不删已有关联（由 reconcile 判定）。
+        _clearRuntimeSession(pluginId);
+        return;
+      case _PluginSessionBlock.noOrigins:
+        _clearRuntimeSession(pluginId);
+        await _removePersistedSession(pluginId);
+        return;
+      case _PluginSessionBlock.none:
+        break;
     }
-    final item = installed
-        .where((candidate) => candidate.pluginId == pluginId)
-        .firstOrNull;
-    if (item == null) {
-      await _removePersistedSession(pluginId);
-      return;
-    }
-    if (!item.enabled) {
-      _clearRuntimeSession(pluginId);
-      await _removePersistedSession(pluginId);
-      return;
-    }
-    ExternalPlugin plugin;
-    try {
-      plugin = await pluginStore.describeInstalled(pluginId);
-    } catch (_) {
-      _clearRuntimeSession(pluginId);
-      await _removePersistedSession(pluginId);
-      return;
-    }
-    final publisherKeyId = plugin.publisherKeyId?.trim() ?? '';
-    final source = plugin.source?.trim() ?? '';
-    if (publisherKeyId.isEmpty || source.isEmpty) {
-      // 合成/未带安装身份的注入插件不做持久化，避免无身份会话。
-      return;
-    }
-    final permissions = plugin.manifest.permissions;
-    final consented = await pluginStore.consentStore.hasRuntimeAuthorization(
-      pluginId: pluginId,
-      publisherKeyId: publisherKeyId,
-      source: source,
-      permissions: permissions,
-    );
-    if (!consented) {
-      _clearRuntimeSession(pluginId);
-      await _removePersistedSession(pluginId);
-      return;
-    }
-    final binding = await PluginSessionStore.computeVaultBinding(
+    final binding = probe.binding!;
+    final vaultBinding = await PluginSessionStore.computeVaultBinding(
       vault.directory,
     );
-    final origins = <String>{};
-    for (final permission in permissions) {
-      if (permission.capability == PluginCapability.networkRequest ||
-          permission.capability == PluginCapability.browserSession) {
-        origins.addAll(permission.origins.map(normalizeHttpsOrigin));
-      }
-    }
-    if (binding == null || origins.isEmpty) {
+    if (vaultBinding == null) {
       _clearRuntimeSession(pluginId);
       await _removePersistedSession(pluginId);
       return;
@@ -805,7 +1040,7 @@ Map<String, Object?> _perSourceLastSuccessTexts() {
         ? const <PersistedSessionCookie>[]
         : transport.exportPersistentCookies(
             '$pluginId#session',
-            allowedOrigins: origins,
+            allowedOrigins: binding.allowedOrigins,
             now: now,
           );
     if (cookies.isEmpty) {
@@ -815,15 +1050,11 @@ Map<String, Object?> _perSourceLastSuccessTexts() {
     final record = PluginSessionRecord(
       pluginId: pluginId,
       sessionKey: '$pluginId#session',
-      fingerprint: pluginConsentFingerprint(
-        pluginId: pluginId,
-        publisherKeyId: publisherKeyId,
-        source: source,
-        permissions: permissions,
-      ),
-      publisherKeyId: publisherKeyId,
-      source: source,
-      vaultBinding: binding,
+      // 会话身份只含插件 id 与发布者：升级、回滚与来源标签变化都不再失效。
+      fingerprint: binding.fingerprint,
+      publisherKeyId: binding.publisherKeyId,
+      source: binding.source,
+      vaultBinding: vaultBinding,
       maskedIdentifier: entry.maskedIdentifier,
       activatedAt: entry.activatedAt,
       expiresAt: entry.expiresAt,
@@ -884,6 +1115,16 @@ String? _pluginIdFromSessionKey(String sessionKey) {
   if (!isValidPluginId(pluginId)) return null;
   return pluginId;
 }
+
+/// 会话被中止时给用户的一句话原因；空字符串表示没有中止原因。
+String _pluginSessionBlockText(_PluginSessionBlock block) => switch (block) {
+  _PluginSessionBlock.none => '',
+  _PluginSessionBlock.uninstalled => '插件已卸载或安装不完整，登录状态随之失效',
+  _PluginSessionBlock.disabled => '插件已停用；重新启用后原登录状态可继续使用',
+  _PluginSessionBlock.permissionChanged =>
+    '插件更新的权限范围有变化，需重新确认权限；确认后原登录状态可继续使用',
+  _PluginSessionBlock.noOrigins => '插件未声明可访问的源，无法保存登录状态',
+};
 
 String _maskSessionIdentifier(String raw) {
   final text = raw.trim();

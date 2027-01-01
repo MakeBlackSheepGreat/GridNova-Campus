@@ -14,6 +14,23 @@ import '../../data/device_key_store.dart';
 import '../../data/vault.dart' show Vault;
 import '../contracts/plugin_primitives.dart';
 
+/// 会话身份指纹：只覆盖插件 id 与发布者密钥。
+///
+/// 安装来源、版本号与权限快照都不进入会话身份——它们会随正常升级变化，而
+/// 登录态不该因此失效。来源与权限仍分别由授权记录（`PluginConsentStore`）
+/// 与每次请求的源白名单把关。
+String pluginSessionFingerprint({
+  required String pluginId,
+  String? publisherKeyId,
+}) {
+  final payload = jsonEncode([
+    'session',
+    pluginId.trim(),
+    (publisherKeyId ?? '').trim(),
+  ]);
+  return 'sha256:${sha256.convert(utf8.encode(payload))}';
+}
+
 const String kPluginSessionFormat = 'gridnova.plugin-sessions';
 const int kPluginSessionFormatVersion = 1;
 const int kPluginSessionStoreMaxBytes = 512 * 1024;
@@ -125,12 +142,14 @@ class PluginSessionRecord {
   PluginSessionRecord copyWith({
     List<PersistedSessionCookie>? cookies,
     DateTime? expiresAt,
+    String? fingerprint,
+    String? source,
   }) => PluginSessionRecord(
     pluginId: pluginId,
     sessionKey: sessionKey,
-    fingerprint: fingerprint,
+    fingerprint: fingerprint ?? this.fingerprint,
     publisherKeyId: publisherKeyId,
-    source: source,
+    source: source ?? this.source,
     vaultBinding: vaultBinding,
     maskedIdentifier: maskedIdentifier,
     activatedAt: activatedAt,

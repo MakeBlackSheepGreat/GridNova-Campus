@@ -546,6 +546,20 @@ class Vault {
 
   // 同一实例的所有写入共享一个临时文件，按提交顺序轮转备份。
   Future<void>? _pendingWrite;
+  Future<void>? _pump;
+
+  // 最新快照与写入轮次。合并策略：一次写循环只写「当前最新文档」，在这期间
+  // 到达的后续提交不再各自触发一遍加密与落盘——它们的变更已经包含在最新文档
+  // 里，只需等这一轮写完后判断是否需要再写一轮。设置项连点、滑块拖动、输入框
+  // 连续编辑原本会产生 N 次整卷加密 + N 次文件轮转，现在收敛到 1~2 次。
+  VaultDocument? _pendingSnapshot;
+  int _saveSeq = 0;
+  int _durableSeq = 0;
+  int _persistedWrites = 0;
+
+  /// 实际落盘的次数（诊断与测试用）：用于确认合并没有退化成每次都写。
+  @visibleForTesting
+  int get persistedWriteCount => _persistedWrites;
 
   // 文档替换类操作（导入）串行执行；等待期间新到的导入会排在队尾。
   Future<void>? _pendingImport;
@@ -584,24 +598,49 @@ class Vault {
     return run();
   }
 
-  Future<void> _persist() {
+  Future<void> _persist() async {
     final key = _key;
-    final doc = _document;
-    if (key == null || doc == null) throw StateError('保险库未解锁');
+    if (key == null || _document == null) {
+      throw StateError('保险库未解锁');
+    }
+    final seq = ++_saveSeq;
+    _pendingSnapshot = _document;
+    var round = _pump ??= _startWritePump(key);
+    while (_durableSeq < seq) {
+      round = _pump ??= _startWritePump(key);
+      await round;
+    }
+  }
 
+  Future<void> _startWritePump(MasterKey key) {
+    final pump = _runWritePump(key);
+    _pump = pump;
+    _pendingWrite = pump.then<void>((_) {}, onError: (Object _) {});
+    unawaited(
+      pump.whenComplete(() {
+        if (identical(_pump, pump)) _pump = null;
+      }).catchError((Object _) {}),
+    );
+    return pump;
+  }
+
+  Future<void> _runWritePump(MasterKey key) async {
+    while (true) {
+      final doc = _pendingSnapshot;
+      if (doc == null) return;
+      final target = _saveSeq;
+      _pendingSnapshot = null;
+      await _writeDocument(doc, key);
+      _durableSeq = target;
+    }
+  }
+
+  Future<void> _writeDocument(VaultDocument doc, MasterKey key) async {
+    // 先同步取快照再加密：加密期间文档可能继续被修改，那属于下一轮。
     final plain = Uint8List.fromList(utf8.encode(jsonEncode(doc.toJson())));
-    final previous = _pendingWrite;
-    final write = _crypto.seal(plain, key).then((sealed) async {
-      if (previous != null) await previous;
-      await _writeBytes(VaultFormat.encode(sealed));
-    });
-    // 单次失败交给当前调用方，后续保存仍可继续。
-    // 即使本次加密提前失败，也要等之前已提交的写入结束。
-    _pendingWrite = Future.wait<void>([
-      ?previous,
-      write,
-    ]).then<void>((_) {}, onError: (Object _) {});
-    return write;
+    final sealed = await _crypto.seal(plain, key);
+    await _writeBytes(VaultFormat.encode(sealed));
+    _persistedWrites++;
   }
 
   Future<void> _writeBytes(Uint8List bytes) async {

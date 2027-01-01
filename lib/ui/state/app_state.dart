@@ -39,7 +39,6 @@ import 'next_class_queries.dart';
 import 'today_schedule_queries.dart';
 import 'timetable_commands.dart';
 import '../../plugins/app_plugins.dart';
-import '../../plugins/marketplace/plugin_marketplace.dart';
 import '../../plugins/marketplace/plugin_store_service.dart';
 import '../../plugins/contracts/update_contracts.dart';
 import '../../plugins/plugin_kernel.dart' show FlagStore;
@@ -52,6 +51,7 @@ import '../../plugins/runtime/plugin_data_paths.dart';
 import '../../plugins/contracts/plugin_manifest.dart';
 import '../../plugins/contracts/plugin_primitives.dart';
 import '../../plugins/runtime/plugin_session_store.dart';
+import '../../plugins/runtime/plugin_source_identity.dart';
 
 export 'browsing_state.dart';
 export 'course_queries.dart';

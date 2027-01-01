@@ -22,19 +22,6 @@ import 'package:gridnova_campus/data/device_key_store.dart';
 import 'package:gridnova_campus/data/models.dart';
 import 'package:gridnova_campus/data/vault.dart';
 
-class _DelayedCrypto extends CryptoService {
-  final release = Completer<void>();
-  int _count = 0;
-
-  @override
-  Future<SealedPayload> seal(Uint8List plainText, MasterKey key) async {
-    final sequence = ++_count;
-    // 第一次创建成功，第二次暂停，第三次先于第二次失败。
-    if (sequence == 2) await release.future;
-    if (sequence == 3) throw StateError('模拟保存失败');
-    return super.seal(plainText, key);
-  }
-}
 
 class _ControlledSealCrypto extends CryptoService {
   final Set<int> pauseAt = {};
@@ -262,16 +249,34 @@ void main() {
     await vault.save();
   });
 
-  test('中途一次失败不会让较慢的旧写入覆盖最后一次保存', () async {
-    final crypto = _DelayedCrypto();
+  test('写入进行中的并发保存合并到同一轮，落盘的是最新文档', () async {
+    final crypto = _ControlledSealCrypto();
     final vault = Vault(directory: dir, keyStore: keyStore, crypto: crypto);
     final doc = await vault.create();
+    crypto.pauseAt.add(2);
     final first = vault.save();
-    await expectLater(vault.save(), throwsStateError);
+    final second = vault.save();
     doc.courses.add(Course(id: 'new', semesterId: 's', name: '数学'));
     final last = vault.save();
     crypto.release.complete();
-    await Future.wait([first, last]);
+    await Future.wait([first, second, last]);
+    final fresh = make();
+    expect(await fresh.init(), VaultState.unlocked);
+    expect(fresh.document!.courses.single.id, 'new');
+  });
+
+  test('一轮写入失败时该轮所有等待方都拿到错误，后续保存仍能成功', () async {
+    final crypto = _ControlledSealCrypto();
+    final vault = Vault(directory: dir, keyStore: keyStore, crypto: crypto);
+    final doc = await vault.create();
+    // 第 2 次加密失败：这一轮的所有等待方都要看到失败，而不是静默吞掉。
+    crypto.failAt.add(2);
+    final a = vault.save();
+    final b = vault.save();
+    await expectLater(a, throwsStateError);
+    await expectLater(b, throwsStateError);
+    doc.courses.add(Course(id: 'new', semesterId: 's', name: '数学'));
+    await vault.save();
     final fresh = make();
     expect(await fresh.init(), VaultState.unlocked);
     expect(fresh.document!.courses.single.id, 'new');

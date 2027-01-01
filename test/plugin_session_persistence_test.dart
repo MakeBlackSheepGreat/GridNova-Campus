@@ -10,6 +10,7 @@ import 'package:gridnova_campus/plugins/marketplace/plugin_store_service.dart';
 import 'package:gridnova_campus/plugins/runtime/external_plugin.dart';
 import 'package:gridnova_campus/plugins/runtime/host_broker.dart';
 import 'package:gridnova_campus/plugins/contracts/plugin_manifest.dart';
+import 'package:gridnova_campus/plugins/runtime/plugin_consent.dart';
 import 'package:gridnova_campus/plugins/runtime/plugin_session_store.dart';
 import 'package:gridnova_campus/ui/state/app_state.dart';
 
@@ -729,10 +730,264 @@ void main() {
     state3.dispose();
   });
 
-  test('停用、卸载、撤回授权、身份/权限变化及保险库切换均拒绝恢复', () async {
+  test('停用插件时保留会话记录并挂起，重新启用后恢复待验证态', () async {
     final keyStore = InMemoryKeyStore();
     final crypto = CryptoService();
-    var now = DateTime.utc(2026, 12, 24, 10);
+    final now = DateTime.utc(2026, 12, 24, 10);
+    final plugin = _plugin();
+    final store = _SessionPluginStore(
+      rootDirectory: _storeRoot(dir),
+      plugin: plugin,
+    );
+    final state = await _startState(
+      directory: dir,
+      keyStore: keyStore,
+      crypto: crypto,
+      store: store,
+      now: () => now,
+    );
+    await _seedConsent(store, plugin);
+    await _seedPersistentCookieAndActivate(state, now);
+    await state.verifyPluginSessionPersisted(_pluginId);
+    expect(state.pluginSessionFields(_pluginId)['authState'], 'signedIn');
+
+    await store.setEnabled(_pluginId, false);
+    await _waitFor(
+      () => state.pluginSessionFields(_pluginId)['authState'] == 'signedOut',
+    );
+    final disabled = state.pluginSessionFields(_pluginId);
+    expect(disabled['authBlockReason'], 'disabled');
+    expect(disabled['authenticated'], '');
+    expect((disabled['authBlockedText'] as String).isNotEmpty, isTrue);
+    expect(
+      state.pluginSessionTransport.hasUnexpiredCookies('$_pluginId#session'),
+      isFalse,
+      reason: '挂起期间不得把 Cookie 加载进传输层',
+    );
+    expect(
+      await PluginSessionStore(
+        directory: dir,
+        keyStore: keyStore,
+        crypto: crypto,
+      ).load(),
+      contains(_pluginId),
+      reason: '停用是可逆操作，不得删除加密会话记录',
+    );
+
+    await store.setEnabled(_pluginId, true);
+    await state.reconcilePluginSessions();
+    final resumed = state.pluginSessionFields(_pluginId);
+    expect(resumed['authBlockReason'], '');
+    expect(resumed['sessionRestorePending'], isTrue);
+    expect(
+      state.pluginSessionTransport.hasUnexpiredCookies(
+        '$_pluginId#session',
+        now: now,
+      ),
+      isTrue,
+      reason: '重新启用后应回灌原 Cookie',
+    );
+    await state.verifyPluginSessionPersisted(_pluginId);
+    expect(state.pluginSessionFields(_pluginId)['authState'], 'signedIn');
+    state.dispose();
+  });
+
+  test('权限范围变化或撤回授权时保留记录并挂起，重新授权后沿用原 Cookie', () async {
+    final keyStore = InMemoryKeyStore();
+    final crypto = CryptoService();
+    final now = DateTime.utc(2026, 12, 24, 10);
+    final plugin = _plugin();
+    final store = _SessionPluginStore(
+      rootDirectory: _storeRoot(dir),
+      plugin: plugin,
+    );
+    final state = await _startState(
+      directory: dir,
+      keyStore: keyStore,
+      crypto: crypto,
+      store: store,
+      now: () => now,
+    );
+    await _seedConsent(store, plugin);
+    await _seedPersistentCookieAndActivate(state, now);
+    await state.verifyPluginSessionPersisted(_pluginId);
+
+    final widened = _plugin(
+      version: '0.2.0',
+      permissions: [
+        {
+          'capability': 'network.request',
+          'origins': [_origin, 'https://other.example'],
+        },
+      ],
+    );
+    store.replacePlugin(widened);
+    await state.reconcilePluginSessions();
+    var fields = state.pluginSessionFields(_pluginId);
+    expect(fields['authState'], 'signedOut');
+    expect(fields['authBlockReason'], 'permissionChanged');
+    expect(
+      state.pluginSessionTransport.hasUnexpiredCookies('$_pluginId#session'),
+      isFalse,
+    );
+    expect(
+      await PluginSessionStore(
+        directory: dir,
+        keyStore: keyStore,
+        crypto: crypto,
+      ).load(),
+      contains(_pluginId),
+      reason: '权限变化只挂起，不得删除加密会话记录',
+    );
+
+    // 用户重新确认权限后，原 Cookie 直接复用，不需要再收一次短信。
+    await _seedConsent(store, widened);
+    await state.reconcilePluginSessions();
+    fields = state.pluginSessionFields(_pluginId);
+    expect(fields['authBlockReason'], '');
+    expect(fields['sessionRestorePending'], isTrue);
+    await state.verifyPluginSessionPersisted(_pluginId);
+    expect(state.pluginSessionFields(_pluginId)['authState'], 'signedIn');
+    state.dispose();
+  });
+
+  test('本地安装包换文件名（来源标签变化）不清除会话记录', () async {
+    final keyStore = InMemoryKeyStore();
+    final crypto = CryptoService();
+    final now = DateTime.utc(2026, 12, 24, 10);
+    const firstSource = 'local://bundle/cn.demo-0.5.4.zip';
+    const secondSource = 'local://bundle/cn.demo-0.5.5.zip';
+    final first = _plugin(source: firstSource, version: '0.5.4');
+    final store = _SessionPluginStore(
+      rootDirectory: _storeRoot(dir),
+      plugin: first,
+    );
+    final state = await _startState(
+      directory: dir,
+      keyStore: keyStore,
+      crypto: crypto,
+      store: store,
+      now: () => now,
+    );
+    await _seedConsent(store, first);
+    await _seedPersistentCookieAndActivate(state, now);
+    await state.verifyPluginSessionPersisted(_pluginId);
+    expect(state.pluginSessionFields(_pluginId)['authState'], 'signedIn');
+
+    // 只换包名与版本，不重新确认授权：这正是升级真实路径。
+    final updated = _plugin(source: secondSource, version: '0.5.5');
+    store.replacePlugin(updated);
+    expect(
+      await store.consentStore.hasRuntimeAuthorization(
+        pluginId: _pluginId,
+        publisherKeyId: updated.publisherKeyId,
+        source: secondSource,
+        permissions: updated.manifest.permissions,
+      ),
+      isTrue,
+      reason: '本地来源应按插件身份归一，换文件名不算授权范围变化',
+    );
+    await state.reconcilePluginSessions();
+    final fields = state.pluginSessionFields(_pluginId);
+    expect(fields['authState'], 'signedIn', reason: '升级不应打断已登录会话');
+    expect(fields['authenticated'], '1');
+    expect(fields['authBlockReason'], '');
+    expect(
+      await PluginSessionStore(
+        directory: dir,
+        keyStore: keyStore,
+        crypto: crypto,
+      ).load(),
+      contains(_pluginId),
+    );
+    await state.verifyPluginSessionPersisted(_pluginId);
+    expect(state.pluginSessionFields(_pluginId)['authState'], 'signedIn');
+    state.dispose();
+  });
+
+  test('升级前写入的旧指纹会话记录就地迁移而不是删除', () async {
+    final keyStore = InMemoryKeyStore();
+    final crypto = CryptoService();
+    final now = DateTime.utc(2026, 12, 24, 10);
+    const legacySource = 'local://bundle/cn.demo-0.5.3.zip';
+    final plugin = _plugin(source: legacySource);
+    final store = _SessionPluginStore(
+      rootDirectory: _storeRoot(dir),
+      plugin: plugin,
+    );
+    final state = await _startState(
+      directory: dir,
+      keyStore: keyStore,
+      crypto: crypto,
+      store: store,
+      now: () => now,
+    );
+    await _seedConsent(store, plugin);
+    await _seedPersistentCookieAndActivate(state, now);
+    final binding = await PluginSessionStore.computeVaultBinding(dir);
+    expect(binding, isNotNull);
+    // 复刻升级前的记录形态：指数字段是含来源与权限的授权指纹。
+    final legacyStore = PluginSessionStore(
+      directory: dir,
+      keyStore: keyStore,
+      crypto: crypto,
+    );
+    await legacyStore.put(
+      PluginSessionRecord(
+        pluginId: _pluginId,
+        sessionKey: '$_pluginId#session',
+        fingerprint: pluginConsentFingerprint(
+          pluginId: _pluginId,
+          publisherKeyId: plugin.publisherKeyId,
+          source: legacySource,
+          permissions: plugin.manifest.permissions,
+        ),
+        publisherKeyId: plugin.publisherKeyId!,
+        source: legacySource,
+        vaultBinding: binding!,
+        maskedIdentifier: '138****0000',
+        activatedAt: now.subtract(const Duration(minutes: 5)),
+        expiresAt: now.add(const Duration(days: 6)),
+        cookies: [_cookie(now.add(const Duration(days: 2)))],
+      ),
+    );
+    state.dispose();
+
+    final store2 = _SessionPluginStore(
+      rootDirectory: _storeRoot(dir),
+      plugin: plugin,
+    );
+    final state2 = await _startState(
+      directory: dir,
+      keyStore: keyStore,
+      crypto: crypto,
+      store: store2,
+      now: () => now,
+      createVault: false,
+    );
+    expect(state2.pluginSessionFields(_pluginId)['sessionRestorePending'], isTrue);
+    final migrated = (await PluginSessionStore(
+      directory: dir,
+      keyStore: keyStore,
+      crypto: crypto,
+    ).load())[_pluginId];
+    expect(migrated, isNotNull);
+    expect(
+      migrated!.fingerprint,
+      pluginSessionFingerprint(
+        pluginId: _pluginId,
+        publisherKeyId: plugin.publisherKeyId,
+      ),
+      reason: '迁移后指纹只含插件与发布者',
+    );
+    expect(migrated.source, 'local://bundle');
+    state2.dispose();
+  });
+
+  test('卸载、发布者变化与保险库切换仍清除会话记录', () async {
+    final keyStore = InMemoryKeyStore();
+    final crypto = CryptoService();
+    final now = DateTime.utc(2026, 12, 24, 10);
     final plugin = _plugin();
 
     Future<void> persistForCase({
@@ -756,54 +1011,12 @@ void main() {
     }
 
     final cases = <String, Future<void> Function(Directory, ExternalPlugin)>{
-      'disabled': (caseDir, basePlugin) async {
-        await persistForCase(caseDir: caseDir, casePlugin: basePlugin);
-        final store = _SessionPluginStore(
-          rootDirectory: _storeRoot(caseDir),
-          plugin: basePlugin,
-          enabled: false,
-        );
-        final state = await _startState(
-          directory: caseDir,
-          keyStore: keyStore,
-          crypto: crypto,
-          store: store,
-          now: () => now,
-          createVault: false,
-        );
-        expect(state.pluginSessionFields(_pluginId)['authState'], 'signedOut');
-        expect(
-          state.pluginSessionTransport.hasUnexpiredCookies(
-            '$_pluginId#session',
-          ),
-          isFalse,
-        );
-        state.dispose();
-      },
       'uninstalled': (caseDir, basePlugin) async {
         await persistForCase(caseDir: caseDir, casePlugin: basePlugin);
         final store = _SessionPluginStore(
           rootDirectory: _storeRoot(caseDir),
           plugin: basePlugin,
         ).._installed = null;
-        final state = await _startState(
-          directory: caseDir,
-          keyStore: keyStore,
-          crypto: crypto,
-          store: store,
-          now: () => now,
-          createVault: false,
-        );
-        expect(state.pluginSessionFields(_pluginId)['authState'], 'signedOut');
-        state.dispose();
-      },
-      'consent-revoked': (caseDir, basePlugin) async {
-        await persistForCase(caseDir: caseDir, casePlugin: basePlugin);
-        final store = _SessionPluginStore(
-          rootDirectory: _storeRoot(caseDir),
-          plugin: basePlugin,
-        );
-        await store.consentStore.revokePlugin(_pluginId);
         final state = await _startState(
           directory: caseDir,
           keyStore: keyStore,
@@ -822,6 +1035,7 @@ void main() {
           rootDirectory: _storeRoot(caseDir),
           plugin: changed,
         );
+        await _seedConsent(store, changed);
         final state = await _startState(
           directory: caseDir,
           keyStore: keyStore,
@@ -831,49 +1045,10 @@ void main() {
           createVault: false,
         );
         expect(state.pluginSessionFields(_pluginId)['authState'], 'signedOut');
-        state.dispose();
-      },
-      'source-changed': (caseDir, basePlugin) async {
-        await persistForCase(caseDir: caseDir, casePlugin: basePlugin);
-        final changed = _plugin(source: 'https://github.com/other/plugins');
-        final store = _SessionPluginStore(
-          rootDirectory: _storeRoot(caseDir),
-          plugin: changed,
+        expect(
+          state.pluginSessionTransport.hasUnexpiredCookies('$_pluginId#session'),
+          isFalse,
         );
-        final state = await _startState(
-          directory: caseDir,
-          keyStore: keyStore,
-          crypto: crypto,
-          store: store,
-          now: () => now,
-          createVault: false,
-        );
-        expect(state.pluginSessionFields(_pluginId)['authState'], 'signedOut');
-        state.dispose();
-      },
-      'permissions-changed': (caseDir, basePlugin) async {
-        await persistForCase(caseDir: caseDir, casePlugin: basePlugin);
-        final changed = _plugin(
-          permissions: [
-            {
-              'capability': 'network.request',
-              'origins': [_origin, 'https://other.example'],
-            },
-          ],
-        );
-        final store = _SessionPluginStore(
-          rootDirectory: _storeRoot(caseDir),
-          plugin: changed,
-        );
-        final state = await _startState(
-          directory: caseDir,
-          keyStore: keyStore,
-          crypto: crypto,
-          store: store,
-          now: () => now,
-          createVault: false,
-        );
-        expect(state.pluginSessionFields(_pluginId)['authState'], 'signedOut');
         state.dispose();
       },
     };
@@ -942,7 +1117,7 @@ void main() {
     );
   });
 
-  test('停用触发插件商店监听即时清理，logout 清空 Cookie 与持久记录，重启 signedOut', () async {
+  test('停用触发插件商店监听即时挂起，logout 清空 Cookie 与持久记录，重启 signedOut', () async {
     final keyStore = InMemoryKeyStore();
     final crypto = CryptoService();
     var now = DateTime.utc(2026, 12, 24, 10);
@@ -977,6 +1152,10 @@ void main() {
       () => state1.pluginSessionFields(_pluginId)['authState'] == 'signedOut',
     );
     expect(
+      state1.pluginSessionFields(_pluginId)['authBlockReason'],
+      'disabled',
+    );
+    expect(
       state1.pluginSessionTransport.hasUnexpiredCookies('$_pluginId#session'),
       isFalse,
     );
@@ -986,7 +1165,8 @@ void main() {
         keyStore: keyStore,
         crypto: crypto,
       ).load(),
-      isEmpty,
+      contains(_pluginId),
+      reason: '停用只挂起，记录留待重新启用后恢复',
     );
     state1.dispose();
 

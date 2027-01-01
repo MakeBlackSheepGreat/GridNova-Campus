@@ -99,6 +99,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
 
   /// 统一身份认证流程是否正在走「浏览器 → 导入」（防重复点击）。
   bool _sessionImportBusy = false;
+  bool _reauthBusy = false;
 
   /// 本次页面里已经成功导入过会话：入口收起，除非插件回报登录态失效。
   bool _sessionImportSatisfied = false;
@@ -449,6 +450,32 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
     setState(() {
       _authorized = authorized;
     });
+  }
+
+  /// 宿主中止会话的原因（插件停用、授权范围变化等）；空表示没有中止。
+  String get _authBlockReason => (_data['authBlockReason'] as String?) ?? '';
+
+  /// 权限范围变化后由用户在本页确认，随后会话恢复原 Cookie。
+  Future<void> _reauthorizePlugin() async {
+    final plugin = _plugin;
+    if (plugin == null || _reauthBusy) return;
+    final appState = context.read<AppState>();
+    final store = widget.store ?? appState.pluginStore;
+    if (store == null) return;
+    setState(() => _reauthBusy = true);
+    try {
+      final granted = await store.reauthorizeInstalled(plugin.manifest.id);
+      if (!mounted) return;
+      if (!granted) {
+        _showMessage('重新确认失败：请到插件管理页检查插件状态');
+        return;
+      }
+      await _refreshAuthorization();
+      if (!mounted) return;
+      await _load();
+    } finally {
+      if (mounted) setState(() => _reauthBusy = false);
+    }
   }
 
   Future<void> _openPluginManager() async {
@@ -2278,13 +2305,21 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
                     children: [
                       const Icon(Icons.info_outline_rounded, size: 18),
                       const SizedBox(width: 10),
-                      const Expanded(
-                        child: Text('该插件尚未获得本机运行授权，请前往插件管理页启用后使用。'),
+                      Expanded(
+                        child: Text(_authBlockReason == 'permissionChanged'
+                            ? '插件更新后的权限范围有变化，需重新确认权限；确认后原登录状态可继续使用。'
+                            : '该插件尚未获得本机运行授权，请前往插件管理页启用后使用。'),
                       ),
-                      TextButton(
-                        onPressed: _openPluginManager,
-                        child: const Text('去插件管理启用'),
-                      ),
+                      if (_authBlockReason == 'permissionChanged')
+                        TextButton(
+                          onPressed: _reauthBusy ? null : _reauthorizePlugin,
+                          child: const Text('重新确认权限'),
+                        )
+                      else
+                        TextButton(
+                          onPressed: _openPluginManager,
+                          child: const Text('去插件管理启用'),
+                        ),
                     ],
                   ),
                 ),

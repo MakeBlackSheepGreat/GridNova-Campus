@@ -475,6 +475,29 @@ class PluginStoreService implements InstalledPluginCatalog {
     }
   }
 
+  /// 已安装插件在权限范围变化后由用户重新确认时写回运行授权。
+  ///
+  /// 授权范围变化（例如新版本新增了一个源）会挂起而不是删除宿主会话；用户
+  /// 确认后调用本方法，会话随即恢复，不需要重新收短信取证。
+  Future<bool> reauthorizeInstalled(String pluginId) async {
+    final granted = await _serial(() async {
+      final plugin = await _marketplace!.describeActive(pluginId);
+      final publisherKeyId = plugin.publisherKeyId?.trim() ?? '';
+      final source = plugin.source?.trim() ?? '';
+      if (publisherKeyId.isEmpty || source.isEmpty) return false;
+      await consentStore.rememberInstallConsent(
+        pluginId: plugin.manifest.id,
+        publisherKeyId: publisherKeyId,
+        source: source,
+        permissions: plugin.manifest.permissions,
+      );
+      revision.value++;
+      return true;
+    });
+    await refreshSchoolProfiles();
+    return granted;
+  }
+
   /// 按当前激活版本的完整范围收敛授权：同范围保留，范围变化清理旧记录。
   Future<void> _retainCurrentConsent(String pluginId) async {
     try {
@@ -529,13 +552,12 @@ class PluginStoreService implements InstalledPluginCatalog {
     String fileName = 'plugin.gnplugin.zip',
   }) async {
     final bundle = await PluginBundle.fromZipBytes(bytes);
-    final safeName = fileName
-        .replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_')
-        .replaceAll(RegExp(r'^_+'), '');
+    // 本地来源按插件 id 固定：文件名随版本变化，若进来源身份，同一插件的
+    // 每次升级都会被判成「来源变化」，连带撤销授权并删除宿主会话。
     final source = PluginSourceRef(
       provider: PluginSourceProvider.local,
       owner: 'bundle',
-      repo: safeName.isEmpty ? 'plugin.gnplugin.zip' : safeName,
+      repo: bundle.package.pluginId,
     );
     return ResolvedPluginCandidate(
       source: source,

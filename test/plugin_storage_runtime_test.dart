@@ -41,6 +41,62 @@ void main() {
     expect(await reopened.read('org.demo.a', 'profile'), isNull);
   });
 
+  test('插件状态写入轮转备份，主文件损坏或缺失时回退备份而不是清空配置', () async {
+    final root = await Directory.systemTemp.createTemp('plugin_storage_backup_');
+    addTearDown(() async {
+      if (await root.exists()) await root.delete(recursive: true);
+    });
+    final storage = FilePluginStorage(root);
+    await storage.write('org.demo.a', 'theme', 'dark');
+    await storage.write('org.demo.a', 'theme', 'light');
+    final main = File('${root.path}${Platform.pathSeparator}org.demo.a${Platform.pathSeparator}state.json');
+    final backup = File('${main.path}.bak');
+    expect(await main.exists(), isTrue);
+    expect(await backup.exists(), isTrue, reason: '每次替换前都要留一份回退副本');
+
+    // 主文件损坏：从备份读回上一次的完整状态。
+    await main.writeAsString('{ not json');
+    expect(
+      await FilePluginStorage(root).read('org.demo.a', 'theme'),
+      'dark',
+    );
+    // 主文件消失：同样回退备份，不能当成「配置为空」。
+    await main.delete();
+    expect(
+      await FilePluginStorage(root).read('org.demo.a', 'theme'),
+      'dark',
+    );
+  });
+
+  test('同一实例复用进程内缓存，只在首次读取时解析状态文件', () async {
+    final root = await Directory.systemTemp.createTemp('plugin_storage_cache_');
+    addTearDown(() async {
+      if (await root.exists()) await root.delete(recursive: true);
+    });
+    final storage = FilePluginStorage(root);
+    await storage.write('org.demo.a', 'k1', 1);
+    final baseline = storage.fileWriteCount;
+    for (var i = 0; i < 20; i++) {
+      await storage.write('org.demo.a', 'k${i + 2}', i);
+    }
+    expect(storage.fileWriteCount - baseline, 20, reason: '每个键仍要落盘一次');
+    expect(await storage.read('org.demo.a', 'k21'), 19);
+
+    // 外部直接改动文件时按「文件戳 + 进程内代次」失效，读到的是新值；
+    // resetCache 用于强制重新读盘。
+    final main = File('${root.path}${Platform.pathSeparator}org.demo.a${Platform.pathSeparator}state.json');
+    await main.writeAsString(jsonEncode({
+      'format': 'gridnova.plugin-state',
+      'formatVersion': 1,
+      'pluginId': 'org.demo.a',
+      'values': {'k1': 99},
+    }));
+    expect(await storage.read('org.demo.a', 'k1'), 99);
+    await storage.write('org.demo.a', 'k2', 5);
+    expect(await storage.read('org.demo.a', 'k2'), 5);
+    storage.resetCache();
+    expect(await storage.read('org.demo.a', 'k2'), 5);
+  });
   test('AppState 在同一应用生命周期内复用宿主会话传输（各插件 Cookie 仍按 sessionKey 隔离）', () {
     final state = AppState();
     addTearDown(state.dispose);

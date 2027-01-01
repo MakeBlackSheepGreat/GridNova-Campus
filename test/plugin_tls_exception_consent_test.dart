@@ -190,7 +190,7 @@ void main() {
     );
     for (final mismatch in [
       (publisher: 'ed25519:ffffffffffffffff', source: _source),
-      (publisher: _publisher, source: 'local://bundle/other.zip'),
+      (publisher: _publisher, source: 'https://github.com/other/plugins'),
     ]) {
       expect(
         await store.hasTlsExceptionConsent(

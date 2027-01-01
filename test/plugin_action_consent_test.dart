@@ -243,11 +243,23 @@ void main() {
       ),
       isFalse,
     );
+    // 本地安装包换文件名不算范围变化：来源按插件身份归一，否则每次升级
+    // 都会撤销授权并连带清掉宿主会话。
     expect(
       await restarted.hasRuntimeAuthorization(
         pluginId: _pluginId,
         publisherKeyId: 'ed25519:abcdef0123456789',
         source: 'local://bundle/other.zip',
+        permissions: permissions,
+      ),
+      isTrue,
+    );
+    // 托管来源不同仍然判定为不同范围。
+    expect(
+      await restarted.hasRuntimeAuthorization(
+        pluginId: _pluginId,
+        publisherKeyId: 'ed25519:abcdef0123456789',
+        source: 'https://github.com/other/plugins',
         permissions: permissions,
       ),
       isFalse,

@@ -12,6 +12,7 @@ import 'package:crypto/crypto.dart';
 
 import '../contracts/plugin_manifest.dart';
 import '../contracts/plugin_primitives.dart';
+import 'plugin_source_identity.dart';
 
 const String kPluginConsentFormat = 'gridnova.plugin-consents';
 const int kPluginConsentFormatVersion = 1;
@@ -70,6 +71,10 @@ Set<String> networkRequestOrigins(Iterable<PermissionRequest> permissions) {
 }
 
 /// 授权指纹覆盖插件身份、发布者、安装来源与完整权限/源快照。
+///
+/// [normalizeSource] 为真（默认）时来源先经 [pluginSourceIdentity] 归一，
+/// 因此本地安装包换了文件名不会让授权失效；为假时按传入原样计算，仅用于
+/// 兼容升级前按原始来源写入的历史记录。
 String pluginConsentFingerprint({
   required String pluginId,
   String? publisherKeyId,
@@ -77,12 +82,15 @@ String pluginConsentFingerprint({
   required Iterable<PermissionRequest> permissions,
   String purpose = '',
   String scope = '',
+  bool normalizeSource = true,
 }) {
   final payload = jsonEncode([
     if (purpose.trim().isNotEmpty) purpose.trim(),
     pluginId.trim(),
     (publisherKeyId ?? '').trim(),
-    (source ?? '').trim(),
+    normalizeSource
+        ? pluginSourceIdentity(source)
+        : (source ?? '').trim(),
     permissionSnapshotSignature(permissions),
     if (scope.trim().isNotEmpty) scope.trim(),
   ]);
@@ -173,6 +181,31 @@ class PluginConsentStore {
     _loaded = true;
   }
 
+  /// 同一范围可能命中的全部指纹：归一化来源（现行口径）与原始来源
+  /// （升级前写入的历史记录）。命中任意一枚即视为同一授权范围。
+  Iterable<String> _fingerprintCandidates({
+    required String pluginId,
+    String? publisherKeyId,
+    String? source,
+    required Iterable<PermissionRequest> permissions,
+    String purpose = '',
+    String scope = '',
+  }) sync* {
+    final seen = <String>{};
+    for (final normalizeSource in const [true, false]) {
+      final fingerprint = pluginConsentFingerprint(
+        pluginId: pluginId,
+        publisherKeyId: publisherKeyId,
+        source: source,
+        permissions: permissions,
+        purpose: purpose,
+        scope: scope,
+        normalizeSource: normalizeSource,
+      );
+      if (seen.add(fingerprint)) yield fingerprint;
+    }
+  }
+
   Future<bool> hasConsent({
     required String pluginId,
     String? publisherKeyId,
@@ -182,15 +215,17 @@ class PluginConsentStore {
     String scope = '',
   }) async {
     _ensureLoaded();
-    final fingerprint = pluginConsentFingerprint(
+    for (final fingerprint in _fingerprintCandidates(
       pluginId: pluginId,
       publisherKeyId: publisherKeyId,
       source: source,
       permissions: permissions,
       purpose: purpose,
       scope: scope,
-    );
-    return _records.containsKey(fingerprint);
+    )) {
+      if (_records.containsKey(fingerprint)) return true;
+    }
+    return false;
   }
 
   Future<void> remember({
@@ -278,16 +313,17 @@ class PluginConsentStore {
     _ensureLoaded();
     final normalized = normalizeHttpsOrigin(origin);
     if (!networkRequestOrigins(permissions).contains(normalized)) return false;
-    return _records.containsKey(
-      pluginConsentFingerprint(
-        pluginId: pluginId,
-        publisherKeyId: publisherKeyId,
-        source: source,
-        permissions: permissions,
-        purpose: kPluginTlsExceptionPurpose,
-        scope: normalized,
-      ),
-    );
+    for (final fingerprint in _fingerprintCandidates(
+      pluginId: pluginId,
+      publisherKeyId: publisherKeyId,
+      source: source,
+      permissions: permissions,
+      purpose: kPluginTlsExceptionPurpose,
+      scope: normalized,
+    )) {
+      if (_records.containsKey(fingerprint)) return true;
+    }
+    return false;
   }
 
   /// 用户在一次明确确认后为单个精确源保存自签证书例外。
@@ -403,8 +439,10 @@ class PluginConsentStore {
 
   /// 仅保留当前身份、发布者、来源与权限快照仍匹配的授权记录。
   ///
-  /// 停用再启用或回滚到同范围版本时命中并复用原授权；权限、来源、发布者
-  /// 任一变化会清理旧范围记录，避免后续操作重新激活旧范围时绕过确认。
+  /// 停用再启用或回滚到同范围版本时命中并复用原授权；权限、发布者或来源
+  /// **身份**任一变化会清理旧范围记录，避免后续操作重新激活旧范围时绕过
+  /// 确认。来源身份经 [pluginSourceIdentity] 归一，因此本地安装包换文件名
+  /// （同一插件的不同版本）不算范围变化。
   Future<void> retainAuthorizationFor({
     required String pluginId,
     String? publisherKeyId,
@@ -415,28 +453,33 @@ class PluginConsentStore {
     final normalized = pluginId.trim();
     final snapshot = canonicalPermissionRequests(permissions);
     final keep = <String>{
-      pluginConsentFingerprint(
-        pluginId: normalized,
-        publisherKeyId: publisherKeyId,
-        source: source,
-        permissions: snapshot,
-      ),
-      pluginConsentFingerprint(
-        pluginId: normalized,
-        publisherKeyId: publisherKeyId,
-        source: source,
-        permissions: snapshot,
-        purpose: kPluginInstallConsentPurpose,
-      ),
-      for (final origin in networkRequestOrigins(snapshot))
+      for (final normalizeSource in const [true, false]) ...{
         pluginConsentFingerprint(
           pluginId: normalized,
           publisherKeyId: publisherKeyId,
           source: source,
           permissions: snapshot,
-          purpose: kPluginTlsExceptionPurpose,
-          scope: origin,
+          normalizeSource: normalizeSource,
         ),
+        pluginConsentFingerprint(
+          pluginId: normalized,
+          publisherKeyId: publisherKeyId,
+          source: source,
+          permissions: snapshot,
+          purpose: kPluginInstallConsentPurpose,
+          normalizeSource: normalizeSource,
+        ),
+        for (final origin in networkRequestOrigins(snapshot))
+          pluginConsentFingerprint(
+            pluginId: normalized,
+            publisherKeyId: publisherKeyId,
+            source: source,
+            permissions: snapshot,
+            purpose: kPluginTlsExceptionPurpose,
+            scope: origin,
+            normalizeSource: normalizeSource,
+          ),
+      },
     };
     final previous = Map<String, PluginConsentRecord>.of(_records);
     _records.removeWhere(

@@ -81,7 +81,8 @@ void main() {
       userApproved: true,
     );
     expect(installed.activeVersion, '0.1.0');
-    expect(installed.source, startsWith('local://bundle/demo.gnplugin.zip'));
+    // 本地来源按插件身份固定，不含文件名：换包名重装不得变成「来源变化」。
+    expect(installed.source, 'local://bundle/org.demo.localbundle');
     expect(
       (await service.loadActive('org.demo.localbundle')).manifest.id,
       'org.demo.localbundle',
@@ -91,7 +92,13 @@ void main() {
     );
     addTearDown(restarted.close);
     final reopened = await restarted.installed('org.demo.localbundle');
-    expect(reopened?.source, startsWith('local://'));
+    expect(reopened?.source, 'local://bundle/org.demo.localbundle');
+    // 同一插件用另一个文件名导入，来源身份必须完全一致。
+    final sameEntry = await restarted.prepareLocalBundle(
+      zip,
+      fileName: 'org.demo.localbundle-0.1.0.gnplugin.zip',
+    );
+    expect(sameEntry.source.canonical, candidate.source.canonical);
     expect(await restarted.isTrustedPublisher(key.keyId), isTrue);
   });
 
