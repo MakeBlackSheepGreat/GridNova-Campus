@@ -223,8 +223,7 @@ class CourseDetailSheet extends StatelessWidget {
                       '${session.endSlot > session.startSlot ? "-${session.endSlot}" : ""} 节'
                       ' · ${schedule.rangeOf(session.startSlot, session.endSlot)}',
                 ),
-                if (topic != null) (Icons.science_outlined, '内容', topic),
-                if (session.displayLocation != null &&
+                        if (session.displayLocation != null &&
                     session.displayLocation!.isNotEmpty)
                   (Icons.place_outlined, '地点', session.displayLocation!),
                 if (session.teacher != null && session.teacher!.isNotEmpty)

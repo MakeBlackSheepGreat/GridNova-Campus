@@ -297,7 +297,9 @@ extension AppStatePluginSessionPart on AppState {
   }
 
   String _currentCalendarMonth(Semester? semester, DateTime now) {
-  final source = semester?.startDate ?? now;
+  // 校历默认看「当前月」，而不是学期开学月——开学月通常是几个月前，
+  // 一进来看到 8 月容易让人以为校历停在过去。
+  final source = now;
   String two(int value) => value.toString().padLeft(2, '0');
   return '${source.year.toString().padLeft(4, '0')}-${two(source.month)}';
 }
