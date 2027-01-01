@@ -909,6 +909,7 @@ class V2GroupedCollectionSpec extends ViewNode {
     required this.item,
     this.defaultDimension = 0,
     this.initialExpanded = const [],
+    this.expandAll = false,
     this.countTemplate = '{{count}} 门',
     this.sumField = 'credit',
     this.sumTemplate = '{{sum}} 分',
@@ -924,6 +925,13 @@ class V2GroupedCollectionSpec extends ViewNode {
   final List<V2GroupedDimensionSpec> dimensions;
   final int defaultDimension;
   final List<String> initialExpanded;
+
+  /// 所有分组默认展开。
+  ///
+  /// initialExpanded 只能写死具体分组名，而学分这类页面的分组值来自数据
+  /// （性质/学期），作者无法预知；v5.1.1 在这里是所有分组直接铺开显示，
+  /// 声明式默认全折叠会让人只看到几个标题就以为「没有课程」。
+  final bool expandAll;
   final String countTemplate;
   final String sumField;
   final String sumTemplate;
@@ -2381,6 +2389,7 @@ ViewNode _parseV2Node(
         'dimensions',
         'defaultDimension',
         'initialExpanded',
+        'expandAll',
         'countTemplate',
         'sumField',
         'sumTemplate',
@@ -2489,6 +2498,10 @@ ViewNode _parseV2Node(
       if (sumTrimZeros is! bool) {
         throw PluginFailure('VIEW_INVALID', '$path.sumTrimZeros 须为布尔值');
       }
+      final expandAll = node['expandAll'] ?? false;
+      if (expandAll is! bool) {
+        throw PluginFailure('VIEW_INVALID', '$path.expandAll 须为布尔值');
+      }
       String? summaryTemplate;
       if (node['summaryTemplate'] != null) {
         final rawSummary = node['summaryTemplate'];
@@ -2531,6 +2544,7 @@ ViewNode _parseV2Node(
         dimensions: List.unmodifiable(dimensions),
         defaultDimension: rawDefault,
         initialExpanded: List.unmodifiable(initialExpanded),
+        expandAll: expandAll,
         countTemplate: text('countTemplate', '{{count}} 门'),
         sumField: _identifier(node['sumField'], '$path.sumField'),
         sumTemplate: text('sumTemplate', '{{sum}} 分'),

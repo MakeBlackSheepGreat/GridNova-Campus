@@ -1327,7 +1327,9 @@ Widget renderV2GroupedCollection(
     final expandedKey = '$key|$dimIndex|$group';
     final expanded = env.ui.groupedExpanded.putIfAbsent(
       expandedKey,
-      () => node.initialExpanded.contains(group),
+      // expandAll：分组值来自数据（性质/学期），作者无法在 initialExpanded 里
+      // 枚举，而 v5.1.1 是全部铺开显示的，默认折叠会看起来像「没有课程」。
+      () => node.expandAll || node.initialExpanded.contains(group),
     );
     var sum = 0.0;
     for (final row in groupRows) {

@@ -296,4 +296,15 @@
 /// 重来；`minIntervalSeconds`（0..3600，缺省 30）限制同一动作的自动尝试频率。
 /// `action` 必须是本页 `actions` 的键，不能指向 `routes` 或 `sourceSync` 组。
 /// 依赖该字段的插件 `hostRange` 下限写 `>=1.40.0`。
-const String kHostProtocolVersion = '1.40.0';
+///
+/// 1.41.0（2027-01-02）两处收口：
+/// 1) `groupedCollection.expandAll`（布尔，缺省 false）：所有分组默认展开。
+///    `initialExpanded` 只能写死分组名，而学分/校历这类页面的分组值来自数据
+///    （性质、学期），作者无法枚举；v5.1.1 的对应页面是所有分组直接铺开，
+///    声明式默认折叠会让用户只看到几个标题就以为「没有课程」。
+/// 2) 路由子页执行自己的 `pages.<id>.onLoad`：进入学分、登录与同步、校历、
+///    门户、培养方案等 route 目标页时，宿主在切页后按 `onLoad` 来源执行一次
+///    该页声明的流程（`back` 不重跑）。此前切页后直接返回，这些页面的首屏
+///    数据永远为空。
+/// 依赖这两项行为的插件 `hostRange` 下限写 `>=1.41.0`。
+const String kHostProtocolVersion = '1.41.0';

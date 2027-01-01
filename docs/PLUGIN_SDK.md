@@ -1226,6 +1226,37 @@ dart run tool/plugin_sdk.dart help
 - **兼容性**：`schemaVersion` 仍为 2，字段可选且默认 `true`；旧插件未声明时控件、筛选、折叠与计数渲染逐项不变，1.13.0 宿主解析含该字段的视图会按未知字段拒绝，因此插件须同步把 `hostRange` 下限提到 `>=1.14.0`。
 - **回归**：`test/declarative_grouped_collection_controls_test.dart` 覆盖默认 `true` 的维度标签/`全部`/`组名 · 数量` chips 逐项不变、`false` 时维度标签与 chips 全隐藏而组头/门数/合计/初始展开课程仍渲染且折叠仍可用、无分组时保留 `emptyText`、非布尔值（字符串/数字/对象）解析期拒绝、以及 320dp + 1.3 倍字号下超长组名省略而不抛渲染异常；`test/declarative_grouped_collection_test.dart` 的既有用例继续验证默认控件、维度切换与空筛选态，`test/host_protocol_version_test.dart` 断言协议常量（1.14.0 切片时断言 `1.14.0`，1.15.0 起改为 `1.15.0`）。
 
+
+### 分组默认全展开 groupedCollection.expandAll（2027-01-02，协议 1.41.0）
+
+`groupedCollection` 新增可选布尔字段 `expandAll`（缺省 `false`）。`true` 时所有分组默认展开，不再需要用户逐组点开。
+
+适用场景是「分组值来自数据」的页面：学分页按性质/按状态/按学期分组的组名（必修、限选、2026-2027-1…）由数据决定，插件作者无法在 `initialExpanded` 里逐个枚举。v5.1.1 的对应页面是所有分组直接铺开显示，声明式默认全折叠时会只剩几个折叠标题，读起来像「这个筛选下没有课程」。
+
+```json
+{
+  "type": "groupedCollection",
+  "id": "creditGroups",
+  "bind": "creditCoursesView76",
+  "expandAll": true,
+  "dimensions": [{"label": "按性质", "field": "natureGroup", "order": ["必修", "限选", "任选"]}],
+  "sumField": "credit",
+  "item": {"type": "styledText", "value": {"field": "courseName"}}
+}
+```
+
+- **语义**：`expandAll: true` 时每个分组首次渲染即展开；用户手动折叠后状态保留（同一页实例内不再被强制展开）。`initialExpanded` 仍可用，两者取并集语义（`expandAll` 为真即全部展开）。
+- **拒绝条件**：`expandAll` 非布尔值在解析期给 `VIEW_INVALID`（「… .expandAll 须为布尔值」）；未知键仍按白名单拒绝。
+- **兼容性**：1.41.0 之前的宿主按未知字段拒绝含该键的视图，插件须把 `hostRange` 下限提到 `>=1.41.0`。
+- **回归**：`test/declarative_grouped_expand_all_test.dart`（缺省 false、显式 true、非布尔拒绝、true 时两组课程直接可见、false 时需点开）。
+
+### 路由子页也会执行自己的 onLoad（2027-01-02，协议 1.41.0）
+
+`pages.<id>.onLoad` 此前只在根页面执行：从 `routes` 进入的子页（学分、登录与同步、校历、门户、培养方案）切页后不再跑 `onLoad`，这些页面的首屏数据永远为空。1.41.0 起，进入 `routes` 目标页会按 `onLoad` 来源执行一次该页声明的流程；返回上一页（`back`）不重跑，避免来回切换反复发请求。
+
+- **失败处理**：与根页面一致——失败留常驻横幅与重试入口，不静默。
+- **兼容性**：行为变更是宿主侧的，插件无需改动；但依赖「子页 onLoad 会被执行」的插件应把 `hostRange` 下限提到 `>=1.41.0`。
+- **回归**：`test/external_plugin_route_onload_test.dart`（进入子页执行其 onLoad 并渲染出结果）。
 ### 分组合计紧凑格式与合并组头 summaryTemplate（2026-12-27，协议 1.15.0）
 
 `groupedCollection` 新增三个可选字段，用于「组头一行说清条数与合计、合计按需去尾零」的场景（如 v5.1.1 培养方案逐学期块头「3 条 · 13 学分」）。全部缺省时渲染与 1.14.0 逐像素一致。依赖这些字段的插件应声明 `hostRange: ">=1.15.0 <2.0.0"`。

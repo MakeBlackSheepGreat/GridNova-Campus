@@ -761,6 +761,20 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       outcome
         ?..ok = true
         ..summary = '';
+      // 路由子页同样要跑自己声明的 onLoad。
+      //
+      // 学分、登录与同步、校历、门户、培养方案都是 route 目标页，各自声明了
+      // onLoad（refreshCredit / refreshSources / refreshCalendar / refresh /
+      // refreshPlanState）。过去切页后直接 return，这些流程一次都不会执行，
+      // 于是学分页的 creditCoursesView76、门户页的 jwServices 永远为空，页面
+      // 只剩空态文案。返回上一页（back）不重跑，避免来回切换反复发请求。
+      final routeOnLoad = target.onLoad;
+      if (action != 'back' && routeOnLoad != null && routeOnLoad.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || _page?.id != target.id) return;
+          unawaited(_runAutomaticOnLoadRefresh(routeOnLoad));
+        });
+      }
       return true;
     }
     if (!fromSourceSync) {
@@ -2905,4 +2919,3 @@ class PluginSyncDetailsSheet extends StatelessWidget {
     );
   }
 }
-
