@@ -116,7 +116,16 @@ try {
     $plugin.hostRange = $manifest.hostRange
   }
   $catalog.updatedAt = (Get-Date).ToString('yyyy-MM-dd')
-  $outPath = if ($DryRun) { Join-Path $root 'build/catalog.dryrun.json' } else { $catalogPath }
+  # 只有真正发版（未指定 OutDir）才写仓库里的 catalog.json；
+  # 指定 OutDir 时制品落在别处，仓库 catalog 若指向一个没有制品的版本，
+  # 链校验会直接报「未签名版本不得进入目录」——所以写 build/ 下的副本。
+  $outPath = if ($DryRun) {
+    Join-Path $root 'build/catalog.dryrun.json'
+  } elseif ($OutDir) {
+    Join-Path $root ("build/catalog.$Version.json")
+  } else {
+    $catalogPath
+  }
   New-Item -ItemType Directory -Force -Path (Split-Path $outPath) | Out-Null
   $catalog | ConvertTo-Json -Depth 30 | Set-Content $outPath -Encoding utf8
   Write-Output "      写入 $outPath（version=$($plugin.version) size=$($plugin.sizeBytes) sha256=$($plugin.sha256.Substring(0,12))…）"

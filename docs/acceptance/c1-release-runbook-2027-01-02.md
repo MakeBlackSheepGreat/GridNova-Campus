@@ -177,3 +177,22 @@ pwsh -NoProfile -File tool/release/release_plugin.ps1 -Version 0.5.20 -KeyPath b
 **CI 已接入**：`plugin-chain` 任务里加了一步生成临时密钥 + `-Rehearse`，也就是说每次推送都在证明「发版链路本身还能用」。
 
 实跑（2027-01-02）：`OK catalog plugins=1 validated` → `彩排结束（退出码 0）` → `彩排副本已清理`。
+## 附录五：脚本产出的离线包已实机装通（2027-01-02）
+
+前几轮的装机用的是手搓 zip。这轮换成**发版脚本自己产出的包**，走完整闭环：
+
+```powershell
+# 1) 用发版脚本产出制品与离线包（-OutDir 指到 build/，不碰仓库）
+pwsh -NoProfile -File tool/release/release_plugin.ps1 -Version 0.5.20 `
+  -KeyPath build/qa-keys-0517/signing-key.json -OutDir build/relout
+# 2) 推到设备下载目录，用插件商店「导入压缩包」安装
+adb push build/relout/cn.swust.campus-v2-0.5.20-script.zip /sdcard/Download/
+# 3) 九项设备断言
+pwsh -NoProfile -File tool/device/assert_plugin_release.ps1 -Version 0.5.20 -ExpectSourcePrefix 'local://' -AllowMissingSession
+```
+
+结果：`activeVersion=0.5.20`、`source=local://bundle/cn.swust.campus-v2`、制品与签名在位、`state.json` 可读、进程存活、logcat 无 FATAL —— **7 项 PASS / 2 项 INFO / 全部通过**。
+
+顺带修掉一处会污染仓库的副作用：`-OutDir` 模式下脚本原先仍写仓库的 `catalog.json`，导致「catalog 指向没有制品的版本」；现在该模式把 catalog 写到 `build/catalog.<version>.json`，仓库不受影响（链校验因此保持 `errors=0`）。
+
+**结论**：发版链路的三段（产制品 → 仓库校验 → 设备安装断言）都已用脚本产出的真实包验证过一次，正式发版只剩「换成发布者私钥」这一个变量。
