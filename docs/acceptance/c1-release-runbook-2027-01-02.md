@@ -81,3 +81,20 @@ git push origin main      # origin 同时推 GitHub 与 AtomGit
 1. **发布者私钥在哪**：当前机器上没有；`build/qa-keys-0517` 是临时 QA 密钥，只能用于离线验证，不能作为正式发布者。
 2. 如果决定继续用 QA 密钥发 beta：catalog 需要新增 `channel: beta` 条目并明确标注「测试签名」，且不能覆盖 0.1.95 的正式条目。
 3. 宿主 `v5.2.0-pre.9` 之后的 90 个提交还没推送，正式发版前必须先能推送（见 A2 阻塞：本机代理未启动）。
+## 附录：脚本化（2027-01-02 新增）
+
+上面的手工步骤已封装成 `tool/release/release_plugin.ps1`：
+
+```powershell
+# 干跑：只校验并算出 catalog 条目，不签名、不改仓库（结果写 build/catalog.dryrun.json）
+pwsh -NoProfile -File tool/release/release_plugin.ps1 -Version 0.5.20 -DryRun
+
+# 正式：用发布者私钥签名 → 更新 catalog → 跑仓库校验
+pwsh -NoProfile -File tool/release/release_plugin.ps1 -Version 0.5.20 -KeyPath <发布者私钥目录>/signing-key.json
+```
+
+脚本只做四件事：`validate` → `pack`+`verify`（正式）→ 改 `catalog.json`（版本 / size / sha256 / 三个路径 / features / updatedAt）→ `validate_repo.py`。**推送与设备验收不自动执行**，需人工确认。
+
+干跑实测（0.5.20）：`digest=30f1205d…`、`catalog plugins validated`、输出 `version=0.5.20 / sha256=30f1205d… / features=20 / updatedAt=2027-01-02`。
+
+注意：PowerShell 5.1 读无 BOM 的 UTF-8 脚本会把中文读成乱码导致解析失败，**必须用 `pwsh` 执行**。
