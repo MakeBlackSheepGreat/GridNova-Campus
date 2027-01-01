@@ -38,8 +38,9 @@ class _FakeStore extends PluginStoreService {
 
   @override
   Future<ResolvedPluginCandidate> downloadAndVerify(
-    PluginCatalogEntry entry,
-  ) async => prepared;
+    PluginCatalogEntry entry, {
+    String? appVersion,
+  }) async => prepared;
 
   @override
   Future<bool> isTrustedPublisher(String keyId) async =>

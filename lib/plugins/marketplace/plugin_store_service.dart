@@ -10,7 +10,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show ValueNotifier;
+import 'package:flutter/foundation.dart' show ValueNotifier, visibleForTesting;
 
 import '../../school/school_profile.dart';
 import '../runtime/external_plugin.dart';
@@ -492,9 +492,11 @@ class PluginStoreService implements InstalledPluginCatalog {
 
   /// 从目录条目声明的镜像依次下载并完整校验；全部失败时抛出最后一个错误。
   Future<ResolvedPluginCandidate> downloadAndVerify(
-    PluginCatalogEntry entry,
-  ) async {
+    PluginCatalogEntry entry, {
+    String? appVersion,
+  }) async {
     await _ensureReady();
+    _ensureAppVersionSupported(entry, appVersion);
     PluginSdkException? last;
     for (final origin in entry.origins) {
       try {
@@ -505,6 +507,19 @@ class PluginStoreService implements InstalledPluginCatalog {
     }
     throw last ??
         const PluginSdkException('PLUGIN_SOURCE_UNAVAILABLE', '目录未提供可用的制品来源');
+  }
+
+  /// `supportedAppVersions` 此前只做格式校验与界面展示，从不参与安装判定，
+  /// 于是「声明不支持当前基础软件版本」的插件照样能装。这里补上真正的门禁。
+  void _ensureAppVersionSupported(PluginCatalogEntry entry, String? appVersion) {
+    final spec = entry.supportedAppVersions.trim();
+    final current = (appVersion ?? '').trim();
+    if (spec.isEmpty || current.isEmpty) return;
+    if (appVersionAllowed(spec, current)) return;
+    throw PluginSdkException(
+      'PLUGIN_APP_VERSION_UNSUPPORTED',
+      '该插件声明适配的基础软件版本为 $spec，当前版本 $current 不在范围内',
+    );
   }
 
   /// 从本地选择的签名 zip 包构造安装候选：完全离线、不信任压缩包外元数据。
@@ -681,4 +696,37 @@ class PluginStoreService implements InstalledPluginCatalog {
     }
     return market.update(candidate, userApproved: true);
   }
+}
+
+/// `supportedAppVersions` 判定：声明可解析成一个或多个 semver 范围（空格/逗号分隔，
+/// 任一命中即算支持）。含无法解析的片段时视为历史自由文本，一律放行。
+@visibleForTesting
+bool appVersionAllowed(String spec, String current) {
+  final trimmedSpec = spec.trim();
+  final trimmedCurrent = current.trim();
+  if (trimmedSpec.isEmpty || trimmedCurrent.isEmpty) return true;
+  final SemVer app;
+  try {
+    app = SemVer.parse(trimmedCurrent);
+  } on Object {
+    return true;
+  }
+  // 先把整串当一个范围解析：复合范围（如 >=5.0.0 <5.3.0）必须整体判定，
+  // 不能按空格拆成两个候选，否则 >=5.0.0 会把 5.3.0 判成支持。
+  try {
+    return SemVerRange.parse(trimmedSpec).allows(app);
+  } on Object {
+    // 解析失败再看是不是逗号分隔的多候选。
+  }
+  final ranges = <SemVerRange>[];
+  for (final part in trimmedSpec.split(',')) {
+    if (part.trim().isEmpty) continue;
+    try {
+      ranges.add(SemVerRange.parse(part.trim()));
+    } on Object {
+      return true;
+    }
+  }
+  if (ranges.isEmpty) return true;
+  return ranges.any((range) => range.allows(app));
 }

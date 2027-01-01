@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../core/app_version.dart';
 import '../plugins/marketplace/marketplace_discovery.dart';
 import '../plugins/marketplace/plugin_marketplace.dart';
 import '../plugins/marketplace/plugin_store_service.dart';
@@ -235,7 +236,11 @@ class _PluginStorePageState extends State<PluginStorePage> {
     if (_busyKey != null) return;
     setState(() => _busyKey = key);
     try {
-      final prepared = await service.downloadAndVerify(entry);
+      // 版本门禁需要当前基础软件版本；读不到时传空串，门禁放行（不阻塞安装）。
+      final prepared = await service.downloadAndVerify(
+        entry,
+        appVersion: AppVersion.version == '—' ? '' : AppVersion.version,
+      );
       await _installPrepared(
         service: service,
         prepared: prepared,
