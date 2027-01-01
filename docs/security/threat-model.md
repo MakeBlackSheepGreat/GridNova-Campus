@@ -42,7 +42,7 @@
 | TM-15 | 插件停用、卸载、更新或迁移破坏加密保险库与用户设置 | 数据丢失、不可用 | 主干持有保险库写事务；插件数据命名空间独立；卸载默认保留数据；旧数据映射与回滚测试；备份先拷贝不搬移；P2/P3/P10 | 仅约束，未迁移业务 |
 | TM-16 | 安全钩子异常、被覆盖或顺序被改导致漏拦 | 管控失效 | 钩子由宿主固定注册，优先级不可由插件/提示词改变；策略版本校验；安全钩子失败默认阻断或安全结束；审计记录决策码和哈希；P7 | 设计完成，实现与故障注入在 P7 |
 | TM-17 | 模型/提供商不可用、限流或费用失控；本地伪造 SSE/tool-call 事件 | 费用、挂起、异常输出 | P6 超时/取消/有限重试/用量与步数预算；Provider 适配器错误分类；假模型服务测试协议；流式输出同样过 H5 | 未开始 |
-| TM-18 | 持久 Cookie/会话密文被插件、日志或跨保险库读取/篡改/重放，或在停用、卸载、撤回授权、登出、过期后仍被恢复为假登录 | 会话劫持、账号接管、假登录 | 宿主专用设备绑定 AES-GCM `plugin_sessions.sbk`，Cookie 不进入插件/页面/trace/日志；按插件 `pluginId#session`、签名发布者、保险库 salt binding、精确源与 Cookie 自身过期时间隔离；会话身份指纹只含插件 id 与发布者（安装来源与版本不参与，来源经 `pluginSourceIdentity` 归一后只用于授权判定与展示）；仅持久化服务端明确过期的 Cookie（session-only 不落盘、不延长有效期），7 天仅作 TTL 上限；恢复仅置待验证态，必须由 `verifyExisting`/`HostBroker.verifySession` 服务端复核成功才 `signedIn`；停用、授权范围变化（权限扩大或撤回）只挂起：清掉运行时 Cookie、保留加密记录并输出 `authBlockReason`，用户重新确认权限或重新启用后沿用原 Cookie 恢复待验证态；卸载、发布者变化、登出、切库、腐败或绑定不符才失败关闭清除 | 已由 `test/plugin_session_persistence_test.dart`（含记录级 TTL、同范围版本更新/回滚、logout 三文件清理）、`test/io_session_network_transport_test.dart`、`test/plugin_action_consent_test.dart`、`test/declarative_flow_v2_resilience_test.dart` 的合成夹具覆盖；真实设备/真实账号未验证 |
+| TM-18 | 持久 Cookie/会话密文被插件、日志或跨保险库读取/篡改/重放，或在停用、卸载、撤回授权、登出、过期后仍被恢复为假登录 | 会话劫持、账号接管、假登录 | 宿主专用设备绑定 AES-GCM `plugin_sessions.sbk`，Cookie 不进入插件/页面/trace/日志；按插件 `pluginId#session`、签名发布者、保险库 salt binding、精确源与 Cookie 自身过期时间隔离；会话身份指纹只含插件 id 与发布者（安装来源与版本不参与，来源经 `pluginSourceIdentity` 归一后只用于授权判定与展示）；Cookie 持久化分两档：服务端明确给 `Expires`/`Max-Age` 的原样保存；登录页签发的会话级 Cookie 只在插件已授权的精确源范围内、经显式开关（`exportPersistentCookies(includeSessionOnly: true)`）保存，到期按宿主 TTL 上限（7 天）截断而不是沿用服务端语义；两者都不延长服务端有效期，恢复后一律先进待验证态；恢复仅置待验证态，必须由 `verifyExisting`/`HostBroker.verifySession` 服务端复核成功才 `signedIn`；停用、授权范围变化（权限扩大或撤回）只挂起：清掉运行时 Cookie、保留加密记录并输出 `authBlockReason`，用户重新确认权限或重新启用后沿用原 Cookie 恢复待验证态；卸载、发布者变化、登出、切库、腐败或绑定不符才失败关闭清除 | 已由 `test/plugin_session_persistence_test.dart`（含记录级 TTL、同范围版本更新/回滚、logout 三文件清理）、`test/io_session_network_transport_test.dart`、`test/plugin_action_consent_test.dart`、`test/declarative_flow_v2_resilience_test.dart` 的合成夹具覆盖；真实设备/真实账号未验证 |
 
 ## 3. 安全不变量与验收要点
 
@@ -52,7 +52,7 @@
 4. 违法内容输入/输出闸门属于宿主固定安全级别。命中时失败关闭，测试断言阻断位置与固定提示，不在仓库保存有害原文。
 5. 发布构建关闭 WebView 远程调试；调试桥只回环并清理；页面与插件没有直接调用原始 CDP 的权限。
 6. 数据迁移与更新保持可回退；所有自动化验收使用合成数据，设备验收记录注明真实数据是否接触。
-7. 跨重启会话只有通过插件身份/发布者/同意授权/保险库绑定/范围/过期本地校验后才可恢复为待验证态，服务端复核成功前不得显示已登录；session-only Cookie 不持久化、服务端有效期不延长。停用与授权范围变化只挂起（保留加密记录、清运行时 Cookie、界面给出原因）；卸载、发布者变化、登出、切换保险库或密文校验失败必须清除会话并引导重验。版本升级、回滚与本地安装包改名都不得使会话失效。
+7. 跨重启会话只有通过插件身份/发布者/同意授权/保险库绑定/范围/过期本地校验后才可恢复为待验证态，服务端复核成功前不得显示已登录；服务端有效期不延长：会话级 Cookie 只在插件已授权精确源内以宿主 TTL 上限（7 天）保存，且恢复后必须先过服务端复核。停用与授权范围变化只挂起（保留加密记录、清运行时 Cookie、界面给出原因）；卸载、发布者变化、登出、切换保险库或密文校验失败必须清除会话并引导重验。版本升级、回滚与本地安装包改名都不得使会话失效。
 
 ## 4. P1 证据、残余风险与待补
 

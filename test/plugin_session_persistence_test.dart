@@ -468,7 +468,7 @@ void main() {
     state3.dispose();
   });
 
-  test('会话/Cookie 过期失败关闭并引导重验；仅会话 Cookie 不落盘', () async {
+  test('会话/Cookie 过期失败关闭并引导重验；无 Cookie 时不写记录', () async {
     final keyStore = InMemoryKeyStore();
     final crypto = CryptoService();
     var now = DateTime.utc(2026, 12, 24, 10);
@@ -550,7 +550,7 @@ void main() {
     expect(
       await _sessionFile(dir).exists(),
       isFalse,
-      reason: '仅会话 Cookie 不持久化',
+      reason: '没有可落盘的 Cookie 时不得写出空记录',
     );
     state3.dispose();
 
@@ -728,6 +728,87 @@ void main() {
       contains(_pluginId),
     );
     state3.dispose();
+  });
+
+  test('相同内容重复触发不重写会话文件，文件修改时间保持不变', () async {
+    final keyStore = InMemoryKeyStore();
+    final crypto = CryptoService();
+    final now = DateTime.utc(2026, 12, 24, 10);
+    final plugin = _plugin();
+    final store = _SessionPluginStore(
+      rootDirectory: _storeRoot(dir),
+      plugin: plugin,
+    );
+    final state = await _startState(
+      directory: dir,
+      keyStore: keyStore,
+      crypto: crypto,
+      store: store,
+      now: () => now,
+    );
+    await _seedConsent(store, plugin);
+    await _seedPersistentCookieAndActivate(state, now);
+    final file = _sessionFile(dir);
+    expect(await file.exists(), isTrue);
+    final firstStamp = (await file.stat()).modified;
+    await Future<void>.delayed(const Duration(milliseconds: 1100));
+    // 同一份 Cookie 再触发两次落盘：内容未变，不应重写。
+    await state.activatePluginSessionPersisted(_pluginId, '13800000000');
+    await state.activatePluginSessionPersisted(_pluginId, '13800000000');
+    expect((await file.stat()).modified, firstStamp);
+    state.dispose();
+  });
+
+  test('会话级 Cookie 的标记随记录往返，恢复时仍按到期时间截断', () async {
+    final keyStore = InMemoryKeyStore();
+    final crypto = CryptoService();
+    final now = DateTime.utc(2026, 12, 24, 10);
+    final vault = Vault(directory: dir, keyStore: keyStore, crypto: crypto);
+    await vault.create();
+    vault.dispose();
+    final store = PluginSessionStore(
+      directory: dir,
+      keyStore: keyStore,
+      crypto: crypto,
+    );
+    final binding = await PluginSessionStore.computeVaultBinding(dir);
+    expect(binding, isNotNull);
+    await store.put(
+      PluginSessionRecord(
+        pluginId: _pluginId,
+        sessionKey: '$_pluginId#session',
+        fingerprint: pluginSessionFingerprint(
+          pluginId: _pluginId,
+          publisherKeyId: _publisher,
+        ),
+        publisherKeyId: _publisher,
+        source: 'local://bundle',
+        vaultBinding: binding!,
+        maskedIdentifier: '138****0000',
+        activatedAt: now,
+        expiresAt: now.add(const Duration(days: 7)),
+        cookies: [
+          PersistedSessionCookie(
+            name: 'SESSION',
+            value: 'opaque',
+            domain: 'school.example',
+            path: '/',
+            hostOnly: true,
+            secure: true,
+            expiresAt: now.add(const Duration(days: 7)),
+            sessionOnly: true,
+          ),
+        ],
+      ),
+    );
+    final reloaded = (await PluginSessionStore(
+      directory: dir,
+      keyStore: keyStore,
+      crypto: crypto,
+    ).load())[_pluginId];
+    expect(reloaded, isNotNull);
+    expect(reloaded!.cookies.single.sessionOnly, isTrue);
+    expect(reloaded.cookies.single.name, 'SESSION');
   });
 
   test('停用插件时保留会话记录并挂起，重新启用后恢复待验证态', () async {

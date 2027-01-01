@@ -140,3 +140,19 @@
 2. **军工信息技术创新实践班依托单位**：`host` 由 `国防科技学院` 改为 `信息与控制工程学院`。列表分组随之从「国防科技学院」移到「信息与控制工程学院（4 个）」。
 
 真机验证：`build/pages/80-innov-list2.png`（分组与计数）、`build/pages/81-jg-detail.png`（小节标题与正文分段）。插件版本 0.5.2。
+
+### 会话持久化与配置落盘（2027-01-01 23:00，插件 0.5.5）
+
+**根因之二（本轮新发现）**：登录页签发的 Cookie 全部是会话级（无 `Expires`/`Max-Age`），而 `exportPersistentCookies` 对无过期时间的 Cookie 一律跳过，导致 `plugin_sessions.sbk` 从不生成——重启、装插件、系统回收进程都会回到「尚未登录」，与插件无关。
+
+修复与验证：
+
+1. `exportPersistentCookies` 新增 `includeSessionOnly`：仅对插件已授权精确源保存会话级 Cookie，到期按宿主 TTL（7 天）截断；记录带 `sessionOnly` 标记，恢复后仍须服务端复核。
+2. 日志确证：登录后 `[session] cn.swust.campus-v2 落盘 9 条 Cookie（其中会话级 9 条）`，`plugin_sessions.sbk` + `.bak` 生成。
+3. 重启应用 → 显示「需重新验证 · 恢复登录」→ 点恢复登录即回到「已登录」（Cookie 有效，服务端复核通过）。
+4. 从商店热装 0.5.5（来源标签与已装版本不同）→ `activeVersion=0.5.5`、`source=local://bundle/cn.swust.campus-v2`、`plugin_sessions.sbk` 保留、`plugin_state/.../state.json` 哈希 `1d3f08cd…` **与升级前完全一致**，点恢复登录回到已登录。
+5. 会话文件写入去重：内容未变时不再重写（同步期间原本每约 1.2 秒重写一次）。
+
+截图：`build/v12.png`（发码）、`build/v14.png`（登录成功 + 会话落盘）、`build/v16.png`（恢复登录）、`build/v19.png`（确认更新 0.5.5）、`build/v21.png`（升级后恢复登录）。
+
+遗留：重启/升级后仍需点一次「恢复登录」才能回到已登录（插件 `preview` 流程未在加载时自动复核会话）。下一步二选一——插件侧在 `preview` 开头按 `sessionRestorePending` 复制一份不可抛错的复核链，或宿主侧给声明式动作加 `autoRunWhen` 声明并由宿主在待复核态自动执行一次只读复核。

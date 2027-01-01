@@ -813,11 +813,18 @@ class IoSessionNetworkTransport implements NetworkTransport {
     _disposeSessionClients();
   }
 
-  /// 仅供宿主持久化层读取；过滤非明确过期 Cookie 和授权源范围外域名。
+  /// 仅供宿主持久化层读取；只导出授权源范围内的 Cookie。
+  ///
+  /// [includeSessionOnly] 为真时把服务端没给过期时间的会话级 Cookie 也导出，
+  /// 到期时间按 [sessionOnlyRetention] 截断——登录页签发的凭据大多是会话级
+  /// Cookie，不导出就等于「每次重启都要重新收一次短信」。导出范围仍受插件
+  /// 已授权精确源限制，恢复后也仍要服务端复核。
   List<PersistedSessionCookie> exportPersistentCookies(
     String sessionKey, {
     required Iterable<String> allowedOrigins,
     DateTime? now,
+    bool includeSessionOnly = false,
+    Duration sessionOnlyRetention = const Duration(days: 7),
   }) {
     if (!_isPersistableSessionKey(sessionKey)) return const [];
     final jar = _jars[sessionKey];
@@ -827,8 +834,16 @@ class IoSessionNetworkTransport implements NetworkTransport {
     final at = now ?? _clock();
     final out = <PersistedSessionCookie>[];
     for (final cookie in jar._cookies.values) {
-      final expiresAt = cookie.expiresAt;
-      if (expiresAt == null || !expiresAt.isAfter(at)) continue;
+      var expiresAt = cookie.expiresAt;
+      var sessionOnly = false;
+      if (expiresAt == null) {
+        if (!includeSessionOnly || sessionOnlyRetention <= Duration.zero) {
+          continue;
+        }
+        expiresAt = at.add(sessionOnlyRetention);
+        sessionOnly = true;
+      }
+      if (!expiresAt.isAfter(at)) continue;
       if (!_cookieMatchesAllowedHost(cookie, hosts)) continue;
       out.add(
         PersistedSessionCookie(
@@ -839,6 +854,7 @@ class IoSessionNetworkTransport implements NetworkTransport {
           hostOnly: cookie.hostOnly,
           secure: cookie.secure,
           expiresAt: expiresAt,
+          sessionOnly: sessionOnly,
         ),
       );
     }

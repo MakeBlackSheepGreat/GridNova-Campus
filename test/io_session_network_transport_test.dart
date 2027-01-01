@@ -338,4 +338,54 @@ void main() {
       isFalse,
     );
   });
+
+  test('includeSessionOnly 导出登录页签发的会话级 Cookie，并按 TTL 截断', () async {
+    final sessionKey = 'org.demo.session#session';
+    final base = 'http://127.0.0.1:${server.port}/';
+    final loopback = IoSessionNetworkTransport(allowInsecureLoopback: true);
+    addTearDown(loopback.close);
+    final response = await loopback.send(
+      TransportRequest(
+        method: 'GET',
+        url: Uri.parse('${base}cookies'),
+        jsonBody: null,
+        sessionKey: sessionKey,
+      ),
+    );
+    expect(response.status, 200);
+    final now = DateTime.now();
+    const origins = ['https://127.0.0.1'];
+    // 默认口径：只导出服务端明确过期的项。
+    expect(
+      loopback.exportPersistentCookies(
+        sessionKey,
+        allowedOrigins: origins,
+        now: now,
+      ).map((cookie) => cookie.name),
+      ['keep'],
+    );
+    // 登录页发的多是会话级 Cookie：显式要求时一并导出，并按保留期截断。
+    final withSession = loopback.exportPersistentCookies(
+      sessionKey,
+      allowedOrigins: origins,
+      now: now,
+      includeSessionOnly: true,
+      sessionOnlyRetention: const Duration(days: 7),
+    );
+    expect(
+      withSession.map((cookie) => cookie.name).toList()..sort(),
+      ['keep', 'sid'],
+    );
+    final sid = withSession.firstWhere((cookie) => cookie.name == 'sid');
+    expect(sid.sessionOnly, isTrue);
+    expect(
+      sid.expiresAt.difference(now).inDays,
+      inInclusiveRange(6, 7),
+      reason: '会话级 Cookie 的到期按宿主保留期截断',
+    );
+    expect(
+      withSession.firstWhere((cookie) => cookie.name == 'keep').sessionOnly,
+      isFalse,
+    );
+  });
 }

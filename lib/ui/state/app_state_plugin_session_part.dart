@@ -1042,11 +1042,22 @@ Map<String, Object?> _perSourceLastSuccessTexts() {
             '$pluginId#session',
             allowedOrigins: binding.allowedOrigins,
             now: now,
+            // 登录页发的多为会话级 Cookie：不导出的话重启与每次插件升级都
+            // 要重新收短信。导出范围仍限于该插件已授权的精确源，到期按宿主
+            // TTL 截断，恢复后仍要服务端复核。
+            includeSessionOnly: true,
+            sessionOnlyRetention: pluginSessionMaxTtl,
           );
     if (cookies.isEmpty) {
+      // 没有可落盘的凭据：保持运行时会话可用，清掉磁盘记录以免恢复出假登录。
+      debugPrint('[session] $pluginId 无可持久化 Cookie，跳过落盘');
       await _removePersistedSession(pluginId);
       return;
     }
+    debugPrint(
+      '[session] $pluginId 落盘 ${cookies.length} 条 Cookie'
+      '（其中会话级 ${cookies.where((c) => c.sessionOnly).length} 条）',
+    );
     final record = PluginSessionRecord(
       pluginId: pluginId,
       sessionKey: '$pluginId#session',
@@ -1060,11 +1071,51 @@ Map<String, Object?> _perSourceLastSuccessTexts() {
       expiresAt: entry.expiresAt,
       cookies: cookies,
     );
+    // 内容没变就不重写：一次同步会连续触发多次 Cookie 变更回调，每次都整份
+    // 重新加密落盘既是无谓开销，也白白多消耗闪存寿命。
+    if (await _isPersistedRecordUnchanged(store, record)) return;
     try {
       await store.put(record);
     } catch (_) {
       _clearRuntimeSession(pluginId);
       await _removePersistedSession(pluginId);
+    }
+  }
+
+  Future<bool> _isPersistedRecordUnchanged(
+    PluginSessionStore store,
+    PluginSessionRecord record,
+  ) async {
+    try {
+      final existing = (await store.load())[record.pluginId];
+      if (existing == null) return false;
+      if (existing.fingerprint != record.fingerprint ||
+          existing.publisherKeyId != record.publisherKeyId ||
+          existing.source != record.source ||
+          existing.vaultBinding != record.vaultBinding ||
+          existing.maskedIdentifier != record.maskedIdentifier ||
+          existing.activatedAt != record.activatedAt ||
+          existing.expiresAt != record.expiresAt ||
+          existing.cookies.length != record.cookies.length) {
+        return false;
+      }
+      for (var i = 0; i < record.cookies.length; i++) {
+        final a = existing.cookies[i];
+        final b = record.cookies[i];
+        if (a.name != b.name ||
+            a.value != b.value ||
+            a.domain != b.domain ||
+            a.path != b.path ||
+            a.hostOnly != b.hostOnly ||
+            a.secure != b.secure ||
+            a.sessionOnly != b.sessionOnly ||
+            !a.expiresAt.isAtSameMomentAs(b.expiresAt)) {
+          return false;
+        }
+      }
+      return true;
+    } catch (_) {
+      return false;
     }
   }
 

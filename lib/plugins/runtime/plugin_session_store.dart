@@ -47,6 +47,7 @@ class PersistedSessionCookie {
     required this.hostOnly,
     required this.secure,
     required this.expiresAt,
+    this.sessionOnly = false,
   });
 
   final String name;
@@ -57,6 +58,13 @@ class PersistedSessionCookie {
   final bool secure;
   final DateTime expiresAt;
 
+  /// 服务端没有给过期时间的会话级 Cookie。
+  ///
+  /// 这类 Cookie 原本不落盘（浏览器语义下关掉进程就没了）；为了让登录态能在
+  /// 重启与插件升级后延续，宿主只在插件已授权的精确源范围内、以不超过
+  /// [PluginSessionStore] 的 TTL 上限保存，并在恢复后仍要求服务端复核。
+  final bool sessionOnly;
+
   Map<String, Object?> toJson() => {
     'name': name,
     'value': value,
@@ -65,6 +73,7 @@ class PersistedSessionCookie {
     'hostOnly': hostOnly,
     'secure': secure,
     'expiresAt': expiresAt.toUtc().toIso8601String(),
+    if (sessionOnly) 'sessionOnly': true,
   };
 
   static PersistedSessionCookie fromJson(Object? raw) {
@@ -110,6 +119,8 @@ class PersistedSessionCookie {
       hostOnly: hostOnly,
       secure: secure,
       expiresAt: expiresAt,
+      // 旧文件没有该字段：按「服务端明确过期」处理，行为与升级前一致。
+      sessionOnly: raw['sessionOnly'] == true,
     );
   }
 }
