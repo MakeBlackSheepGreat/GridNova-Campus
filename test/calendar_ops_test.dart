@@ -25,7 +25,7 @@ const _holidays = [
 ];
 
 void main() {
-  test('computeSemesterOverview 合并同步与内置学期并标注当前/未同步', () {
+  test('computeSemesterOverview 合并同步与内置学期并标注当前/内置校历', () {
     final overview = computeSemesterOverview(
       semesters: const [
         {
@@ -50,9 +50,9 @@ void main() {
     final newest = list[0];
     expect(newest['synced'], isFalse);
     expect(newest['name'], '2027-2028学年第一学期');
-    expect(newest['subtitle'], '未同步 · 8/30 开学 · 共 20 周 · 1/16 结束');
+    expect(newest['subtitle'], '内置校历 · 8/30 开学 · 共 20 周 · 1/16 结束');
     final second = list[1];
-    expect(second['subtitle'], '未同步 · 2/22 开学 · 共 20 周 · 7/11 结束');
+    expect(second['subtitle'], '内置校历 · 2/22 开学 · 共 20 周 · 7/11 结束');
     final active = list[2];
     expect(active['synced'], isTrue);
     expect(active['tagText'], '当前');

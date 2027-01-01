@@ -385,7 +385,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('默认顺序'), findsOneWidget);
     expect(find.text('按学分'), findsOneWidget);
-    expect(find.byIcon(Icons.check_rounded), findsNothing);
+    // 默认顺序这一档现在也带勾选，用户能看出当前排序。
+expect(find.byIcon(Icons.check_rounded), findsOneWidget);
 
     await tester.tap(find.text('按学分').last);
     await tester.pumpAndSettle();

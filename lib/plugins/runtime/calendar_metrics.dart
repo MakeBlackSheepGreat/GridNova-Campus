@@ -62,7 +62,9 @@ Map<String, Object> computeSemesterOverview({
       'isNow': isNow,
       'tagText': isActive ? '当前' : (isNow ? '进行中' : ''),
       'subtitle':
-          '${synced ? '' : '未同步 · '}${_short(startDay)} 开学 · '
+          // 「未同步」会让人以为日期不可信，但这里日期来自内置校历、是确定的；
+        // 差别只在有没有跟教务对过，所以写清来源。
+        '${synced ? '' : '内置校历 · '}${_short(startDay)} 开学 · '
           '共 $weeks 周 · ${_short(end)} 结束',
       'startMonth': _monthKey(startDay),
     });

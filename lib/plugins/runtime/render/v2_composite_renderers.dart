@@ -807,10 +807,21 @@ Widget buildV2CollectionSortMenu(V2RenderEnv env, V2CollectionSpec node) {
       PopupMenuItem<int>(
         value: -1,
         height: node.sortItemHeight ?? kMinInteractiveDimension,
-        child: Text(
-          node.sortDefaultLabel,
-          style: node.sortShowCheck ? const TextStyle(fontSize: 13) : null,
-        ),
+        // 默认顺序也要有勾选态，否则用户看不出当前是哪一档排序。
+        child: node.sortShowCheck
+            ? Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      node.sortDefaultLabel,
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                  ),
+                  if (sortIndex < 0)
+                    Icon(Icons.check_rounded, size: 15, color: accentColor),
+                ],
+              )
+            : Text(node.sortDefaultLabel),
       ),
       for (var i = 0; i < node.sorts.length; i++)
         PopupMenuItem<int>(
