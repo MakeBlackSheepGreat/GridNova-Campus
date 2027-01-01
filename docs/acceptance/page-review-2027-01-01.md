@@ -120,3 +120,16 @@
 
 另外本轮补截了一个此前未覆盖的页面：**AI 助手配置**（`build/pages/69-notif-all.png` 实为误入后留存），含「当前模式：格子 AI 联网模型」隐私说明、模型与接口（API 配置 · OpenAI 兼容 · gpt-4o-mini）、任务与权限两组开关。
 注意：此处显示的后端是 `OpenAI 兼容 · gpt-4o-mini`，而对话页显示当前模型 `DeepSeek V4.1 Flash`——两处口径不一致，需确认哪一个是真实生效的配置。
+
+### AI 配置口径修正（已修）
+
+`_apiConfigSummary()` 现在返回 `Agent 工作台 · <displayLabel>`，配置页显示「Agent 工作台 · OpenAI 兼容 · gpt-4o-mini」。
+根因确认：对话页固定走 `AgentProvider.deepseek` + `deepseekChatModels`（`ai_chat_page.dart:761-773`），与工作台的 BYOK 配置是两套后端；不标范围时两处各显示一个模型名。
+真机截图 `build/pages/72-ai-scope.png`；`agent_provider_profiles_test` 一条断言改为包含匹配。
+
+### 创新班段落切分：定位到数据而非渲染
+
+班级正文来自插件 `flows.json` 里的常量 `paragraphs: [{title, text}]`（不是运行时切分）。
+扫描 25 个班的数据，只有 1 处「无标题、短于 24 字、不以句末标点结尾」的孤立段落：
+`“数智文艺创作人才”创新实践班`（紧跟其后是周冰的简介）。巡检时看到的「“物联网应用技术”」单独成段属同类形态。
+这些是**数据写法**问题：班级名单独占一段。修法有两条——合并进下一段，或直接删（页面标题已有班名）。合并后会出现「…创新实践班周冰，现为…」这样无分隔的拼接，删掉则丢失简称信息，两种都要改数据口径，故本轮不改，留待确认。
