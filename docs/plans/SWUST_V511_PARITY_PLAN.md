@@ -322,3 +322,19 @@ A、C、S 三模块的条目多数是流程结构、字段映射与协议行为�
 | 全量测试 | `flutter test --no-pub` **1725/1725 通过**；`flutter analyze` 无问题 |
 | 实跑链路 | 真机短信登录成功、jwxt/实验教务同步成功、验证码链路由 `test/captcha_semantics_test.dart` 两例锁定 |
 
+
+## 29. 审计推翻与修复记录（2027-01-01 傍晚）
+
+三个独立子代理按代码逐块审计后，推翻了第 27/28 节的部分结论，据此修复：
+
+| 项 | 审计结论 | 本轮修复 |
+| --- | --- | --- |
+| 培养方案页 | 页面开关 `planPdfHasAny` 只由旧保险库 `pdfPlan` 投影，声明式导入从不写它，新装用户整页空态 | 宿主 `plugin_data_snapshot.dart` 改为**优先取当前仓库 `planCourses`**（旧保险库仅兜底），并补 `planCourseRowsFromRepository`/`planDegreeRowsFromRepository` 与 3 条回归测试 |
+| 手册入口 | 「手动更新培养方案」藏在 `varEquals: true` 分支，空态点不到 | 插件 0.4.5 在空态分支加「从教务拉取培养方案」按钮 |
+| 课表空结果 | `t95RequireTimetable` 用 `onFail: continue`，随后无条件写 `state=success` | 0.4.5 改为硬断言，空课表不再静默写成功 |
+| 考试轻量 | 垃圾页/登录失效被当成「0 场考试」写成功 | 0.4.5 增加响应形状断言（响应须含 `items`） |
+
+**仍未处理**（下一批）：实验教务 4 学年全盖当前学期、老教务课表缺失、`recoverSessionCaptcha`/`gpaTrial`/`gradeScope`/`detectJwglxtSite` 未接线或死流程、`supportedAppVersions` 不生效、`ai.tool` 对有权限插件一律排除、`session_renew_captcha` 空承诺。
+
+**结论**：第 27/28 节的「352/352 已具备」是**文档口径**，已被本节的审计推翻；真实功能缺口以本节为准。
+

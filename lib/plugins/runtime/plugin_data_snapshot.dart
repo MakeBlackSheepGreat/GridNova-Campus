@@ -6,6 +6,8 @@ import '../../data/models.dart';
 import '../../school/school_profile.dart';
 import '../../ui/state/app_state.dart';
 import 'grade_metrics.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import 'row_metrics.dart';
 
 /// [pluginId] 用于把快照绑定到该插件自己贡献的学校档案；缺省时只在安装里
@@ -37,8 +39,15 @@ Map<String, Object?> buildPluginDataSnapshot(
       if ((requirement.requiredCredit ?? 0) > 0) requirement,
   ];
   final stats = state.cumulativeStats;
-  final planDegreeCourses = planDegreeCoursesFrom(legacy);
-  final planCourseRows = planCourseRowsFrom(legacy);
+  // 培养方案行优先取【当前仓库】的 planCourses：声明式导入只产出 planCourses，
+  // 从不写旧保险库的 pdfPlan；旧实现只读 legacy，导致新装/重装用户培养方案页
+  // 永远空态（审计发现的真实缺口）。旧保险库仅在当前数据为空时兜底。
+  final planCourseRows = planCourses.isNotEmpty
+      ? planCourseRowsFromRepository(planCourses)
+      : planCourseRowsFrom(legacy);
+  final planDegreeCourses = planCourseRows.isNotEmpty
+      ? planDegreeRowsFromRepository(planCourses)
+      : planDegreeCoursesFrom(legacy);
   final plan = legacy.plan;
   final gradeRows = [for (final g in grades) _grade(g)];
   final schoolProfile = _resolveSchoolProfile(
@@ -197,6 +206,52 @@ List<Map<String, Object?>> planCourseRowsFrom(LegacyVaultView legacy) {
       'isDegree': course.isDegree == true,
     });
     if (rows.length >= _maxPlanCourseRows) break;
+  }
+  return rows;
+}
+
+/// 学位课判定：教务三表不直接给 isDegree，按课程性质/类别里的「学位」关键字归类。
+bool _isDegreePlanCourse(PlanCourse course) {
+  final type = course.courseType ?? '';
+  final category = course.category ?? '';
+  return type.contains('学位') || category.contains('学位');
+}
+
+@visibleForTesting
+List<Map<String, Object?>> planCourseRowsFromRepository(
+  List<PlanCourse> courses,
+) {
+  final rows = <Map<String, Object?>>[];
+  for (final course in courses) {
+    final name = course.courseName.trim();
+    if (name.isEmpty) continue;
+    rows.add({
+      'courseCode': (course.courseCode ?? '').trim(),
+      'courseName': name,
+      'credit': course.credit ?? course.planCredit ?? 0,
+      'semester': course.semesterName ?? course.suggestedSemester ?? '',
+      'hours': '',
+      'isDegree': _isDegreePlanCourse(course),
+    });
+    if (rows.length >= _maxPlanCourseRows) break;
+  }
+  return rows;
+}
+
+@visibleForTesting
+List<Map<String, Object?>> planDegreeRowsFromRepository(
+  List<PlanCourse> courses,
+) {
+  final seen = <String>{};
+  final rows = <Map<String, Object?>>[];
+  for (final course in courses) {
+    if (!_isDegreePlanCourse(course)) continue;
+    final name = course.courseName.trim();
+    if (name.isEmpty) continue;
+    final code = (course.courseCode ?? '').trim();
+    if (!seen.add('$code\u0000$name')) continue;
+    rows.add({'courseCode': code, 'courseName': name});
+    if (rows.length >= _maxPlanDegreeCourses) break;
   }
   return rows;
 }
