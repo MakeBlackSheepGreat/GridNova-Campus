@@ -24,7 +24,7 @@ void main() {
 
   test('views 声明的 action 全部指向存在的流程', () {
     if (skip) return;
-    final defined = (flows!['flows']! as Map).keys.cast<String>().toSet();
+    final defined = (flows['flows']! as Map).keys.cast<String>().toSet();
     final missing = <String>[];
     void walk(Object? node) {
       if (node is Map) {
@@ -51,7 +51,7 @@ void main() {
   test('解析表格的流程在解析前有会话守卫', () {
     if (skip) return;
     final offenders = <String>[];
-    for (final entry in (flows!['flows']! as Map).entries) {
+    for (final entry in (flows['flows']! as Map).entries) {
       final steps = (entry.value as Map)['steps'] as List;
       final parseIndex = steps.indexWhere((s) {
         final op = (s as Map)['op'];
@@ -73,7 +73,7 @@ void main() {
 
   test('实验教务全量给行打学期标签并按当前学期过滤', () {
     if (skip) return;
-    final steps = ((flows!['flows']! as Map)['syncAexpFull'] as Map)['steps'] as List;
+    final steps = ((flows['flows']! as Map)['syncAexpFull'] as Map)['steps'] as List;
     final repeat = steps.firstWhere((s) => (s as Map)['id'] == 's23FetchYears') as Map;
     final inner = (repeat['steps'] as List).cast<Map>();
     expect(
