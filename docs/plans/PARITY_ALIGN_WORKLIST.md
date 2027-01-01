@@ -51,3 +51,6 @@
 - **A-39 核验中**：0.4.1 flows.json 里 exp/stuIndex.jsp（aexpHome）与 studentPortal（matrix）以字面量存在；sso/zfiotlogin 与 swust/ 未按原样命中，需按 URL 编码形态（%2F、%2Fsso%2F）再核，未定案。
 - S-47 已改判（TransportResponse 等价承载 HttpResult 字段），矩阵 336/13/3。
 
+
+- **A-17 进展（2026-01-01 15:45）**：0.4.3 已把三张源卡的 statusDetail 节点统一 maxLines: 2（10 处），装机 ctiveVersion=0.4.3；仍缺「上次成功 N 分钟前」独立行——views 里现在只有全局 lastSuccessfulSyncText，没有按源的 lastSync 变量，需宿主在页面数据里补一个按源字段后才能加行，故 A-17 暂保持「部分」。
+
