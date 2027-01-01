@@ -1,0 +1,83 @@
+# C1 正式发版 runbook（2027-01-02，目标插件 0.5.20）
+
+> 现状：`catalog.json` 只挂 `0.1.95`（2026-12-28，发布者 `ed25519:c152c23e418c28d8`），而链头已是 **0.5.20**（digest `30f1205d…`）。当前设备装的是用临时 QA 密钥 `ed25519:e6882200094bdc3a` 签的离线包。
+> 正式发版只差「发布者私钥」这一步；下面是拿到私钥后可直接执行的流程。**私钥不得入库**。
+
+## 0. 前置检查
+
+```powershell
+cd third_party/swust_plugins_repo
+git status --short          # 期望：只有已知的未跟踪旧版本目录
+git log --oneline -1        # 期望：含 0.5.20 的提交
+```
+
+## 1. 校验制品（不签名，先确认内容合法）
+
+```powershell
+# 仓库根目录执行
+dart run tool/plugin_sdk.dart validate third_party/swust_plugins_repo/plugins-v2/cn.swust.campus-v2/0.5.20
+# 期望：VALID plugin=cn.swust.campus-v2 version=0.5.20 digest=30f1205dace36c07e3d43b0602801b5b3da935ff95355b1f21faf49e4050a38c
+```
+
+## 2. 用发布者私钥签名
+
+```powershell
+dart run tool/plugin_sdk.dart pack `
+  third_party/swust_plugins_repo/plugins-v2/cn.swust.campus-v2/0.5.20 `
+  --key RELEASE_KEY_PATH/signing-key.json `
+  --out third_party/swust_plugins_repo/plugins-v2/cn.swust.campus-v2/0.5.20/plugin.gnplugin `
+  --signature third_party/swust_plugins_repo/plugins-v2/cn.swust.campus-v2/0.5.20/plugin.sig.json
+dart run tool/plugin_sdk.dart verify `
+  third_party/swust_plugins_repo/plugins-v2/cn.swust.campus-v2/0.5.20/plugin.gnplugin `
+  --signature third_party/swust_plugins_repo/plugins-v2/cn.swust.campus-v2/0.5.20/plugin.sig.json `
+  --publisher third_party/swust_plugins_repo/plugins-v2/cn.swust.campus-v2/0.5.20/publisher.json
+# 期望：VERIFIED，且 publisher.json 的 keyId 仍是 ed25519:c152c23e418c28d8（否则老用户会变成「首次信任新发布者」）
+```
+
+## 3. 更新 catalog.json
+
+需要改的字段（其余保持不动）：
+
+| 字段 | 改成 |
+| --- | --- |
+| `updatedAt` | `2027-01-02` |
+| `plugins[0].version` | `0.5.20` |
+| `plugins[0].sizeBytes` | 新 `plugin.gnplugin` 的实际字节数 |
+| `plugins[0].sha256` | `plugin.sig.json` 里的 `artifactDigest`（同 SDK digest） |
+| `plugins[0].paths.artifact` / `signature` / `publisher` / `readme` | 指向 `0.5.20/` |
+| `plugins[0].features` | 与 `0.5.20/manifest.json` 的 `features` 保持一致（≤20 条、每条 ≤80 字） |
+
+## 4. 本地校验仓库
+
+```powershell
+cd third_party/swust_plugins_repo
+python tools/validate_repo.py        # 期望：OK catalog plugins=N validated
+python tools/validate_v2_chain.py --allow-regression   # 期望：errors=0
+```
+
+## 5. 发布（双平台）
+
+```powershell
+cd third_party/swust_plugins_repo
+git add plugins-v2/cn.swust.campus-v2/0.5.20 catalog.json
+git commit -m 'release(v2): 0.5.20 学分页分组展开、路由子页 onLoad、校历按月持久化'
+git push origin main      # origin 同时推 GitHub 与 AtomGit
+```
+
+## 6. 设备验证（真机 `320244685900`）
+
+1. 设置 → 插件管理 → 卸载当前 0.5.20（**保留数据**）
+2. 设置 → 插件商店 → 添加发现仓库（粘贴插件仓库 GitHub 链接）→ 安装 0.5.20
+3. 断言：`registry.json` 的 `activeVersion=0.5.20` 且 `source` 为仓库而非 `local://bundle`；`plugin_sessions.sbk` 与会话绑定仍有效（同发布者时不应掉登录）
+4. 断言：学分页分组默认展开、校历点学期卡跳月且冷启动保持
+
+## 7. 回滚
+
+- 插件侧：`catalog.json` 回退到上一版条目并 push；市场端会给出「可回滚到上一版本」入口。
+- 设备侧：插件管理 → 回滚（`previousVersion` 仍在）。
+
+## 8. 仍未决的问题
+
+1. **发布者私钥在哪**：当前机器上没有；`build/qa-keys-0517` 是临时 QA 密钥，只能用于离线验证，不能作为正式发布者。
+2. 如果决定继续用 QA 密钥发 beta：catalog 需要新增 `channel: beta` 条目并明确标注「测试签名」，且不能覆盖 0.1.95 的正式条目。
+3. 宿主 `v5.2.0-pre.9` 之后的 90 个提交还没推送，正式发版前必须先能推送（见 A2 阻塞：本机代理未启动）。
