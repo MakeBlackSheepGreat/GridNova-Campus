@@ -275,7 +275,7 @@ Widget renderV2Link(
         child: Row(
           children: [
             Icon(env.iconData(node.icon), size: 18, color: accent),
-            const SizedBox(width: 11),
+            const SizedBox(width: kIconTextGap),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -393,7 +393,7 @@ Widget renderV2SwitchRow(
           alignment: Alignment.center,
           child: Icon(env.iconData(iconName), size: 18, color: iconColor),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: kIconTextGap),
       ],
       Expanded(
         child: Column(
@@ -477,7 +477,7 @@ Widget renderV2ActionRow(
         child: Row(
           children: [
             Icon(env.iconData(node.icon), size: 19, color: iconColor),
-            const SizedBox(width: 13),
+            const SizedBox(width: kIconTextGap),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -721,7 +721,7 @@ Widget renderV2Select(
           // 未选中项留同宽透明位，避免勾选出现时整列文案左右跳。
           color: picked ? scheme.primary : Colors.transparent,
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: kIconTextGapTight),
         Flexible(
           child: Text(
             label,

@@ -692,7 +692,7 @@ class _CurrentThemeRow extends StatelessWidget {
             alignment: Alignment.center,
             child: Icon(Icons.palette_outlined, size: 23, color: s.primary),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: kIconTextGap),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

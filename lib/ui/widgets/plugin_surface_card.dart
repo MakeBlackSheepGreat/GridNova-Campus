@@ -111,7 +111,7 @@ class PluginNoticeCard extends StatelessWidget {
           size: 20,
           color: fill == null ? scheme.onSurfaceVariant : foreground,
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: kIconTextGap),
         Expanded(
           child: DefaultTextStyle.merge(
             style: TextStyle(color: foreground),

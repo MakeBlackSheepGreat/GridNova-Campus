@@ -2155,7 +2155,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(Icons.verified_user_outlined, size: 18, color: scheme.primary),
-            const SizedBox(width: 10),
+            const SizedBox(width: kIconTextGap),
             const Expanded(
               child: Text(
                 '统一身份认证：在应用内登录一次，插件即可直接读取教务数据',
@@ -2323,7 +2323,7 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
                   child: Row(
                     children: [
                       const Icon(Icons.info_outline_rounded, size: 18),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: kIconTextGap),
                       Expanded(
                         child: Text(_authBlockReason == 'permissionChanged'
                             ? '插件更新后的权限范围有变化，需重新确认权限；确认后原登录状态可继续使用。'
@@ -2760,7 +2760,7 @@ class PluginSyncDetailsSheet extends StatelessWidget {
             size: 18,
             color: theme.colorScheme.tertiary,
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: kIconTextGap),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

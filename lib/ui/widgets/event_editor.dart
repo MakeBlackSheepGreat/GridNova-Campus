@@ -449,7 +449,7 @@ class _Row extends StatelessWidget {
           children: [
             Icon(icon, size: 16, color: AppTheme.textSecondary),
             if (label.isNotEmpty) ...[
-              const SizedBox(width: 7),
+              const SizedBox(width: kIconTextGap),
               Text(
                 label,
                 style: AppTheme.caption.copyWith(

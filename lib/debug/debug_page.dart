@@ -14,6 +14,7 @@ import '../ui/ai_command.dart';
 import '../ui/state/app_state.dart';
 import '../ui/theme.dart';
 import 'debug_recorder.dart';
+import '../ui/widgets/theme_page_kit.dart';
 
 part 'debug_widgets.dart';
 
@@ -96,7 +97,7 @@ class _AiParseProbeState extends State<_AiParseProbe> {
                 size: 16,
                 color: AppTheme.textSecondary,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: kIconTextGap),
               Text(
                 'AI 解析自测',
                 style: AppTheme.body.copyWith(
@@ -426,7 +427,7 @@ class _DebugPageState extends State<DebugPage> {
                   size: 16,
                   color: AppTheme.warning,
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: kIconTextGap),
                 Expanded(
                   child: Text(
                     '这是调试版（cn.gridnova.campus.debug）。抓取快照与会话会以明文写入下方目录，'
@@ -455,7 +456,7 @@ class _DebugPageState extends State<DebugPage> {
                       size: 15,
                       color: AppTheme.textSecondary,
                     ),
-                    const SizedBox(width: 9),
+                    const SizedBox(width: kIconTextGap),
                     Expanded(
                       child: Text(
                         dir,

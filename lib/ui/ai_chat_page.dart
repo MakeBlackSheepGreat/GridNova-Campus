@@ -1432,7 +1432,7 @@ class _AiChatPageState extends State<AiChatPage> {
                             size: 15,
                             color: scheme.onSurfaceVariant,
                           ),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: kIconTextGapTight),
                           Text(
                             message.pending && message.text.isEmpty
                                 ? '正在深度思考…'
@@ -1529,7 +1529,7 @@ class _AiChatPageState extends State<AiChatPage> {
                             size: 14,
                             color: scheme.onSurfaceVariant,
                           ),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: kIconTextGapTight),
                           Expanded(
                             child: Text(
                               '已调用校园工具：${message.toolsUsed.join('、')}',
@@ -1769,7 +1769,7 @@ class _AiChatPageState extends State<AiChatPage> {
                 size: 18,
                 color: scheme.onPrimaryContainer,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: kIconTextGap),
               Expanded(
                 child: Text(
                   '尚未配置 DeepSeek API Key 或登录官方账号 · 点此配置',
@@ -2042,7 +2042,7 @@ class _ToneChip extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Icon(icon, size: 18, color: foreground),
-                const SizedBox(width: 6),
+                const SizedBox(width: kIconTextGapTight),
                 Text(
                   label,
                   style: TextStyle(
@@ -2355,7 +2355,7 @@ class _SuggestionChip extends StatelessWidget {
                   size: 18,
                   color: scheme.onSurfaceVariant,
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: kIconTextGap),
                 Expanded(
                   child: Text(
                     label,

@@ -25,7 +25,7 @@ class V2ManagedSectionHeader extends StatelessWidget {
       child: Row(
         children: [
           Icon(v2IconData(icon), size: 14, color: muted),
-          const SizedBox(width: 6),
+          const SizedBox(width: kIconTextGapTight),
           Text(
             title,
             style: TextStyle(
@@ -250,7 +250,7 @@ Widget renderV2Sheet(
               size: 19,
               color: scheme.onSurfaceVariant,
             ),
-            const SizedBox(width: 13),
+            const SizedBox(width: kIconTextGap),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

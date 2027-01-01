@@ -116,7 +116,7 @@ class CourseDetailSheet extends StatelessWidget {
                     color: colors.text,
                   ),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: kIconTextGap),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -168,7 +168,7 @@ class CourseDetailSheet extends StatelessWidget {
                                 size: 13,
                                 color: colors.text,
                               ),
-                              const SizedBox(width: 7),
+                              const SizedBox(width: kIconTextGap),
                               Expanded(
                                 child: Text(
                                   topic,

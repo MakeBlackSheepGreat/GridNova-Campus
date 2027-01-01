@@ -393,7 +393,7 @@ class _Point extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 13),
+          const SizedBox(width: kIconTextGap),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -443,7 +443,7 @@ class _ErrorBox extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Icon(Icons.error_outline_rounded, size: 16, color: AppTheme.danger),
-          const SizedBox(width: 10),
+          const SizedBox(width: kIconTextGap),
           Expanded(
             child: Text(
               message,

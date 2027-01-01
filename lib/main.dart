@@ -20,6 +20,7 @@ import 'update/update_runtime.dart';
 import 'update/update_controller.dart';
 import 'update/update_models.dart';
 import 'ui/update_page.dart';
+import 'ui/widgets/theme_page_kit.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -204,7 +205,7 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
         title: Row(
           children: [
             Icon(Icons.new_releases_rounded, color: AppTheme.accent, size: 22),
-            const SizedBox(width: 10),
+            const SizedBox(width: kIconTextGap),
             Expanded(
               child: Text(
                 '发现新版本 v${prompt.release.version}',

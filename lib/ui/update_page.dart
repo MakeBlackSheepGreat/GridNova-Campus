@@ -230,7 +230,7 @@ class _UpdateBody extends StatelessWidget {
                         color: AppTheme.accent,
                         size: 20,
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: kIconTextGap),
                       Expanded(
                         child: Text(
                           '正在下载更新${percent == null ? '' : ' · $percent'}',

@@ -437,7 +437,7 @@ class _SemesterPicker extends StatelessWidget {
                   size: 14,
                   color: AppTheme.textTertiary,
                 ),
-                const SizedBox(width: 9),
+                const SizedBox(width: kIconTextGap),
                 Text(
                   '导入 / 导出课表…',
                   style: AppTheme.body.copyWith(fontSize: 12.5),

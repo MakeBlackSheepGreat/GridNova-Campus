@@ -451,7 +451,7 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
                       size: 18,
                       color: AppTheme.danger,
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: kIconTextGapTight),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,

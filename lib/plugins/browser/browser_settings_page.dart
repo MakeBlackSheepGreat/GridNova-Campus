@@ -66,7 +66,7 @@ class BrowserSettingsPage extends StatelessWidget {
               Row(
                 children: [
                   Icon(Icons.public_rounded, size: 20, color: AppTheme.accent),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: kIconTextGap),
                   Expanded(
                     child: Text(
                       '当前默认：${mode == 'external' ? '外部浏览器' : '内置浏览器'}',

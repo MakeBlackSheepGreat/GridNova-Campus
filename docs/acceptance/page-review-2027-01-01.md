@@ -247,3 +247,15 @@
 **真机对比**：`build/z_badge.png`（修复前，字明显偏下）→ `build/z_badge_u2.png`（修复后居中）；分段 `build/z_seg_u2.png`；整页 `build/v_final1.png`（成绩段）、`build/v_final2.png`（评价段，徽标与标签均居中）。
 
 **测试**：`analyze` 干净、`flutter test` 1774/1774 全绿（纯样式改动，无行为变化）。
+
+### 图标间距收敛 + 学分页空态引导 + 老教务不做（2027-01-02 04:30，插件 0.5.16）
+
+**图标与文字间距**：`lib/` 里图标与标签之间手写 `SizedBox(width: 4/6/7/8/9/10/11/12/13/14)` 共 **48 处**（十种取值），同一列相邻两行差 2px。新增 `kIconTextGap = 8` / `kIconTextGapTight = 6`（`ui/widgets/theme_page_kit.dart`），48 处全部替换；新增 `test/icon_text_gap_constant_test.dart` 静态断言，禁止再出现数字字面量。
+
+**学分页空态**：`credit` 页课程列表 `creditCourses71` 由 **`planCourses`** 经 `map_records` 生成，`planCourses` 只有培养方案流程会写。插件 0.5.16 在 `refreshCredit` 增加 `creditCourseCount`（`count_list` + `emit`），并在学分页插入引导块：`creditCourseCount == 0` 时提示「培养方案课程尚未同步：去学业 → 教务数据查询 → 读取学业情况课程表」。
+
+**老教务**：用户决定不做课表抓取。`docs/plans/SWUST_V511_PARITY_MATRIX.md` 顶部加「范围变更」说明，相关行按「不实现」计；老教务成绩/考试保留。
+
+**真机**：`build/x_credit.png` 学分页——引导块**未出现**，说明 `creditCourseCount != 0`（即 `planCourses` 有数据），列表为空的原因不在「未同步」，而在**分组维度取值不匹配**（`creditGroups` 按 `natureGroup` / `studyStatus` 分组，分组值为空或不在 `order` 里）。下一步：把 `creditCourseCount` 与第一行的 `natureGroup` 打出来再定位，不要再猜。
+
+**测试**：`analyze` 干净、`flutter test` **1775/1775**（新增间距常量断言一条）。

@@ -242,7 +242,7 @@ class _Field extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(Icons.copy_rounded, size: 12, color: AppTheme.accent),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: kIconTextGapTight),
                     Text(
                       '复制',
                       style: AppTheme.caption.copyWith(
@@ -429,7 +429,7 @@ class _SafetyNote extends StatelessWidget {
               size: 16,
               color: AppTheme.textSecondary,
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: kIconTextGap),
             Expanded(
               child: Text(
                 '默认只监听 127.0.0.1，只有本机的应用能连。打开局域网后需要令牌，'

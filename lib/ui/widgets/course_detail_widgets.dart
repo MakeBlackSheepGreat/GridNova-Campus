@@ -102,7 +102,7 @@ class _Banner extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon, size: 15, color: color),
-          const SizedBox(width: 9),
+          const SizedBox(width: kIconTextGap),
           Expanded(
             child: Text(
               text,

@@ -601,7 +601,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
       child: Row(
         children: [
           Icon(Icons.lock_outline_rounded, size: 18, color: scheme.error),
-          const SizedBox(width: 8),
+          const SizedBox(width: kIconTextGap),
           Expanded(
             child: Text(
               '登录状态已失效，需要重新登录',
@@ -2098,7 +2098,7 @@ class _V2FormSheetHostState extends State<_V2FormSheetHost> {
                                   size: 14,
                                   color: infoColor,
                                 ),
-                                const SizedBox(width: 7),
+                                const SizedBox(width: kIconTextGap),
                                 Expanded(
                                   child: Text(
                                     info,
@@ -2136,7 +2136,7 @@ class _V2FormSheetHostState extends State<_V2FormSheetHost> {
                                     size: 14,
                                     color: errorColor,
                                   ),
-                                  const SizedBox(width: 8),
+                                  const SizedBox(width: kIconTextGap),
                                   Expanded(
                                     child: Text(
                                       error,
@@ -2512,7 +2512,7 @@ class _V2DialogHostState extends State<_V2DialogHost> {
                     size: 20,
                     color: _v2ToneColor(context, spec.iconTone, text: true),
                   ),
-                  if (spec.title != null) const SizedBox(width: 8),
+                  if (spec.title != null) const SizedBox(width: kIconTextGap),
                 ],
                 if (spec.title != null)
                   Flexible(child: Text(widget.resolveText(spec.title!))),

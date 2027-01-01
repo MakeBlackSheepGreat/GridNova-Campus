@@ -71,7 +71,7 @@ class SheetTitle extends StatelessWidget {
       children: [
         if (icon != null) ...[
           Icon(icon, size: 18, color: AppTheme.accent),
-          const SizedBox(width: 8),
+          const SizedBox(width: kIconTextGap),
         ],
         Expanded(
           child: Text(
@@ -158,7 +158,7 @@ class SheetHint extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Icon(icon ?? Icons.info_outline_rounded, size: 15, color: tone),
-          const SizedBox(width: 9),
+          const SizedBox(width: kIconTextGap),
           Expanded(
             child: Text(
               text,

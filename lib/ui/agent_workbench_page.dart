@@ -1333,7 +1333,7 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Icon(Icons.error_outline_rounded, size: 20, color: AppTheme.danger),
-          const SizedBox(width: 14),
+          const SizedBox(width: kIconTextGap),
           Expanded(
             child: Text(
               message,

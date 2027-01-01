@@ -18,6 +18,15 @@ const double kPagePadding = 16;
 /// 二级页滚动内容区的统一内边距（底部 40 是滚动余量）。
 const EdgeInsets kPageListPadding = EdgeInsets.fromLTRB(16, 10, 16, 40);
 
+/// 图标与其右侧标签之间的水平间距。
+///
+/// 此前各处手写 4/6/7/8/9/10/11/12/13/14 十种值，同一列相邻两行会差 2px，
+/// 看起来就是「图标与文字没对齐」。新增图标行一律引用这两个常量。
+const double kIconTextGap = 8;
+
+/// 紧凑元素（带图标的小胶囊、状态行）用这一档。
+const double kIconTextGapTight = 6;
+
 /// 全站唯一圆角：卡片、弹窗、面板、输入框、按钮、chip 一律 G20。
 ///
 /// 之前同类元素散落 8/10/11/12/14/16/18/22/24/26/28 十一个值，视觉上
@@ -292,7 +301,7 @@ class ThemePageNoteCard extends StatelessWidget {
               : CrossAxisAlignment.center,
           children: [
             Icon(icon, size: 16, color: iconTone),
-            const SizedBox(width: 10),
+            const SizedBox(width: kIconTextGap),
             Expanded(
               child: title == null
                   ? body

@@ -24,6 +24,7 @@ import 'package:provider/provider.dart';
 import '../../data/ics.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import 'theme_page_kit.dart';
 
 /// 打开导出/导入面板。
 Future<void> showTimetableTransfer(BuildContext context) {
@@ -256,7 +257,7 @@ class _TransferSheetState extends State<_TransferSheet> {
           Row(
             children: [
               Icon(Icons.swap_vert_rounded, size: 18, color: AppTheme.accent),
-              const SizedBox(width: 8),
+              const SizedBox(width: kIconTextGap),
               Text('课表导入导出', style: AppTheme.title.copyWith(fontSize: 15)),
               const Spacer(),
               if (_busy)
@@ -346,7 +347,7 @@ class _Action extends StatelessWidget {
         child: Row(
           children: [
             Icon(icon, size: 19, color: AppTheme.accent),
-            const SizedBox(width: 12),
+            const SizedBox(width: kIconTextGap),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

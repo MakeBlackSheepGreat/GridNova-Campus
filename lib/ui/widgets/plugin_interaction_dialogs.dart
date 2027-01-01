@@ -327,7 +327,7 @@ class _PluginCaptchaDialogState extends State<PluginCaptchaDialog> {
             size: 18,
             color: scheme.onSurfaceVariant,
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: kIconTextGap),
           const Expanded(child: Text('需要验证码')),
         ],
       ),

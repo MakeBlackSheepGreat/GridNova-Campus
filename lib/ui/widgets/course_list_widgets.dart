@@ -77,7 +77,7 @@ class _CourseRow extends StatelessWidget {
               alignment: Alignment.center,
               child: Icon(Icons.menu_book_rounded, size: 20, color: tone),
             ),
-            const SizedBox(width: 14),
+            const SizedBox(width: kIconTextGap),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/app_version.dart';
 import '../theme.dart';
+import 'theme_page_kit.dart';
 
 /// 国内访问统一跳转 AtomGit 仓库。
 const String kRepoUrl =
@@ -59,7 +60,7 @@ class _AboutDialog extends StatelessWidget {
                   color: AppTheme.accent,
                 ),
               ),
-              const SizedBox(width: 11),
+              const SizedBox(width: kIconTextGap),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

@@ -150,7 +150,7 @@ class _DecisionCard extends StatelessWidget {
                     size: 17,
                     color: AppTheme.accent,
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: kIconTextGap),
                   Expanded(
                     child: Text(
                       '${decision.manual ? '手动指定' : '自动判定'}：${decision.source.label}',
@@ -310,7 +310,7 @@ class _StatusBanner extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Icon(icon, size: 19, color: color),
-          const SizedBox(width: 10),
+          const SizedBox(width: kIconTextGap),
           Expanded(
             child: Text(
               text,

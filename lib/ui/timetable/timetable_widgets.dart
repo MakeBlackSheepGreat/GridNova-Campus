@@ -60,7 +60,7 @@ class _QuickAction extends StatelessWidget {
         child: Row(
           children: [
             Icon(icon, size: 19, color: color),
-            const SizedBox(width: 13),
+            const SizedBox(width: kIconTextGap),
             Expanded(
               child: Text(
                 label,
