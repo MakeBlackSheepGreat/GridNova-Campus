@@ -98,3 +98,25 @@ pwsh -NoProfile -File tool/release/release_plugin.ps1 -Version 0.5.20 -KeyPath <
 干跑实测（0.5.20）：`digest=30f1205d…`、`catalog plugins validated`、输出 `version=0.5.20 / sha256=30f1205d… / features=20 / updatedAt=2027-01-02`。
 
 注意：PowerShell 5.1 读无 BOM 的 UTF-8 脚本会把中文读成乱码导致解析失败，**必须用 `pwsh` 执行**。
+## 附录二：发版链路打通（2026-01-02 晚，本轮新增）
+
+验收 `validate_v2_chain.py` 时暴露的三处真实阻塞，已全部修掉：
+
+| 问题 | 修法 | 证据 |
+| --- | --- | --- |
+| 0.5.x 版本没有验证器（链校验要求每版一个） | 新增共享检查 `tools/v2_artifact_check.dart` + 19 个轻量验证器 `verify_v2_0_5_*_artifact.dart`（manifest 版本/hostRange、views 可解析、action 不悬空、全部流程可解析） | `flutter test …verify_v2_0_5_20_artifact.dart` 3/3 通过 |
+| `manifest.requestBudget` 被判「宿主不认识的字段」 | 宿主 `PluginManifest` 早已支持，补进 `validate_v2_chain.py` 的 `MANIFEST_KEYS` 与 `spec/schemas/plugin_manifest.schema.json`（1..200） | 链校验该错误消失 |
+| 0.5.20 缺生成脚本 | 新增 `tools/build_v2_0_5_20.py`：从 0.5.17 派生（expandAll / pickedMonthSeed / storage 持久化 / calendarMonthView），`--check` 与实际目录语义一致 | `python tools/build_v2_0_5_20.py --check` → `check ok 0.5.20` |
+
+另外给链校验加了两个显式口径（都写进脚本 help）：
+
+- `--verifiers-from`（缺省 `0.5.0`）：验证器只在该起点之后算硬要求，早期版本发布时已各自验收。
+- `--from 0.4.0`：0.3.8/0.3.9 属冻结历史目录，缺生成脚本不再当错误。
+
+**当前结果**：`python tools/validate_v2_chain.py --allow-regression --from 0.4.0` → `versions=29 errors=0 regressions=0`、`OK v2 chain validated`；`validate_repo.py` → `OK catalog plugins=1 validated`；发版脚本干跑照旧通过。
+
+**因此 C1 现在只差一件事：用发布者私钥执行**
+
+```powershell
+pwsh -NoProfile -File tool/release/release_plugin.ps1 -Version 0.5.20 -KeyPath <发布者私钥目录>/signing-key.json
+```
