@@ -67,6 +67,7 @@ class DeclarativePage extends StatefulWidget {
     this.onPullRefresh,
     this.progressController,
     this.isBusy,
+    this.now,
   });
 
   final PageDefinition definition;
@@ -99,6 +100,9 @@ class DeclarativePage extends StatefulWidget {
 
   /// 宿主是否正在执行别的动作；为真时自动自愈动作推迟到下一次数据更新。
   final bool Function()? isBusy;
+
+  /// 取当前时间；测试可注入可控时钟（自愈动作按时间间隔节流）。
+  final DateTime Function()? now;
 
   @override
   State<DeclarativePage> createState() => _DeclarativePageState();
@@ -236,6 +240,12 @@ class _DeclarativePageState extends State<DeclarativePage> {
   final Set<String> _autoRunServed = <String>{};
   final Map<String, DateTime> _autoRunLastAttempt = <String, DateTime>{};
 
+  /// 最近一次动作派发时刻：自愈动作要避开页面自己的 `onLoad`，否则两者
+  /// 同帧发起时后一个会被宿主的 busy 护栏丢掉（表现为首屏数据为空）。
+  DateTime? _lastActionDispatchAt;
+
+  DateTime get _now => widget.now?.call() ?? DateTime.now();
+
   /// 面板动作执行期间的实时变量（来自 [DeclarativePage.progressController]）；
   /// 只并入 `_pageData`，不参与 `setState` 与 `_renderData`。
   final Map<String, Object?> _progressOverlay = {};
@@ -276,6 +286,7 @@ class _DeclarativePageState extends State<DeclarativePage> {
     String action, [
     DeclarativeActionSource source = DeclarativeActionSource.user,
   ]) {
+    _lastActionDispatchAt = _now;
     final withSource = widget.onActionWithSource;
     if (withSource != null) {
       withSource(action, source);
@@ -440,7 +451,11 @@ class _DeclarativePageState extends State<DeclarativePage> {
     if (widget.definition.autoRun.isEmpty) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _evaluateAutoRun();
+      // 让页面自己的 onLoad 先跑：自愈动作永远是「补充」，不能抢首屏数据。
+      Future<void>.delayed(const Duration(milliseconds: 800), () {
+        if (!mounted) return;
+        _evaluateAutoRun();
+      });
     });
   }
 
@@ -450,7 +465,12 @@ class _DeclarativePageState extends State<DeclarativePage> {
     if (specs.isEmpty) return;
     final busy = widget.isBusy?.call() ?? false;
     final data = _renderData;
-    final now = DateTime.now();
+    final now = _now;
+    final lastDispatch = _lastActionDispatchAt;
+    if (lastDispatch != null &&
+        now.difference(lastDispatch).inMilliseconds < 800) {
+      return;
+    }
     for (final spec in specs) {
       final key = '${spec.action}|${spec.whenVar}';
       if (!_autoRunConditionMet(spec.whenEquals, data[spec.whenVar])) {

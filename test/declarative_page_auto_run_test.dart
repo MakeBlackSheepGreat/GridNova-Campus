@@ -35,6 +35,7 @@ Widget _host(
   List<({String action, DeclarativeActionSource source})> calls, {
   bool enabled = true,
   bool busy = false,
+  DateTime Function()? now,
 }) => MaterialApp(
   home: TickerMode(
     enabled: enabled,
@@ -42,6 +43,7 @@ Widget _host(
       definition: page,
       data: data,
       isBusy: () => busy,
+      now: now,
       onActionWithSource: (action, source) =>
           calls.add((action: action, source: source)),
     ),
@@ -126,7 +128,7 @@ void main() {
     await tester.pumpWidget(
       _host(page, const {'sessionRestorePending': true}, calls),
     );
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(seconds: 2));
     expect(calls, hasLength(1));
     expect(calls.single.action, 'restore');
     expect(calls.single.source, DeclarativeActionSource.autoRun);
@@ -137,7 +139,7 @@ void main() {
     await tester.pumpWidget(
       _host(_page(), const {'sessionRestorePending': false}, calls),
     );
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(seconds: 2));
     expect(calls, isEmpty);
   });
 
@@ -147,18 +149,19 @@ void main() {
     await tester.pumpWidget(
       _host(page, const {'sessionRestorePending': true}, calls),
     );
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(seconds: 2));
     for (var i = 0; i < 4; i++) {
       await tester.pumpWidget(
         _host(page, {'sessionRestorePending': true, 'tick': i}, calls),
       );
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(seconds: 2));
     }
     expect(calls, hasLength(1));
   });
 
   testWidgets('条件真→假→真后允许再次自动派发（不节流时）', (tester) async {
     final calls = <({String action, DeclarativeActionSource source})>[];
+    var clock = DateTime.utc(2027, 1, 2, 0, 0, 0);
     final page = _page(
       _doc(
         autoRun: const [
@@ -171,17 +174,20 @@ void main() {
       ),
     );
     await tester.pumpWidget(
-      _host(page, const {'sessionRestorePending': true}, calls),
+      _host(page, const {'sessionRestorePending': true}, calls, now: () => clock),
     );
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+    expect(calls, hasLength(1));
+    clock = clock.add(const Duration(seconds: 2));
     await tester.pumpWidget(
-      _host(page, const {'sessionRestorePending': false}, calls),
+      _host(page, const {'sessionRestorePending': false}, calls, now: () => clock),
     );
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+    clock = clock.add(const Duration(seconds: 2));
     await tester.pumpWidget(
-      _host(page, const {'sessionRestorePending': true}, calls),
+      _host(page, const {'sessionRestorePending': true}, calls, now: () => clock),
     );
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(seconds: 2));
     expect(calls, hasLength(2));
   });
 
@@ -195,7 +201,7 @@ void main() {
         enabled: false,
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(seconds: 2));
     expect(hidden, isEmpty);
 
     final busy = <({String action, DeclarativeActionSource source})>[];
@@ -207,7 +213,26 @@ void main() {
         busy: true,
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(seconds: 2));
     expect(busy, isEmpty);
+  });
+
+  testWidgets('页面 onLoad 刚派发时自愈动作让位，不会抢首屏数据', (tester) async {
+    final calls = <({String action, DeclarativeActionSource source})>[];
+    final page = _page();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeclarativePage(
+          definition: page,
+          data: const {'sessionRestorePending': true},
+          onActionWithSource: (action, source) =>
+              calls.add((action: action, source: source)),
+          // 宿主正忙（onLoad 在跑）：自愈动作必须等。
+          isBusy: () => true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+    expect(calls, isEmpty);
   });
 }
