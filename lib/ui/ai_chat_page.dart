@@ -2359,7 +2359,9 @@ class _SuggestionChip extends StatelessWidget {
                 Expanded(
                   child: Text(
                     label,
-                    maxLines: 2,
+                    // 半宽卡片放不下「用简单的话解释一下绩点加权平均」这类建议，
+                    // 两行会被截断成「…绩点…」；给到三行，短建议仍占一行。
+                    maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 13,
