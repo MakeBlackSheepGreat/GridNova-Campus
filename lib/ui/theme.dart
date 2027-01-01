@@ -323,6 +323,15 @@ class AppTheme {
         navigationBarTheme: NavigationBarThemeData(
           backgroundColor: s.surfaceContainer,
           indicatorColor: s.primary.withValues(alpha: 0.18),
+          // 底栏标签同徽标：1.0 + even，避免中文标签看起来比图标低半格。
+          labelTextStyle: WidgetStatePropertyAll(
+            TextStyle(
+              fontSize: 12,
+              height: 1.0,
+              leadingDistribution: TextLeadingDistribution.even,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
           surfaceTintColor: Colors.transparent,
           elevation: 0,
         ),
@@ -340,10 +349,39 @@ class AppTheme {
   ///
   /// 颜色全部取 [ThemeData.colorScheme]：不再读 AppTheme 静态字段，
   /// 避免主题切换动画期间拿到上一帧的值。
+  /// 让所有文本行盒的上下留白按等分分配。
+  ///
+  /// Flutter 默认按字体自身的 ascent/descent 比例分配行高（`proportional`），
+  /// 而中文字体的 ascent 明显大于 descent：一旦给 `TextStyle` 设了 `height`，
+  /// 行盒里就会出现「上多下少」的留白，胶囊、按钮、徽标里的文字看着整体偏低，
+  /// 也就是「字不在框的正中」。改成 `even` 后上下留白各占一半，与字体无关。
+  static TextTheme _evenLeading(TextTheme base) {
+    TextStyle? fix(TextStyle? style) =>
+        style?.copyWith(leadingDistribution: TextLeadingDistribution.even);
+    return base.copyWith(
+      displayLarge: fix(base.displayLarge),
+      displayMedium: fix(base.displayMedium),
+      displaySmall: fix(base.displaySmall),
+      headlineLarge: fix(base.headlineLarge),
+      headlineMedium: fix(base.headlineMedium),
+      headlineSmall: fix(base.headlineSmall),
+      titleLarge: fix(base.titleLarge),
+      titleMedium: fix(base.titleMedium),
+      titleSmall: fix(base.titleSmall),
+      bodyLarge: fix(base.bodyLarge),
+      bodyMedium: fix(base.bodyMedium),
+      bodySmall: fix(base.bodySmall),
+      labelLarge: fix(base.labelLarge),
+      labelMedium: fix(base.labelMedium),
+      labelSmall: fix(base.labelSmall),
+    );
+  }
+
   static ThemeData _consistentComponentThemes(ThemeData base) {
     final scheme = base.colorScheme;
     final dark = base.brightness == Brightness.dark;
     return base.copyWith(
+      textTheme: _evenLeading(base.textTheme),
       appBarTheme: AppBarTheme(
         backgroundColor: scheme.surface,
         surfaceTintColor: Colors.transparent,
@@ -359,6 +397,8 @@ class AppTheme {
         titleTextStyle: TextStyle(
           color: scheme.onSurface,
           fontSize: 20,
+          height: 1.0,
+          leadingDistribution: TextLeadingDistribution.even,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.3,
         ),

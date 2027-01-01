@@ -112,9 +112,11 @@ Widget renderV2Tag(V2RenderEnv env, V2TagSpec node, Map<String, Object?>? row) {
       ),
       child: Text(
         label,
+        // 与徽标/分段一致：1.0 + even 才让中文字在胶囊里视觉居中。
         style: TextStyle(
           fontSize: node.fontSize,
-          height: 1.3,
+          height: 1.0,
+          leadingDistribution: TextLeadingDistribution.even,
           fontWeight: switch (node.fontWeight) {
             'w400' => FontWeight.w400,
             'w500' => FontWeight.w500,

@@ -50,7 +50,9 @@ Widget renderV2Badge(
         node.label.resolve(row),
         style: TextStyle(
           fontSize: compact ? 9.5 : 11.5,
-          height: 1.2,
+          // 1.0 + even 才能视觉居中；1.2 会把中文字往上/下推半个 leading。
+          height: 1.0,
+          leadingDistribution: TextLeadingDistribution.even,
           fontWeight: FontWeight.w600,
           color: color,
         ),

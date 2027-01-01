@@ -231,3 +231,19 @@
 **测试**：`analyze` 干净、`flutter test` **1774/1774**（新增 segmentActions 解析/派发/去重 3 条 + 跨源导入 3 条）。
 
 **仍未验完**：实验教务去重的真机复核（需在「登录与同步」触发一次同步后看课表）、学分页「这个筛选下没有课程」的原因、老教务 matrix 课表决断。
+
+### 文字在胶囊/框内不居中（2027-01-02 03:50）
+
+**现象**：徽标、分段、标签里的中文看着不在框的正中（多偏下）。
+
+**根因**：Flutter 默认按字体自身的 ascent/descent 比例分配行高（`TextLeadingDistribution.proportional`），中文字体的 ascent 明显大于 descent；一旦 `TextStyle` 设了 `height`（徽标 1.2、标签 1.3），行盒里就出现「上多下少」的留白，文字整体下沉。没有设 `height` 的控件（分段胶囊）则直接受字体度量影响，看起来偏上。
+
+**修复**：
+
+1. 全局：`AppTheme` 的 `TextTheme` 15 个样式统一 `leadingDistribution: even`，所有继承主题的文本行盒上下留白各半。
+2. 单行「文字在胶囊里」的三处显式改成 `height: 1.0` + `even`：徽标（`renderV2Badge`）、标签（`renderV2Tag`）、分段（`renderV2Segmented`）——1.0 让行盒与字号同高，不会因为行高把字推偏。
+3. 底栏标签与顶栏标题同样处理，避免中文标签比图标低半格。
+
+**真机对比**：`build/z_badge.png`（修复前，字明显偏下）→ `build/z_badge_u2.png`（修复后居中）；分段 `build/z_seg_u2.png`；整页 `build/v_final1.png`（成绩段）、`build/v_final2.png`（评价段，徽标与标签均居中）。
+
+**测试**：`analyze` 干净、`flutter test` 1774/1774 全绿（纯样式改动，无行为变化）。

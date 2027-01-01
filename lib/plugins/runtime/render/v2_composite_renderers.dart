@@ -368,8 +368,13 @@ Widget renderV2Segmented(
                 ),
                 child: Text(
                   node.options[i],
+                  // height 1.0 + even：行盒与字号同高，且上下留白各半。否则中文
+                  // 字体的 ascent/descent 比例会让字整体偏上，看着不在胶囊正中。
+                  textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 14.5,
+                    height: 1.0,
+                    leadingDistribution: TextLeadingDistribution.even,
                     fontWeight: selected == i
                         ? FontWeight.w700
                         : FontWeight.w500,
