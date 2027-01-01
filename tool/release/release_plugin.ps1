@@ -5,10 +5,47 @@ param(
   [string]$OutDir = '',
   # 插件仓根目录：缺省为 third_party/swust_plugins_repo；彩排时可指向临时副本
   [string]$RepoRoot = '',
+  # 彩排：自动建临时副本 → 用给定密钥完整发版 → 断言 catalog 通过校验 → 清理。
+  # 不需要发布者私钥也能验证整条链路（用 QA 密钥即可）。
+  [switch]$Rehearse,
   [switch]$DryRun
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+
+if ($Rehearse) {
+  if (-not $KeyPath) { throw '彩排也要 -KeyPath（可用临时 QA 密钥）' }
+  $manifestPath = Join-Path $root ("third_party/swust_plugins_repo/plugins-v2/cn.swust.campus-v2/$Version/manifest.json")
+  if (-not (Test-Path $manifestPath)) { throw "找不到 $Version 的 manifest" }
+  $scratch = Join-Path $root ('build/rehearse-' + $Version)
+  Remove-Item -Recurse -Force $scratch -ErrorAction SilentlyContinue
+  New-Item -ItemType Directory -Force -Path $scratch | Out-Null
+  $srcRepo = Join-Path $root 'third_party/swust_plugins_repo'
+  Copy-Item (Join-Path $srcRepo 'catalog.json') $scratch
+  Copy-Item -Recurse (Join-Path $srcRepo 'spec') $scratch
+  New-Item -ItemType Directory -Force -Path (Join-Path $scratch 'tools') | Out-Null
+  Copy-Item (Join-Path $srcRepo 'tools/validate_repo.py') (Join-Path $scratch 'tools')
+  $verRoot = Join-Path $scratch 'plugins-v2/cn.swust.campus-v2'
+  New-Item -ItemType Directory -Force -Path $verRoot | Out-Null
+  Copy-Item -Recurse (Join-Path $srcRepo ('plugins-v2/cn.swust.campus-v2/' + $Version)) $verRoot
+  # catalog 里当前收录的旧版本也要在位，否则副本校验会因为缺文件失败
+  $activeOld = (Get-Content (Join-Path $scratch 'catalog.json') -Raw | ConvertFrom-Json).plugins[0].version
+  if ($activeOld -ne $Version) {
+    $oldDir = Join-Path $srcRepo ('plugins-v2/cn.swust.campus-v2/' + $activeOld)
+    if (Test-Path $oldDir) { Copy-Item -Recurse $oldDir $verRoot }
+  }
+  # 副本里的发布者公钥换成密钥对应的那份，模拟「私钥与 publisher.json 一致」
+  $keyPublisher = Join-Path (Split-Path $KeyPath) 'publisher.json'
+  if (Test-Path $keyPublisher) { Copy-Item $keyPublisher (Join-Path $verRoot ($Version + '/publisher.json')) -Force }
+  Write-Output "== 彩排副本 $scratch =="
+  & $PSCommandPath -Version $Version -KeyPath $KeyPath -RepoRoot $scratch
+  $code = $LASTEXITCODE
+  Write-Output ('== 彩排结束（退出码 ' + $code + '）==')
+  if ($code -ne 0) { exit $code }
+  Remove-Item -Recurse -Force $scratch -ErrorAction SilentlyContinue
+  Write-Output '== 彩排副本已清理 =='
+  exit 0
+}
 $repo = if ($RepoRoot) { $RepoRoot } else { Join-Path $root 'third_party/swust_plugins_repo' }
 $pluginDir = Join-Path $repo "plugins-v2/cn.swust.campus-v2/$Version"
 if (-not (Test-Path $pluginDir)) { throw "插件目录不存在：$pluginDir" }

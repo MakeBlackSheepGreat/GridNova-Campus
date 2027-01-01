@@ -161,3 +161,19 @@ catalog      version=0.5.20 size=835675 hostRange=>=1.41.0 <2.0.0 sha=c89f28c78e
 ```
 
 也就是说：**换成发布者私钥跑同一条命令，产出的 catalog 现在就保证能通过仓库校验。**
+## 附录四：彩排模式内置进脚本（2027-01-02）
+
+手工彩排（附录三）已固化成脚本模式，任何人不带真实私钥也能验证整条链路：
+
+```powershell
+# 1) 生成一次性密钥（也可复用已有的 QA 密钥）
+dart run tool/plugin_sdk.dart keygen --out build/ci-release-key
+# 2) 自动建临时副本 → 完整发版 → 断言仓库校验 → 清理
+pwsh -NoProfile -File tool/release/release_plugin.ps1 -Version 0.5.20 -KeyPath build/ci-release-key/signing-key.json -Rehearse
+```
+
+它做的事：复制 `catalog.json` / `spec/` / `validate_repo.py` / 当前版本目录 / catalog 里在用的旧版本目录到 `build/rehearse-<version>/`，把副本里的 `publisher.json` 换成密钥对应那份，然后以 `-RepoRoot` 指向副本跑完整流程，退出码 0 才算通过，最后删掉副本。
+
+**CI 已接入**：`plugin-chain` 任务里加了一步生成临时密钥 + `-Rehearse`，也就是说每次推送都在证明「发版链路本身还能用」。
+
+实跑（2027-01-02）：`OK catalog plugins=1 validated` → `彩排结束（退出码 0）` → `彩排副本已清理`。

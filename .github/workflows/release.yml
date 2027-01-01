@@ -166,6 +166,12 @@ jobs:
         run: python third_party/swust_plugins_repo/tools/validate_v2_chain.py --allow-regression --from 0.4.0
       - name: 链头制品能被宿主解析
         run: flutter test --no-pub third_party/swust_plugins_repo/tools/verify_v2_0_5_20_artifact.dart
+      # 发版彩排：临时生成一枚密钥，走 校验→签名→离线包→改 catalog→仓库校验 全流程，
+      # 证明链路本身能用；不涉及任何真实发布者私钥。
+      - name: 发版链路彩排
+        run: |
+          dart run tool/plugin_sdk.dart keygen --out build/ci-release-key
+          pwsh -NoProfile -File tool/release/release_plugin.ps1 -Version 0.5.20 -KeyPath build/ci-release-key/signing-key.json -Rehearse
 
   android-jvm:
     name: Android JVM Test

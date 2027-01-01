@@ -254,6 +254,7 @@ flutter build ios --release --no-codesign
 | 目录与签名 | `python third_party/swust_plugins_repo/tools/validate_repo.py` | catalog 收录的版本必须有制品与签名，字段与 schema 一致 |
 | 版本链推导 | `python third_party/swust_plugins_repo/tools/validate_v2_chain.py --allow-regression --from 0.4.0` | 每个版本有验证器、生成脚本可复现、hostRange 与当前宿主协议匹配、分支改动不回退 |
 | 链头可解析 | `flutter test --no-pub third_party/swust_plugins_repo/tools/verify_v2_0_5_20_artifact.dart` | 当前链头的 manifest/views/flows 能被宿主解析器接受，action 不悬空 |
+| 发版链路彩排 | `dart run tool/plugin_sdk.dart keygen --out build/ci-release-key` + `release_plugin.ps1 -Rehearse` | 现场生成临时密钥，走完 校验→签名→离线包→改 catalog→仓库校验；证明链路可用，且不涉及真实私钥 |
 
 从 `0.4.0` 起算的原因：0.3.x 及更早的目录在各自发布时已验收并冻结，历史目录不再补生成脚本与验证器（口径写在脚本 `--help` 里）。
 
