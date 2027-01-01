@@ -3,11 +3,13 @@ param(
   [string]$KeyPath = '',
   # 制品输出目录：缺省写回插件目录；测试时指向 build/ 避免污染仓库
   [string]$OutDir = '',
+  # 插件仓根目录：缺省为 third_party/swust_plugins_repo；彩排时可指向临时副本
+  [string]$RepoRoot = '',
   [switch]$DryRun
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$repo = Join-Path $root 'third_party/swust_plugins_repo'
+$repo = if ($RepoRoot) { $RepoRoot } else { Join-Path $root 'third_party/swust_plugins_repo' }
 $pluginDir = Join-Path $repo "plugins-v2/cn.swust.campus-v2/$Version"
 if (-not (Test-Path $pluginDir)) { throw "插件目录不存在：$pluginDir" }
 $target = if ($OutDir) { $OutDir } else { $pluginDir }
@@ -28,11 +30,27 @@ try {
     New-Item -ItemType Directory -Force -Path $target | Out-Null
     $artifact = Join-Path $target 'plugin.gnplugin'
     $sig = Join-Path $target 'plugin.sig.json'
-    $pub = if ($OutDir) { $KeyPath -replace 'signing-key\.json$', 'publisher.json' } else { Join-Path $pluginDir 'publisher.json' }
+    # 公钥优先取密钥目录旁的同名 publisher.json：签名 keyId 必须与它一致，
+    # 否则 verify 会报 SIGNATURE_KEY_MISMATCH（彩排时踩过一次）。
+    $keyPublisher = Join-Path (Split-Path $KeyPath) 'publisher.json'
+    $pub = if (Test-Path $keyPublisher) { $keyPublisher } else { Join-Path $pluginDir 'publisher.json' }
     dart run tool/plugin_sdk.dart pack $pluginDir --key $KeyPath --out $artifact --signature $sig 2>&1 | ForEach-Object { Write-Output ('      ' + $_) }
     $verify = dart run tool/plugin_sdk.dart verify $artifact --signature $sig --publisher $pub 2>&1 | Out-String
     Write-Output ($verify.Trim())
     if ($verify -notmatch 'VERIFIED') { throw 'verify 未通过' }
+    # 离线包：validate_repo 要求 plugin.gnplugin.zip 恰含这四个条目且与磁盘逐字节一致
+    $readme = Join-Path $pluginDir 'README.md'
+    $bundleStage = Join-Path ([System.IO.Path]::GetTempPath()) ('gnbundle-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Force -Path $bundleStage | Out-Null
+    Copy-Item $artifact (Join-Path $bundleStage 'plugin.gnplugin')
+    Copy-Item $sig (Join-Path $bundleStage 'plugin.sig.json')
+    Copy-Item $pub (Join-Path $bundleStage 'publisher.json')
+    Copy-Item $readme (Join-Path $bundleStage 'README.md')
+    $zipPath = Join-Path $target 'plugin.gnplugin.zip'
+    Remove-Item $zipPath -ErrorAction SilentlyContinue
+    Compress-Archive -Path (Join-Path $bundleStage '*') -DestinationPath $zipPath -Force
+    Remove-Item -Recurse -Force $bundleStage
+    Write-Output "      离线包 $zipPath"
   } else {
     Write-Output '[2/5] 跳过签名（DryRun）'
   }
@@ -51,12 +69,14 @@ try {
   $plugin.features = @($manifest.features)
   if (-not $DryRun) {
     $artifactFile = Get-Item (Join-Path $target 'plugin.gnplugin')
-    $sigJson = Get-Content (Join-Path $target 'plugin.sig.json') -Raw | ConvertFrom-Json
     $plugin.sizeBytes = $artifactFile.Length
-    $plugin.sha256 = $sigJson.artifactDigest
+    # catalog 的 sha256 是「制品文件字节」的哈希；SDK 的 digest 是内容摘要，两者不同值
+    $plugin.sha256 = (Get-FileHash -Algorithm SHA256 -Path $artifactFile.FullName).Hash.ToLower()
+    $plugin.hostRange = $manifest.hostRange
   } else {
     $plugin.sizeBytes = 0
     $plugin.sha256 = $digest
+    $plugin.hostRange = $manifest.hostRange
   }
   $catalog.updatedAt = (Get-Date).ToString('yyyy-MM-dd')
   $outPath = if ($DryRun) { Join-Path $root 'build/catalog.dryrun.json' } else { $catalogPath }
@@ -69,7 +89,14 @@ try {
   try {
     python tools/validate_repo.py 2>&1 | ForEach-Object { Write-Output ('      ' + $_) }
     # 0.3.x 早期版本在发布时已各自验收，历史目录冻结，链校验从 0.4.0 起算（见脚本 --verifiers-from / --from 说明）。
-    if (-not $DryRun) { python tools/validate_v2_chain.py --allow-regression --from 0.4.0 2>&1 | ForEach-Object { Write-Output ('      ' + $_) } }
+    # 链校验只在真实插件仓跑：彩排副本通常只带 validate_repo.py。
+    if (-not $DryRun) {
+      if (Test-Path (Join-Path $repo 'tools/validate_v2_chain.py')) {
+        python tools/validate_v2_chain.py --allow-regression --from 0.4.0 2>&1 | ForEach-Object { Write-Output ('      ' + $_) }
+      } else {
+        Write-Output '      跳过链校验（副本中没有 validate_v2_chain.py）'
+      }
+    }
   } finally { Pop-Location }
 
   Write-Output '[5/5] 后续（脚本不自动执行）'

@@ -136,3 +136,28 @@ pwsh -NoProfile -File tool/release/release_plugin.ps1 -Version 0.5.20 -KeyPath <
 ```powershell
 pwsh -NoProfile -File tool/release/release_plugin.ps1 -Version 0.5.20 -KeyPath <发布者私钥目录>/signing-key.json
 ```
+## 附录三：端到端发版彩排（2027-01-02，临时副本 + QA 密钥）
+
+把整个发版流程在 `build/relscratch/` 的临时副本里跑了一遍（`-RepoRoot` 指向副本），用的还是 QA 密钥——除了签名身份，其余与正式发版逐项相同。
+
+**彩排一次抓出三个会让正式发版失败的问题**（没有这一步，等真签名时才发现）：
+
+| 问题 | 真实规则（`validate_repo.py`） | 修法 |
+| --- | --- | --- |
+| `sha256 mismatch` | catalog 的 `sha256` 是 **制品文件字节**的哈希；SDK 的 `digest` 是内容摘要，两者不同值 | 脚本改用 `Get-FileHash -Algorithm SHA256` 算文件哈希 |
+| `offline signed bundle plugin.gnplugin.zip missing` | 版本目录必须有离线包，且**恰含** `plugin.gnplugin`/`plugin.sig.json`/`publisher.json`/`README.md`，逐条与磁盘一致 | 脚本签名后自动打包这四个文件 |
+| `hostRange differs from manifest` | catalog 的 `hostRange` 必须与 manifest 一致 | 脚本从 manifest 同步 |
+
+另外还修了一处**密钥/公钥不匹配**：`verify` 报 `SIGNATURE_KEY_MISMATCH`，因为目录里的 `publisher.json` 是正式发布者、签名用的是 QA 密钥。脚本现在优先取密钥目录旁的同名 `publisher.json`。
+
+**彩排结果**：
+
+```
+validate     VALID digest=30f1205d…
+pack+verify  VERIFIED keyId=ed25519:e6882200094bdc3a
+离线包       plugin.gnplugin.zip 已生成
+catalog      version=0.5.20 size=835675 hostRange=>=1.41.0 <2.0.0 sha=c89f28c78e16…
+仓库校验     OK catalog plugins=1 validated
+```
+
+也就是说：**换成发布者私钥跑同一条命令，产出的 catalog 现在就保证能通过仓库校验。**
