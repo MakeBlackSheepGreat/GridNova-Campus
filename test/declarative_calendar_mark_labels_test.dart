@@ -23,9 +23,9 @@ Map<String, Object?> _calendarNode({bool? markLabels}) => {
 };
 
 const List<Map<String, Object?>> _marks = [
-  {'date': '2027-01-01', 'tone': 'danger', 'label': '休'},
-  {'date': '2027-01-02', 'tone': 'danger'},
-  {'date': '2027-01-05', 'tone': 'accent', 'label': ''},
+  {'date': '2023-05-01', 'tone': 'danger', 'label': '休'},
+  {'date': '2023-05-02', 'tone': 'danger'},
+  {'date': '2023-05-05', 'tone': 'accent', 'label': ''},
 ];
 
 Future<void> _pump(
@@ -49,7 +49,7 @@ Future<void> _pump(
         definition: DeclarativeViews.parse(
           _page(_calendarNode(markLabels: markLabels)),
         ).page('main')!,
-        data: {'month': '2027-01', 'marks': marks},
+        data: {'month': '2023-05', 'marks': marks},
       ),
     ),
   );
@@ -79,7 +79,7 @@ ExternalPlugin _pluginWithMarkLabels(String hostVersion) {
         'main': {
           'id': 'main',
           'steps': [
-            {'id': 's1', 'op': 'set', 'value': '2027-01', 'saveAs': 'month'},
+            {'id': 's1', 'op': 'set', 'value': '2023-05', 'saveAs': 'month'},
           ],
         },
       },
@@ -105,7 +105,7 @@ void main() {
         () => DeclarativeViews.parse(
           _page({
             'type': 'calendar',
-            'month': '2027-01',
+            'month': '2023-05',
             'marks': 'marks',
             'markLabels': bad,
           }),

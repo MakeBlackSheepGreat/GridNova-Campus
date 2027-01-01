@@ -746,7 +746,12 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
           outcome?.summary = denied;
           return false;
         }
-        final result = await _runSourceSyncGroup(page, action, seed);
+        final result = await _runSourceSyncGroup(
+          page,
+          action,
+          seed,
+          userInitiated: source == DeclarativeActionSource.user,
+        );
         outcome?.copyFrom(result);
         if (result.ok || result.anySaved) {
           _scheduleSourceSyncGroupFollowUps(page: page, action: action);
@@ -1193,16 +1198,19 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
   Future<_ActionOutcome> _runSourceSyncGroup(
     PageDefinition page,
     String groupAction,
-    Map<String, Object?> seed,
-  ) async {
+    Map<String, Object?> seed, {
+    bool userInitiated = false,
+  }) async {
     final plugin = _plugin;
     if (plugin == null) return _ActionOutcome();
     if (_sourceSyncRunning) {
       _showMessage('已有同步在进行，请等待本次完成');
       return _ActionOutcome(summary: '已有同步在进行');
     }
+    // 冷却只拦自动重试：用户自己点的同步始终放行，避免刚失败一次就点不动。
     final lastFailure = _lastSyncFailureAt;
-    if (lastFailure != null &&
+    if (!userInitiated &&
+        lastFailure != null &&
         DateTime.now().difference(lastFailure) < _syncRetryCooldown) {
       _showMessage('上次同步刚失败，请稍后再试');
       return _ActionOutcome(summary: '上次同步刚失败，请稍后再试');

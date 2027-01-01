@@ -9,9 +9,32 @@ import 'package:gridnova_campus/plugins/app_plugins.dart';
 import 'package:gridnova_campus/plugins/runtime/declarative_import.dart';
 import 'package:gridnova_campus/ui/state/app_state.dart';
 
+/// 应用首次启动会按启动时刻种一个「当前学期」（见 `app_state_lifecycle_part.dart`
+/// 的 `_seedDefaultSemester`）。测试跟随同一条规则推导，避免每到学期边界就红一片。
+final DateTime _now = DateTime.now();
+
+int _seededYear(DateTime now) => now.month >= 8 ? now.year : now.year - 1;
+int _seededIndex(DateTime now) => now.month >= 8 ? 1 : 2;
+
+String _termId(DateTime now) {
+  final year = _seededYear(now);
+  return '$year-${year + 1}-${_seededIndex(now)}';
+}
+
+String _termStartDate(DateTime now) {
+  final year = _seededYear(now);
+  final start =
+      _seededIndex(now) == 1 ? DateTime(year, 9, 1) : DateTime(year + 1, 2, 23);
+  return start.toIso8601String().substring(0, 10);
+}
+
 /// 当前学期与历史学期：用来验证同一 sourceId 的课表按学期分档，互不覆盖。
-const _currentTerm = '2026-2027-1';
+final String _currentTerm = _termId(_now);
+final String _currentStart = _termStartDate(_now);
 const _historyTerm = '2025-2026-2';
+final String _historyStart = DateTime(_seededYear(_now) - 2, 2, 23)
+    .toIso8601String()
+    .substring(0, 10);
 const _sourceId = 'org.example.campus-v2';
 
 Map<String, Object?> _semester(String id, String startDate) => {
@@ -84,7 +107,7 @@ void main() {
       sourceId: _sourceId,
       outputs: _payload(
         semesterId: _currentTerm,
-        startDate: '2026-08-31',
+        startDate: _currentStart,
         location: 'A101',
       ),
       dryRun: false,
@@ -98,7 +121,7 @@ void main() {
       sourceId: _sourceId,
       outputs: _payload(
         semesterId: _historyTerm,
-        startDate: '2026-02-23',
+        startDate: _historyStart,
         location: 'B202',
       ),
       dryRun: false,
@@ -122,8 +145,8 @@ void main() {
 
   test('按学期读取的内部入口：显式学期取到该学期课表，当前学期视图不变', () async {
     for (final entry in [
-      (_currentTerm, '2026-08-31', 'A101'),
-      (_historyTerm, '2026-02-23', 'B202'),
+      (_currentTerm, _currentStart, 'A101'),
+      (_historyTerm, _historyStart, 'B202'),
     ]) {
       await state.applyDeclarativeImport(
         sourceId: _sourceId,
@@ -151,7 +174,7 @@ void main() {
   test('写回负载缺省 semesterId 时按当前学期处理', () async {
     final outputs = _payload(
       semesterId: _currentTerm,
-      startDate: '2026-08-31',
+      startDate: _currentStart,
       rowsCarrySemester: false,
     );
     final mapped = DeclarativeImportMapper.fromOutputs(
@@ -192,7 +215,7 @@ void main() {
         {
           'id': _currentTerm,
           'name': '2026-2027 学年第一学期',
-          'startDate': '2026-08-31',
+          'startDate': _currentStart,
           'totalWeeks': 20,
         },
       ],
@@ -224,7 +247,7 @@ void main() {
   });
 
   test('重复写同一学期幂等：不新增重复记录，也不串到别的学期', () async {
-    final outputs = _payload(semesterId: _currentTerm, startDate: '2026-08-31');
+    final outputs = _payload(semesterId: _currentTerm, startDate: _currentStart);
     await state.applyDeclarativeImport(
       sourceId: _sourceId,
       outputs: outputs,
@@ -250,8 +273,8 @@ void main() {
 
   test('显式时段 id 跨学期同名时仍按学期各存一条', () async {
     for (final entry in [
-      (_currentTerm, '2026-08-31', 'A101'),
-      (_historyTerm, '2026-02-23', 'B202'),
+      (_currentTerm, _currentStart, 'A101'),
+      (_historyTerm, _historyStart, 'B202'),
     ]) {
       await state.applyDeclarativeImport(
         sourceId: _sourceId,

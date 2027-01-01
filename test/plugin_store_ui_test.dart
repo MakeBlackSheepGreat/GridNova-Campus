@@ -335,8 +335,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('第三方插件 · 1'), findsOneWidget);
     expect(find.text('org.demo.store'), findsOneWidget);
+    // 功能清单收在二级详情页（2026-12-31 的插件管理页改版），列表卡只保留摘要。
+    await tester.tap(find.text('功能与权限'));
+    await tester.pumpAndSettle();
     expect(find.text('教务系统同步'), findsOneWidget);
     expect(find.text('成绩与考试'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     expect(
       tester.getTopLeft(find.text('第三方插件 · 1')).dy,
       lessThan(tester.getTopLeft(find.text('内置模块')).dy),

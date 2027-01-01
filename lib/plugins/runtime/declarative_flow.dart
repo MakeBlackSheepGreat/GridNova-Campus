@@ -2013,8 +2013,12 @@ class DeclarativeFlow {
         List<Map<String, Object?>>? rows;
         PluginFailure? expected;
         // 大表格的 DOM 解析是成段的同步计算，会独占主 isolate 几十毫秒；
-        // 解析前让出一帧，避免同步期间连续丢帧。
-        await Future<void>.delayed(Duration.zero);
+        // 解析前让出一次控制权，避免同步期间连续丢帧。
+        //
+        // 用微任务而不是 `Future.delayed(Duration.zero)`：后者是定时器，
+        // 在 widget 测试的 FakeAsync 时钟里不会自己走，会让流程永远挂住
+        // （`test/external_runtime_flow` 的端到端用例曾因此整轮卡死）。
+        await Future<void>.microtask(() {});
         try {
           rows = _parseTable(
             source,
