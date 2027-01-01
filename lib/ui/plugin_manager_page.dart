@@ -309,12 +309,21 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
       actions: [
         ListenableBuilder(
           listenable: appPlugins,
-          builder: (context, _) => TextButton(
-            onPressed: _busy.isEmpty && appPlugins.flagOverrides.isNotEmpty
-                ? _resetDefaults
-                : null,
-            child: const Text('恢复默认'),
-          ),
+          builder: (context, _) {
+            final hasOverrides = appPlugins.flagOverrides.isNotEmpty;
+            // 禁用时给出原因，否则用户只看到一个灰按钮。
+            return Tooltip(
+              message: hasOverrides
+                  ? '清除所有插件的启停/选项覆盖'
+                  : '当前没有需要恢复的覆盖项',
+              child: TextButton(
+                onPressed: _busy.isEmpty && hasOverrides
+                    ? _resetDefaults
+                    : null,
+                child: const Text('恢复默认'),
+              ),
+            );
+          },
         ),
       ],
       body: ListenableBuilder(
@@ -830,6 +839,7 @@ class _ThirdPartyDetailPage extends StatelessWidget {
                     icon: Icons.check_circle_outline_rounded,
                     title: feature,
                     subtitle: '',
+                    alignTop: true,
                   ),
             ],
           ),

@@ -120,6 +120,8 @@ class SettingsTile extends StatelessWidget {
     this.trailing,
     this.danger = false,
     this.padding = kTilePadding,
+    // 多行标题（如插件功能清单）时把图标座对齐到首行，避免看起来「浮在中间」。
+    this.alignTop = false,
   });
 
   final IconData icon;
@@ -132,6 +134,9 @@ class SettingsTile extends StatelessWidget {
   /// 行内边距，默认 [kTilePadding]（16/14）。
   final EdgeInsets padding;
 
+  /// 多行标题（例如插件功能清单）时把图标座对齐到首行。
+  final bool alignTop;
+
   @override
   Widget build(BuildContext context) {
     return InkWell(
@@ -141,7 +146,9 @@ class SettingsTile extends StatelessWidget {
         child: Row(
           // 图标座与两行文字整体垂直居中：之前 Row 默认挤在顶部，
           // 46 高的图标座配 40 高的文字列时会显得「字偏上」。
-          crossAxisAlignment: CrossAxisAlignment.center,
+          crossAxisAlignment: alignTop
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.center,
           children: [
             SettingsIconBadge(icon: icon, danger: danger),
             const SizedBox(width: 14),
