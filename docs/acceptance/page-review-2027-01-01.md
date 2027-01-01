@@ -107,3 +107,16 @@
 ### 本批已修
 
 - AI 助手欢迎页建议气泡：`maxLines` 2 → 3，「用简单的话解释一下绩点加权平均」等长建议不再被截断（真机截图 `build/pages/66-ai2.png`）。
+
+### 通知权限：已由 adb 授权（2027-01-01 20:37）
+
+| 项 | 命令 | 结果 |
+| --- | --- | --- |
+| 通知权限 | `pm grant … android.permission.POST_NOTIFICATIONS` | `POST_NOTIFICATION: allow`，`granted=true` |
+| 电池优化白名单 | `cmd deviceidle whitelist +…` | `user,cn.gridnova.campus.debug,10388` |
+| 精确闹钟 | 此前已授权 | 保持 |
+
+应用内「通知」页三项全部显示「已授权」，顶部文案自动切换为「通知权限已授予」。截图 `build/pages/70-notif-final.png`。
+
+另外本轮补截了一个此前未覆盖的页面：**AI 助手配置**（`build/pages/69-notif-all.png` 实为误入后留存），含「当前模式：格子 AI 联网模型」隐私说明、模型与接口（API 配置 · OpenAI 兼容 · gpt-4o-mini）、任务与权限两组开关。
+注意：此处显示的后端是 `OpenAI 兼容 · gpt-4o-mini`，而对话页显示当前模型 `DeepSeek V4.1 Flash`——两处口径不一致，需确认哪一个是真实生效的配置。
