@@ -322,7 +322,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('唯一配置'), findsWidgets);
+    // 副标题前面加了「Agent 工作台 · 」作用域说明，改用包含匹配。
+    expect(find.textContaining('唯一配置'), findsWidgets);
     await _expandApiConfig(tester);
     await tester.ensureVisible(
       find.byKey(const ValueKey('agentProfileDelete_deepseek')),

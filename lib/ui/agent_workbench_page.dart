@@ -1971,7 +1971,11 @@ class _AgentWorkbenchPageState extends State<AgentWorkbenchPage> {
   }
 
   /// 折叠头的一行摘要：当前选中配置的名字。
-  String _apiConfigSummary() => _providerSettings.activeConfig.displayLabel;
+  // 这条配置只对「Agent 工作台」生效；AI 对话页固定走 DeepSeek 内置模型。
+  // 不标范围时，两处会各说一个模型名（gpt-4o-mini vs DeepSeek V4.1 Flash），
+  // 用户无法判断哪个在生效。
+  String _apiConfigSummary() =>
+      'Agent 工作台 · ${_providerSettings.activeConfig.displayLabel}';
 
   /// 提供商在界面上的一句话名字，与下拉里的选项文案一致（见 agentProviderLabel）。
 }
