@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gridnova_campus/plugins/runtime/declarative_views.dart';
 
 /// 校本插件制品的结构性约束回归。
 ///
@@ -9,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// 1. views 里声明的 action 必须指向真实存在的流程（0.4.8 删掉四条死流程后由它守住）；
 /// 2. 会解析表格的流程必须在解析前拦下「会话过期 → 落到登录页」（0.4.7 修的 PARSER_TABLE_NOT_FOUND 根因）；
 /// 3. 实验教务全量必须给行带学期标签并按当前学期过滤（0.4.9 修的四学年全盖当前学期）。
-const _dir = 'third_party/swust_plugins_repo/plugins-v2/cn.swust.campus-v2/0.5.4';
+const _dir = 'third_party/swust_plugins_repo/plugins-v2/cn.swust.campus-v2/0.5.13';
 
 Map<String, Object?>? _load(String name) {
   final file = File('$_dir/$name');
@@ -141,5 +142,70 @@ void main() {
       }
     }
     expect(offenders, isEmpty, reason: '这些引用没有生产点：$offenders');
+  });
+
+  test('同步动作只允许出现在「登录与同步」页', () {
+    if (skip) return;
+    final views = _load('views.json')!;
+    final pages = views['pages'] as Map;
+    final offenders = <String>[];
+    for (final entry in pages.entries) {
+      final id = entry.key as String;
+      if (id == 'auth') continue;
+      final page = entry.value as Map;
+      final actions = (page['actions'] as Map?) ?? const {};
+      for (final key in actions.keys) {
+        if (key.toString().startsWith('sync')) {
+          offenders.add('pages.$id.actions.$key');
+        }
+      }
+      if (page['sourceSync'] != null) {
+        offenders.add('pages.$id.sourceSync');
+      }
+    }
+    expect(
+      offenders,
+      isEmpty,
+      reason: '同步入口只保留在 auth 页，其它页面不得再挂同步动作或数据源组',
+    );
+  });
+
+  test('排版取值收敛到白名单（gap / padding / listPadding.bottom）', () {
+    if (skip) return;
+    final views = _load('views.json')!;
+    const allowedGaps = {0, 2, 3, 4, 6, 8, 10, 12, 14, 16, 20, 24};
+    const allowedPaddings = {0, 4, 5, 8, 9, 10, 12, 14, 16};
+    final badGaps = <String>[];
+    final badPaddings = <String>[];
+    void walk(Object? node, String path) {
+      if (node is Map) {
+        final gap = node['gap'];
+        if (gap is int && !allowedGaps.contains(gap)) badGaps.add('$path.gap=$gap');
+        final padding = node['padding'];
+        if (padding is int && !allowedPaddings.contains(padding)) {
+          badPaddings.add('$path.padding=$padding');
+        }
+        for (final entry in node.entries) {
+          walk(entry.value, '$path.${entry.key}');
+        }
+      } else if (node is List) {
+        for (var i = 0; i < node.length; i++) {
+          walk(node[i], '$path[$i]');
+        }
+      }
+    }
+    walk(views['pages'], 'pages');
+    expect(badGaps, isEmpty, reason: 'gap 只允许白名单取值');
+    expect(badPaddings, isEmpty, reason: 'padding 只允许白名单取值');
+  });
+
+  test('视图能被宿主解析器接受（动作、路由、followUp 的悬空引用会在这里失败）', () {
+    if (skip) return;
+    final views = _load('views.json')!;
+    expect(
+      () => DeclarativeViews.parse(views),
+      returnsNormally,
+      reason: 'plugin_sdk validate 不做跨引用校验，安装期才会报 VIEW_INVALID',
+    );
   });
 }

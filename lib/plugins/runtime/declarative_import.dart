@@ -250,12 +250,18 @@ class DeclarativeImportMapper {
       );
     }
     final courses = <Course>[];
+    // 课程 id 只由「学期 + 课程名」派生：sourceId 与课程号都不进 id。
+    // 学校同一门课会被不同数据源各抓一次（新教务按课程号、实验教务按课程名），
+    // 旧口径把 sourceId 与 code 也放进派生键，于是同一门课出现两条记录、
+    // 时段分别挂在各自课程上，课表里看起来就是重复。
+    final courseIdsByName = <String, String>{};
     for (final row in _rows(outputs, 'courses')) {
       final semesterId = _semesterIdOf(row, defaultSemesterId);
       final name = _required(row, 'name');
       final id =
           _optional(row, 'id') ??
-          'plugin-course-${stableId([sourceId, semesterId, name, _optional(row, 'code') ?? ''])}';
+          'plugin-course-${stableId([semesterId, name])}';
+      courseIdsByName.putIfAbsent('$semesterId|$name', () => id);
       courses.add(
         Course(
           id: id,
@@ -273,21 +279,35 @@ class DeclarativeImportMapper {
       );
     }
     final sessions = <CourseSession>[];
+    var skippedSessions = 0;
+    var remappedSessions = 0;
     for (final row in _rows(outputs, 'sessions')) {
-      final courseId = _required(row, 'courseId');
       final semesterId = _semesterIdOf(row, defaultSemesterId);
-      final weekday = _requiredInt(row, 'weekday');
-      final startSlot = _requiredInt(row, 'startSlot');
-      final endSlot = _requiredInt(row, 'endSlot');
-      if (weekday < 1 ||
+      final courseName = _optional(row, 'courseName') ?? '';
+      var courseId = _optional(row, 'courseId') ?? '';
+      // 跨源对齐：插件给的 courseId 不在本次课程列表里（例如实验教务用
+      // 「学期|课程名」自带 id），按同学期同名课程改名到派生 id，避免同一门课
+      // 因 id 不同被拆成两条。
+      if (courseName.isNotEmpty &&
+          !courseIdsByName.containsValue(courseId)) {
+        final mapped = courseIdsByName['$semesterId|$courseName'];
+        if (mapped != null && mapped != courseId) {
+          courseId = mapped;
+          remappedSessions++;
+        }
+      }
+      final weekday = _optionalInt(row, 'weekday') ?? 0;
+      final startSlot = _optionalInt(row, 'startSlot') ?? 0;
+      final endSlot = _optionalInt(row, 'endSlot') ?? 0;
+      // 单行时间解析失败不再让整次同步失败：跳过并计数，结果里给出可读提示。
+      if (courseId.isEmpty ||
+          weekday < 1 ||
           weekday > 7 ||
           startSlot < 1 ||
           endSlot < startSlot ||
           endSlot > 24) {
-        throw const DeclarativeImportException(
-          'IMPORT_INVALID',
-          'session 时间范围无效',
-        );
+        skippedSessions++;
+        continue;
       }
       final weeks = _weeks(row['weeks']);
       final id =
@@ -310,6 +330,12 @@ class DeclarativeImportMapper {
           provenance: provenance,
         ),
       );
+    }
+    if (skippedSessions > 0) {
+      notices.add('已跳过 $skippedSessions 条时间信息无效的时段');
+    }
+    if (remappedSessions > 0) {
+      notices.add('已把 $remappedSessions 条时段对齐到同学期同名课程');
     }
     final grades = <GradeRecord>[];
     for (final row in _rows(outputs, 'grades')) {
@@ -525,9 +551,6 @@ class DeclarativeImportMapper {
     throw DeclarativeImportException('IMPORT_INVALID', '$key 须为整数');
   }
 
-  static int _requiredInt(Map<String, Object?> row, String key) =>
-      _optionalInt(row, key) ??
-      (throw DeclarativeImportException('IMPORT_INVALID', '缺少必填整数 $key'));
 
   static double? _optionalDouble(Map<String, Object?> row, String key) {
     final value = row[key];
