@@ -145,6 +145,28 @@ jobs:
         continue-on-error: true
         run: flutter pub outdated
 
+  plugin-chain:
+    name: Plugin Chain
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: 安装依赖
+        run: flutter pub get
+      # 校本插件仓是独立仓库（third_party/ 下），但它的制品直接决定用户装到的
+      # 插件能不能跑：目录、签名、链派生与视图解析都在这里守。
+      # 0.3.x 及更早的目录在发布时已各自验收并冻结，链校验从 0.4.0 起算。
+      - name: 插件仓目录与签名校验
+        run: python third_party/swust_plugins_repo/tools/validate_repo.py
+      - name: 版本链推导复现
+        run: python third_party/swust_plugins_repo/tools/validate_v2_chain.py --allow-regression --from 0.4.0
+      - name: 链头制品能被宿主解析
+        run: flutter test --no-pub third_party/swust_plugins_repo/tools/verify_v2_0_5_20_artifact.dart
+
   android-jvm:
     name: Android JVM Test
     runs-on: ubuntu-latest
@@ -276,7 +298,7 @@ jobs:
   test:
     name: All Tests
     # runtime 是按需触发的，不进聚合门——它的失败不代表代码有问题。
-    needs: [analyze, flutter-test, dart-package, android-jvm]
+    needs: [analyze, flutter-test, dart-package, android-jvm, plugin-chain]
     runs-on: ubuntu-latest
     steps:
       - name: 全部通过

@@ -243,3 +243,24 @@ flutter build ios --release --no-codesign
 
 **没有缓存 Gradle 依赖**。首次构建 Android 约 3-5 分钟。
 加缓存能快一些，但缓存失效时的排查成本更高，暂时不加。
+## 插件链校验（`plugin-chain` 任务）
+
+`release.yml` 里新增 `plugin-chain`，它和 `analyze`/`flutter-test`/`dart-package`/`android-jvm` 一起作为 `test` 聚合的前置：任何一项挂了，后面的平台构建都不会跑。
+
+它守的是「用户装到的插件还能不能跑」，三件事都在这里做：
+
+| 步骤 | 命令 | 守什么 |
+| --- | --- | --- |
+| 目录与签名 | `python third_party/swust_plugins_repo/tools/validate_repo.py` | catalog 收录的版本必须有制品与签名，字段与 schema 一致 |
+| 版本链推导 | `python third_party/swust_plugins_repo/tools/validate_v2_chain.py --allow-regression --from 0.4.0` | 每个版本有验证器、生成脚本可复现、hostRange 与当前宿主协议匹配、分支改动不回退 |
+| 链头可解析 | `flutter test --no-pub third_party/swust_plugins_repo/tools/verify_v2_0_5_20_artifact.dart` | 当前链头的 manifest/views/flows 能被宿主解析器接受，action 不悬空 |
+
+从 `0.4.0` 起算的原因：0.3.x 及更早的目录在各自发布时已验收并冻结，历史目录不再补生成脚本与验证器（口径写在脚本 `--help` 里）。
+
+本地等价命令（提交前自查用）：
+
+```bash
+python third_party/swust_plugins_repo/tools/validate_repo.py
+python third_party/swust_plugins_repo/tools/validate_v2_chain.py --allow-regression --from 0.4.0
+flutter test --no-pub third_party/swust_plugins_repo/tools/verify_v2_0_5_20_artifact.dart
+```
