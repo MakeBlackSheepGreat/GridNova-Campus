@@ -136,3 +136,23 @@
 | G-13 | 必修学分非 0 / >0 | flows 用 `requiredCredit` 计算必修学分 | 已具备，换证 |
 
 剩余 B 类（26 行，需上机或逐段读流程）：E-13、E-31、E-32、C-13、C-38、S-07、S-13、S-16、S-18、S-19、S-20、S-23、S-24、S-29、S-32、S-37、S-38、A-09、A-10、A-14、A-16、A-21、A-31、A-35、A-42、C-03（其中 A-09/A-10 已复核为非缺口，C-03/A-14/A-16/A-21/A-35/S-16/S-19 已有改名映射）。
+## 第三批：NO-UI-TEXT 57 行的符号级核对（2027-01-02 第五轮）
+
+方法：从行内反引号标识符里取符号名，检查它是否出现在 0.5.20 的 flows/views/manifest 或 `lib/` 中。**符号存在只说明命名还在，不等于行为一致**。
+
+| 结果 | 条数 | 处置 |
+| --- | ---: | --- |
+| 引用符号全部存在 | 14 | 取其中 9 条证据较强的换证（E-34/E-35/E-38/C-04/C-21/H-01/H-29/H-36/S-02） |
+| 部分存在 | 17 | 缺的多是 v5.1.1 内部命名（如 `syncJwglxtFull` 现拆成 `syncJwglxtLight/Grades/Exams/Plan/Profile`），需逐行判断是否等价 |
+| 都不存在 | 5 | C-19、C-32、L-22、H-06、S-50 需单独查（多为旧函数名或测试夹具名） |
+| 行内无标识符 | 21 | 只能按行为/截图核 |
+
+**弱证据未换证**：G-04（`pullToRefresh`）、E-23（`periodic/onTick`）、H-18（图标名）、I-10（`png`、`IoT` 这类通用词）命中不代表该行主张成立，留待逐行判断。
+
+### 已确认的等价关系（供后续改行）
+
+- `syncJwglxtFull` → 现拆为 `syncJwglxtLight` / `syncJwglxtGrades` / `syncJwglxtExams` / `syncJwglxtPlan` / `syncJwglxtProfile` 五个只读流程
+- `recoverSessionCaptcha` → `restoreSession`
+- `gpaTrial` → `gradeInsights`
+- `gradeScope` → `setGradeSemester`
+- `detectJwglxtSite` → `detectAexpSite`（仅实验教务保留站点探测）
