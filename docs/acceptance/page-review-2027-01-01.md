@@ -211,11 +211,13 @@
 
 **新发现的契约门**：`plugin_sdk validate` 不做跨引用校验，悬空动作引用只在安装期以 `VIEW_INVALID` 报错。已在 `test/swust_plugin_flow_integrity_test.dart` 补一条用宿主解析器 `DeclarativeViews.parse` 的用例，把这类问题提前到 CI。
 
-### 学业页四分段与 AI 工具闭环（2027-01-02 03:05，协议 1.41.0，插件 0.5.15）
+### 学业页四分段与 AI 工具闭环（2027-01-02 03:05，插件 0.5.15）
+
+> 更正（2027-01-02 05:00）：本节原先记为「协议 1.41.0」，但 `kHostProtocolVersion` 仍是 `1.40.0`（最后一次升版是 `autoRun` 的 1.40.0）。`segmentActions` 能力已落地并有测试，协议号没有跟着升；插件 `hostRange >=1.39.0` 不受影响。
 
 **学业页**：导航标签与页面标题「成绩」→「学业」；分段由 2 项扩为 4 项（成绩 / 考试 / 评价 / 选课）。切到评价或选课时自动加载对应数据，也可下拉刷新或点按钮刷新。
 
-- 协议 1.41.0 新增 `segmented.segmentActions`（分段文案 → 动作）：切换分段时执行一次，来源 `DeclarativeActionSource.segment`；`sourceSync` 组与 `isWriteback` 流程拒绝，失败静默；同一分段同一页实例只触发一次。
+- 新增 `segmented.segmentActions`（分段文案 → 动作）：切换分段时执行一次，来源 `DeclarativeActionSource.segment`；`sourceSync` 组与 `isWriteback` 流程拒绝，失败静默；同一分段同一页实例只触发一次。
 - 学业页 `actions` 增加 `loadEvaluations` / `loadSelectionStatus`（只读 GET，不算同步）。
 - 真机：`build/s2.png`（四个分段）、`build/s3.png`（评价：未评 0 / 已保存 0 / 已提交 19 + 3 门待评课程）、`build/s4.png`（选课：当前在选课时间内）。
 

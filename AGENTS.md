@@ -32,6 +32,7 @@
 | `docs/DATA_COMPATIBILITY.md` | 旧版本保险库/设置/插件数据升级兼容门禁 | 持久化、密钥存储或格式变更前必读并补旧版夹具回归；升级不得丢旧数据 |
 | `docs/layout-rules.md` | 布局、同步、保险库和交互方面的工程约束 | 修改相关功能前阅读；新增或变更约束时说明影响范围 |
 | `docs/plans/README.md` | 现行插件化重构与 AI 设计总计划；顶部为四层与当前优先级入口 | 只完成有代码、测试或设备证据的条目；阶段推进时写实际结果与日期；5.1.1 对齐以 `SWUST_V511_PARITY_PLAN.md` 为状态源、`SWUST_V511_PARITY_MATRIX.md` 为基线矩阵、`SWUST_V511_TEST_VECTORS.md` 为对拍依据、`SWUST_V2_RUNTIME_GAPS.md` 为底座缺口清单 |
+| `docs/plans/WORKLIST_2027-01-02.md` | 现行待办清单：A/B/C 三档、每项验收标准与证据要求 | 每完成一项追加〈进展〉行（日期+改动+证据路径+质量门数字）；无证据不写完成 |
 | `docs/archive/campus-remediation-2026-12/` | 已冻结的旧 12 阶段计划与配套审计 | 只作历史依据，不继续作为当前计划；原始状态保持原样 |
 | `docs/archive/pre-plugin-2026-12/` | 重构前架构、旧调试/平台构建指引、旧交接单等冻结归档 | 保持原样，不继续作为当前计划或实现依据 |
 | `docs/acceptance/`（按需新建） | 新阶段的设备与集成验收记录 | 写明模拟器 profile、版本、包、合成数据范围与未覆盖项 |
