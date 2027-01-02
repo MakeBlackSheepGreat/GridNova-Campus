@@ -158,3 +158,31 @@ GET /design/funcData_cxFuncDataList.html?func_widget_guid=638C4D80B77BB390E06500
 `funcData_cxFuncDataList.html`（N3050199）返回 `zxs: "63"`，与成绩页「学分进度 63.0 / 236.5」一致，
 且 58（必修）+2（素选）+2（体育）+3（通识）-2（不及格折算）= 63，可确认 `zxs` = **累计已修学分**。
 原来记作「总学时」是错的，已更正。
+## 十、学生信息页的 5 个子表（2027-01-03 03:39）
+
+从 `/js/comp/jwglxt/xjgl/xsxxgl/ckXsxx.js` 里挖出全部子表接口。**所有子表都必须带 `gnmkdm=N100801`**，
+只带 `xh_id` 时分两种情况：`"没有访问权限!"`（子表级）或 `null`（`fromXh_id` 必须为空）。
+
+| 子表 | 接口 | 实测 |
+| --- | --- | --- |
+| 学生选课（本学期已选） | `/xsxxxggl/xsxxwh_cxXsxkxx.html?xh_id=…&fromXh_id=&gnmkdm=N100801&doType=query` | **10 条**，含 `kcmc` 课程、`kch` 课程号、`xf` 学分、`jsxm` 教师、`jxbmc` 教学班、`jxdd` 地点、`kclbmc` 课程类别、`kcgsmc` 课程归属、`kkxy` 开课学院、`sksj` 上课时间 |
+| 等级考试（四六级等） | `/xsxxxggl/xsxxwh_cxDjksxx.html` | 200 JSON，0 条 |
+| 主修专业 | `/xsxxxggl/xsxxwh_cxZxzyxx.html` | 0 条 |
+| 学习经历 | `/xsxxxggl/xsxxwh_cxXsxxjl.html` | 0 条 |
+| 家庭成员 | `/xsxxxggl/xsxxwh_cxXsjtcy.html` | 0 条 |
+| 学年鉴定 | `/xsxxxggl/xsxxwh_cxXsxnjd.html` | 0 条 |
+
+### 10.1 「课表 16 门 vs 已选 10 门」不是缺陷（已澄清）
+
+| 口径 | 数量 | 说明 |
+| --- | --- | --- |
+| 已选课程接口 | 10 门 | 按**课程**计数（如「程序设计基础B」1 门） |
+| 课表课程列表 | 16 条 | 按**教学班/时间片**计数：「模拟电子技术」与其「实验」分开；「程序设计基础B」两位教师各一条；「软件技术基础A」两条（含一条无排课） |
+
+两者都正确，只是粒度不同。UI 复核时看到 16 条不必当异常。
+
+## 十一、课表的「按学年学期」接口不是课程数据（已排除）
+
+`GET /kbcx/xskbcxZccx_cxZcByXnxq.html?gnmkdm=N2154&xnm=2026&xqm=3` 返回 20 条，
+但字段是 `rq` / `zcrq` / `zcrq2` / `zs` / `zsmc`——**周次与日程**，不含 `kcmc`。
+`xqm=16` 返回空数组。结论：课表仍应走 `kbcx_cxXsKb.html` 的 HTML 解析，这条接口帮不上。
