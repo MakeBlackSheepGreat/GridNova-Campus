@@ -186,3 +186,30 @@ GET /design/funcData_cxFuncDataList.html?func_widget_guid=638C4D80B77BB390E06500
 `GET /kbcx/xskbcxZccx_cxZcByXnxq.html?gnmkdm=N2154&xnm=2026&xqm=3` 返回 20 条，
 但字段是 `rq` / `zcrq` / `zcrq2` / `zs` / `zsmc`——**周次与日程**，不含 `kcmc`。
 `xqm=16` 返回空数组。结论：课表仍应走 `kbcx_cxXsKb.html` 的 HTML 解析，这条接口帮不上。
+## 十二、报名申请类：转专业申请有真实数据（2027-01-03 03:57）
+
+四个「报名申请」入口里，只有**转专业申请**返回 JSON，其余三个是普通页面（HTML）。
+
+| 功能 | 接口 | 结果 |
+| --- | --- | --- |
+| **转专业申请** N106263 | `GET /xszzy/xszzysqgl_cxXszzysqIndex2.html?doType=query&gnmkdm=N106263` | **200 JSON，2 条记录** |
+| 学籍异动申请 N102020 | `/xjyd/xjydsq_cxXjydsq.html?doType=details` | HTML 页面（14201 字节），需页面解析 |
+| 推免申请 N104642 | `/tjmsgl/tjmssq_sqTjmsView.html` | HTML 页面（25801 字节） |
+| 双学位报名 N106725 | `/fxgl/fxbm_cxXsfxbmIndex.html?fxlbdm=14` | HTML 页面（8431 字节） |
+
+### 12.1 转专业申请记录字段（实测 2 条）
+
+| 字段 | 含义 | 实测值示例 |
+| --- | --- | --- |
+| `zrzymc` | 转入专业 | 电子信息工程 |
+| `zrjgmc` | 转入学院 | 信息与控制工程学院 |
+| `zy` | 志愿 | 第一志愿 |
+| `zypm` / `zypmzb` | 志愿排名 / 排名占比 | 3 / 5% |
+| `shzt` / `shztmc` | 审核状态 | 2 / 审核中 |
+| `shsj` | 审核时间 | 2026-05-28 |
+| `sqsj` | 申请时间 | 2026-05-13 09:13:57 |
+| `xsqrztmc` | 申请/放弃 | 确认（第 1 条）/ 放弃（第 2 条） |
+| `sqly` | 申请理由 | 自由文本 |
+| `zrxnm` / `zrxqmmc` | 申请学年 / 学期 | 2025-2026 / 2 |
+
+两条记录分别是「确认」与「放弃」，均处于审核中——说明学生可以查到自己提交过的申请与当前状态。
