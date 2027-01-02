@@ -77,3 +77,31 @@
 1. `mapSessionsRaw.courseName` 增加兜底：`kcmc` 为空时回退到可用的课程名字段（需按真实课表响应确定字段名，例如 `kcmc` → `kcbm`/`cdmc` 组合），或在名字为空时**跳过该行并计数**，不要生成「未命名课程」。
 2. 查 `syncJwglxtPlan` 的 `filterPlanRequirementId`（同样按 `id` 非空过滤）与培养方案/学籍写回为何被跳过。
 3. 复跑全量同步后，用课程列表核对同名课程是否只剩一条。
+## 8. 第五轮（宿主孤儿修复后）：拿到新教务的真实错误
+
+数据源页新教务卡片显示「**部分成功**」，最近错误为两条（截图 `build/b3-login/51-cards.png`）：
+
+```
+FLOW_VARIABLE_MISSING: emit 输入变量不存在
+PARSER_TABLE_NOT_FOUND: 页面中未找…（表格）
+```
+
+| 错误 | 归属 | 判读 |
+| --- | --- | --- |
+| `FLOW_VARIABLE_MISSING: emit` | 新教务某个 full 流程 | 某个 `emit` 的输入变量在该分支没有生产点（典型：可选数据缺失时前一步 `onFail: continue` 跳过了产出） |
+| `PARSER_TABLE_NOT_FOUND` | 培养方案页 | `parse_tables` 的选择器 `table.table.text-center` 在真实页面上没命中 → 培养方案必然「未保存」 |
+
+### 本轮已完成的宿主修复
+
+「未命名课程」的根因在宿主：会话引用的 `courseId` 不在本次课程列表里、又没有课程名可对齐时，
+宿主仍把时段写进库，界面上就成了「上课安排 · 未命名课程」。已改为**跳过并计数**：
+
+- `lib/plugins/runtime/declarative_import.dart`：新增 `bundleCourseIds` 检查，孤儿时段计入 `orphanSessions`，摘要里输出「已跳过 N 条找不到对应课程的时段」
+- 回归测试 `test/declarative_import_orphan_session_test.dart`：正常时段保留、孤儿时段跳过且摘要可见
+- `flutter analyze --no-pub lib` 无问题
+
+### 下一轮的三件事（都不需要用户参与）
+
+1. 定位新教务那个 `emit`：逐个 full 流程找「有 emit、无生产点」的变量，补齐或改成条件发射
+2. 培养方案选择器：用插件侧的一次性诊断（把页面 HTML 头部存进插件存储）或换用更宽的选择器（如 `table` + 表头特征）重试
+3. 修完后复跑全量同步 + 课程列表核对同名课程只剩一条

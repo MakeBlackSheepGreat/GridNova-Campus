@@ -281,6 +281,8 @@ class DeclarativeImportMapper {
     final sessions = <CourseSession>[];
     var skippedSessions = 0;
     var remappedSessions = 0;
+    var orphanSessions = 0;
+    final bundleCourseIds = courses.map((c) => c.id).toSet();
     for (final row in _rows(outputs, 'sessions')) {
       final semesterId = _semesterIdOf(row, defaultSemesterId);
       final courseName = _optional(row, 'courseName') ?? '';
@@ -309,6 +311,13 @@ class DeclarativeImportMapper {
         skippedSessions++;
         continue;
       }
+      // 孤儿时段：引用的 courseId 不在本次课程列表里，且没有课程名可用来
+      // 对齐（例如课表里实验课行的课程名列为空）。继续写会生成一条挂在
+      // 不存在课程上的时段，界面上显示为「未命名课程」——宁可跳过并计数。
+      if (!bundleCourseIds.contains(courseId)) {
+        orphanSessions++;
+        continue;
+      }
       final weeks = _weeks(row['weeks']);
       final id =
           _optional(row, 'id') ??
@@ -333,6 +342,9 @@ class DeclarativeImportMapper {
     }
     if (skippedSessions > 0) {
       notices.add('已跳过 $skippedSessions 条时间信息无效的时段');
+    }
+    if (orphanSessions > 0) {
+      notices.add('已跳过 $orphanSessions 条找不到对应课程的时段');
     }
     if (remappedSessions > 0) {
       notices.add('已把 $remappedSessions 条时段对齐到同学期同名课程');
