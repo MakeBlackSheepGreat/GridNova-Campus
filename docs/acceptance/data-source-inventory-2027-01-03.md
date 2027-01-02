@@ -41,3 +41,23 @@
 1. **不要猜 URL**：该部署对不存在的路径统一返回「系统维护页面」，猜错和功能缺失无法区分；
 2. **正确定位方式**：门户 SPA（`jw-base`）菜单 → 点进页面 → 看 iframe src / 接口调用；
 3. 选课清单那次能成功，就是因为拿到了页面**隐藏字段**并复刻 POST，而不是猜路径。
+## 五、新增：奖惩信息（接口已验证，当前账号无记录）
+
+从学生信息页的 JS（`/js/comp/jwglxt/xjgl/xsxxgl/ckXsxx.js`）里找到 jqGrid 的两个接口：
+
+| 数据 | 接口 | 必需参数 |
+| --- | --- | --- |
+| 奖励 | `GET /xsjcgl/jlxxwh_getXsJlxx.html` | `doType=query&gnmkdm=N100801&xh_id=<学号内部ID>` |
+| 处分 | `GET /xsjcgl/xscfxxwh_getXsCfxx.html` | 同上 |
+
+**验证（2027-01-03 02:33，浏览器内同源请求）**：
+
+```
+jlxxwh_getXsJlxx  → 200, JSON, items = 0
+xscfxxwh_getXsCfxx → 200, JSON, items = 0
+```
+
+返回结构是 jqGrid 标准包：`{currentPage, currentResult, entityOrField, items, limit, offset}`。
+当前账号两项都是空列表（没有奖励/处分记录），接口本身可用。
+
+注意：**必须带 `doType=query&gnmkdm=N100801`**，只带 `xh_id` 会返回「错误提示」页（2902 字节 HTML）。
