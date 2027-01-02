@@ -213,3 +213,20 @@ GET /design/funcData_cxFuncDataList.html?func_widget_guid=638C4D80B77BB390E06500
 | `zrxnm` / `zrxqmmc` | 申请学年 / 学期 | 2025-2026 / 2 |
 
 两条记录分别是「确认」与「放弃」，均处于审核中——说明学生可以查到自己提交过的申请与当前状态。
+## 十三、学籍异动申请：有 1 条真实记录（2027-01-03 04:30）
+
+| 项 | 值 |
+| --- | --- |
+| 接口 | `GET /xjyd/xjydsq_cxXjydsq.html?doType=query&gnmkdm=N102020` |
+| 是否需要 `pkey` | **不需要**（页面 JS 里的 `?doType=query&pkey=` 写法用于编辑态；不带 pkey 也能查） |
+| 实测 | 200 JSON，**1 条** |
+| 已确认字段 | `xjydmc` 异动名称=转专业、`xjyd_id`=2026003023、`ydlbm`=23、`sqsj`=2026-06-11、`xnmc`=2025-2026、`xqmmc`=2、`shzt`=3 |
+
+## 十四、报名申请类四项的最终状态
+
+| 功能 | 接口 | 数据 |
+| --- | --- | --- |
+| 转专业申请 N106263 | `xszzysqgl_cxXszzysqIndex2.html?doType=query&gnmkdm=N106263` | **2 条**（电子信息工程 第一志愿 / 通信工程 第二志愿，均审核中） |
+| 学籍异动申请 N102020 | `xjydsq_cxXjydsq.html?doType=query&gnmkdm=N102020` | **1 条**（转专业，2026-06-11） |
+| 推免申请 N104642 | 页面 HTML | 未取数 |
+| 双学位报名 N106725 | 页面 HTML | 未取数 |
