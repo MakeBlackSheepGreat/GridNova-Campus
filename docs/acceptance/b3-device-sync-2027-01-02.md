@@ -379,3 +379,31 @@ form: fromXh_id=  xfyqjd_id=<节点>  xh_id=<隐藏域>
 1. 节点 id 改从页面 JS 字面量用正则抓（`xfyqjd_id=\"...` 只出现在脚本字符串里），不再依赖 DOM；
 2. 顺带确认 `#xh_id` 解析为空的原因：把 `syncPlanPage` 前 2KB 与浏览器 fetch 的开头逐字节比对；
 3. 两条任一生效，`planCourses` 就能一次拿到 116 行。
+## 16. 第十三轮（按用户提示复查「学生信息查询」页）：培养方案的真实位置
+
+### 16.1 我之前的抓法错在哪
+
+| 我做过的 | 问题 |
+| --- | --- |
+| 只盯「学业情况查询」（`xsxyqk_*`）页 | 那个页的学分要求树和课程表**都是 JS 生成**；行数据来自逐节点 `POST xsxyqk_cxJxzxjhxfyqKcxx.html`（必修 66/限选 30/其他 20 行）。它的 `<li xfyqjd_id>` 不在原始 HTML 里，所以 `parse_html_records` 永远空 |
+| 打开页面时漏了 `echarts=1&layout=default` | 少了这两个参数，页面连 `jQuery` 都不初始化 → 我据此误判成「学校侧无数据」 |
+| 没查「学生信息查询」页 | **培养方案的真身在这里**：该页标签栏里有「培养方案」，隐藏域 `jxzxjhxx_id=202531105`，点开后是 `jxzxjhgl/jxzxjhxxwh_cxDyJxzxjhxx.html?jxzxjhxx_id=202531105&gnmkdm=N100801`，**响应体直接是 PDF**（`%PDF-1.4`，11453 字节） |
+
+### 16.2 证据
+
+- 学生信息查询页文本与标签：`基本信息/学籍信息/学生照片/其他信息/联系方式/奖惩信息/成绩信息/选课信息/**培养方案**/学籍异动`
+- 该页 HTML 内含 `name="jxzxjhxx_id" value="202531105"`
+- 计划详情页响应：`%PDF-1.4`，10 个 Flate 流（已存 `build/plan-202531105.pdf`）
+
+### 16.3 改动（0.5.47）
+
+`loadPlanPdf`（应用里「培养方案」页的刷新动作）原来从学业情况页 `extract_links` 找 PDF 链接——那里没有可用链接，断言必挂。现在：
+
+1. `profile`（学生信息页）之后用正则取 `jxzxjhxx_id`；
+2. 拼出固定 PDF 地址 `jxzxjhgl/jxzxjhxxwh_cxDyJxzxjhxx.html?jxzxjhxx_id={{id}}&fromXh_id=&gnmkdm=N100801`；
+3. 作为**首选候选**塞进 `planCandidates`，`bytes` 会先按它取 base64，再回退到旧链接。
+
+### 16.4 真机现状（0.5.47）
+
+应用内「学分修读进度」页本身已有完整培养方案数据（需修 193.5、必修 139.5、选修 54.0、按学期汇总 2026→2029 共 ~59 门），说明计划数据在本地是可用的；
+同步卡片里的「新教务培养方案」项与这个页面走的是不同数据源，仍标「部分成功」，下一步把它接到同一条 PDF 链路上。
