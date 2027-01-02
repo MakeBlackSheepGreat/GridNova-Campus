@@ -61,3 +61,53 @@ xscfxxwh_getXsCfxx → 200, JSON, items = 0
 当前账号两项都是空列表（没有奖励/处分记录），接口本身可用。
 
 注意：**必须带 `doType=query&gnmkdm=N100801`**，只带 `xh_id` 会返回「错误提示」页（2902 字节 HTML）。
+## 六、新增：学生学分绩点信息查询（N3050199）——已打通并接入应用
+
+功能清单见 [jwxt-function-menu-2027-01-03.md](jwxt-function-menu-2027-01-03.md)（那篇由 `/xtgl/index_cxMenuList.html` 解析而来，共 19 项）。
+
+### 6.1 取数链路
+
+`N3050199` 是**动态表单页**，取数接口不在页面 HTML 里，而在这份按功能号命名的脚本里：
+
+```
+/js/dynamic/N3050199-cx-min.js
+```
+
+里面有 jqGrid 的 `url`：
+
+```
+GET /design/funcData_cxFuncDataList.html?func_widget_guid=638C4D80B77BB390E065000000000001&gnmkdm=N3050199&page=1&rows=100
+```
+
+请求头必须带 `X-Requested-With: XMLHttpRequest`。
+
+### 6.2 实测数据（2027-01-03）
+
+| 项 | 值 |
+| --- | --- |
+| 必修课学分 | 58 |
+| **必修课学分绩点** | **3.52** |
+| 学位课学分 / 绩点 | 0 / 0 |
+| 素质选修课学分 | 2 |
+| 体育课学分 | 2 |
+| 通识课学分 | 3 |
+| 不及格学分 | 0 |
+| 总学时 | 63 |
+
+### 6.3 应用内接入（0.5.73）
+
+学业页「选课」页签新增「学分绩点」卡片：
+
+- 按钮 `同步学分绩点` → flow `syncJwglxtGpa`
+- 流程：读 UA → GET 取数接口（`responseType: text`）→ 6 个正则抽字段 → 拼摘要 → 写存储 `gpa_summary` → emit
+- 真机实测显示：`必修绩点 3.52 · 必修 58 学分 · 素质选修 2 · 体育 2 · 通识 3 · 不及格 0`
+
+证据：`build/ui-audit/G1-gpa-card.png`（卡片）、`build/ui-audit/G2-gpa-result.png`（同步结果）。
+
+### 6.4 又一次踩坑记录
+
+| 现象 | 原因 | 修法 |
+| --- | --- | --- |
+| 导入报 `FLOW_INVALID: emit 含未…` | `emit` 只接受 `input` + `saveAs`，我写成了 `values` 映射 | 改成 `{'op':'emit','input':...,'saveAs':'gpaSummary'}` |
+| 发布脚本报找不到 `README.md` | 新版本目录只复制了 `strings/assets`，漏了 `README.md` | 构建脚本补充 `README.md`/`LICENSE`/`CHANGELOG.md` 复制 |
+| 手工 `Compress-Archive` 出的包导入失败 | 目录重打包不等于发布脚本产出的签名包 | **必须用 `<version>/plugin.gnplugin.zip`**，不要自己压 |
