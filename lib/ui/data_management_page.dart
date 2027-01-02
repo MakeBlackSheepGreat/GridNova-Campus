@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../data/swust_electives.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
 import 'widgets/glass.dart';
@@ -26,6 +27,8 @@ class DataManagementPage extends StatelessWidget {
       title: '数据管理',
       body: ThemePageListView(
         children: [
+          const ThemePageSectionLabel('校本内置数据'),
+          const ThemePageCard(children: [_BuiltInDataTile()]),
           const ThemePageSectionLabel('本机数据'),
           ThemePageCard(
             children: [
@@ -310,5 +313,92 @@ class DataManagementPage extends StatelessWidget {
       ..showSnackBar(
         SnackBar(content: Text(message), duration: const Duration(seconds: 3)),
       );
+  }
+}
+/// 「校本内置数据」：随包内置、只读的历史数据（来自选课系统的美育标识等）。
+///
+/// 美育属性只在选课期可见，教务其他入口都没有，所以抓下来随包发布；
+/// 这里给用户一个可见入口，说明数据口径与抓取时间。
+class _BuiltInDataTile extends StatefulWidget {
+  const _BuiltInDataTile();
+
+  @override
+  State<_BuiltInDataTile> createState() => _BuiltInDataTileState();
+}
+
+class _BuiltInDataTileState extends State<_BuiltInDataTile> {
+  SwustElectiveDataset? _dataset;
+  var _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    SwustElectives.load().then((value) {
+      if (!mounted) return;
+      setState(() {
+        _dataset = value;
+        _loaded = true;
+      });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dataset = _dataset;
+    final subtitle = !_loaded
+        ? '读取中…'
+        : dataset == null
+        ? '未随包提供'
+        : '${dataset.term} · 素质选修 ${dataset.courses.length} 门，其中美育 ${dataset.aestheticCourses.length} 门';
+    return SettingsTile(
+      icon: Icons.menu_book_outlined,
+      title: '校本素质选修课（含美育）',
+      subtitle: subtitle,
+      onTap: dataset == null ? null : () => _showCourses(context, dataset),
+    );
+  }
+
+  void _showCourses(BuildContext context, SwustElectiveDataset dataset) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+              child: Text(
+                '${dataset.term} · ${dataset.round}',
+                style: AppTheme.title,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+              child: Text(
+                dataset.note,
+                style: AppTheme.caption,
+              ),
+            ),
+            for (final course in dataset.courses)
+              ListTile(
+                dense: true,
+                title: Text(course.name),
+                subtitle: Text(
+                  [
+                    course.code,
+                    if (course.credit != null) '${course.credit} 学分',
+                    if (course.attribute.isNotEmpty) course.attribute,
+                  ].join(' · '),
+                ),
+                trailing: course.isAesthetic
+                    ? const Chip(label: Text('美育'), visualDensity: VisualDensity.compact)
+                    : null,
+              ),
+            const SizedBox(height: 12),
+          ],
+        ),
+      ),
+    );
   }
 }
