@@ -42,22 +42,23 @@ void main() {
     expect(overview['month'], '2026-12');
     final list = (overview['list']! as List).cast<Map>();
     expect(list, hasLength(3));
+    // 当前学期置顶，其余按开始日期倒序（未来学期不再压到最前）。
     expect(list.map((e) => e['id']), [
+      '2026-2027-1',
       '2027-2028-1',
       '2026-2027-2',
-      '2026-2027-1',
     ]);
-    final newest = list[0];
-    expect(newest['synced'], isFalse);
-    expect(newest['name'], '2027-2028学年第一学期');
-    expect(newest['subtitle'], '内置校历 · 8/30 开学 · 共 20 周 · 1/16 结束');
-    final second = list[1];
-    expect(second['subtitle'], '内置校历 · 2/22 开学 · 共 20 周 · 7/11 结束');
-    final active = list[2];
+    final active = list[0];
     expect(active['synced'], isTrue);
     expect(active['tagText'], '当前');
     expect(active['subtitle'], '9/1 开学 · 共 20 周 · 1/18 结束');
     expect(active['startMonth'], '2026-09');
+    final newest = list[1];
+    expect(newest['synced'], isFalse);
+    expect(newest['name'], '2027-2028学年第一学期');
+    expect(newest['subtitle'], '内置校历 · 8/30 开学 · 共 20 周 · 1/16 结束');
+    final second = list[2];
+    expect(second['subtitle'], '内置校历 · 2/22 开学 · 共 20 周 · 7/11 结束');
 
     final preserved = computeSemesterOverview(
       semesters: const [],

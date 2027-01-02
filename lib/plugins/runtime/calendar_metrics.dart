@@ -22,7 +22,7 @@ String _termNameFromId(String id) {
   return '${parts[0]}-${parts[1]}学年第$label学期';
 }
 
-/// 学期总览：同步学期在前（按开始日期倒序），内置校历补充未同步学期。
+/// 学期总览：当前/进行中学期置顶，其余按开始日期倒序；内置校历补充未同步学期。
 ///
 /// 返回 `list`（每项 id/name/startDate/startShort/endShort/totalWeeks/synced/
 /// isActive/isNow/tagText/subtitle/startMonth）与 `month`（沿用 monthIn 的
@@ -76,9 +76,15 @@ Map<String, Object> computeSemesterOverview({
   for (final term in builtin) {
     add(term, synced: false);
   }
-  entries.sort(
-    (a, b) => (b['startDate'] as String).compareTo(a['startDate'] as String),
-  );
+  // 当前学期置顶：学生打开校历第一眼要看的是当前学期，
+  // 而不是列表里最晚开始的那个（纯倒序会把未来学期排到最前）。
+  int rank(Map<String, Object?> entry) =>
+      entry['isActive'] == true || entry['isNow'] == true ? 0 : 1;
+  entries.sort((a, b) {
+    final byRank = rank(a).compareTo(rank(b));
+    if (byRank != 0) return byRank;
+    return (b['startDate'] as String).compareTo(a['startDate'] as String);
+  });
   final incoming = (monthIn ?? '').trim();
   final month = RegExp(r'^\d{4}-\d{2}$').hasMatch(incoming)
       ? incoming
