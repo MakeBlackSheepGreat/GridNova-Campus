@@ -75,6 +75,10 @@ try {
     $verify = dart run tool/plugin_sdk.dart verify $artifact --signature $sig --publisher $pub 2>&1 | Out-String
     Write-Output ($verify.Trim())
     if ($verify -notmatch 'VERIFIED') { throw 'verify 未通过' }
+    # 版本目录必须自带 publisher.json（validate_repo 会查），发布者公钥是公开材料。
+    if ((Resolve-Path $pub).Path -ne (Join-Path $target 'publisher.json')) {
+      Copy-Item $pub (Join-Path $target 'publisher.json') -Force
+    }
     # 离线包：validate_repo 要求 plugin.gnplugin.zip 恰含这四个条目且与磁盘逐字节一致
     $readme = Join-Path $pluginDir 'README.md'
     $bundleStage = Join-Path ([System.IO.Path]::GetTempPath()) ('gnbundle-' + [guid]::NewGuid().ToString('N'))
