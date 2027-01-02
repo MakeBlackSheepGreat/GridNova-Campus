@@ -97,3 +97,11 @@ Target dart_build failed: Error: Building native assets failed.
 
 1. 在能构建的环境执行 `flutter build hap --debug`，或由 DevEco 打开 `ohos/` 直接 assemble
 2. `hdc install` 新 HAP → 商店安装 0.5.21 → 复跑 §7 的逐页双态清单
+### 8.1 追加诊断（2027-01-02 12:50）
+
+| 尝试 | 结果 |
+| --- | --- |
+| `flutter config --no-enable-native-assets` 后重打 | `Package(s) objective_c pdfium_dart require the dart assets feature to be enabled` —— 关不掉 |
+| 恢复 `--enable-native-assets` 后 `-v` 重打 | 栈指向 `flutter_tools/.../native_assets.dart:564 _runDartHooks`，`SocketException errno=1225 address=127.0.0.1 port=5xxxx` |
+
+结论：失败发生在 **Dart build hooks 起本地服务**这一步，本机沙箱不允许回环连接，构建侧无法绕过（审批提示在本会话禁用）。配置已恢复为 `enable-native-assets: true`，不影响 Android 构建。
