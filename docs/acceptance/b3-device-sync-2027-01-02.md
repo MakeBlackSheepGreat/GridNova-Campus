@@ -173,3 +173,42 @@ PARSER_TABLE_NOT_FOUND: 页面中未找…（表格）
   在 `plugin_state` 里写入了 `plan_page_head` 键但值为空——说明 `extract` 也没取到内容，即 `syncPlanPage`
   本身可能是空响应。下一步应改为把页面长度与 URL 一起落到存储，或直接在卡片详情里显示，再判断是
   「会话对该页无效」「SPA 外壳」还是「JSON 响应」。这不属于 B3 的去重范围，单独跟踪。
+## 11. 第八轮（0.5.29 / 0.5.30）：培养方案页真相 = zftal SPA 外壳，没有表格
+
+### 11.1 诊断链的三次修正
+
+| 版本 | 改动 | 结果 |
+| --- | --- | --- |
+| 0.5.28 | `extract(pattern='^[\\s\\S]{0,400}', group=1)` | 写入 `plan_page_head` 但恒为空串 |
+| 0.5.29 | 去掉 `fetchPlanPage` 的 `echarts=1&layout=default` 参数；把最终 URL 写进 `plan_page_url` | URL 确认正确，但 head 仍空 |
+| 0.5.30 | 正则改 `^([\\s\\S]{0,400})`——**0.5.28/29 的 `group=1` 配的是一个没有捕获组的正则，所以永远取到空串** | **拿到真实页面开头** |
+
+### 11.2 结论
+
+`plan_page_url` = `https://jwxt.swust.edu.cn/xsxy/xsxyqk_cxXsxyqkIndex.html?gnmkdm=N105515`，
+`plan_page_head` 实际内容是 zfsoft 前端框架的外壳页：
+
+```html
+<!doctype html>
+<html><head>
+<script type="text/javascript">
+	var _path = "";
+	var _stylePath = "/zftal-ui-v5-1.0.2";
+	var _reportPath = "https://jwxt.swust.edu.cn/WebReport";
+```
+
+即：**这个 URL 返回的是 SPA 外壳，表格由前端脚本再请求接口后渲染**。所以 `parse_tables` 无论选择器写成
+`table.table.text-center` 还是 `table`，实得都是 0 张——不是选择器写窄，是响应里根本没有表格。
+
+### 11.3 下一步（明确到接口层）
+
+1. 在 0.5.30 的 `plan_page_head` 基础上再存一段更大的切片（或直接存 `<script src>` 列表），
+   找到前端请求的数据接口（zftal 常见形态：`/xsxy/xsxyqk_cxXsxyqk.html`、`...List.html` 或 POST JSON）。
+2. 把 `fetchPlanPage` 改成请求该接口，`responseType: json`，解析方式从 `parse_tables` 改为 `map_records`。
+3. 在那之前，培养方案这一项在同步摘要里保持「未保存」，不做假成功。
+
+### 11.4 本轮同时修掉的构建侧坑
+
+- `release_plugin.ps1` 要求版本目录里有 `README.md`，0.5.29 首次发版因缺它中断 → 生成脚本改为从上一版复制。
+- 0.5.30 首次构建把 `diagPlanPageUrl` 又插了一次，导入报 `FLOW_INVALID: 流程内步骤 id 重复`（真机实测）
+  → 生成脚本改为「已存在则跳过」。
