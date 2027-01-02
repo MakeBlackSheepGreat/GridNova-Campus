@@ -2,12 +2,42 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart' show AssetBundle, rootBundle;
 
-/// 校本素质选修课（含美育标识）的内置历史数据。
-///
-/// 这些数据来自选课系统的「素质选修课」页签：`美育课程` 这个属性**只在选课期**
-/// 的课程列表里出现，教务的成绩 / 培养方案 / 学业情况三个入口都没有，
-/// 选课期一过就再也取不到，所以抓下来随包内置（抓取说明见
-/// `docs/acceptance/swust-electives-2026-2027-2.md`）。
+/// 校本选课数据里的一个教学班。
+class SwustClassSection {
+  const SwustClassSection({
+    required this.classCode,
+    required this.teachers,
+    required this.titles,
+    required this.time,
+    required this.place,
+    required this.college,
+    required this.nature,
+    required this.capacity,
+  });
+
+  final String classCode;
+  final String teachers;
+  final String titles;
+  final String time;
+  final String place;
+  final String college;
+  final String nature;
+  final String capacity;
+
+  factory SwustClassSection.fromJson(Map<String, Object?> json) =>
+      SwustClassSection(
+        classCode: (json['classCode'] as String? ?? '').trim(),
+        teachers: (json['teachers'] as String? ?? '').trim(),
+        titles: (json['titles'] as String? ?? '').trim(),
+        time: (json['time'] as String? ?? '').trim(),
+        place: (json['place'] as String? ?? '').trim(),
+        college: (json['college'] as String? ?? '').trim(),
+        nature: (json['nature'] as String? ?? '').trim(),
+        capacity: (json['capacity'] as String? ?? '').trim(),
+      );
+}
+
+/// 一门课（素质选修 / 体育项目）+ 它在本轮次的教学班。
 class SwustElectiveCourse {
   const SwustElectiveCourse({
     required this.code,
@@ -15,6 +45,7 @@ class SwustElectiveCourse {
     required this.credit,
     required this.attribute,
     required this.isAesthetic,
+    required this.classes,
   });
 
   final String code;
@@ -27,68 +58,85 @@ class SwustElectiveCourse {
   /// 是否美育课（属性或课程名里带「美育」）。
   final bool isAesthetic;
 
-  factory SwustElectiveCourse.fromJson(Map<String, Object?> json) =>
-      SwustElectiveCourse(
-        code: (json['code'] as String? ?? '').trim(),
-        name: (json['name'] as String? ?? '').trim(),
-        credit: (json['credit'] as num?)?.toDouble(),
-        attribute: (json['attribute'] as String? ?? '').trim(),
-        isAesthetic: json['isAesthetic'] as bool? ?? false,
-      );
+  final List<SwustClassSection> classes;
 
-  Map<String, Object?> toJson() => {
-    'code': code,
-    'name': name,
-    'credit': credit,
-    'attribute': attribute,
-    'isAesthetic': isAesthetic,
-  };
+  factory SwustElectiveCourse.fromJson(Map<String, Object?> json) {
+    final rawClasses = (json['classes'] as List?) ?? const [];
+    return SwustElectiveCourse(
+      code: (json['code'] as String? ?? '').trim(),
+      name: (json['name'] as String? ?? '').trim(),
+      credit: (json['credit'] as num?)?.toDouble(),
+      attribute: (json['attribute'] as String? ?? '').trim(),
+      isAesthetic: json['isAesthetic'] as bool? ?? false,
+      classes: [
+        for (final raw in rawClasses)
+          if (raw is Map)
+            SwustClassSection.fromJson(raw.cast<String, Object?>()),
+      ],
+    );
+  }
 }
 
-/// 一份内置数据集的元信息 + 课程。
+/// 一份内置选课数据集：来源元信息 + 素质选修课 + 体育项目。
 class SwustElectiveDataset {
   const SwustElectiveDataset({
     required this.term,
     required this.round,
     required this.capturedAt,
     required this.note,
-    required this.courses,
+    required this.electiveCourses,
+    required this.peCourses,
   });
 
   final String term;
   final String round;
   final String capturedAt;
   final String note;
-  final List<SwustElectiveCourse> courses;
+  final List<SwustElectiveCourse> electiveCourses;
+  final List<SwustElectiveCourse> peCourses;
 
-  List<SwustElectiveCourse> get aestheticCourses =>
-      courses.where((course) => course.isAesthetic).toList(growable: false);
+  List<SwustElectiveCourse> get aestheticCourses => electiveCourses
+      .where((course) => course.isAesthetic)
+      .toList(growable: false);
+
+  /// 全部教学班条数（素质选修 + 体育项目）。
+  int get classSectionCount =>
+      electiveCourses.fold<int>(0, (sum, c) => sum + c.classes.length) +
+      peCourses.fold<int>(0, (sum, c) => sum + c.classes.length);
 
   factory SwustElectiveDataset.fromJson(Map<String, Object?> json) {
     final source = (json['source'] as Map?)?.cast<String, Object?>() ?? {};
-    final rawCourses = (json['courses'] as List?) ?? const [];
+    List<SwustElectiveCourse> parse(String key) {
+      final raw = (json[key] as List?) ?? const [];
+      return [
+        for (final item in raw)
+          if (item is Map)
+            SwustElectiveCourse.fromJson(item.cast<String, Object?>()),
+      ];
+    }
+
     return SwustElectiveDataset(
       term: source['term'] as String? ?? '',
       round: source['round'] as String? ?? '',
       capturedAt: source['capturedAt'] as String? ?? '',
       note: source['note'] as String? ?? '',
-      courses: [
-        for (final raw in rawCourses)
-          if (raw is Map) SwustElectiveCourse.fromJson(raw.cast<String, Object?>()),
-      ],
+      electiveCourses: parse('electiveCourses'),
+      peCourses: parse('peCourses'),
     );
   }
 }
 
-/// 内置素质选修课数据集的加载入口。
+/// 内置素质选修课 / 体育项目数据的加载入口。
+///
+/// 这些数据来自选课系统：`美育课程` 属性、各教学班的教师/时间/地点
+/// **只在选课期可见**，教务的成绩与培养方案入口都没有，选课期一过就取不到，
+/// 所以抓下来随包内置（抓取说明见 `docs/acceptance/swust-electives-2026-2027-2.md`）。
 class SwustElectives {
   const SwustElectives._();
 
-  /// 当前随包内置的数据文件（按学期命名，新增学期时并列加文件即可）。
   static const String assetPath =
       'assets/swust/electives/swust-electives-2026-2027-2.json';
 
-  /// 读并解析内置数据集；读不到时返回 null，调用方按「没有内置数据」处理。
   static Future<SwustElectiveDataset?> load({AssetBundle? bundle}) async {
     try {
       final raw = await (bundle ?? rootBundle).loadString(assetPath);

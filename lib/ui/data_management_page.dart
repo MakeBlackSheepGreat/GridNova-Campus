@@ -349,7 +349,9 @@ class _BuiltInDataTileState extends State<_BuiltInDataTile> {
         ? '读取中…'
         : dataset == null
         ? '未随包提供'
-        : '${dataset.term} · 素质选修 ${dataset.courses.length} 门，其中美育 ${dataset.aestheticCourses.length} 门';
+        : '${dataset.term} · 素质选修 ${dataset.electiveCourses.length} 门（美育 '
+              '${dataset.aestheticCourses.length}）· 体育项目 ${dataset.peCourses.length} 门 '
+              '/ 共 ${dataset.classSectionCount} 个教学班';
     return SettingsTile(
       icon: Icons.menu_book_outlined,
       title: '校本素质选修课（含美育）',
@@ -380,25 +382,57 @@ class _BuiltInDataTileState extends State<_BuiltInDataTile> {
                 style: AppTheme.caption,
               ),
             ),
-            for (final course in dataset.courses)
-              ListTile(
-                dense: true,
-                title: Text(course.name),
-                subtitle: Text(
-                  [
-                    course.code,
-                    if (course.credit != null) '${course.credit} 学分',
-                    if (course.attribute.isNotEmpty) course.attribute,
-                  ].join(' · '),
-                ),
-                trailing: course.isAesthetic
-                    ? const Chip(label: Text('美育'), visualDensity: VisualDensity.compact)
-                    : null,
+            if (dataset.electiveCourses.isNotEmpty) ...[
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 8, 20, 4),
+                child: Text('素质选修课'),
               ),
+              for (final course in dataset.electiveCourses)
+                _BuiltInCourseTile(course: course),
+            ],
+            if (dataset.peCourses.isNotEmpty) ...[
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 12, 20, 4),
+                child: Text('体育项目'),
+              ),
+              for (final course in dataset.peCourses)
+                _BuiltInCourseTile(course: course),
+            ],
             const SizedBox(height: 12),
           ],
         ),
       ),
+    );
+  }
+}
+/// 一门内置课程（可展开看教学班）。
+class _BuiltInCourseTile extends StatelessWidget {
+  const _BuiltInCourseTile({required this.course});
+
+  final SwustElectiveCourse course;
+
+  @override
+  Widget build(BuildContext context) {
+    final first = course.classes.isEmpty ? null : course.classes.first;
+    final detail = [
+      course.code,
+      if (course.credit != null) '${course.credit} 学分',
+      if (course.attribute.isNotEmpty) course.attribute,
+      if (first != null && first.teachers.isNotEmpty) first.teachers,
+      if (first != null && first.time.isNotEmpty) first.time,
+      if (first != null && first.place.isNotEmpty) first.place,
+      if (course.classes.length > 1) '共 ${course.classes.length} 个教学班',
+    ].join(' · ');
+    return ListTile(
+      dense: true,
+      title: Text(course.name),
+      subtitle: Text(detail),
+      trailing: course.isAesthetic
+          ? const Chip(
+              label: Text('美育'),
+              visualDensity: VisualDensity.compact,
+            )
+          : null,
     );
   }
 }

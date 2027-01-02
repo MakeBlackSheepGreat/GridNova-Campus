@@ -1,85 +1,1320 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "source": {
     "system": "新教务（jwxt）学生选课",
-    "url": "https://jwxt.swust.edu.cn/xsxy/../xsxk/zzxkyzb_cxZzxkYzbIndex.html?gnmkdm=N253512&layout=default",
-    "tab": "素质选修课（页签编码 10）",
-    "capturedAt": "2027-01-02T22:20:00+08:00",
+    "url": "https://jwxt.swust.edu.cn/xsxk/zzxkyzb_cxZzxkYzbIndex.html?gnmkdm=N253512&layout=default",
+    "tabs": [
+      "素质选修课（页签 10）",
+      "体育项目（页签 05）"
+    ],
+    "capturedAt": "2027-01-02T23:12:00+08:00",
     "term": "2026-2027 学年 2 学期",
     "round": "第 1 轮",
     "window": "2026-12-28 09:00:00 ~ 2027-01-03 23:59:59",
-    "note": "「美育课程」这一课程属性只在选课系统当前轮次列表中出现，教务的成绩/培养方案/学业情况页面都没有；选课期结束后无法再取。"
+    "note": "「美育课程」与各教学班的教师/时间/地点只在选课期可见；教务成绩、培养方案、学业情况入口都没有这些信息，选课期结束后无法再取。"
   },
-  "courses": [
+  "electiveCourses": [
     {
       "code": "MYT26020",
       "name": "艺术思政与AI领导力",
       "credit": 1,
-      "attribute": "",
-      "isAesthetic": false
+      "attribute": "教学班上课教",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "MYT26020-001",
+          "teachers": "张强、顾倩、陈玉芳",
+          "titles": "教授、副教授、副教授",
+          "time": "星期二第5-6节{9-16周}",
+          "place": "东7A附101",
+          "college": "马克思主义学院",
+          "nature": "公共选修",
+          "capacity": "141/160"
+        }
+      ]
     },
     {
       "code": "CLT2610W",
       "name": "死亡文化与生死教育(网-美育)",
       "credit": 1,
-      "attribute": "美育课程",
-      "isAesthetic": true
+      "attribute": "美育课程教学",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "CLT2610W-001",
+          "teachers": "程飞",
+          "titles": "副教授",
+          "time": "星期六第7-8节{1周}",
+          "place": "东1301",
+          "college": "材料与化学学院",
+          "nature": "公共选修",
+          "capacity": "714/200"
+        }
+      ]
     },
     {
       "code": "CLT2611W",
       "name": "走进“多彩”的有机化学(网-美育)",
       "credit": 1,
-      "attribute": "美育课程",
-      "isAesthetic": true
+      "attribute": "美育课程教学",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "CLT2611W-001",
+          "teachers": "程飞",
+          "titles": "副教授",
+          "time": "星期六第9-10节{1周}",
+          "place": "东1201",
+          "college": "材料与化学学院",
+          "nature": "公共选修",
+          "capacity": "431/200"
+        }
+      ]
     },
     {
       "code": "GFT2609W",
       "name": "自然美育(网-美育)",
       "credit": 1,
-      "attribute": "美育课程",
-      "isAesthetic": true
+      "attribute": "美育课程教学",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "GFT2609W-001",
+          "teachers": "赵文丽",
+          "titles": "未评职称（高校教师）",
+          "time": "星期六第3-3节{1周}",
+          "place": "东1110",
+          "college": "国防科技学院",
+          "nature": "公共选修",
+          "capacity": "1371/90"
+        }
+      ]
     },
     {
       "code": "GFT2610W",
       "name": "发现唐诗宋词(网-美育)",
       "credit": 1,
-      "attribute": "美育课程",
-      "isAesthetic": true
+      "attribute": "美育课程教学",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "GFT2610W-001",
+          "teachers": "赵文丽",
+          "titles": "未评职称（高校教师）",
+          "time": "星期六第4-4节{1周}",
+          "place": "东1110",
+          "college": "国防科技学院",
+          "nature": "公共选修",
+          "capacity": "1342/90"
+        }
+      ]
     },
     {
       "code": "HKT2609W",
       "name": "后现代经典影视(网-美育)",
       "credit": 1,
-      "attribute": "美育课程",
-      "isAesthetic": true
+      "attribute": "美育课程教学",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "HKT2609W-001",
+          "teachers": "富裕",
+          "titles": "讲师（高校）",
+          "time": "星期六第3-4节{1-8周}",
+          "place": "东1112",
+          "college": "航空航天学院",
+          "nature": "公共选修",
+          "capacity": "800/200"
+        }
+      ]
     },
     {
       "code": "HKT2610W",
       "name": "石文化与宝玉石鉴赏(网-美育)",
       "credit": 1,
-      "attribute": "美育课程",
-      "isAesthetic": true
+      "attribute": "美育课程教学",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "HKT2610W-001",
+          "teachers": "彭芸",
+          "titles": "讲师（高校）",
+          "time": "星期六第3-4节{1-8周}",
+          "place": "东1312",
+          "college": "航空航天学院",
+          "nature": "公共选修",
+          "capacity": "773/200"
+        }
+      ]
     },
     {
       "code": "HKT2611W",
       "name": "影视鉴赏(网-美育)",
       "credit": 1,
-      "attribute": "美育课程",
-      "isAesthetic": true
+      "attribute": "美育课程教学",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "HKT2611W-001",
+          "teachers": "杨毓玲",
+          "titles": "讲师（高校）",
+          "time": "星期日第3-4节{1-8周}",
+          "place": "西73101",
+          "college": "航空航天学院",
+          "nature": "公共选修",
+          "capacity": "2531/200"
+        }
+      ]
     },
     {
       "code": "HKT2612W",
       "name": "聆听心声：音乐审美心理分析(网-美育)",
       "credit": 1,
-      "attribute": "美育课程",
-      "isAesthetic": true
+      "attribute": "美育课程教学",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "HKT2612W-001",
+          "teachers": "姚哲芳",
+          "titles": "讲师（高校）",
+          "time": "星期六第3-4节{1-8周}",
+          "place": "东2112",
+          "college": "航空航天学院",
+          "nature": "公共选修",
+          "capacity": "524/200"
+        }
+      ]
     },
     {
       "code": "HZT2611W",
       "name": "珠宝鉴赏(网-美育)",
       "credit": 1,
-      "attribute": "美育课程",
-      "isAesthetic": true
+      "attribute": "美育课程教学",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "HZT2611W-001",
+          "teachers": "刘爱平",
+          "titles": "副教授",
+          "time": "星期六第3-4节{1周}",
+          "place": "东1404",
+          "college": "环境与资源学院",
+          "nature": "公共选修",
+          "capacity": "845/100"
+        }
+      ]
+    }
+  ],
+  "peCourses": [
+    {
+      "code": "TY241014",
+      "name": "大学体育4-保健体育",
+      "credit": 1,
+      "attribute": "教学班上课教",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "TY241014-01",
+          "teachers": "王东辉",
+          "titles": "讲师（高校）",
+          "time": "星期四第3-4节{2-15周}",
+          "place": "东1203",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "74/30"
+        }
+      ]
+    },
+    {
+      "code": "TY241034",
+      "name": "大学体育4-健美操",
+      "credit": 1,
+      "attribute": "教学班上课教",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "TY241034-06",
+          "teachers": "李彩平",
+          "titles": "副教授",
+          "time": "星期二第7-8节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "167/65"
+        },
+        {
+          "classCode": "TY241034-17",
+          "teachers": "王健",
+          "titles": "教授",
+          "time": "星期二第1-2节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "212/66"
+        },
+        {
+          "classCode": "TY241034-16",
+          "teachers": "吴尹凤",
+          "titles": "未评职称（高校教师）",
+          "time": "星期三第7-8节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "94/66"
+        },
+        {
+          "classCode": "TY241034-15",
+          "teachers": "吴尹凤",
+          "titles": "未评职称（高校教师）",
+          "time": "星期五第7-8节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "135/66"
+        },
+        {
+          "classCode": "TY241034-14",
+          "teachers": "吴尹凤",
+          "titles": "未评职称（高校教师）",
+          "time": "星期三第3-4节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "41/66"
+        },
+        {
+          "classCode": "TY241034-13",
+          "teachers": "吴尹凤",
+          "titles": "未评职称（高校教师）",
+          "time": "星期四第7-8节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "104/66"
+        },
+        {
+          "classCode": "TY241034-12",
+          "teachers": "吴尹凤",
+          "titles": "未评职称（高校教师）",
+          "time": "星期四第5-6节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "114/66"
+        },
+        {
+          "classCode": "TY241034-11",
+          "teachers": "吴尹凤",
+          "titles": "未评职称（高校教师）",
+          "time": "星期四第3-4节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "10/66"
+        },
+        {
+          "classCode": "TY241034-10",
+          "teachers": "吴尹凤",
+          "titles": "未评职称（高校教师）",
+          "time": "星期五第5-6节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "109/66"
+        },
+        {
+          "classCode": "TY241034-09",
+          "teachers": "吴尹凤",
+          "titles": "未评职称（高校教师）",
+          "time": "星期五第3-4节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "85/66"
+        },
+        {
+          "classCode": "TY241034-05",
+          "teachers": "李彩平",
+          "titles": "副教授",
+          "time": "星期二第5-6节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "115/65"
+        },
+        {
+          "classCode": "TY241034-04",
+          "teachers": "李彩平",
+          "titles": "副教授",
+          "time": "星期二第3-4节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "114/65"
+        },
+        {
+          "classCode": "TY241034-03",
+          "teachers": "李彩平",
+          "titles": "副教授",
+          "time": "星期一第7-8节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "124/65"
+        },
+        {
+          "classCode": "TY241034-02",
+          "teachers": "李彩平",
+          "titles": "副教授",
+          "time": "星期一第5-6节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "130/65"
+        },
+        {
+          "classCode": "TY241034-01",
+          "teachers": "李彩平",
+          "titles": "副教授",
+          "time": "星期一第3-4节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "94/65"
+        },
+        {
+          "classCode": "TY241034-08",
+          "teachers": "李彩平",
+          "titles": "副教授",
+          "time": "星期四第3-4节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "67/65"
+        },
+        {
+          "classCode": "TY241034-07",
+          "teachers": "李彩平",
+          "titles": "副教授",
+          "time": "星期三第5-6节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "113/65"
+        }
+      ]
+    },
+    {
+      "code": "TY241044",
+      "name": "大学体育4-健身气功",
+      "credit": 1,
+      "attribute": "教学班上课教",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "TY241044-02",
+          "teachers": "阳建宏",
+          "titles": "讲师（高校）",
+          "time": "星期三第5-6节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "162/66"
+        },
+        {
+          "classCode": "TY241044-17",
+          "teachers": "王胜",
+          "titles": "副教授",
+          "time": "星期三第1-2节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "240/66"
+        },
+        {
+          "classCode": "TY241044-01",
+          "teachers": "阳建宏",
+          "titles": "讲师（高校）",
+          "time": "星期三第3-4节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "123/66"
+        },
+        {
+          "classCode": "TY241044-16",
+          "teachers": "王胜",
+          "titles": "副教授",
+          "time": "星期二第7-8节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "416/66"
+        },
+        {
+          "classCode": "TY241044-15",
+          "teachers": "王胜",
+          "titles": "副教授",
+          "time": "星期二第5-6节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "407/66"
+        },
+        {
+          "classCode": "TY241044-14",
+          "teachers": "王胜",
+          "titles": "副教授",
+          "time": "星期二第3-4节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "337/66"
+        },
+        {
+          "classCode": "TY241044-13",
+          "teachers": "王胜",
+          "titles": "副教授",
+          "time": "星期二第1-2节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "301/66"
+        },
+        {
+          "classCode": "TY241044-12",
+          "teachers": "王胜",
+          "titles": "副教授",
+          "time": "星期一第7-8节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "368/66"
+        },
+        {
+          "classCode": "TY241044-11",
+          "teachers": "王胜",
+          "titles": "副教授",
+          "time": "星期一第5-6节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "335/66"
+        },
+        {
+          "classCode": "TY241044-10",
+          "teachers": "王胜",
+          "titles": "副教授",
+          "time": "星期一第3-4节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "236/66"
+        },
+        {
+          "classCode": "TY241044-09",
+          "teachers": "王胜",
+          "titles": "副教授",
+          "time": "星期一第1-2节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "292/66"
+        },
+        {
+          "classCode": "TY241044-08",
+          "teachers": "阳建宏",
+          "titles": "讲师（高校）",
+          "time": "星期五第5-6节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "278/66"
+        },
+        {
+          "classCode": "TY241044-07",
+          "teachers": "阳建宏",
+          "titles": "讲师（高校）",
+          "time": "星期五第3-4节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "224/66"
+        },
+        {
+          "classCode": "TY241044-22",
+          "teachers": "马婷",
+          "titles": "讲师（高校）",
+          "time": "星期三第3-4节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "131/66"
+        },
+        {
+          "classCode": "TY241044-06",
+          "teachers": "阳建宏",
+          "titles": "讲师（高校）",
+          "time": "星期四第7-8节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "290/66"
+        },
+        {
+          "classCode": "TY241044-21",
+          "teachers": "马婷",
+          "titles": "讲师（高校）",
+          "time": "星期二第3-4节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "191/66"
+        },
+        {
+          "classCode": "TY241044-05",
+          "teachers": "阳建宏",
+          "titles": "讲师（高校）",
+          "time": "星期四第5-6节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "314/66"
+        },
+        {
+          "classCode": "TY241044-20",
+          "teachers": "马婷",
+          "titles": "讲师（高校）",
+          "time": "星期二第5-6节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "251/66"
+        },
+        {
+          "classCode": "TY241044-04",
+          "teachers": "阳建宏",
+          "titles": "讲师（高校）",
+          "time": "星期四第3-4节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "95/66"
+        },
+        {
+          "classCode": "TY241044-19",
+          "teachers": "马婷",
+          "titles": "讲师（高校）",
+          "time": "星期四第3-4节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "118/66"
+        },
+        {
+          "classCode": "TY241044-03",
+          "teachers": "阳建宏",
+          "titles": "讲师（高校）",
+          "time": "星期三第7-8节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "212/66"
+        },
+        {
+          "classCode": "TY241044-18",
+          "teachers": "马婷",
+          "titles": "讲师（高校）",
+          "time": "星期二第7-8节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "232/66"
+        }
+      ]
+    },
+    {
+      "code": "TY241074",
+      "name": "大学体育4-篮球",
+      "credit": 1,
+      "attribute": "教学班上课教",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "TY241074-12",
+          "teachers": "卢峰",
+          "titles": "讲师（高校）",
+          "time": "星期三第3-4节{2-15周}",
+          "place": "东区篮球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "28/66"
+        },
+        {
+          "classCode": "TY241074-13",
+          "teachers": "卢峰",
+          "titles": "讲师（高校）",
+          "time": "星期三第7-8节{2-15周}",
+          "place": "东区篮球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "71/66"
+        },
+        {
+          "classCode": "TY241074-14",
+          "teachers": "卢峰",
+          "titles": "讲师（高校）",
+          "time": "星期二第7-8节{2-15周}",
+          "place": "东区篮球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "98/66"
+        },
+        {
+          "classCode": "TY241074-15",
+          "teachers": "卢峰",
+          "titles": "讲师（高校）",
+          "time": "星期四第3-4节{2-15周}",
+          "place": "东区篮球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "41/66"
+        },
+        {
+          "classCode": "TY241074-16",
+          "teachers": "蔡何冰洁",
+          "titles": "助教（高校）",
+          "time": "星期一第3-4节{2-15周}",
+          "place": "东区篮球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "28/66"
+        },
+        {
+          "classCode": "TY241074-01",
+          "teachers": "夏联富",
+          "titles": "副教授",
+          "time": "星期三第3-4节{2-15周}",
+          "place": "东区篮球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "58/66"
+        },
+        {
+          "classCode": "TY241074-17",
+          "teachers": "蔡何冰洁",
+          "titles": "助教（高校）",
+          "time": "星期一第5-6节{2-15周}",
+          "place": "东区篮球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "29/66"
+        },
+        {
+          "classCode": "TY241074-02",
+          "teachers": "夏联富",
+          "titles": "副教授",
+          "time": "星期三第5-6节{2-15周}",
+          "place": "东区篮球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "88/66"
+        },
+        {
+          "classCode": "TY241074-18",
+          "teachers": "蔡何冰洁",
+          "titles": "助教（高校）",
+          "time": "星期一第7-8节{2-15周}",
+          "place": "东区篮球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "44/66"
+        },
+        {
+          "classCode": "TY241074-03",
+          "teachers": "夏联富",
+          "titles": "副教授",
+          "time": "星期三第7-8节{2-15周}",
+          "place": "东区篮球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "103/66"
+        },
+        {
+          "classCode": "TY241074-19",
+          "teachers": "蔡何冰洁",
+          "titles": "助教（高校）",
+          "time": "星期二第3-4节{2-15周}",
+          "place": "东区篮球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "29/66"
+        },
+        {
+          "classCode": "TY241074-04",
+          "teachers": "夏联富",
+          "titles": "副教授",
+          "time": "星期三第1-2节{2-15周}",
+          "place": "东区篮球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "73/66"
+        },
+        {
+          "classCode": "TY241074-20",
+          "teachers": "蔡何冰洁",
+          "titles": "助教（高校）",
+          "time": "星期二第5-6节{2-15周}",
+          "place": "东区篮球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "30/66"
+        },
+        {
+          "classCode": "TY241074-21",
+          "teachers": "蔡何冰洁",
+          "titles": "助教（高校）",
+          "time": "星期二第7-8节{2-15周}",
+          "place": "东区篮球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "59/66"
+        },
+        {
+          "classCode": "TY241074-22",
+          "teachers": "蔡何冰洁",
+          "titles": "助教（高校）",
+          "time": "星期三第5-6节{2-15周}",
+          "place": "东区篮球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "9/65"
+        },
+        {
+          "classCode": "TY241074-23",
+          "teachers": "蔡何冰洁",
+          "titles": "助教（高校）",
+          "time": "星期三第3-4节{2-15周}",
+          "place": "东区篮球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "2/65"
+        },
+        {
+          "classCode": "TY241074-09",
+          "teachers": "卢峰",
+          "titles": "讲师（高校）",
+          "time": "星期一第3-4节{2-15周}",
+          "place": "东区篮球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "41/66"
+        },
+        {
+          "classCode": "TY241074-10",
+          "teachers": "卢峰",
+          "titles": "讲师（高校）",
+          "time": "星期一第5-6节{2-15周}",
+          "place": "东区篮球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "55/66"
+        },
+        {
+          "classCode": "TY241074-11",
+          "teachers": "卢峰",
+          "titles": "讲师（高校）",
+          "time": "星期一第7-8节{2-15周}",
+          "place": "东区篮球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "71/66"
+        },
+        {
+          "classCode": "TY241074-002",
+          "teachers": "王翔宇",
+          "titles": "无",
+          "time": "星期一第7-8节{2-15周}",
+          "place": "东区篮球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "10/65"
+        },
+        {
+          "classCode": "TY241074-003",
+          "teachers": "王翔宇",
+          "titles": "无",
+          "time": "星期三第5-6节{2-15周}",
+          "place": "东区篮球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "4/65"
+        },
+        {
+          "classCode": "TY241074-004",
+          "teachers": "王翔宇",
+          "titles": "无",
+          "time": "星期三第7-8节{2-15周}",
+          "place": "东区篮球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "10/65"
+        },
+        {
+          "classCode": "TY241074-00",
+          "teachers": "",
+          "titles": "",
+          "time": "",
+          "place": "",
+          "college": "",
+          "nature": "",
+          "capacity": ""
+        }
+      ]
+    },
+    {
+      "code": "TY241084",
+      "name": "大学体育4-轮滑",
+      "credit": 1,
+      "attribute": "教学班上课教",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "TY241084-01",
+          "teachers": "付锦文",
+          "titles": "讲师（高校）",
+          "time": "星期二第3-4节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "79/65"
+        },
+        {
+          "classCode": "TY241084-04",
+          "teachers": "付锦文",
+          "titles": "讲师（高校）",
+          "time": "星期三第5-6节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "76/65"
+        },
+        {
+          "classCode": "TY241084-03",
+          "teachers": "付锦文",
+          "titles": "讲师（高校）",
+          "time": "星期三第3-4节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "42/65"
+        },
+        {
+          "classCode": "TY241084-02",
+          "teachers": "付锦文",
+          "titles": "讲师（高校）",
+          "time": "星期三第7-8节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "84/65"
+        }
+      ]
+    },
+    {
+      "code": "TY241094",
+      "name": "大学体育4-排球",
+      "credit": 1,
+      "attribute": "教学班上课教",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "TY241094-03",
+          "teachers": "唐智",
+          "titles": "副教授",
+          "time": "星期二第7-8节{2-15周}",
+          "place": "东区排球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "110/65"
+        },
+        {
+          "classCode": "TY241094-02",
+          "teachers": "唐智",
+          "titles": "副教授",
+          "time": "星期二第5-6节{2-15周}",
+          "place": "东区排球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "102/65"
+        },
+        {
+          "classCode": "TY241094-01",
+          "teachers": "唐智",
+          "titles": "副教授",
+          "time": "星期一第7-8节{2-15周}",
+          "place": "东区排球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "107/65"
+        },
+        {
+          "classCode": "TY241094-10",
+          "teachers": "张志斌",
+          "titles": "副教授",
+          "time": "星期四第7-8节{2-15周}",
+          "place": "东区排球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "122/65"
+        },
+        {
+          "classCode": "TY241094-09",
+          "teachers": "张志斌",
+          "titles": "副教授",
+          "time": "星期四第5-6节{2-15周}",
+          "place": "东区排球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "107/65"
+        },
+        {
+          "classCode": "TY241094-08",
+          "teachers": "张志斌",
+          "titles": "副教授",
+          "time": "星期三第7-8节{2-15周}",
+          "place": "东区排球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "93/65"
+        },
+        {
+          "classCode": "TY241094-07",
+          "teachers": "张志斌",
+          "titles": "副教授",
+          "time": "星期三第5-6节{2-15周}",
+          "place": "东区排球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "92/65"
+        },
+        {
+          "classCode": "TY241094-06",
+          "teachers": "张志斌",
+          "titles": "副教授",
+          "time": "星期三第3-4节{2-15周}",
+          "place": "东区排球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "32/65"
+        },
+        {
+          "classCode": "TY241094-05",
+          "teachers": "张志斌",
+          "titles": "副教授",
+          "time": "星期三第1-2节{2-15周}",
+          "place": "东区排球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "65/65"
+        },
+        {
+          "classCode": "TY241094-04",
+          "teachers": "唐智",
+          "titles": "副教授",
+          "time": "星期三第3-4节{2-15周}",
+          "place": "东区排球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "36/65"
+        }
+      ]
+    },
+    {
+      "code": "TY241104",
+      "name": "大学体育4-乒乓球",
+      "credit": 1,
+      "attribute": "教学班上课教",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "TY241104-04",
+          "teachers": "姜一春",
+          "titles": "副教授",
+          "time": "星期四第3-4节{2-15周}",
+          "place": "东",
+          "college": "区乒乓球场体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "95/65"
+        },
+        {
+          "classCode": "TY241104-03",
+          "teachers": "林强",
+          "titles": "讲师（高校）",
+          "time": "星期一第7-8节{2-15周}",
+          "place": "东",
+          "college": "区乒乓球场体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "216/65"
+        },
+        {
+          "classCode": "TY241104-02",
+          "teachers": "林强",
+          "titles": "讲师（高校）",
+          "time": "星期一第5-6节{2-15周}",
+          "place": "东",
+          "college": "区乒乓球场体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "150/65"
+        },
+        {
+          "classCode": "TY241104-01",
+          "teachers": "林强",
+          "titles": "讲师（高校）",
+          "time": "星期一第3-4节{2-15周}",
+          "place": "东",
+          "college": "区乒乓球场体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "133/65"
+        },
+        {
+          "classCode": "TY241104-10",
+          "teachers": "刘志强",
+          "titles": "讲师（高校）",
+          "time": "星期四第7-8节{2-15周}",
+          "place": "东",
+          "college": "区乒乓球场体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "181/65"
+        },
+        {
+          "classCode": "TY241104-09",
+          "teachers": "刘志强",
+          "titles": "讲师（高校）",
+          "time": "星期四第5-6节{2-15周}",
+          "place": "东",
+          "college": "区乒乓球场体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "192/65"
+        },
+        {
+          "classCode": "TY241104-08",
+          "teachers": "姜一春",
+          "titles": "副教授",
+          "time": "星期三第7-8节{2-15周}",
+          "place": "东",
+          "college": "区乒乓球场体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "144/65"
+        },
+        {
+          "classCode": "TY241104-07",
+          "teachers": "姜一春",
+          "titles": "副教授",
+          "time": "星期三第3-4节{2-15周}",
+          "place": "东",
+          "college": "区乒乓球场体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "80/65"
+        },
+        {
+          "classCode": "TY241104-06",
+          "teachers": "姜一春",
+          "titles": "副教授",
+          "time": "星期二第7-8节{2-15周}",
+          "place": "东",
+          "college": "区乒乓球场体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "158/65"
+        },
+        {
+          "classCode": "TY241104-05",
+          "teachers": "姜一春",
+          "titles": "副教授",
+          "time": "星期二第5-6节{2-15周}",
+          "place": "东",
+          "college": "区乒乓球场体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "132/65"
+        }
+      ]
+    },
+    {
+      "code": "TY241114",
+      "name": "大学体育4-跆拳道",
+      "credit": 1,
+      "attribute": "教学班上课教",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "TY241114-01",
+          "teachers": "邱利川",
+          "titles": "讲师（高校）",
+          "time": "星期二第3-4节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "28/65"
+        },
+        {
+          "classCode": "TY241114-05",
+          "teachers": "邱利川",
+          "titles": "讲师（高校）",
+          "time": "星期三第3-4节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "21/65"
+        },
+        {
+          "classCode": "TY241114-04",
+          "teachers": "邱利川",
+          "titles": "讲师（高校）",
+          "time": "星期一第7-8节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "62/65"
+        },
+        {
+          "classCode": "TY241114-03",
+          "teachers": "邱利川",
+          "titles": "讲师（高校）",
+          "time": "星期三第7-8节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "65/65"
+        },
+        {
+          "classCode": "TY241114-02",
+          "teachers": "邱利川",
+          "titles": "讲师（高校）",
+          "time": "星期一第3-4节{2-15周}",
+          "place": "东区运动场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "30/65"
+        }
+      ]
+    },
+    {
+      "code": "TY241144",
+      "name": "大学体育4-网球",
+      "credit": 1,
+      "attribute": "教学班上课教",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "TY241144-01",
+          "teachers": "谭宏",
+          "titles": "教授",
+          "time": "星期三第7-8节{2-15周}",
+          "place": "东区网球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "109/65"
+        },
+        {
+          "classCode": "TY241144-02",
+          "teachers": "谭宏",
+          "titles": "教授",
+          "time": "星期二第1-2节{2-15周}",
+          "place": "东区网球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "90/65"
+        }
+      ]
+    },
+    {
+      "code": "TY241174",
+      "name": "大学体育4-羽毛球",
+      "credit": 1,
+      "attribute": "教学班上课教",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "TY241174-05",
+          "teachers": "刘瑛",
+          "titles": "副教授",
+          "time": "星期二第1-2节{2-15周}",
+          "place": "西",
+          "college": "区羽毛球场体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "172/66"
+        },
+        {
+          "classCode": "TY241174-06",
+          "teachers": "刘瑛",
+          "titles": "副教授",
+          "time": "星期二第3-4节{2-15周}",
+          "place": "西",
+          "college": "区羽毛球场体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "180/66"
+        },
+        {
+          "classCode": "TY241174-07",
+          "teachers": "刘瑛",
+          "titles": "副教授",
+          "time": "星期二第5-6节{2-15周}",
+          "place": "西",
+          "college": "区羽毛球场体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "196/66"
+        },
+        {
+          "classCode": "TY241174-08",
+          "teachers": "刘瑛",
+          "titles": "副教授",
+          "time": "星期二第7-8节{2-15周}",
+          "place": "西",
+          "college": "区羽毛球场体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "199/66"
+        },
+        {
+          "classCode": "TY241174-01",
+          "teachers": "刘瑛",
+          "titles": "副教授",
+          "time": "星期一第1-2节{2-15周}",
+          "place": "西",
+          "college": "区羽毛球场体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "178/66"
+        },
+        {
+          "classCode": "TY241174-02",
+          "teachers": "刘瑛",
+          "titles": "副教授",
+          "time": "星期一第3-4节{2-15周}",
+          "place": "西",
+          "college": "区羽毛球场体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "196/66"
+        },
+        {
+          "classCode": "TY241174-03",
+          "teachers": "刘瑛",
+          "titles": "副教授",
+          "time": "星期一第5-6节{2-15周}",
+          "place": "西",
+          "college": "区羽毛球场体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "247/66"
+        },
+        {
+          "classCode": "TY241174-04",
+          "teachers": "刘瑛",
+          "titles": "副教授",
+          "time": "星期一第7-8节{2-15周}",
+          "place": "西",
+          "college": "区羽毛球场体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "241/66"
+        }
+      ]
     }
   ]
 }
