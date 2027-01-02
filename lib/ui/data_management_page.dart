@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../data/swust_electives.dart';
+import '../data/builtin_electives.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
 import 'widgets/glass.dart';
@@ -327,13 +327,13 @@ class _BuiltInDataTile extends StatefulWidget {
 }
 
 class _BuiltInDataTileState extends State<_BuiltInDataTile> {
-  SwustElectiveDataset? _dataset;
+  BuiltinElectiveDataset? _dataset;
   var _loaded = false;
 
   @override
   void initState() {
     super.initState();
-    SwustElectives.load().then((value) {
+    BuiltinElectives.load().then((value) {
       if (!mounted) return;
       setState(() {
         _dataset = value;
@@ -360,7 +360,7 @@ class _BuiltInDataTileState extends State<_BuiltInDataTile> {
     );
   }
 
-  void _showCourses(BuildContext context, SwustElectiveDataset dataset) {
+  void _showCourses(BuildContext context, BuiltinElectiveDataset dataset) {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -409,7 +409,7 @@ class _BuiltInDataTileState extends State<_BuiltInDataTile> {
 class _BuiltInCourseTile extends StatelessWidget {
   const _BuiltInCourseTile({required this.course});
 
-  final SwustElectiveCourse course;
+  final BuiltinElectiveCourse course;
 
   @override
   Widget build(BuildContext context) {
@@ -436,3 +436,4 @@ class _BuiltInCourseTile extends StatelessWidget {
     );
   }
 }
+

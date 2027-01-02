@@ -59,5 +59,5 @@ flutter:
     - assets/agent/skills/
     - assets/agent/schemas/
     - assets/agent/templates/
-    # 校本历史数据：美育/素质选修课属性只在选课期可见，抓下来随包内置。
-    - assets/swust/electives/
+    # 随包内置的选课历史数据：美育标识与教学班明细只在选课期可见。
+    - assets/builtin/electives/

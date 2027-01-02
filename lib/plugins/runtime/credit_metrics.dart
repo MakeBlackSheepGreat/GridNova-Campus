@@ -48,6 +48,19 @@ double _credit(Map<String, Object?> course) {
 ///
 /// 只有 requiredTotal <= 0 时四段全为 0（与 [ratio] 为 null 同源），不出现 NaN。
 Map<String, Object?> computeCreditSummary(List<Map<String, Object?>> courses) {
+  // 跨来源去重：库里可能同时存在两套培养方案（例如旧的 PDF 导入 + 新的教务同步，
+  // 或者两个插件各写一份）。同课程号（无课程号时同课程名）只算一次，
+  // 否则「需修学分 / 必修学分」会把两份方案相加（真机：430 而非 236.5）。
+  // 注意：存储层仍按来源保留各自快照（多插件契约），只在汇总时归并。
+  final seenKeys = <String>{};
+  final unique = <Map<String, Object?>>[];
+  for (final course in courses) {
+    final code = (course['courseCode'] ?? '').toString().trim();
+    final name = (course['courseName'] ?? '').toString().trim();
+    final key = code.isNotEmpty ? 'c:$code' : (name.isEmpty ? '' : 'n:$name');
+    if (key.isEmpty || seenKeys.add(key)) unique.add(course);
+  }
+  courses = unique;
   final planOnly = courses.where((c) => c['inPlan'] != false).toList();
   double sum(Iterable<Map<String, Object?>> list) =>
       list.fold(0.0, (total, course) => total + _credit(course));

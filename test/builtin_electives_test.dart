@@ -1,9 +1,8 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gridnova_campus/data/swust_electives.dart';
+import 'package:gridnova_campus/data/builtin_electives.dart';
 
 class _FakeBundle extends CachingAssetBundle {
   _FakeBundle(this.payload);
@@ -18,7 +17,7 @@ class _FakeBundle extends CachingAssetBundle {
 /// 内置选课数据（美育标识与教学班信息只在选课期可见，抓下来随包内置）。
 void main() {
   test('解析素质选修 + 体育项目，并统计教学班', () async {
-    final dataset = await SwustElectives.load(
+    final dataset = await BuiltinElectives.load(
       bundle: _FakeBundle(
         jsonEncode({
           'schemaVersion': 2,
@@ -77,7 +76,8 @@ void main() {
   });
 
   test('读不到资源时返回 null，不抛异常', () async {
-    final dataset = await SwustElectives.load(bundle: _FakeBundle('not json'));
+    final dataset = await BuiltinElectives.load(bundle: _FakeBundle('not json'));
     expect(dataset, isNull);
   });
 }
+

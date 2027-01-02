@@ -344,28 +344,6 @@ extension RepositoryMergePart on Repository {
       _doc.planCourses.add(normalized);
     }
 
-    // 培养方案只有一份真理：换了来源（例如原先从 PDF 导入，后来改成教务同步）时，
-    // 另一来源的同课程号 / 同课程名行必须让位，否则两套方案叠加会把「需修学分」翻倍。
-    // 真机实测（2027-01-02）：教务同步给出必修 139.5 + 限选 54 + 其他 43 = 236.5，
-    // 与旧的 177.5/59 两套并存，学分页显示成「需修 430 / 必修 317」。
-    final incomingKeys = <String>{
-      for (final course in incoming) _planCourseKey(course),
-    }..removeWhere((key) => key.isEmpty);
-    if (incomingKeys.isNotEmpty) {
-      _doc.planCourses.removeWhere(
-        (course) =>
-            !scopes.contains(_normalizeSource(course.sourceId)) &&
-            incomingKeys.contains(_planCourseKey(course)),
-      );
-    }
-  }
-
-  /// 培养方案课程的跨来源去重键：优先课程号，没有课程号时退化为课程名。
-  String _planCourseKey(PlanCourse course) {
-    final code = (course.courseCode ?? '').trim();
-    if (code.isNotEmpty) return 'c:$code';
-    final name = course.courseName.trim();
-    return name.isEmpty ? '' : 'n:$name';
   }
 
   void _replacePlanRequirements(
@@ -388,18 +366,6 @@ extension RepositoryMergePart on Repository {
       _doc.planRequirements.add(normalized);
     }
 
-    // 与培养方案课程同理：换了来源后，另一来源的同一学分要求节点要让位，
-    // 否则「需修学分」的必修/选修拆分还是旧方案的数字（真机：177.5 / 59）。
-    final incomingIds = <String>{
-      for (final requirement in incoming) requirement.id.trim(),
-    }..removeWhere((id) => id.isEmpty);
-    if (incomingIds.isNotEmpty) {
-      _doc.planRequirements.removeWhere(
-        (requirement) =>
-            !scopes.contains(_normalizeSource(requirement.sourceId)) &&
-            incomingIds.contains(requirement.id.trim()),
-      );
-    }
   }
 
   Set<String?> _planScopes(String? sourceId, Iterable<String?> itemSources) {
