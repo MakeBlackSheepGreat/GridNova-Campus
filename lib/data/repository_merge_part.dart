@@ -387,6 +387,19 @@ extension RepositoryMergePart on Repository {
                 : requirement.withSourceId(sourceId));
       _doc.planRequirements.add(normalized);
     }
+
+    // 与培养方案课程同理：换了来源后，另一来源的同一学分要求节点要让位，
+    // 否则「需修学分」的必修/选修拆分还是旧方案的数字（真机：177.5 / 59）。
+    final incomingIds = <String>{
+      for (final requirement in incoming) requirement.id.trim(),
+    }..removeWhere((id) => id.isEmpty);
+    if (incomingIds.isNotEmpty) {
+      _doc.planRequirements.removeWhere(
+        (requirement) =>
+            !scopes.contains(_normalizeSource(requirement.sourceId)) &&
+            incomingIds.contains(requirement.id.trim()),
+      );
+    }
   }
 
   Set<String?> _planScopes(String? sourceId, Iterable<String?> itemSources) {

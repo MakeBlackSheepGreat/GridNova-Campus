@@ -63,6 +63,20 @@ class DeclarativeWritebackResult {
 
 class DeclarativeImportMapper {
   const DeclarativeImportMapper._();
+
+  /// 培养方案的学期文本。
+  ///
+  /// 教务给的是「学年 + 学期」两列（`JYXDXNMC`=2026-2027、`JYXDXQMC`=2），
+  /// 而界面按「2026-2027-2」分组。插件侧没有字符串拼接算子，所以在这里拼：
+  /// 显式给了学期文本就用它，否则用学年 + 学期两段合成。
+  static String? _planSemester(String? explicit, String? year, String? term) {
+    final given = explicit?.trim() ?? '';
+    if (given.isNotEmpty) return given;
+    final y = year?.trim() ?? '';
+    if (y.isEmpty) return null;
+    final t = term?.trim() ?? '';
+    return t.isEmpty ? y : '$y-$t';
+  }
   static const int maxRows = 5000;
 
   /// 插件可声明的 warning 条数与单条长度上限。
@@ -419,13 +433,22 @@ class DeclarativeImportMapper {
           status: _optional(row, 'status'),
           score: _optionalDouble(row, 'score'),
           scoreText: _optional(row, 'scoreText'),
-          semesterName: _optional(row, 'semesterName'),
-          suggestedSemester: _optional(row, 'suggestedSemester'),
+          semesterName: _planSemester(
+            _optional(row, 'semesterName'),
+            _optional(row, 'actualYear'),
+            _optional(row, 'actualTerm'),
+          ),
+          suggestedSemester: _planSemester(
+            _optional(row, 'suggestedSemester'),
+            _optional(row, 'suggestedYear'),
+            _optional(row, 'suggestedTerm'),
+          ),
           inPlan: _optionalBool(row, 'inPlan') ?? true,
           sourceId: sourceId,
         ),
       );
     }
+
     final planRequirements = <PlanRequirement>[];
     for (final row in _rows(outputs, 'planRequirements')) {
       final id = _required(row, 'id');
