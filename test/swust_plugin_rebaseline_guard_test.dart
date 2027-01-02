@@ -129,6 +129,19 @@ void main() {
     expect(offenders, isEmpty, reason: '这些页面还留着同步入口：$offenders');
   });
 
+  test('A-17 源卡「上次成功 N 分钟前」独立行仍在（宿主 lastSuccess_<id> + 插件绑定）', () {
+    if (skip) return;
+    // 宿主在 pluginHostContext 里按源提供 lastSuccess_<id>（取 SourceAccount.lastSyncAt）；
+    // 插件必须在 views 里绑定这些变量，否则源卡会丢掉「上次成功」这一行。
+    for (final key in ['lastSuccess_jwglxt', 'lastSuccess_aexp']) {
+      expect(
+        viewsText.contains(key),
+        isTrue,
+        reason: '源卡没有绑定 $key，「上次成功 N 分钟前」会消失',
+      );
+    }
+  });
+
   test('0.5.15 AI 工具贡献仍在（按授权暴露）', () {
     if (skip) return;
     final contributes = manifest['contributes'] as List;
