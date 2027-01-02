@@ -252,3 +252,26 @@ PARSER_TABLE_NOT_FOUND: 页面中未找…（表格）
 为排除「换个执行通道也许能构建」，本轮另开一个持久终端会话重跑 `flutter build hap --debug --no-pub`：
 结果与之前一致——构建崩溃，报告里连 `storage.flutter-io.cn`、`cocoapods.org`、`github.com` 都报网络不可达，
 说明本机沙箱同时限制了回环 socket 与外网。**两条通道都试过，P11 逐页验收在本机无解。**
+## 13. 第十轮（0.5.35 / 0.5.36）：POST 也拿不到表格，收口为「页面内 AJAX」
+
+### 13.1 0.5.35 的两个实验
+
+| 实验 | 做法 | 结果 |
+| --- | --- | --- |
+| POST 提交 | `POST xsxyqk_cxXsxyqkIndex.html?gnmkdm=N105515`，`form` 带 zfsoft 惯用字段（`xnm`/`xqm`/`queryModel.showCount`/`queryModel.currentPage`/`sortName`/`sortOrder`） | 返回的仍是**同一个前端框架外壳**（`_stylePath=/zftal-ui-v5-1.0.2`），`<table>` 计数 **0** |
+| 继续抓页面 | 12000–16000、16000–20000 两段 | 到 20000 字符为止只有隐藏域（`sfkfzts`、`sycdbjfs` 等）与导航栏；数据区还在更后面 |
+
+### 13.2 定案（不再猜参数）
+
+培养方案数据由页面内的 AJAX 二次请求取得，位置在 20KB 之后的脚本里。
+**正确的下一步不是继续猜 URL/表单，而是一次带会话的抓包**（浏览器 DevTools 或宿主 CDP 通道），
+记录页面加载时真正发出的请求（URL、方法、请求体），再照抄进 `fetchPlanPage`。
+
+在拿到那条请求之前，这一项保持「同步失败」如实呈现，插件不再带诊断代码：
+0.5.36 已把 0.5.26–0.5.35 的全部诊断步骤删除（此前往插件存储累计写入了 7 个页面片段键）。
+
+### 13.3 收口状态（0.5.36 真机，截图 `build/b3-login/G0-final-0536.png`）
+
+- 同步详情：读取 154 条记录，**5 项里 4 项成功**（课表、考试、学籍、成绩），培养方案失败
+- 课程列表 16 门（幂等，重复同步不回升）
+- `catalog.json` = `0.5.36` = 设备 `registry.activeVersion`（一致）
