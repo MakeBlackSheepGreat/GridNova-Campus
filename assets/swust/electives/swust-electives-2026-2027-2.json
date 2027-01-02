@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "system": "新教务（jwxt）学生选课",
+    "url": "https://jwxt.swust.edu.cn/xsxy/../xsxk/zzxkyzb_cxZzxkYzbIndex.html?gnmkdm=N253512&layout=default",
+    "tab": "素质选修课（页签编码 10）",
+    "capturedAt": "2027-01-02T22:20:00+08:00",
+    "term": "2026-2027 学年 2 学期",
+    "round": "第 1 轮",
+    "window": "2026-12-28 09:00:00 ~ 2027-01-03 23:59:59",
+    "note": "「美育课程」这一课程属性只在选课系统当前轮次列表中出现，教务的成绩/培养方案/学业情况页面都没有；选课期结束后无法再取。"
+  },
+  "courses": [
+    {
+      "code": "MYT26020",
+      "name": "艺术思政与AI领导力",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false
+    },
+    {
+      "code": "CLT2610W",
+      "name": "死亡文化与生死教育(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true
+    },
+    {
+      "code": "CLT2611W",
+      "name": "走进“多彩”的有机化学(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true
+    },
+    {
+      "code": "GFT2609W",
+      "name": "自然美育(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true
+    },
+    {
+      "code": "GFT2610W",
+      "name": "发现唐诗宋词(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true
+    },
+    {
+      "code": "HKT2609W",
+      "name": "后现代经典影视(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true
+    },
+    {
+      "code": "HKT2610W",
+      "name": "石文化与宝玉石鉴赏(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true
+    },
+    {
+      "code": "HKT2611W",
+      "name": "影视鉴赏(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true
+    },
+    {
+      "code": "HKT2612W",
+      "name": "聆听心声：音乐审美心理分析(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true
+    },
+    {
+      "code": "HZT2611W",
+      "name": "珠宝鉴赏(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true
+    }
+  ]
+}
