@@ -275,3 +275,50 @@ PARSER_TABLE_NOT_FOUND: 页面中未找…（表格）
 - 同步详情：读取 154 条记录，**5 项里 4 项成功**（课表、考试、学籍、成绩），培养方案失败
 - 课程列表 16 门（幂等，重复同步不回升）
 - `catalog.json` = `0.5.36` = 设备 `registry.activeVersion`（一致）
+## 14. 第十一轮（浏览器抓包 + 0.5.38）：培养方案定案为「学校侧无数据」
+
+### 14.1 用浏览器扩展在真实登录态下抓包（2027-01-02 19:00）
+
+用 `browser-agent-control`（Edge 扩展通道，relay + 本机 CDP）在自己的后台工作标签打开
+`xsxy/xsxyqk_cxXsxyqkIndex.html?gnmkdm=N105515`，**浏览器里是登录态、页面也能显示摘要**：
+
+> GPA 3.516、计划总课程 96 门、通过 13、未修 58、在读 25、计划外通过 20
+
+但页面上的 `<ul class="treeview">` **是空的**（`li` / `.title` / `table` 计数全为 0），
+带 `xnm=2026&xqm=12` 再打开同样为空。页面脚本 `cxXsxyqkIndex.js` 的取数方式是：
+
+```js
+jQuery.post(_path+'/xsxy/xsxyqk_cxJxzxjhxfyqKcxx.html', Object.assign(paramCommon, {
+  xfyqjd_id: xfyqjd_id, xh_id: #xh_id, cjlrxn, cjlrxq, bkcjlrxn, bkcjlrxq,
+  xscjcxkz, cjcxkzzt, cjztkz, cjzt }), callback, 'json')
+```
+
+——**逐个树节点**取课程。树为空 → 一个请求都不会发。直接按该接口 POST（带页面自己的隐藏字段值）
+返回的仍是错误页，进一步印证没有可取的节点。
+
+所以此前所有「选择器放宽 / 改数据页 / POST 回 Index」的尝试注定拿不到表格：**服务端没有数据**。
+
+### 14.2 改法：让「合法空」有正确表达
+
+| 位置 | 改动 |
+| --- | --- |
+| 宿主 `lib/plugins/runtime/declarative_flow.dart` | `parse_tables` 按序号取表越界时，`allowEmpty` 现在真的生效（跳过并输出空列表）；此前无视 `allowEmpty` 直接抛 `PARSER_TABLE_NOT_FOUND`，插件声明了也救不回来 |
+| 插件 0.5.38 | 解析后按「课程行数是否为 0」判定：emit `confirmedEmpty` + 一条可读 warning；同时移除空数据时会硬失败的 `p95RequirePlan` assert |
+
+### 14.3 真机结果（0.5.38，截图 `build/b3-login/M0-detail-0538.png`）
+
+同步详情新增「未取到的数据」区块：
+
+> ⚠ 学校侧当前没有学业要求数据（页面的学分要求树为空），本次不覆盖已有培养方案
+
+| 数据项 | 结果 |
+| --- | --- |
+| 新教务课表 | 同步成功：课程 +11、时段 +52、更新 24 |
+| 新教务考试 | 同步成功：考试 +8 |
+| 新教务·学籍 | 同步成功 |
+| 新教务成绩 | 同步成功：更新 34 |
+| 新教务培养方案 | **部分成功**（不再是「同步失败」），原因如上 |
+
+### 14.4 测试
+
+`test/declarative_table_index_test.dart` 新增用例：按序号取表越界时 `allowEmpty: true` 返回空列表、`false` 仍失败关闭 —— **9/9 通过**。

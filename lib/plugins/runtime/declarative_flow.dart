@@ -2114,6 +2114,14 @@ class DeclarativeFlow {
           }
         } else {
           if (step.tableIndex >= tables.length) {
+            // allowEmpty 要覆盖「表格数不足」这一种空：页面结构变过之后（例如学业
+            // 要求树在服务端就是空的），按序号取表必然越界，若这里直接抛错，插件
+            // 就算声明了 allowEmpty 也救不回来，同步只能整项报失败。
+            if (step.allowEmpty) {
+              vars[step.saveAs] = rows;
+              broker.record('parse_tables', {'step': step.id, 'rows': 0});
+              continue;
+            }
             // 报错带上下文：设备上排查解析失败时，直接看实得表格数与期望位置。
             throw PluginFailure(
               'PARSER_TABLE_NOT_FOUND',

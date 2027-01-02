@@ -268,4 +268,49 @@ void main() {
     expect(tables['count'], 0);
     expect(tables['tables'], isEmpty);
   });
+
+  test('parse_tables 按序号取表越界时，allowEmpty 决定空结果还是报错', () async {
+    final steps = [
+      {
+        'id': 'byIndex',
+        'op': 'parse_tables',
+        'input': 'html',
+        'tableSelector': 'table',
+        'tableIndex': 5,
+        'allowEmpty': true,
+        'columns': {
+          'courseName': '课程名称',
+        },
+        'saveAs': 'rows',
+      },
+      {'id': 'emit', 'op': 'emit', 'input': 'rows', 'saveAs': 'rows'},
+    ];
+    // 真机现象（2027-01-02）：学业要求页在服务端渲染出空树，页面上没有任何
+    // `<table>`，按序号取表必然越界。旧实现无视 allowEmpty 直接抛
+    // PARSER_TABLE_NOT_FOUND，导致整项同步失败，插件声明 allowEmpty 也救不回来。
+    final data = await _run(steps, initialVars: {'html': _page});
+    expect(data['rows'], isEmpty, reason: 'allowEmpty 必须覆盖「表格数不足」这一种空');
+
+    final failing = [
+      {
+        'id': 'byIndex',
+        'op': 'parse_tables',
+        'input': 'html',
+        'tableSelector': 'table',
+        'tableIndex': 5,
+        'allowEmpty': false,
+        'columns': {
+          'courseName': '课程名称',
+        },
+        'saveAs': 'rows',
+      },
+    ];
+    await expectLater(
+      () => _run(failing, initialVars: {'html': _page}),
+      throwsA(
+        predicate<Object>((e) => e.toString().contains('PARSER_TABLE_NOT_FOUND')),
+      ),
+      reason: '没有声明 allowEmpty 时仍要失败关闭，不能静默返回空',
+    );
+  });
 }
