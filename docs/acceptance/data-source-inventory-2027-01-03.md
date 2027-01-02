@@ -139,3 +139,22 @@ GET /design/funcData_cxFuncDataList.html?func_widget_guid=638C4D80B77BB390E06500
 
 `_readJsonPath` 对 List 节点用 `int.tryParse(segment)` 取下标，因此 `items.0.ktmc` 合法；
 下标越界抛 `FLOW_EXTRACT_NOT_FOUND`，配合 `optional: true` + 标量 `default` 可安全降级。
+## 八、新增：缴费与课表接口（2027-01-03 03:24）
+
+两者都不是动态表单页（`/js/dynamic/N0185-cx-min.js`、`N2154-cx-min.js` 均 404），接口在页面脚本里。
+
+| 数据 | 页面脚本 | 接口 | 实测 |
+| --- | --- | --- | --- |
+| 学生缴费 N0185 | `/js/comp/jwglxt/paycenter/cxGrjfIndex.js` | `GET /paycenter/paycenter_cxGrjfIndex.html?doType=query&gnmkdm=N0185` | 200 JSON，items=[]，total=0 |
+| 退费查询 | 同上 | `GET /paycenter/paycenter_cxGrtfIndex.html?doType=query&gnmkdm=N0185` | 200 JSON，0 条 |
+| 课表（按学年学期） | `/js/comp/jwglxt/pkgl/cxkbazc/cxXskbcx.js` | `GET /kbcx/xskbcxZccx_cxZcByXnxq.html` | 不带 xnm/xqm 时返回 `[]` |
+| 课表（移动端） | 同上 | `GET /kbcx/xskbcxMobile_cxXsKb.html` | 不带参返回 `null` |
+
+结论：**缴费接口可用、当前账号无缴费记录**；课表另有一条「按学年学期」接口，需要 `xnm`/`xqm` 参数，
+现有课表同步走 `kbcx_cxXsKb.html` 已够用，暂不切换。
+
+## 九、字段口径修正：GPA 接口里的 `zxs` 是总学分，不是总学时
+
+`funcData_cxFuncDataList.html`（N3050199）返回 `zxs: "63"`，与成绩页「学分进度 63.0 / 236.5」一致，
+且 58（必修）+2（素选）+2（体育）+3（通识）-2（不及格折算）= 63，可确认 `zxs` = **累计已修学分**。
+原来记作「总学时」是错的，已更正。
