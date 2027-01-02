@@ -10,7 +10,7 @@ import 'package:gridnova_campus/plugins/runtime/declarative_views.dart';
 /// 1. views 里声明的 action 必须指向真实存在的流程（0.4.8 删掉四条死流程后由它守住）；
 /// 2. 会解析表格的流程必须在解析前拦下「会话过期 → 落到登录页」（0.4.7 修的 PARSER_TABLE_NOT_FOUND 根因）；
 /// 3. 实验教务全量必须给行带学期标签并按当前学期过滤（0.4.9 修的四学年全盖当前学期）。
-const _dir = 'third_party/swust_plugins_repo/plugins-v2/cn.swust.campus-v2/0.5.20';
+const _dir = 'third_party/swust_plugins_repo/plugins-v2/cn.swust.campus-v2/0.5.21';
 
 Map<String, Object?>? _load(String name) {
   final file = File('$_dir/$name');
@@ -93,6 +93,21 @@ void main() {
     );
     final mapper = steps.cast<Map>().firstWhere((s) => s['id'] == 'mapAexpCoursesRaw');
     expect(mapper['input'], 'aexpRowsCurrent');
+  });
+
+  test('实验教务课程行不得自带 id（带上会让同名课程跨源重复）', () {
+    if (skip) return;
+    // 2027-01-02 的根因：aexp 曾经给课程行一个「学期|课程名」的显式 id，
+    // 宿主尊重显式 id，于是同一门课在新教务与实验教务各写一条、时段各挂各的。
+    // 现在课程 id 只由宿主按「学期 + 课程名」派生，插件不能再覆盖它。
+    final steps = ((flows['flows']! as Map)['syncAexpFull'] as Map)['steps'] as List;
+    final mapper = steps.cast<Map>().firstWhere((s) => s['id'] == 'mapAexpCoursesRaw');
+    final fields = (mapper['fields'] as Map).keys.map((k) => '$k').toSet();
+    expect(
+      fields.contains('id'),
+      isFalse,
+      reason: 'aexp 课程行的 fields 里不应映射 id，实际字段：$fields',
+    );
   });
 
   test('流程内引用的 {{变量}} 都有生产点（请求/条件/赋值三处）', () {
