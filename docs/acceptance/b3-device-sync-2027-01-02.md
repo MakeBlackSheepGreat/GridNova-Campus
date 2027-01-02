@@ -322,3 +322,60 @@ jQuery.post(_path+'/xsxy/xsxyqk_cxJxzxjhxfyqKcxx.html', Object.assign(paramCommo
 ### 14.4 测试
 
 `test/declarative_table_index_test.dart` 新增用例：按序号取表越界时 `allowEmpty: true` 返回空列表、`false` 仍失败关闭 —— **9/9 通过**。
+## 15. 第十二轮（浏览器实测纠正 §14 的结论）：数据是有的，问题在「表格由 JS 生成」
+
+> 用户指出「先看截图，别猜」。按此重做后确认：§14 的「学校侧无数据」是**错的**。
+
+### 15.1 实测过程与结果
+
+| 步骤 | 结果 |
+| --- | --- |
+| 顶层打开 `…Index.html?gnmkdm=N105515`（少了 `echarts/layout`） | 只见摘要与图例，`jQuery` 未注入、树未初始化 → **这就是我之前误判的来源** |
+| 顶层打开 `…Index.html?echarts=1&gnmkdm=N105515&layout=default` | **3 张表、7 个节点**，摘要 GPA 3.516 |
+| 门户 SPA（`jw-base/#/04/N105515`）的 iframe 内 | 同样 3 张表；表头 `修读状态/成绩学年/学期/课程号/(空)/课程名称/学时/课程性质/学分/课程类别/最大成绩/绩点`，行数 67/31/21 |
+| 原始 HTML 里搜课程名「军事技能训练」 | **搜不到** → 行数据不在 HTML 里 |
+| 原始 HTML 里搜 `id="xh_id"` | 有：`<input type="hidden" name="xh_id" value="…" id="xh_id"/>` |
+| 原始 HTML 里搜 `<li xfyqjd_id=` | **没有** → 树也是 JS 生成的 |
+
+### 15.2 真正的数据源（已抓到并验证）
+
+页面自己的 `loadKc()` 对每个末级节点发一次请求：
+
+```
+POST /xsxy/xsxyqk_cxJxzxjhxfyqKcxx.html?gnmkdm=N105515
+form: fromXh_id=  xfyqjd_id=<节点>  xh_id=<隐藏域>
+→ JSON 数组
+```
+
+实测（真实登录态，浏览器内同源请求）：
+
+| 节点 | 行数 | 说明 |
+| --- | --- | --- |
+| `…zx1wfx` | 66 | 必修 |
+| `…zx2wfx` | 30 | 限选 |
+| `qtkcxfyq` | 20 | 其他课程 |
+
+字段：`KCH_ID/KCMC/JHXF/XDZT/XNM/KCLBDM/KCXZMC/XNMC/CJXQMC/CJ/KCLBMC/XF/XBX/MAXCJ/KCH/JD/JYXDXNMC/JYXDXQMC/SFJHKC`。
+最小请求体（只要这三个字段）即可返回，学期参数可省。
+
+### 15.3 已实现与当前卡点
+
+插件 0.5.43 起改成逐节点 POST 取 JSON（`p43XhIdRows → p43Nodes → repeat POST → map_records → planCourses`），
+宿主侧无改动。真机上仍未取到行，探针定位如下（0.5.45/0.5.46）：
+
+| 探针 | 值 | 含义 |
+| --- | --- | --- |
+| `plan_probe_tag` | `<input type="hidden" name="xh_id" value="…" id="xh_id"/>` | 页面**有**这个元素 |
+| `plan_probe_li` | `NO-LI` | 原始 HTML 里**没有** `<li xfyqjd_id=` → 树是 JS 生成，节点 id 取不到 |
+| `plan_probe_xhid` | 空 | `parse_html_records` 用 `#xh_id` 取值为空 |
+| `plan_probe_req_first` | `EMPTY` | `planRequirementsRaw` 为空（与 NO-LI 一致） |
+
+新增 `test/parse_html_records_selector_test.dart`（3/3 通过）证明：同一算子在等价 HTML 上
+`[xfyqjd_id]`、`#xh_id`、`extract path='0.v'` 都正常 → 卡点在这份 357KB 页面的 DOM 解析，
+或插件取到的 HTML 与浏览器 fetch 的并非同一份。
+
+### 15.4 下一步（明确）
+
+1. 节点 id 改从页面 JS 字面量用正则抓（`xfyqjd_id=\"...` 只出现在脚本字符串里），不再依赖 DOM；
+2. 顺带确认 `#xh_id` 解析为空的原因：把 `syncPlanPage` 前 2KB 与浏览器 fetch 的开头逐字节比对；
+3. 两条任一生效，`planCourses` 就能一次拿到 116 行。
