@@ -439,3 +439,22 @@ form: fromXh_id=  xfyqjd_id=<节点>  xh_id=<隐藏域>
 | 新教务成绩 | 同步成功：更新 34 |
 
 顶部提示从「1 个数据源部分保存」变成 **「同步完成：2 个数据源已保存」**。
+## 18. 第十五轮（0.5.51）：建议学期补齐，「83 门没有建议学期」消失
+
+`zx1wfx`/`zx2wfx` 两节点的建议学期在 `JYXDXNMC`/`JYXDXQMC` 上，而「其他课程」节点 `qtkcxfyq`
+的 `JYXD*` **全为空**、学期在 `XNMC`/`XQMMC` 上。所以拆成两段分别映射：
+
+| 段 | 节点 | 建议学年/学期取自 |
+| --- | --- | --- |
+| `p51Plan*` | `<id>zx1wfx` + `<id>zx2wfx` | `JYXDXNMC` / `JYXDXQMC` |
+| `p51Other*` | `qtkcxfyq` | `XNMC` / `XQMMC` |
+
+真机（0.5.51，截图 `build/b3-login/W1-plan.png`）：学分修读进度页「有 83 门课没有建议学期」提示**消失**，
+按学期汇总正常分到 2026-2027 → 2028-2029 各学期；同步详情仍为 5 项全部成功、培养方案课程 116。
+
+### 18.1 P11 的一条新路（未完成，需要授权）
+
+仓库已有 `.github/workflows/harmonyos.yml`（`workflow_dispatch` / `workflow_call` / `harmony/**` 分支触发，
+ubuntu runner + ErBWs/setup-ohos + CPF Flutter OH 构建未签名 HAP）。若能在 CI 上出包并下载制品，
+就能绕开本机沙箱的 native-assets 限制。当前卡点：`gh auth status` 报 token 失效，
+且 git 凭证助手没提供可用 token → 需要用户提供一个 GitHub token（或手动 Run workflow 并下载 artifact）。
