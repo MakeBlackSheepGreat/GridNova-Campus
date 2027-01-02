@@ -2924,34 +2924,53 @@ class PluginSyncDetailsSheet extends StatelessWidget {
   }
 }
 
-/// 把同一数据源下多个数据集动作的「已写回：…」摘要合并成一句。
+/// 把同一数据源下多个数据集动作的摘要合并成一句。
 ///
-/// 每个数据集动作都会产出完整的「已写回：课程 +A，时段 +B，成绩 +C，考试 +D，更新 E」句式，
-/// 直接按「；」拼接会得到「已写回：…；已写回：…」（真机 0.5.90 新教务源卡即如此），
-/// 第二段还常常全是 +0，纯属噪声。
+/// 每个数据集动作都会产出「已写回：课程 +A，时段 +B，成绩 +C，考试 +D，更新 E」这样的整句，
+/// 直接按「；」拼接会得到多段重复（真机持久化样本里新教务一源就有 5 段「已写回」+ 1 段校历说明）：
 ///
-/// 规则：全部条目都符合该句式时按数值相加合成一条；任何一条不符合就退回原有拼接，
-/// 避免把自定义文案吞掉。
+/// ```
+/// 已写回：课程 +11，时段 +52，成绩 +0，考试 +0，更新 24；已写回：…；校历接口未返回学期，…
+/// ```
+///
+/// 处理：先把每段按「；」拆开，把「已写回」句式按数值累加成一句，其余段落去重后附在后面。
+/// 去掉段首多余的标点（真机会出现「；，学籍信息已更新」这种拼接残留）。
+String _trimLeadingSeparators(String raw) =>
+    raw.trim().replaceFirst(RegExp(r'^[，,、；;。\s]+'), '').trim();
+
 String mergeWritebackSummaries(List<String> summaries) {
-  if (summaries.length <= 1) return summaries.join('；');
+  final segments = <String>[
+    for (final summary in summaries)
+      ...summary.split('；').map((part) => part.trim()).where((p) => p.isNotEmpty),
+  ];
+  if (segments.isEmpty) return '';
   final pattern = RegExp(
     r'^已写回[：:]\s*课程 \+(\d+)[，,]\s*时段 \+(\d+)[，,]\s*成绩 \+(\d+)[，,]'
     r'\s*考试 \+(\d+)[，,]\s*更新 (\d+)(.*)$',
   );
   final totals = List<int>.filled(5, 0);
+  var writebacks = 0;
   final extras = <String>[];
-  for (final summary in summaries) {
-    final match = pattern.firstMatch(summary.trim());
-    if (match == null) return summaries.join('；');
+  for (final segment in segments) {
+    final match = pattern.firstMatch(segment);
+    if (match == null) {
+      final cleaned = _trimLeadingSeparators(segment);
+      if (cleaned.isNotEmpty && !extras.contains(cleaned)) extras.add(cleaned);
+      continue;
+    }
+    writebacks++;
     for (var i = 0; i < 5; i++) {
       totals[i] += int.tryParse(match.group(i + 1) ?? '') ?? 0;
     }
-    final tail = (match.group(6) ?? '').trim();
+    final tail = _trimLeadingSeparators(match.group(6) ?? '');
     if (tail.isNotEmpty && !extras.contains(tail)) extras.add(tail);
   }
-  final body =
+  final parts = <String>[
+    if (writebacks > 0)
       '已写回：课程 +${totals[0]}，时段 +${totals[1]}，成绩 +${totals[2]}，'
-      '考试 +${totals[3]}，更新 ${totals[4]}';
-  return extras.isEmpty ? body : '$body${extras.join()}';
+          '考试 +${totals[3]}，更新 ${totals[4]}',
+    ...extras,
+  ];
+  return parts.join('；');
 }
 
