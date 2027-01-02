@@ -111,3 +111,31 @@ GET /design/funcData_cxFuncDataList.html?func_widget_guid=638C4D80B77BB390E06500
 | 导入报 `FLOW_INVALID: emit 含未…` | `emit` 只接受 `input` + `saveAs`，我写成了 `values` 映射 | 改成 `{'op':'emit','input':...,'saveAs':'gpaSummary'}` |
 | 发布脚本报找不到 `README.md` | 新版本目录只复制了 `strings/assets`，漏了 `README.md` | 构建脚本补充 `README.md`/`LICENSE`/`CHANGELOG.md` 复制 |
 | 手工 `Compress-Archive` 出的包导入失败 | 目录重打包不等于发布脚本产出的签名包 | **必须用 `<version>/plugin.gnplugin.zip`**，不要自己压 |
+## 七、新增：毕业设计三项（N532530 / N532540 / N532560）
+
+三项都不是动态表单页（`/js/dynamic/N532560-cx-min.js` 返回 404），接口写在各自的页面脚本里：
+
+| 功能 | 页面脚本 | 接口 | 实测 |
+| --- | --- | --- | --- |
+| 学生选题 N532530 | `/js/comp/jwglxt/bysjgl/xs/xsxt/cxXsxtIndex.js` | `GET /xsbysjgl/xsxt_cxXsxtIndex.html?doType=query&gnmkdm=N532530` | **200 JSON，totalResult=58** |
+| 学生过程资料 N532540 | `/js/comp/jwglxt/bysjgl/xs/xsgczl/cxxsgczl.js` | `GET /xsbysjgl/xsgczl_cxXsgczlIndex.html?doType=query&gnmkdm=N532540` | 200 JSON，items=[]，total=0 |
+| 成绩查看 N532560 | `/js/comp/jwglxt/bysjgl/xs/cjck/cxcjck.js` | `GET /xsbysjgl/cjck_cxCjckIndex.html?doType=query&gnmkdm=N532560` | 200 JSON，items=[]，total=0 |
+
+### 7.1 课题库字段（N532530，58 条）
+
+`ktmc` 课题名称、`ktjj` 课题简介、`jg_xm`/`jg_jgmc` 教师与学院、`ktlx_mc` 课题类型、
+`ktxz_mc` 课题性质、`ktly_mc` 课题来源、`jwcsh_ztmc` 教务处审核状态、
+`bzydshrs`/`bzykdrs`/`bzyyxsrs` 已定/可选/已选人数。
+
+### 7.2 应用内接入（0.5.74）
+
+学业页「选课」页签新增「毕业设计课题」卡片，按钮 `同步毕业设计课题` → flow `syncJwglxtBysj`。
+
+真机实测：`共 58 个课题 · 示例：基于多通道盲辨识的自适应语音去混响算法设计 / 基于 Kernighan–Lin 算法的接入汇聚网络均衡分区优化研究`
+
+证据：`build/ui-audit/B1-bysj-card.png`、`build/ui-audit/B2-bysj-result.png`、`build/ui-audit/B3-bysj-scrolled.png`（滚动后完整可见，不是溢出缺陷）。
+
+### 7.3 `extract` 的 JSON 路径支持数组下标
+
+`_readJsonPath` 对 List 节点用 `int.tryParse(segment)` 取下标，因此 `items.0.ktmc` 合法；
+下标越界抛 `FLOW_EXTRACT_NOT_FOUND`，配合 `optional: true` + 标量 `default` 可安全降级。
