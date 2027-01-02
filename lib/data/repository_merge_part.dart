@@ -193,6 +193,11 @@ extension RepositoryMergePart on Repository {
       _doc.pdfPlanIssue = bundle.pdfPlanIssue;
     }
 
+    // 同名课程收敛：见 _collapseDuplicateCourses 的说明。
+    if (bundle.courses.isNotEmpty || bundle.sessions.isNotEmpty) {
+      _collapseDuplicateCourses();
+    }
+
     // 清理「三无」学期：没有课表、没有成绩、也没有考试。
     //
     // 这类学期是早期版本枚举学年时凭空造出来的（比如入学前的 2023-2024），
@@ -242,6 +247,85 @@ extension RepositoryMergePart on Repository {
   /// 的签名；不分档就会互相覆盖，历史学期写回直接改掉当前学期的格子。
   String _sessionKey(CourseSession session) =>
       '${semesterKeyOf(session.semesterId)}\u0000${session.signature}';
+
+  /// 把同一学期里「名称相同、id 不同」的课程行收敛成一条。
+  ///
+  /// 课程 id 的归属在同步侧改过几次（先是教务课程号，后改为按学期 + 课程名派生），
+  /// 按旧规则写进库的行不会因为规则变化自动消失：真机上的表现是课程列表里
+  /// 同一门课出现两条、时段各挂各的，课表看起来重复（2027-01-02 实测 32 门里 7 对同名）。
+  /// 这里以「挂着时段最多的那条」为准，把其余行上的时段改挂过来再删掉它们，
+  /// 最后按时段签名再收敛一次，避免改挂后同一格出现两遍。
+  ///
+  /// 自定义课程（来源 `custom`）不参与：用户自己建的同名课程是两条正当记录。
+  void _collapseDuplicateCourses() {
+    final sessionCount = <String, int>{};
+    for (final session in _doc.sessions) {
+      if (session.adjustedFrom != null) continue;
+      sessionCount[session.courseId] = (sessionCount[session.courseId] ?? 0) + 1;
+    }
+    final groups = <String, List<int>>{};
+    for (var i = 0; i < _doc.courses.length; i++) {
+      final course = _doc.courses[i];
+      if (course.provenance?.sourceId == 'custom') continue;
+      final name = course.name.trim();
+      if (name.isEmpty) continue;
+      (groups['${semesterKeyOf(course.semesterId)}\u0000$name'] ??= []).add(i);
+    }
+    final drop = <int>{};
+    final remap = <String, String>{};
+    for (final group in groups.values) {
+      if (group.length < 2) continue;
+      group.sort((a, b) {
+        final ca = sessionCount[_doc.courses[a].id] ?? 0;
+        final cb = sessionCount[_doc.courses[b].id] ?? 0;
+        if (ca != cb) return cb.compareTo(ca);
+        return a.compareTo(b);
+      });
+      final winner = _doc.courses[group.first];
+      for (final index in group.skip(1)) {
+        // 教师不同且都不为空时按两门课处理：同名不同老师往往真是两个教学班，
+        // 合并会把其中一个班从课表上抹掉。
+        final winnerTeacher = winner.teacher?.trim() ?? '';
+        final otherTeacher = _doc.courses[index].teacher?.trim() ?? '';
+        if (winnerTeacher.isNotEmpty &&
+            otherTeacher.isNotEmpty &&
+            winnerTeacher != otherTeacher) {
+          continue;
+        }
+        remap[_doc.courses[index].id] = winner.id;
+        drop.add(index);
+      }
+    }
+    if (drop.isEmpty) return;
+    for (var i = 0; i < _doc.sessions.length; i++) {
+      final session = _doc.sessions[i];
+      final target = remap[session.courseId];
+      if (target == null) continue;
+      _doc.sessions[i] = CourseSession(
+        id: session.id,
+        courseId: target,
+        semesterId: session.semesterId,
+        weekday: session.weekday,
+        startSlot: session.startSlot,
+        endSlot: session.endSlot,
+        weeks: session.weeks,
+        location: session.location,
+        teacher: session.teacher,
+        topic: session.topic,
+        provenance: session.provenance,
+        adjustedFrom: session.adjustedFrom,
+      );
+    }
+    final dropSorted = drop.toList()..sort((a, b) => b.compareTo(a));
+    for (final index in dropSorted) {
+      _doc.courses.removeAt(index);
+    }
+    final seen = <String>{};
+    _doc.sessions.removeWhere((session) {
+      if (session.adjustedFrom != null) return false;
+      return !seen.add(_sessionKey(session));
+    });
+  }
 
   void _replacePlanCourses(List<PlanCourse> incoming, String? sourceId) {
     final scopes = _planScopes(
