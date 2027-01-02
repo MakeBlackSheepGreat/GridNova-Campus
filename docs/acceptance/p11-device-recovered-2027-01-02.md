@@ -60,3 +60,40 @@
 
 - 学业 / 综合 / 插件市场列表与详情 / AI / 浏览器工具栏：这些页面要么来自校本插件（本机未装），要么需要进二级页；下一轮先在模拟器上装 0.5.21 再逐页取证。
 - 折叠切换后的状态保持：本轮只做了两态各自截图，未做「单屏→展开→单屏」后的滚动位置与选择态对比。
+## 8. 第三轮：当前代码的 HAP 打不出来（环境限制，2027-01-02 12:36–12:45）
+
+模拟器上跑的是 **2026-12-22 构建的旧 HAP**（`app.json5` 里 `versionName=5.2.0-pre.4`，versionCode 107）。后果很直接：
+
+| 观察 | 含义 |
+| --- | --- |
+| 商店能列出 0.5.21（可用插件 · 3） | 市场侧读取 catalog 正常 |
+| 点「安装」→ **`安装失败：manifest 含未知字段：features, requestBudget`** | 旧宿主解析器不认识新 manifest 字段，**鸿蒙侧构建落后于主干** |
+| 导航只有 课表 / 设置 | 旧构建 + 插件装不上，插件贡献的学业/综合页自然缺席 |
+
+### 重打包尝试（两次，均失败）
+
+```powershell
+flutter_ohos\bin\flutter.bat build hap --debug --no-pub
+```
+
+```
+ClientException with SocketException: ... (OS Error: ... errno = 1225), address = 127.0.0.1
+Target dart_build failed: Error: Building native assets failed.
+> hvigor ERROR: Failed :entry:default@FlutterTask...
+```
+
+失败点是 **native assets**（`pdfium_dart` 的本地构建助手）连接 `127.0.0.1` 被拒（errno 1225），两次复现一致。这是本机沙箱对**本地回环 socket** 的限制，不是代码问题——文件写入是放开的，网络不是。
+
+### 因此 P11 的真实状态
+
+| 项 | 状态 |
+| --- | --- |
+| 设备（三折叠模拟器） | ✅ 可用，`single`/`triple` 两态可切换 |
+| 课表 / 设置 双态取证 | ✅ 已完成（§6） |
+| 学业 / 综合 / 插件市场详情 / AI / 浏览器 | ❌ 需要当前代码的 HAP，本机打不出来 |
+| 插件在鸿蒙上可用 | ❌ 旧构建装不了 0.5.21 |
+
+**下一步（需要环境放开本地回环 socket，或换一台能构建的机器）**：
+
+1. 在能构建的环境执行 `flutter build hap --debug`，或由 DevEco 打开 `ohos/` 直接 assemble
+2. `hdc install` 新 HAP → 商店安装 0.5.21 → 复跑 §7 的逐页双态清单
