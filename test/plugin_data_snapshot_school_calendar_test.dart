@@ -103,16 +103,8 @@ void main() {
         'calendar': {
           'id': 'calendar',
           'steps': [
-            {
-              'id': 'terms',
-              'op': 'semester_overview',
-              'semesters': 'semesters',
-              'builtin': 'schoolCalendar',
-              'saveListAs': 'termEntries',
-              'saveMonthAs': 'calMonth',
-            },
             // 固定「当前时间」与查询月份，避免用机器时钟断言（国庆/元旦是否
-            // 落在 upcoming 里取决于运行时刻）。
+            // 落在 upcoming 里、哪个学期算「当前」，都取决于运行时刻）。
             {
               'id': 'fixedNowSet',
               'op': 'set',
@@ -124,6 +116,15 @@ void main() {
               'op': 'set',
               'value': '2026-10',
               'saveAs': 'fixedMonth',
+            },
+            {
+              'id': 'terms',
+              'op': 'semester_overview',
+              'semesters': 'semesters',
+              'builtin': 'schoolCalendar',
+              'now': 'fixedNow',
+              'saveListAs': 'termEntries',
+              'saveMonthAs': 'calMonth',
             },
             {
               'id': 'holidays',
@@ -167,10 +168,11 @@ void main() {
     final terms = (result.outputs['outTerms'] as List).cast<Map>();
     expect(terms, hasLength(2));
     // 学期名由算子按 id 补全，宿主不在快照里塞第二份命名规则。
-    expect(terms.first['id'], '2026-2027-2');
-    expect(terms.first['name'], '2026-2027学年第二学期');
-    expect(terms.last['name'], '2026-2027学年第一学期');
-    expect(terms.last['totalWeeks'], 20);
+    // 固定 now=2026-09-30 时，第一学期正在进行，按新排序规则置顶。
+    expect(terms.first['id'], '2026-2027-1');
+    expect(terms.first['name'], '2026-2027学年第一学期');
+    expect(terms.first['totalWeeks'], 20);
+    expect(terms.last['name'], '2026-2027学年第二学期');
 
     final upcoming = (result.outputs['outUpcoming'] as List).cast<Map>();
     expect(upcoming.map((item) => item['name']), containsAll(['国庆节', '元旦']));
