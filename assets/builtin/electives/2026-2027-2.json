@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "source": {
     "system": "新教务（jwxt）学生选课",
     "url": "https://jwxt.swust.edu.cn/xsxk/zzxkyzb_cxZzxkYzbIndex.html?gnmkdm=N253512&layout=default",
@@ -7,200 +7,4116 @@
       "素质选修课（页签 10）",
       "体育项目（页签 05）"
     ],
-    "capturedAt": "2027-01-02T23:12:00+08:00",
+    "capturedAt": "2027-01-03T00:20:00+08:00",
     "term": "2026-2027 学年 2 学期",
     "round": "第 1 轮",
     "window": "2026-12-28 09:00:00 ~ 2027-01-03 23:59:59",
-    "note": "「美育课程」与各教学班的教师/时间/地点只在选课期可见；教务成绩、培养方案、学业情况入口都没有这些信息，选课期结束后无法再取。"
+    "note": "「美育课程」与各教学班的教师/时间/地点只在选课期可见；教务成绩、培养方案、学业情况入口都没有这些信息。列表默认每页只回 10 门，把页面隐藏字段 #xkmcjzxskcs 调成 500 后一次可回全部课程（素质选修课 220 门）。"
   },
   "electiveCourses": [
     {
       "code": "MYT26020",
       "name": "艺术思政与AI领导力",
       "credit": 1,
-      "attribute": "教学班上课教",
+      "attribute": "",
       "isAesthetic": false,
-      "classes": [
-        {
-          "classCode": "MYT26020-001",
-          "teachers": "张强、顾倩、陈玉芳",
-          "titles": "教授、副教授、副教授",
-          "time": "星期二第5-6节{9-16周}",
-          "place": "东7A附101",
-          "college": "马克思主义学院",
-          "nature": "公共选修",
-          "capacity": "141/160"
-        }
-      ]
+      "classes": []
     },
     {
       "code": "CLT2610W",
       "name": "死亡文化与生死教育(网-美育)",
       "credit": 1,
-      "attribute": "美育课程教学",
+      "attribute": "美育课程",
       "isAesthetic": true,
-      "classes": [
-        {
-          "classCode": "CLT2610W-001",
-          "teachers": "程飞",
-          "titles": "副教授",
-          "time": "星期六第7-8节{1周}",
-          "place": "东1301",
-          "college": "材料与化学学院",
-          "nature": "公共选修",
-          "capacity": "714/200"
-        }
-      ]
+      "classes": []
     },
     {
       "code": "CLT2611W",
       "name": "走进“多彩”的有机化学(网-美育)",
       "credit": 1,
-      "attribute": "美育课程教学",
+      "attribute": "美育课程",
       "isAesthetic": true,
-      "classes": [
-        {
-          "classCode": "CLT2611W-001",
-          "teachers": "程飞",
-          "titles": "副教授",
-          "time": "星期六第9-10节{1周}",
-          "place": "东1201",
-          "college": "材料与化学学院",
-          "nature": "公共选修",
-          "capacity": "431/200"
-        }
-      ]
+      "classes": []
     },
     {
       "code": "GFT2609W",
       "name": "自然美育(网-美育)",
       "credit": 1,
-      "attribute": "美育课程教学",
+      "attribute": "美育课程",
       "isAesthetic": true,
-      "classes": [
-        {
-          "classCode": "GFT2609W-001",
-          "teachers": "赵文丽",
-          "titles": "未评职称（高校教师）",
-          "time": "星期六第3-3节{1周}",
-          "place": "东1110",
-          "college": "国防科技学院",
-          "nature": "公共选修",
-          "capacity": "1371/90"
-        }
-      ]
+      "classes": []
     },
     {
       "code": "GFT2610W",
       "name": "发现唐诗宋词(网-美育)",
       "credit": 1,
-      "attribute": "美育课程教学",
+      "attribute": "美育课程",
       "isAesthetic": true,
-      "classes": [
-        {
-          "classCode": "GFT2610W-001",
-          "teachers": "赵文丽",
-          "titles": "未评职称（高校教师）",
-          "time": "星期六第4-4节{1周}",
-          "place": "东1110",
-          "college": "国防科技学院",
-          "nature": "公共选修",
-          "capacity": "1342/90"
-        }
-      ]
+      "classes": []
     },
     {
       "code": "HKT2609W",
       "name": "后现代经典影视(网-美育)",
       "credit": 1,
-      "attribute": "美育课程教学",
+      "attribute": "美育课程",
       "isAesthetic": true,
-      "classes": [
-        {
-          "classCode": "HKT2609W-001",
-          "teachers": "富裕",
-          "titles": "讲师（高校）",
-          "time": "星期六第3-4节{1-8周}",
-          "place": "东1112",
-          "college": "航空航天学院",
-          "nature": "公共选修",
-          "capacity": "800/200"
-        }
-      ]
+      "classes": []
     },
     {
       "code": "HKT2610W",
       "name": "石文化与宝玉石鉴赏(网-美育)",
       "credit": 1,
-      "attribute": "美育课程教学",
+      "attribute": "美育课程",
       "isAesthetic": true,
-      "classes": [
-        {
-          "classCode": "HKT2610W-001",
-          "teachers": "彭芸",
-          "titles": "讲师（高校）",
-          "time": "星期六第3-4节{1-8周}",
-          "place": "东1312",
-          "college": "航空航天学院",
-          "nature": "公共选修",
-          "capacity": "773/200"
-        }
-      ]
+      "classes": []
     },
     {
       "code": "HKT2611W",
       "name": "影视鉴赏(网-美育)",
       "credit": 1,
-      "attribute": "美育课程教学",
+      "attribute": "美育课程",
       "isAesthetic": true,
-      "classes": [
-        {
-          "classCode": "HKT2611W-001",
-          "teachers": "杨毓玲",
-          "titles": "讲师（高校）",
-          "time": "星期日第3-4节{1-8周}",
-          "place": "西73101",
-          "college": "航空航天学院",
-          "nature": "公共选修",
-          "capacity": "2531/200"
-        }
-      ]
+      "classes": []
     },
     {
       "code": "HKT2612W",
       "name": "聆听心声：音乐审美心理分析(网-美育)",
       "credit": 1,
-      "attribute": "美育课程教学",
+      "attribute": "美育课程",
       "isAesthetic": true,
-      "classes": [
-        {
-          "classCode": "HKT2612W-001",
-          "teachers": "姚哲芳",
-          "titles": "讲师（高校）",
-          "time": "星期六第3-4节{1-8周}",
-          "place": "东2112",
-          "college": "航空航天学院",
-          "nature": "公共选修",
-          "capacity": "524/200"
-        }
-      ]
+      "classes": []
     },
     {
       "code": "HZT2611W",
       "name": "珠宝鉴赏(网-美育)",
       "credit": 1,
-      "attribute": "美育课程教学",
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": []
+    },
+    {
+      "code": "HZT2612W",
+      "name": "急救与心理技能(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": []
+    },
+    {
+      "code": "HZT2613W",
+      "name": "绘画里的中国：走进大师与经典(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": []
+    },
+    {
+      "code": "HZT2614W",
+      "name": "批判性与创新性思维导论(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": []
+    },
+    {
+      "code": "JGT2608W",
+      "name": "创新思维及方法(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": []
+    },
+    {
+      "code": "JGT2609W",
+      "name": "乡村旅游与休闲农业(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": []
+    },
+    {
+      "code": "JGT2610W",
+      "name": "初识旅游(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": []
+    },
+    {
+      "code": "JGT2611W",
+      "name": "非遗鉴赏与智能文创设计(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": []
+    },
+    {
+      "code": "JGT2612W",
+      "name": "中国非物质文化遗产(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": []
+    },
+    {
+      "code": "LXT2610W",
+      "name": "大学美育(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": []
+    },
+    {
+      "code": "LXT2611W",
+      "name": "倾听——音乐的形式与审美(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": []
+    },
+    {
+      "code": "LXT2612W",
+      "name": "认识美，欣赏美，创造美（大学美育）(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": []
+    },
+    {
+      "code": "MYT2611W",
+      "name": "阳明学概论(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": []
+    },
+    {
+      "code": "MYT2612W",
+      "name": "语文与外语：听说读写全方位技巧(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": []
+    },
+    {
+      "code": "MYT2613W",
+      "name": "世界文明史(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": []
+    },
+    {
+      "code": "MYT2614W",
+      "name": "丝绸之路上的民族(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
       "isAesthetic": true,
       "classes": [
         {
-          "classCode": "HZT2611W-001",
-          "teachers": "刘爱平",
-          "titles": "副教授",
+          "classCode": "MYT2614W-001",
+          "teachers": "李洁",
+          "titles": "讲师（高校）",
+          "time": "星期日第3-4节{2周}",
+          "place": "东4210",
+          "college": "马克思主义学院",
+          "nature": "公共选修",
+          "capacity": "370/200"
+        }
+      ]
+    },
+    {
+      "code": "MYT2615W",
+      "name": "葡萄酒与西方文化(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "MYT2615W-001",
+          "teachers": "王悦",
+          "titles": "助教（高校）",
+          "time": "星期日第7-8节{2周}",
+          "place": "东4110",
+          "college": "马克思主义学院",
+          "nature": "公共选修",
+          "capacity": "874/200"
+        }
+      ]
+    },
+    {
+      "code": "MYT2616W",
+      "name": "考古与人类(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "MYT2616W-001",
+          "teachers": "王悦",
+          "titles": "助教（高校）",
+          "time": "星期日第5-6节{2周}",
+          "place": "东4110",
+          "college": "马克思主义学院",
+          "nature": "公共选修",
+          "capacity": "435/200"
+        }
+      ]
+    },
+    {
+      "code": "MYT2617W",
+      "name": "心理健康：自我认知与情绪管理(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "MYT2617W-001",
+          "teachers": "孙霞",
+          "titles": "讲师（高校）",
+          "time": "星期日第7-8节{2周}",
+          "place": "东3110",
+          "college": "马克思主义学院",
+          "nature": "公共选修",
+          "capacity": "513/200"
+        }
+      ]
+    },
+    {
+      "code": "SMT2610W",
+      "name": "珍奇观赏植物(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "SMT2610W-001",
+          "teachers": "张瑜",
+          "titles": "讲师（高校）",
+          "time": "星期六第5-6节{2周}",
+          "place": "东3110",
+          "college": "生命科学与农林学院",
+          "nature": "公共选修",
+          "capacity": "561/200"
+        }
+      ]
+    },
+    {
+      "code": "SMT2611W",
+      "name": "生命科学与健康(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "SMT2611W-001",
+          "teachers": "白忠薛",
+          "titles": "未评职称（高校教师）",
+          "time": "星期日第3-4节{2周}",
+          "place": "东4110",
+          "college": "生命科学与农林学院",
+          "nature": "公共选修",
+          "capacity": "390/200"
+        }
+      ]
+    },
+    {
+      "code": "TMT2610W",
+      "name": "构美-空间形态设计(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "TMT2610W-001",
+          "teachers": "刘帆",
+          "titles": "讲师（高校）",
           "time": "星期六第3-4节{1周}",
-          "place": "东1404",
+          "place": "东2212",
+          "college": "土木工程与建筑学院",
+          "nature": "公共选修",
+          "capacity": "217/200"
+        }
+      ]
+    },
+    {
+      "code": "TMT2611W",
+      "name": "美学与人生(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "TMT2611W-001",
+          "teachers": "蒋琳",
+          "titles": "讲师（高校）",
+          "time": "星期六第5-6节{1周}",
+          "place": "东4310",
+          "college": "土木工程与建筑学院",
+          "nature": "公共选修",
+          "capacity": "397/200"
+        }
+      ]
+    },
+    {
+      "code": "TMT2612W",
+      "name": "建筑·文化·生活(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "TMT2612W-001",
+          "teachers": "蔡余萍",
+          "titles": "讲师（高校）",
+          "time": "星期六第5-6节{1周}",
+          "place": "东4210",
+          "college": "土木工程与建筑学院",
+          "nature": "公共选修",
+          "capacity": "234/200"
+        }
+      ]
+    },
+    {
+      "code": "WWT2610W",
+      "name": "美术与世界(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "WWT2610W-001",
+          "teachers": "刘肇坤",
+          "titles": "讲师（高校）",
+          "time": "星期六第5-6节{1周}",
+          "place": "东2110",
+          "college": "文学与艺术学院",
+          "nature": "公共选修",
+          "capacity": "224/200"
+        }
+      ]
+    },
+    {
+      "code": "WWT2611W",
+      "name": "自媒体创作与艺术实践(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "WWT2611W-001",
+          "teachers": "王小童",
+          "titles": "讲师（高校）",
+          "time": "星期六第3-4节{1周}",
+          "place": "东2310",
+          "college": "文学与艺术学院",
+          "nature": "公共选修",
+          "capacity": "161/200"
+        }
+      ]
+    },
+    {
+      "code": "WWT2612W",
+      "name": "大语言模型与创意写作(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "WWT2612W-001",
+          "teachers": "邱域埕",
+          "titles": "讲师（高校）",
+          "time": "星期六第3-4节{1周}",
+          "place": "东2312",
+          "college": "文学与艺术学院",
+          "nature": "公共选修",
+          "capacity": "131/200"
+        }
+      ]
+    },
+    {
+      "code": "WYT2609W",
+      "name": "中国文化缤纷谈（英语）(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "WYT2609W-001",
+          "teachers": "饶晓露",
+          "titles": "讲师（高校）",
+          "time": "星期六第3-4节{1周}",
+          "place": "东1211",
+          "college": "外国语学院",
+          "nature": "公共选修",
+          "capacity": "183/100"
+        }
+      ]
+    },
+    {
+      "code": "WYT2610W",
+      "name": "英语电影与文化(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "WYT2610W-001",
+          "teachers": "伍海萍",
+          "titles": "研究实习员",
+          "time": "星期六第3-4节{1周}",
+          "place": "东1401",
+          "college": "外国语学院",
+          "nature": "公共选修",
+          "capacity": "339/100"
+        }
+      ]
+    },
+    {
+      "code": "WYT2611W",
+      "name": "西班牙-拉美艺术史：经典佳作赏析(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "WYT2611W-001",
+          "teachers": "陈懿",
+          "titles": "讲师（高校）",
+          "time": "星期六第3-4节{1周}",
+          "place": "东1402",
+          "college": "外国语学院",
+          "nature": "公共选修",
+          "capacity": "202/100"
+        }
+      ]
+    },
+    {
+      "code": "ZZT2609W",
+      "name": "中华传统文化与人生修养(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "ZZT2609W-001",
+          "teachers": "冉杨君",
+          "titles": "未评职称（高校教师）",
+          "time": "星期六第3-4节{1周}",
+          "place": "东1310",
+          "college": "制造科学与工程学院",
+          "nature": "公共选修",
+          "capacity": "317/200"
+        }
+      ]
+    },
+    {
+      "code": "ZZT2610W",
+      "name": "人工智能与国家安全(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "ZZT2610W-001",
+          "teachers": "杨君",
+          "titles": "讲师（高校）",
+          "time": "星期六第3-4节{1周}",
+          "place": "东2210",
+          "college": "制造科学与工程学院",
+          "nature": "公共选修",
+          "capacity": "321/200"
+        }
+      ]
+    },
+    {
+      "code": "ZZT2612W",
+      "name": "智能机器人设计与实践(网-美育)",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "ZZT2612W-001",
+          "teachers": "姚金凤、刘自红",
+          "titles": "研究实习员、副教授",
+          "time": "星期日第3-4节{1周}",
+          "place": "东4110",
+          "college": "制造科学与工程学院",
+          "nature": "公共选修",
+          "capacity": "423/200"
+        }
+      ]
+    },
+    {
+      "code": "WWT20010",
+      "name": "唐诗宋词鉴赏",
+      "credit": 2,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "WWT20010-001",
+          "teachers": "李澜澜、梁波",
+          "titles": "副教授、讲师（高校）",
+          "time": "星期三第9-10节{1-16周}",
+          "place": "东2202",
+          "college": "文学与艺术学院",
+          "nature": "公共选修",
+          "capacity": "382/90"
+        }
+      ]
+    },
+    {
+      "code": "WWT20020",
+      "name": "书法入门",
+      "credit": 2,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "WWT20020-001",
+          "teachers": "高树浩",
+          "titles": "讲师（高校）",
+          "time": "星期一第7-8节{1-16周}",
+          "place": "东2310",
+          "college": "文学与艺术学院",
+          "nature": "公共选修",
+          "capacity": "297/200"
+        }
+      ]
+    },
+    {
+      "code": "WWT20030",
+      "name": "中国当代音乐欣赏",
+      "credit": 2,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "WWT20030-001",
+          "teachers": "田彬华",
+          "titles": "教授",
+          "time": "星期一第9-10节{1-16周}",
+          "place": "东八E105",
+          "college": "文学与艺术学院",
+          "nature": "公共选修",
+          "capacity": "312/90"
+        }
+      ]
+    },
+    {
+      "code": "WWT20040",
+      "name": "美术鉴赏与美育",
+      "credit": 2,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "WWT20040-001",
+          "teachers": "谢谦",
+          "titles": "讲师（高校）",
+          "time": "星期二第9-10节{1-16周}",
+          "place": "东2104",
+          "college": "文学与艺术学院",
+          "nature": "公共选修",
+          "capacity": "597/90"
+        }
+      ]
+    },
+    {
+      "code": "WWT20050",
+      "name": "声乐",
+      "credit": 2,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "WWT20050-001",
+          "teachers": "杜士武",
+          "titles": "副教授",
+          "time": "星期四第9-10节{1-16周}",
+          "place": "东八E105",
+          "college": "文学与艺术学院",
+          "nature": "公共选修",
+          "capacity": "232/100"
+        }
+      ]
+    },
+    {
+      "code": "WWT20060",
+      "name": "手工工艺制作",
+      "credit": 2,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "WWT20060-001",
+          "teachers": "罗淳月、梁珍珍",
+          "titles": "助理研究员、讲师（高校）",
+          "time": "星期一第9-10节{1-16周}",
+          "place": "东11C207",
+          "college": "文学与艺术学院",
+          "nature": "公共选修",
+          "capacity": "282/50"
+        }
+      ]
+    },
+    {
+      "code": "WWT20070",
+      "name": "古今廉洁文化研习与实践",
+      "credit": 2,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "WWT20070-001",
+          "teachers": "韩新明",
+          "titles": "教授",
+          "time": "星期五第3-4节{1-16周}",
+          "place": "东1210",
+          "college": "文学与艺术学院",
+          "nature": "公共选修",
+          "capacity": "170/200"
+        }
+      ]
+    },
+    {
+      "code": "FXT20010",
+      "name": "知识产权概论",
+      "credit": 2,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "FXT20010-001",
+          "teachers": "谭英凡、王洪友",
+          "titles": "助教（高校）、教授",
+          "time": "星期一第9-10节{1-16周}",
+          "place": "东1201法",
+          "college": "",
+          "nature": "公共选修",
+          "capacity": "109/100"
+        }
+      ]
+    },
+    {
+      "code": "LXT20010",
+      "name": "宇宙概览",
+      "credit": 2,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "LXT20010-001",
+          "teachers": "覃珍珍",
+          "titles": "副教授",
+          "time": "星期三第9-10节{1-16周}",
+          "place": "东3110",
+          "college": "数理学院",
+          "nature": "公共选修",
+          "capacity": "255/200"
+        }
+      ]
+    },
+    {
+      "code": "SMT20020",
+      "name": "食品营养与健康",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "SMT20020-001",
+          "teachers": "韦云路",
+          "titles": "未评职称（高校教师）",
+          "time": "星期四第9-10节{9-16周}",
+          "place": "东1202",
+          "college": "生命科学与农林学院",
+          "nature": "公共选修",
+          "capacity": "96/90"
+        }
+      ]
+    },
+    {
+      "code": "SMT20030",
+      "name": "中医养生学",
+      "credit": 2,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "SMT20030-001",
+          "teachers": "龙晓燕",
+          "titles": "教授",
+          "time": "星期二第9-10节{1-16周}",
+          "place": "东1306",
+          "college": "生命科学与农林学院",
+          "nature": "公共选修",
+          "capacity": "247/90"
+        }
+      ]
+    },
+    {
+      "code": "TYT20010",
+      "name": "健康生活",
+      "credit": 2,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "TYT20010-001",
+          "teachers": "席健夫",
+          "titles": "助教（高校）",
+          "time": "星期四第9-10节{1-16周}",
+          "place": "东1209",
+          "college": "体育与健康学院",
+          "nature": "公共选修",
+          "capacity": "118/60"
+        }
+      ]
+    },
+    {
+      "code": "HZT20010",
+      "name": "旅游观光学",
+      "credit": 2,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "HZT20010-001",
+          "teachers": "张宇",
+          "titles": "教授",
+          "time": "星期一第5-6节{1-16周}",
+          "place": "东2301",
           "college": "环境与资源学院",
           "nature": "公共选修",
-          "capacity": "845/100"
+          "capacity": "112/100"
+        }
+      ]
+    },
+    {
+      "code": "TMT20010",
+      "name": "居室环境与健康",
+      "credit": 2,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "TMT20010-001",
+          "teachers": "韩如冰、何建平",
+          "titles": "副教授、讲师（高校）",
+          "time": "星期三第9-10节{1-16周}",
+          "place": "东11B215",
+          "college": "土木工程与建筑学院",
+          "nature": "公共选修",
+          "capacity": "141/120"
+        }
+      ]
+    },
+    {
+      "code": "WYT20020",
+      "name": "德语入门",
+      "credit": 2,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "WYT20020-001",
+          "teachers": "陈晓露",
+          "titles": "讲师（高校）",
+          "time": "星期二第7-8节{1-16周}",
+          "place": "西73201",
+          "college": "外国语学院",
+          "nature": "公共选修",
+          "capacity": "29/90"
+        },
+        {
+          "classCode": "WYT20020-002",
+          "teachers": "彭玥",
+          "titles": "讲师（高校）",
+          "time": "星期三第7-8节{1-16周}",
+          "place": "东3301",
+          "college": "外国语学院",
+          "nature": "公共选修",
+          "capacity": "19/90"
+        }
+      ]
+    },
+    {
+      "code": "WYT20030",
+      "name": "法语入门",
+      "credit": 2,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "WYT20030-002",
+          "teachers": "唐斌",
+          "titles": "翻译",
+          "time": "星期一第9-10节{1-16周}",
+          "place": "东1308",
+          "college": "外国语学院",
+          "nature": "公共选修",
+          "capacity": "87/90"
+        },
+        {
+          "classCode": "WYT20030-001",
+          "teachers": "唐斌",
+          "titles": "翻译",
+          "time": "星期二第7-8节{1-16周}",
+          "place": "西73103",
+          "college": "外国语学院",
+          "nature": "公共选修",
+          "capacity": "67/90"
+        }
+      ]
+    },
+    {
+      "code": "WYT20050",
+      "name": "日语入门",
+      "credit": 2,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "WYT20050-001",
+          "teachers": "张琪",
+          "titles": "讲师（高校）",
+          "time": "星期三第7-8节{1-16周}",
+          "place": "东3311",
+          "college": "外国语学院",
+          "nature": "公共选修",
+          "capacity": "80/90"
+        }
+      ]
+    },
+    {
+      "code": "WYT20060",
+      "name": "西班牙语入门",
+      "credit": 2,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "WYT20060-001",
+          "teachers": "唐静",
+          "titles": "讲师（高校）",
+          "time": "星期一第7-8节{1-16周}",
+          "place": "西73203",
+          "college": "外国语学院",
+          "nature": "公共选修",
+          "capacity": "74/90"
+        },
+        {
+          "classCode": "WYT20060-002",
+          "teachers": "谢宇",
+          "titles": "副教授",
+          "time": "星期二第9-10节{1-16周}",
+          "place": "东1406",
+          "college": "外国语学院",
+          "nature": "公共选修",
+          "capacity": "81/90"
+        }
+      ]
+    },
+    {
+      "code": "LMT20010",
+      "name": "走进拉美",
+      "credit": 2,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "LMT20010-003",
+          "teachers": "李晨",
+          "titles": "讲师（高校）",
+          "time": "星期一第9-10节{9-16周}",
+          "place": "星期三第9-10节{9-16周}",
+          "college": "",
+          "nature": "公共选修",
+          "capacity": "22/60"
+        },
+        {
+          "classCode": "LMT20010-004",
+          "teachers": "苟淑英",
+          "titles": "副教授",
+          "time": "星期二第9-10节{1-16周}",
+          "place": "西72308拉美研究中心",
+          "college": "",
+          "nature": "公共选修",
+          "capacity": "97/60"
+        },
+        {
+          "classCode": "LMT20010-002",
+          "teachers": "林瑶",
+          "titles": "讲师（高校）",
+          "time": "星期一第9-10节{1-16周}",
+          "place": "西71406拉美研究中心",
+          "college": "",
+          "nature": "公共选修",
+          "capacity": "73/60"
+        }
+      ]
+    },
+    {
+      "code": "DWT20010",
+      "name": "党的基础知识",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "DWT20010-015",
+          "teachers": "吴泓",
+          "titles": "讲师（高校）",
+          "time": "星期四第7-8节{10-17周}",
+          "place": "东2310党委组织部(党建工作办",
+          "college": "",
+          "nature": "公共选修",
+          "capacity": "140/150"
+        }
+      ]
+    },
+    {
+      "code": "FCT20010",
+      "name": "化学综合设计实验",
+      "credit": 2,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "FCT20010-002",
+          "teachers": "苏莉",
+          "titles": "副教授",
+          "time": "星期四第9-10节{1-16周}",
+          "place": "分析测试中心二楼教室分析测试中心",
+          "college": "",
+          "nature": "公共选修",
+          "capacity": "45/35"
+        },
+        {
+          "classCode": "FCT20010-001",
+          "teachers": "张行泉",
+          "titles": "副教授",
+          "time": "星期六第9-10节{1-16周}",
+          "place": "分析测试中心二楼教室分析测试中心",
+          "college": "",
+          "nature": "公共选修",
+          "capacity": "85/35"
+        }
+      ]
+    },
+    {
+      "code": "FCT20020",
+      "name": "X射线探索晶体奥秘",
+      "credit": 2,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "FCT20020-001",
+          "teachers": "马拥军",
+          "titles": "副研究员",
+          "time": "星期三第9-10节{1-16周}",
+          "place": "东1207分析测试中心",
+          "college": "",
+          "nature": "公共选修",
+          "capacity": "35/35"
+        },
+        {
+          "classCode": "FCT20020-002",
+          "teachers": "郭宝刚",
+          "titles": "讲师（高校）",
+          "time": "星期五第9-10节{1-16周}",
+          "place": "东1205分析测试中心",
+          "college": "",
+          "nature": "公共选修",
+          "capacity": "58/35"
+        }
+      ]
+    },
+    {
+      "code": "FCT20030",
+      "name": "地球化学元素分析",
+      "credit": 2,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "FCT20030-001",
+          "teachers": "张伟",
+          "titles": "副教授",
+          "time": "星期二第7-8节{1-16周}",
+          "place": "东2407分析测试中心",
+          "college": "",
+          "nature": "公共选修",
+          "capacity": "17/35"
+        },
+        {
+          "classCode": "FCT20030-002",
+          "teachers": "谢瑞士",
+          "titles": "副研究员",
+          "time": "星期三第9-10节{1-16周}",
+          "place": "东2203分析测试中心",
+          "college": "",
+          "nature": "公共选修",
+          "capacity": "35/35"
+        }
+      ]
+    },
+    {
+      "code": "TST24010",
+      "name": "信息素养与信息检索",
+      "credit": 2,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "TST24010-002",
+          "teachers": "阮莉萍",
+          "titles": "馆员",
+          "time": "星期一第7-8节{1-8周}",
+          "place": "东11B307(双投影)图书馆",
+          "college": "",
+          "nature": "公共选修",
+          "capacity": "60/120"
+        },
+        {
+          "classCode": "TST24010-001",
+          "teachers": "王建",
+          "titles": "研究馆员",
+          "time": "星期三第7-8节{1-8周}",
+          "place": "东11B205(双投影)图书馆",
+          "college": "",
+          "nature": "公共选修",
+          "capacity": "18/120"
+        }
+      ]
+    },
+    {
+      "code": "JGT24010",
+      "name": "家庭教育漫谈",
+      "credit": 2,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "JGT24010-002",
+          "teachers": "宋雪",
+          "titles": "讲师（高校）",
+          "time": "星期一第9-10节{1-16周}",
+          "place": "东1406",
+          "college": "经济管理学院",
+          "nature": "公共选修",
+          "capacity": "123/100"
+        }
+      ]
+    },
+    {
+      "code": "WYT24010",
+      "name": "实用英语",
+      "credit": 2,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "WYT24010-002",
+          "teachers": "任运忠",
+          "titles": "教授",
+          "time": "星期二第9-10节{1-16周}",
+          "place": "东1205",
+          "college": "外国语学院",
+          "nature": "公共选修",
+          "capacity": "57/50"
+        },
+        {
+          "classCode": "WYT24010-001",
+          "teachers": "任运忠",
+          "titles": "教授",
+          "time": "星期一第9-10节{1-16周}",
+          "place": "西71405",
+          "college": "外国语学院",
+          "nature": "公共选修",
+          "capacity": "61/50"
+        },
+        {
+          "classCode": "WYT24010-004",
+          "teachers": "任运忠",
+          "titles": "教授",
+          "time": "星期三第7-8节{1-16周}",
+          "place": "东11B405(双投影)",
+          "college": "外国语学院",
+          "nature": "公共选修",
+          "capacity": "8/50"
+        },
+        {
+          "classCode": "WYT24010-003",
+          "teachers": "任运忠",
+          "titles": "教授",
+          "time": "星期三第5-6节{1-16周}",
+          "place": "东11B405(双投影)",
+          "college": "外国语学院",
+          "nature": "公共选修",
+          "capacity": "26/50"
+        }
+      ]
+    },
+    {
+      "code": "MYT24020",
+      "name": "公文写作",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "MYT24020-001",
+          "teachers": "付磊、唐继平",
+          "titles": "副教授、讲师（高校）",
+          "time": "星期二第9-10节{9-16周}",
+          "place": "东3202",
+          "college": "马克思主义学院",
+          "nature": "公共选修",
+          "capacity": "6/100"
+        }
+      ]
+    },
+    {
+      "code": "HZT24010",
+      "name": "爆炸的奥秘",
+      "credit": 2,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "HZT24010-001",
+          "teachers": "蒲传金",
+          "titles": "教授",
+          "time": "星期一第3-4节{1-16周}",
+          "place": "东3401",
+          "college": "环境与资源学院",
+          "nature": "公共选修",
+          "capacity": "55/100"
+        },
+        {
+          "classCode": "HZT24010-002",
+          "teachers": "蒲传金、杨鑫",
+          "titles": "教授、副教授",
+          "time": "星期三第3-4节{1-16周}",
+          "place": "东3210",
+          "college": "环境与资源学院",
+          "nature": "公共选修",
+          "capacity": "30/100"
+        }
+      ]
+    },
+    {
+      "code": "JKT24010",
+      "name": "大学计算机",
+      "credit": 2,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "JKT24010-003",
+          "teachers": "张广兵",
+          "titles": "教授",
+          "time": "星期二第5-6节{1-16周}",
+          "place": "东1110",
+          "college": "计算机科学与技术学院",
+          "nature": "公共选修",
+          "capacity": "21/120"
+        },
+        {
+          "classCode": "JKT24010-002",
+          "teachers": "张广兵",
+          "titles": "教授",
+          "time": "星期一第7-8节{1-16周}",
+          "place": "东11B407(双投影)",
+          "college": "计算机科学与技术学院",
+          "nature": "公共选修",
+          "capacity": "55/120"
+        },
+        {
+          "classCode": "JKT24010-001",
+          "teachers": "张广兵",
+          "titles": "教授",
+          "time": "星期一第5-6节{1-16周}",
+          "place": "东11B407(双投影)",
+          "college": "计算机科学与技术学院",
+          "nature": "公共选修",
+          "capacity": "29/120"
+        },
+        {
+          "classCode": "JKT24010-004",
+          "teachers": "张广兵",
+          "titles": "教授",
+          "time": "星期二第7-8节{1-16周}",
+          "place": "东1110",
+          "college": "计算机科学与技术学院",
+          "nature": "公共选修",
+          "capacity": "28/120"
+        }
+      ]
+    },
+    {
+      "code": "XXT24010",
+      "name": "机器人基础与前沿动态",
+      "credit": 2,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "XXT24010-001",
+          "teachers": "任肖辉、赵皓",
+          "titles": "未评职称（高校教师）、讲师（高校）",
+          "time": "星期三第5-6节{1-8周}",
+          "place": "星期五第3-4节{1-8周}东1",
+          "college": "信息与控制工程学院",
+          "nature": "公共选修",
+          "capacity": "5/50"
+        }
+      ]
+    },
+    {
+      "code": "LXT24010",
+      "name": "数学建模概论",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "LXT24010-001",
+          "teachers": "童蓓蕾、丁玉才、田宝单",
+          "titles": "讲师（高校）、副教授、教授",
+          "time": "星期二第9-10节{1-8周}",
+          "place": "东1112",
+          "college": "数理学院",
+          "nature": "公共选修",
+          "capacity": "40/200"
+        }
+      ]
+    },
+    {
+      "code": "FCT24020",
+      "name": "谱学分析实训",
+      "credit": 2,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "FCT24020-001",
+          "teachers": "张伟",
+          "titles": "副教授",
+          "time": "星期五第9-10节{1-16周}",
+          "place": "分析测试中心二楼教室分析测试中心",
+          "college": "",
+          "nature": "公共选修",
+          "capacity": "36/35"
+        },
+        {
+          "classCode": "FCT24020-002",
+          "teachers": "苏莉",
+          "titles": "副教授",
+          "time": "星期三第9-10节{1-16周}",
+          "place": "分析测试中心二楼教室分析测试中心",
+          "college": "",
+          "nature": "公共选修",
+          "capacity": "7/35"
+        }
+      ]
+    },
+    {
+      "code": "HZT24020",
+      "name": "宝玉石鉴赏",
+      "credit": 2,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "HZT24020-001",
+          "teachers": "刘爱平",
+          "titles": "副教授",
+          "time": "星期二第5-6节{1-8周}",
+          "place": "东1402",
+          "college": "环境与资源学院",
+          "nature": "公共选修",
+          "capacity": "229/100"
+        },
+        {
+          "classCode": "HZT24020-002",
+          "teachers": "刘爱平",
+          "titles": "副教授",
+          "time": "星期二第7-8节{1-8周}",
+          "place": "东1112",
+          "college": "环境与资源学院",
+          "nature": "公共选修",
+          "capacity": "235/100"
+        }
+      ]
+    },
+    {
+      "code": "JGT24020",
+      "name": "现代信息查询与利用",
+      "credit": 2,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "JGT24020-002",
+          "teachers": "杨茜",
+          "titles": "",
+          "time": "",
+          "place": "",
+          "college": "经济管理学院",
+          "nature": "公共选修",
+          "capacity": "59/200"
+        },
+        {
+          "classCode": "JGT24020-003",
+          "teachers": "赵静",
+          "titles": "",
+          "time": "",
+          "place": "",
+          "college": "经济管理学院",
+          "nature": "公共选修",
+          "capacity": "22/100"
+        }
+      ]
+    },
+    {
+      "code": "HZT2502W",
+      "name": "科研方法与应用（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "HZT2502W-001",
+          "teachers": "丁文金",
+          "titles": "副教授",
+          "time": "星期六第3-4节{1周}",
+          "place": "东1201",
+          "college": "环境与资源学院",
+          "nature": "公共选修",
+          "capacity": "110/100"
+        }
+      ]
+    },
+    {
+      "code": "ZZT2504W",
+      "name": "汽车之旅（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "ZZT2504W-001",
+          "teachers": "李翔",
+          "titles": "讲师（高校）",
+          "time": "星期三第9-10节{1周}",
+          "place": "东2104",
+          "college": "制造科学与工程学院",
+          "nature": "公共选修",
+          "capacity": "164/100"
+        }
+      ]
+    },
+    {
+      "code": "MYT2601W",
+      "name": "习近平外交思想（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "MYT2601W-001",
+          "teachers": "李洁",
+          "titles": "讲师（高校）",
+          "time": "星期六第1-2节{2周}",
+          "place": "东1201",
+          "college": "马克思主义学院",
+          "nature": "公共选修",
+          "capacity": "113/100"
+        }
+      ]
+    },
+    {
+      "code": "MYT2602W",
+      "name": "习近平经济思想概论（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "MYT2602W-001",
+          "teachers": "李洁",
+          "titles": "讲师（高校）",
+          "time": "星期六第3-4节{2周}",
+          "place": "东1201",
+          "college": "马克思主义学院",
+          "nature": "公共选修",
+          "capacity": "112/100"
+        }
+      ]
+    },
+    {
+      "code": "MYT2603W",
+      "name": "习近平总书记关于教育的重要论述研究（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "MYT2603W-001",
+          "teachers": "李洁",
+          "titles": "讲师（高校）",
+          "time": "星期六第5-6节{2周}",
+          "place": "东1201",
+          "college": "马克思主义学院",
+          "nature": "公共选修",
+          "capacity": "104/100"
+        }
+      ]
+    },
+    {
+      "code": "MYT2604W",
+      "name": "改革开放史（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "MYT2604W-001",
+          "teachers": "孙霞",
+          "titles": "讲师（高校）",
+          "time": "星期六第5-6节{2周}",
+          "place": "东1202",
+          "college": "马克思主义学院",
+          "nature": "公共选修",
+          "capacity": "113/100"
+        }
+      ]
+    },
+    {
+      "code": "MYT2605W",
+      "name": "社会主义发展史（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "MYT2605W-001",
+          "teachers": "孙霞",
+          "titles": "讲师（高校）",
+          "time": "星期六第7-8节{2周}",
+          "place": "东1202",
+          "college": "马克思主义学院",
+          "nature": "公共选修",
+          "capacity": "104/100"
+        }
+      ]
+    },
+    {
+      "code": "MYT2606W",
+      "name": "中国共产党历史1921-2021（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "MYT2606W-001",
+          "teachers": "王悦",
+          "titles": "助教（高校）",
+          "time": "星期六第3-4节{2周}",
+          "place": "东2101",
+          "college": "马克思主义学院",
+          "nature": "公共选修",
+          "capacity": "116/100"
+        }
+      ]
+    },
+    {
+      "code": "MYT2607W",
+      "name": "新青年·习党史（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "MYT2607W-001",
+          "teachers": "王悦",
+          "titles": "助教（高校）",
+          "time": "星期六第5-6节{2周}",
+          "place": "东2101",
+          "college": "马克思主义学院",
+          "nature": "公共选修",
+          "capacity": "112/100"
+        }
+      ]
+    },
+    {
+      "code": "MYT2608W",
+      "name": "新中国史（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "MYT2608W-001",
+          "teachers": "王悦",
+          "titles": "助教（高校）",
+          "time": "星期六第7-8节{2周}",
+          "place": "东2101",
+          "college": "马克思主义学院",
+          "nature": "公共选修",
+          "capacity": "109/100"
+        }
+      ]
+    },
+    {
+      "code": "MYT2609W",
+      "name": "中国特色的生态文明理论与实践（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "MYT2609W-001",
+          "teachers": "张丁杰",
+          "titles": "副教授",
+          "time": "星期六第5-6节{2周}",
+          "place": "东2201",
+          "college": "马克思主义学院",
+          "nature": "公共选修",
+          "capacity": "100/100"
+        }
+      ]
+    },
+    {
+      "code": "MYT2610W",
+      "name": "生态文明与绿色发展（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "MYT2610W-001",
+          "teachers": "张丁杰",
+          "titles": "副教授",
+          "time": "星期六第7-8节{2周}",
+          "place": "东2201",
+          "college": "马克思主义学院",
+          "nature": "公共选修",
+          "capacity": "109/100"
+        }
+      ]
+    },
+    {
+      "code": "JKT2601W",
+      "name": "人工智能与信息社会（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "JKT2601W-001",
+          "teachers": "陈韵羽",
+          "titles": "研究实习员",
+          "time": "星期六第3-4节{1周}",
+          "place": "东2302",
+          "college": "计算机科学与技术学院",
+          "nature": "公共选修",
+          "capacity": "92/90"
+        }
+      ]
+    },
+    {
+      "code": "JKT2602W",
+      "name": "人工智能，语言与伦理（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "JKT2602W-001",
+          "teachers": "陈韵羽",
+          "titles": "研究实习员",
+          "time": "星期六第5-6节{1周}",
+          "place": "东1302",
+          "college": "计算机科学与技术学院",
+          "nature": "公共选修",
+          "capacity": "94/90"
+        }
+      ]
+    },
+    {
+      "code": "JKT2603W",
+      "name": "数据伦理（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "JKT2603W-001",
+          "teachers": "陈韵羽",
+          "titles": "研究实习员",
+          "time": "星期六第7-8节{1周}",
+          "place": "东1302",
+          "college": "计算机科学与技术学院",
+          "nature": "公共选修",
+          "capacity": "90/90"
+        }
+      ]
+    },
+    {
+      "code": "JKT2604W",
+      "name": "人工智能安全与伦理（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "JKT2604W-001",
+          "teachers": "郑晓莉",
+          "titles": "助理研究员",
+          "time": "星期日第7-8节{1周}",
+          "place": "东1204",
+          "college": "计算机科学与技术学院",
+          "nature": "公共选修",
+          "capacity": "94/90"
+        }
+      ]
+    },
+    {
+      "code": "JKT2605W",
+      "name": "科学使命与人文精神（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "JKT2605W-001",
+          "teachers": "郑晓莉",
+          "titles": "助理研究员",
+          "time": "星期日第9-10节{1周}",
+          "place": "东1201",
+          "college": "计算机科学与技术学院",
+          "nature": "公共选修",
+          "capacity": "91/90"
+        }
+      ]
+    },
+    {
+      "code": "JKT2606W",
+      "name": "什么是科学（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "JKT2606W-001",
+          "teachers": "郑晓莉",
+          "titles": "助理研究员",
+          "time": "星期日第1-2节{1周}",
+          "place": "东1202",
+          "college": "计算机科学与技术学院",
+          "nature": "公共选修",
+          "capacity": "92/90"
+        }
+      ]
+    },
+    {
+      "code": "XXT2601W",
+      "name": "智驭未来：AI工具辅助高效学习与科研（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "XXT2601W-001",
+          "teachers": "冯皓楠",
+          "titles": "讲师（高校）",
+          "time": "星期六第1-2节{1周}",
+          "place": "东1202",
+          "college": "信息与控制工程学院",
+          "nature": "公共选修",
+          "capacity": "100/90"
+        }
+      ]
+    },
+    {
+      "code": "XXT2602W",
+      "name": "巧克毕业论文（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "XXT2602W-001",
+          "teachers": "任万春",
+          "titles": "讲师（高校）",
+          "time": "星期六第7-8节{1周}",
+          "place": "东1202",
+          "college": "信息与控制工程学院",
+          "nature": "公共选修",
+          "capacity": "90/90"
+        }
+      ]
+    },
+    {
+      "code": "XXT2603W",
+      "name": "玩转AIGC：AI工具实战课（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "XXT2603W-001",
+          "teachers": "邓丽娟",
+          "titles": "讲师（高校）",
+          "time": "星期日第5-6节{1周}",
+          "place": "东2101",
+          "college": "信息与控制工程学院",
+          "nature": "公共选修",
+          "capacity": "165/90"
+        }
+      ]
+    },
+    {
+      "code": "XXT2604W",
+      "name": "机器的征途：空天科技（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "XXT2604W-001",
+          "teachers": "陈韵羽",
+          "titles": "研究实习员",
+          "time": "星期六第1-2节{1周}",
+          "place": "东2302",
+          "college": "信息与控制工程学院",
+          "nature": "公共选修",
+          "capacity": "91/90"
+        }
+      ]
+    },
+    {
+      "code": "XXT2605W",
+      "name": "操作系统（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "XXT2605W-001",
+          "teachers": "张静",
+          "titles": "副教授",
+          "time": "星期六第7-8节{1周}",
+          "place": "东1201",
+          "college": "信息与控制工程学院",
+          "nature": "公共选修",
+          "capacity": "50/90"
+        }
+      ]
+    },
+    {
+      "code": "XXT2606W",
+      "name": "人人必修的人工智能课（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "XXT2606W-001",
+          "teachers": "于春梅",
+          "titles": "教授",
+          "time": "星期六第5-6节{1周}",
+          "place": "东1304",
+          "college": "信息与控制工程学院",
+          "nature": "公共选修",
+          "capacity": "92/90"
+        }
+      ]
+    },
+    {
+      "code": "XXT2607W",
+      "name": "指尖上的非遗——中国传统手工艺鉴赏（网-美育）",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "XXT2607W-001",
+          "teachers": "张丽",
+          "titles": "讲师（高校）",
+          "time": "星期六第3-4节{1周}",
+          "place": "东1206",
+          "college": "信息与控制工程学院",
+          "nature": "公共选修",
+          "capacity": "794/200"
+        }
+      ]
+    },
+    {
+      "code": "XXT2608W",
+      "name": "大学美育（同济大学版）（网-美育）",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "XXT2608W-001",
+          "teachers": "杨明芳",
+          "titles": "讲师（高校）",
+          "time": "星期日第7-8节{1周}",
+          "place": "东2101",
+          "college": "信息与控制工程学院",
+          "nature": "公共选修",
+          "capacity": "752/200"
+        }
+      ]
+    },
+    {
+      "code": "XXT2609W",
+      "name": "动手学AI：人工智能通识与实践（理工版）（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "XXT2609W-001",
+          "teachers": "凌利",
+          "titles": "助理馆员",
+          "time": "星期日第3-4节{1周}",
+          "place": "东2401",
+          "college": "信息与控制工程学院",
+          "nature": "公共选修",
+          "capacity": "91/90"
+        }
+      ]
+    },
+    {
+      "code": "XXT2610W",
+      "name": "Office高效办公（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "XXT2610W-001",
+          "teachers": "乔静",
+          "titles": "讲师（高校）",
+          "time": "星期日第3-4节{1周}",
+          "place": "东2301",
+          "college": "信息与控制工程学院",
+          "nature": "公共选修",
+          "capacity": "131/90"
+        }
+      ]
+    },
+    {
+      "code": "YXT2601W",
+      "name": "心理咨询与治疗（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "YXT2601W-001",
+          "teachers": "杨健美",
+          "titles": "",
+          "time": "",
+          "place": "",
+          "college": "",
+          "nature": "公共选修",
+          "capacity": "124/90"
+        }
+      ]
+    },
+    {
+      "code": "YXT2603W",
+      "name": "信息技术与创新创业（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "YXT2603W-001",
+          "teachers": "张龙飞",
+          "titles": "",
+          "time": "",
+          "place": "",
+          "college": "",
+          "nature": "公共选修",
+          "capacity": "71/120"
+        }
+      ]
+    },
+    {
+      "code": "YXT2604W",
+      "name": "大学生防艾健康教育（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "YXT2604W-001",
+          "teachers": "吉顺福",
+          "titles": "",
+          "time": "",
+          "place": "",
+          "college": "",
+          "nature": "公共选修",
+          "capacity": "158/120"
+        }
+      ]
+    },
+    {
+      "code": "YXT2605W",
+      "name": "幸福心理学（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "YXT2605W-001",
+          "teachers": "左果果",
+          "titles": "",
+          "time": "",
+          "place": "",
+          "college": "",
+          "nature": "公共选修",
+          "capacity": "164/120"
+        }
+      ]
+    },
+    {
+      "code": "YXT2606W",
+      "name": "创新创业大赛赛前特训（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "YXT2606W-001",
+          "teachers": "张龙飞",
+          "titles": "",
+          "time": "",
+          "place": "",
+          "college": "",
+          "nature": "公共选修",
+          "capacity": "22/120"
+        }
+      ]
+    },
+    {
+      "code": "YXT2607W",
+      "name": "大学生生理健康（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "YXT2607W-001",
+          "teachers": "吉顺福",
+          "titles": "",
+          "time": "",
+          "place": "",
+          "college": "",
+          "nature": "公共选修",
+          "capacity": "125/120"
+        }
+      ]
+    },
+    {
+      "code": "HKT2601W",
+      "name": "舞台人生：走进戏剧艺术（网-美育）",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "HKT2601W-001",
+          "teachers": "邹占",
+          "titles": "副教授",
+          "time": "星期六第7-8节{1-8周}",
+          "place": "东2102",
+          "college": "航空航天学院",
+          "nature": "公共选修",
+          "capacity": "517/200"
+        }
+      ]
+    },
+    {
+      "code": "HKT2602W",
+      "name": "群芳谱：《红楼梦》中的女性形象鉴赏（网-美育）",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "HKT2602W-001",
+          "teachers": "杨毓玲",
+          "titles": "讲师（高校）",
+          "time": "星期日第7-8节{1-8周}",
+          "place": "东3210",
+          "college": "航空航天学院",
+          "nature": "公共选修",
+          "capacity": "498/200"
+        }
+      ]
+    },
+    {
+      "code": "HKT2603W",
+      "name": "尊重学术道德，遵守学术规范（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "HKT2603W-001",
+          "teachers": "杨毓玲",
+          "titles": "讲师（高校）",
+          "time": "星期日第5-6节{1-8周}",
+          "place": "东3210",
+          "college": "航空航天学院",
+          "nature": "公共选修",
+          "capacity": "32/90"
+        }
+      ]
+    },
+    {
+      "code": "HKT2604W",
+      "name": "心理素质与积极人生（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "HKT2604W-001",
+          "teachers": "雷于佳",
+          "titles": "助理研究员",
+          "time": "星期六第3-4节{1-8周}",
+          "place": "东1306",
+          "college": "航空航天学院",
+          "nature": "公共选修",
+          "capacity": "90/90"
+        }
+      ]
+    },
+    {
+      "code": "HKT2605W",
+      "name": "园林艺术概论（网-美育）",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "HKT2605W-001",
+          "teachers": "李颜伶",
+          "titles": "讲师（高校）",
+          "time": "星期六第3-4节{1-8周}",
+          "place": "东1304",
+          "college": "航空航天学院",
+          "nature": "公共选修",
+          "capacity": "334/200"
+        }
+      ]
+    },
+    {
+      "code": "HKT2606W",
+      "name": "Python语言基础与应用（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "HKT2606W-001",
+          "teachers": "姚哲芳",
+          "titles": "讲师（高校）",
+          "time": "星期六第5-6节{1-8周}",
+          "place": "东2111",
+          "college": "航空航天学院",
+          "nature": "公共选修",
+          "capacity": "110/90"
+        }
+      ]
+    },
+    {
+      "code": "HKT2607W",
+      "name": "Python程序设计基础教程（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "HKT2607W-001",
+          "teachers": "姚哲芳",
+          "titles": "讲师（高校）",
+          "time": "星期六第7-8节{1-8周}",
+          "place": "东2111",
+          "college": "航空航天学院",
+          "nature": "公共选修",
+          "capacity": "111/100"
+        }
+      ]
+    },
+    {
+      "code": "HKT2608W",
+      "name": "《大学》精读（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "HKT2608W-001",
+          "teachers": "彭芸",
+          "titles": "讲师（高校）",
+          "time": "星期日第7-8节{1-8周}",
+          "place": "东1201",
+          "college": "航空航天学院",
+          "nature": "公共选修",
+          "capacity": "14/100"
+        }
+      ]
+    },
+    {
+      "code": "SMT2601W",
+      "name": "生物材料伴我行（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "SMT2601W-001",
+          "teachers": "白忠薛",
+          "titles": "未评职称（高校教师）",
+          "time": "星期六第3-4节{2周}",
+          "place": "东1202",
+          "college": "生命科学与农林学院",
+          "nature": "公共选修",
+          "capacity": "26/90"
+        }
+      ]
+    },
+    {
+      "code": "SMT2602W",
+      "name": "舌尖上的植物学（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "SMT2602W-001",
+          "teachers": "李杰",
+          "titles": "教授",
+          "time": "星期六第3-4节{2周}",
+          "place": "东3112",
+          "college": "生命科学与农林学院",
+          "nature": "公共选修",
+          "capacity": "220/200"
+        }
+      ]
+    },
+    {
+      "code": "SMT2603W",
+      "name": "压花艺术——发现植物之美（网-美育）",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "SMT2603W-001",
+          "teachers": "王仁睿",
+          "titles": "副教授",
+          "time": "星期六第3-4节{2周}",
+          "place": "东4210",
+          "college": "生命科学与农林学院",
+          "nature": "公共选修",
+          "capacity": "420/200"
+        }
+      ]
+    },
+    {
+      "code": "SMT2604W",
+      "name": "邮票上的昆虫世界（网-美育）",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "SMT2604W-001",
+          "teachers": "黄珍富",
+          "titles": "副教授",
+          "time": "星期六第3-4节{2周}",
+          "place": "东4110",
+          "college": "生命科学与农林学院",
+          "nature": "公共选修",
+          "capacity": "379/200"
+        }
+      ]
+    },
+    {
+      "code": "SMT2605W",
+      "name": "生命科学与伦理（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "SMT2605W-001",
+          "teachers": "白忠薛",
+          "titles": "未评职称（高校教师）",
+          "time": "星期六第5-6节{2周}",
+          "place": "东4110",
+          "college": "生命科学与农林学院",
+          "nature": "公共选修",
+          "capacity": "41/200"
+        }
+      ]
+    },
+    {
+      "code": "SMT2606W",
+      "name": "珍奇植物学（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "SMT2606W-001",
+          "teachers": "张瑜",
+          "titles": "讲师（高校）",
+          "time": "星期六第3-4节{2周}",
+          "place": "东4310",
+          "college": "生命科学与农林学院",
+          "nature": "公共选修",
+          "capacity": "127/200"
+        }
+      ]
+    },
+    {
+      "code": "SMT2607W",
+      "name": "《红楼梦》中的女性形象鉴赏（网-美育）",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "SMT2607W-001",
+          "teachers": "张宇",
+          "titles": "教授",
+          "time": "星期六第3-4节{2周}",
+          "place": "东3110",
+          "college": "生命科学与农林学院",
+          "nature": "公共选修",
+          "capacity": "453/200"
+        }
+      ]
+    },
+    {
+      "code": "SMT2608W",
+      "name": "昆虫脉动（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "SMT2608W-001",
+          "teachers": "黄珍富",
+          "titles": "副教授",
+          "time": "星期六第5-6节{2周}",
+          "place": "东2106",
+          "college": "生命科学与农林学院",
+          "nature": "公共选修",
+          "capacity": "96/90"
+        }
+      ]
+    },
+    {
+      "code": "SMT2609W",
+      "name": "昆虫文化（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "SMT2609W-001",
+          "teachers": "黄珍富",
+          "titles": "副教授",
+          "time": "星期日第3-4节{2周}",
+          "place": "东1202",
+          "college": "生命科学与农林学院",
+          "nature": "公共选修",
+          "capacity": "93/90"
+        }
+      ]
+    },
+    {
+      "code": "HZT2601W",
+      "name": "科学研究方法与论文写作（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "HZT2601W-001",
+          "teachers": "丁文金",
+          "titles": "副教授",
+          "time": "星期六第5-6节{1周}",
+          "place": "东1201",
+          "college": "环境与资源学院",
+          "nature": "公共选修",
+          "capacity": "24/100"
+        }
+      ]
+    },
+    {
+      "code": "HZT2602W",
+      "name": "现代城市生态与环境学（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "HZT2602W-001",
+          "teachers": "董庆元",
+          "titles": "未评职称（高校教师）",
+          "time": "星期六第3-4节{1周}",
+          "place": "东1202",
+          "college": "环境与资源学院",
+          "nature": "公共选修",
+          "capacity": "21/100"
+        }
+      ]
+    },
+    {
+      "code": "HZT2603W",
+      "name": "安全智能技术（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "HZT2603W-001",
+          "teachers": "张岱宇",
+          "titles": "副教授",
+          "time": "星期六第3-4节{1周}",
+          "place": "东2101",
+          "college": "环境与资源学院",
+          "nature": "公共选修",
+          "capacity": "20/100"
+        }
+      ]
+    },
+    {
+      "code": "HZT2604W",
+      "name": "环境保护那些事儿（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "HZT2604W-001",
+          "teachers": "冮海银",
+          "titles": "未评职称（高校教师）",
+          "time": "星期六第3-4节{1周}",
+          "place": "东2201",
+          "college": "环境与资源学院",
+          "nature": "公共选修",
+          "capacity": "52/100"
+        }
+      ]
+    },
+    {
+      "code": "HZT2605W",
+      "name": "可再生能源与低碳社会（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "HZT2605W-001",
+          "teachers": "杨秀政",
+          "titles": "讲师（高校）",
+          "time": "星期六第3-4节{1周}",
+          "place": "东2301",
+          "college": "环境与资源学院",
+          "nature": "公共选修",
+          "capacity": "14/100"
+        }
+      ]
+    },
+    {
+      "code": "HZT2606W",
+      "name": "公路交通创新创业方法与案例（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "HZT2606W-001",
+          "teachers": "史瑾瑾",
+          "titles": "讲师（高校）",
+          "time": "星期六第3-4节{1周}",
+          "place": "东2401",
+          "college": "环境与资源学院",
+          "nature": "公共选修",
+          "capacity": "0/100"
+        }
+      ]
+    },
+    {
+      "code": "HZT2607W",
+      "name": "实验安全你我他（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "HZT2607W-001",
+          "teachers": "胡志波",
+          "titles": "副教授",
+          "time": "星期六第3-4节{1周}",
+          "place": "东2106",
+          "college": "环境与资源学院",
+          "nature": "公共选修",
+          "capacity": "13/100"
+        }
+      ]
+    },
+    {
+      "code": "HZT2608W",
+      "name": "能源技术概论（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "HZT2608W-001",
+          "teachers": "何立鹏",
+          "titles": "未评职称（高校教师）",
+          "time": "星期六第3-4节{1周}",
+          "place": "东2111",
+          "college": "环境与资源学院",
+          "nature": "公共选修",
+          "capacity": "3/100"
+        }
+      ]
+    },
+    {
+      "code": "HZT2609W",
+      "name": "大美测绘（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "HZT2609W-001",
+          "teachers": "肖荣健",
+          "titles": "讲师（高校）",
+          "time": "星期六第3-4节{1周}",
+          "place": "东2102",
+          "college": "环境与资源学院",
+          "nature": "公共选修",
+          "capacity": "13/100"
+        }
+      ]
+    },
+    {
+      "code": "HZT2610W",
+      "name": "Java程序设计（华东交通大学）（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "HZT2610W-001",
+          "teachers": "武锋强",
+          "titles": "副教授",
+          "time": "星期六第3-4节{1周}",
+          "place": "东1204",
+          "college": "环境与资源学院",
+          "nature": "公共选修",
+          "capacity": "37/100"
+        }
+      ]
+    },
+    {
+      "code": "GFT2601W",
+      "name": "学术基本要素：专业论文写作（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "GFT2601W-001",
+          "teachers": "魏贤凤",
+          "titles": "副教授",
+          "time": "星期六第3-3节{1周}",
+          "place": "东1301",
+          "college": "国防科技学院",
+          "nature": "公共选修",
+          "capacity": "15/90"
+        }
+      ]
+    },
+    {
+      "code": "GFT2602W",
+      "name": "大国兵器（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "GFT2602W-001",
+          "teachers": "魏贤凤",
+          "titles": "副教授",
+          "time": "星期六第4-4节{1周}",
+          "place": "东1301",
+          "college": "国防科技学院",
+          "nature": "公共选修",
+          "capacity": "104/90"
+        }
+      ]
+    },
+    {
+      "code": "GFT2603W",
+      "name": "红色旅游与文化传承（网-美育）",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "GFT2603W-001",
+          "teachers": "黄叶菊",
+          "titles": "讲师（高校）",
+          "time": "星期六第3-3节{1周}",
+          "place": "东2204",
+          "college": "国防科技学院",
+          "nature": "公共选修",
+          "capacity": "256/90"
+        }
+      ]
+    },
+    {
+      "code": "GFT2604W",
+      "name": "中医健康理念（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "GFT2604W-001",
+          "teachers": "费小丹",
+          "titles": "助理研究员",
+          "time": "星期六第3-3节{1周}",
+          "place": "东2104",
+          "college": "国防科技学院",
+          "nature": "公共选修",
+          "capacity": "91/90"
+        }
+      ]
+    },
+    {
+      "code": "GFT2605W",
+      "name": "核以探秘（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "GFT2605W-001",
+          "teachers": "艾立梅",
+          "titles": "副教授",
+          "time": "星期六第3-3节{1周}",
+          "place": "--",
+          "college": "国防科技学院",
+          "nature": "公共选修",
+          "capacity": "82/90"
+        }
+      ]
+    },
+    {
+      "code": "GFT2606W",
+      "name": "情报那些事（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "GFT2606W-001",
+          "teachers": "黄怡璇",
+          "titles": "研究实习员",
+          "time": "星期六第6-6节{1周}",
+          "place": "东1202",
+          "college": "国防科技学院",
+          "nature": "公共选修",
+          "capacity": "91/90"
+        }
+      ]
+    },
+    {
+      "code": "GFT2607W",
+      "name": "国防科技工业管理（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "GFT2607W-001",
+          "teachers": "黄怡璇",
+          "titles": "研究实习员",
+          "time": "星期六第5-5节{1周}",
+          "place": "东1202",
+          "college": "国防科技学院",
+          "nature": "公共选修",
+          "capacity": "55/90"
+        }
+      ]
+    },
+    {
+      "code": "GFT2608W",
+      "name": "中医健康管理（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "GFT2608W-001",
+          "teachers": "袁世斌",
+          "titles": "副研究员",
+          "time": "星期六第3-4节{1周}",
+          "place": "东2208",
+          "college": "国防科技学院",
+          "nature": "公共选修",
+          "capacity": "52/90"
+        }
+      ]
+    },
+    {
+      "code": "TMT2601W",
+      "name": "中国古建筑欣赏与设计（网-美育）",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "TMT2601W-001",
+          "teachers": "刘虹",
+          "titles": "讲师（高校）",
+          "time": "星期六第5-6节{1周}",
+          "place": "东2201",
+          "college": "土木工程与建筑学院",
+          "nature": "公共选修",
+          "capacity": "374/90"
+        }
+      ]
+    },
+    {
+      "code": "TMT2602W",
+      "name": "职业生涯规划与求职就业指导（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "TMT2602W-001",
+          "teachers": "徐春霞",
+          "titles": "副教授",
+          "time": "星期六第3-4节{1周}",
+          "place": "东1308",
+          "college": "土木工程与建筑学院",
+          "nature": "公共选修",
+          "capacity": "27/90"
+        }
+      ]
+    },
+    {
+      "code": "TMT2603W",
+      "name": "居住空间设计（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "TMT2603W-001",
+          "teachers": "刘繁春",
+          "titles": "讲师（高校）",
+          "time": "星期六第5-6节{1周}",
+          "place": "东2401",
+          "college": "土木工程与建筑学院",
+          "nature": "公共选修",
+          "capacity": "53/90"
+        }
+      ]
+    },
+    {
+      "code": "TMT2604W",
+      "name": "乡村振兴的实践探索（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "TMT2604W-001",
+          "teachers": "蒋琳",
+          "titles": "讲师（高校）",
+          "time": "星期日第3-4节{1周}",
+          "place": "东1201",
+          "college": "土木工程与建筑学院",
+          "nature": "公共选修",
+          "capacity": "34/90"
+        }
+      ]
+    },
+    {
+      "code": "TMT2605W",
+      "name": "城市规划（山东联盟-共享资源）（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "TMT2605W-001",
+          "teachers": "李阳力",
+          "titles": "讲师（高校）",
+          "time": "星期六第3-4节{1周}",
+          "place": "东1311",
+          "college": "土木工程与建筑学院",
+          "nature": "公共选修",
+          "capacity": "4/90"
+        }
+      ]
+    },
+    {
+      "code": "TMT2606W",
+      "name": "应对气候变化的中国视角（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "TMT2606W-001",
+          "teachers": "闫利",
+          "titles": "讲师（高校）",
+          "time": "星期六第5-6节{1周}",
+          "place": "东2301",
+          "college": "土木工程与建筑学院",
+          "nature": "公共选修",
+          "capacity": "26/90"
+        }
+      ]
+    },
+    {
+      "code": "TMT2607W",
+      "name": "风景园林美学（网-美育）",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "TMT2607W-001",
+          "teachers": "彭慧蕴",
+          "titles": "副教授",
+          "time": "星期六第5-6节{1周}",
+          "place": "东2106",
+          "college": "土木工程与建筑学院",
+          "nature": "公共选修",
+          "capacity": "250/90"
+        }
+      ]
+    },
+    {
+      "code": "TMT2608W",
+      "name": "工程伦理与工程认识（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "TMT2608W-001",
+          "teachers": "高成凤",
+          "titles": "讲师（高校）",
+          "time": "星期日第5-6节{1周}",
+          "place": "东1201",
+          "college": "土木工程与建筑学院",
+          "nature": "公共选修",
+          "capacity": "11/90"
+        }
+      ]
+    },
+    {
+      "code": "TMT2609W",
+      "name": "工程经济（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "TMT2609W-001",
+          "teachers": "高成凤",
+          "titles": "讲师（高校）",
+          "time": "星期日第7-8节{1周}",
+          "place": "东1202",
+          "college": "土木工程与建筑学院",
+          "nature": "公共选修",
+          "capacity": "8/90"
+        }
+      ]
+    },
+    {
+      "code": "ZZT2601W",
+      "name": "对话大国工匠致敬劳动模范（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "ZZT2601W-001",
+          "teachers": "王娟",
+          "titles": "讲师（高校）",
+          "time": "星期四第9-10节{1周}",
+          "place": "东1302",
+          "college": "制造科学与工程学院",
+          "nature": "公共选修",
+          "capacity": "103/100"
+        }
+      ]
+    },
+    {
+      "code": "ZZT2602W",
+      "name": "汽车行走的艺术（网-美育）",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "ZZT2602W-001",
+          "teachers": "李翔",
+          "titles": "讲师（高校）",
+          "time": "星期四第9-10节{1周}",
+          "place": "东1301",
+          "college": "制造科学与工程学院",
+          "nature": "公共选修",
+          "capacity": "320/100"
+        }
+      ]
+    },
+    {
+      "code": "ZZT2603W",
+      "name": "人工智能与创新（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "ZZT2603W-001",
+          "teachers": "李明辉",
+          "titles": "讲师（高校）",
+          "time": "星期四第3-4节{1周}",
+          "place": "东1212",
+          "college": "制造科学与工程学院",
+          "nature": "公共选修",
+          "capacity": "35/100"
+        }
+      ]
+    },
+    {
+      "code": "ZZT2604W",
+      "name": "面向未来的信息素养—学术启航必修课（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "ZZT2604W-001",
+          "teachers": "张德虎",
+          "titles": "副教授",
+          "time": "星期四第3-4节{1周}",
+          "place": "东1210",
+          "college": "制造科学与工程学院",
+          "nature": "公共选修",
+          "capacity": "5/100"
+        }
+      ]
+    },
+    {
+      "code": "ZZT2605W",
+      "name": "3D打印(增材制造)技术（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "ZZT2605W-001",
+          "teachers": "黄梦晨",
+          "titles": "未评职称（高校教师）",
+          "time": "星期四第3-4节{1周}",
+          "place": "东3110",
+          "college": "制造科学与工程学院",
+          "nature": "公共选修",
+          "capacity": "13/100"
+        }
+      ]
+    },
+    {
+      "code": "ZZT2606W",
+      "name": "《计算机绘图》（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "ZZT2606W-001",
+          "teachers": "杨君",
+          "titles": "讲师（高校）",
+          "time": "星期四第9-10节{1周}",
+          "place": "东1304",
+          "college": "制造科学与工程学院",
+          "nature": "公共选修",
+          "capacity": "51/100"
+        }
+      ]
+    },
+    {
+      "code": "ZZT2607W",
+      "name": "人工智能与科学之美（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "ZZT2607W-001",
+          "teachers": "李鹏",
+          "titles": "讲师（高校）",
+          "time": "星期四第3-4节{1周}",
+          "place": "东3411",
+          "college": "制造科学与工程学院",
+          "nature": "公共选修",
+          "capacity": "7/100"
+        }
+      ]
+    },
+    {
+      "code": "ZZT2608W",
+      "name": "人工智能引论（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "ZZT2608W-001",
+          "teachers": "李燕平",
+          "titles": "助教（高校）",
+          "time": "星期三第5-6节{1周}",
+          "place": "东11B305(双投影)",
+          "college": "制造科学与工程学院",
+          "nature": "公共选修",
+          "capacity": "23/100"
+        }
+      ]
+    },
+    {
+      "code": "TYT2601W",
+      "name": "仪态礼仪与形体训练（网-美育）",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "TYT2601W-001",
+          "teachers": "赵静",
+          "titles": "教授",
+          "time": "星期六第7-8节{1周}",
+          "place": "东1110",
+          "college": "体育与健康学院",
+          "nature": "公共选修",
+          "capacity": "266/70"
+        }
+      ]
+    },
+    {
+      "code": "TYT2602W",
+      "name": "排舞新势力：从零基础到团体展示（网-美育）",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "TYT2602W-001",
+          "teachers": "赵静",
+          "titles": "教授",
+          "time": "星期六第5-6节{1周}",
+          "place": "东1110",
+          "college": "体育与健康学院",
+          "nature": "公共选修",
+          "capacity": "169/70"
+        }
+      ]
+    },
+    {
+      "code": "TYT2603W",
+      "name": "拉丁舞（伦巴）（网-美育）",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "TYT2603W-001",
+          "teachers": "苟清华",
+          "titles": "副教授",
+          "time": "星期六第3-4节{1周}",
+          "place": "东4110",
+          "college": "体育与健康学院",
+          "nature": "公共选修",
+          "capacity": "150/70"
+        }
+      ]
+    },
+    {
+      "code": "TYT2604W",
+      "name": "大学体育（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "TYT2604W-001",
+          "teachers": "张玉梅、李钦甲",
+          "titles": "研究实习员、讲师（高校）",
+          "time": "星期六第5-6节{2周}",
+          "place": "东2301",
+          "college": "体育与健康学院",
+          "nature": "公共选修",
+          "capacity": "42/100"
+        }
+      ]
+    },
+    {
+      "code": "TYT2605W",
+      "name": "传统文化与养生运动（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "TYT2605W-001",
+          "teachers": "张玉梅、李钦甲",
+          "titles": "研究实习员、讲师（高校）",
+          "time": "星期日第1-2节{2周}",
+          "place": "东1201",
+          "college": "体育与健康学院",
+          "nature": "公共选修",
+          "capacity": "43/100"
+        }
+      ]
+    },
+    {
+      "code": "TYT2606W",
+      "name": "脑洞大开背后的创新思维（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "TYT2606W-001",
+          "teachers": "张玉梅、李钦甲",
+          "titles": "研究实习员、讲师（高校）",
+          "time": "星期六第7-8节{2周}",
+          "place": "东2301",
+          "college": "体育与健康学院",
+          "nature": "公共选修",
+          "capacity": "28/100"
+        }
+      ]
+    },
+    {
+      "code": "TYT2607W",
+      "name": "生命安全与救援（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "TYT2607W-001",
+          "teachers": "张玉梅、李钦甲",
+          "titles": "研究实习员、讲师（高校）",
+          "time": "星期日第3-4节{2周}",
+          "place": "东1201",
+          "college": "体育与健康学院",
+          "nature": "公共选修",
+          "capacity": "28/100"
+        }
+      ]
+    },
+    {
+      "code": "TYT2608W",
+      "name": "舞出好身材：流行舞蹈与美体塑形（网-美育）",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "TYT2608W-001",
+          "teachers": "张玉梅、李钦甲",
+          "titles": "研究实习员、讲师（高校）",
+          "time": "星期日第5-6节{2周}",
+          "place": "东1110",
+          "college": "体育与健康学院",
+          "nature": "公共选修",
+          "capacity": "357/200"
+        }
+      ]
+    },
+    {
+      "code": "TYT2609W",
+      "name": "爱上体育：球类运动技能速成指南（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "TYT2609W-001",
+          "teachers": "李钦甲",
+          "titles": "讲师（高校）",
+          "time": "星期六第3-4节{2周}",
+          "place": "东2201",
+          "college": "体育与健康学院",
+          "nature": "公共选修",
+          "capacity": "49/100"
+        }
+      ]
+    },
+    {
+      "code": "TYT2610W",
+      "name": "跟我一起练瑜伽（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "TYT2610W-001",
+          "teachers": "李彩平",
+          "titles": "副教授",
+          "time": "星期六第3-4节{1周}",
+          "place": "东1208",
+          "college": "体育与健康学院",
+          "nature": "公共选修",
+          "capacity": "44/100"
+        }
+      ]
+    },
+    {
+      "code": "CLT2601W",
+      "name": "化学与社会：我们身边的化学（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "CLT2601W-001",
+          "teachers": "陈良",
+          "titles": "未评职称（高校教师）",
+          "time": "星期六第3-4节{1周}",
+          "place": "东1411",
+          "college": "材料与化学学院",
+          "nature": "公共选修",
+          "capacity": "19/70"
+        }
+      ]
+    },
+    {
+      "code": "CLT2602W",
+      "name": "化学与中国文明（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "CLT2602W-001",
+          "teachers": "徐帅",
+          "titles": "讲师（高校）",
+          "time": "星期六第3-4节{1周}",
+          "place": "东2206",
+          "college": "材料与化学学院",
+          "nature": "公共选修",
+          "capacity": "19/70"
+        }
+      ]
+    },
+    {
+      "code": "CLT2603W",
+      "name": "化学与人类文明（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "CLT2603W-001",
+          "teachers": "周燕芳",
+          "titles": "讲师（高校）",
+          "time": "星期六第5-6节{1周}",
+          "place": "东1211",
+          "college": "材料与化学学院",
+          "nature": "公共选修",
+          "capacity": "29/70"
+        }
+      ]
+    },
+    {
+      "code": "CLT2604W",
+      "name": "迷人的材料世界（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "CLT2604W-001",
+          "teachers": "程飞",
+          "titles": "副教授",
+          "time": "星期六第5-6节{1周}",
+          "place": "东1301",
+          "college": "材料与化学学院",
+          "nature": "公共选修",
+          "capacity": "72/70"
+        }
+      ]
+    },
+    {
+      "code": "CLT2605W",
+      "name": "材料改变生活——新型建筑材料（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "CLT2605W-001",
+          "teachers": "向光华",
+          "titles": "讲师（高校）",
+          "time": "星期六第3-4节{6周}",
+          "place": "东1201",
+          "college": "材料与化学学院",
+          "nature": "公共选修",
+          "capacity": "6/70"
+        }
+      ]
+    },
+    {
+      "code": "CLT2606W",
+      "name": "走近核科学技术（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "CLT2606W-001",
+          "teachers": "李炳生",
+          "titles": "教授",
+          "time": "星期日第3-4节{1周}",
+          "place": "东2201",
+          "college": "材料与化学学院",
+          "nature": "公共选修",
+          "capacity": "53/70"
+        }
+      ]
+    },
+    {
+      "code": "CLT2607W",
+      "name": "如何赢得大学生创新创业大赛（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "CLT2607W-001",
+          "teachers": "姚亚平",
+          "titles": "讲师（高校）",
+          "time": "星期日第3-4节{1周}",
+          "place": "东2101",
+          "college": "材料与化学学院",
+          "nature": "公共选修",
+          "capacity": "24/70"
+        }
+      ]
+    },
+    {
+      "code": "CLT2608W",
+      "name": "科学通史（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "CLT2608W-001",
+          "teachers": "郑晓莉",
+          "titles": "助理研究员",
+          "time": "星期日第3-4节{1周}",
+          "place": "东1202",
+          "college": "材料与化学学院",
+          "nature": "公共选修",
+          "capacity": "11/70"
+        }
+      ]
+    },
+    {
+      "code": "CLT2609W",
+      "name": "走进马克思（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "CLT2609W-001",
+          "teachers": "郑晓莉",
+          "titles": "助理研究员",
+          "time": "星期日第5-6节{1周}",
+          "place": "东1202",
+          "college": "材料与化学学院",
+          "nature": "公共选修",
+          "capacity": "27/70"
+        }
+      ]
+    },
+    {
+      "code": "FXT2601W",
+      "name": "走近中华优秀传统文化（网-美育）",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "FXT2601W-001",
+          "teachers": "张寒",
+          "titles": "讲师（高校）",
+          "time": "星期二第9-10节{1-8周}",
+          "place": "东2202法",
+          "college": "",
+          "nature": "公共选修",
+          "capacity": "319/100"
+        }
+      ]
+    },
+    {
+      "code": "FXT2602W",
+      "name": "创业法学（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "FXT2602W-001",
+          "teachers": "宋雪",
+          "titles": "讲师（高校）",
+          "time": "星期二第7-8节{1-8周}",
+          "place": "东3201法",
+          "college": "",
+          "nature": "公共选修",
+          "capacity": "9/100"
+        }
+      ]
+    },
+    {
+      "code": "FXT2603W",
+      "name": "法律与社会（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "FXT2603W-001",
+          "teachers": "杨熠",
+          "titles": "讲师（高校）",
+          "time": "星期三第9-10节{1-8周}",
+          "place": "东1308法",
+          "college": "",
+          "nature": "公共选修",
+          "capacity": "27/100"
+        }
+      ]
+    },
+    {
+      "code": "FXT2604W",
+      "name": "《西游记》与中国传统文化（网-美育）",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "FXT2604W-001",
+          "teachers": "张娟娟",
+          "titles": "讲师（高校）",
+          "time": "星期一第5-6节{1-8周}",
+          "place": "东3204法",
+          "college": "",
+          "nature": "公共选修",
+          "capacity": "248/100"
+        }
+      ]
+    },
+    {
+      "code": "FXT2605W",
+      "name": "智能法理（AI与法理的奇妙相遇）（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "FXT2605W-001",
+          "teachers": "卢红洪、王鑫",
+          "titles": "助教（高校）、副教授",
+          "time": "星期二第9-10节{1-8周}",
+          "place": "东2204法",
+          "college": "",
+          "nature": "公共选修",
+          "capacity": "26/100"
+        }
+      ]
+    },
+    {
+      "code": "FXT2606W",
+      "name": "大学生创新创业法律实务（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "FXT2606W-001",
+          "teachers": "卢红洪、王鑫",
+          "titles": "助教（高校）、副教授",
+          "time": "星期三第9-10节{1-8周}",
+          "place": "东2204法",
+          "college": "",
+          "nature": "公共选修",
+          "capacity": "4/100"
+        }
+      ]
+    },
+    {
+      "code": "FXT2607W",
+      "name": "法律基础（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "FXT2607W-001",
+          "teachers": "赵春力",
+          "titles": "讲师（高校）",
+          "time": "星期四第9-10节{1-8周}",
+          "place": "东1308法",
+          "college": "",
+          "nature": "公共选修",
+          "capacity": "40/100"
+        }
+      ]
+    },
+    {
+      "code": "FXT2608W",
+      "name": "10分钟学民法（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "FXT2608W-001",
+          "teachers": "王恒",
+          "titles": "副教授",
+          "time": "星期三第9-10节{1-8周}",
+          "place": "东2206法",
+          "college": "",
+          "nature": "公共选修",
+          "capacity": "31/100"
+        }
+      ]
+    },
+    {
+      "code": "FXT2609W",
+      "name": "法与社会（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "FXT2609W-001",
+          "teachers": "刘壤蓬",
+          "titles": "讲师（高校）",
+          "time": "星期二第9-10节{1-8周}",
+          "place": "东2206法",
+          "college": "",
+          "nature": "公共选修",
+          "capacity": "22/100"
+        }
+      ]
+    },
+    {
+      "code": "FXT2610W",
+      "name": "经济法（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "FXT2610W-001",
+          "teachers": "张潇丹",
+          "titles": "讲师（高校）",
+          "time": "星期一第9-10节{1-8周}",
+          "place": "东1311法",
+          "college": "",
+          "nature": "公共选修",
+          "capacity": "23/100"
+        }
+      ]
+    },
+    {
+      "code": "WYT2601W",
+      "name": "英语话中国（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "WYT2601W-001",
+          "teachers": "邹微",
+          "titles": "副教授",
+          "time": "星期六第1-2节{1周}",
+          "place": "东1211",
+          "college": "外国语学院",
+          "nature": "公共选修",
+          "capacity": "27/100"
+        }
+      ]
+    },
+    {
+      "code": "WYT2602W",
+      "name": "理解当代中国-英语演讲（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "WYT2602W-001",
+          "teachers": "邹微",
+          "titles": "副教授",
+          "time": "星期六第3-4节{1周}",
+          "place": "东1210",
+          "college": "外国语学院",
+          "nature": "公共选修",
+          "capacity": "15/100"
+        }
+      ]
+    },
+    {
+      "code": "WYT2603W",
+      "name": "文献管理与信息分析（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "WYT2603W-001",
+          "teachers": "邹占",
+          "titles": "副教授",
+          "time": "星期六第1-2节{1周}",
+          "place": "东1201",
+          "college": "外国语学院",
+          "nature": "公共选修",
+          "capacity": "3/100"
+        }
+      ]
+    },
+    {
+      "code": "WYT2604W",
+      "name": "人工智能与加勒比区域国别研究（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "WYT2604W-001",
+          "teachers": "邹占",
+          "titles": "副教授",
+          "time": "星期六第3-4节{1周}",
+          "place": "东1212",
+          "college": "外国语学院",
+          "nature": "公共选修",
+          "capacity": "5/100"
+        }
+      ]
+    },
+    {
+      "code": "WYT2605W",
+      "name": "绿色创新理论与实践（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "WYT2605W-001",
+          "teachers": "邹占",
+          "titles": "副教授",
+          "time": "星期六第5-6节{1周}",
+          "place": "东2102",
+          "college": "外国语学院",
+          "nature": "公共选修",
+          "capacity": "24/100"
+        }
+      ]
+    },
+    {
+      "code": "WYT2606W",
+      "name": "日语与日本文化（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "WYT2606W-001",
+          "teachers": "张琪",
+          "titles": "讲师（高校）",
+          "time": "星期六第1-2节{1周}",
+          "place": "东2201",
+          "college": "外国语学院",
+          "nature": "公共选修",
+          "capacity": "106/100"
+        }
+      ]
+    },
+    {
+      "code": "WYT2607W",
+      "name": "日语与日本文化进阶（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "WYT2607W-001",
+          "teachers": "张琪",
+          "titles": "讲师（高校）",
+          "time": "星期六第3-4节{1周}",
+          "place": "东2202",
+          "college": "外国语学院",
+          "nature": "公共选修",
+          "capacity": "35/100"
+        }
+      ]
+    },
+    {
+      "code": "WYT2608W",
+      "name": "区域国别研究导论（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "WYT2608W-001",
+          "teachers": "侯光海",
+          "titles": "讲师（高校）",
+          "time": "星期六第3-4节{1周}",
+          "place": "东1302",
+          "college": "外国语学院",
+          "nature": "公共选修",
+          "capacity": "4/100"
+        }
+      ]
+    },
+    {
+      "code": "WWT2601W",
+      "name": "走进芭蕾——中外芭蕾经典作品鉴赏（网-美育）",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "WWT2601W-001",
+          "teachers": "杜紫艺",
+          "titles": "助教（高校）",
+          "time": "星期六第3-4节{1周}",
+          "place": "东3110",
+          "college": "文学与艺术学院",
+          "nature": "公共选修",
+          "capacity": "295/200"
+        }
+      ]
+    },
+    {
+      "code": "WWT2602W",
+      "name": "艺术哲学：美是如何诞生的（网-美育）",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "WWT2602W-001",
+          "teachers": "崔晓娇",
+          "titles": "讲师（高校）",
+          "time": "星期六第3-4节{1周}",
+          "place": "东3112",
+          "college": "文学与艺术学院",
+          "nature": "公共选修",
+          "capacity": "306/200"
+        }
+      ]
+    },
+    {
+      "code": "WWT2603W",
+      "name": "舞动身心疗愈（网-美育）",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "WWT2603W-001",
+          "teachers": "石胜",
+          "titles": "副教授",
+          "time": "星期六第5-6节{1周}",
+          "place": "东4110",
+          "college": "文学与艺术学院",
+          "nature": "公共选修",
+          "capacity": "326/200"
+        }
+      ]
+    },
+    {
+      "code": "WWT2604W",
+      "name": "电影与幸福感（网-美育）",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "WWT2604W-001",
+          "teachers": "梁波",
+          "titles": "讲师（高校）",
+          "time": "星期六第3-4节{1周}",
+          "place": "东4210",
+          "college": "文学与艺术学院",
+          "nature": "公共选修",
+          "capacity": "417/200"
+        }
+      ]
+    },
+    {
+      "code": "WWT2605W",
+      "name": "声光影的内心感动：电影视听语言（网-美育）",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "WWT2605W-001",
+          "teachers": "刘丽",
+          "titles": "副教授",
+          "time": "星期六第5-6节{1周}",
+          "place": "东3110",
+          "college": "文学与艺术学院",
+          "nature": "公共选修",
+          "capacity": "430/200"
+        }
+      ]
+    },
+    {
+      "code": "WWT2606W",
+      "name": "语言与文化（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "WWT2606W-001",
+          "teachers": "张杰",
+          "titles": "",
+          "time": "",
+          "place": "",
+          "college": "文学与艺术学院",
+          "nature": "公共选修",
+          "capacity": "58/90"
+        }
+      ]
+    },
+    {
+      "code": "WWT2607W",
+      "name": "社会研究方法（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "WWT2607W-001",
+          "teachers": "张勉",
+          "titles": "讲师（高校）",
+          "time": "星期六第3-4节{1周}",
+          "place": "东1406",
+          "college": "文学与艺术学院",
+          "nature": "公共选修",
+          "capacity": "17/90"
+        }
+      ]
+    },
+    {
+      "code": "WWT2608W",
+      "name": "民歌鉴赏（网-美育）",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "WWT2608W-001",
+          "teachers": "徐琳",
+          "titles": "讲师（高校）",
+          "time": "星期六第3-4节{1周}",
+          "place": "东4310",
+          "college": "文学与艺术学院",
+          "nature": "公共选修",
+          "capacity": "303/200"
+        }
+      ]
+    },
+    {
+      "code": "WWT2609W",
+      "name": "草木皆缤——走进植物配置（网-美育）",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "WWT2609W-001",
+          "teachers": "程袁华",
+          "titles": "讲师（高校）",
+          "time": "星期六第5-6节{1周}",
+          "place": "东3112",
+          "college": "文学与艺术学院",
+          "nature": "公共选修",
+          "capacity": "390/200"
+        }
+      ]
+    },
+    {
+      "code": "LXT2601W",
+      "name": "计算机程序设计（C语言）（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "LXT2601W-001",
+          "teachers": "马娟",
+          "titles": "讲师（高校）",
+          "time": "星期日第7-8节{1周}",
+          "place": "东11B201(双投影)",
+          "college": "数理学院",
+          "nature": "公共选修",
+          "capacity": "107/120"
+        }
+      ]
+    },
+    {
+      "code": "LXT2603W",
+      "name": "太阳系中的有趣科学（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "LXT2603W-001",
+          "teachers": "毛雪丽",
+          "titles": "讲师（高校）",
+          "time": "星期日第7-8节{1周}",
+          "place": "东11B205(双投影)",
+          "college": "数理学院",
+          "nature": "公共选修",
+          "capacity": "118/120"
+        }
+      ]
+    },
+    {
+      "code": "LXT2604W",
+      "name": "3D打印技术与应用（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "LXT2604W-001",
+          "teachers": "郭德成",
+          "titles": "讲师（高校）",
+          "time": "星期日第3-4节{1周}",
+          "place": "东11B201(双投影)",
+          "college": "数理学院",
+          "nature": "公共选修",
+          "capacity": "73/120"
+        }
+      ]
+    },
+    {
+      "code": "LXT2605W",
+      "name": "数学的奥秘：本质与思维（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "LXT2605W-001",
+          "teachers": "宋莉莉",
+          "titles": "讲师（高校）",
+          "time": "星期六第3-4节{1周}",
+          "place": "东11B201(双投影)",
+          "college": "数理学院",
+          "nature": "公共选修",
+          "capacity": "10/120"
+        }
+      ]
+    },
+    {
+      "code": "LXT2606W",
+      "name": "趣味数学（大学篇）（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "LXT2606W-001",
+          "teachers": "杨学南",
+          "titles": "教授",
+          "time": "星期六第7-8节{1周}",
+          "place": "东11B201(双投影)",
+          "college": "数理学院",
+          "nature": "公共选修",
+          "capacity": "20/120"
+        }
+      ]
+    },
+    {
+      "code": "LXT2607W",
+      "name": "概率论与数理统计（天津大学）（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "LXT2607W-001",
+          "teachers": "肖悦",
+          "titles": "助教（高校）",
+          "time": "星期日第3-4节{1周}",
+          "place": "东11B205(双投影)",
+          "college": "数理学院",
+          "nature": "公共选修",
+          "capacity": "5/120"
+        }
+      ]
+    },
+    {
+      "code": "LXT2608W",
+      "name": "高等数学应用案例锦集（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "LXT2608W-001",
+          "teachers": "刘洪波",
+          "titles": "副教授",
+          "time": "星期六第5-6节{1周}",
+          "place": "东11B201(双投影)",
+          "college": "数理学院",
+          "nature": "公共选修",
+          "capacity": "5/120"
+        }
+      ]
+    },
+    {
+      "code": "LXT2609W",
+      "name": "高等数学考研辅导课（一）（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "LXT2609W-001",
+          "teachers": "龚珍兵",
+          "titles": "未评职称（高校教师）",
+          "time": "星期日第3-4节{1周}",
+          "place": "东11B203(双投影)",
+          "college": "数理学院",
+          "nature": "公共选修",
+          "capacity": "24/120"
+        }
+      ]
+    },
+    {
+      "code": "JGT2601W",
+      "name": "巴蜀文化与四川旅游（网-美育）",
+      "credit": 1,
+      "attribute": "美育课程",
+      "isAesthetic": true,
+      "classes": [
+        {
+          "classCode": "JGT2601W-001",
+          "teachers": "向莉",
+          "titles": "讲师（高校）",
+          "time": "星期六第3-4节{1周}",
+          "place": "东2211",
+          "college": "经济管理学院",
+          "nature": "公共选修",
+          "capacity": "265/90"
+        }
+      ]
+    },
+    {
+      "code": "JGT2604W",
+      "name": "会计学原理（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "JGT2604W-001",
+          "teachers": "陈瑾瑜",
+          "titles": "教授",
+          "time": "星期三第3-4节{1周}",
+          "place": "东3304",
+          "college": "经济管理学院",
+          "nature": "公共选修",
+          "capacity": "40/90"
+        }
+      ]
+    },
+    {
+      "code": "JGT2605W",
+      "name": "管理素质与能力的五项修炼——跟我学“管理学”（网）",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "JGT2605W-001",
+          "teachers": "毛强",
+          "titles": "讲师（高校）",
+          "time": "星期二第7-8节{1周}",
+          "place": "东3210",
+          "college": "经济管理学院",
+          "nature": "公共选修",
+          "capacity": "48/120"
+        }
+      ]
+    },
+    {
+      "code": "MYT26010",
+      "name": "中华民族共同体概论",
+      "credit": 2,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "MYT26010-001",
+          "teachers": "尹凤茗",
+          "titles": "未评职称（高校教师）",
+          "time": "星期三第7-8节{1-16周}",
+          "place": "东1404",
+          "college": "马克思主义学院",
+          "nature": "公共选修",
+          "capacity": "6/100"
         }
       ]
     }
@@ -210,7 +4126,7 @@
       "code": "TY241014",
       "name": "大学体育4-保健体育",
       "credit": 1,
-      "attribute": "教学班上课教",
+      "attribute": "",
       "isAesthetic": false,
       "classes": [
         {
@@ -229,7 +4145,7 @@
       "code": "TY241034",
       "name": "大学体育4-健美操",
       "credit": 1,
-      "attribute": "教学班上课教",
+      "attribute": "",
       "isAesthetic": false,
       "classes": [
         {
@@ -260,7 +4176,7 @@
           "place": "东区运动场",
           "college": "体育与健康学院",
           "nature": "公共必修",
-          "capacity": "94/66"
+          "capacity": "95/66"
         },
         {
           "classCode": "TY241034-15",
@@ -350,7 +4266,7 @@
           "place": "东区运动场",
           "college": "体育与健康学院",
           "nature": "公共必修",
-          "capacity": "114/65"
+          "capacity": "113/65"
         },
         {
           "classCode": "TY241034-03",
@@ -408,7 +4324,7 @@
       "code": "TY241044",
       "name": "大学体育4-健身气功",
       "credit": 1,
-      "attribute": "教学班上课教",
+      "attribute": "",
       "isAesthetic": false,
       "classes": [
         {
@@ -499,7 +4415,7 @@
           "place": "东区运动场",
           "college": "体育与健康学院",
           "nature": "公共必修",
-          "capacity": "335/66"
+          "capacity": "336/66"
         },
         {
           "classCode": "TY241044-10",
@@ -519,7 +4435,7 @@
           "place": "东区运动场",
           "college": "体育与健康学院",
           "nature": "公共必修",
-          "capacity": "292/66"
+          "capacity": "291/66"
         },
         {
           "classCode": "TY241044-08",
@@ -569,7 +4485,7 @@
           "place": "东区运动场",
           "college": "体育与健康学院",
           "nature": "公共必修",
-          "capacity": "191/66"
+          "capacity": "192/66"
         },
         {
           "classCode": "TY241044-05",
@@ -637,7 +4553,7 @@
       "code": "TY241074",
       "name": "大学体育4-篮球",
       "credit": 1,
-      "attribute": "教学班上课教",
+      "attribute": "",
       "isAesthetic": false,
       "classes": [
         {
@@ -648,7 +4564,7 @@
           "place": "东区篮球场",
           "college": "体育与健康学院",
           "nature": "公共必修",
-          "capacity": "28/66"
+          "capacity": "30/66"
         },
         {
           "classCode": "TY241074-13",
@@ -876,7 +4792,7 @@
       "code": "TY241084",
       "name": "大学体育4-轮滑",
       "credit": 1,
-      "attribute": "教学班上课教",
+      "attribute": "",
       "isAesthetic": false,
       "classes": [
         {
@@ -925,7 +4841,7 @@
       "code": "TY241094",
       "name": "大学体育4-排球",
       "credit": 1,
-      "attribute": "教学班上课教",
+      "attribute": "",
       "isAesthetic": false,
       "classes": [
         {
@@ -956,7 +4872,7 @@
           "place": "东区排球场",
           "college": "体育与健康学院",
           "nature": "公共必修",
-          "capacity": "107/65"
+          "capacity": "108/65"
         },
         {
           "classCode": "TY241094-10",
@@ -996,7 +4912,7 @@
           "place": "东区排球场",
           "college": "体育与健康学院",
           "nature": "公共必修",
-          "capacity": "92/65"
+          "capacity": "94/65"
         },
         {
           "classCode": "TY241094-06",
@@ -1034,7 +4950,7 @@
       "code": "TY241104",
       "name": "大学体育4-乒乓球",
       "credit": 1,
-      "attribute": "教学班上课教",
+      "attribute": "",
       "isAesthetic": false,
       "classes": [
         {
@@ -1045,7 +4961,7 @@
           "place": "东",
           "college": "区乒乓球场体育与健康学院",
           "nature": "公共必修",
-          "capacity": "95/65"
+          "capacity": "96/65"
         },
         {
           "classCode": "TY241104-03",
@@ -1065,7 +4981,7 @@
           "place": "东",
           "college": "区乒乓球场体育与健康学院",
           "nature": "公共必修",
-          "capacity": "150/65"
+          "capacity": "151/65"
         },
         {
           "classCode": "TY241104-01",
@@ -1085,7 +5001,7 @@
           "place": "东",
           "college": "区乒乓球场体育与健康学院",
           "nature": "公共必修",
-          "capacity": "181/65"
+          "capacity": "182/65"
         },
         {
           "classCode": "TY241104-09",
@@ -1095,7 +5011,7 @@
           "place": "东",
           "college": "区乒乓球场体育与健康学院",
           "nature": "公共必修",
-          "capacity": "192/65"
+          "capacity": "193/65"
         },
         {
           "classCode": "TY241104-08",
@@ -1143,7 +5059,7 @@
       "code": "TY241114",
       "name": "大学体育4-跆拳道",
       "credit": 1,
-      "attribute": "教学班上课教",
+      "attribute": "",
       "isAesthetic": false,
       "classes": [
         {
@@ -1174,7 +5090,7 @@
           "place": "东区运动场",
           "college": "体育与健康学院",
           "nature": "公共必修",
-          "capacity": "62/65"
+          "capacity": "64/65"
         },
         {
           "classCode": "TY241114-03",
@@ -1202,7 +5118,7 @@
       "code": "TY241144",
       "name": "大学体育4-网球",
       "credit": 1,
-      "attribute": "教学班上课教",
+      "attribute": "",
       "isAesthetic": false,
       "classes": [
         {
@@ -1231,7 +5147,7 @@
       "code": "TY241174",
       "name": "大学体育4-羽毛球",
       "credit": 1,
-      "attribute": "教学班上课教",
+      "attribute": "",
       "isAesthetic": false,
       "classes": [
         {
@@ -1313,6 +5229,194 @@
           "college": "区羽毛球场体育与健康学院",
           "nature": "公共必修",
           "capacity": "241/66"
+        }
+      ]
+    },
+    {
+      "code": "TY241184",
+      "name": "大学体育4-足球",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "TY241184-03",
+          "teachers": "秦蔷蔷",
+          "titles": "副教授",
+          "time": "星期二第3-4节{2-15周}",
+          "place": "中区运动场体育与健康",
+          "college": "中区运动场体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "73/65"
+        },
+        {
+          "classCode": "TY241184-04",
+          "teachers": "秦蔷蔷",
+          "titles": "副教授",
+          "time": "星期二第5-6节{2-15周}",
+          "place": "中区运动场体育与健康",
+          "college": "中区运动场体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "83/65"
+        },
+        {
+          "classCode": "TY241184-05",
+          "teachers": "秦蔷蔷",
+          "titles": "副教授",
+          "time": "星期二第7-8节{2-15周}",
+          "place": "中区运动场体育与健康",
+          "college": "中区运动场体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "83/65"
+        },
+        {
+          "classCode": "TY241184-06",
+          "teachers": "秦蔷蔷",
+          "titles": "副教授",
+          "time": "星期三第3-4节{2-15周}",
+          "place": "中区运动场体育与健康",
+          "college": "中区运动场体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "72/65"
+        },
+        {
+          "classCode": "TY241184-07",
+          "teachers": "秦蔷蔷",
+          "titles": "副教授",
+          "time": "星期三第5-6节{2-15周}",
+          "place": "中区运动场体育与健康",
+          "college": "中区运动场体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "79/65"
+        },
+        {
+          "classCode": "TY241184-08",
+          "teachers": "秦蔷蔷",
+          "titles": "副教授",
+          "time": "星期三第7-8节{2-15周}",
+          "place": "中区运动场体育与健康",
+          "college": "中区运动场体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "95/65"
+        },
+        {
+          "classCode": "TY241184-09",
+          "teachers": "秦蔷蔷",
+          "titles": "副教授",
+          "time": "星期四第3-4节{2-15周}",
+          "place": "中区运动场体育与健康",
+          "college": "中区运动场体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "52/65"
+        },
+        {
+          "classCode": "TY241184-10",
+          "teachers": "肖俊",
+          "titles": "讲师（高校）",
+          "time": "星期一第3-4节{2-15周}",
+          "place": "东区足球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "32/65"
+        },
+        {
+          "classCode": "TY241184-11",
+          "teachers": "肖俊",
+          "titles": "讲师（高校）",
+          "time": "星期二第3-4节{2-15周}",
+          "place": "东区足球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "34/65"
+        },
+        {
+          "classCode": "TY241184-12",
+          "teachers": "肖俊",
+          "titles": "讲师（高校）",
+          "time": "星期一第7-8节{2-15周}",
+          "place": "东区足球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "69/65"
+        },
+        {
+          "classCode": "TY241184-13",
+          "teachers": "肖俊",
+          "titles": "讲师（高校）",
+          "time": "星期二第7-8节{2-15周}",
+          "place": "东区足球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "62/65"
+        },
+        {
+          "classCode": "TY241184-14",
+          "teachers": "肖俊",
+          "titles": "讲师（高校）",
+          "time": "星期三第3-4节{2-15周}",
+          "place": "东区足球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "9/65"
+        },
+        {
+          "classCode": "TY241184-15",
+          "teachers": "肖俊",
+          "titles": "讲师（高校）",
+          "time": "星期三第7-8节{2-15周}",
+          "place": "东区足球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "56/65"
+        },
+        {
+          "classCode": "TY241184-01",
+          "teachers": "秦蔷蔷",
+          "titles": "副教授",
+          "time": "星期一第5-6节{2-15周}",
+          "place": "中区运动场体育与健康",
+          "college": "中区运动场体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "69/65"
+        },
+        {
+          "classCode": "TY241184-02",
+          "teachers": "秦蔷蔷",
+          "titles": "副教授",
+          "time": "星期一第7-8节{2-15周}",
+          "place": "中区运动场体育与健康",
+          "college": "中区运动场体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "82/65"
+        }
+      ]
+    },
+    {
+      "code": "TY250034",
+      "name": "大学体育4-匹克球",
+      "credit": 1,
+      "attribute": "",
+      "isAesthetic": false,
+      "classes": [
+        {
+          "classCode": "TY250034-01",
+          "teachers": "公政",
+          "titles": "未评职称（高校教师）",
+          "time": "星期四第5-6节{2-15周}",
+          "place": "西区排球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "123/65"
+        },
+        {
+          "classCode": "TY250034-02",
+          "teachers": "公政",
+          "titles": "未评职称（高校教师）",
+          "time": "星期四第7-8节{2-15周}",
+          "place": "西区排球场",
+          "college": "体育与健康学院",
+          "nature": "公共必修",
+          "capacity": "103/65"
         }
       ]
     }
