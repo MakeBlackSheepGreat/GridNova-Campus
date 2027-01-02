@@ -105,3 +105,23 @@ PARSER_TABLE_NOT_FOUND: 页面中未找…（表格）
 1. 定位新教务那个 `emit`：逐个 full 流程找「有 emit、无生产点」的变量，补齐或改成条件发射
 2. 培养方案选择器：用插件侧的一次性诊断（把页面 HTML 头部存进插件存储）或换用更宽的选择器（如 `table` + 表头特征）重试
 3. 修完后复跑全量同步 + 课程列表核对同名课程只剩一条
+## 9. 第六轮（0.5.25–0.5.28）：`emit` 修好、培养方案仍未取到表格
+
+| 版本 | 改动 | 真机结果 |
+| --- | --- | --- |
+| 0.5.25 | 四个 full 流程在 `emit jwglxtNeedCaptcha` 前补 `storage_read captcha_jwglxt`；培养方案选择器 `table.table.text-center` → `table` | **`FLOW_VARIABLE_MISSING: emit` 消失**；未保存从 4 项降到 **1 项**（只剩培养方案） |
+| 0.5.26 | 培养方案页诊断（`extract` 取页面开头 400 字符 → 存储） | 导入失败：`FLOW_INVALID: extract 含未知字段`（用了 `regex` 键） |
+| 0.5.27 | 同上，改用 `pattern` 键 | 导入失败：`FLOW_INVALID: extract.pattern 正则无效`（`(?s)` 内联标志 Dart 不支持） |
+| 0.5.28 | 正则改 `^[\s\S]{0,400}` | 导入成功、`activeVersion=0.5.28`；但 `plan_page_head` 未在 `state.json` 里读到（键路径或写入时机待查） |
+
+### 当前真机状态（0.5.28）
+
+- 新教务：**部分成功**，`PARSER_TABLE_NOT_FOUND: 页面中未找到目标表格（实得 0 张，期望序号 0）` —— 即使选择器放宽到 `table` 也是 0 张，说明**拿到的响应里根本没有表格**
+- 实验教务：同步成功，时段 +20
+- 未保存：**只剩「新教务培养方案」1 项**（原 4 项）
+- 登录态：`已登录 · 1 小时前认证`，多次换插件不掉
+
+### 下一轮要做的两件
+
+1. 确认诊断键写入位置：`plugin_state/<id>/state.json` 的 `values` 结构里找 `plan_page_head`；读不到就改用页面上的可见提示（如把诊断值放进 `jwglxtCardDetail`）
+2. 拿到页面真实内容后判断：是登录页（会话对培养方案页无效）、SPA 外壳（需要换接口），还是 JSON 响应（需要改解析方式）
