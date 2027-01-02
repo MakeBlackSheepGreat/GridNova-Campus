@@ -1656,11 +1656,15 @@ class _ExternalPluginPageState extends State<ExternalPluginPage> {
       if (tally == null) continue;
       final aggregate = _sourceSyncAggregateStatus(tally);
       final dataset = datasetRows.where((row) => row['sourceId'] == sourceId);
-      String summaryOf(bool ok) => dataset
-          .where((row) => (row['ok'] == true) == ok)
-          .map((row) => (row['summary'] as String?) ?? '')
-          .where((summary) => summary.isNotEmpty)
-          .join('；');
+      // 同一数据源下多个数据集各自产出「已写回：…」整句，直接拼会出现重复，
+      // 交给 mergeWritebackSummaries 合成一条。
+      String summaryOf(bool ok) => mergeWritebackSummaries(
+        dataset
+            .where((row) => (row['ok'] == true) == ok)
+            .map((row) => (row['summary'] as String?) ?? '')
+            .where((summary) => summary.isNotEmpty)
+            .toList(),
+      );
       rows.add({
         'sourceId': sourceId,
         'label': aggregate.label,
@@ -2919,3 +2923,35 @@ class PluginSyncDetailsSheet extends StatelessWidget {
     );
   }
 }
+
+/// 把同一数据源下多个数据集动作的「已写回：…」摘要合并成一句。
+///
+/// 每个数据集动作都会产出完整的「已写回：课程 +A，时段 +B，成绩 +C，考试 +D，更新 E」句式，
+/// 直接按「；」拼接会得到「已写回：…；已写回：…」（真机 0.5.90 新教务源卡即如此），
+/// 第二段还常常全是 +0，纯属噪声。
+///
+/// 规则：全部条目都符合该句式时按数值相加合成一条；任何一条不符合就退回原有拼接，
+/// 避免把自定义文案吞掉。
+String mergeWritebackSummaries(List<String> summaries) {
+  if (summaries.length <= 1) return summaries.join('；');
+  final pattern = RegExp(
+    r'^已写回[：:]\s*课程 \+(\d+)[，,]\s*时段 \+(\d+)[，,]\s*成绩 \+(\d+)[，,]'
+    r'\s*考试 \+(\d+)[，,]\s*更新 (\d+)(.*)$',
+  );
+  final totals = List<int>.filled(5, 0);
+  final extras = <String>[];
+  for (final summary in summaries) {
+    final match = pattern.firstMatch(summary.trim());
+    if (match == null) return summaries.join('；');
+    for (var i = 0; i < 5; i++) {
+      totals[i] += int.tryParse(match.group(i + 1) ?? '') ?? 0;
+    }
+    final tail = (match.group(6) ?? '').trim();
+    if (tail.isNotEmpty && !extras.contains(tail)) extras.add(tail);
+  }
+  final body =
+      '已写回：课程 +${totals[0]}，时段 +${totals[1]}，成绩 +${totals[2]}，'
+      '考试 +${totals[3]}，更新 ${totals[4]}';
+  return extras.isEmpty ? body : '$body${extras.join()}';
+}
+
